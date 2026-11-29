@@ -525,13 +525,16 @@ export class OfficeController {
     const client = await this.db.pool.connect();
     try {
       await client.query('BEGIN');
+      // P149e (office, 29 Nov 2026): the API's own role may not read prima.companies (only prima_app may, through the
+      // company wall), so naming every company here made this call fail with "permission denied" every time. The
+      // companies are the ones grants and accounts name (as companies() above) plus the central employers.
       const named = await client.query(
         `SELECT company_id AS id FROM prima.grants
-         UNION SELECT jsonb_array_elements_text(data->'companyIds') FROM prima.users WHERE jsonb_typeof(data->'companyIds') = 'array'
-         UNION SELECT id FROM prima.companies`,
+         UNION SELECT jsonb_array_elements_text(data->'companyIds') FROM prima.users WHERE jsonb_typeof(data->'companyIds') = 'array'`,
       );
+      const ids = [...new Set([...named.rows.map((r) => String(r.id)), ...CENTRAL_EMPLOYER_IDS])];
       await client.query('SET LOCAL ROLE prima_app');
-      await client.query(`SELECT set_config('app.company_ids', $1, true)`, [named.rows.map((r) => String(r.id)).join(',')]);
+      await client.query(`SELECT set_config('app.company_ids', $1, true)`, [ids.join(',')]);
       await client.query(`SELECT set_config('app.user_id', '', true)`);
       await client.query(`SELECT set_config('app.group_user', 'off', true)`);
       await client.query(`SELECT set_config('app.walls', '', true)`);

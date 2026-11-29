@@ -38,6 +38,7 @@ import re
 import sys
 import time
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
 from typing import Any
 
 import httpx
@@ -321,7 +322,12 @@ async def move_one(
         except storage.StorageError as e:
             await db.rollback()
             return f"error:{e}", 0, 0
-    try_squeeze = squeeze and compress.skip_reason(f) is None
+    # P149d (live, 29 Nov 2026: the move stopped for 12 hours on a 19 MB video): re-encoding
+    # a video or sound file can take longer than one schedule run, so the same file was tried
+    # again and again. Moving never re-encodes them: they go up as they are (their quality
+    # untouched); the compress job may still make them smaller on its own.
+    media = Path(f.name or "").suffix.lower() in (compress.VIDEO_EXT | set(compress.AUDIO_EXT))
+    try_squeeze = squeeze and not media and compress.skip_reason(f) is None
     known_sha = f.sha256 or ""
     await db.commit()  # nothing stays open while the bytes travel
     now = _now()
@@ -471,6 +477,12 @@ async def compress_one(db: AsyncSession, file_id: str) -> tuple[str, int, int]:
     if f is None:
         return "gone", 0, 0
     reason = compress.skip_reason(f)
+    if not reason and Path(f.name or "").suffix.lower() in (
+        compress.VIDEO_EXT | set(compress.AUDIO_EXT)
+    ):
+        # P149d: re-encoding loses quality (the owner: "quality and content stay original")
+        # and can outlast a schedule run; older videos and sound files stay as they are.
+        reason = "video and sound stay as they are"
     if reason:
         await db.rollback()
         return reason, 0, 0

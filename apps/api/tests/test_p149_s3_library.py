@@ -284,6 +284,26 @@ async def test_reads_find_the_bytes_while_a_move_finishes(client, llm, temporal,
         assert await storage.read(db, f2) == b"draft bytes"  # from the database copy
 
 
+async def test_moving_never_reencodes_a_video(client, llm, temporal, s3, monkeypatch):
+    """P149d: re-encoding a video could outlast a schedule run, so the move retried it for
+    hours. A video goes up as it is, even in quiet hours."""
+    from agentic.documents import compress
+
+    def no_reencode(*_a, **_k):
+        raise AssertionError("the move must not compress a video")
+
+    monkeypatch.setattr(compress, "compress_bytes", no_reencode, raising=False)
+    await office(client)
+    ws = await _ws()
+    fid = await _db_file(ws, "taklimat.mp4", b"\x00\x00\x00\x18ftypmp42" + b"v" * 300_000)
+    await _bucket(client)
+    async with SessionLocal() as db:
+        t = await storage.primary(db, ws)
+    async with SessionLocal() as db:
+        result, before, after = await offload.move_one(db, t, fid, squeeze=True)
+    assert result == "moved" and before == after
+
+
 # ---------------------------------------------------------------- browsers
 
 
