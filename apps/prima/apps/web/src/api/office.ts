@@ -89,6 +89,12 @@ export interface OfficeMember {
   position_id?: string | null;
   /** P145: a shared or work mailbox, used only on the Microsoft 365 page (they sign in with `email`). */
   work_email?: string | null;
+  /** P150: Prima screens added on top of all their Prima role allows, and hidden from them. */
+  prima_add?: string[];
+  prima_hide?: string[];
+  /** P150: office permissions given to them, and taken from them, on top of their office role. */
+  permission_grant?: string[];
+  permission_revoke?: string[];
 }
 
 export type OfficeAccessKind = 'agentic' | 'prima_only';
@@ -148,6 +154,25 @@ export interface PrimaEffective {
   suggestion: { department: PrimaDepartment; adds: { id: string; title: string }[]; sensitive: boolean } | null;
 }
 
+/** P150: what a screen not opened by their Prima role would need (for the Add picker). */
+export interface PrimaScreenNeed {
+  kind: PrimaNeed['kind'];
+  departments: PrimaDepartment[];
+  jobs: string[];
+}
+
+/** P150: all their Prima role allows, with screens added on top and screens hidden. */
+export interface PrimaCustom {
+  /** False: a Prima staff record of their own (its role is set in Prima): screens can only be hidden. */
+  known: boolean;
+  /** How many screens their Prima role (and department) opens, less the hidden ones. */
+  from_role: number | null;
+  added: { id: string; title: string; opens: boolean; need: PrimaScreenNeed | null }[];
+  hidden: { id: string; title: string }[];
+  /** Every screen their role does not open, and what it needs. */
+  others: ({ id: string; title: string } & PrimaScreenNeed)[];
+}
+
 /** P99/P128: GET /api/members/{id}/prima: their Prima role, where it is set, and what they get there. */
 export interface PrimaRoleInfo {
   enabled: boolean;
@@ -156,6 +181,8 @@ export interface PrimaRoleInfo {
   where: string;
   record: string | null;
   effective: PrimaEffective | null;
+  /** P150: with all their Prima role allows (null with chosen screens). */
+  custom?: PrimaCustom | null;
 }
 
 /** P99: PUT /api/members/{id}/prima-access. Leave out what does not change. */
@@ -163,6 +190,25 @@ export interface PrimaAccessIn {
   access?: OfficeAccessKind;
   prima_modules?: string[] | null;
   prima_department?: PrimaDepartment | null;
+  /** P150: with all their Prima role allows: the whole list of screens added, and hidden. */
+  prima_add?: string[];
+  prima_hide?: string[];
+}
+
+/** P150: GET/PUT /api/members/{id}/permissions: their office role's permissions and their own changes. */
+export interface MemberPermissions {
+  user_id: string;
+  role: OfficeRole;
+  owner: boolean;
+  from_role: string[];
+  grant: string[];
+  revoke: string[];
+  effective: string[];
+  can_edit: boolean;
+  locked_reason: string | null;
+  /** What the signed-in person may give (owners: everything). */
+  givable: string[];
+  grantable: string[];
 }
 
 export type OfficeUnitKey = 'hr' | 'audit' | 'finance';
@@ -394,17 +440,24 @@ export const office = {
   /** P99: Prima's screens to choose from (members.manage). */
   primaModules: () => officeFetch<PrimaCatalog>('GET', '/api/members/prima-modules'),
   /** P128: what they get in Prima; `modules` and `department` explain the form before it is saved. */
-  memberPrima: (userId: string, preview?: { modules: string[] | null; department: PrimaDepartment | null }) => {
+  memberPrima: (userId: string, preview?: { modules: string[] | null; department: PrimaDepartment | null; add?: string[]; hide?: string[] }) => {
     const q = new URLSearchParams();
     if (preview) {
       q.set('modules', preview.modules === null ? 'all' : preview.modules.join(','));
       q.set('department', preview.department ?? 'none');
+      // P150: the screens added and hidden on the form (with all their Prima role allows).
+      if (preview.add) q.set('add', preview.add.join(','));
+      if (preview.hide) q.set('hide', preview.hide.join(','));
     }
     const qs = q.toString();
     return officeFetch<PrimaRoleInfo>('GET', `/api/members/${id(userId)}/prima${qs ? `?${qs}` : ''}`);
   },
   /** P99: what one member reaches (the office and Prima, or Prima only), their Prima screens and department. */
   setPrimaAccess: (userId: string, body: PrimaAccessIn) => officeFetch<OfficeMember | Held>('PUT', `/api/members/${id(userId)}/prima-access`, body),
+  /** P150: their office role's permissions and their own changes (owners and global admins change them). */
+  memberPermissions: (userId: string) => officeFetch<MemberPermissions>('GET', `/api/members/${id(userId)}/permissions`),
+  setMemberPermissions: (userId: string, body: { grant: string[]; revoke: string[] }) =>
+    officeFetch<MemberPermissions>('PUT', `/api/members/${id(userId)}/permissions`, body),
   /** P143b: the Library units the signed-in person opens (the ones they may give). */
   libraryUnits: () => officeFetch<{ units: OfficeUnit[] }>('GET', '/api/library/units'),
 

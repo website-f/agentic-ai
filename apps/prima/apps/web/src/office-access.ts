@@ -9,7 +9,12 @@ import type { Me } from './api';
  */
 export function officeNarrowed<T extends { view: string }>(items: T[], office?: Me['office']): T[] {
   const chosen = office?.modules;
-  if (!chosen) return items;
+  if (!chosen) {
+    // P150: all their Prima role allows, less the screens the office hid from them (never the ones everyone keeps).
+    const always = new Set(office?.always ?? []);
+    const hidden = new Set((office?.hidden ?? []).filter((v) => !always.has(v)));
+    return hidden.size ? items.filter((n) => !hidden.has(n.view)) : items;
+  }
   const keep = new Set([...chosen, ...(office?.always ?? [])]);
   return items.filter((n) => keep.has(n.view));
 }

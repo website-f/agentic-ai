@@ -341,7 +341,8 @@ def watch_view(type_: str, data: dict[str, Any], agent_ids: set[str]) -> dict[st
 BRANCH_EVENTS = frozenset({"intake.updated"})
 
 # P31: about one person's own computer (online, settings): for that person only.
-PERSONAL_EVENTS = frozenset({"device.status", "device.updated"})
+# P150: "member.access": this person's access was changed (their own office asks /me again).
+PERSONAL_EVENTS = frozenset({"device.status", "device.updated", "member.access"})
 
 KNOWLEDGE_EVENTS = frozenset(
     {"brain.page", "brain.dream", "skill.proposal", "skill.updated", "skill.used"}

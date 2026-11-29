@@ -506,13 +506,23 @@ async def _forward(
     body_out = ans.body
     if request.method == "GET" and path.strip("/") == "api/me" and ans.status == 200:
         m = await db.get(Membership, (principal.workspace_id, principal.user.id))
-        body_out = _with_office(ans, principal, own=m is not None and client.opens_own(m))
+        # P150: the screens hidden from them (with all their Prima role allows).
+        hide = (
+            modules.screens_of(m.prima_screens)[1]
+            if m is not None and m.prima_modules is None and not client.all_of_prima(m)
+            else []
+        )
+        body_out = _with_office(
+            ans, principal, own=m is not None and client.opens_own(m), hidden=hide
+        )
     if started:
         headers["server-timing"] = _timing(started, ans)
     return Response(body_out, status_code=ans.status, media_type=ans.content_type, headers=headers)
 
 
-def _with_office(ans: client.Answer, principal: Principal, own: bool = False) -> bytes:
+def _with_office(
+    ans: client.Answer, principal: Principal, own: bool = False, hidden: list[str] | None = None
+) -> bytes:
     """P99: Prima's "who am I" with what the office gives this person, so Prima's web hides
     the screens not chosen and the way back to the office of someone with Prima only. The
     office refuses those calls anyway (client.check_chosen, core/access.py)."""
@@ -527,6 +537,9 @@ def _with_office(ans: client.Answer, principal: Principal, own: bool = False) ->
         "primaOnly": principal.access == "prima_only",
         "modules": list(chosen) if chosen is not None else None,
         "always": list(modules.ALWAYS),
+        # P150: screens hidden from them on top of their Prima role (Prima's menu leaves them
+        # out; the office refuses their calls: client.check_chosen).
+        "hidden": list(hidden or []),
         # P101 (Fitri, 12 Nov 2026: "why it says welcome fauzan while i am logged in as
         # developer"): the person signed in to the office, for Prima's greeting and name.
         # Owners and the developer (an owner) open Prima as its top record

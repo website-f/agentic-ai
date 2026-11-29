@@ -39,9 +39,9 @@ MANAGERS = {
 
 def test_assistants_are_for_people_who_manage_others():
     assert {r for r in ROLES if can(r, "assistants.use")} == MANAGERS
-    # Staff keep their one agent (the twin) and nothing more.
+    # Staff keep their one agent (the twin) and nothing more (P150: and the forms meant for them).
     assert PERMISSIONS["staff"] == frozenset(
-        {"read", "work.write", "approvals.decide", "agents.own", "vault.own"}
+        {"read", "work.write", "approvals.decide", "agents.own", "vault.own", "forms.view"}
     )
 
 

@@ -425,6 +425,8 @@ def summarize(method: str, path: str, body: Any, names: _Names) -> Msg:
                 return Msg("Change what {name} reads in the Library", name=who)
             if action == "prima-access":
                 return Msg("Change {name}'s access and Prima modules", name=who)
+            if action == "permissions":  # P150
+                return Msg("Change {name}'s own permissions", name=who)
             if not action and m == "PATCH":
                 parts: list[Any] = []
                 if b.get("role"):

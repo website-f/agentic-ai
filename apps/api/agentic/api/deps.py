@@ -15,6 +15,7 @@ from ..core.db import get_db
 from ..core.security import (
     SCOPED_ROLES,
     can,
+    member_role,
     new_token,
     role_permissions,
     token_hash,
@@ -277,7 +278,8 @@ async def _load_principal(request: Request, db: AsyncSession) -> Principal:
     return Principal(
         user=user,
         workspace_id=session.workspace_id,
-        role=m.role,
+        # P150: their role with their own permission changes (core/security.MemberRole).
+        role=member_role(m.role, m.permission_overrides),
         session_id=session.id,
         branch_id=m.branch_id,
         department_id=m.department_id,

@@ -352,6 +352,58 @@ def clean(chosen: list[str] | None) -> list[str] | None:
     return [i for i in ids() if i in want and i not in ALWAYS]
 
 
+# ---------------------------------------------------------------- P150: added and hidden screens
+#
+# Fitri (29 Nov 2026): "make it I can add more to this role and remain 'all screens their prima
+# allows' instead of need to choose one by one". With all their Prima role allows (prima_modules
+# None) a member may also have screens added ("add") and screens hidden ("hide"):
+# Membership.prima_screens = {"add": [...], "hide": [...]}. An added screen opens when their own
+# Prima account has what Prima needs for it (prima/screen_access.py: usually a department, set
+# per person on the same page); a hidden one leaves their Prima menu and its calls are refused
+# here (client.check_chosen), for their screens and their AI alike. "Choose screens only"
+# (prima_modules) has neither: the list chosen is the whole of it.
+
+
+def screens_of(raw: object) -> tuple[list[str], list[str]]:
+    """(add, hide) of a saved Membership.prima_screens: known screens in the menu's order, the
+    ones everyone keeps never hidden (nor added: they always come), never both."""
+    if not isinstance(raw, dict):
+        return [], []
+
+    def ids_in(v: object) -> set[str]:
+        return {x for x in v if isinstance(x, str)} if isinstance(v, list | tuple) else set()
+
+    add, hide = ids_in(raw.get("add")), ids_in(raw.get("hide"))
+    keep = set(ALWAYS)
+    return (
+        [i for i in ids() if i in add and i not in hide and i not in keep],
+        [i for i in ids() if i in hide and i not in add and i not in keep],
+    )
+
+
+def allows_hidden(
+    method: str,
+    path: str,
+    hide: list[str] | tuple[str, ...],
+    have: frozenset[str] | set[str] | None = None,
+    add: list[str] | tuple[str, ...] = (),
+) -> bool:
+    """With all their Prima role allows and these screens hidden, whether this call may go to
+    Prima (which still decides). `have`: the screens their Prima account opens, when known.
+    Refused: a call only hidden screens make (or, `have` known, one no screen they keep makes
+    while a hidden one does). Prima's frame (every screen) and calls of no screen are not."""
+    if not hide:
+        return True
+    views = screens_for(method, path)
+    if not views or "*" in views:
+        return True
+    hidden = set(hide)
+    if have is None:
+        return not views <= hidden
+    kept = (set(have) | set(add) | set(ALWAYS)) - hidden
+    return bool(views & kept) or not (views & hidden)
+
+
 if __name__ == "__main__":
     out = build(Path(sys.argv[1]))
     sys.stdout.buffer.write((json.dumps(out, indent=1, ensure_ascii=False) + "\n").encode("utf-8"))

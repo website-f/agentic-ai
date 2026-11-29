@@ -49,6 +49,7 @@ async def owner_principal(ctx: ToolContext) -> Any:
     """The person a personal AI (or twin) works for, as the API would see them (their role,
     company, department, Library grants); None for a company agent."""
     from ..api.deps import Principal
+    from ..core.security import member_role
     from ..knowledge import dept_scope, grants
     from ..models import Membership, User
 
@@ -65,7 +66,7 @@ async def owner_principal(ctx: ToolContext) -> Any:
         p = Principal(
             user=u,
             workspace_id=ctx.workspace.id,
-            role=m.role,
+            role=member_role(m.role, m.permission_overrides),  # P150: with their own changes
             session_id="agent",
             branch_id=m.branch_id,
             department_id=m.department_id,

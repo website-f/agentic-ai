@@ -148,6 +148,12 @@ class Membership(Timestamps, Base):
         ForeignKey("org_positions.id", ondelete="SET NULL")
     )
     work_email: Mapped[str | None] = mapped_column(String(254))
+    # P150 (migration 0089): this person's own office permissions on top of their role,
+    # {"grant": [...], "revoke": [...]} (core/security.MemberRole), and their own Prima screens
+    # on top of all their Prima role allows, {"add": [...], "hide": [...]} (prima/modules.py).
+    # None = none. Set on their member page by an owner or a global admin.
+    permission_overrides: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
+    prima_screens: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
 
     user: Mapped[User] = relationship(lazy="joined", foreign_keys=[user_id])
     # P98: every branch this member works in (the home branch_id included; loaded with the

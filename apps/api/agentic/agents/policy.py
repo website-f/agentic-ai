@@ -25,7 +25,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from ..api.scope import Scope
 from ..assistants.names import ASSISTANT_ONLY
 from ..core.config import settings
-from ..core.security import can
+from ..core.security import can, member_role
 from ..devices.core import PC_TOOLS, has_device, personal
 from ..engine import compliance
 from ..microsoft.access import MAIL_TOOLS, TEAMS_TOOLS, has_mailbox, has_teams
@@ -117,7 +117,7 @@ async def chat_approver(db: AsyncSession, agent: Agent, user_id: str | None) -> 
     if agent.owner_user_id == user_id:
         return user_id
     m = await db.get(Membership, (agent.workspace_id, user_id))
-    if m is None or not can(m.role, "approvals.decide"):
+    if m is None or not can(member_role(m.role, m.permission_overrides), "approvals.decide"):
         return None
     scope = Scope.of_member(m)
     return user_id if scope.sees_agent(agent) else None

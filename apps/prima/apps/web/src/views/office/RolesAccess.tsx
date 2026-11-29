@@ -37,6 +37,21 @@ export const AREAS: Area[] = [
   },
   { key: 'work', section: WORK, label: 'Give work to the AI', hint: 'Tasks, chat and workflows.', perms: ['work.write'] },
   { key: 'approvals', section: WORK, label: 'Approvals', hint: 'Decide what agents ask before they act.', perms: ['approvals.decide'] },
+  // P150: Forms & reports, its own two permissions (seeing and handing in; adding and reviewing forms).
+  {
+    key: 'forms-see',
+    section: WORK,
+    label: 'Forms & reports: see and hand in',
+    hint: 'Open Forms & reports, download the forms meant for them and hand them in.',
+    perms: ['forms.view'],
+  },
+  {
+    key: 'forms-manage',
+    section: WORK,
+    label: 'Forms & reports: create and review forms',
+    hint: 'Add and change their company’s forms, see who handed in, and accept or return them.',
+    perms: ['forms.manage'],
+  },
   {
     key: 'assistants',
     section: WORK,

@@ -29,7 +29,7 @@ router = APIRouter(prefix="/api/auth", tags=["auth"])
 
 
 async def _me(db: AsyncSession, user: User, workspace_id: str, role: str) -> MeOut:
-    from ...core.security import effective
+    from ...core.security import member_effective, member_role
     from ...models import Branch, Department, Membership
     from ..schemas import BranchRef, ScopeOut
     from ..scope import Scope
@@ -37,6 +37,7 @@ async def _me(db: AsyncSession, user: User, workspace_id: str, role: str) -> MeO
     ws = await db.get(Workspace, workspace_id)
     assert ws is not None
     m = await db.get(Membership, (workspace_id, user.id))
+    overrides = m.permission_overrides if m is not None else None
     sc = (
         Scope.of(role, user.id, m.branch_id, m.department_id, branch_ids=m.branch_ids)
         if m
@@ -86,11 +87,13 @@ async def _me(db: AsyncSession, user: User, workspace_id: str, role: str) -> MeO
             is_developer=is_developer(user, role),
         ),
         workspace=WorkspaceOut(id=ws.id, name=ws.name, slug=ws.slug, timezone=ws.timezone),
-        role=role,  # type: ignore[arg-type]
+        role=str(role),  # type: ignore[arg-type]
+        # P150: and this person's own changes on top of their role.
         permissions=sorted(
-            effective(role, ws.settings) | await _extra_permissions(db, ws.id, user.id, role)
+            member_effective(role, ws.settings, overrides)
+            | await _extra_permissions(db, ws.id, user.id, role)
         ),
-        assignable_roles=_assignable(role, ws.settings),
+        assignable_roles=_assignable(member_role(role, overrides), ws.settings),
         # P99: Prima only (the app opens Prima for them) and their chosen Prima screens.
         access="prima_only" if m and is_prima_only(m.access, role) else "agentic",
         prima_modules=m.prima_modules if m and role != "owner" else None,

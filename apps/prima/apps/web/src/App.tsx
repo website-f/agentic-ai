@@ -25,7 +25,7 @@ import { SurveysView } from './views/Surveys';
 import { forgetOwner, lastOwner, rememberSetup, syncSurveys } from './survey/offline';
 import { NavMenu } from './NavMenu';
 import { AppGrid, AppSwitcher, SpacePhoneBar, SpaceRailHead, SpotSearch } from './Spaces';
-import { framed as inFrame, isShown, onOfficeGo, onShown, tellOffice } from './office-embed';
+import { framed as inFrame, isShown, onOfficeAccess, onOfficeGo, onShown, tellOffice } from './office-embed';
 import { LaunchpadView, SpaceRoute } from './views/SpaceRoute';
 import { appsOf, rememberView, sidebarLayout, spaceLayout, spaceOf, usesApps, type SpaceId } from './nav-catalog';
 import { asTop, myName, officeNarrowed, primaOnly } from './office-access';
@@ -971,6 +971,20 @@ function AppBody() {
       },
     );
   }, []);
+
+  // P150: the office changed this person's access (their member page was saved): who they are again, so the menu
+  // and screens follow without a reload.
+  useEffect(
+    () =>
+      onOfficeAccess(() => {
+        if (!signedIn.current) return;
+        api.me().then(
+          (m) => setMe(m),
+          () => undefined,
+        );
+      }),
+    [],
+  );
 
   useEffect(() => {
     const ended = () => {

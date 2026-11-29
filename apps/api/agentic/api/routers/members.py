@@ -25,6 +25,7 @@ from ...core.security import (
     acting_for,
     can,
     hash_password,
+    personal_overrides,
     role_permissions,
     temp_password,
 )
@@ -48,7 +49,7 @@ from ...org import hierarchy as org_chart
 from ...prima import autolink, mirror, modules, org_sync, screen_access
 from ...prima import client as prima_client
 from ...prima.client import PrimaError
-from ...services import audit, identity
+from ...services import audit, events, identity
 from ...teams import people
 from ...teams.branches import member_in_branches, ordered, set_branches
 from ..deps import Principal, api_error, current_principal, is_developer, require
@@ -127,7 +128,22 @@ def _out(
         job_title=m.job_title,
         position_id=m.position_id,  # P145
         work_email=m.work_email,
+        **_own_access(m),  # P150
     )
+
+
+def _own_access(m: Membership) -> dict[str, list[str]]:
+    """P150: their own Prima screens (added, hidden) and office permissions (given, taken)."""
+    if m.role == "owner":
+        return {}
+    add, hide = modules.screens_of(m.prima_screens) if m.prima_modules is None else ([], [])
+    grant, revoke = personal_overrides(m.permission_overrides)
+    return {
+        "prima_add": add,
+        "prima_hide": hide,
+        "permission_grant": sorted(grant),
+        "permission_revoke": sorted(revoke),
+    }
 
 
 def _grants_out(m: Membership) -> LibraryGrants | None:
@@ -943,6 +959,8 @@ async def update_member(
         # P128: their own Prima account follows their new office role and Prima department
         # now, after the answer, not only on their next Prima open (the same path: ensure).
         autolink.later(background, principal.workspace_id, [user_id])
+        # P150: their open office asks again who they are (menu, buttons, Prima's frame).
+        await events.publish(principal.workspace_id, "member.access", {"user_id": user_id})
     return await _one_out(db, principal, user_id)
 
 
@@ -1694,6 +1712,11 @@ async def change_access(
         # P99: owners always have the office and all of Prima.
         before["access"], before["prima_modules"] = m.access, m.prima_modules
         m.access, m.prima_modules = AGENTIC, None
+    if role == "owner" and (m.prima_screens is not None or m.permission_overrides is not None):
+        # P150: and everything: their own screens and permissions are let go.
+        before["prima_screens"] = m.prima_screens
+        before["permission_overrides"] = m.permission_overrides
+        m.prima_screens, m.permission_overrides = None, None
     await audit.record(
         db,
         principal.workspace_id,
@@ -1956,6 +1979,57 @@ def check_prima_access(
     return new_access, new_chosen
 
 
+async def check_prima_screens(
+    db: AsyncSession,
+    principal: Principal,
+    m: Membership,
+    chosen: list[str] | None,
+    add: list[str] | None,
+    hide: list[str] | None,
+) -> dict[str, list[str]] | None:
+    """P150: the Prima screens added on top of all their Prima role allows and the ones hidden
+    from them, as saved (None: none); `add` / `hide` None keeps what they had. With chosen
+    screens there are none: the list chosen is the whole of it. Nobody adds a screen they do
+    not have themselves (outside their own chosen screens, or hidden from them)."""
+    if chosen is not None:
+        return None
+    old_add, old_hide = modules.screens_of(m.prima_screens)
+    known = set(modules.ids())
+    for v in [*(add or []), *(hide or [])]:
+        if v not in known:
+            raise api_error(
+                status.HTTP_422_UNPROCESSABLE_CONTENT,
+                "bad_module",
+                "Pick Prima screens from the list.",
+            )
+    want_add = old_add if add is None else list(add)
+    want_hide = old_hide if hide is None else list(hide)
+    if set(want_add) & set(want_hide):
+        raise api_error(
+            status.HTTP_422_UNPROCESSABLE_CONTENT,
+            "add_and_hide",
+            "A Prima screen cannot be both added and hidden.",
+        )
+    new_add, new_hide = modules.screens_of({"add": want_add, "hide": want_hide})
+    given = set(new_add) - set(old_add)
+    if principal.role != "owner" and given:
+        mine = await db.get(Membership, (principal.workspace_id, principal.user.id))
+        if mine is not None:
+            if mine.prima_modules is not None:
+                outside = given - set(mine.prima_modules) - set(modules.ALWAYS)
+            else:
+                outside = given & set(modules.screens_of(mine.prima_screens)[1])
+            if outside:
+                raise api_error(
+                    status.HTTP_403_FORBIDDEN,
+                    "more_access",
+                    "You can give only the Prima screens you have yourself.",
+                )
+    if not new_add and not new_hide:
+        return None
+    return {"add": new_add, "hide": new_hide}
+
+
 def check_prima_department(role: str, department: str | None) -> str | None:
     """P106: the Prima department this person's own Prima account may get (None: none). HR
     opens Prima's HR and pay walls and is for central staff only, never a branch manager
@@ -1986,8 +2060,11 @@ async def set_prima_access(
     set_chosen: bool,
     department: str | None = None,
     set_department: bool = False,
+    add: list[str] | None = None,
+    hide: list[str] | None = None,
 ) -> Membership:
-    """One person's access and Prima screens (P106: and Prima department), with every rule;
+    """One person's access and Prima screens (P106: and Prima department; P150: screens added
+    on top of all their Prima role allows, and hidden: None keeps them), with every rule;
     the caller commits."""
     _prima_access_editor(principal)
     if user_id == principal.user.id:
@@ -2006,20 +2083,31 @@ async def set_prima_access(
             "owner_access",
             "Owners always have the office and all of Prima.",
         )
-    before = {"access": m.access, "prima_modules": m.prima_modules}
+    before: dict[str, object] = {"access": m.access, "prima_modules": m.prima_modules}
     new_access, new_chosen = check_prima_access(
         principal, m.role, access, chosen, m.access, m.prima_modules, set_chosen
     )
     new_dept = check_prima_department(m.role, department) if set_department else m.prima_department
     if new_dept != m.prima_department:
         before["prima_department"] = m.prima_department
-    if new_access == m.access and new_chosen == m.prima_modules and new_dept == m.prima_department:
+    new_screens = await check_prima_screens(db, principal, m, new_chosen, add, hide)
+    if new_screens != m.prima_screens:
+        before["prima_screens"] = m.prima_screens
+    if (
+        new_access == m.access
+        and new_chosen == m.prima_modules
+        and new_dept == m.prima_department
+        and new_screens == m.prima_screens
+    ):
         return m
     after: dict[str, object] = {"access": new_access, "prima_modules": new_chosen}
     if new_dept != m.prima_department:
         # P106: their own Prima account is brought up to date the next time they open Prima.
         after["prima_department"] = new_dept
+    if new_screens != m.prima_screens:
+        after["prima_screens"] = new_screens
     m.access, m.prima_modules, m.prima_department = new_access, new_chosen, new_dept
+    m.prima_screens = new_screens
     await audit.record(
         db,
         principal.workspace_id,
@@ -2044,7 +2132,16 @@ async def put_prima_access(
     """P99: what one member reaches (the office and Prima, or Prima only) and their screens;
     P106: and their Prima department (P128: given to their own Prima account at once)."""
     fields = body.model_fields_set
-    if body.access is None and not {"prima_modules", "prima_department"} & fields:
+    if (
+        body.access is None
+        and not {
+            "prima_modules",
+            "prima_department",
+            "prima_add",
+            "prima_hide",
+        }
+        & fields
+    ):
         raise api_error(
             status.HTTP_422_UNPROCESSABLE_CONTENT, "nothing_to_change", "Nothing to change."
         )
@@ -2057,9 +2154,13 @@ async def put_prima_access(
         "prima_modules" in fields,
         body.prima_department,
         "prima_department" in fields,
+        body.prima_add,
+        body.prima_hide,
     )
     await db.commit()
     autolink.later(background, principal.workspace_id, [user_id])  # P128
+    # P150: their open office asks again who they are; Prima's frame reloads its menu.
+    await events.publish(principal.workspace_id, "member.access", {"user_id": user_id})
     return await _one_out(db, principal, user_id)
 
 
@@ -2194,11 +2295,78 @@ def _preview(
     return chosen, dept
 
 
+def _preview_screens(
+    m: Membership, add_q: str | None, hide_q: str | None
+) -> tuple[list[str], list[str]]:
+    """P150: the screens added and hidden to explain: the saved ones, or the form's."""
+    add, hide = modules.screens_of(m.prima_screens)
+    known = set(modules.ids())
+    for q, which in ((add_q, "add"), (hide_q, "hide")):
+        if q is None:
+            continue
+        want = [x for x in q.split(",") if x]
+        if any(x not in known for x in want):
+            raise api_error(
+                status.HTTP_422_UNPROCESSABLE_CONTENT,
+                "bad_module",
+                "Pick Prima screens from the list.",
+            )
+        if which == "add":
+            add = want
+        else:
+            hide = want
+    return modules.screens_of({"add": add, "hide": [x for x in hide if x not in add]})
+
+
+def _need_out(n: screen_access.Need) -> dict[str, object]:
+    lang = current_lang()
+    return {
+        "kind": n.kind,
+        "departments": n.departments,
+        "jobs": [j.get(lang) or j["en"] for j in n.jobs],
+    }
+
+
+def _custom_out(
+    have: list[str] | None, role: str | None, add: list[str], hide: list[str]
+) -> dict[str, object]:
+    """P150: all their Prima role allows, with screens added and hidden: how many screens
+    their role (and department) opens, each added screen and whether it opens (else what it
+    needs), the hidden ones, and what every other screen would need (for the Add picker).
+    `have` None: their Prima staff record's role is set in Prima (the office cannot add)."""
+    names = {x["id"]: x["title"] for x in _screen_names(list(modules.ids()))}
+    opens = set(have or [])
+    always = set(modules.ALWAYS)
+    others = (
+        [v for v in modules.ids() if v not in opens and v not in always]
+        if have is not None and role
+        else []
+    )
+    needs = {v: _need_out(screen_access.need(v, role)) for v in others} if role else {}
+    return {
+        "known": have is not None,
+        "from_role": len([v for v in have or [] if v not in hide]) if have is not None else None,
+        "added": [
+            {
+                "id": v,
+                "title": names.get(v, v),
+                "opens": have is None or v in opens,
+                "need": None if have is None or v in opens else needs.get(v),
+            }
+            for v in add
+        ],
+        "hidden": [{"id": v, "title": names.get(v, v)} for v in hide],
+        "others": [{"id": v, "title": names.get(v, v), **needs[v]} for v in others],
+    }
+
+
 @router.get("/{user_id}/prima")
 async def member_prima(
     user_id: str,
     modules_q: str | None = Query(default=None, alias="modules", max_length=4000),
     department_q: str | None = Query(default=None, alias="department", max_length=40),
+    add_q: str | None = Query(default=None, alias="add", max_length=4000),
+    hide_q: str | None = Query(default=None, alias="hide", max_length=4000),
     principal: Principal = Depends(require("members.manage")),
     db: AsyncSession = Depends(get_db),
 ) -> dict[str, object]:
@@ -2206,11 +2374,13 @@ async def member_prima(
     P128: and what they really get there (`effective`: their Prima role and department, the
     screens that open, and what each picked screen that does not open needs), by Prima's own
     menu rule (prima/screen_access.py). `modules` and `department` explain the form before it
-    is saved."""
+    is saved. P150: `custom` (with all their Prima role allows): the screens added on top and
+    hidden (`add`, `hide` explain the form's), see _custom_out."""
     m = await _membership(db, principal.workspace_id, user_id)
     if not _member_in_scope(principal, m):
         raise api_error(status.HTTP_404_NOT_FOUND, "member_not_found", "That member is not here.")
     chosen, dept = _preview(m, modules_q, department_q)
+    add, hide = _preview_screens(m, add_q, hide_q) if chosen is None else ([], [])
     out: dict[str, object] = {
         "enabled": prima_client.enabled(principal.workspace_id),
         "role": None,
@@ -2218,6 +2388,7 @@ async def member_prima(
         "where": "",
         "record": None,
         "effective": None,
+        "custom": None,
     }
     if not out["enabled"]:
         out["where"] = render(Msg("Prima is not set up on this server."))
@@ -2228,7 +2399,10 @@ async def member_prima(
         out["where"] = render(
             Msg("The developer opens Prima as their own account (set on the Prima page).")
         )
-        out["effective"] = _effective_out(screen_access.explain("pwvsb_officer", dept, None))
+        e = screen_access.explain("pwvsb_officer", dept, None)
+        out["custom"] = _custom_out(e.screens, "pwvsb_officer", add, hide)
+        e.screens = [v for v in e.screens if v not in hide]
+        out["effective"] = _effective_out(e)
         return out
     if prima_client.opens_as_top(m):
         out["role"], out["role_label"] = "director", _prima_role("director")
@@ -2238,12 +2412,15 @@ async def member_prima(
             else Msg("Owners open Prima as its top record (the CEO).")
         )
         top = None if prima_client.all_of_prima(m) else chosen
+        lead = screen_access.leaders(top)
+        if chosen is None:
+            out["custom"] = _custom_out(lead, "director", add, hide)
         out["effective"] = {
             "role": "director",
             "role_label": _prima_role("director"),
             "department": None,
             "how": "top",
-            "screens": _screen_names(screen_access.leaders(top)),
+            "screens": _screen_names([v for v in lead if v not in hide]),
             "needs": [],
             "company_access": [],
             "suggestion": None,
@@ -2256,9 +2433,18 @@ async def member_prima(
         # Their own Prima account (made on their first open when they have no staff record of
         # their own): Prima opens what its menu gives this role and department.
         refused = link.department_refused if link is not None else None
-        out["effective"] = _effective_out(
-            screen_access.explain(auto, dept, chosen, refused=refused)
-        )
+        e = screen_access.explain(auto, dept, chosen, refused=refused)
+        if chosen is None:
+            out["custom"] = _custom_out(e.screens, auto, add, hide)
+            # The added screens Prima will not open yet, and the department that opens most.
+            e.needs = [screen_access.need(v, auto) for v in add if v not in e.screens]
+            if e.needs and e.how != "refused":
+                e.suggestion = screen_access.suggest(auto, e.department, add)
+            e.screens = [v for v in e.screens if v not in hide]
+        out["effective"] = _effective_out(e)
+    elif chosen is None:
+        # P150: a Prima staff record: its role is set in Prima; screens can only be hidden.
+        out["custom"] = _custom_out(None, None, add, hide)
     if link is None:
         out["role"], out["role_label"] = auto, _prima_role(auto)
         out["where"] = render(

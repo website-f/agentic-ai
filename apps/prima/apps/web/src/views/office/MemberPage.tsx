@@ -8,7 +8,9 @@
  *   Job role       position from the group structure (the PDFs) or a new one, company, department,
  *                  job title, reports to                        PUT /api/members/{id}/position, POST /api/org/structure/positions
  *   Agentic access the office role (permission level) and what it gives                          PATCH /api/members/{id}
- *   Prima access   Agentic + Prima or Prima only, the Prima screens (ticked), Prima department, and
+ *                  P150: permissions added or taken away for this person only     GET/PUT /api/members/{id}/permissions
+ *   Prima access   Agentic + Prima or Prima only, the Prima screens (P150: all their role allows with screens added
+ *                  and hidden, or chosen one by one), Prima department, and
  *                  what Prima will really open (the office's Members > Access, P99/P128)   PUT /api/members/{id}/prima-access
  *   Library access what of the Library they read, units and companies given (P144)          PUT /api/members/{id}/library
  *   Remove         DELETE /api/members/{id}
@@ -35,6 +37,7 @@ import {
   type OfficeRole,
   type PrimaAccessIn,
   type PrimaCatalog,
+  type PrimaCustom,
   type PrimaDepartment,
   type PrimaEffective,
   type PrimaNeed,
@@ -44,7 +47,7 @@ import { Card, Facts } from '../../kit';
 import { SearchSelect, type SelectOption } from '../../SearchSelect';
 import { Chip, ErrorNotice, Loading, dateLabel, useAction, useLoad } from '../../ui';
 import { EmailSignin, LibraryAccess, PlaceFields, RemoveMember, ResetMicrosoft, STATUS_TONE, placeOf, placeProblem, samePlace, type Place } from './Members';
-import { AREAS, SECTIONS } from './RolesAccess';
+import { AREAS, SECTIONS, type Area } from './RolesAccess';
 import {
   Field,
   PLACED,
@@ -166,8 +169,8 @@ export function MemberPage({ userId, onBack, backLabel }: { userId: string; onBa
         structError={struct.error}
         isMe={isMe}
       />
-      <AgenticCard key={k(m.role, m.branch_id, m.department_id)} member={m} companies={comps} isMe={isMe} />
-      <PrimaCard key={k(m.access, m.prima_modules, m.prima_department, m.role)} member={m} isMe={isMe} />
+      <AgenticCard key={k(m.role, m.branch_id, m.department_id, m.permission_grant, m.permission_revoke)} member={m} companies={comps} isMe={isMe} />
+      <PrimaCard key={k(m.access, m.prima_modules, m.prima_department, m.role, m.prima_add, m.prima_hide)} member={m} isMe={isMe} />
       <Card id="mp-library" title="Library access" sub="What of the Library they and their AI read, and what more was given to them.">
         {mayLibrary ? (
           <LibraryAccess key={k(m.library_scope, m.uploads_for_others, m.library_grants)} member={m} companies={comps} bare />
@@ -616,7 +619,6 @@ function AddRoleForm({ struct, member, near, onDone }: { struct: Structure; memb
 
 function AgenticCard({ member, companies, isMe }: { member: OfficeMember; companies: OfficeCompany[]; isMe: boolean }) {
   const p = usePowers();
-  const { go } = useApp();
   const act = useAction();
   const assignable = assignableRoles(p.me);
   const touchable = assignable.includes(member.role);
@@ -624,7 +626,6 @@ function AgenticCard({ member, companies, isMe }: { member: OfficeMember; compan
   const [role, setRole] = useState<OfficeRole>(member.role);
   const start = placeOf(member);
   const [place, setPlace] = useState<Place>(start);
-  const access = useLoad(() => (p.owner ? office.roleAccess() : Promise.resolve(null)), [p.owner]);
   const locked = !p.people
     ? 'Only people who manage members change roles.'
     : isMe
@@ -644,7 +645,6 @@ function AgenticCard({ member, companies, isMe }: { member: OfficeMember; compan
     await act.run(() => office.updateMember(member.user_id, { role, ...placementBody(role, next.companyIds, next.departmentId) }), saved('Office role saved.'));
   };
 
-  const perms = role === 'owner' ? null : new Set(access.data?.roles.find((r) => r.role === role)?.effective ?? []);
   const roleOptions: SelectOption[] = roles.map((r) => ({ value: r, label: r === 'hod' ? 'Head of department (HOD)' : ROLE_INFO[r].label }));
 
   return (
@@ -691,51 +691,193 @@ function AgenticCard({ member, companies, isMe }: { member: OfficeMember; compan
             </div>
           )}
         </form>
-        <div className="mp-perms">
-          <h3 className="oa-h3">What this role gives</h3>
-          {role === 'owner' ? (
-            <p className="small">Everything, including owner access, making other owners and changing what each role may do.</p>
-          ) : !p.owner ? (
-            <p className="small muted">Only an owner sees exactly what each role may do, permission by permission.</p>
-          ) : access.error ? (
-            <ErrorNotice error={access.error} />
-          ) : !access.data ? (
-            <Loading what="what the role gives" />
-          ) : (
-            <div className="mp-perm-sections">
-              {SECTIONS.map((sec) => (
-                <div key={sec} className="mp-perm-section">
-                  <span className="mp-perm-title">{sec}</span>
-                  <ul>
-                    {AREAS.filter((a) => a.section === sec).map((a) => {
-                      const on = !!perms && a.perms.every((x) => perms.has(x));
-                      return (
-                        <li key={a.key} className={on ? 'mp-on' : 'mp-off'} title={a.hint}>
-                          {on ? <CheckCircleIcon size={15} weight="fill" aria-hidden="true" /> : <MinusCircleIcon size={15} aria-hidden="true" />}
-                          <span>{a.label}</span>
-                          <span className="mp-vh">{on ? 'Yes' : 'No'}</span>
-                        </li>
-                      );
-                    })}
-                  </ul>
-                </div>
-              ))}
-            </div>
-          )}
-          <p className="small muted">
-            Everyone with the same office role gets the same permissions: the office has no extra or withheld permissions for one person. To change what a
-            role may do, an owner uses Roles and access.
-          </p>
-          {p.owner && (
-            <div>
-              <button type="button" className="btn btn-sm" onClick={() => go({ view: 'members', tab: 'roles' })}>
-                Open Roles and access
-              </button>
-            </div>
-          )}
-        </div>
+        <AgenticPermissions key={JSON.stringify([member.permission_grant, member.permission_revoke])} member={member} isMe={isMe} pendingRole={roleChanged} />
       </div>
     </Card>
+  );
+}
+
+// ---------- P150: Agentic permissions, per person on top of their office role ----------
+
+const sameSet = (a: string[], b: string[]) => a.length === b.length && [...a].sort().join() === [...b].sort().join();
+
+/** "From role: N · Added: X · Removed: Y", for permissions and for Prima screens. */
+function Summary({ unit, fromRole, added, removed, removedWord = 'Removed' }: { unit: string; fromRole: number | null; added: number; removed: number; removedWord?: string }) {
+  return (
+    <p className="mp-summary small" aria-live="polite">
+      <span>
+        <span className="muted">From role:</span> <b>{fromRole ?? '–'}</b> <span>{unit}</span>
+      </span>
+      <span aria-hidden="true">·</span>
+      <span>
+        <span className="muted">Added:</span> <b>{added}</b>
+      </span>
+      <span aria-hidden="true">·</span>
+      <span>
+        <span className="muted">{`${removedWord}:`}</span> <b>{removed}</b>
+      </span>
+    </p>
+  );
+}
+
+/**
+ * Fitri (29 Nov 2026): "each people may have the same role but in each department they will get different access ...
+ * some users can see forms & reports in Agentic but some of them don't have access to create a form, so make it I can
+ * give permission as well, not only for Prima, for Agentic as well." What their office role gives, area by area, with a
+ * permission given to or taken from this person only. Owners and global admins change it; it applies from their next
+ * click (GET/PUT /api/members/{id}/permissions).
+ */
+function AgenticPermissions({ member, isMe, pendingRole }: { member: OfficeMember; isMe: boolean; pendingRole: boolean }) {
+  const p = usePowers();
+  const { go } = useApp();
+  const act = useAction();
+  const mayRead = p.members || p.owner || p.me.role === 'admin';
+  const load = useLoad(() => (mayRead ? office.memberPermissions(member.user_id) : Promise.resolve(null)), [member.user_id, mayRead]);
+  const d = load.data;
+  const [draft, setDraft] = useState<{ grant: string[]; revoke: string[] } | null>(null);
+  if (member.role === 'owner')
+    return (
+      <section className="mp-perms" aria-labelledby="mp-agentic-perms">
+        <h3 className="oa-h3" id="mp-agentic-perms">
+          Agentic permissions
+        </h3>
+        <p className="small">Everything, including owner access, making other owners and changing what each role may do.</p>
+      </section>
+    );
+  if (!mayRead)
+    return (
+      <section className="mp-perms" aria-labelledby="mp-agentic-perms">
+        <h3 className="oa-h3" id="mp-agentic-perms">
+          Agentic permissions
+        </h3>
+        <p className="small muted">Owners, admins, management and HR see exactly what someone may do, permission by permission.</p>
+      </section>
+    );
+  const grant = draft?.grant ?? d?.grant ?? [];
+  const revoke = draft?.revoke ?? d?.revoke ?? [];
+  const fromRole = new Set(d?.from_role ?? []);
+  const givable = new Set(d?.givable ?? []);
+  const roleHas = (a: Area) => a.perms.every((x) => fromRole.has(x));
+  const hasNow = (a: Area) => (roleHas(a) && !a.perms.some((x) => revoke.includes(x))) || a.perms.every((x) => grant.includes(x));
+  const isAdded = (a: Area) => a.perms.some((x) => grant.includes(x));
+  const isRemoved = (a: Area) => a.perms.some((x) => revoke.includes(x));
+  const dirty = !!d && !!draft && (!sameSet(draft.grant, d.grant) || !sameSet(draft.revoke, d.revoke));
+  const editable = !!d?.can_edit && !isMe;
+
+  const toggle = (a: Area, on: boolean) => {
+    const g = new Set(grant);
+    const r = new Set(revoke);
+    for (const x of a.perms) {
+      if (on) {
+        r.delete(x);
+        if (!fromRole.has(x)) g.add(x);
+      } else {
+        g.delete(x);
+        if (fromRole.has(x)) r.add(x);
+      }
+    }
+    setDraft({ grant: [...g].sort(), revoke: [...r].sort() });
+  };
+  const save = async () => {
+    if (!dirty || !draft) return;
+    const r = await act.run(
+      () => office.setMemberPermissions(member.user_id, draft),
+      'Permissions saved. They have them from their next click, in the office and here.',
+    );
+    if (r) setDraft(null);
+  };
+
+  return (
+    <section className="mp-perms" aria-labelledby="mp-agentic-perms">
+      <h3 className="oa-h3" id="mp-agentic-perms">
+        Agentic permissions
+      </h3>
+      <p className="small muted">
+        What their office role gives, with permissions added or taken away for this person only. Everyone else with the same role keeps the role’s.
+      </p>
+      {load.error ? (
+        <ErrorNotice error={load.error} />
+      ) : !d ? (
+        <Loading what="their permissions" />
+      ) : (
+        <>
+          <Summary
+            unit="permissions"
+            fromRole={AREAS.filter(roleHas).length}
+            added={AREAS.filter(isAdded).length}
+            removed={AREAS.filter(isRemoved).length}
+          />
+          {pendingRole && <p className="notice small">These are for their saved office role. Save the new role first, then add or take away permissions.</p>}
+          {!editable && d.locked_reason && <p className="small muted">{d.locked_reason}</p>}
+          <div className="mp-perm-sections">
+            {SECTIONS.map((sec) => (
+              <div key={sec} className="mp-perm-section">
+                <span className="mp-perm-title">{sec}</span>
+                <ul>
+                  {AREAS.filter((a) => a.section === sec).map((a) => {
+                    const on = hasNow(a);
+                    const added = isAdded(a);
+                    const removed = isRemoved(a);
+                    // Giving needs the giver to have it themselves; taking away never does.
+                    const blocked = !on && !roleHas(a) && !a.perms.every((x) => givable.has(x));
+                    return (
+                      <li key={a.key} className="mp-perm-row" data-changed={added || removed || undefined}>
+                        <label className="mp-perm-toggle" title={a.hint}>
+                          <input
+                            type="checkbox"
+                            checked={on}
+                            disabled={!editable || pendingRole || blocked || act.busy}
+                            onChange={(ev) => toggle(a, ev.target.checked)}
+                          />
+                          <span className="mp-perm-text">
+                            <span className={on ? 'mp-on' : 'mp-off'}>
+                              {on ? <CheckCircleIcon size={14} weight="fill" aria-hidden="true" /> : <MinusCircleIcon size={14} aria-hidden="true" />}{' '}
+                              <span>{a.label}</span>
+                            </span>
+                            <small className="muted">{a.hint}</small>
+                            {added && <small className="mp-added">Added for them</small>}
+                            {removed && <small className="mp-need">Taken away for them</small>}
+                            {blocked && editable && <small className="muted">Only someone who has it can give it.</small>}
+                          </span>
+                        </label>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </div>
+            ))}
+          </div>
+          {editable && (
+            <>
+              <ErrorNotice error={act.error} />
+              <div className="oa-form-actions">
+                <button type="button" className="btn" disabled={act.busy || !dirty} onClick={() => setDraft(null)}>
+                  Undo changes
+                </button>
+                <button
+                  type="button"
+                  className="btn"
+                  disabled={act.busy || pendingRole || (!grant.length && !revoke.length)}
+                  onClick={() => setDraft({ grant: [], revoke: [] })}
+                >
+                  Back to their role
+                </button>
+                <button type="button" className="btn btn-primary" disabled={act.busy || !dirty || pendingRole} onClick={() => void save()}>
+                  {act.busy ? 'Saving…' : 'Save permissions'}
+                </button>
+              </div>
+            </>
+          )}
+        </>
+      )}
+      {p.owner && (
+        <div>
+          <button type="button" className="btn btn-sm" onClick={() => go({ view: 'members', tab: 'roles' })}>
+            Change what a whole role may do
+          </button>
+        </div>
+      )}
+    </section>
   );
 }
 
@@ -824,7 +966,11 @@ function PrimaCard({ member, isMe }: { member: OfficeMember; isMe: boolean }) {
               [
                 'Prima screens',
                 member.prima_modules == null ? (
-                  'All their Prima role allows'
+                  <span key="a">
+                    <span>All their Prima role allows</span>
+                    {(member.prima_add?.length ?? 0) > 0 && <span>{` · +${member.prima_add?.length ?? 0}`}</span>}
+                    {(member.prima_hide?.length ?? 0) > 0 && <span>{` · −${member.prima_hide?.length ?? 0}`}</span>}
+                  </span>
                 ) : (
                   <span key="n">
                     {member.prima_modules.length} <span>chosen</span>
@@ -846,29 +992,50 @@ function PrimaAccessForm({ member, mayEdit, isMe }: { member: OfficeMember; mayE
   const act = useAction();
   const catalog = useLoad(() => office.primaModules(), []);
   const had = member.prima_modules ?? null;
+  const hadAdd = useMemo(() => (had === null ? (member.prima_add ?? []) : []), [had, member.prima_add]);
+  const hadHide = useMemo(() => (had === null ? (member.prima_hide ?? []) : []), [had, member.prima_hide]);
   const [access, setAccess] = useState<OfficeAccessKind>(member.access ?? 'agentic');
   const [modules, setModules] = useState<string[] | null>(had);
   const [department, setDepartment] = useState<PrimaDepartment | null>(member.prima_department ?? null);
+  // P150: with all their Prima role allows, screens added on top and screens hidden.
+  const [add, setAdd] = useState<string[]>(hadAdd);
+  const [hide, setHide] = useState<string[]>(hadHide);
+  const [autoDept, setAutoDept] = useState<PrimaDepartment | null>(null);
   const [find, setFind] = useState('');
-  const formKey = JSON.stringify({ modules, department });
+  const [findAdd, setFindAdd] = useState('');
+  const [findHide, setFindHide] = useState('');
+  const choose = modules !== null;
+  const formKey = JSON.stringify({ modules, department, add: choose ? [] : add, hide: choose ? [] : hide });
   const previewKey = useSettled(formKey);
   const preview = useLoad(
-    () => office.memberPrima(member.user_id, JSON.parse(previewKey) as { modules: string[] | null; department: PrimaDepartment | null }),
+    () =>
+      office.memberPrima(
+        member.user_id,
+        JSON.parse(previewKey) as { modules: string[] | null; department: PrimaDepartment | null; add: string[]; hide: string[] },
+      ),
     [member.user_id, previewKey],
   );
   const cat: PrimaCatalog | null = catalog.data;
   const e: PrimaEffective | null = preview.data?.effective ?? null;
+  const custom: PrimaCustom | null = preview.data?.custom ?? null;
   const opens = new Set(e?.screens.map((x) => x.id) ?? []);
   const needs = new Map((e?.needs ?? []).map((n) => [n.id, n]));
-  const choose = modules !== null;
   const allowedAll = cat ? cat.mine === null || had === null : true;
   const may = (id: string) => !cat || cat.mine === null || cat.mine.includes(id) || had === null || had.includes(id);
   const always = cat ? cat.apps.flatMap((a) => a.groups.flatMap((g) => g.modules)).filter((x) => x.always) : [];
+  const alwaysIds = new Set(always.map((x) => x.id));
+  // Where each screen sits in Prima's menu (its app), for the Add and Hide lists.
+  const placeOf = new Map<string, string>();
+  for (const a of cat?.apps ?? []) for (const g of a.groups) for (const x of g.modules) placeOf.set(x.id, g.title !== a.title ? `${a.title} · ${g.title}` : a.title);
+  const titleOf = new Map<string, string>();
+  for (const a of cat?.apps ?? []) for (const g of a.groups) for (const x of g.modules) titleOf.set(x.id, x.title);
 
   const accessChanged = access !== (member.access ?? 'agentic');
   const modulesChanged = !sameList(modules, had);
   const deptChanged = department !== (member.prima_department ?? null);
-  const dirty = accessChanged || modulesChanged || deptChanged;
+  const addChanged = !choose && !sameList(add, hadAdd);
+  const hideChanged = !choose && !sameList(hide, hadHide);
+  const dirty = accessChanged || modulesChanged || deptChanged || addChanged || hideChanged;
 
   const save = async () => {
     if (!dirty) return;
@@ -876,8 +1043,10 @@ function PrimaAccessForm({ member, mayEdit, isMe }: { member: OfficeMember; mayE
       ...(accessChanged ? { access } : {}),
       ...(modulesChanged ? { prima_modules: modules } : {}),
       ...(deptChanged ? { prima_department: department } : {}),
+      ...(!choose && (addChanged || modulesChanged) ? { prima_add: add } : {}),
+      ...(!choose && (hideChanged || modulesChanged) ? { prima_hide: hide } : {}),
     };
-    await act.run(() => office.setPrimaAccess(member.user_id, body), saved('Prima access saved. Prima follows it the next time they open or reload it.'));
+    await act.run(() => office.setPrimaAccess(member.user_id, body), saved('Prima access saved. Their Prima follows it now, or when they next open it.'));
   };
 
   const toggle = (id: string, on: boolean) => setModules((cur) => (on ? [...new Set([...(cur ?? []), id])] : (cur ?? []).filter((x) => x !== id)));
@@ -886,6 +1055,57 @@ function PrimaAccessForm({ member, mayEdit, isMe }: { member: OfficeMember; mayE
     { value: '', label: 'No department' },
     ...PRIMA_DEPARTMENTS.map((d) => ({ value: d, label: DEPARTMENT_LABELS[d] })),
   ];
+
+  // ---- Add more screens (P150) ----
+  const others = custom?.others ?? [];
+  const otherOf = new Map(others.map((o) => [o.id, o]));
+  /** The department that opens the most of these added screens (Prima's own order breaks a tie: fewest powers first). */
+  const bestDepartment = (ids: string[]): PrimaDepartment | null => {
+    const count = new Map<PrimaDepartment, number>();
+    const order: PrimaDepartment[] = [];
+    for (const v of ids) {
+      const o = otherOf.get(v);
+      if (o?.kind !== 'department') continue;
+      for (const d of o.departments) {
+        if (!count.has(d)) order.push(d);
+        count.set(d, (count.get(d) ?? 0) + 1);
+      }
+    }
+    let best: PrimaDepartment | null = null;
+    for (const d of order) if (best === null || (count.get(d) ?? 0) > (count.get(best) ?? 0)) best = d;
+    return best;
+  };
+  const addScreen = (v: string) => {
+    const next = [...new Set([...add, v])];
+    setAdd(next);
+    setHide((h) => h.filter((x) => x !== v));
+    // A screen that needs a Prima department: with none yet, the one that opens most of what was added is put on the
+    // form (shown below, with its warning) and saved with it. A department they already have is never switched here.
+    const o = otherOf.get(v);
+    if (o?.kind === 'department' && department === null) {
+      const d = bestDepartment(next);
+      if (d) {
+        setDepartment(d);
+        setAutoDept(d);
+      }
+    }
+  };
+  const removeAdded = (v: string) => setAdd((a) => a.filter((x) => x !== v));
+  const qa = findAdd.trim().toLowerCase();
+  const addable = others
+    .filter((o) => !add.includes(o.id) && may(o.id))
+    .filter((o) => !qa || `${o.title} ${placeOf.get(o.id) ?? ''}`.toLowerCase().includes(qa));
+  const canAdd = (o: PrimaCustom['others'][number]) => o.kind === 'department';
+
+  // ---- Hide screens (P150) ----
+  // A Prima staff record of their own: the office does not know its screens, so any screen may be hidden.
+  const everyScreen = cat ? cat.apps.flatMap((a) => a.groups.flatMap((g) => g.modules.map((x) => ({ id: x.id, title: x.title })))) : [];
+  const roleScreens = [...(e ? e.screens : custom && !custom.known ? everyScreen : []), ...(custom?.hidden ?? [])].filter(
+    (s, i, all) => all.findIndex((y) => y.id === s.id) === i,
+  );
+  const qh = findHide.trim().toLowerCase();
+  const hideable = roleScreens.filter((s) => !alwaysIds.has(s.id) && !add.includes(s.id)).filter((s) => !qh || `${s.title} ${placeOf.get(s.id) ?? ''}`.toLowerCase().includes(qh));
+  const addedStatus = new Map((custom?.added ?? []).map((x) => [x.id, x]));
 
   return (
     <div className="oa-stack">
@@ -907,13 +1127,173 @@ function PrimaAccessForm({ member, mayEdit, isMe }: { member: OfficeMember; mayE
         <div role="radiogroup" aria-label="Prima screens" className="mp-choices mp-choices-row">
           <button type="button" role="radio" aria-checked={!choose} className="mp-choice" disabled={!allowedAll && choose} onClick={() => setModules(null)}>
             <b>All screens their Prima role allows</b>
+            <small>Add more screens for this person, or hide some.</small>
           </button>
           <button type="button" role="radio" aria-checked={choose} className="mp-choice" onClick={() => setModules(had ?? [])}>
-            <b>Choose screens</b>
+            <b>Choose screens only</b>
+            <small>Advanced: only the screens ticked, nothing else.</small>
           </button>
         </div>
         {catalog.error && <ErrorNotice error={catalog.error} />}
         {cat && !cat.enabled && <p className="small muted">Prima is not set up on this server yet; this applies once it is.</p>}
+
+        {!choose && (
+          <div className="oa-stack">
+            <Summary unit="screens" fromRole={custom?.from_role ?? null} added={add.length} removed={hide.length} removedWord="Hidden" />
+            {custom && !custom.known && (
+              <p className="small muted">
+                Their Prima staff record’s role is set in Prima, so the office cannot add screens for them. It can still hide screens.
+              </p>
+            )}
+            {custom?.known && (
+              <div className="mp-sub">
+                <h3 className="oa-h3">Add more screens</h3>
+                <p className="small muted">
+                  Screens their Prima role does not open, for this person only. Prima opens a screen through a Prima department: the office gives it with
+                  the screen (shown below), never anything else.
+                </p>
+                {add.length > 0 && (
+                  <ul className="mp-added-list">
+                    {add.map((v) => {
+                      const st = addedStatus.get(v);
+                      const n = st?.need ?? null;
+                      const pending = preview.loading || previewKey !== formKey;
+                      return (
+                        <li key={v}>
+                          <span className="mp-mod-text">
+                            <span className="mp-mod-title" data-no-translate>
+                              {st?.title ?? titleOf.get(v) ?? v}
+                            </span>
+                            {pending || !st ? (
+                              <small className="muted">Checking…</small>
+                            ) : st.opens ? (
+                              <small className="mp-on">
+                                <CheckCircleIcon size={13} weight="fill" aria-hidden="true" /> Opens in Prima
+                              </small>
+                            ) : n ? (
+                              <small className="mp-need">
+                                <WarningIcon size={13} aria-hidden="true" /> <NeedLine n={{ id: v, title: st.title, ...n }} />
+                              </small>
+                            ) : null}
+                          </span>
+                          <button type="button" className="btn btn-ghost btn-sm" onClick={() => removeAdded(v)} aria-label={`Remove ${st?.title ?? v}`}>
+                            Remove
+                          </button>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                )}
+                {autoDept && department === autoDept && (
+                  <p className="notice small" data-tone="info">
+                    <span>Prima department set to</span> <b>{DEPARTMENT_LABELS[autoDept]}</b>{' '}
+                    <span>so the added screens open. A department is a job in Prima: they get that department’s work too. You can change it below.</span>
+                  </p>
+                )}
+                <details className="mp-app">
+                  <summary>
+                    <b>Find a screen to add</b>
+                    <span className="mp-count">{others.filter((o) => !add.includes(o.id)).length}</span>
+                  </summary>
+                  <div className="oa-stack" style={{ marginTop: 8 }}>
+                    <input
+                      className="input"
+                      type="search"
+                      aria-label="Find a screen to add"
+                      placeholder="Find a screen to add"
+                      value={findAdd}
+                      onChange={(ev) => setFindAdd(ev.target.value)}
+                    />
+                    {addable.length === 0 ? (
+                      <p className="small muted">{qa ? 'No screen matches.' : 'Their Prima role already opens every screen.'}</p>
+                    ) : (
+                      <ul className="mp-mods">
+                        {addable.slice(0, qa ? 60 : 40).map((o) => (
+                          <li key={o.id}>
+                            <div className="mp-mod">
+                              <span className="mp-mod-text">
+                                <span className="mp-mod-title" data-no-translate>
+                                  {o.title}
+                                </span>
+                                <small className="muted" data-no-translate>
+                                  {placeOf.get(o.id) ?? ''}
+                                </small>
+                                <small className={canAdd(o) ? 'muted' : 'mp-need'}>
+                                  <NeedLine n={{ id: o.id, title: o.title, kind: o.kind, departments: o.departments, jobs: o.jobs }} />
+                                </small>
+                              </span>
+                              <button type="button" className="btn btn-sm" disabled={!canAdd(o)} onClick={() => addScreen(o.id)} aria-label={`Add ${o.title}`}>
+                                <PlusIcon size={14} aria-hidden="true" /> Add
+                              </button>
+                            </div>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                    {!qa && addable.length > 40 && <p className="small muted">Type to find the others.</p>}
+                  </div>
+                </details>
+              </div>
+            )}
+            <div className="mp-sub">
+              <h3 className="oa-h3">Hide screens</h3>
+              <p className="small muted">Take a screen their role gives away from this person: it leaves their Prima menu and Prima refuses it.</p>
+              <details className="mp-app" open={hide.length > 0 || undefined}>
+                <summary>
+                  <b>Screens their role gives</b>
+                  <span className="mp-count">
+                    {hide.length} <span>hidden</span>
+                  </span>
+                </summary>
+                <div className="oa-stack" style={{ marginTop: 8 }}>
+                  <input
+                    className="input"
+                    type="search"
+                    aria-label="Find a screen to hide"
+                    placeholder="Find a screen to hide"
+                    value={findHide}
+                    onChange={(ev) => setFindHide(ev.target.value)}
+                  />
+                  {!preview.data && !preview.error ? (
+                    <Loading what="their screens" />
+                  ) : hideable.length === 0 ? (
+                    <p className="small muted">{qh ? 'No screen matches.' : 'Nothing to hide: they have only the screens everyone keeps.'}</p>
+                  ) : (
+                    <ul className="mp-mods">
+                      {hideable.map((s) => {
+                        const hidden = hide.includes(s.id);
+                        return (
+                          <li key={s.id}>
+                            <label className="mp-mod">
+                              <input
+                                type="checkbox"
+                                checked={!hidden}
+                                onChange={(ev) => setHide((h) => (ev.target.checked ? h.filter((x) => x !== s.id) : [...new Set([...h, s.id])]))}
+                              />
+                              <span className="mp-mod-text">
+                                <span className="mp-mod-title" data-no-translate>
+                                  {s.title}
+                                </span>
+                                <small className="muted" data-no-translate>
+                                  {placeOf.get(s.id) ?? ''}
+                                </small>
+                                {hidden && <small className="mp-need">Hidden for them</small>}
+                              </span>
+                            </label>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  )}
+                  <p className="small muted">
+                    <span>Always kept:</span> <span data-no-translate>{always.map((x) => x.title).join(', ')}</span>
+                  </p>
+                </div>
+              </details>
+            </div>
+          </div>
+        )}
+
         {choose && !cat && !catalog.error && <Loading what="Prima's screens" />}
         {choose && cat && (
           <div className="oa-stack">
@@ -993,7 +1373,10 @@ function PrimaAccessForm({ member, mayEdit, isMe }: { member: OfficeMember; mayE
           aria-label="Prima department"
           value={department ?? ''}
           options={deptOptions}
-          onChange={(v) => setDepartment((v || null) as PrimaDepartment | null)}
+          onChange={(v) => {
+            setDepartment((v || null) as PrimaDepartment | null);
+            setAutoDept(null);
+          }}
         />
         <p className="small muted">
           For their own Prima account: Prima opens the screens of their department, and the department’s work comes with it. A Prima staff record keeps the
@@ -1014,7 +1397,15 @@ function PrimaAccessForm({ member, mayEdit, isMe }: { member: OfficeMember; mayE
         role={preview.data?.role_label ?? null}
         where={preview.data?.where ?? ''}
         e={e}
-        onDepartment={mayEdit ? setDepartment : undefined}
+        added={!choose}
+        onDepartment={
+          mayEdit
+            ? (d) => {
+                setDepartment(d);
+                setAutoDept(null);
+              }
+            : undefined
+        }
         stale={preview.loading || previewKey !== formKey}
       />
 
@@ -1030,6 +1421,9 @@ function PrimaAccessForm({ member, mayEdit, isMe }: { member: OfficeMember; mayE
                 setAccess(member.access ?? 'agentic');
                 setModules(had);
                 setDepartment(member.prima_department ?? null);
+                setAdd(hadAdd);
+                setHide(hadHide);
+                setAutoDept(null);
               }}
             >
               Undo changes
@@ -1051,6 +1445,7 @@ function PrimaExplain({
   role,
   where,
   e,
+  added = false,
   onDepartment,
   stale,
 }: {
@@ -1059,6 +1454,8 @@ function PrimaExplain({
   role: string | null;
   where: string;
   e: PrimaEffective | null;
+  /** P150: the screens that need more were added (all their role allows), not ticked. */
+  added?: boolean;
   onDepartment?: (d: PrimaDepartment) => void;
   stale: boolean;
 }) {
@@ -1104,7 +1501,7 @@ function PrimaExplain({
       )}
       {e && e.needs.length > 0 && (
         <div className="mp-screens">
-          <span className="muted small">Ticked, but Prima will not open them yet</span>
+          <span className="muted small">{added ? 'Added, but Prima will not open them yet' : 'Ticked, but Prima will not open them yet'}</span>
           <ul className="mp-needs">
             {e.needs.map((n) => (
               <li key={n.id}>

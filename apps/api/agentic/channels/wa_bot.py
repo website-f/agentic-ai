@@ -16,7 +16,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..agents import runtime
-from ..core.security import can
+from ..core.security import can, member_role
 from ..core.valkey import valkey
 from ..engine import acting, gateway, media
 from ..i18n import Msg, tr, use_lang
@@ -197,13 +197,17 @@ async def _handle(db: AsyncSession, ch: Channel, msg: Inbound) -> None:
     )
     if link is None:
         return  # strangers get silence
-    role = await db.scalar(
-        select(Membership.role).where(
-            Membership.workspace_id == ch.workspace_id,
-            Membership.user_id == link.user_id,
-            Membership.access != "prima_only",  # P99: Prima-only people are not in the office
+    row = (
+        await db.execute(
+            select(Membership.role, Membership.permission_overrides).where(
+                Membership.workspace_id == ch.workspace_id,
+                Membership.user_id == link.user_id,
+                Membership.access != "prima_only",  # P99: Prima-only people are not in the office
+            )
         )
-    )
+    ).first()
+    # P150: with their own permission changes (a permission taken from them stays taken here).
+    role = member_role(row[0], row[1]) if row is not None else None
     if role is None:
         await _reply(db, ch, msg.sender, tr("Your account is no longer in this workspace."), key)
         return

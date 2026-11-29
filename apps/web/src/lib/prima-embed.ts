@@ -123,6 +123,19 @@ export function primaGo(hash: string): boolean {
   }
 }
 
+/** P150: this person's access was changed: Prima's frame asks again who they are (its menu
+ * follows at once, without a reload). False when Prima is not open. */
+export function primaAccessChanged(): boolean {
+  const w = usePrima.getState().frame;
+  if (!w) return false;
+  try {
+    w.postMessage({ source: "office", type: "access" }, window.location.origin);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 /** Every screen this person has in Prima (everyday and inside apps). */
 export function allScreens(menu: PrimaMenu | null): PrimaScreen[] {
   if (!menu) return [];

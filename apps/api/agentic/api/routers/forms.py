@@ -55,7 +55,12 @@ from .files import check_branch, visible_files
 
 router = APIRouter(tags=["forms"])
 
-MANAGERS = ("org.manage", "team.manage", "agents.manage")
+# P150: adding and changing forms and reviewing what people hand in is its own permission
+# (forms.manage), given by default to the roles that run a company or team (it was any of
+# org.manage, team.manage or agents.manage), and per person on their member page. Seeing and
+# handing in forms is forms.view (everyone by default).
+MANAGE = "forms.manage"
+VIEW = "forms.view"
 WORKSPACE_ROLES = ("owner", "admin", "it_support")
 Kind = Literal["claim", "advance", "payroll", "request", "report", "record", "checklist", "other"]
 
@@ -66,7 +71,7 @@ def _now() -> datetime:
 
 def manages(principal: Principal, branch_id: str | None) -> bool:
     """May add forms for this company and review what people hand in."""
-    if not any(p in principal.permissions for p in MANAGERS):
+    if MANAGE not in principal.permissions:
         return False
     sc = principal.scope
     return sc.everything or sc.in_branch(branch_id)
@@ -81,13 +86,25 @@ def _for_me(principal: Principal) -> Any:
     if sc.everything:
         return q
     branch = or_(Form.branch_id.is_(None), sc.branch_col(Form.branch_id))
-    if any(p in principal.permissions for p in MANAGERS) and sc.kind == "branch":
+    if MANAGE in principal.permissions and sc.kind == "branch":
         return q & branch
     dept = or_(Form.department_id.is_(None), Form.department_id == principal.department_id)
     return q & branch & dept
 
 
+def _check_view(principal: Principal) -> None:
+    """P150: Forms & reports is open to people with forms.view (or forms.manage)."""
+    perms = principal.permissions
+    if VIEW not in perms and MANAGE not in perms:
+        raise api_error(
+            status.HTTP_403_FORBIDDEN,
+            "no_forms",
+            "Forms are not part of your access. Ask an owner or admin to add them.",
+        )
+
+
 async def _form(db: AsyncSession, principal: Principal, form_id: str) -> Form:
+    _check_view(principal)
     f = await db.scalar(select(Form).where(Form.id == form_id, _for_me(principal)))
     if f is None:
         raise api_error(status.HTTP_404_NOT_FOUND, "form_not_found", "That form is not here.")
@@ -279,6 +296,7 @@ async def list_forms(
     principal: Principal = Depends(require("read")),
     db: AsyncSession = Depends(get_db),
 ) -> list[dict[str, Any]]:
+    _check_view(principal)
     q = select(Form).where(_for_me(principal))
     q = q.where(Form.status == ("archived" if archived else "active"))
     if branch_id:

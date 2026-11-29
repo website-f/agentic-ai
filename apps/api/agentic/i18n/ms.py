@@ -2139,3 +2139,8 @@ MS.update({k: v for k, v in MS_P149A.items() if k not in MS})
 from .ms_p149b import MS_P149B  # noqa: E402
 
 MS.update({k: v for k, v in MS_P149B.items() if k not in MS})
+
+# P150a: one person's own access (office permissions, Prima screens added and hidden).
+from .ms_p150a import MS_P150A  # noqa: E402
+
+MS.update({k: v for k, v in MS_P150A.items() if k not in MS})

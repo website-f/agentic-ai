@@ -85,7 +85,8 @@ export function FormsPage() {
   const search = useSearch({ strict: false }) as { tab?: Tab; form?: string };
   const { data: me } = useQuery(meQuery);
   const { data: forms = [], isLoading, error } = useQuery(formsQuery());
-  const manager = !!me && ["org.manage", "team.manage", "agents.manage"].some((p) => me.permissions.includes(p));
+  // P150: adding forms is its own permission (forms.manage), per role and per person.
+  const manager = !!me && me.permissions.includes("forms.manage");
   const todo = forms.filter(needsMe);
   const tab: Tab = search.tab ?? (todo.length || manager ? (todo.length ? "todo" : "all") : "all");
   const go = (next: Tab) => void navigate({ to: "/forms", search: { tab: next }, replace: true });

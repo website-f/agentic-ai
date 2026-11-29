@@ -109,6 +109,10 @@ _ADMIN = {
     "engine.view",
     "storage.manage",
     "mcp.manage",
+    # P150: Forms & reports: see and hand in forms (everyone by default), and add and change
+    # forms and review what people hand in (people who run a company or team).
+    "forms.view",
+    "forms.manage",
 }
 
 # P92: management and HR run the whole workspace like an admin, without the AI engine
@@ -141,6 +145,8 @@ PERMISSIONS: dict[str, frozenset[str]] = {
             "vault.manage",
             "team.manage",
             "assistants.use",
+            "forms.view",
+            "forms.manage",
         }
     ),
     # P120: an HOD's powers over every company they are added to.
@@ -154,6 +160,8 @@ PERMISSIONS: dict[str, frozenset[str]] = {
             "vault.manage",
             "team.manage",
             "assistants.use",
+            "forms.view",
+            "forms.manage",
         }
     ),
     # The same within one department.
@@ -167,18 +175,26 @@ PERMISSIONS: dict[str, frozenset[str]] = {
             "vault.manage",
             "team.manage",
             "assistants.use",
+            "forms.view",
+            "forms.manage",
         }
     ),
     # Runs the department's work day to day, but does not change agents.
     "supervisor": frozenset(
-        {"read", "office.view", "work.write", "approvals.decide", "assistants.use"}
+        {"read", "office.view", "work.write", "approvals.decide", "assistants.use", "forms.view"}
     ),
     # Has one personal agent, their AI twin: gives it work, decides what it asks. No private
     # assistants (assistants.use): those are for people who manage others.
-    "staff": frozenset({"read", "work.write", "approvals.decide", "agents.own", "vault.own"}),
-    "operator": frozenset({"read", "office.view", "org.read", "work.write", "engine.view"}),
-    "approver": frozenset({"read", "office.view", "org.read", "approvals.decide", "engine.view"}),
-    "viewer": frozenset({"read", "office.view", "org.read", "engine.view"}),
+    "staff": frozenset(
+        {"read", "work.write", "approvals.decide", "agents.own", "vault.own", "forms.view"}
+    ),
+    "operator": frozenset(
+        {"read", "office.view", "org.read", "work.write", "engine.view", "forms.view"}
+    ),
+    "approver": frozenset(
+        {"read", "office.view", "org.read", "approvals.decide", "engine.view", "forms.view"}
+    ),
+    "viewer": frozenset({"read", "office.view", "org.read", "engine.view", "forms.view"}),
     "management": frozenset(_LEADERSHIP),
     "hr": frozenset(_LEADERSHIP),
 }
@@ -246,8 +262,78 @@ def use_settings(ws_settings: Mapping[str, Any] | None) -> None:
 def role_permissions(role: str) -> frozenset[str]:
     table = _table.get()
     if table is not None and role in table:
-        return table[role]
-    return PERMISSIONS.get(role, frozenset())
+        base = table[role]
+    else:
+        base = PERMISSIONS.get(role, frozenset())
+    if isinstance(role, MemberRole) and role != "owner" and (role.grant or role.revoke):
+        return frozenset((base | role.grant) - role.revoke)
+    return base
+
+
+# ---------------------------------------------------------------- P150: one person's own access
+#
+# Fitri (29 Nov 2026): "each people may have the same role but in each department they will get
+# different access ... just add their access for this user custom". On top of their role (and
+# the owner's role access above) one member may be given more (grant) or have some taken away
+# (revoke): Membership.permission_overrides = {"grant": [...], "revoke": [...]}, set on their
+# member page (api/routers/member_permissions.py) by an owner or a global admin.
+#
+# The signed-in person's role is a MemberRole: the role's name (it IS that string: compares,
+# hashes and saves as it) carrying their own changes, so role_permissions(), can() and every
+# check built on them (api/deps.require, principal.permissions, /api/auth/me) follow them from
+# their next request on. Someone else's role read from the database is a plain string: their
+# role's defaults (bots and channels use member_role() to apply a person's own changes too).
+# Never on an owner (owners always have everything), never the owner-only powers, never "read".
+
+
+class MemberRole(str):
+    """An office role with one person's own changes (grant, revoke) on top of it."""
+
+    grant: frozenset[str]
+    revoke: frozenset[str]
+
+    def __new__(cls, role: str, grant: Any = (), revoke: Any = ()) -> "MemberRole":
+        obj = super().__new__(cls, str(role))
+        g, r = personal_overrides({"grant": grant, "revoke": revoke})
+        obj.grant, obj.revoke = (frozenset(), frozenset()) if role == "owner" else (g, r)
+        return obj
+
+    def __reduce__(self) -> Any:
+        return (MemberRole, (str(self), sorted(self.grant), sorted(self.revoke)))
+
+
+def personal_overrides(raw: Any) -> tuple[frozenset[str], frozenset[str]]:
+    """(grant, revoke) of a saved Membership.permission_overrides, cleaned: grantable names
+    only (never an owner-only power or "read"), never both given and taken."""
+    if not isinstance(raw, Mapping):
+        return frozenset(), frozenset()
+
+    def names(v: Any) -> frozenset[str]:
+        if not isinstance(v, list | tuple | set | frozenset):
+            return frozenset()
+        return frozenset(p for p in v if isinstance(p, str) and p in GRANTABLE)
+
+    grant, revoke = names(raw.get("grant")), names(raw.get("revoke"))
+    return grant - revoke, revoke - grant
+
+
+def member_effective(
+    role: str, ws_settings: Mapping[str, Any] | None, overrides: Any = None
+) -> frozenset[str]:
+    """What this member may do: their role in this workspace, with their own changes."""
+    base = effective(role, ws_settings)
+    grant, revoke = personal_overrides(overrides)
+    if role == "owner":
+        return base
+    return frozenset((base | grant) - revoke)
+
+
+def member_role(role: str, overrides: Any = None) -> str:
+    """The role of a member as checks should see it: with their own changes (P150), if any."""
+    grant, revoke = personal_overrides(overrides)
+    if role == "owner" or not (grant or revoke):
+        return role
+    return MemberRole(role, grant, revoke)
 
 
 def can(role: str, permission: str) -> bool:

@@ -936,9 +936,25 @@ async def check_chosen(
     their screens and their AI alike. Nothing chosen (None) is all their Prima role allows;
     owners always have all of Prima. Prima's own role checks come after, either way."""
     m = await db.get(Membership, (workspace_id, user_id))
-    if m is None or m.prima_modules is None or all_of_prima(m):
+    if m is None or all_of_prima(m):
         return
     path = url.split("?", 1)[0]
+    if m.prima_modules is None:
+        # P150: all their Prima role allows, less the screens hidden from them.
+        add, hide = modules.screens_of(m.prima_screens)
+        if not hide:
+            return
+        have = await role_screens(db, m)
+        if modules.allows_hidden(method, path, hide, have, add):
+            return
+        raise PrimaError(
+            403,
+            Msg(
+                "This part of Prima is not in your Prima access. Ask the person who manages "
+                "members in the office to add it."
+            ),
+            code="module_not_chosen",
+        )
     if modules.allows(method, path, m.prima_modules):
         return
     lang = current_lang()
@@ -966,6 +982,29 @@ async def check_chosen(
         ),
         code="module_not_chosen",
     )
+
+
+async def role_screens(db: AsyncSession, m: Membership) -> frozenset[str] | None:
+    """P150: the Prima screens this member's Prima account opens by Prima's own menu rule
+    (prima/screen_access.py), for the hidden-screens check; None when the office cannot know
+    (a Prima staff record of their own: its role is set in Prima)."""
+    from . import screen_access  # late: screen_access is only for this
+
+    if opens_own(m):
+        dept = screen_access.department(screen_access.OFFICER, m.prima_department)
+        return screen_access.views(screen_access.OFFICER, dept) | screen_access.views(
+            screen_access.OFFICER, dept, False
+        )
+    if opens_as_top(m):
+        return frozenset(screen_access.leaders(None))
+    link = await db.get(PrimaLink, (m.workspace_id, m.user_id))
+    if link is not None and link.how != "auto":
+        return None
+    role = prima_role(m.role)
+    dept = screen_access.department(role, m.prima_department)
+    if link is not None and link.department_refused and link.department_refused == dept:
+        dept = None
+    return screen_access.views(role, dept) | screen_access.views(role, dept, False)
 
 
 TOP_ASKER_TTL = 180  # seconds: an Arisha question and its model turns

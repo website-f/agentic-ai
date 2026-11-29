@@ -511,6 +511,8 @@ export interface Me {
     primaOnly: boolean;
     modules: string[] | null;
     always: string[];
+    /** P150: with all their Prima role allows (modules null): screens the office hid from them. */
+    hidden?: string[];
     /** P101: the person signed in to the office (an older office sends none). */
     name?: string;
     /** P135: may run the office's Members & organization screens (shown in Prima). */

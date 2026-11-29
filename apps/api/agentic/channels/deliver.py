@@ -21,7 +21,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..core import crypto
-from ..core.security import can
+from ..core.security import can, member_role
 from ..engine import compliance
 from ..i18n import Msg, Plain, current_lang, normalize, render, tr
 from ..models import (
@@ -80,8 +80,11 @@ async def deciders(
     return [
         u
         for u, m in rows
-        if can(m.role, "approvals.decide")
-        and (not budget or any(can(m.role, p) for p in GRANTERS))
+        # P150: with their own permission changes (core/security.member_role).
+        if can(member_role(m.role, m.permission_overrides), "approvals.decide")
+        and (
+            not budget or any(can(member_role(m.role, m.permission_overrides), p) for p in GRANTERS)
+        )
         and (agent is None or Scope.of_member(m).sees_agent(agent))
     ]
 

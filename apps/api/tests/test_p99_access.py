@@ -109,7 +109,8 @@ async def test_a_prima_only_person_reaches_prima_and_nothing_else(client, prima_
         # P101: the office person, for Prima's greeting
         assert office_part.pop("name") == me["user"]["name"]
         assert office_part == {
-            "primaOnly": True, "modules": None, "always": list(modules.ALWAYS), "asTop": False
+            "primaOnly": True, "modules": None, "always": list(modules.ALWAYS), "asTop": False,
+            "hidden": [], "people": False,  # P150: screens hidden from them; P135
         }  # fmt: skip
         assert (await c.get("/api/prima/api/leave")).json()["as"] == f"u-off-{siti_id}"
         assert (await c.get("/api/me/prefs")).status_code == 200

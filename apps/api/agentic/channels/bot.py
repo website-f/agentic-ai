@@ -15,7 +15,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..agents import decisions, runtime
-from ..core.security import can
+from ..core.security import can, member_role
 from ..core.valkey import valkey
 from ..engine import acting, gateway, media
 from ..i18n import Msg, current_lang, normalize, render, tr, use_lang
@@ -67,13 +67,17 @@ async def _link_for(db: AsyncSession, ch: Channel, from_id: str) -> ChannelLink 
 
 
 async def _role(db: AsyncSession, ch: Channel, user_id: str) -> str | None:
-    return await db.scalar(
-        select(Membership.role).where(
-            Membership.workspace_id == ch.workspace_id,
-            Membership.user_id == user_id,
-            Membership.access != "prima_only",  # P99: Prima-only people are not in the office
+    row = (
+        await db.execute(
+            select(Membership.role, Membership.permission_overrides).where(
+                Membership.workspace_id == ch.workspace_id,
+                Membership.user_id == user_id,
+                Membership.access != "prima_only",  # P99: Prima-only people are not in the office
+            )
         )
-    )
+    ).first()
+    # P150: with their own permission changes (a permission taken from them stays taken here).
+    return member_role(row[0], row[1]) if row is not None else None
 
 
 def binding_keys(chat: dict[str, Any]) -> list[str]:

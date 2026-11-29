@@ -13,6 +13,7 @@ import { deviceKeys } from "./devices";
 import { learningKeys } from "./learning";
 import { mailKeys } from "./microsoft";
 import { objectiveKeys } from "./objectives";
+import { primaAccessChanged } from "./prima-embed";
 import { keys } from "./queries";
 import { teamKeys } from "./teams";
 import { workKeys } from "./work";
@@ -109,6 +110,9 @@ const INVALIDATE: Record<string, readonly (readonly string[])[]> = {
   "mail.digest": [mailKeys.all, ["reports"]],
   // P109: a backup of another email account moved on or finished (Microsoft 365 > Other email).
   "mail.backup": [["mail-accounts"], ["me", "needs"], ["files"]],
+  // P150: this person's own access was changed (only they get it): who they are, their menu
+  // and every page's buttons follow at once; Prima's frame asks again too (below).
+  "member.access": [["me"]],
 };
 
 /** P96: invalidations are batched: each key once, 250 ms after the last event, but never later
@@ -176,6 +180,7 @@ export function useLiveEvents() {
         const id = ev.data.task_id;
         if (typeof id === "string") queue(workKeys.task(id));
       }
+      if (ev.type === "member.access") primaAccessChanged();
       if (ev.type === "agent.status") {
         const d = ev.data as { agent_id: string; status: string; task: { id: string; title: string } | null };
         useLive.getState().set({ agentStatus: { ...useLive.getState().agentStatus, [d.agent_id]: { status: d.status, task: d.task } } });

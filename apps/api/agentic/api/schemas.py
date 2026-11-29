@@ -177,6 +177,13 @@ class MemberOut(BaseModel):
     # work email from the staff lists.
     position_id: str | None = None
     work_email: str | None = None
+    # P150: Prima screens added on top of all their Prima role allows, and screens hidden from
+    # them (prima/modules.py); office permissions given to or taken from them on top of their
+    # role (core/security.MemberRole).
+    prima_add: list[str] = []
+    prima_hide: list[str] = []
+    permission_grant: list[str] = []
+    permission_revoke: list[str] = []
 
 
 class MembersSummary(BaseModel):
@@ -335,6 +342,10 @@ class PrimaAccessIn(BaseModel):
     prima_modules: PrimaModules = Field(default=None, max_length=200)
     # P106: the Prima department their own Prima account gets (send null for none).
     prima_department: PrimaDepartment | None = None
+    # P150: with all their Prima role allows (prima_modules null): screens added on top and
+    # screens hidden (send the whole list each time). Ignored with chosen screens.
+    prima_add: list[str] | None = Field(default=None, max_length=200)
+    prima_hide: list[str] | None = Field(default=None, max_length=200)
 
 
 class LibraryAccessIn(BaseModel):

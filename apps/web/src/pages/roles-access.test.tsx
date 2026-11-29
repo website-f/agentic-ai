@@ -114,7 +114,7 @@ describe("Roles and access", { timeout: 30_000 }, () => {
     const phone = await screen.findByTestId("roles-phone");
     // Management first; one switch per permission.
     const switches = within(phone).getAllByRole("switch");
-    expect(switches.length).toBe(19);
+    expect(switches.length).toBe(21); // P150: Forms & reports has two permissions of its own
     expect(within(phone).getByLabelText("File storage for Management")).toHaveAttribute("aria-checked", "false");
     expect(within(phone).getByLabelText("Members and roles for Management")).toHaveAttribute("aria-checked", "true");
   });

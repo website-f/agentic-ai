@@ -49,6 +49,9 @@ export const AREAS: Area[] = [
   { key: "office", section: WORK, label: msg("The whole office"), hint: msg("Command center, every agent, schedules, reports and the company overview."), perms: ["office.view"] },
   { key: "work", section: WORK, label: msg("Give work to the AI"), hint: msg("Tasks, chat and workflows."), perms: ["work.write"] },
   { key: "approvals", section: WORK, label: msg("Approvals"), hint: msg("Decide what agents ask before they act."), perms: ["approvals.decide"] },
+  // P150: Forms & reports, its own two permissions.
+  { key: "forms-see", section: WORK, label: msg("Forms & reports: see and hand in"), hint: msg("Open Forms & reports, download the forms meant for them and hand them in."), perms: ["forms.view"] },
+  { key: "forms-manage", section: WORK, label: msg("Forms & reports: create and review forms"), hint: msg("Add and change their company's forms, see who handed in, and accept or return them."), perms: ["forms.manage"] },
   { key: "assistants", section: WORK, label: msg("Private assistants"), hint: msg("Their own assistants for company pulse, mail and chasing people."), perms: ["assistants.use"] },
   { key: "twin", section: WORK, label: msg("Own AI twin"), hint: msg("One personal AI that works for them."), perms: ["agents.own"] },
   { key: "twin-logins", section: WORK, label: msg("Own saved logins"), hint: msg("Website logins of their own that their AI twin may use."), perms: ["vault.own"] },

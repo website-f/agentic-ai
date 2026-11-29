@@ -104,4 +104,11 @@ export const ROLES_ACCESS: Record<string, string> = {
   "Signed in with Microsoft in the last ten minutes? You can leave this empty.":
     "Log masuk dengan Microsoft dalam sepuluh minit lepas? Anda boleh biarkan kosong.",
   "Your sign-in email is now {email}.": "Emel log masuk anda kini {email}.",
+  // P150: Forms & reports, its own two permissions.
+  "Forms & reports: see and hand in": "Borang & laporan: lihat dan hantar",
+  "Open Forms & reports, download the forms meant for them and hand them in.":
+    "Buka Borang & laporan, muat turun borang untuk mereka dan hantarkannya.",
+  "Forms & reports: create and review forms": "Borang & laporan: cipta dan semak borang",
+  "Add and change their company's forms, see who handed in, and accept or return them.":
+    "Tambah dan ubah borang syarikat mereka, lihat siapa yang telah hantar, dan terima atau pulangkannya.",
 };

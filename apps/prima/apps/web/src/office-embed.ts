@@ -55,6 +55,19 @@ export function onOfficeGo(open: (hash: string) => void): () => void {
   return () => window.removeEventListener('message', on);
 }
 
+/** P150: the office says this person's access was changed (their member page was saved): ask again who they are, so
+ *  the menu follows at once. Returns the clean-up. */
+export function onOfficeAccess(changed: () => void): () => void {
+  if (!framed) return () => undefined;
+  const on = (e: MessageEvent) => {
+    if (e.origin !== window.location.origin || e.source !== window.parent) return;
+    const d = e.data as { source?: unknown; type?: unknown } | null;
+    if (d && d.source === 'office' && d.type === 'access') changed();
+  };
+  window.addEventListener('message', on);
+  return () => window.removeEventListener('message', on);
+}
+
 /**
  * P122 (Fitri, 21 Nov 2026: "when I click any of Prima's menu items it shows Loading Prima Secure App; make it one
  * system"): the office opens Prima ahead of time, hidden (/prima/?warm=1), so it is already signed in and drawn when the
