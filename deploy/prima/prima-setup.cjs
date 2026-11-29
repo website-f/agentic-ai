@@ -227,5 +227,9 @@ async function nonRelease(c) {
   });
   installModules();
   await withClient(nonRelease);
+  // P151: the API login's reads that a module made after db-setup need (acting_heads from five-gaps-v1); repeat-safe.
+  await withClient(async (c) => {
+    await c.query(readModule('office-login-reads-v1.sql'));
+  });
   console.log('prima-setup: base and all modules in place');
 })().catch((e) => { console.error('prima-setup: stopped:', e.message); process.exit(1); });
