@@ -13,6 +13,9 @@ Contract (apps/prima/apps/web/src/api/structure.ts):
   PUT    /api/members/{user_id}/position        one member's position (and job title)
   POST   /api/org/structure/assign              many members to one position (or none)
   POST   /api/org/structure/groups              PATCH/DELETE /api/org/structure/groups/{id}
+  GET    /api/org/structure/units/{id}/removal  P150: what deleting it takes, delete or hide only
+  POST   /api/org/structure/units/{id}/remove   P150: delete or hide, roles and people moved first
+  GET    /api/org/structure/me                  P150: everyone: my own place (chain, peers, reports)
 Changes: whoever has org.manage or members.manage, and the head of HR. Every change is audited.
 
 P146 (the owner, 28 Nov 2026): every office company and its departments are units too (made on
@@ -30,8 +33,9 @@ from sqlalchemy import Select, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
 
-from ...core.db import get_db
+from ...core.db import Base, get_db
 from ...core.security import can
+from ...engine import privacy
 from ...i18n import Msg, render
 from ...knowledge import library_units
 from ...models import (
@@ -39,13 +43,17 @@ from ...models import (
     Department,
     DepartmentHead,
     Membership,
+    MembershipBranch,
     OrgPosition,
     OrgUnit,
     OrgWorkGroup,
     PrimaLink,
+    Workspace,
 )
 from ...org import structure as seed
 from ...org.structure_models import UNIT_KINDS
+from ...prima import client as prima_client
+from ...prima import mirror as prima_mirror
 from ...services import audit
 from ...services.text import slugify
 from ..deps import Principal, api_error, require
@@ -77,6 +85,8 @@ class UnitOut(BaseModel):
     department_id: str | None
     sort: int
     custom: bool
+    # P150: taken off the chart (it could not be deleted); "Show again" clears it.
+    hidden: bool = False
 
 
 class PositionOut(BaseModel):
@@ -148,6 +158,8 @@ class UnitPatch(BaseModel):
     branch_id: str | None = Field(default=None, max_length=40)
     department_id: str | None = Field(default=None, max_length=40)
     sort: int | None = Field(default=None, ge=-100_000, le=100_000)
+    # P150: false shows a hidden unit again (hiding goes through POST .../remove).
+    hidden: bool | None = None
 
 
 class PositionIn(BaseModel):
@@ -231,6 +243,7 @@ def _unit_out(u: OrgUnit) -> UnitOut:
         department_id=u.department_id,
         sort=u.sort,
         custom=bool(u.custom),
+        hidden=bool(u.hidden),
     )
 
 
@@ -413,6 +426,7 @@ def _unit_state(u: OrgUnit) -> dict:
         "branch_id": u.branch_id,
         "department_id": u.department_id,
         "sort": u.sort,
+        "hidden": bool(u.hidden),
     }
 
 
@@ -655,6 +669,8 @@ async def update_unit(
             u.department_id = body.department_id
     if "sort" in sent and body.sort is not None:
         u.sort = body.sort
+    if "hidden" in sent and body.hidden is False:
+        u.hidden = False
     after = _unit_state(u)
     if after != before:
         await audit.record(
@@ -696,6 +712,502 @@ async def remove_unit(
     await audit.record(db, ws, principal.actor, "org.unit_removed", target=unit_id, before=before)
     await db.commit()
     return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+# ---------------------------------------------------------------- P150: delete or hide, safely
+#
+# The owner (29 Nov 2026): "for companies, make it I can add and delete departments as well ...
+# Make it fully flexible: can add/delete departments, add/delete company, and all of the things
+# there. Make sure all is fully saved and reflected immediately once altered."
+#
+# A unit goes with everything under it. Before it goes, its roles move to the unit the editor
+# picks (their holders keep them) or, with none picked, are removed and their holders go to
+# Unsorted; office members of its department (or company) move with them. Nobody is lost: only
+# roles and places change, never a membership. A unit standing for an office department or
+# company takes that department or company with it, unless that cannot be done safely:
+# - Prima keeps the company (the mirror would make it again: prima/mirror.py),
+# - Prima keeps the department (one of Prima's central departments in a Prima company),
+# - the company still has records (agents, tasks, files, forms ...) that would go with it.
+# Then it can only be hidden: the same moves, and the unit stays (off the chart) until shown again.
+
+# Tables pointing at a company that a deletion may take with it (anything else is a record).
+_COMPANY_OWN = {"departments", "org_units", "memberships", "membership_branches", "branches"}
+
+
+class RemovalOut(BaseModel):
+    unit_id: str
+    can_delete: bool
+    # Why it can only be hidden: prima_company, prima_department, company_records, has_companies.
+    reason_code: str | None = None
+    reason: str | None = None
+    units: int  # units going with it (itself included)
+    roles: int
+    holders: int
+    members: int  # office members whose company or department this is
+    office: Literal["company", "department"] | None = None
+    hidden: bool = False
+
+
+class RemoveIn(BaseModel):
+    # The unit its roles and people move to; none: the roles go and their people to Unsorted.
+    move_to: str | None = Field(default=None, max_length=40)
+    hide: bool = False
+
+
+class RemoveOut(BaseModel):
+    done: Literal["deleted", "hidden"]
+    roles_moved: int
+    roles_removed: int
+    people_unsorted: int
+    members_moved: int
+
+
+class _Plan:
+    """The unit, everything under it, and the office company and departments they stand for."""
+
+    def __init__(self, u: OrgUnit, units: list[OrgUnit]):
+        self.u = u
+        kids: dict[str, list[OrgUnit]] = {}
+        for x in units:
+            if x.parent_id:
+                kids.setdefault(x.parent_id, []).append(x)
+        self.going: list[OrgUnit] = []
+        seen: set[str] = set()
+        todo = [u]
+        while todo:
+            at = todo.pop()
+            if at.id in seen:
+                continue
+            seen.add(at.id)
+            self.going.append(at)
+            todo.extend(kids.get(at.id, []))
+        self.ids = {x.id for x in self.going}
+        self.by_id = {x.id: x for x in units}
+        self.company = u.branch_id if u.branch_id and not u.department_id else None
+        self.depts = {x.department_id for x in self.going if x.department_id}
+
+    def branch_of(self, unit_id: str | None) -> str | None:
+        """The office company a unit belongs to (its own link, else the nearest above)."""
+        at, n = self.by_id.get(unit_id or ""), 0
+        while at is not None and n < 60:
+            if at.branch_id:
+                return at.branch_id
+            at, n = self.by_id.get(at.parent_id or ""), n + 1
+        return None
+
+
+async def _plan(db: AsyncSession, ws: str, u: OrgUnit) -> _Plan:
+    units = list((await db.scalars(select(OrgUnit).where(OrgUnit.workspace_id == ws))).all())
+    return _Plan(u, units)
+
+
+async def _blocked(db: AsyncSession, ws: str, plan: _Plan) -> tuple[str, Msg] | None:
+    """Why the unit may only be hidden, or None when it may be deleted."""
+    inner = [x for x in plan.going if x.id != plan.u.id and x.branch_id and not x.department_id]
+    if any(x.branch_id != plan.company for x in inner):
+        return (
+            "has_companies",
+            Msg("Companies sit under it. Delete or move them first, or hide it here instead."),
+        )
+    in_prima = set(prima_client.company_map(await db.get(Workspace, ws)))
+    if plan.company and plan.company in in_prima:
+        return (
+            "prima_company",
+            Msg(
+                "Prima keeps this company and would add it back. Hide it here instead, or close "
+                "it in Prima."
+            ),
+        )
+    if plan.depts:
+        labels = {v.lower() for v in prima_mirror.DEPARTMENT_LABEL.values()}
+        slugs = {k.replace("_", "-") for k in prima_mirror.DEPARTMENT_LABEL}
+        rows = (await db.scalars(select(Department).where(Department.id.in_(plan.depts)))).all()
+        for d in rows:
+            if d.branch_id in in_prima and (d.name.lower() in labels or d.slug in slugs):
+                return (
+                    "prima_department",
+                    Msg(
+                        "{name} is one of Prima's own departments: Prima puts its staff in it "
+                        "and would add it back. Hide it here instead.",
+                        name=d.name,
+                    ),
+                )
+    if plan.company:
+        for table in Base.metadata.sorted_tables:
+            if table.name in _COMPANY_OWN:
+                continue
+            for col in table.columns:
+                if any(fk.target_fullname == "branches.id" for fk in col.foreign_keys):
+                    hit = await db.scalar(select(col).where(col == plan.company).limit(1))
+                    if hit is not None:
+                        return (
+                            "company_records",
+                            Msg(
+                                "This company still has its own records in the office (agents, "
+                                "tasks, files or forms) that would be lost. Hide it here instead."
+                            ),
+                        )
+    return None
+
+
+async def _holders_of(db: AsyncSession, ws: str, position_ids: set[str]) -> list[Membership]:
+    if not position_ids:
+        return []
+    return list(
+        (
+            await db.scalars(
+                select(Membership).where(
+                    Membership.workspace_id == ws, Membership.position_id.in_(position_ids)
+                )
+            )
+        ).all()
+    )
+
+
+async def _office_members(db: AsyncSession, ws: str, plan: _Plan) -> list[Membership]:
+    """Office members whose company (a company unit) or department goes with the unit."""
+    conds = []
+    if plan.company:
+        conds.append(Membership.branch_id == plan.company)
+    if plan.depts:
+        conds.append(Membership.department_id.in_(plan.depts))
+    if not conds:
+        return []
+    return list(
+        (
+            await db.scalars(select(Membership).where(Membership.workspace_id == ws, or_(*conds)))
+        ).all()
+    )
+
+
+@router.get("/api/org/structure/units/{unit_id}/removal")
+async def unit_removal(
+    unit_id: str,
+    principal: Principal = Depends(require("read")),
+    db: AsyncSession = Depends(get_db),
+) -> RemovalOut:
+    """What deleting this unit takes with it, and whether it can be deleted or only hidden."""
+    await _editor(db, principal)
+    ws = principal.workspace_id
+    u = await _unit(db, ws, unit_id)
+    plan = await _plan(db, ws, u)
+    positions = (
+        await db.scalars(
+            select(OrgPosition.id).where(
+                OrgPosition.workspace_id == ws, OrgPosition.unit_id.in_(plan.ids)
+            )
+        )
+    ).all()
+    holders = await _holders_of(db, ws, set(positions))
+    members = await _office_members(db, ws, plan)
+    blocked = await _blocked(db, ws, plan)
+    return RemovalOut(
+        unit_id=u.id,
+        can_delete=blocked is None,
+        reason_code=blocked[0] if blocked else None,
+        reason=blocked[1].render() if blocked else None,
+        units=len(plan.going),
+        roles=len(positions),
+        holders=len(holders),
+        members=len(members),
+        office="company" if plan.company else "department" if u.department_id else None,
+        hidden=bool(u.hidden),
+    )
+
+
+@router.post("/api/org/structure/units/{unit_id}/remove")
+async def remove_unit_safely(
+    unit_id: str,
+    body: RemoveIn,
+    principal: Principal = Depends(require("read")),
+    db: AsyncSession = Depends(get_db),
+) -> RemoveOut:
+    """Delete a unit (or hide it, `hide`) with everything under it, after moving its roles and
+    people to `move_to` (or Unsorted). Refused (409, with why) when it may only be hidden."""
+    await _editor(db, principal)
+    ws = principal.workspace_id
+    u = await _unit(db, ws, unit_id)
+    plan = await _plan(db, ws, u)
+    target: OrgUnit | None = None
+    if body.move_to:
+        target = await _unit(db, ws, body.move_to)
+        if target.id in plan.ids:
+            raise api_error(
+                status.HTTP_422_UNPROCESSABLE_CONTENT,
+                "move_inside",
+                "Pick a unit that is not inside the one going.",
+            )
+        if target.hidden:
+            raise api_error(
+                status.HTTP_422_UNPROCESSABLE_CONTENT,
+                "move_hidden",
+                "That unit is hidden: pick one on the chart.",
+            )
+    if not body.hide:
+        blocked = await _blocked(db, ws, plan)
+        if blocked:
+            raise api_error(status.HTTP_409_CONFLICT, blocked[0], blocked[1])
+    out = RemoveOut(
+        done="hidden" if body.hide else "deleted",
+        roles_moved=0,
+        roles_removed=0,
+        people_unsorted=0,
+        members_moved=0,
+    )
+    positions = list(
+        (
+            await db.scalars(
+                select(OrgPosition).where(
+                    OrgPosition.workspace_id == ws, OrgPosition.unit_id.in_(plan.ids)
+                )
+            )
+        ).all()
+    )
+    going_pos = {p.id: p for p in positions}
+    if target is not None:
+        for p in positions:
+            p.unit_id = target.id
+        out.roles_moved = len(positions)
+    elif positions:
+        for m in await _holders_of(db, ws, set(going_pos)):
+            before = {"position_id": m.position_id}
+            m.position_id = None
+            out.people_unsorted += 1
+            await audit.record(
+                db,
+                ws,
+                principal.actor,
+                "member.position_changed",
+                target=m.user_id,
+                before=before,
+                after={"position_id": None},
+                note="Their unit was removed",
+            )
+
+        def boss_outside(at: str | None) -> str | None:
+            n = 0
+            while at in going_pos and n < 60:
+                at, n = going_pos[at].reports_to_id, n + 1
+            return at
+
+        under = (
+            await db.scalars(
+                select(OrgPosition).where(
+                    OrgPosition.workspace_id == ws,
+                    OrgPosition.reports_to_id.in_(going_pos),
+                    OrgPosition.unit_id.not_in(plan.ids),
+                )
+            )
+        ).all()
+        for q in under:
+            q.reports_to_id = boss_outside(q.reports_to_id)
+        await db.flush()
+        for p in positions:
+            await db.delete(p)
+        out.roles_removed = len(positions)
+    # Pairs and teams of the units going: their people stay where they are.
+    for g in (
+        await db.scalars(
+            select(OrgWorkGroup).where(
+                OrgWorkGroup.workspace_id == ws, OrgWorkGroup.unit_id.in_(plan.ids)
+            )
+        )
+    ).all():
+        await db.delete(g)
+    # Office members of the department (or company) going: to the target's place, else none.
+    to_branch = plan.branch_of(target.id) if target is not None else None
+    to_dept = target.department_id if target is not None else None
+    for m in await _office_members(db, ws, plan):
+        before = {"branch_id": m.branch_id, "department_id": m.department_id}
+        if plan.company and m.branch_id == plan.company:
+            if body.hide:
+                continue  # a company kept (Prima's, or one with records): its people stay its own
+            m.branch_id = to_branch
+            m.department_id = to_dept if to_branch else None
+            if to_branch and to_branch not in m.branch_ids:
+                db.add(MembershipBranch(workspace_id=ws, user_id=m.user_id, branch_id=to_branch))
+        elif to_dept and to_branch and to_branch == m.branch_id:
+            m.department_id = to_dept
+        elif body.hide:
+            continue  # nowhere in their company to go: their department stays theirs
+        else:
+            m.department_id = None
+        after = {"branch_id": m.branch_id, "department_id": m.department_id}
+        if after != before:
+            out.members_moved += 1
+            await audit.record(
+                db,
+                ws,
+                principal.actor,
+                "member.place_changed",
+                target=m.user_id,
+                before=before,
+                after=after,
+                note="Their unit was hidden" if body.hide else "Their unit was removed",
+            )
+    await db.flush()
+    state = {
+        **_unit_state(u),
+        "units": len(plan.going),
+        "move_to": target.id if target else None,
+        **out.model_dump(exclude={"done"}),
+    }
+    if body.hide:
+        u.hidden = True
+        await audit.record(db, ws, principal.actor, "org.unit_hidden", target=u.id, after=state)
+        await db.commit()
+        return out
+    for x in plan.going:
+        await db.delete(x)
+    await db.flush()
+    for did in plan.depts:
+        d = await db.get(Department, did)
+        if d is not None and d.workspace_id == ws and d.branch_id != plan.company:
+            await db.delete(d)
+    if plan.company:
+        b = await db.get(Branch, plan.company)
+        if b is not None and b.workspace_id == ws:
+            await db.delete(b)
+    await audit.record(db, ws, principal.actor, "org.unit_removed", target=unit_id, before=state)
+    await db.commit()
+    if plan.company:
+        privacy.invalidate(ws)  # the company's name is no longer one to mask
+    return out
+
+
+# ---------------------------------------------------------------- P150: my place on the chart
+
+
+class PlaceCard(BaseModel):
+    user_id: str
+    name: str
+    job_title: str | None
+    position_title: str | None
+    branch_name: str | None
+    department_name: str | None
+    is_active: bool
+    prima_id: str | None = None
+    # How they are above me: "line" (a reporting line set for the person) or "role" (my role
+    # reports to theirs).
+    via: Literal["line", "role"] | None = None
+
+
+class PlaceUnit(BaseModel):
+    id: str
+    name: str
+    name_ms: str | None
+    kind: str
+
+
+class MyPlaceOut(BaseModel):
+    me: PlaceCard
+    chain: list[PlaceCard]  # my manager first, up to the top
+    peers: list[PlaceCard]
+    reports: list[PlaceCard]
+    position: PositionOut | None
+    units: list[PlaceUnit]  # my role's unit first, up to the top of the structure
+
+
+PEERS_SHOWN = 60
+REPORTS_SHOWN = 200
+
+
+@router.get("/api/org/structure/me")
+async def my_place(
+    principal: Principal = Depends(require("read")),
+    db: AsyncSession = Depends(get_db),
+) -> MyPlaceOut:
+    """P150 (the owner, 29 Nov 2026: "for the user, we can see our own org chart to see who we
+    are reporting to and so on"): every member's own place, read-only: who they report to up to
+    the top, the people beside them (the same manager), who reports to them, their role and the
+    units above it. Names, job titles, roles and places only (no emails, no access levels), as
+    the chart shows everyone (P113). A person's manager is their reporting line, else the holder
+    of the nearest role above theirs."""
+    ws = principal.workspace_id
+    me_id = principal.user.id
+    rows = list((await db.scalars(select(Membership).where(Membership.workspace_id == ws))).all())
+    by = {m.user_id: m for m in rows}
+    if me_id not in by:
+        raise api_error(status.HTTP_404_NOT_FOUND, "member_not_found", "That member is not here.")
+    positions = {
+        p.id: p
+        for p in (await db.scalars(select(OrgPosition).where(OrgPosition.workspace_id == ws)))
+    }
+    units = {u.id: u for u in (await db.scalars(select(OrgUnit).where(OrgUnit.workspace_id == ws)))}
+    names = await _names(db, ws)
+    links = {
+        uid: pid
+        for uid, pid in (
+            await db.execute(
+                select(PrimaLink.user_id, PrimaLink.prima_user_id).where(
+                    PrimaLink.workspace_id == ws
+                )
+            )
+        ).all()
+    }
+    order = {m.user_id: ((m.user.name or "").lower(), m.user_id) for m in rows}
+    holders: dict[str, list[str]] = {}
+    for m in sorted(rows, key=lambda x: order[x.user_id]):
+        if m.position_id and m.position_id in positions and m.user.is_active:
+            holders.setdefault(m.position_id, []).append(m.user_id)
+
+    def card(uid: str, via: str | None = None) -> PlaceCard:
+        m = by[uid]
+        p = positions.get(m.position_id or "")
+        return PlaceCard(
+            user_id=uid,
+            name=m.user.name,
+            job_title=m.job_title,
+            position_title=p.title if p else None,
+            branch_name=names.get(m.branch_id or ""),
+            department_name=names.get(m.department_id or ""),
+            is_active=bool(m.user.is_active),
+            prima_id=links.get(uid),
+            via=via,  # type: ignore[arg-type]
+        )
+
+    def boss_of(uid: str) -> tuple[str | None, str | None]:
+        m = by[uid]
+        if m.reports_to_user_id and m.reports_to_user_id in by:
+            return m.reports_to_user_id, "line"
+        p = positions.get(m.position_id or "")
+        at, n = (p.reports_to_id if p else None), 0
+        while at and at in positions and n < 60:
+            who = [h for h in holders.get(at, []) if h != uid]
+            if who:
+                return who[0], "role"
+            at, n = positions[at].reports_to_id, n + 1
+        return None, None
+
+    chain: list[PlaceCard] = []
+    seen = {me_id}
+    at, via = boss_of(me_id)
+    while at and at not in seen and len(chain) < 50:
+        seen.add(at)
+        chain.append(card(at, via))
+        at, via = boss_of(at)
+    boss = chain[0].user_id if chain else None
+    others = sorted(
+        (m.user_id for m in rows if m.user.is_active and m.user_id != me_id),
+        key=lambda x: order[x],
+    )
+    bosses = {uid: boss_of(uid)[0] for uid in others}
+    peers = [uid for uid in others if boss and bosses[uid] == boss]
+    reports = [uid for uid in others if bosses[uid] == me_id]
+    mine = positions.get(by[me_id].position_id or "")
+    up: list[PlaceUnit] = []
+    u, n = (units.get(mine.unit_id) if mine else None), 0
+    while u is not None and n < 40:
+        up.append(PlaceUnit(id=u.id, name=u.name, name_ms=u.name_ms, kind=u.kind))
+        u, n = units.get(u.parent_id or ""), n + 1
+    return MyPlaceOut(
+        me=card(me_id),
+        chain=chain,
+        peers=[card(x) for x in peers[:PEERS_SHOWN]],
+        reports=[card(x) for x in reports[:REPORTS_SHOWN]],
+        position=_position_out(mine) if mine else None,
+        units=up,
+    )
 
 
 # ---------------------------------------------------------------- positions

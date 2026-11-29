@@ -5,7 +5,7 @@
  * (member-route.ts openMember); the canvas, opened again, takes the marked state once and is where it was.
  */
 export interface ChartMemory {
-  mode: 'lines' | 'units' | 'companies';
+  mode: 'lines' | 'units' | 'companies' | 'me';
   t: { s: number; x: number; y: number };
   /** Reporting lines: the boxes closed. */
   closed: string[];

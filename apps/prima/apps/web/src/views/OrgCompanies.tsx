@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState, type CSSProperties } from 'react';
-import { CaretDownIcon, CaretRightIcon, MagnifyingGlassIcon, PencilSimpleIcon, PlusIcon, UserPlusIcon } from '@phosphor-icons/react';
+import { CaretDownIcon, CaretRightIcon, EyeSlashIcon, MagnifyingGlassIcon, PencilSimpleIcon, PlusIcon, TrashIcon, UserPlusIcon } from '@phosphor-icons/react';
+import { structure, structureChanged, type OrgUnitRow, type RemovalCheck } from '../api/structure';
 import { Avatar } from '../kit';
 import { Drawer, ErrorNotice, useAction } from '../ui';
 import { Select } from '../SearchSelect';
@@ -359,22 +360,22 @@ function EditDrawer({ edit, me, companies, members, onClose, onDone }: { edit: E
     edit.kind === 'company-new'
       ? 'Add a company'
       : edit.kind === 'company-name'
-        ? 'Rename the company'
+        ? 'Rename or delete the company'
         : edit.kind === 'dept-new'
           ? `Add a department to ${edit.company.name}`
           : edit.kind === 'dept-name'
-            ? 'Rename the department'
+            ? 'Rename or delete the department'
             : edit.kind === 'add-person'
               ? `Put someone in ${edit.dept?.name ?? edit.company.name}`
               : person?.name ?? '';
   const save = async () => {
     switch (edit.kind) {
       case 'company-new':
-        return office('/api/branches', 'POST', { name: name.trim() });
+        return office('/api/branches', 'POST', { name: name.trim() }).then((r) => (structureChanged(), r));
       case 'company-name':
         return office(`/api/branches/${edit.company.id}`, 'PATCH', { name: name.trim() });
       case 'dept-new':
-        return office(`/api/branches/${edit.company.id}/departments`, 'POST', { name: name.trim() });
+        return office(`/api/branches/${edit.company.id}/departments`, 'POST', { name: name.trim() }).then((r) => (structureChanged(), r));
       case 'dept-name':
         return office(`/api/departments/${edit.dept.id}`, 'PATCH', { name: name.trim() });
       case 'add-person': {
@@ -462,7 +463,73 @@ function EditDrawer({ edit, me, companies, members, onClose, onDone }: { edit: E
             Save
           </button>
         </div>
+        {edit.kind === 'company-name' && <DeleteSection branchId={edit.company.id} deptId={null} onDone={onDone} />}
+        {edit.kind === 'dept-name' && <DeleteSection branchId={edit.dept.branch_id} deptId={edit.dept.id} onDone={onDone} />}
       </div>
     </Drawer>
+  );
+}
+
+/**
+ * P150 (owner, 29 Nov 2026: "can add/delete departments, add/delete company"): delete a department or company from the
+ * office's list, through the group structure (its unit goes with it; the roles there are removed and their people wait
+ * in Unsorted; nobody loses their membership). What Prima keeps, or a company with office records, can only be hidden.
+ */
+function DeleteSection({ branchId, deptId, onDone }: { branchId: string; deptId: string | null; onDone: () => void }) {
+  const act = useAction();
+  const [found, setFound] = useState<{ unit: OrgUnitRow; check: RemovalCheck } | null>(null);
+  const [sure, setSure] = useState(false);
+  const look = async () => {
+    const s = await structure.get();
+    const unit = s.units.find((u) => (deptId ? u.department_id === deptId : u.branch_id === branchId && !u.department_id));
+    if (!unit) throw new Error('This is not on the org chart yet. Open the org chart once, then try again.');
+    setFound({ unit, check: await structure.removal(unit.id) });
+    return null;
+  };
+  const go = (hide: boolean) =>
+    act.run(() => structure.removeSafely(found!.unit.id, { move_to: null, hide }), hide ? 'Hidden.' : 'Deleted.').then((r) => r !== undefined && onDone());
+  const what = deptId ? 'department' : 'company';
+  return (
+    <div className="oco-delete">
+      <ErrorNotice error={act.error} />
+      {!found ? (
+        <button type="button" className="btn btn-ghost" disabled={act.busy} onClick={() => void act.run(look)}>
+          <TrashIcon size={14} aria-hidden="true" />
+          {what === 'company' ? 'Delete the company' : 'Delete the department'}
+        </button>
+      ) : (
+        <>
+          <p className="muted small">
+            <span className="num">{found.check.members}</span> <span>{found.check.members === 1 ? 'member is placed here.' : 'members are placed here.'}</span>{' '}
+            <span>Nobody is removed: they keep their membership, and the people holding its roles wait in Unsorted for a new role.</span>
+          </p>
+          {!found.check.can_delete && (
+            <p className="oc-remove-why" role="note">
+              <EyeSlashIcon size={16} aria-hidden="true" />
+              <span>
+                <strong>It can only be hidden.</strong> <span>{found.check.reason}</span>
+              </span>
+            </p>
+          )}
+          <div className="org-form-actions">
+            {found.check.can_delete &&
+              (sure ? (
+                <button type="button" className="btn btn-danger" disabled={act.busy} onClick={() => void go(false)}>
+                  Yes, delete it
+                </button>
+              ) : (
+                <button type="button" className="btn btn-danger" onClick={() => setSure(true)}>
+                  <TrashIcon size={14} aria-hidden="true" />
+                  Delete
+                </button>
+              ))}
+            <button type="button" className={found.check.can_delete ? 'btn btn-ghost' : 'btn btn-primary'} disabled={act.busy} onClick={() => void go(true)}>
+              <EyeSlashIcon size={14} aria-hidden="true" />
+              {found.check.can_delete ? 'Hide instead' : 'Hide it'}
+            </button>
+          </div>
+        </>
+      )}
+    </div>
   );
 }

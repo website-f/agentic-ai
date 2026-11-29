@@ -6,6 +6,7 @@ import { EmailSignin, MemberDrawer } from './office/Members';
 import { openMember } from './office/member-route';
 import { PowersCtx, powersOf } from './office/shared';
 import { OrgCanvas } from './OrgCanvas';
+import { MyPlaceView } from './OrgMyPlace';
 import { api } from '../api';
 import { Chip, Drawer, ErrorNotice, Loading, dateLabel, useAction, useLoad } from '../ui';
 import { Avatar, Card, Empty, PageHead, Person as PersonCell, Search, Stat, Stats } from '../kit';
@@ -44,10 +45,14 @@ export function OrgChart() {
       </div>
     );
   if (chart.error || !chart.data)
+    // P150: whoever Prima's chart is not for (or when it cannot be read) still sees their own place, from the office.
     return (
       <div className="page org">
         <PageHead title="Org chart" />
-        <ErrorNotice error={chart.error} />
+        {chart.error && <p className="muted small">{chart.error}</p>}
+        <div className="mp-page">
+          <MyPlaceView />
+        </div>
       </div>
     );
   return <Screen c={chart.data} />;

@@ -263,6 +263,9 @@ STAFF_OK = {
     # P144/P145: the Library units and places they may open (scoped), and the group structure
     # (units, positions, and only the members their scope shows).
     "/api/library/places", "/api/library/units", "/api/org/structure",
+    # P150d: their own place on the chart (managers up to the top, beside them, under them:
+    # names, job titles, roles and places only, no emails or access levels).
+    "/api/org/structure/me",
     # P149c: the keywords on the files they see (files._filtered), and the sorting rules of a
     # place they open (no file data: folder names and switches only).
     "/api/files/keywords", "/api/library/organize/rules",

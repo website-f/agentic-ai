@@ -6,6 +6,9 @@
 memberships.position_id says which position a member holds (org/structure.py).
 - org_work_groups (P146, migration 0084): people of one unit who work together (a pair or a
   small team), drawn side by side on the chart, and the person they work with (lead_user_id).
+- org_units.hidden (P150, migration 0091): a unit taken off the chart that cannot be deleted
+  (Prima keeps the company or department, or the company still has records); shown again on
+  demand.
 """
 
 from typing import Any
@@ -52,6 +55,7 @@ class OrgUnit(Timestamps, Base):
     )
     sort: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     custom: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
+    hidden: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
 
 
 class OrgPosition(Timestamps, Base):

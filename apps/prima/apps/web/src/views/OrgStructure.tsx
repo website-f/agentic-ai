@@ -1,10 +1,12 @@
-import { useMemo, useState, type CSSProperties, type DragEvent, type ReactNode } from 'react';
+import { useEffect, useMemo, useState, type CSSProperties, type DragEvent, type ReactNode } from 'react';
 import {
   ArrowUpIcon,
   BuildingsIcon,
   CaretDownIcon,
   CaretRightIcon,
   CheckIcon,
+  EyeIcon,
+  EyeSlashIcon,
   HandshakeIcon,
   MagnifyingGlassIcon,
   NotePencilIcon,
@@ -24,7 +26,7 @@ import {
 import type { api } from '../api';
 import { useApp } from '../App';
 import { office, officeFetch } from '../api/office';
-import { structure, type OrgUnitRow, type PositionRow, type Structure, type StructureMember, type UnitKind, type WorkGroup } from '../api/structure';
+import { onStructureChanged, structure, structureChanged, type OrgUnitRow, type PositionRow, type Structure, type StructureMember, type UnitKind, type WorkGroup } from '../api/structure';
 import { useLang } from '../i18n';
 import { Avatar } from '../kit';
 import { Select } from '../SearchSelect';
@@ -86,7 +88,10 @@ type Panel =
   | { kind: 'person'; userId: string; unit: OrgUnitRow }
   | { kind: 'group'; group: WorkGroup; unit: OrgUnitRow }
   | { kind: 'company' }
-  | { kind: 'officeDept'; unit: OrgUnitRow };
+  | { kind: 'officeDept'; unit: OrgUnitRow }
+  // P150: delete (or hide) a unit with its roles and people moved first; the hidden units, to show again.
+  | { kind: 'remove'; unit: OrgUnitRow }
+  | { kind: 'hidden' };
 
 /** What the chart (Prima's own data and boxes) lends the structure view. */
 export interface PrimaBridge {
@@ -125,11 +130,23 @@ interface Model {
   groups: WorkGroup[];
   unitPeople: Map<string, StructureMember[]>;
   companies: OrgUnitRow[];
+  /** P150: units taken off the chart (shown again from the Hidden list). */
+  hidden: OrgUnitRow[];
 }
 
 const push = <T,>(m: Map<string, T[]>, k: string, v: T) => m.set(k, [...(m.get(k) ?? []), v]);
 
-function buildModel(s: Structure): Model {
+function buildModel(raw: Structure): Model {
+  // P150: a hidden unit and everything under it are off the chart.
+  const all = new Map(raw.units.map((u) => [u.id, u]));
+  const off = new Set<string>();
+  for (const u of raw.units)
+    for (let at: OrgUnitRow | undefined = u, n = 0; at && n < 60; at = at.parent_id ? all.get(at.parent_id) : undefined, n++)
+      if (at.hidden) {
+        off.add(u.id);
+        break;
+      }
+  const s: Structure = off.size ? { ...raw, units: raw.units.filter((u) => !off.has(u.id)), positions: raw.positions.filter((p) => !off.has(p.unit_id)) } : raw;
   const unit = new Map(s.units.map((u) => [u.id, u]));
   const byKey = new Map(s.units.map((u) => [u.key, u]));
   const pos = new Map(s.positions.map((p) => [p.id, p]));
@@ -193,6 +210,28 @@ function buildModel(s: Structure): Model {
     groups: s.groups ?? [],
     unitPeople,
     companies,
+    hidden: raw.units.filter((u) => u.hidden).sort((a, b) => a.name.localeCompare(b.name)),
+  };
+}
+
+/** P150: the structure as it will be once a unit goes (the office answers the same on the next read). */
+function withoutUnit(s: Structure, unitId: string, moveTo: string | null, hide: boolean): Structure {
+  const going = new Set([unitId]);
+  for (let grew = true; grew; ) {
+    grew = false;
+    for (const u of s.units)
+      if (u.parent_id && going.has(u.parent_id) && !going.has(u.id)) {
+        going.add(u.id);
+        grew = true;
+      }
+  }
+  const roles = new Set(s.positions.filter((p) => going.has(p.unit_id)).map((p) => p.id));
+  return {
+    ...s,
+    units: hide ? s.units.map((u) => (u.id === unitId ? { ...u, hidden: true } : u)) : s.units.filter((u) => !going.has(u.id)),
+    positions: moveTo ? s.positions.map((p) => (roles.has(p.id) ? { ...p, unit_id: moveTo } : p)) : s.positions.filter((p) => !roles.has(p.id)),
+    members: moveTo ? s.members : s.members.map((m) => (m.position_id && roles.has(m.position_id) ? { ...m, position_id: null } : m)),
+    groups: (s.groups ?? []).filter((g) => !going.has(g.unit_id)),
   };
 }
 
@@ -212,7 +251,34 @@ function readLayout(): { all: Layout; units: Record<string, Layout> } {
 
 export function useStructure(memory?: ChartMemory | null) {
   const load = useLoad(() => structure.get(), []);
-  const model = useMemo(() => (load.data ? buildModel(load.data) : null), [load.data]);
+  // P150 (owner, 29 Nov 2026: "Make sure all is fully saved and reflected immediately once altered"): a change shows at
+  // once (laid over the last read until the office's next answer replaces it), other tabs of this browser read again
+  // when one changes it, and the chart reads again when it comes back into view and every minute while shown.
+  const [over, setOver] = useState<{ base: Structure; fn: (s: Structure) => Structure } | null>(null);
+  const data = useMemo(() => (load.data && over && over.base === load.data ? over.fn(load.data) : load.data), [load.data, over]);
+  const model = useMemo(() => (data ? buildModel(data) : null), [data]);
+  const optimistic = (fn: ((s: Structure) => Structure) | null) =>
+    setOver((o) => (!fn || !load.data ? null : { base: load.data, fn: o && o.base === load.data ? (s) => fn(o.fn(s)) : fn }));
+  const { reload } = load;
+  useEffect(() => {
+    let last = Date.now();
+    const again = (force = false) => {
+      if (!force && (document.visibilityState !== 'visible' || Date.now() - last < 8000)) return;
+      last = Date.now();
+      reload();
+    };
+    const stop = onStructureChanged(() => again(true));
+    const onShow = () => again();
+    document.addEventListener('visibilitychange', onShow);
+    window.addEventListener('focus', onShow);
+    const t = window.setInterval(onShow, 60_000);
+    return () => {
+      stop();
+      document.removeEventListener('visibilitychange', onShow);
+      window.removeEventListener('focus', onShow);
+      window.clearInterval(t);
+    };
+  }, [reload]);
   // Open units (null: only the top of the tree). P146: as they were when the chart comes back from a member's page.
   const [open, setOpen] = useState<Set<string> | null>(() => (memory?.open ? new Set(memory.open) : null));
   const [panel, setPanel] = useState<Panel | null>(null);
@@ -247,7 +313,7 @@ export function useStructure(memory?: ChartMemory | null) {
     });
   const openAll = () => setOpen(new Set(model?.s.units.map((u) => u.id) ?? []));
   const closeAll = () => setOpen(new Set());
-  return { load, model, open, isOpen, toggle, openAll, closeAll, setOpen, panel, setPanel, unsorted, setUnsorted, unsortedCompany, setUnsortedCompany, openUnsorted, drag, setDrag, layout, layoutOf, setLayout };
+  return { load, model, optimistic, open, isOpen, toggle, openAll, closeAll, setOpen, panel, setPanel, unsorted, setUnsorted, unsortedCompany, setUnsortedCompany, openUnsorted, drag, setDrag, layout, layoutOf, setLayout };
 }
 export type StructureState = ReturnType<typeof useStructure>;
 
@@ -461,6 +527,11 @@ export function StructureTree({ st, prima }: { st: StructureState; prima: PrimaB
           <ErrorNotice error={act.error} />
         </div>
       )}
+      {x.edit && m.hidden.length > 0 && (
+        <div className="oc-struct-hidden">
+          <HiddenChip st={st} />
+        </div>
+      )}
       <div className="oc-roots">
         {roots.map((u) => (
           <UnitTree key={u.id} u={u} depth={0} x={x} />
@@ -629,10 +700,11 @@ function UnitBox({ u, depth, x, open, pu, staff, team, onTeam, company, extra = 
               <span>Prima staff</span> <span className="num">{staff.length}</span>
             </button>
           )}
+          {x.edit && <UnitActions u={u} x={x} />}
         </div>
       </div>
       {x.edit && (
-        <button type="button" className="oc-add" title={`Add to ${u.name}: a role or a sub-unit`} aria-label={`Add to ${u.name}`} onClick={() => x.st.setPanel({ kind: 'add', unit: u })}>
+        <button type="button" className="oc-add" title="Add a department, a role or people" aria-label={`Add a department, a role or people to ${u.name}`} onClick={() => x.st.setPanel({ kind: 'add', unit: u })}>
           <PlusIcon size={13} weight="bold" aria-hidden="true" />
         </button>
       )}
@@ -643,6 +715,32 @@ function UnitBox({ u, depth, x, open, pu, staff, team, onTeam, company, extra = 
         </button>
       )}
     </div>
+  );
+}
+
+/**
+ * P150 (owner, 29 Nov 2026: "for companies ... I only saw FINANCE, where to add more departments in that company? ... can
+ * add/delete departments, add/delete company"): what a unit can have done to it, in words on the box itself. A company
+ * adds a department (an office department, made a unit under it on the next read); any other unit a sub-department.
+ */
+function UnitActions({ u, x }: { u: OrgUnitRow; x: X }) {
+  const isCompany = !!u.branch_id && !u.department_id;
+  const addDept = () => x.st.setPanel(isCompany ? { kind: 'officeDept', unit: u } : { kind: 'unit', unit: null, parent: u });
+  return (
+    <span className="oc-unit-acts">
+      <button type="button" className="oc-act oc-act-add" onClick={addDept} title={isCompany ? `Add a department to ${u.name}` : `Add a sub-department under ${u.name}`}>
+        <PlusIcon size={12} weight="bold" aria-hidden="true" />
+        <span>{isCompany ? 'Department' : 'Sub-department'}</span>
+      </button>
+      <button type="button" className="oc-act" onClick={() => x.st.setPanel({ kind: 'unit', unit: u, parent: null })} title={`Rename or move ${u.name}`}>
+        <PencilSimpleIcon size={12} aria-hidden="true" />
+        <span>Rename</span>
+      </button>
+      <button type="button" className="oc-act oc-act-del" onClick={() => x.st.setPanel({ kind: 'remove', unit: u })} title={`Delete: ${u.name}`}>
+        <TrashIcon size={12} aria-hidden="true" />
+        <span>Delete</span>
+      </button>
+    </span>
   );
 }
 
@@ -817,7 +915,17 @@ export function StructurePanels({ st, prima }: { st: StructureState; prima: Prim
       {st.unsorted && <UnsortedPanel st={st} m={m} prima={prima} onClose={() => st.setUnsorted(false)} />}
       {pnl?.kind === 'unit' && (
         <Drawer title={pnl.unit ? 'Edit unit' : 'Add a sub-department'} sub={pnl.unit?.name ?? pnl.parent?.name} onClose={close}>
-          <UnitForm m={m} unit={pnl.unit} parent={pnl.parent} onDone={close} />
+          <UnitForm m={m} unit={pnl.unit} parent={pnl.parent} onDone={close} onRemove={pnl.unit ? () => st.setPanel({ kind: 'remove', unit: pnl.unit! }) : undefined} />
+        </Drawer>
+      )}
+      {pnl?.kind === 'remove' && (
+        <Drawer title={`Delete: ${pnl.unit.name}`} sub={KIND[pnl.unit.kind] ?? pnl.unit.kind} onClose={close}>
+          <RemoveForm st={st} m={m} unit={pnl.unit} onDone={close} />
+        </Drawer>
+      )}
+      {pnl?.kind === 'hidden' && (
+        <Drawer title="Hidden units" sub="Taken off the chart; show any of them again" onClose={close}>
+          <HiddenList m={m} />
         </Drawer>
       )}
       {pnl?.kind === 'people' && (
@@ -837,19 +945,25 @@ export function StructurePanels({ st, prima }: { st: StructureState; prima: Prim
       )}
       {pnl?.kind === 'company' && (
         <Drawer title="Add a company" sub="A company of the office; its unit appears here" onClose={close}>
-          <OfficeNameForm what="company" onDone={close} />
+          <OfficeNameForm what="company" st={st} parent={m.byKey.get('group_companies') ?? null} onDone={close} />
         </Drawer>
       )}
       {pnl?.kind === 'officeDept' && pnl.unit.branch_id && (
-        <Drawer title="Add an office department" sub={pnl.unit.name} onClose={close}>
-          <OfficeNameForm what="department" branchId={pnl.unit.branch_id} onDone={close} />
+        <Drawer title="Add a department" sub={pnl.unit.name} onClose={close}>
+          <OfficeNameForm what="department" branchId={pnl.unit.branch_id} parent={pnl.unit} st={st} onDone={close} />
         </Drawer>
       )}
       {pnl?.kind === 'add' && (
         <Drawer title={pnl.unit.name} sub="Add a sub-department, a role or people" onClose={close}>
           <div className="org-form">
             <div className="oc-choices">
-              <button type="button" className="btn btn-primary" onClick={() => st.setPanel({ kind: 'unit', unit: null, parent: pnl.unit })}>
+              {pnl.unit.branch_id && !pnl.unit.department_id && (
+                <button type="button" className="btn btn-primary" onClick={() => st.setPanel({ kind: 'officeDept', unit: pnl.unit })}>
+                  <BuildingsIcon size={14} aria-hidden="true" />
+                  Add a department
+                </button>
+              )}
+              <button type="button" className={pnl.unit.branch_id && !pnl.unit.department_id ? 'btn' : 'btn btn-primary'} onClick={() => st.setPanel({ kind: 'unit', unit: null, parent: pnl.unit })}>
                 <PlusIcon size={14} aria-hidden="true" />
                 Add a sub-department
               </button>
@@ -861,12 +975,10 @@ export function StructurePanels({ st, prima }: { st: StructureState; prima: Prim
                 <UserPlusIcon size={14} aria-hidden="true" />
                 Add people
               </button>
-              {pnl.unit.branch_id && !pnl.unit.department_id && (
-                <button type="button" className="btn btn-ghost" onClick={() => st.setPanel({ kind: 'officeDept', unit: pnl.unit })}>
-                  <BuildingsIcon size={14} aria-hidden="true" />
-                  Add an office department
-                </button>
-              )}
+              <button type="button" className="btn btn-ghost" onClick={() => st.setPanel({ kind: 'remove', unit: pnl.unit })}>
+                <TrashIcon size={14} aria-hidden="true" />
+                Delete this unit
+              </button>
               {pu.map((p) => (
                 <span key={p.key} className="oc-choices-prima">
                   {prima.onUnit && (
@@ -938,14 +1050,13 @@ function unitOptions(m: Model, leave?: Set<string>) {
   return out;
 }
 
-function UnitForm({ m, unit, parent, onDone }: { m: Model; unit: OrgUnitRow | null; parent: OrgUnitRow | null; onDone: () => void }) {
+function UnitForm({ m, unit, parent, onDone, onRemove }: { m: Model; unit: OrgUnitRow | null; parent: OrgUnitRow | null; onDone: () => void; /** P150: Delete (its roles and people moved first). */ onRemove?: () => void }) {
   const act = useAction();
   const [name, setName] = useState(unit?.name ?? '');
   const [nameMs, setNameMs] = useState(unit?.name_ms ?? '');
   // P146: under a department or a company, a department (a sub-department).
   const [kind, setKind] = useState<UnitKind>(unit?.kind ?? (parent?.kind === 'company' || parent?.kind === 'department' ? 'department' : 'unit'));
   const [parentId, setParentId] = useState(unit ? (unit.parent_id ?? '') : (parent?.id ?? ''));
-  const [removing, setRemoving] = useState(false);
   // P146: the office company above (its departments may be linked), and renaming the office's own company or department.
   const branchId = unit?.branch_id ?? (parentId ? chainOf(parentId, m).find((u) => u.branch_id)?.branch_id : null) ?? null;
   const isCompany = !!unit?.branch_id && !unit.department_id;
@@ -955,7 +1066,6 @@ function UnitForm({ m, unit, parent, onDone }: { m: Model; unit: OrgUnitRow | nu
   const depts = (companies.data ?? []).find((c) => c.id === branchId)?.departments ?? [];
   const clean = name.replace(/\s+/g, ' ').trim();
   const leave = unit ? unitsUnder(unit.id, m) : undefined;
-  const empty = unit ? !(m.subUnits.get(unit.id) ?? []).length && !m.s.positions.some((p) => p.unit_id === unit.id) : false;
   const renamed = !!unit && clean !== unit.name;
   const save = async () => {
     const link = isCompany ? {} : { department_id: deptId || null, ...(deptId && branchId ? { branch_id: branchId } : {}) };
@@ -1019,21 +1129,13 @@ function UnitForm({ m, unit, parent, onDone }: { m: Model; unit: OrgUnitRow | nu
         <button className="btn btn-primary" disabled={act.busy || clean.length < 1} onClick={() => act.run(save, unit ? 'Unit saved.' : 'Unit added.').then((r) => r !== undefined && onDone())}>
           {unit ? 'Save' : 'Add the unit'}
         </button>
-        {unit?.custom &&
-          empty &&
-          (removing ? (
-            <button className="btn btn-danger" disabled={act.busy} onClick={() => act.run(() => structure.removeUnit(unit.id).then(() => null), 'Unit removed.').then((r) => r !== undefined && onDone())}>
-              Yes, remove it
-            </button>
-          ) : (
-            <button className="btn btn-ghost" onClick={() => setRemoving(true)}>
-              <TrashIcon size={14} aria-hidden="true" />
-              Remove this unit
-            </button>
-          ))}
+        {unit && onRemove && (
+          <button className="btn btn-ghost" onClick={onRemove}>
+            <TrashIcon size={14} aria-hidden="true" />
+            Delete this unit
+          </button>
+        )}
       </div>
-      {unit && !unit.custom && <p className="muted small">This unit comes from the group&apos;s structure: rename or move it; it stays.</p>}
-      {unit?.custom && !empty && <p className="muted small">To remove this unit, first move or remove its sub-units and roles.</p>}
     </div>
   );
 }
@@ -2091,11 +2193,29 @@ function GroupForm({ m, group, onDone }: { m: Model; group: WorkGroup; onDone: (
 }
 
 /** P139's company tools from the Companies view: a new office company, or a department of one. */
-function OfficeNameForm({ what, branchId, onDone }: { what: 'company' | 'department'; branchId?: string; onDone: () => void }) {
+function OfficeNameForm({ what, branchId, parent, st, onDone }: { what: 'company' | 'department'; branchId?: string; /** P150: the unit it shows under at once. */ parent?: OrgUnitRow | null; st?: StructureState; onDone: () => void }) {
   const act = useAction();
   const [name, setName] = useState('');
   const clean = name.replace(/\s+/g, ' ').trim();
-  const save = () => (what === 'company' ? officeFetch<unknown>('POST', '/api/branches', { name: clean }) : office.addDepartment(branchId!, clean));
+  const save = async () => {
+    // P150: on the chart at once; the office's next read (a moment later) puts the real unit in its place.
+    st?.optimistic((s) => ({
+      ...s,
+      units: [
+        ...s.units,
+        { id: `new-${Date.now()}`, key: 'new', name: what === 'company' ? clean.toUpperCase() : clean, name_ms: null, parent_id: parent?.id ?? null, kind: what === 'company' ? 'company' : 'department', branch_id: what === 'company' ? `new-${Date.now()}` : (branchId ?? null), department_id: what === 'company' ? null : `new-${Date.now()}`, sort: 1_000_000, custom: true },
+      ],
+    }));
+    if (parent && st) st.setOpen((o) => new Set([...(o ?? (st.model ? (st.model.subUnits.get('') ?? []).map((u) => u.id) : [])), parent.id]));
+    try {
+      const r = await (what === 'company' ? officeFetch<unknown>('POST', '/api/branches', { name: clean }) : office.addDepartment(branchId!, clean));
+      structureChanged();
+      return r;
+    } catch (err) {
+      st?.optimistic(null);
+      throw err;
+    }
+  };
   return (
     <div className="org-form">
       <ErrorNotice error={act.error} />
@@ -2103,7 +2223,7 @@ function OfficeNameForm({ what, branchId, onDone }: { what: 'company' | 'departm
         <span>Name</span>
         <input className="input" value={name} autoFocus onChange={(e) => setName(e.target.value)} maxLength={120} placeholder={what === 'company' ? 'e.g. Sasa Security Services Sdn Bhd' : 'e.g. Operations'} />
       </label>
-      <p className="muted small">{what === 'company' ? 'The office keeps the company; it shows here as a unit with its departments.' : 'The office keeps the department; it shows here as a unit under its company.'}</p>
+      <p className="muted small">{what === 'company' ? 'The office keeps the company; it shows here as a unit with its departments.' : 'The office keeps the department (members can be placed in it); it shows here as a unit under its company.'}</p>
       <div className="org-form-actions">
         <button type="button" className="btn btn-primary" disabled={act.busy || clean.length < 2} onClick={() => act.run(save, 'Saved.').then((r) => r !== undefined && onDone())}>
           {what === 'company' ? 'Add the company' : 'Add the department'}
@@ -2192,13 +2312,17 @@ export function CompanyStructure({ st, prima }: { st: StructureState; prima: Pri
                 <MagnifyingGlassIcon size={15} aria-hidden="true" />
                 <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Find a company or a person" aria-label="Find a company or a person" />
               </label>
+              {x.edit && (
+                <span className="oc-unit-acts oco-root-acts">
+                  <button type="button" className="oc-act oc-act-add" onClick={() => st.setPanel({ kind: 'company' })} title="Add a company">
+                    <PlusIcon size={12} weight="bold" aria-hidden="true" />
+                    <span>Company</span>
+                  </button>
+                  <HiddenChip st={st} />
+                </span>
+              )}
             </div>
           </div>
-          {x.edit && (
-            <button type="button" className="oc-add" title="Add a company" aria-label="Add a company" onClick={() => st.setPanel({ kind: 'company' })}>
-              <PlusIcon size={13} weight="bold" aria-hidden="true" />
-            </button>
-          )}
         </div>
         <span className="oc-stem" aria-hidden="true" />
         <ul className="oc-kids oc-wrap">
@@ -2210,6 +2334,135 @@ export function CompanyStructure({ st, prima }: { st: StructureState; prima: Pri
           {!shown.length && <li className="muted small">No company matches.</li>}
         </ul>
       </div>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------- P150: delete or hide a unit, safely
+
+/**
+ * P150 (owner, 29 Nov 2026: "can add/delete departments, add/delete company ... Make sure all is fully saved"): a unit
+ * goes with everything under it. Its roles move to the unit picked here (the people keep them) or are removed (their
+ * people go to Unsorted); nobody loses their membership. What Prima keeps (its companies and its own departments in
+ * them) and a company with office records can only be hidden: the office says why, and Hide does the same moves.
+ */
+function RemoveForm({ st, m, unit, onDone }: { st: StructureState; m: Model; unit: OrgUnitRow; onDone: () => void }) {
+  const act = useAction();
+  const check = useLoad(() => structure.removal(unit.id), [unit.id]);
+  const [to, setTo] = useState('');
+  const [sure, setSure] = useState(false);
+  const c = check.data;
+  const leave = unitsUnder(unit.id, m);
+  const go = async (hide: boolean) => {
+    st.optimistic((s) => withoutUnit(s, unit.id, to || null, hide));
+    const r = await act.run(() => structure.removeSafely(unit.id, { move_to: to || null, hide }), hide ? 'Hidden. Its roles and people were moved first.' : 'Deleted. Its roles and people were moved first.');
+    if (r === undefined) st.optimistic(null);
+    else onDone();
+  };
+  const what = c?.office === 'company' ? 'company' : 'unit';
+  return (
+    <div className="org-form">
+      <ErrorNotice error={act.error ?? check.error} />
+      {!c ? (
+        <p className="muted small">Checking what goes with it…</p>
+      ) : (
+        <>
+          <dl className="oc-facts">
+            <dt>Goes with it</dt>
+            <dd>
+              <span className="num">{c.units}</span> <span>{c.units === 1 ? 'unit' : 'units (it and those under it)'}</span>
+            </dd>
+            <dt>Roles</dt>
+            <dd>
+              <span className="num">{c.roles}</span> · <span className="num">{c.holders}</span> <span>{c.holders === 1 ? 'person holds them' : 'people hold them'}</span>
+            </dd>
+            {c.office && (
+              <>
+                <dt>{c.office === 'company' ? 'Office company' : 'Office department'}</dt>
+                <dd>
+                  <span className="num">{c.members}</span> <span>{c.members === 1 ? 'member placed in it' : 'members placed in it'}</span>
+                </dd>
+              </>
+            )}
+          </dl>
+          <label className="field">
+            <span>Move its roles and people to</span>
+            <Select className="input" value={to} onChange={(e) => setTo(e.target.value)} searchable>
+              <option value="">Unsorted: remove its roles; their people wait in Unsorted</option>
+              {unitOptions(m, leave)}
+            </Select>
+          </label>
+          <p className="muted small">
+            {to
+              ? 'Its roles move there with the people who hold them; office members of this department or company move there too.'
+              : 'Nobody is removed: the people keep their membership and wait in Unsorted for a new role.'}
+          </p>
+          {!c.can_delete && (
+            <div className="oc-remove-why" role="note">
+              <EyeSlashIcon size={16} aria-hidden="true" />
+              <span>
+                <strong>It can only be hidden.</strong> <span>{c.reason}</span>
+              </span>
+            </div>
+          )}
+          <div className="org-form-actions">
+            {c.can_delete ? (
+              sure ? (
+                <button type="button" className="btn btn-danger" disabled={act.busy} onClick={() => void go(false)}>
+                  {what === 'company' ? 'Yes, delete the company' : 'Yes, delete it'}
+                </button>
+              ) : (
+                <button type="button" className="btn btn-danger" onClick={() => setSure(true)}>
+                  <TrashIcon size={14} aria-hidden="true" />
+                  {what === 'company' ? 'Delete the company' : 'Delete'}
+                </button>
+              )
+            ) : null}
+            <button type="button" className={c.can_delete ? 'btn btn-ghost' : 'btn btn-primary'} disabled={act.busy} onClick={() => void go(true)} title="Keep it, off the chart: show it again from Hidden">
+              <EyeSlashIcon size={14} aria-hidden="true" />
+              {c.can_delete ? 'Hide instead' : 'Hide it'}
+            </button>
+          </div>
+          {sure && c.can_delete && <p className="muted small">{what === 'company' ? 'The office company and its departments are deleted too. This cannot be undone.' : 'Its office department is deleted too. This cannot be undone.'}</p>}
+        </>
+      )}
+    </div>
+  );
+}
+
+function HiddenChip({ st }: { st: StructureState }) {
+  const n = st.model?.hidden.length ?? 0;
+  if (!n) return null;
+  return (
+    <button type="button" className="oc-act" onClick={() => st.setPanel({ kind: 'hidden' })} title="Units taken off the chart">
+      <EyeSlashIcon size={12} aria-hidden="true" />
+      <span>Hidden</span> <span className="num">{n}</span>
+    </button>
+  );
+}
+
+function HiddenList({ m }: { m: Model }) {
+  const act = useAction();
+  return (
+    <div className="org-form">
+      <ErrorNotice error={act.error} />
+      {m.hidden.length ? (
+        <ul className="oc-hidden-list">
+          {m.hidden.map((u) => (
+            <li key={u.id}>
+              <span>
+                <strong>{u.name}</strong> <span className="muted small">{KIND[u.kind] ?? u.kind}</span>
+              </span>
+              <button type="button" className="btn btn-sm" disabled={act.busy} onClick={() => void act.run(() => structure.updateUnit(u.id, { hidden: false }), 'Shown again.')}>
+                <EyeIcon size={14} aria-hidden="true" />
+                Show again
+              </button>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="muted small">Nothing is hidden.</p>
+      )}
     </div>
   );
 }

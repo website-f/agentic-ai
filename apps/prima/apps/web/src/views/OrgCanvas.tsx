@@ -23,6 +23,7 @@ import { Avatar } from '../kit';
 import { Chip, dateLabel } from '../ui';
 import '../styles/org-canvas.css';
 import { CompaniesTree } from './OrgCompanies';
+import { MyPlaceView } from './OrgMyPlace';
 import { CompanyStructure, StructurePanels, StructureTree, useStructure, type PrimaBridge } from './OrgStructure';
 import { canvas, clearChartReturn, saveChart, takeChartReturn } from './org-memory';
 
@@ -38,7 +39,8 @@ import { canvas, clearChartReturn, saveChart, takeChartReturn } from './org-memo
 type Chart = Awaited<ReturnType<typeof api.orgChart>>;
 type Person = Chart['people'][number];
 type Unit = Chart['units'][number];
-type Mode = 'lines' | 'units' | 'companies';
+// P150: 'me' is My place (who I report to, beside me, under me), for everyone who opens the chart.
+type Mode = 'lines' | 'units' | 'companies' | 'me';
 
 /** The people of a Prima unit: its central department's staff, or a central company's (core unitsOfMember). */
 function membersOf(u: Unit, people: Person[]): Person[] {
@@ -139,7 +141,7 @@ export function OrgCanvas({
     if (memory) return memory.mode;
     try {
       const saved = localStorage.getItem('prima.org.mode');
-      return saved === 'units' || saved === 'companies' ? saved : 'lines';
+      return saved === 'units' || saved === 'companies' || saved === 'me' ? saved : 'lines';
     } catch {
       return 'lines';
     }
@@ -476,6 +478,9 @@ export function OrgCanvas({
           <button type="button" aria-pressed={mode === 'companies'} onClick={() => setMode('companies')}>
             Companies
           </button>
+          <button type="button" aria-pressed={mode === 'me'} onClick={() => setMode('me')} title="Who you report to, who works beside you and who reports to you">
+            My place
+          </button>
         </div>
         <div className="oc-tools" role="group" aria-label="Chart tools">
           <button type="button" className="btn btn-sm" onClick={() => goTo(c.meId)} title="Find me">
@@ -490,7 +495,7 @@ export function OrgCanvas({
             <ArrowsInIcon size={16} aria-hidden="true" />
             <span className="hide-sm">Close all</span>
           </button>
-          {mode !== 'lines' && st.model && (
+          {(mode === 'units' || mode === 'companies') && st.model && (
             // P146: every unit by its roles or by its people (each unit can still switch on its own).
             <span className="seg oc-layout-all" role="group" aria-label="Units shown">
               <button type="button" aria-pressed={st.layout.all === 'role' && !Object.values(st.layout.units).includes('people')} onClick={() => st.setLayout(null, 'role')} title="Every unit by its roles">
@@ -503,7 +508,7 @@ export function OrgCanvas({
               </button>
             </span>
           )}
-          {mode !== 'lines' && st.model?.s.can_edit && (
+          {(mode === 'units' || mode === 'companies') && st.model?.s.can_edit && (
             <button
               type="button"
               className="btn btn-sm oc-unsorted-btn"
@@ -551,7 +556,9 @@ export function OrgCanvas({
         }}
       >
         <div className="oc-inner" ref={inner} style={{ transform: `translate(${t.x}px, ${t.y}px) scale(${t.s})` }}>
-          {mode === 'companies' ? (
+          {mode === 'me' ? (
+            <MyPlaceView chart={c} onShown={() => requestAnimationFrame(() => requestAnimationFrame(() => fitWidth()))} />
+          ) : mode === 'companies' ? (
             // P146: the companies as the same structure editor as Departments (the office's list if it cannot be read).
             st.model ? (
               <CompanyStructure st={st} prima={bridge} />
@@ -604,7 +611,7 @@ export function OrgCanvas({
           )}
         </div>
       </div>
-      {mode !== 'lines' && <StructurePanels st={st} prima={bridge} />}
+      {(mode === 'units' || mode === 'companies') && <StructurePanels st={st} prima={bridge} />}
       {children}
     </div>
   );

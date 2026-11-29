@@ -1563,3 +1563,215 @@ button.oc-team-open:focus-visible strong {
     flex-wrap: wrap;
   }
 }
+
+/* P150: what a unit can have done to it, in words on the box (add a department, rename, delete), the hidden units,
+   the delete drawer's note, and My place (who I report to, beside me, under me). */
+.oc-unit-acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 6px;
+}
+.oc-act {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--muted);
+  font: inherit;
+  font-size: 0.72rem;
+  line-height: 1.5;
+  cursor: pointer;
+}
+.oc-act:hover,
+.oc-act:focus-visible {
+  border-color: color-mix(in oklab, var(--accent) 45%, var(--line));
+  color: var(--ink);
+}
+.oc-act-add {
+  border-color: color-mix(in oklab, var(--accent) 40%, var(--line));
+  color: var(--accent);
+}
+.oc-act-add:hover {
+  background: color-mix(in oklab, var(--accent) 12%, var(--surface));
+  color: var(--accent);
+}
+.oc-act-del:hover,
+.oc-act-del:focus-visible {
+  border-color: color-mix(in oklab, var(--crit) 50%, var(--line));
+  color: var(--crit);
+}
+.oco-root-acts {
+  margin-top: 8px;
+}
+.oc-struct-hidden {
+  display: flex;
+  justify-content: center;
+  margin-bottom: 12px;
+}
+.oc-remove-why {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  padding: 10px 12px;
+  border: 1px solid color-mix(in oklab, var(--warn) 45%, var(--line));
+  border-radius: 10px;
+  background: var(--warn-soft);
+  color: var(--ink);
+  font-size: 0.86rem;
+}
+.oc-remove-why svg {
+  flex: none;
+  margin-top: 2px;
+  color: var(--warn);
+}
+.oc-hidden-list {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.oc-hidden-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+
+.mp {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 18px;
+}
+.mp-where {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  max-width: 560px;
+  text-align: center;
+}
+.mp-units {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 3px 10px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+.mp-units strong {
+  color: var(--ink);
+}
+.mp-tree {
+  align-items: center;
+}
+/* Me in line with the chain above and the people under me; the people beside me to the right. */
+.mp-row {
+  position: relative;
+  display: flex;
+}
+.mp-row > .mp-peers {
+  position: absolute;
+  top: 0;
+  left: calc(100% + 16px);
+  width: max-content;
+}
+.mp-row > .oc-box[data-me] {
+  box-shadow: 0 0 0 3px color-mix(in oklab, var(--accent) 35%, transparent), 0 14px 28px -18px rgb(0 0 0 / 0.45);
+}
+.mp-peers {
+  display: grid;
+  gap: 6px;
+  padding: 8px;
+  border: 1px dashed var(--line);
+  border-radius: 14px;
+  background: color-mix(in oklab, var(--surface-2) 60%, transparent);
+}
+.mp-peers-head {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--muted);
+  font-size: 0.72rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.mp-peers ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 6px;
+  max-width: 470px;
+  max-height: 420px;
+  overflow: auto;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.mp-box[data-small] {
+  width: 220px;
+}
+.mp-none {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin: 0 0 8px;
+}
+.mp-page {
+  padding: 16px 0;
+  overflow-x: auto;
+}
+@media (max-width: 720px) {
+  .mp-row {
+    flex-direction: column;
+    align-items: center;
+    gap: 12px;
+  }
+  .mp-row > .mp-peers {
+    position: static;
+    width: auto;
+  }
+  .mp-peers ul {
+    grid-template-columns: 1fr;
+  }
+}
+
+.oco-delete {
+  display: grid;
+  gap: 8px;
+  margin-top: 18px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+.oc-sunit:has(.oc-unit-acts) .oc-box-main {
+  padding-bottom: 16px;
+}
+.oc-sunit .oc-unit-acts {
+  gap: 3px;
+}
+.oc-sunit .oc-unit-acts .oc-act {
+  gap: 3px;
+  padding: 1px 7px;
+  font-size: 0.7rem;
+  white-space: nowrap;
+}
+.mp-row:has(.mp-peers) + .oc-stem {
+  height: 64px;
+}
+@media (max-width: 720px) {
+  .mp-row:has(.mp-peers) + .oc-stem {
+    height: 26px;
+  }
+}
