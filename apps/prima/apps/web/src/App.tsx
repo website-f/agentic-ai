@@ -1,8 +1,9 @@
 import { Select } from './SearchSelect';
 import { installScrollStrips } from './scroll-strip';
 import { CleanupReceiptRecovery } from './views/ItCleanup';
+import { isNativeApp } from './native-guard';
 import { Component, createContext, lazy, Suspense, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ComponentType, type ReactNode } from 'react';
-import { type Company, type User, RULES, archiveAllowed, assistantAllowed, dataCleanupAllowed, hasOwnStaffRecord, isActHead, isGroupLeader, isOwnerAdmin, jaOwns, seesArmsDetail, workKpiScope, finRequestInMenu, canSeeJaSwitch, staffPayStepper, fromMs } from '@prima/core';
+import { type Company, type User, RULES, archiveAllowed, assistantAllowed, dataCleanupAllowed, hasOwnStaffRecord, isActHead, isGroupLeader, isOwnerAdmin, jaOwns, seesArmsDetail, workKpiScope, finRequestInMenu, canSeeJaSwitch, staffPayStepper, fromMs, idleMinutesFor } from '@prima/core';
 import { DemoAdminBar, DemoAdminCard, demoAdminOn } from './DemoAdmin';
 import { ApiError, api, type Me } from './api';
 import { CaretRightIcon, ChatCircleDotsIcon, HouseIcon, MagnifyingGlassIcon, SquaresFourIcon, XIcon } from '@phosphor-icons/react';
@@ -10,6 +11,7 @@ import { publishPage, rulesFor } from './prima-page';
 import { backClosedSheet, useBackClose } from './back-close';
 import { ViewIcon } from './icons';
 import { SESSION_ENDED } from './api/http';
+import { idleSeconds, markLocked } from './api/web-session';
 import { Chip, Icon, Loading, RefreshContext, ToastHost, hhmm } from './ui';
 import { AlertBell } from './AlertBell';
 import { ArishaReviewQueue } from './ArishaReviewQueue';
@@ -17,6 +19,7 @@ import { ConfidentialityGate } from './Confidential';
 import { Launcher } from './Launcher';
 import { LANGS, LangCtx, saveLang, savedLang, startTranslator, tr, useLang, type Lang } from './i18n';
 import { HomeView } from './views/Home';
+import { startLongTables } from './long-tables';
 import { ReportProblemButton } from './views/ReportProblem';
 import { GuardPhoneApp } from './views/GuardPhone';
 import { MyClockView, StaffClockBoardView, StaffTracker } from './views/StaffClock';
@@ -148,6 +151,10 @@ const CooPaymentsView = lazyView(() => import('./views/CooPayments'), 'CooPaymen
 const PaymentRequestsView = lazyView(() => import('./views/PaymentRequests'), 'PaymentRequestsView');
 const HandoversView = lazyView(() => import('./views/Handovers'), 'HandoversView');
 const QualityView = lazyView(() => import('./views/Quality'), 'QualityView');
+// P150 (upstream 28 Nov 2026): Staff posts, Train my team, Integrity checks.
+const StaffPosts = lazyView(() => import('./views/StaffPosts'), 'StaffPosts');
+const TeamTraining = lazyView(() => import('./views/TeamTraining'), 'TeamTraining');
+const IntegrityView = lazyView(() => import('./views/Integrity'), 'IntegrityView');
 // P121: the SOP and workflow guide, and the equipment requests screen.
 const SopView = lazyView(() => import('./views/Sop'), 'SopView');
 const EquipRequestsView = lazyView(() => import('./views/EquipRequests'), 'EquipRequestsView');
@@ -157,6 +164,9 @@ const AskMyDataPanel = lazyView(() => import('./views/PdpaOfficer'), 'AskMyDataP
 /** The code of each menu screen, fetched ahead (see prefetchMenuScreens). */
 const SCREEN_CODE: Partial<Record<ViewName, () => Promise<unknown>>> = {
   overview: () => import('./views/Overview'),
+  posts: () => import('./views/StaffPosts'),
+  training: () => import('./views/TeamTraining'),
+  integrity: () => import('./views/Integrity'),
   company: () => import('./views/Company'),
   sites: () => import('./views/Sites'),
   roster: () => import('./views/Roster'),
@@ -297,7 +307,7 @@ function prefetchMenuScreens(views: ViewName[]): () => void {
 
 
 
-export type ViewName = 'home' | 'overview' | 'company' | 'sites' | 'roster' | 'guardroster' | 'cleaning' | 'duty' | 'sitestock' | 'people' | 'attendance' | 'cases' | 'compliance' | 'commercial' | 'ops' | 'hr' | 'insurance' | 'arms' | 'cms' | 'cmsready' | 'audit' | 'device' | 'mine' | 'clock' | 'staffclock' | 'work' | 'branchwork' | 'socso' | 'fwm' | 'doa' | 'reports' | 'meetings' | 'hostels' | 'fwcost' | 'fwstat' | 'claims' | 'memos' | 'pdpa' | 'fleet' | 'clients' | 'office' | 'requests' | 'payreq' | 'ja' | 'jaswitch' | 'assets' | 'staffpay' | 'contribfiles' | 'guardpay' | 'advances' | 'statutory' | 'arrivalcash' | 'loans' | 'finance' | 'contracts' | 'branches' | 'it' | 'it-metrics' | 'work-kpi' | 'it-procurement' | 'hr-it-intake' | 'staff-directory' | 'accounts' | 'websites' | 'corporate' | 'renewals' | 'credit' | 'purchasing' | 'items' | 'governance' | 'grc' | 'registers' | 'act' | 'payformulas' | 'sitehours' | 'salarycalc' | 'continuity' | 'connections' | 'it-extraction' | 'surveys' | 'handovers' | 'quality' | 'selfaudit' | 'rba' | 'marketing' | 'orgchart' | 'shared-logins' | 'assistant' | 'archive' | 'data-cleanup' | 'sop' | 'equiprequests' | 'members';
+export type ViewName = 'home' | 'overview' | 'company' | 'sites' | 'roster' | 'guardroster' | 'cleaning' | 'duty' | 'sitestock' | 'people' | 'attendance' | 'cases' | 'compliance' | 'commercial' | 'ops' | 'hr' | 'insurance' | 'arms' | 'cms' | 'cmsready' | 'audit' | 'device' | 'mine' | 'clock' | 'staffclock' | 'work' | 'branchwork' | 'socso' | 'fwm' | 'doa' | 'reports' | 'meetings' | 'hostels' | 'fwcost' | 'fwstat' | 'claims' | 'memos' | 'pdpa' | 'fleet' | 'clients' | 'office' | 'requests' | 'payreq' | 'ja' | 'jaswitch' | 'assets' | 'staffpay' | 'contribfiles' | 'guardpay' | 'advances' | 'statutory' | 'arrivalcash' | 'loans' | 'finance' | 'contracts' | 'branches' | 'it' | 'it-metrics' | 'work-kpi' | 'it-procurement' | 'hr-it-intake' | 'staff-directory' | 'accounts' | 'websites' | 'corporate' | 'renewals' | 'credit' | 'purchasing' | 'items' | 'governance' | 'grc' | 'registers' | 'act' | 'payformulas' | 'sitehours' | 'salarycalc' | 'continuity' | 'connections' | 'it-extraction' | 'surveys' | 'handovers' | 'quality' | 'selfaudit' | 'rba' | 'marketing' | 'orgchart' | 'shared-logins' | 'assistant' | 'archive' | 'data-cleanup' | 'sop' | 'equiprequests' | 'members' | 'posts' | 'training' | 'integrity';
 
 export interface Route {
   view: ViewName;
@@ -645,6 +655,10 @@ const NAV: { view: ViewName; label: string; icon: string; roles: User['role'][];
   { view: 'staff-directory', label: 'Staff directory', icon: 'audit', roles: ['director', 'pwvsb_officer'] },
   // Org chart (Fauzan, 23 Nov 2026): every head puts staff under them; group leaders and HR see the whole chart.
   { view: 'orgchart', label: 'Org chart', icon: 'people', roles: ['director', 'pwvsb_officer', 'company_manager', 'admin_exec'] },
+  // Staff posts (Fauzan, 28 Nov 2026): the post map table; the CoS, DCoS or CEO sets a person's post.
+  { view: 'posts', label: 'Staff posts', icon: 'people', roles: ['director', 'pwvsb_officer', 'company_manager', 'admin_exec'] },
+  // Train my team (Fauzan, 28 Nov 2026): coaching signs on each post's lines, handovers, the new manager track.
+  { view: 'training', label: 'Train my team', icon: 'people', roles: ['director', 'pwvsb_officer', 'company_manager', 'admin_exec'] },
   // Accounts and Access (Fauzan, 15 Nov 2026): IT or HR prepares sign-ins and company access; the HR Director or the CEO approves.
   { view: 'accounts', label: 'Accounts and access', icon: 'audit', roles: ['director', 'pwvsb_officer'] },
   // P135: the office's Members and organization screens; shown to whoever the office lets run them (me.office.people).
@@ -652,6 +666,8 @@ const NAV: { view: ViewName; label: string; icon: string; roles: User['role'][];
   // Data and file manager for old records (Fauzan, 23 Nov 2026): every office staff member, for their own unit.
   { view: 'archive', label: 'Old files and data', icon: 'audit', roles: ['director', 'pwvsb_officer', 'company_manager', 'admin_exec', 'supervisor'] },
   { view: 'data-cleanup', label: 'Data clean-up', icon: 'audit', roles: ['director', 'pwvsb_officer', 'company_manager', 'admin_exec'] },
+  // Integrity checks (recheck, Fauzan 28 Nov 2026): bank results, first pay, samples, office code, money posts, exits.
+  { view: 'integrity', label: 'Integrity checks', icon: 'audit', roles: ['director', 'pwvsb_officer', 'company_manager', 'admin_exec'] },
   // Prima helper (Fauzan, 23 Nov 2026): fills the forms of the jobs the person may do; the person checks and sends.
   { view: 'assistant', label: 'Helper', icon: 'audit', roles: ['director', 'pwvsb_officer', 'company_manager', 'admin_exec', 'supervisor'] },
   // Shared login list (Fauzan, 23 Nov 2026): the list only, never a password. The server shows each person only their own rows.
@@ -775,10 +791,13 @@ const VIEW_TOKENS: ViewName[] = [
   'hr-it-intake',
   'archive',
   'data-cleanup',
+  'integrity',
   'assistant',
   'staff-directory',
   'orgchart',
   'members',
+  'posts',
+  'training',
   'accounts',
   'shared-logins',
   'websites',
@@ -929,8 +948,10 @@ export function App() {
   }, []);
   // The translator watches the whole page, so drawers, toasts and pop-ups follow the language too.
   useEffect(() => startTranslator(document.body, lang), [lang]);
+  // Staff ease recheck (29 Nov 2026): long tables open short; wide tables are cards on a phone.
   // P90: section tabs and chip strips that run off the side get arrows, wheel and drag scrolling on a computer.
   useEffect(() => installScrollStrips(document.body), []);
+  useEffect(() => startLongTables(document.body, () => lang), [lang]);
   const langValue = useMemo(() => ({ lang, setLang }), [lang, setLang]);
   return (
     <LangCtx.Provider value={langValue}>
@@ -951,6 +972,8 @@ function AppBody() {
   const [offlineOwner, setOfflineOwner] = useState<{ id: string; name: string } | null>(null);
   const signedIn = useRef(false);
   signedIn.current = !!me;
+  const lockMinutes = useRef(60);
+  if (me) lockMinutes.current = idleMinutesFor(me.user ?? me);
 
   useEffect(() => {
     api.me().then(
@@ -973,19 +996,39 @@ function AppBody() {
   }, []);
 
   useEffect(() => {
-    const ended = () => {
+    const ended = (e: Event) => {
       if (!signedIn.current) return;
-      setNotice('Your sign-in has ended. Sign in again to continue.');
+      setNotice(
+        (e as CustomEvent).detail === 'locked' || /locked|signed out of Prima/.test(String((e as CustomEvent).detail ?? ''))
+          ? String((e as CustomEvent).detail) === 'locked'
+            ? `Prima locked after ${lockMinutes.current} minutes with no use. Sign in again to continue.`
+            : String((e as CustomEvent).detail)
+          : 'Your sign-in has ended. Sign in again to continue.',
+      );
       setMe(null);
     };
     window.addEventListener(SESSION_ENDED, ended);
     return () => window.removeEventListener(SESSION_ENDED, ended);
   }, []);
 
-  // A guard's own phone has its own enrolment and face-plus-PIN sign-in (third audit item 2), opened by the office link.
-  const [guardMode, setGuardMode] = useState(() => location.hash.startsWith('#guard-phone'));
+  // Idle lock (Fauzan, 29 Nov 2026; rule WEB-IDLE-LOCK): a tab left alone past the person's limit locks itself, even
+  // when no request goes out; the server refuses the old tab too. The test link (demo) never locks.
   useEffect(() => {
-    const onHash = () => setGuardMode(location.hash.startsWith('#guard-phone'));
+    if (!me || api.mode !== 'server') return;
+    const limit = lockMinutes.current * 60;
+    const t = window.setInterval(() => {
+      if (idleSeconds() <= limit) return;
+      markLocked();
+      window.dispatchEvent(new CustomEvent(SESSION_ENDED, { detail: 'locked' }));
+    }, 30_000);
+    return () => window.clearInterval(t);
+  }, [me]);
+
+  // A guard's own phone has its own enrolment and face-plus-PIN sign-in (third audit item 2), opened by the office link.
+  // In the Android or iPhone guard app (apps/guard-app) there is only the guard screen.
+  const [guardMode, setGuardMode] = useState(() => isNativeApp() || location.hash.startsWith('#guard-phone'));
+  useEffect(() => {
+    const onHash = () => setGuardMode(isNativeApp() || location.hash.startsWith('#guard-phone'));
     window.addEventListener('hashchange', onHash);
     return () => window.removeEventListener('hashchange', onHash);
   }, []);
@@ -1170,9 +1213,12 @@ function Shell({ me, onSignOut, onReset, onSwitch }: { me: Me; onSignOut: () => 
         n.view === 'hr-it-intake' ||
         n.view === 'archive' ||
         n.view === 'data-cleanup' ||
+        n.view === 'integrity' ||
         n.view === 'assistant' ||
         n.view === 'staff-directory' ||
         n.view === 'orgchart' ||
+        n.view === 'posts' ||
+        n.view === 'training' ||
         n.view === 'accounts' ||
         n.view === 'shared-logins' ||
         n.view === 'it-procurement' ||
@@ -1623,12 +1669,18 @@ function Shell({ me, onSignOut, onReset, onSwitch }: { me: Me; onSignOut: () => 
         return <OrgChart />;
       case 'members':
         return <OfficeMembersView />;
+      case 'posts':
+        return <StaffPosts />;
+      case 'training':
+        return <TeamTraining />;
       case 'accounts':
         return <AccountsAccess />;
       case 'archive':
         return <ArchiveView />;
       case 'data-cleanup':
         return <DataCleanupView />;
+      case 'integrity':
+        return <IntegrityView />;
       case 'assistant':
         return <AssistantView />;
       case 'shared-logins':

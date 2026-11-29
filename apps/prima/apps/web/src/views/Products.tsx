@@ -1,3 +1,4 @@
+import { Named } from '../named';
 import { useState } from 'react';
 import type { CertBody, ProofInput } from '@prima/core';
 import { api, type ProductBoard, type ProductCertInput, type ProductInput, type ProposalCheck } from '../api';
@@ -199,31 +200,31 @@ function ProductForm({ product, onDone }: { product?: Product; onDone: () => voi
   const set = (p: Partial<ProductInput>) => setF({ ...f, ...p });
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 6, marginBottom: 10 }}>
-      <input className="input" aria-label="Name" placeholder="Product name" value={f.name} onChange={(e) => set({ name: e.target.value })} />
+      <Named label="Name"><input className="input" aria-label="Name" placeholder="Product name" value={f.name} onChange={(e) => set({ name: e.target.value })} /></Named>
       <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
-        <input
+        <Named label="Category"><input
           className="input"
           aria-label="Category"
           placeholder="Category, e.g. CCTV"
           value={f.category}
           onChange={(e) => set({ category: e.target.value })}
-        />
-        <select className="select" aria-label="Sold or rented" value={f.mode} onChange={(e) => set({ mode: e.target.value as ProductInput['mode'] })}>
+        /></Named>
+        <Named label="Sold or rented"><select className="select" aria-label="Sold or rented" value={f.mode} onChange={(e) => set({ mode: e.target.value as ProductInput['mode'] })}>
           <option value="SALE">Sold</option>
           <option value="RENTAL">Rented</option>
           <option value="BOTH">Sold or rented</option>
-        </select>
-        <input className="input" aria-label="Supplier" placeholder="Supplier" value={f.supplier} onChange={(e) => set({ supplier: e.target.value })} />
+        </select></Named>
+        <Named label="Supplier"><input className="input" aria-label="Supplier" value={f.supplier} onChange={(e) => set({ supplier: e.target.value })} /></Named>
       </div>
-      <input
+      <Named label="Personal data collected"><input
         className="input"
         aria-label="Personal data collected"
         placeholder="Personal data collected, comma separated (empty if none)"
         value={data}
         onChange={(e) => setData(e.target.value)}
-      />
+      /></Named>
       <div className="row" style={{ gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
-        <input
+        <Named label="Days kept"><input
           className="input"
           type="number"
           min={0}
@@ -231,12 +232,12 @@ function ProductForm({ product, onDone }: { product?: Product; onDone: () => voi
           placeholder="Days the data is kept"
           value={f.retentionDays ?? ''}
           onChange={(e) => set({ retentionDays: Number(e.target.value) || null })}
-        />
+        /></Named>
         <label className="small">
           <input type="checkbox" checked={f.clientConsent} onChange={(e) => set({ clientConsent: e.target.checked })} /> Client must agree before use
         </label>
       </div>
-      <textarea className="textarea" aria-label="Notes" placeholder="Notes" value={f.notes} onChange={(e) => set({ notes: e.target.value })} />
+      <Named label="Notes"><textarea className="textarea" aria-label="Notes" value={f.notes} onChange={(e) => set({ notes: e.target.value })} /></Named>
       <ErrorNotice error={act.error} />
       <div className="row" style={{ gap: 6 }}>
         <button
@@ -284,36 +285,36 @@ function CertForm({ productId, cert, onDone }: { productId: string; cert: Cert |
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
       <div className="row" style={{ gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
-        <select className="select" aria-label="Body" value={f.body} onChange={(e) => set({ body: e.target.value as CertBody })}>
+        <Named label="Body"><select className="select" aria-label="Body" value={f.body} onChange={(e) => set({ body: e.target.value as CertBody })}>
           <option value="MySTI">MySTI</option>
           <option value="SIRIM">SIRIM</option>
           <option value="MCMC">MCMC</option>
           <option value="OTHER">Other body</option>
-        </select>
-        <input
+        </select></Named>
+        <Named label="Scheme"><input
           className="input"
           aria-label="Scheme"
           placeholder={f.body === 'OTHER' ? 'Body and scheme' : 'Scheme (optional)'}
           value={f.scheme}
           onChange={(e) => set({ scheme: e.target.value })}
-        />
-        <input className="input" aria-label="Reference" placeholder="Certificate no." value={f.ref} onChange={(e) => set({ ref: e.target.value })} />
-        <select className="select" aria-label="Status" value={f.status} onChange={(e) => set({ status: e.target.value as ProductCertInput['status'] })}>
+        /></Named>
+        <Named label="Reference"><input className="input" aria-label="Reference" placeholder="Certificate no." value={f.ref} onChange={(e) => set({ ref: e.target.value })} /></Named>
+        <Named label="Status"><select className="select" aria-label="Status" value={f.status} onChange={(e) => set({ status: e.target.value as ProductCertInput['status'] })}>
           <option value="valid">Valid</option>
           <option value="applying">Applying</option>
           <option value="not_started">Not obtained</option>
-        </select>
+        </select></Named>
         <label className="small">
           Expires <input className="input" type="date" value={f.expiresOn ?? ''} onChange={(e) => set({ expiresOn: e.target.value || null })} />
         </label>
       </div>
-      <textarea
+      <Named label="Procedure"><textarea
         className="textarea"
         aria-label="Procedure"
         placeholder="How to renew or obtain it: steps, documents, who to contact"
         value={f.procedure}
         onChange={(e) => set({ procedure: e.target.value })}
-      />
+      /></Named>
       <ProofPicker site={null} refText="Certificate" items={proof} onChange={setProof} documentsOnly required={f.status === 'valid'} />
       <ErrorNotice error={act.error} />
       <div className="row" style={{ gap: 6 }}>

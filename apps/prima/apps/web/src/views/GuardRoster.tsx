@@ -1,4 +1,6 @@
 import { Select } from '../SearchSelect';
+import { Help } from '../help';
+import { Named } from '../named';
 // Guard roster engine (Part O, Fauzan 13-14 Nov 2026). The OM prepares the month; the site's Area/Zone Supervisor
 // verifies where there is one; the Operations Director (private) or OGM (government) publishes. Published versions are
 // frozen: a change is a new version with a reason. Client limits block publishing; law points are flags. Allowances:
@@ -154,7 +156,7 @@ function Board({ b }: { b: GuardRosterBoard }) {
                 {b.can.prepare && v.status === 'draft' && <button className="btn btn-primary" disabled={act.busy || !ready} onClick={() => run('rosterStep', [v.id, 'submit', reason], 'Roster submitted.')}>Submit</button>}
                 {b.can.verify && <button className="btn btn-primary" disabled={act.busy || !ready} onClick={() => run('rosterStep', [v.id, 'verify', reason], 'Roster verified.')}>Verify</button>}
                 {b.can.publish && <button className="btn btn-primary" disabled={act.busy || !b.canPublish || !ready} onClick={() => run('rosterStep', [v.id, 'publish', reason], 'Roster published.')}>Publish</button>}
-                {(b.can.verify || b.can.publish) && <button className="btn" disabled={act.busy || !ready} onClick={() => run('rosterStep', [v.id, 'return', reason], 'Roster returned to the OM.')}>Return</button>}
+                {(b.can.verify || b.can.publish) && <button className="btn btn-decide-no" disabled={act.busy || !ready} onClick={() => run('rosterStep', [v.id, 'return', reason], 'Roster returned to the OM.')}>Return</button>}
                 {b.can.publish && !b.canPublish && <span className="small muted">A problem below blocks publishing.</span>}
               </div>
             </Card>
@@ -349,7 +351,7 @@ function Grid({ b, editable, onOpen }: { b: GuardRosterBoard; editable: boolean;
       {editable && (!published || changing) && b.can.autoRoster && (
         <details style={{ margin: '8px 0' }}>
           <summary>Auto-roster suggestion</summary>
-          <p className="muted">Prima suggests a month with staggered OFF days and fixed day/night teams. Nothing is saved until you press Save draft, and it still goes through the approval chain.</p>
+          <Help className="muted">Prima suggests a month with staggered OFF days and fixed day/night teams. Nothing is saved until you press Save draft, and it still goes through the approval chain.</Help>
           <label className="field">
             <span className="label">Pattern</span>
             <Select className="select" aria-label="Pattern" value={pattern} onChange={(e) => setPattern(e.target.value as '5on2off' | '6on1off')}>
@@ -389,7 +391,7 @@ function Grid({ b, editable, onOpen }: { b: GuardRosterBoard; editable: boolean;
         </div>
       )}
       <ErrorNotice error={act.error} />
-      <p className="muted">D day duty, N night, OFF rest day, OFF+ extra off day, RD/RN relief. On a published roster, tap a day to record what happened.</p>
+      <Help className="muted">D day duty, N night, OFF rest day, OFF+ extra off day, RD/RN relief. On a published roster, tap a day to record what happened.</Help>
     </>
   );
 }
@@ -455,8 +457,8 @@ function DayDrawer({ b, day, onClose }: { b: GuardRosterBoard; day: Day; onClose
           {c && !c.approvedById && b.can.decide && (
             <div className="row" style={{ gap: 6 }}>
               <span>Proposed: {b.statuses[c.to]} ({c.evidence}): {c.reason}</span>
-              <button className="btn btn-sm btn-primary" disabled={act.busy} onClick={() => run('decideRosterCorrection', [day.id, true, reason], 'Correction approved.')}>Approve</button>
-              <button className="btn btn-sm" disabled={act.busy} onClick={() => run('decideRosterCorrection', [day.id, false, reason], 'Correction refused.')}>Refuse</button>
+              <button className="btn btn-sm btn-primary btn-decide-yes" disabled={act.busy} onClick={() => run('decideRosterCorrection', [day.id, true, reason], 'Correction approved.')}>Approve</button>
+              <button className="btn btn-sm btn-decide-no" disabled={act.busy} onClick={() => run('decideRosterCorrection', [day.id, false, reason], 'Correction refused.')}>Refuse</button>
             </div>
           )}
           {day.actual === 'ABS' && !day.absDecision && b.can.decide && (
@@ -607,7 +609,7 @@ function Pay({ b }: { b: GuardRosterBoard }) {
       <ErrorNotice error={act.error} />
       <Reason label="Reason or comment (for the steps below)" value={why} onChange={setWhy} />
       <h3>Allowances</h3>
-      <p className="muted">Operations proposes from an approval, the HR Director verifies, the COO approves. Nothing is paid before both.</p>
+      <Help className="muted">Operations proposes from an approval, the HR Director verifies, the COO approves. Nothing is paid before both.</Help>
       <ul className="list">
         {b.allowances.length === 0 && <li className="muted">No allowances yet.</li>}
         {b.allowances.map((a) => (
@@ -615,8 +617,8 @@ function Pay({ b }: { b: GuardRosterBoard }) {
             {staff(a.personId)}: {ALLOWANCE_TYPE[a.type] ?? a.label} RM{a.amount} ({ALLOWANCE_BASIS[a.basis] ?? a.basis}) from {a.from}{' '}
             {a.refused ? <Chip tone="crit">refused</Chip> : a.approvedById ? <Chip tone="ok">approved</Chip> : a.verifiedById ? <Chip tone="warn">verified, COO to approve</Chip> : <Chip tone="warn">HR Director to verify</Chip>}
             {!a.refused && !a.verifiedById && b.can.allowanceVerify && <button className="btn btn-xs" onClick={() => run('decideGuardAllowance', [a.id, 'verify', true, why], 'Verified.')}>Verify</button>}
-            {!a.refused && a.verifiedById && !a.approvedById && b.can.allowanceApprove && <button className="btn btn-xs" onClick={() => run('decideGuardAllowance', [a.id, 'approve', true, why], 'Approved.')}>Approve</button>}
-            {!a.refused && !a.approvedById && (b.can.allowanceVerify || b.can.allowanceApprove) && <button className="btn btn-xs" onClick={() => run('decideGuardAllowance', [a.id, a.verifiedById ? 'approve' : 'verify', false, why], 'Refused.')}>Refuse</button>}
+            {!a.refused && a.verifiedById && !a.approvedById && b.can.allowanceApprove && <button className="btn btn-xs btn-decide-yes" onClick={() => run('decideGuardAllowance', [a.id, 'approve', true, why], 'Approved.')}>Approve</button>}
+            {!a.refused && !a.approvedById && (b.can.allowanceVerify || b.can.allowanceApprove) && <button className="btn btn-xs btn-decide-no" onClick={() => run('decideGuardAllowance', [a.id, a.verifiedById ? 'approve' : 'verify', false, why], 'Refused.')}>Refuse</button>}
           </li>
         ))}
       </ul>
@@ -632,13 +634,13 @@ function Pay({ b }: { b: GuardRosterBoard }) {
         </div>
       )}
       <h3>Agreed lump-sum pay</h3>
-      <p className="muted">The guard is always paid at least what the law and the formula make due. The guard signs in the app; it counts only after the CEO switches it on at the site.</p>
+      <Help className="muted">The guard is always paid at least what the law and the formula make due. The guard signs in the app; it counts only after the CEO switches it on at the site.</Help>
       <ul className="list">
         {b.lumpSums.length === 0 && <li className="muted">No agreements yet.</li>}
         {b.lumpSums.map((l) => (
           <li key={l.id}>
             {staff(l.personId)}: RM{l.target} from {l.from} <Chip tone={l.status === 'signed' ? 'ok' : l.status === 'proposed' ? 'warn' : 'neutral'}>{l.status}{l.status === 'proposed' ? (l.approvedById ? ', guard to sign' : ', COO to approve') : ''}</Chip>
-            {l.status === 'proposed' && !l.approvedById && b.can.lumpSumApprove && <button className="btn btn-xs" onClick={() => run('approveLumpSum', [l.id, why], 'Approved; the guard can now sign.')}>Approve</button>}
+            {l.status === 'proposed' && !l.approvedById && b.can.lumpSumApprove && <button className="btn btn-xs btn-decide-yes" onClick={() => run('approveLumpSum', [l.id, why], 'Approved; the guard can now sign.')}>Approve</button>}
           </li>
         ))}
       </ul>
@@ -750,7 +752,7 @@ export function MyGuardRosterPanel() {
     <section className="panel">
       <div className="panel-head">
         <h2>My roster</h2>
-        <input type="month" aria-label="Month" value={month} onChange={(e) => e.target.value && setMonth(e.target.value)} />
+        <Named label="Month"><input type="month" aria-label="Month" value={month} onChange={(e) => e.target.value && setMonth(e.target.value)} /></Named>
       </div>
       <ErrorNotice error={data.error ?? act.error} />
       {!d ? (

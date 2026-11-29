@@ -1,4 +1,5 @@
 import { Select } from '../SearchSelect';
+import { Named } from '../named';
 import { useState } from 'react';
 import { api } from '../api';
 import { Card, Empty, Steps, type StepState } from '../kit';
@@ -265,12 +266,12 @@ export function DelegationsPanel() {
               {leftSuccessors.length > 0 && <div className="gv-lines">Left (account closed, not cover): {leftSuccessors.join(', ')}</div>}
               {canKeep && reviewDue && (
                 <div className="gv-inline">
-                  <input
+                  <Named label={`Review note for ${r.post}`}><input
                     aria-label={`Review note for ${r.post}`}
                     placeholder="Review note"
                     value={note[r.id] ?? ''}
                     onChange={(e) => setNote({ ...note, [r.id]: e.target.value })}
-                  />
+                  /></Named>
                   <button
                     className="btn btn-sm"
                     disabled={act.busy || !n(r.id)}
@@ -547,7 +548,7 @@ export function DelegationsPanel() {
                     </label>
                     {row.canEvidence && (
                       <div className="gv-form">
-                        <Select
+                        <Named label={`Competency evidence kind for ${d.post}`}><Select
                           aria-label={`Competency evidence kind for ${d.post}`}
                           value={e.kind}
                           onChange={(x) => setEv({ ...ev, [d.id]: { ...e, kind: x.target.value as keyof typeof EVIDENCE } })}
@@ -557,27 +558,27 @@ export function DelegationsPanel() {
                               {EVIDENCE[k]}
                             </option>
                           ))}
-                        </Select>
-                        <input
+                        </Select></Named>
+                        <Named label={`Competency reference for ${d.post}`}><input
                           aria-label={`Competency reference for ${d.post}`}
                           placeholder="Record or document reference"
                           value={e.ref}
                           onChange={(x) => setEv({ ...ev, [d.id]: { ...e, ref: x.target.value } })}
-                        />
+                        /></Named>
                         {d.kind === 'SUCCESSION' && (
                           <>
-                            <input
+                            <Named label={`Board resolution for ${d.post}`}><input
                               aria-label={`Board resolution for ${d.post}`}
                               placeholder="Board resolution reference"
                               value={e.boardRef}
                               onChange={(x) => setEv({ ...ev, [d.id]: { ...e, boardRef: x.target.value } })}
-                            />
-                            <input
+                            /></Named>
+                            <Named label={`Board resolution date for ${d.post}`}><input
                               aria-label={`Board resolution date for ${d.post}`}
                               type="date"
                               value={e.boardOn}
                               onChange={(x) => setEv({ ...ev, [d.id]: { ...e, boardOn: x.target.value } })}
-                            />
+                            /></Named>
                           </>
                         )}
                         <button
@@ -596,18 +597,18 @@ export function DelegationsPanel() {
                     )}
                     {row.canRequestAccess && (
                       <div className="gv-form">
-                        <input
+                        <Named label={`Systems for ${d.post}`}><input
                           aria-label={`Systems for ${d.post}`}
                           placeholder="Systems and level, e.g. shared mailbox read"
                           value={a.systems}
                           onChange={(x) => setAcc({ ...acc, [d.id]: { ...a, systems: x.target.value } })}
-                        />
-                        <input
+                        /></Named>
+                        <Named label={`Access until for ${d.post}`}><input
                           aria-label={`Access until for ${d.post}`}
                           type="date"
                           value={a.until}
                           onChange={(x) => setAcc({ ...acc, [d.id]: { ...a, until: x.target.value } })}
-                        />
+                        /></Named>
                         <button
                           className="btn btn-sm"
                           disabled={act.busy || !n(d.id) || !a.systems.trim() || !a.until}
@@ -619,7 +620,7 @@ export function DelegationsPanel() {
                     )}
                     {row.canTransfer && work.length > 0 && (
                       <div className="gv-form">
-                        <select
+                        <Named label={`Open work of ${d.holderName}`}><select
                           multiple
                           aria-label={`Open work of ${d.holderName}`}
                           value={chosen}
@@ -632,7 +633,7 @@ export function DelegationsPanel() {
                                 {t.title}
                               </option>
                             ))}
-                        </select>
+                        </select></Named>
                         <button
                           className="btn btn-sm"
                           disabled={act.busy || !n(d.id) || !chosen.length}
@@ -644,7 +645,7 @@ export function DelegationsPanel() {
                     )}
                     <div className="gv-btns">
                       {row.canApprove && (
-                        <button className="btn btn-sm btn-primary" disabled={act.busy || !n(d.id)} onClick={() => step('approve', 'Approved.')}>
+                        <button className="btn btn-sm btn-primary btn-decide-yes" disabled={act.busy || !n(d.id)} onClick={() => step('approve', 'Approved.')}>
                           Approve
                         </button>
                       )}

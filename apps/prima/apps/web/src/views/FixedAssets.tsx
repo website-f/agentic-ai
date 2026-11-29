@@ -1,4 +1,6 @@
 import { Select } from '../SearchSelect';
+import { Help } from '../help';
+import { Named } from '../named';
 import { useState } from 'react';
 import { api, type DisposalBody, type FixedAssets } from '../api';
 import { Chip, ErrorNotice, Loading, dateLabel, useAction, useLoad } from '../ui';
@@ -45,10 +47,10 @@ export function FixedAssetsPanel() {
         sub={`Straight line with no residual value, from the month after purchase (${lives}).`}
         flush
       >
-        <p className="muted small fin-intro">
+        <Help className="muted small fin-intro">
           These lives are confirmed; the auditors confirm the method. Prima drafts the journal; Finance posts it in SQL Account and records the journal
           number here. A month with no number is not posted.
-        </p>
+        </Help>
         <dl className="fin-figs fin-figs-inset">
           <div>
             <dt>Cost in use</dt>
@@ -103,11 +105,11 @@ function EndOfLife({ data }: { data: FixedAssets }) {
           {all ? 'Only to review' : `Show all ${data.endOfLife.length}`}
         </button>
       </div>
-      <p className="muted small">
+      <Help className="muted small">
         Fully written off after its useful life. If it can still be used, keep using it or refurbish it, and check it again every{' '}
         {data.rule.endOfLifeReviewMonths} months. Dispose only when it can no longer be used or refurbished. Finance decides whether a refurbishment cost is
         added to the asset or expensed.
-      </p>
+      </Help>
       <div className="list">
         {!rows.length && <div className="empty">Nothing to review.</div>}
         {rows.slice(0, 30).map((x) => (
@@ -149,21 +151,21 @@ function OldLine({ x, canAct }: { x: Old; canAct: boolean }) {
       )}
       {open && (
         <div className="row">
-          <input
+          <Named label="Condition or work done"><input
             className="input"
             aria-label="Condition or work done"
             placeholder="Condition, or what is refurbished"
             value={note}
             onChange={(e) => setNote(e.target.value)}
-          />
-          <input
+          /></Named>
+          <Named label="Refurbishment cost"><input
             className="input"
             aria-label="Refurbishment cost"
             placeholder="Refurbishment cost (RM)"
             inputMode="decimal"
             value={cost}
             onChange={(e) => setCost(e.target.value)}
-          />
+          /></Named>
           <button
             className="btn btn-sm btn-primary"
             disabled={act.busy || !note.trim()}
@@ -207,13 +209,13 @@ function EntityLine({ e, data }: { e: FixedAssets['entities'][number]; data: Fix
             <Chip tone="info">Nothing to post</Chip>
           ) : data.can.post ? (
             <span className="row">
-              <input
+              <Named label={`SQL journal for ${m.period}`}><input
                 className="input fin-w-sm"
                 aria-label={`SQL journal for ${m.period}`}
                 placeholder="SQL journal no."
                 value={refs[m.period] ?? ''}
                 onChange={(ev) => setRefs({ ...refs, [m.period]: ev.target.value })}
-              />
+              /></Named>
               <button
                 className="btn btn-sm btn-primary"
                 disabled={act.busy}
@@ -329,22 +331,22 @@ function DisposalLine({ d, data }: { d: Disposal; data: FixedAssets }) {
       </div>
       {team && (d.state === 'no_request' || d.state === 'rejected') && (
         <div className="row">
-          <input className="input" aria-label="Reason" placeholder="Reason" value={f.reason} onChange={(e) => setF({ ...f, reason: e.target.value })} />
-          <Select className="input" aria-label="Method" value={f.method} onChange={(e) => setF({ ...f, method: e.target.value as typeof f.method })}>
+          <Named label="Reason"><input className="input" aria-label="Reason" value={f.reason} onChange={(e) => setF({ ...f, reason: e.target.value })} /></Named>
+          <Named label="Method"><Select className="input" aria-label="Method" value={f.method} onChange={(e) => setF({ ...f, method: e.target.value as typeof f.method })}>
             {Object.entries(METHOD).map(([v, t]) => (
               <option key={v} value={v}>
                 {t}
               </option>
             ))}
-          </Select>
-          <input
+          </Select></Named>
+          <Named label="Expected proceeds"><input
             className="input"
             aria-label="Expected proceeds"
             placeholder="Expected proceeds (RM)"
             inputMode="decimal"
             value={f.estProceeds}
             onChange={(e) => setF({ ...f, estProceeds: e.target.value })}
-          />
+          /></Named>
           <button
             className="btn btn-sm btn-primary"
             disabled={act.busy}
@@ -356,17 +358,17 @@ function DisposalLine({ d, data }: { d: Disposal; data: FixedAssets }) {
       )}
       {d.canDecide && (
         <div className="row">
-          <input
+          <Named label="Note"><input
             className="input"
             aria-label="Note"
             placeholder="Comment (needed to approve or reject)"
             value={f.note}
             onChange={(e) => setF({ ...f, note: e.target.value })}
-          />
-          <button className="btn btn-sm btn-primary" disabled={act.busy || !f.note.trim()} onClick={() => run('approve', { note: f.note }, 'Approved.')}>
+          /></Named>
+          <button className="btn btn-sm btn-primary btn-decide-yes" disabled={act.busy || !f.note.trim()} onClick={() => run('approve', { note: f.note }, 'Approved.')}>
             Approve
           </button>
-          <button className="btn btn-sm" disabled={act.busy} onClick={() => run('reject', { note: f.note }, 'Rejected.')}>
+          <button className="btn btn-sm btn-decide-no" disabled={act.busy} onClick={() => run('reject', { note: f.note }, 'Rejected.')}>
             Reject
           </button>
         </div>
@@ -385,20 +387,20 @@ function DisposalLine({ d, data }: { d: Disposal; data: FixedAssets }) {
             value={f.proceeds}
             onChange={(e) => setF({ ...f, proceeds: e.target.value })}
           />
-          <input
+          <Named label="Taken by"><input
             className="input"
             aria-label="Taken by"
             placeholder="Buyer, scrap dealer or charity"
             value={f.party}
             onChange={(e) => setF({ ...f, party: e.target.value })}
-          />
-          <input
+          /></Named>
+          <Named label="Receipt number"><input
             className="input"
             aria-label="Receipt number"
             placeholder="Receipt or scrap note number"
             value={f.proofRef}
             onChange={(e) => setF({ ...f, proofRef: e.target.value })}
-          />
+          /></Named>
           <button
             className="btn btn-sm btn-primary"
             disabled={act.busy}
@@ -410,13 +412,13 @@ function DisposalLine({ d, data }: { d: Disposal; data: FixedAssets }) {
       )}
       {data.can.post && d.state === 'to_post' && (
         <div className="row">
-          <input
+          <Named label="SQL journal"><input
             className="input"
             aria-label="SQL journal"
             placeholder="SQL journal no."
             value={f.sqlRef}
             onChange={(e) => setF({ ...f, sqlRef: e.target.value })}
-          />
+          /></Named>
           <button className="btn btn-sm btn-primary" disabled={act.busy} onClick={() => run('post', { sqlRef: f.sqlRef }, 'Posting recorded.')}>
             Posted
           </button>

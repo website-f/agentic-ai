@@ -1,0 +1,13 @@
+{
+  "batch": 5,
+  "books": {
+    "<company-book-name>": {
+      "url": "https://localhost",
+      "accessKeyEnv": "SQLACC_KEY_<COMPANY_CODE>",
+      "secretKeyEnv": "SQLACC_SECRET_<COMPANY_CODE>",
+      "region": "<region from SQL Account Test Connection>",
+      "service": "<service from SQL Account Test Connection>",
+      "timeoutSeconds": 60
+    }
+  }
+}

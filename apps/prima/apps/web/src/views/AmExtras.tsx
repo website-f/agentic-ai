@@ -2,6 +2,7 @@ import { Select } from '../SearchSelect';
 import { useState, type ReactNode } from "react";
 import { api, type AmExtrasBoard } from "../api";
 import { Chip, ErrorNotice, Kpi, Loading, dateLabel, useAction, useLoad, type Tone } from "../ui";
+import { Kpis } from '../kpis';
 
 /**
  * Asset Management extras (Fauzan, 5 Nov 2026, rule AM-EXTRAS proposed): the contractors list, finding tenants for
@@ -253,11 +254,11 @@ function Contractors({ d }: { d: AmExtrasBoard }) {
   const rows = d.contractors.filter((c) => !q || `${c.name} ${c.trades.map((t) => TRADES[t]).join(" ")} ${c.states.join(" ")}`.toLowerCase().includes(q.toLowerCase()));
   return (
     <>
-      <div className="kpis">
+      <Kpis>
         <Kpi label="Approved for use" value={d.kpis.contractorsActive} />
         <Kpi label="Waiting for the Asset Director" value={d.kpis.contractorsToApprove} tone={d.kpis.contractorsToApprove ? "warn" : "ok"} />
         <Kpi label="Names on jobs, not on the list" value={d.unlistedContractors.length} tone={d.unlistedContractors.length ? "warn" : "ok"} />
-      </div>
+      </Kpis>
       <section className="panel">
         <div className="panel-head">
           <h3>Contractors</h3>
@@ -372,11 +373,11 @@ function Letting({ d }: { d: AmExtrasBoard }) {
   const rows = show === "all" ? d.toLet : d.toLet.filter((u) => u.flags.length || u.offersToApprove || u.openEnquiries);
   return (
     <>
-      <div className="kpis">
+      <Kpis>
         <Kpi label="Units to let" value={d.toLet.length} note="empty, or tenancy ending within 90 days" />
         <Kpi label="Offers for the Asset Director" value={d.kpis.offersToApprove} tone={d.kpis.offersToApprove ? "warn" : "ok"} />
         <Kpi label="Empty and not advertised" value={d.kpis.unitsNotAdvertised} tone={d.kpis.unitsNotAdvertised ? "crit" : "ok"} />
-      </div>
+      </Kpis>
       <section className="panel">
         <div className="panel-head">
           <h3>Finding tenants</h3>
@@ -531,10 +532,10 @@ function Meters({ d }: { d: AmExtrasBoard }) {
   const rows = d.meters.filter((m) => (show === "all" || m.flags.length) && (!q || `${m.place} ${m.account}`.toLowerCase().includes(q.toLowerCase())));
   return (
     <>
-      <div className="kpis">
+      <Kpis>
         <Kpi label="Meters" value={d.meters.length} />
         <Kpi label="Flagged" value={d.kpis.metersFlagged} note={`not read in ${d.rule.meterReadDays} days, a jump, or use at an empty unit`} tone={d.kpis.metersFlagged ? "warn" : "ok"} />
-      </div>
+      </Kpis>
       <section className="panel">
         <div className="panel-head">
           <h3>Utility meters</h3>
@@ -628,11 +629,11 @@ function Resorts({ d }: { d: AmExtrasBoard }) {
   const closed = r.bookings.filter((b) => ["checked_out", "cancelled", "no_show"].includes(b.status));
   return (
     <>
-      <div className="kpis">
+      <Kpis>
         <Kpi label="Guests in house (resorts and training centre)" value={d.kpis.inHouse} />
         <Kpi label="Arriving today here" value={r.arrivingToday} />
         <Kpi label="Payments for Finance to confirm" value={d.kpis.toBank} tone={d.kpis.toBank ? "warn" : "ok"} />
-      </div>
+      </Kpis>
       <section className="panel">
         <div className="panel-head">
           <h3>Resort and training centre bookings</h3>
@@ -943,14 +944,14 @@ function DailyReport({ r }: { r: Resort }) {
         <h3>Today at {r.name}</h3>
         <span className="muted small">Rooms and chalets only (halls and pitches are not counted in occupancy). Taxes are from stays that ended this month, for Finance to file.</span>
       </div>
-      <div className="kpis">
+      <Kpis>
         <Kpi label="Rooms to sell tonight" value={x.roomsAvailable} />
         <Kpi label="Sold tonight" value={x.roomsSold} />
         <Kpi label="Occupancy" value={`${x.occupancyPct}%`} />
         <Kpi label="Average rate (ADR)" value={rm(x.adr)} />
         <Kpi label="Revenue per room (RevPAR)" value={rm(x.revpar)} />
         <Kpi label="Unpaid, guests in house" value={rm(x.openBalances)} tone={x.openBalances ? "warn" : "ok"} />
-      </div>
+      </Kpis>
       <div className="list small">
         <div className="list-item">Arriving today: {x.arrivals.length ? x.arrivals.map((a) => `${a.ref} ${a.guest}`).join("; ") : "none"}</div>
         <div className="list-item">Leaving today: {x.departures.length ? x.departures.map((a) => `${a.ref} ${a.guest}${a.balance > 0 ? ` (owes ${rm(a.balance)})` : ""}`).join("; ") : "none"}</div>
@@ -1176,10 +1177,10 @@ function Planned({ d }: { d: AmExtrasBoard }) {
   const rows = show === "all" ? d.plans : d.plans.filter((p) => p.state !== "planned");
   return (
     <>
-      <div className="kpis">
+      <Kpis>
         <Kpi label="Planned jobs" value={d.plans.length} />
         <Kpi label="Overdue" value={d.kpis.pmOverdue} note={`${d.kpis.pmStatutoryOverdue} required by law or licence`} tone={d.kpis.pmStatutoryOverdue ? "crit" : d.kpis.pmOverdue ? "warn" : "ok"} />
-      </div>
+      </Kpis>
       <section className="panel">
         <div className="panel-head">
           <h3>Planned maintenance</h3>

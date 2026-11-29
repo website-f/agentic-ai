@@ -1,3 +1,4 @@
+import { Help } from './help';
 import { Suspense, lazy, useState, type RefObject } from 'react';
 import {
   EXPORT_RULE,
@@ -14,7 +15,8 @@ import {
 import { api } from './api';
 import { useApp } from './App';
 import { useLang } from './i18n';
-import { Drawer, ErrorNotice, useToast } from './ui';
+import { Drawer, ErrorNotice, Loading, useAction, useLoad, useToast } from './ui';
+import { GuideCardView } from './views/GuideCard';
 import { RecordButton, useRecordKinds } from './views/RecordForm';
 
 // Upload reads files and runs the import (views/ScreenUpload.tsx); it loads only when someone presses Upload.
@@ -31,15 +33,20 @@ const ScreenUpload = lazy(() => import('./views/ScreenUpload'));
  * - Download gives the open tab as the person sees it, as Excel, CSV or PDF, logged first; sensitive data needs a reason.
  */
 
-type Tool = 'upload' | 'keyin' | 'download';
+type Tool = 'guide' | 'upload' | 'keyin' | 'remove' | 'download';
 
 const L = {
+  guide: { ms: '? Cara guna', en: '? How to use' },
+  remove: { ms: 'Padam', en: 'Remove' },
   upload: { ms: 'Muat naik', en: 'Upload' },
   keyin: { ms: 'Isi data', en: 'Key in' },
   download: { ms: 'Muat turun', en: 'Download' },
 };
 
 /** Buttons on a tab that key in a record: Add, New, Record, Request and the like. */
+/** Buttons on a tab that take something back out: withdraw, cancel, set aside, end, remove and the like. */
+export const REMOVE_WORDS = /^(withdraw|tarik balik|cancel|batal|set aside|ketepikan|remove|buang|padam|delete|end\b|tamatkan|call off|undo|void|reverse|stop\b|henti)/i;
+
 export const KEY_IN_WORDS = /^(\+ ?)?(add|tambah|new|baru|record|rekod|key in|isi|create|cipta|daftar|register|log |raise|request|mohon|submit|hantar|report|lapor)/i;
 
 /** The open tab's name: the selected tab of the first tab bar on the screen. */
@@ -124,7 +131,7 @@ export function ScreenTools({ screen, label, contentRef }: { screen: string; lab
   const show = (tool: Tool) => setOpen({ tool, tab: openTabName(contentRef.current) });
   return (
     <div className="screen-tools" data-screen-tools="" role="toolbar" aria-label={tr({ ms: 'Alat skrin', en: 'Screen tools' })}>
-      {(['upload', 'keyin', 'download'] as const).map((t) => (
+      {(['guide', 'upload', 'keyin', 'remove', 'download'] as const).map((t) => (
         <button key={t} className="btn btn-sm" data-tool={t} onClick={() => show(t)}>
           {tr(L[t])}
         </button>
@@ -142,6 +149,8 @@ export function ScreenTools({ screen, label, contentRef }: { screen: string; lab
       )}
       {open && open.tool !== 'upload' && (
         <Drawer title={`${tr(L[open.tool])}: ${label}${open.tab ? ` · ${open.tab}` : ''}`} onClose={() => setOpen(null)}>
+          {open.tool === 'guide' && <GuidePanel screen={screen} tr={tr} />}
+          {open.tool === 'remove' && <RemovePanel screen={screen} tr={tr} contentRef={contentRef} onClose={() => setOpen(null)} />}
           {open.tool === 'keyin' && <KeyInPanel screen={screen} tr={tr} contentRef={contentRef} onClose={() => setOpen(null)} />}
           {open.tool === 'download' && <DownloadPanel screen={screen} label={label} tab={open.tab} tr={tr} contentRef={contentRef} />}
         </Drawer>
@@ -151,6 +160,224 @@ export function ScreenTools({ screen, label, contentRef }: { screen: string; lab
 }
 
 type Tr = (x: { ms: string; en: string }) => string;
+
+/** The open tab's own buttons whose words match, once each, as they stand on the screen. */
+function tabButtons(contentRef: RefObject<HTMLDivElement>, words: RegExp): HTMLButtonElement[] {
+  const seen = new Set<string>();
+  return [...(contentRef.current?.querySelectorAll('button') ?? [])].filter((b) => {
+    const k = (b.innerText ?? b.textContent ?? '').trim();
+    if (skip(b) || !shown(b) || b.disabled || !words.test(k) || seen.has(k)) return false;
+    seen.add(k);
+    return true;
+  });
+}
+
+/**
+ * ? Cara guna / How to use (Fauzan, 29 Nov 2026: "make sure staff can understand and use the system"): what this screen
+ * is for and who it is for, then the person's own task cards for it (what to key in, where the paper is, what happens
+ * after Save). The same role-scoped cards as the guide; nothing here grants anything.
+ */
+function GuidePanel({ screen, tr }: { screen: string; tr: Tr }) {
+  const { lang } = useLang();
+  const { data, error } = useLoad(() => api.org.guide(), []);
+  if (error) return <ErrorNotice error={error} />;
+  if (!data) return <Loading what="the guide" />;
+  const say = (t: { bm: string; en: string }) => (lang === 'en' ? t.en : lang === 'ms' ? t.bm : `${t.bm} / ${t.en}`);
+  const card = data.cards.find((c) => c.id === `screen.${screen}`);
+  const tasks = data.cards.filter((c) => !c.id.startsWith('screen.') && c.screen.view === screen);
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }} data-guide-panel="">
+      {card ? (
+        <div className="card small" style={{ padding: 10 }}>
+          <div>
+            <strong>{tr({ ms: 'Untuk apa: ', en: 'What it is for: ' })}</strong>
+            {say(card.purpose)}
+          </div>
+          <div>
+            <strong>{tr({ ms: 'Untuk siapa: ', en: 'Who it is for: ' })}</strong>
+            {say(card.who)}
+          </div>
+        </div>
+      ) : (
+        <p className="small muted">{tr({ ms: 'Tiada panduan skrin untuk anda di sini.', en: 'No screen guide for you here.' })}</p>
+      )}
+      <div className="small">
+        <strong>{tr({ ms: 'Butang di atas setiap skrin', en: 'The buttons above every screen' })}</strong>
+        <ul style={{ margin: '4px 0 0 18px' }}>
+          <li>{tr({ ms: 'Muat naik: simpan fail (PDF, gambar, Excel, CSV dan lain-lain) untuk unit anda.', en: 'Upload: keep a file (PDF, photo, Excel, CSV and more) for your unit.' })}</li>
+          <li>{tr({ ms: 'Isi data: buka borang untuk menambah atau membetulkan rekod di skrin ini.', en: 'Key in: open the forms to add or correct a record on this screen.' })}</li>
+          <li>{tr({ ms: 'Padam: keluarkan rekod atau fail yang tersalah masuk, dengan sebab. Ia kekal dalam rekod dan boleh dikembalikan.', en: 'Remove: take out a record or file put in by mistake, with a reason. It stays on record and can be put back.' })}</li>
+          <li>{tr({ ms: 'Muat turun: ambil apa yang anda lihat sebagai Excel, CSV atau PDF.', en: 'Download: take what you see as Excel, CSV or PDF.' })}</li>
+        </ul>
+      </div>
+      {tasks.length > 0 && (
+        <div>
+          <h3 className="small">{tr({ ms: `Tugas anda di skrin ini (${tasks.length})`, en: `Your tasks on this screen (${tasks.length})` })}</h3>
+          <div className="list">
+            {tasks.map((c) => (
+              <GuideCardView key={c.id} card={c} />
+            ))}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/**
+ * Padam / Remove (Fauzan, 29 Nov 2026: "Must be a way to key in or delete upload or download"; decision card "Take out of
+ * lists, keep on record"). The open tab's own Withdraw, Cancel and End buttons; the records this person keeps on this
+ * screen, to take one out that was keyed in by mistake (with a reason, kept on record, can be put back); and files they
+ * uploaded, to set aside. Approved, paid or signed work is reversed with its own step, never removed.
+ */
+function RemovePanel({ screen, tr, contentRef, onClose }: { screen: string; tr: Tr; contentRef: RefObject<HTMLDivElement>; onClose: () => void }) {
+  const own = tabButtons(contentRef, REMOVE_WORDS);
+  const { data, error, reload } = useLoad(() => api.removePanel(screen), [screen]);
+  const files = useLoad(() => api.archive({ status: 'mine', page: 0 }).catch(() => null), []);
+  const act = useAction();
+  const [pick, setPick] = useState<{ kind: string; id: string; label: string; back: boolean } | null>(null);
+  const [reason, setReason] = useState('');
+  const min = data?.reasonMinChars ?? 10;
+  const folder = SCREEN_TOOLS[screen]?.folder;
+  const myFiles = ((files.data && 'files' in files.data ? files.data.files : []) as { id: string; title?: string | null; fileName: string; folder: string; status: string; mayEdit: boolean }[]).filter(
+    (f) => f.status === 'filed' && f.mayEdit && f.folder === folder,
+  );
+  const go = async () => {
+    if (!pick) return;
+    const done = await act.run(
+      () => (pick.kind === 'file' ? api.archiveSetAside(pick.id, reason) : pick.back ? api.restoreRecord(pick.kind, pick.id, reason) : api.removeRecord(pick.kind, pick.id, reason)),
+      pick.back ? tr({ ms: 'Dikembalikan.', en: 'Put back.' }) : tr({ ms: 'Dikeluarkan. Ia kekal dalam rekod.', en: 'Taken out. It stays on record.' }),
+    );
+    if (done !== undefined) {
+      setPick(null);
+      setReason('');
+      reload();
+      files.reload();
+    }
+  };
+  const groups = data?.groups ?? [];
+  const anything = own.length || groups.some((g) => g.rows.length || g.removed.length || g.why) || myFiles.length;
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }} data-remove-panel="">
+      <Help className="muted small">
+        {tr({
+          ms: 'Rekod yang tersalah masuk dikeluarkan dari senarai dengan sebab. Ia tidak dihapuskan: siapa, bila dan kenapa kekal dalam jejak audit, dan ia boleh dikembalikan. Rekod yang digunakan di tempat lain, atau kerja yang sudah diluluskan, dibayar atau ditandatangani, diubah atau dibatalkan melalui langkahnya sendiri.',
+          en: 'A record keyed in by mistake is taken out of the lists with a reason. It is not erased: who, when and why stay in the audit trail, and it can be put back. A record used elsewhere, or work already approved, paid or signed, is changed or cancelled through its own step.',
+        })}
+      </Help>
+      {own.length > 0 && (
+        <div>
+          <h3 className="small">{tr({ ms: 'Butang pada tab ini', en: 'Buttons on this tab' })}</h3>
+          <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
+            {own.map((b, i) => (
+              <button
+                key={i}
+                className="btn btn-sm"
+                onClick={() => {
+                  onClose();
+                  b.scrollIntoView({ block: 'center' });
+                  b.click();
+                }}
+              >
+                {(b.innerText ?? '').trim()}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+      {error && <ErrorNotice error={error} />}
+      {!data && !error && <Loading what="your records" />}
+      {data && groups.some((g) => !g.why) && (
+        <p className="small muted" data-remove-fresh="">
+          {tr({
+            ms: `Hanya rekod yang anda isi dalam ${data.freshDays} hari lepas, masih di langkah pertama dan tidak digunakan di tempat lain, boleh dikeluarkan. Rekod aktif dibetulkan atau ditutup di skrinnya sendiri.`,
+            en: `Only records keyed in during the last ${data.freshDays} days, still at their first step and used nowhere else, can be taken out. Active records are corrected or closed on their own screen.`,
+          })}
+        </p>
+      )}
+      {groups.map((g) => (
+        <div key={g.kind}>
+          <h3 className="small">{g.label}</h3>
+          {g.why && <p className="small muted">{g.why}</p>}
+          {!g.why && !g.rows.length && !g.removed.length && <p className="small muted">{tr({ ms: 'Tiada rekod baru untuk dikeluarkan.', en: 'No new records to take out.' })}</p>}
+          {g.rows.length > 0 && (
+            <ul style={{ margin: 0, padding: 0, listStyle: 'none', display: 'flex', flexDirection: 'column', gap: 4 }}>
+              {g.rows.map((r) => (
+                <li key={r.id} className="row" style={{ justifyContent: 'space-between', alignItems: 'center', gap: 6, flexWrap: 'nowrap', borderBottom: '1px solid var(--line, #e5e5e5)', padding: '2px 0' }}>
+                  <span className="small" style={{ flex: 1, minWidth: 0 }}>{r.label}</span>
+                  <button className="btn btn-sm btn-ghost" onClick={() => setPick({ kind: g.kind, id: r.id, label: r.label, back: false })}>
+                    {tr({ ms: 'Keluarkan', en: 'Take out' })}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+          {g.removed.length > 0 && (
+            <details>
+              <summary className="small">{tr({ ms: `Sudah dikeluarkan (${g.removed.length})`, en: `Taken out (${g.removed.length})` })}</summary>
+              <ul style={{ margin: 0, padding: 0, listStyle: 'none', display: 'flex', flexDirection: 'column', gap: 4 }}>
+                {g.removed.map((r) => (
+                  <li key={r.id} className="row" style={{ justifyContent: 'space-between', alignItems: 'center', gap: 6, flexWrap: 'nowrap', borderBottom: '1px solid var(--line, #e5e5e5)', padding: '2px 0' }}>
+                    <span className="small" style={{ flex: 1, minWidth: 0 }}>
+                      {r.label} <span className="muted">({r.by}, {r.at.slice(0, 10)}: {r.reason})</span>
+                    </span>
+                    <button className="btn btn-sm btn-ghost" onClick={() => setPick({ kind: g.kind, id: r.id, label: r.label, back: true })}>
+                      {tr({ ms: 'Kembalikan', en: 'Put back' })}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </details>
+          )}
+        </div>
+      ))}
+      {myFiles.length > 0 && (
+        <div>
+          <h3 className="small">{tr({ ms: 'Fail yang anda muat naik ke folder ini', en: 'Files you uploaded to this folder' })}</h3>
+          <ul style={{ margin: 0, padding: 0, listStyle: 'none', display: 'flex', flexDirection: 'column', gap: 4 }}>
+            {myFiles.slice(0, 20).map((f) => (
+              <li key={f.id} className="row" style={{ justifyContent: 'space-between', alignItems: 'center', gap: 6, flexWrap: 'nowrap', borderBottom: '1px solid var(--line, #e5e5e5)', padding: '2px 0' }}>
+                <span className="small" style={{ flex: 1, minWidth: 0 }}>{f.title || f.fileName}</span>
+                <button className="btn btn-sm btn-ghost" onClick={() => setPick({ kind: 'file', id: f.id, label: f.title || f.fileName, back: false })}>
+                  {tr({ ms: 'Ketepikan', en: 'Set aside' })}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+      {data && !anything && (
+        <p className="small" role="status">
+          {tr({
+            ms: 'Tiada apa untuk anda keluarkan di tab ini. Kerja di sini dibetulkan atau dibatalkan melalui langkahnya sendiri, atau oleh pemiliknya.',
+            en: 'Nothing for you to take out on this tab. Work here is corrected or cancelled through its own steps, or by its owner.',
+          })}
+        </p>
+      )}
+      {pick && (
+        <div className="card small" style={{ padding: 10, display: 'flex', flexDirection: 'column', gap: 6 }}>
+          <strong>
+            {pick.back ? tr({ ms: 'Kembalikan: ', en: 'Put back: ' }) : pick.kind === 'file' ? tr({ ms: 'Ketepikan: ', en: 'Set aside: ' }) : tr({ ms: 'Keluarkan: ', en: 'Take out: ' })}
+            {pick.label}
+          </strong>
+          <label className="field">
+            <span className="label">{tr({ ms: `Sebab (sekurang-kurangnya ${min} huruf)`, en: `Reason (at least ${min} letters)` })}</span>
+            <textarea className="input" rows={2} maxLength={300} aria-label="Reason" value={reason} onChange={(e) => setReason(e.target.value)} />
+          </label>
+          <ErrorNotice error={act.error} />
+          <div className="row" style={{ gap: 6 }}>
+            <button className="btn btn-sm btn-primary" disabled={act.busy || reason.trim().length < (pick.kind === 'file' ? 5 : min)} onClick={() => void go()}>
+              {tr({ ms: 'Sahkan', en: 'Confirm' })}
+            </button>
+            <button className="btn btn-sm btn-ghost" onClick={() => setPick(null)}>
+              {tr({ ms: 'Batal', en: 'Back' })}
+            </button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
 
 function KeyInPanel({ screen, tr, contentRef, onClose }: { screen: string; tr: Tr; contentRef: RefObject<HTMLDivElement>; onClose: () => void }) {
   const kinds = useRecordKinds();

@@ -1,0 +1,953 @@
+import { Help } from '../help';
+import { Named } from '../named';
+import { Fragment, useMemo, useState } from "react";
+import { api } from "../api";
+import {
+  Chip,
+  ErrorNotice,
+  Kpi,
+  Loading,
+  dateLabel,
+  useAction,
+  useLoad,
+} from "../ui";
+import { Kpis } from '../kpis';
+
+/**
+ * Staff posts (Fauzan, 28 Nov 2026: "Staff mapping so we can set what staff for what post. What it need to do. What
+ * staff underhim" and "Make sure you table out the mapping. So we can see the organizational hierarchy and structure
+ * and chart"). One table of every post in hierarchy order: who fills it, who it reports to, who is under each holder,
+ * what it must do and approve. The Chief of Staff, the Deputy or the CEO sets a person's post straight away with a
+ * reason (decision card, 28 Nov 2026). The server checks every rule again; this screen only helps.
+ */
+type Map = Awaited<ReturnType<typeof api.orgPosts>>;
+type PostRow = Map["rows"][number];
+
+const STATUS: Record<
+  PostRow["status"],
+  { tone: "ok" | "warn" | "crit" | "neutral" | "info"; text: string }
+> = {
+  ok: { tone: "ok", text: "Filled" },
+  vacant: { tone: "crit", text: "Vacant" },
+  short: { tone: "warn", text: "Short" },
+  over: { tone: "info", text: "Over plan" },
+  open: { tone: "neutral", text: "No one yet" },
+};
+const GROUPS: { key: "all" | PostRow["group"]; label: string }[] = [
+  { key: "all", label: "All posts" },
+  { key: "leaders", label: "Leaders" },
+  { key: "central", label: "Central departments" },
+  { key: "operations", label: "Operations" },
+  { key: "company", label: "Company offices" },
+];
+
+export function StaffPosts() {
+  const m = useLoad(() => api.orgPosts(), []);
+  if (m.loading && !m.data) return <Loading what="the staff post map" />;
+  if (m.error || !m.data)
+    return (
+      <section className="panel">
+        <h3>Staff posts</h3>
+        <ErrorNotice error={m.error} />
+      </section>
+    );
+  return <Screen m={m.data} reload={m.reload} />;
+}
+
+function Screen({ m, reload }: { m: Map; reload: () => void }) {
+  const [group, setGroup] = useState<"all" | PostRow["group"]>("all");
+  const [find, setFind] = useState("");
+  const [open, setOpen] = useState<string | null>(null);
+  const q = find.trim().toLowerCase();
+  const narrow =
+    typeof window !== "undefined" &&
+    !!window.matchMedia?.("(max-width: 700px)").matches;
+  const rows = useMemo(
+    () =>
+      m.rows.filter(
+        (r) =>
+          (group === "all" || r.group === group) &&
+          (!q ||
+            `${r.label} ${r.unit} ${r.holders.map((h) => `${h.name} ${h.title}`).join(" ")}`
+              .toLowerCase()
+              .includes(q)),
+      ),
+    [m, group, q],
+  );
+  const vacant = m.rows.filter((r) => r.status === "vacant").length;
+  const short = m.rows.filter((r) => r.status === "short").length;
+  return (
+    <>
+      <section className="panel">
+        <div className="panel-head">
+          <h3>Staff posts and hierarchy</h3>
+        </div>
+        <div className="panel-body">
+          <Help className="muted small">
+            Every post (jawatan) in the group, top down: who fills it, who it
+            reports to, who is under each holder, and what the post must do.
+            Reporting lines follow the org chart.{" "}
+            {m.canSet
+              ? "You can set a person's post with a reason; it takes effect at once and is kept in the history."
+              : "The Chief of Staff, the Deputy Chief of Staff or the CEO sets posts."}{" "}
+            {m.whole
+              ? "You see the whole group."
+              : "You see names in your own line only."}
+          </Help>
+          {!m.installed && (
+            <p className="small">
+              Setting posts is not installed in this database yet (module
+              staff-posts-v1). The table shows posts from each account; changes
+              open once Fauzan runs the module.
+            </p>
+          )}
+        </div>
+        <Kpis>
+          <Kpi label="Posts" value={m.rows.length} />
+          <Kpi label="Vacant" value={vacant} tone={vacant ? "crit" : "ok"} />
+          <Kpi
+            label="Short of plan"
+            value={short}
+            tone={short ? "warn" : "ok"}
+          />
+          {m.whole && (
+            <Kpi
+              label="Staff with no post"
+              value={m.unmatched.length}
+              tone={m.unmatched.length ? "warn" : "ok"}
+            />
+          )}
+        </Kpis>
+      </section>
+      <Mine m={m} />
+      {m.canSet && <SetPost m={m} onDone={reload} />}
+      <section className="panel">
+        <div className="panel-head">
+          <h3>Post map</h3>
+        </div>
+        <div className="panel-body" style={{ display: "grid", gap: 6 }}>
+          <div className="row" style={{ gap: 6, flexWrap: "wrap" }}>
+            {GROUPS.map((g) => (
+              <button
+                key={g.key}
+                className={`btn btn-sm${group === g.key ? " btn-primary" : ""}`}
+                onClick={() => setGroup(g.key)}
+              >
+                {g.label}
+              </button>
+            ))}
+          </div>
+          <input
+            className="input"
+            aria-label="Find"
+            placeholder="Find a post, unit or name"
+            value={find}
+            onChange={(e) => setFind(e.target.value)}
+          />
+          {narrow ? (
+            <div className="list">
+              {rows.map((r) => (
+                <div
+                  key={r.key}
+                  className="list-item"
+                  style={{
+                    flexDirection: "column",
+                    alignItems: "stretch",
+                    gap: 4,
+                    marginLeft:
+                      q || group !== "all" ? 0 : Math.min(r.level, 4) * 10,
+                  }}
+                >
+                  <div
+                    className="row"
+                    style={{ gap: 6, flexWrap: "wrap", alignItems: "center" }}
+                  >
+                    <strong>{r.label}</strong>{" "}
+                    <Chip tone={STATUS[r.status].tone}>
+                      {STATUS[r.status].text}
+                    </Chip>
+                  </div>
+                  <div className="small muted">{`${r.unit} · reports to ${r.reportsTo.join(" or ") || "nobody (top)"} · planned ${r.planned ?? "not set"}`}</div>
+                  <div className="small">
+                    {r.holders.map((h) => h.name).join(", ") || "Nobody"}
+                    {r.hiddenHolders > 0
+                      ? ` (+${r.hiddenHolders} outside your line)`
+                      : ""}
+                    {r.holders.reduce((n, h) => n + h.underCount, 0)
+                      ? ` · ${r.holders.reduce((n, h) => n + h.underCount, 0)} under`
+                      : ""}
+                  </div>
+                  <button
+                    className="btn btn-sm"
+                    style={{ alignSelf: "flex-start" }}
+                    aria-expanded={open === r.key}
+                    onClick={() => setOpen(open === r.key ? null : r.key)}
+                  >
+                    {open === r.key ? "Close" : "Duties"}
+                  </button>
+                  {open === r.key && <Detail r={r} m={m} onDone={reload} />}
+                </div>
+              ))}
+              {!rows.length && <p className="muted small">No post matches.</p>}
+            </div>
+          ) : (
+            <div className="table-wrap">
+              <table className="table small">
+                <thead>
+                  <tr>
+                    <th>Post</th>
+                    <th>Unit</th>
+                    <th>Reports to</th>
+                    <th>Planned</th>
+                    <th>Filled by</th>
+                    <th>Staff under</th>
+                    <th />
+                  </tr>
+                </thead>
+                <tbody>
+                  {rows.map((r) => (
+                    <Fragment key={r.key}>
+                      <tr>
+                        <td
+                          style={{
+                            paddingLeft:
+                              8 +
+                              (q || group !== "all"
+                                ? 0
+                                : Math.min(r.level, 6) * 16),
+                          }}
+                        >
+                          {r.level > 0 && !q && group === "all" ? "└ " : ""}
+                          <strong>{r.label}</strong>{" "}
+                          <Chip tone={STATUS[r.status].tone}>
+                            {STATUS[r.status].text}
+                          </Chip>
+                        </td>
+                        <td>{r.unit}</td>
+                        <td>
+                          {r.reportsTo.join(r.key === "act_director" ? " and " : " or ") || "Nobody (top)"}
+                          {r.dotted.length > 0 && (
+                            <div className="muted">{`Dotted: ${r.dotted.map((d) => d.to).join(", ")}`}</div>
+                          )}
+                        </td>
+                        <td>{r.planned ?? "Not set"}</td>
+                        <td>
+                          {r.holders.map((h) => (
+                            <div key={h.id}>
+                              {h.name}
+                              {h.companies.length ? (
+                                <span className="muted">{` (${h.companies.join(", ")})`}</span>
+                              ) : null}
+                            </div>
+                          ))}
+                          {r.hiddenHolders > 0 && (
+                            <div className="muted">{`${r.hiddenHolders} outside your line`}</div>
+                          )}
+                          {!r.filled && <span className="muted">Nobody</span>}
+                        </td>
+                        <td>
+                          {r.holders.reduce((n, h) => n + h.underCount, 0) ||
+                            "—"}
+                        </td>
+                        <td>
+                          <button
+                            className="btn btn-sm"
+                            aria-expanded={open === r.key}
+                            onClick={() =>
+                              setOpen(open === r.key ? null : r.key)
+                            }
+                          >
+                            {open === r.key ? "Close" : "Duties"}
+                          </button>
+                        </td>
+                      </tr>
+                      {open === r.key && (
+                        <tr>
+                          <td colSpan={7}>
+                            <Detail r={r} m={m} onDone={reload} />
+                          </td>
+                        </tr>
+                      )}
+                    </Fragment>
+                  ))}
+                  {!rows.length && (
+                    <tr>
+                      <td colSpan={7} className="muted">
+                        No post matches.
+                      </td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+      </section>
+      {m.checks.length > 0 && <Checks m={m} />}
+      <Sectors m={m} onDone={reload} />
+      <Raci m={m} />
+      {m.whole && m.unmatched.length > 0 && (
+        <section className="panel">
+          <div className="panel-head">
+            <h3>Staff whose account matches no post</h3>
+          </div>
+          <div className="panel-body">
+            <Help className="muted small">
+              Their job fields fit no post. Set their post here, or check the
+              account in Accounts and access.
+            </Help>
+            <ul className="small" style={{ margin: 0, paddingLeft: 18 }}>
+              {m.unmatched.map((u) => (
+                <li key={u.id}>{`${u.name} (${u.title})`}</li>
+              ))}
+            </ul>
+          </div>
+        </section>
+      )}
+      {m.whole && m.history.length > 0 && (
+        <section className="panel">
+          <div className="panel-head">
+            <h3>Post changes</h3>
+          </div>
+          <div className="table-wrap">
+            <table className="table small">
+              <thead>
+                <tr>
+                  <th>When</th>
+                  <th>Who</th>
+                  <th>From</th>
+                  <th>To</th>
+                  <th>Reason</th>
+                  <th>By</th>
+                </tr>
+              </thead>
+              <tbody>
+                {m.history.map((h) => (
+                  <tr key={h.id}>
+                    <td>{dateLabel(h.at)}</td>
+                    <td>{h.name}</td>
+                    <td>{h.from}</td>
+                    <td>{`${h.to} (${h.title})`}</td>
+                    <td>{h.reason}</td>
+                    <td>{h.by}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      )}
+    </>
+  );
+}
+
+function Mine({ m }: { m: Map }) {
+  const row = m.rows.find((r) => r.key === m.me.postKey);
+  return (
+    <section className="panel">
+      <div className="panel-head">
+        <h3>My post</h3>
+      </div>
+      <div className="panel-body" style={{ display: "grid", gap: 6 }}>
+        <div>
+          <strong>{m.me.post ?? "No post matched"}</strong>{" "}
+          <span className="muted small">{m.me.title}</span>
+        </div>
+        <div className="small">
+          {m.me.manager
+            ? `Reports to ${m.me.manager.name} (${m.me.manager.post})`
+            : "Reports to nobody in the chart."}
+        </div>
+        {row && <Duties r={row} />}
+        <div className="small">
+          <strong>{`Staff under me (${m.me.under.length})`}</strong>
+          {m.me.under.length ? (
+            <ul style={{ margin: 0, paddingLeft: 18 }}>
+              {m.me.under.map((u) => (
+                <li key={u.id}>{`${u.name}, ${u.post} (${u.title})`}</li>
+              ))}
+            </ul>
+          ) : (
+            <span className="muted"> Nobody reports to you directly.</span>
+          )}
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function Duties({ r }: { r: PostRow }) {
+  return (
+    <div className="small" style={{ display: "grid", gap: 4 }}>
+      <div>
+        <strong>What this post must do</strong>
+        <ul style={{ margin: 0, paddingLeft: 18 }}>
+          {r.duties.map((d) => (
+            <li key={d}>{d}</li>
+          ))}
+          {r.hrLines.map((d) => (
+            <li key={`hr-${d}`}>{d}</li>
+          ))}
+        </ul>
+      </div>
+      {r.approves.length > 0 && (
+        <div>{`Approves or decides: ${r.approves.join("; ")}.`}</div>
+      )}
+      {r.dotted.length > 0 && (
+        <div>
+          <strong>Dotted lines (not the line manager)</strong>
+          <ul style={{ margin: 0, paddingLeft: 18 }}>
+            {r.dotted.map((d) => (
+              <li key={d.to}>{`${d.to}: ${d.what}`}</li>
+            ))}
+          </ul>
+        </div>
+      )}
+      <div className="muted">{`Basis: ${r.basis}.${r.hrLinesBy ? ` HR lines by ${r.hrLinesBy.by}, ${dateLabel(r.hrLinesBy.at)}.` : ""}`}</div>
+    </div>
+  );
+}
+
+function Detail({ r, m, onDone }: { r: PostRow; m: Map; onDone: () => void }) {
+  return (
+    <div style={{ display: "grid", gap: 8 }}>
+      <Duties r={r} />
+      {r.holders.map((h) => (
+        <div key={h.id} className="small">
+          <strong>{h.name}</strong> <span className="muted">{h.title}</span>
+          {h.managerName && (
+            <span>{` · reports to ${h.managerName}${h.managerAssumed ? " (assumed: no line yet)" : ""}`}</span>
+          )}
+          {h.under.length > 0 ? (
+            <ul style={{ margin: 0, paddingLeft: 18 }}>
+              {h.under.map((u) => (
+                <li key={u.id}>{`${u.name}, ${u.post} (${u.title})`}</li>
+              ))}
+            </ul>
+          ) : (
+            <span className="muted">
+              {h.underCount
+                ? ` · ${h.underCount} under (outside your line)`
+                : " · nobody under"}
+            </span>
+          )}
+        </div>
+      ))}
+      {r.planEditable && <PlanForm r={r} onDone={onDone} />}
+      {m.canSet && <NoteForm r={r} onDone={onDone} />}
+    </div>
+  );
+}
+
+function NoteForm({ r, onDone }: { r: PostRow; onDone: () => void }) {
+  const act = useAction();
+  const [lines, setLines] = useState(r.hrLines.join("\n"));
+  const [reason, setReason] = useState("");
+  return (
+    <div className="panel" style={{ padding: 8, display: "grid", gap: 6 }}>
+      <ErrorNotice error={act.error} />
+      <label className="field">
+        <span>
+          HR job description lines for this post (one per line, at most 20)
+        </span>
+        <textarea
+          className="input"
+          rows={3}
+          value={lines}
+          onChange={(e) => setLines(e.target.value)}
+        />
+      </label>
+      <Named label="Reason"><input
+        className="input"
+        aria-label="Reason"
+
+        value={reason}
+        onChange={(e) => setReason(e.target.value)}
+      /></Named>
+      <button
+        className="btn btn-sm"
+        disabled={act.busy || reason.trim().length < 3}
+        onClick={() =>
+          act
+            .run(
+              () => api.orgPostsAct("note", { post: r.key, lines, reason }),
+              "Job description saved.",
+            )
+            .then((x) => x && onDone())
+        }
+      >
+        Save job description
+      </button>
+    </div>
+  );
+}
+
+function SetPost({ m, onDone }: { m: Map; onDone: () => void }) {
+  const act = useAction();
+  const [who, setWho] = useState("");
+  const [post, setPost] = useState("");
+  const [title, setTitle] = useState("");
+  const [companyId, setCompanyId] = useState("");
+  const [financeTeam, setFinanceTeam] = useState("");
+  const [actTeam, setActTeam] = useState("");
+  const [opsSector, setOpsSector] = useState("");
+  const [regionIds, setRegionIds] = useState<string[]>([]);
+  const [areaStates, setAreaStates] = useState<string[]>([]);
+  const [reason, setReason] = useState("");
+  const t = m.templates.find((x) => x.key === post);
+  const pickMany = (e: React.ChangeEvent<HTMLSelectElement>) =>
+    [...e.target.selectedOptions].map((o) => o.value);
+  const person = m.people.find((p) => p.id === who);
+  return (
+    <section className="panel">
+      <div className="panel-head">
+        <h3>Set a staff member's post</h3>
+      </div>
+      <div className="panel-body" style={{ display: "grid", gap: 6 }}>
+        <Help className="muted small">
+          The post decides what screens and approvals the person gets. It
+          changes at once; their org chart line and any unit they head stay.
+          Moving into a company office post ends their other company access.
+          Leaders' posts and your own are not set here.
+        </Help>
+        <ErrorNotice error={act.error} />
+        <Named label="Staff member"><select
+          className="input"
+          aria-label="Staff member"
+          value={who}
+          onChange={(e) => setWho(e.target.value)}
+        >
+          <option value="">Choose the staff member…</option>
+          {m.people.map((p) => (
+            <option key={p.id} value={p.id}>
+              {`${p.name} (${p.title}) — now ${p.post}`}
+            </option>
+          ))}
+        </select></Named>
+        <Named label="Post"><select
+          className="input"
+          aria-label="Post"
+          value={post}
+          onChange={(e) => setPost(e.target.value)}
+        >
+          <option value="">Choose the post…</option>
+          {m.templates.map((x) => (
+            <option key={x.key} value={x.key}>
+              {x.label}
+            </option>
+          ))}
+        </select></Named>
+        <Named label="Job title"><input
+          className="input"
+          aria-label="Job title"
+          placeholder={t ? `Job title (empty: ${t.label})` : "Job title"}
+          value={title}
+          onChange={(e) => setTitle(e.target.value)}
+        /></Named>
+        {t?.where === "office" && (
+          <Named label="Company"><select
+            className="input"
+            aria-label="Company"
+            value={companyId}
+            onChange={(e) => setCompanyId(e.target.value)}
+          >
+            <option value="">Choose the company…</option>
+            {m.companies.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.name}
+              </option>
+            ))}
+          </select></Named>
+        )}
+        {t?.needs.includes("financeTeam") && (
+          <Named label="Finance team"><select
+            className="input"
+            aria-label="Finance team"
+            value={financeTeam}
+            onChange={(e) => setFinanceTeam(e.target.value)}
+          >
+            <option value="">Finance team…</option>
+            {[1, 2, 3, 4, 5, 6, 7].map((n) => (
+              <option key={n} value={n}>{`Team ${n}`}</option>
+            ))}
+          </select></Named>
+        )}
+        {t?.needs.includes("actTeam") && (
+          <Named label="ACT team"><select
+            className="input"
+            aria-label="ACT team"
+            value={actTeam}
+            onChange={(e) => setActTeam(e.target.value)}
+          >
+            <option value="">ACT team…</option>
+            <option value="1">Team 1</option>
+            <option value="2">Team 2</option>
+          </select></Named>
+        )}
+        {t?.needs.includes("opsSector") && (
+          <Named label="Side"><select
+            className="input"
+            aria-label="Side"
+            value={opsSector}
+            onChange={(e) => setOpsSector(e.target.value)}
+          >
+            <option value="">Both sides</option>
+            <option value="government">Government (Goodwill Empire)</option>
+            <option value="private">Private (Sasa Team)</option>
+          </select></Named>
+        )}
+        {t?.needs.includes("regionIds") && (
+          <label className="field">
+            <span>Regions covered</span>
+            <select
+              className="input"
+              multiple
+              value={regionIds}
+              onChange={(e) => setRegionIds(pickMany(e))}
+            >
+              {m.regions.map((r) => (
+                <option key={r.id} value={r.id}>
+                  {r.name}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
+        {t?.needs.includes("areaStates") && (
+          <label className="field">
+            <span>States the OM covers</span>
+            <select
+              className="input"
+              multiple
+              value={areaStates}
+              onChange={(e) => setAreaStates(pickMany(e))}
+            >
+              {m.states.map((s) => (
+                <option key={s} value={s}>
+                  {s}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
+        <Named label="Reason"><input
+          className="input"
+          aria-label="Reason"
+          placeholder="Reason, e.g. Promoted to IT Lead from 1 Dec"
+          value={reason}
+          onChange={(e) => setReason(e.target.value)}
+        /></Named>
+        <button
+          className="btn btn-primary btn-sm"
+          disabled={act.busy || !who || !post || reason.trim().length < 3}
+          onClick={() =>
+            act
+              .run(
+                () =>
+                  api.orgPostsAct("set", {
+                    userId: who,
+                    post,
+                    title: title || undefined,
+                    companyId: companyId || undefined,
+                    financeTeam: financeTeam ? Number(financeTeam) : undefined,
+                    actTeam: actTeam ? Number(actTeam) : undefined,
+                    opsSector: opsSector || undefined,
+                    regionIds,
+                    areaStates,
+                    reason,
+                  }),
+                `${person?.name ?? "Staff member"} is now ${t?.label ?? "in the new post"}.`,
+              )
+              .then(
+                (r) =>
+                  r &&
+                  (setWho(""),
+                  setPost(""),
+                  setTitle(""),
+                  setReason(""),
+                  onDone()),
+              )
+          }
+        >
+          Set post
+        </button>
+      </div>
+    </section>
+  );
+}
+
+export default StaffPosts;
+
+function Checks({ m }: { m: Map }) {
+  return (
+    <section className="panel">
+      <div className="panel-head">
+        <h3>Structure checks</h3>
+      </div>
+      <div className="panel-body" style={{ display: "grid", gap: 6 }}>
+        <p className="muted small">
+          Prima runs these by itself from the chart and today's roster. It
+          never moves anyone; a head or the HR Director acts.
+        </p>
+        {m.checks.map((c) => (
+          <div key={c.key} className="small">
+            <Chip tone={c.ok ? "ok" : "warn"}>{c.ok ? "OK" : "Check"}</Chip>{" "}
+            {c.text}
+            {c.people.length > 0 && (
+              <ul style={{ margin: 0, paddingLeft: 18 }}>
+                {c.people.map((x) => (
+                  <li key={x}>{x}</li>
+                ))}
+              </ul>
+            )}
+          </div>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+function Sectors({ m, onDone }: { m: Map; onDone: () => void }) {
+  const sv = m.sectors;
+  if (!sv.list.length && !m.canSet && !sv.notInSector.length) return null;
+  return (
+    <section className="panel">
+      <div className="panel-head">
+        <h3>Company sectors</h3>
+      </div>
+      <div className="panel-body" style={{ display: "grid", gap: 6 }}>
+        <Help className="muted small">
+          {`Each sector holds up to ${sv.max} licensed companies. Its head is the Company Manager of one of them, keeps that company and reports to the CEO; the other company heads report to the sector head. Companies in no sector stay under the COO.`}
+        </Help>
+        {sv.list.map((x) => (
+          <div key={x.id} className="small">
+            <strong>{x.name}</strong>
+            {" · head "}
+            {x.head ? (
+              <>
+                {`${x.head.name} (${x.head.title})`}
+                {!x.head.valid && (
+                  <Chip tone="warn">Not a Company Manager of these companies</Chip>
+                )}
+              </>
+            ) : (
+              <Chip tone="warn">No head yet</Chip>
+            )}
+            <ul style={{ margin: 0, paddingLeft: 18 }}>
+              {x.companies.map((c) => (
+                <li key={c.id}>{`${c.name}${c.head ? `: ${c.head}` : ": no Company Manager"}`}</li>
+              ))}
+            </ul>
+            <span className="muted">{`Set by ${x.by}, ${dateLabel(x.at)}: ${x.reason}`}</span>
+          </div>
+        ))}
+        {!sv.list.length && <p className="muted small">No sector set yet.</p>}
+        {sv.notInSector.length > 0 && (
+          <div className="small">
+            <strong>{`Companies in no sector (${sv.notInSector.length})`}</strong>
+            <div className="muted">{sv.notInSector.map((c) => c.name).join(", ")}</div>
+          </div>
+        )}
+        {m.canSet && <SectorForm m={m} onDone={onDone} />}
+      </div>
+    </section>
+  );
+}
+
+function SectorForm({ m, onDone }: { m: Map; onDone: () => void }) {
+  const act = useAction();
+  const sv = m.sectors;
+  const [id, setId] = useState("");
+  const [name, setName] = useState("");
+  const [companyIds, setCompanyIds] = useState<string[]>([]);
+  const [headId, setHeadId] = useState("");
+  const [reason, setReason] = useState("");
+  const pickSector = (v: string) => {
+    setId(v);
+    const x = sv.list.find((s) => s.id === v);
+    setName(x?.name ?? "");
+    setCompanyIds(x ? x.companies.map((c) => c.id) : []);
+    setHeadId(x?.head?.id ?? "");
+  };
+  const taken = new Set(sv.list.filter((x) => x.id !== id).flatMap((x) => x.companies.map((c) => c.id)));
+  const choices = m.companies.filter((c) => !taken.has(c.id));
+  const heads = sv.heads.filter((h) => h.companyId && companyIds.includes(h.companyId));
+  return (
+    <div className="panel" style={{ padding: 8, display: "grid", gap: 6 }}>
+      <strong className="small">Set a sector</strong>
+      <ErrorNotice error={act.error} />
+      <Named label="Sector"><select className="input" aria-label="Sector" value={id} onChange={(e) => pickSector(e.target.value)}>
+        <option value="">New sector</option>
+        {sv.list.map((x) => (
+          <option key={x.id} value={x.id}>
+            {x.name}
+          </option>
+        ))}
+      </select></Named>
+      <Named label="Sector name"><input className="input" aria-label="Sector name" placeholder="Sector name, for example Northern sector" value={name} onChange={(e) => setName(e.target.value)} /></Named>
+      <div className="small">{`Companies (${companyIds.length} of ${sv.max})`}</div>
+      <div className="row" style={{ gap: 6, flexWrap: "wrap" }}>
+        {choices.map((c) => {
+          const on = companyIds.includes(c.id);
+          return (
+            <label key={c.id} className="small" style={{ display: "flex", gap: 4, alignItems: "center" }}>
+              <input
+                type="checkbox"
+                checked={on}
+                disabled={!on && companyIds.length >= sv.max}
+                onChange={() => setCompanyIds(on ? companyIds.filter((x) => x !== c.id) : [...companyIds, c.id])}
+              />
+              {c.name}
+            </label>
+          );
+        })}
+      </div>
+      <Named label="Sector head"><select className="input" aria-label="Sector head" value={headId} onChange={(e) => setHeadId(e.target.value)}>
+        <option value="">No head yet</option>
+        {heads.map((h) => (
+          <option key={h.id} value={h.id}>
+            {`${h.name} (${h.title})`}
+          </option>
+        ))}
+      </select></Named>
+      <Named label="Reason"><input className="input" aria-label="Reason" value={reason} onChange={(e) => setReason(e.target.value)} /></Named>
+      <button
+        className="btn btn-sm btn-primary"
+        disabled={act.busy || reason.trim().length < 3 || name.trim().length < 2 || !companyIds.length}
+        onClick={() =>
+          act
+            .run(() => api.orgPostsAct("sector", { id: id || undefined, name, companyIds, headId: headId || null, reason }), "Sector saved.")
+            .then((x) => {
+              if (!x) return;
+              pickSector("");
+              setReason("");
+              onDone();
+            })
+        }
+      >
+        Save sector
+      </button>
+    </div>
+  );
+}
+
+function PlanForm({ r, onDone }: { r: PostRow; onDone: () => void }) {
+  const act = useAction();
+  const [min, setMin] = useState(r.plannedSet ? String(r.plannedSet.min) : "");
+  const [max, setMax] = useState(r.plannedSet ? String(r.plannedSet.max) : "");
+  const [reason, setReason] = useState("");
+  return (
+    <div className="panel" style={{ padding: 8, display: "grid", gap: 6 }}>
+      <strong className="small">{`Planned number${r.perCompany ? " per company" : ""}`}</strong>
+      {r.plannedSet && (
+        <span className="muted small">{`Set by ${r.plannedSet.by}, ${dateLabel(r.plannedSet.at)}: ${r.plannedSet.reason}`}</span>
+      )}
+      <ErrorNotice error={act.error} />
+      <div className="row" style={{ gap: 6 }}>
+        <Named label="Least"><input className="input" inputMode="numeric" aria-label="Least" value={min} onChange={(e) => setMin(e.target.value)} /></Named>
+        <Named label="Most"><input className="input" inputMode="numeric" aria-label="Most" placeholder="Most (blank: same)" value={max} onChange={(e) => setMax(e.target.value)} /></Named>
+      </div>
+      <Named label="Reason"><input className="input" aria-label="Reason" value={reason} onChange={(e) => setReason(e.target.value)} /></Named>
+      <button
+        className="btn btn-sm"
+        disabled={act.busy || reason.trim().length < 3 || min.trim() === ""}
+        onClick={() =>
+          act
+            .run(() => api.orgPostsAct("plan", { post: r.key, min: Number(min), max: max.trim() === "" ? undefined : Number(max), reason }), "Planned number saved.")
+            .then((x) => x && onDone())
+        }
+      >
+        Save planned number
+      </button>
+    </div>
+  );
+}
+
+function Raci({ m }: { m: Map }) {
+  const cell = (xs: Map["raci"][number]["r"]) =>
+    xs.length ? (
+      xs.map((x) => (
+        <div key={x.post}>
+          {x.post}
+          <span className="muted">
+            {x.vacant ? " (vacant)" : x.names.length ? `: ${x.names.join(", ")}${x.hidden ? ` +${x.hidden}` : ""}` : x.hidden ? ` (${x.hidden})` : ""}
+          </span>
+        </div>
+      ))
+    ) : (
+      <span className="muted">—</span>
+    );
+  const narrow =
+    typeof window !== "undefined" &&
+    !!window.matchMedia?.("(max-width: 700px)").matches;
+  return (
+    <section className="panel">
+      <div className="panel-head">
+        <h3>Who does what (RACI)</h3>
+      </div>
+      <div className="panel-body">
+        <Help className="muted small">
+          R prepares, A decides last, C is consulted or approves first, I is
+          told. Prima fills in who holds each post today and checks each row
+          by itself, so the table follows every post change.
+        </Help>
+      </div>
+      {narrow ? (
+        <div className="list">
+          {m.raci.map((r) => (
+            <div key={r.key} className="list-item small" style={{ flexDirection: "column", alignItems: "stretch", gap: 4 }}>
+              <strong>{r.decision}</strong>
+              {r.flags.map((f) => (
+                <div key={f}>
+                  <Chip tone="warn">{f}</Chip>
+                </div>
+              ))}
+              {(["r", "a", "c", "i"] as const).map((k) =>
+                r[k].length ? (
+                  <div key={k} className="row" style={{ gap: 6, alignItems: "flex-start", flexWrap: "nowrap" }}>
+                    <strong style={{ minWidth: 16 }}>{k.toUpperCase()}</strong>
+                    <div style={{ flex: 1, minWidth: 0 }}>{cell(r[k])}</div>
+                  </div>
+                ) : null,
+              )}
+              <div className="muted">{r.basis}</div>
+            </div>
+          ))}
+        </div>
+      ) : (
+      <div className="table-wrap">
+        <table className="table small">
+          <thead>
+            <tr>
+              <th>Decision</th>
+              <th>R</th>
+              <th>A</th>
+              <th>C</th>
+              <th>I</th>
+            </tr>
+          </thead>
+          <tbody>
+            {m.raci.map((r) => (
+              <tr key={r.key}>
+                <td>
+                  <strong>{r.decision}</strong>
+                  {r.flags.map((f) => (
+                    <div key={f}>
+                      <Chip tone="warn">{f}</Chip>
+                    </div>
+                  ))}
+                  <div className="muted">{r.basis}</div>
+                </td>
+                <td>{cell(r.r)}</td>
+                <td>{cell(r.a)}</td>
+                <td>{cell(r.c)}</td>
+                <td>{cell(r.i)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      )}
+    </section>
+  );
+}

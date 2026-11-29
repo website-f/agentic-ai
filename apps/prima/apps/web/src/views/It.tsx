@@ -23,6 +23,7 @@ import { ItManualPanel, manualItVisible, type IntakePrefill } from './ItManual';
 import { ImportButton } from './ImportDrawer';
 import { ItOperations } from './ItOperations';
 import { ItGuide } from './ItGuide';
+import { SignedInComputers } from './SignedInComputers';
 import { Chip, Drawer, ErrorNotice, Loading, dataNotice, dateLabel, dateTimeLabel, useAction, useLoad } from '../ui';
 import '../styles/it.css';
 import { IT_PRIORITY_HELP, IT_TICKET_PRIORITIES, type ProofInput } from '@prima/core';
@@ -41,9 +42,9 @@ import { RecordPrimaConfirm, ServiceReport, TicketPolicyFacts, TicketPolicyTools
  * an approval inbox. Staff who only ask IT for help see their own form and requests, nothing else.
  */
 
-type Tab = 'guide' | 'import' | 'audit' | 'work' | 'plan' | 'rental' | 'jobs' | 'team' | 'systems' | 'assets' | 'purchases' | 'maintenance' | 'websites' | 'tickets' | 'onboarding' | 'tenders' | 'mine' | 'policy';
+type Tab = 'guide' | 'import' | 'audit' | 'work' | 'plan' | 'rental' | 'jobs' | 'team' | 'systems' | 'assets' | 'purchases' | 'maintenance' | 'websites' | 'tickets' | 'onboarding' | 'tenders' | 'mine' | 'policy' | 'signedin';
 /** P121: every tab a link may ask for (#it/tickets); the screen still opens only a tab this person has (see `current`). 'start' = this person's first tab. */
-const LINK_TABS: readonly (Tab | 'start')[] = ['start', 'guide', 'import', 'audit', 'work', 'plan', 'rental', 'jobs', 'team', 'systems', 'assets', 'purchases', 'maintenance', 'websites', 'tickets', 'onboarding', 'tenders', 'mine', 'policy'];
+const LINK_TABS: readonly (Tab | 'start')[] = ['start', 'guide', 'import', 'audit', 'work', 'plan', 'rental', 'jobs', 'team', 'systems', 'assets', 'purchases', 'maintenance', 'websites', 'tickets', 'onboarding', 'tenders', 'mine', 'policy', 'signedin'];
 type AssetRow = NonNullable<ItBoard['assets']>[number];
 type Asset = AssetRow['asset'];
 const manualRecord=(row:unknown)=>(row as {manual?:{kind?:string;unitLabel?:string;companyId?:string|null;purchaseDateUnknown?:boolean;personUserId?:string|null}}).manual;
@@ -95,17 +96,19 @@ export function ItView() {
   const staff = data.role === 'manager' || data.role === 'team';
   const watcher = data.role === 'coo' || data.role === 'view';
   const tabs: [Tab, string][] = !k
-    ? [['mine', 'My requests'], ['policy', 'IT policies']]
+    ? [['mine', 'My requests'], ['signedin', 'Signed-in computers'], ['policy', 'IT policies']]
     : data.role === 'hr'
       ? [
           ['team', 'Team'],
           ['jobs', 'Jobs'],
+          ['signedin', 'Signed-in computers'],
         ]
       : data.role === 'finance'
         ? [
             ['purchases', 'Purchases'],
             ['rental', 'Device rental'],
             ['assets', 'Assets'],
+            ['signedin', 'Signed-in computers'],
             ['policy', 'IT policies'],
           ]
       : data.role === 'audit'
@@ -122,6 +125,7 @@ export function ItView() {
             ['assets', 'Assets'],
             ['rental', 'Device rental'],
             ['onboarding', 'Joining and leaving'],
+            ['signedin', 'Signed-in computers'],
           ]
         : [
         ...(staff ? ([['work', 'My work']] as [Tab, string][]) : []),
@@ -140,6 +144,7 @@ export function ItView() {
         ['tenders', 'Tenders (eP)'],
         ['onboarding', 'Joining and leaving'],
         ['mine', 'My requests'],
+        ['signedin', 'Signed-in computers'],
         ['policy', 'IT policies'],
         // The CEO's batch import of open IT work (task T9).
         ...(arishaLeader(me.user) === 'ceo' ? ([['import', 'Import']] as [Tab, string][]) : []),
@@ -254,6 +259,7 @@ export function ItView() {
           </>
         )}
         {current === 'audit' && <ItAudit data={data} />}
+        {current === 'signedin' && <SignedInComputers />}
         {current === 'work' && <MyWork data={data} openTab={setTab} />}
         {current === 'plan' && <ItPlanView board={data} />}
         {current === 'rental' && <><ItOperations mode="billing" /><RentalCorrections/></>}

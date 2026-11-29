@@ -1,4 +1,6 @@
 import { Select } from '../SearchSelect';
+import { Help } from '../help';
+import { Named } from '../named';
 import { api, type ArmsControl } from '../api';
 import { useApp } from '../App';
 import { useState } from 'react';
@@ -76,6 +78,7 @@ const JOB_STATUS: Record<ArmsControl['jobs'][number]['job']['status'], { label: 
   completed: { label: 'Completed', tone: 'ok' },
   delayed: { label: 'Delayed', tone: 'warn' },
   incident: { label: 'Incident', tone: 'crit' },
+  cancelled: { label: 'Cancelled', tone: 'neutral' },
 };
 
 /**
@@ -679,10 +682,10 @@ function Suppliers({ data }: { data: ArmsControl }) {
               ))}
             </div>
           )}
-          <p className="op-note">
+          <Help className="op-note">
             To confirm with counsel and PDRM first: whether an armoury approved for a company&apos;s own firearms may also hold dealer stock (rule {d.rule.id},{' '}
             {d.rule.label}).
-          </p>
+          </Help>
         </div>
       </Card>
       <Card
@@ -1009,17 +1012,22 @@ type StepAction = Parameters<typeof api.armsRequestStep>[1];
  * than the requester verifies). Every decision takes a reason.
  */
 const STEP_ACTIONS: Partial<Record<Step, { action: StepAction; label: string; primary?: boolean; needsReason?: boolean; police?: boolean }[]>> = {
+  // Flow gaps batch 4 (29 Nov 2026): the requester or the company manager withdraws before the company authorises.
+  draft: [{ action: 'withdraw', label: 'Withdraw', needsReason: true }],
   submitted: [
     { action: 'pass', label: 'Pass to company', primary: true, needsReason: true },
     { action: 'return', label: 'Send back', needsReason: true },
+    { action: 'withdraw', label: 'Withdraw', needsReason: true },
   ],
   arms_review: [
     { action: 'pass', label: 'Pass to company', primary: true, needsReason: true },
     { action: 'return', label: 'Send back', needsReason: true },
+    { action: 'withdraw', label: 'Withdraw', needsReason: true },
   ],
   company_auth: [
     { action: 'authorise', label: 'Authorise', primary: true, needsReason: true },
     { action: 'refuse', label: 'Refuse', needsReason: true },
+    { action: 'withdraw', label: 'Withdraw', needsReason: true },
   ],
   legal_check: [
     { action: 'legal_ok', label: 'Legal: clear', primary: true, needsReason: true },
@@ -1054,22 +1062,22 @@ export function StepActions(props: {
   const today = new Date().toISOString().slice(0, 10);
   return (
     <div className="op-act">
-      <input
+      <Named label={`Reason or reference for ${label}`}><input
         className="input"
         aria-label={`Reason or reference for ${label}`}
         placeholder={actions.some((a) => a.police) ? 'Reason, or the PDRM / KDN reference' : 'Reason (needed for a decision)'}
         value={note}
         onChange={(e) => onNote(e.target.value)}
-      />
+      /></Named>
       {naming && (
-        <Select className="input" aria-label={`Licensed dealer for ${label}`} value={dealer} onChange={(e) => setDealer(e.target.value)} style={{ minWidth: 160 }}>
+        <Named label={`Licensed dealer for ${label}`}><Select className="input" aria-label={`Licensed dealer for ${label}`} value={dealer} onChange={(e) => setDealer(e.target.value)} style={{ minWidth: 160 }}>
           <option value="">Licensed dealer…</option>
           {dealers!.map((d) => (
             <option key={d.id} value={d.id}>
               {d.name}
             </option>
           ))}
-        </Select>
+        </Select></Named>
       )}
       {actions.map((a) => (
         <button
@@ -1111,8 +1119,8 @@ export function Resubmit(props: { id: string; label: string; quantity: number | 
       <span className="small op-warn">Sent back for correction.</span>
       <div className="op-act">
         <input className="input op-narrow" type="number" min={1} aria-label={`Quantity for ${label}`} placeholder="Quantity" value={qty} onChange={(e) => setQty(e.target.value)} />
-        <input className="input op-narrow" type="number" min={0} aria-label={`Cost for ${label}`} placeholder="Cost RM" value={cost} onChange={(e) => setCost(e.target.value)} />
-        <input className="input" aria-label={`What was corrected on ${label}`} placeholder="What you corrected" value={why} onChange={(e) => setWhy(e.target.value)} />
+        <Named label={`Cost for ${label}`}><input className="input op-narrow" type="number" min={0} aria-label={`Cost for ${label}`} placeholder="Cost RM" value={cost} onChange={(e) => setCost(e.target.value)} /></Named>
+        <Named label={`What was corrected on ${label}`}><input className="input" aria-label={`What was corrected on ${label}`} placeholder="What you corrected" value={why} onChange={(e) => setWhy(e.target.value)} /></Named>
         <button className="btn btn-sm btn-primary" disabled={busy || why.trim().length < 3} onClick={() => run(() => api.armsRequestStep(id, 'resubmit', why, { changes }), `${label} sent again to Arms Control`)}>
           Correct and resubmit
         </button>
@@ -1177,10 +1185,10 @@ function Trading() {
   return (
     <Card title="Arms trading and import" actions={<Chip tone={data.on ? 'warn' : 'neutral'}>{data.on ? 'On' : 'Off'}</Chip>}>
       <div className="op-form">
-        <p className="op-note">
+        <Help className="op-note">
           Buying and selling trade stock and importing (Port Klang or KLIA, after the CPO, with KDN papers) are built but stay off until the CEO switches them on. While off, every trading
           request is refused and the refusal is logged.
-        </p>
+        </Help>
         {data.by && (
           <span className="small">
             Last switched by {data.by}
@@ -1190,7 +1198,7 @@ function Trading() {
         <ErrorNotice error={act.error} />
         {data.canSwitch && (
           <div className="op-act">
-            <input className="input" aria-label="Reason" placeholder="Reason, for example the dealer licence reference" value={reason} onChange={(e) => setReason(e.target.value)} />
+            <Named label="Reason"><input className="input" aria-label="Reason" placeholder="Reason, for example the dealer licence reference" value={reason} onChange={(e) => setReason(e.target.value)} /></Named>
             <button
               className="btn btn-sm btn-primary"
               disabled={act.busy || reason.trim().length < 5}

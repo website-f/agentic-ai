@@ -1,7 +1,10 @@
+import { Help } from '../help';
+import { Named } from '../named';
 import { useState } from 'react';
 import { api } from '../api';
 import { useLang } from '../i18n';
 import { Chip, ErrorNotice, Kpi, Loading, dateTimeLabel, useLoad } from '../ui';
+import { Kpis } from '../kpis';
 
 /**
  * Data clean-up (Part AG, AG15). Fixed rules list duplicates, gaps and clashes in staff, site and contract records
@@ -32,15 +35,15 @@ export function DataCleanupView() {
           <span className="muted small">{en ? 'As at' : 'Pada'} {dateTimeLabel(data.asOf)}</span>
         </div>
         <div className="panel-body">
-          <p className="muted small">
+          <Help className="muted small">
             {en
               ? 'Prima checks staff, site and contract records for duplicates, gaps and clashes. Each line names the record by its number. Open the record in its usual screen and correct it; the line goes away by itself.'
               : 'Prima menyemak rekod staf, tapak dan kontrak untuk pendua, maklumat tertinggal dan percanggahan. Setiap baris menyebut nombor rekod. Buka rekod di skrin biasa dan betulkan; baris itu hilang dengan sendiri.'}
-          </p>
-          <div className="kpis">
+          </Help>
+          <Kpis>
             <Kpi label={en ? 'To look at' : 'Perlu dilihat'} value={data.total} tone={data.total ? 'warn' : 'ok'} />
             <Kpi label={en ? 'Wrong, to fix' : 'Salah, perlu dibetulkan'} value={fix} tone={fix ? 'crit' : 'ok'} />
-          </div>
+          </Kpis>
           <div className="row" style={{ gap: 8, flexWrap: 'wrap', marginTop: 8 }}>
             <div className="tabbar" role="tablist" aria-label="Record kind">
               {AREAS.map((a) => (
@@ -50,14 +53,14 @@ export function DataCleanupView() {
               ))}
             </div>
             {data.companies.length > 1 && (
-              <select className="select" aria-label="Show company" value={companyId} onChange={(e) => setCompanyId(e.target.value)}>
+              <Named label="Show company"><select className="select" aria-label="Show company" value={companyId} onChange={(e) => setCompanyId(e.target.value)}>
                 <option value="">{en ? 'Every company' : 'Semua syarikat'}</option>
                 {data.companies.map((c) => (
                   <option key={c.id} value={c.id}>
                     {c.code} ({c.open})
                   </option>
                 ))}
-              </select>
+              </select></Named>
             )}
           </div>
         </div>

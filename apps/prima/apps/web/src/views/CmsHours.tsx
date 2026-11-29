@@ -1,3 +1,5 @@
+import { Help } from '../help';
+import { Named } from '../named';
 import { useState } from 'react';
 import { api } from '../api';
 import { ErrorNotice, Loading, useLoad } from '../ui';
@@ -15,17 +17,17 @@ export function CmsHoursPanel() {
     <section className="panel">
       <div className="panel-head">
         <h2>CMS staff hours</h2>
-        <input className="input" type="month" aria-label="Month" value={month || data?.month || ''} onChange={(e) => setMonth(e.target.value)} />
+        <Named label="Month"><input className="input" type="month" aria-label="Month" value={month || data?.month || ''} onChange={(e) => setMonth(e.target.value)} /></Named>
       </div>
       <ErrorNotice error={error} />
       {!data && !error && <Loading what="CMS hours" />}
       {data && (
         <>
-          <p className="muted small" style={{ padding: '10px 16px 0' }}>
+          <Help className="muted small" style={{ padding: '10px 16px 0' }}>
             View only. Arms Control sets the roster and the rest between shifts: now {data.restRules.minRestHours} hours. By law nobody works more than{' '}
             {data.restRules.maxHours} hours in a row or more than {data.restRules.maxDaysInRow} days without a rest day. Hours are from clock-in to clock-out;
             this is not a payslip.
-          </p>
+          </Help>
           <div className="table-wrap">
             <table>
               <thead>

@@ -1,4 +1,5 @@
 import { Select } from '../SearchSelect';
+import { Named } from '../named';
 import { useEffect, useRef, useState } from 'react';
 import { EVIDENCE_PLACE_LABEL, EVIDENCE_TIME_LABEL, fromMs, type EvidenceVideo } from '@prima/core';
 import { api, type CmsDispatches, type DeviceDispatches, type VideoInput } from '../api';
@@ -93,14 +94,14 @@ function DutyLogPicker({ sites }: { sites: CmsDispatches['sites'] }) {
     <section className="panel">
       <div className="panel-head">
         <h2>Site duty logs</h2>
-        <Select className="select" aria-label="Site duty log" value={siteId} onChange={(e) => setSiteId(e.target.value)}>
+        <Named label="Site duty log"><Select className="select" aria-label="Site duty log" value={siteId} onChange={(e) => setSiteId(e.target.value)}>
           <option value="">Choose a site</option>
           {sites.map((s) => (
             <option key={s.id} value={s.id}>
               {s.code} {s.name}
             </option>
           ))}
-        </Select>
+        </Select></Named>
       </div>
       {siteId && (
         <div className="panel-body">
@@ -317,7 +318,7 @@ function DispatchRow({ r, canDesk }: { r: CmsDispatches['open'][number]; canDesk
       {r.ackLate && <div className="notice" data-tone="crit">Nobody has taken this at the site. Phone the guard on duty or the site officer now.</div>}
       {canDesk && (
         <div className="row" style={{ flexWrap: 'wrap' }}>
-          <input className="input" style={{ flex: 1, minWidth: 180 }} aria-label={`Note for ${d.ref}`} placeholder="What the proof shows, or why it is withdrawn" value={note} onChange={(e) => setNote(e.target.value)} />
+          <Named label={`Note for ${d.ref}`}><input className="input" style={{ flex: 1, minWidth: 180 }} aria-label={`Note for ${d.ref}`} placeholder="What the proof shows, or why it is withdrawn" value={note} onChange={(e) => setNote(e.target.value)} /></Named>
           {d.ack && (
             <button className="btn btn-sm btn-danger" disabled={act.busy} onClick={() => act.run(() => api.closeDispatch(d.id, 'real', note), 'Real: incident opened for the company')}>
               Real: open incident

@@ -64,7 +64,7 @@ function changesOf(v: unknown) {
   };
 }
 
-const REQUEST_ACTIONS = ['resubmit', 'pass', 'return', 'authorise', 'refuse', 'legal_ok', 'legal_stop', 'spend', 'police', 'import', 'verify', 'reconcile', 'close'] as const;
+const REQUEST_ACTIONS = ['resubmit', 'pass', 'return', 'authorise', 'refuse', 'legal_ok', 'legal_stop', 'spend', 'police', 'import', 'verify', 'reconcile', 'close', 'withdraw'] as const;
 const IMPORT_STEPS = ['cpo', 'kdn', 'customs', 'shipped', 'arrived', 'declared', 'endorsed'] as const;
 const PAPER_KINDS: SupplierPaper['kind'][] = ['AGREEMENT', 'LETTER', 'QUOTATION', 'DEALER_LICENCE', 'EXPORT_LICENCE', 'END_USER_CERT', 'IMPORT_PERMIT', 'OTHER'];
 const ASSET_CATEGORIES: AmAsset['category'][] = ['FURNITURE', 'FITTING', 'RENOVATION', 'OTHER'];
@@ -365,6 +365,20 @@ export class SpecialOpsController {
     return this.db.asUser(uid, (svc, u) => svc.fwGapsAct(u, op, b));
   }
 
+  // ---------- Integrity checks (recheck, Fauzan 28 Nov 2026) ----------
+
+  @Post('integrity/:op')
+  integrity(@UserId() uid: string, @Param('op') op: string, @Body() b: Record<string, unknown>) {
+    if (!/^[a-z][a-z_.]{1,40}$/.test(op)) throw new BadRequestException('Unknown integrity check action');
+    if (!b || typeof b !== 'object' || Array.isArray(b)) throw new BadRequestException('Send the details as an object');
+    return this.db.asUser(uid, (svc, u) => svc.integrityAct(u, op, b));
+  }
+
+  @Post('staff-clock/place-code')
+  staffPlaceCode(@UserId() uid: string, @Body() b: { code?: unknown }) {
+    return this.db.asUser(uid, (svc, u) => svc.staffEnterPlaceCode(u, typeof b?.code === 'string' ? b.code.slice(0, 12) : ''));
+  }
+
   // ---------- Part Z: duty map registers ----------
 
   @Post('registers/:op')
@@ -446,7 +460,7 @@ const same = (a: string, b: string) => timingSafeEqual(createHash('sha256').upda
  * minutes, and X-Signature = HMAC-SHA256 of "timestamp.body" with the feed's own signing secret, all from the
  * environment. A feed with no key or secret set refuses every call.
  */
-export function verifySpecialOpsFeed(headers: Record<string, unknown>, rawBody: Buffer | undefined, feed: 'CMS_FEED' | 'TRACKER_FEED' | 'AM_FEED', now = Date.now(), env: Record<string, string | undefined> = process.env): boolean {
+export function verifySpecialOpsFeed(headers: Record<string, unknown>, rawBody: Buffer | undefined, feed: 'CMS_FEED' | 'TRACKER_FEED' | 'AM_FEED' | 'SQL_CONNECTOR', now = Date.now(), env: Record<string, string | undefined> = process.env): boolean {
   const key = env[`${feed}_API_KEY`];
   const secret = env[`${feed}_SIGNING_SECRET`];
   if (!key || !secret || !rawBody) return false;
@@ -459,7 +473,7 @@ export function verifySpecialOpsFeed(headers: Record<string, unknown>, rawBody: 
   return same(got, key) && same(sig, want);
 }
 
-function feedGuard(feed: 'CMS_FEED' | 'TRACKER_FEED' | 'AM_FEED') {
+function feedGuard(feed: 'CMS_FEED' | 'TRACKER_FEED' | 'AM_FEED' | 'SQL_CONNECTOR') {
   @Injectable()
   class Guard implements CanActivate {
     canActivate(ctx: ExecutionContext): boolean {
@@ -473,6 +487,7 @@ function feedGuard(feed: 'CMS_FEED' | 'TRACKER_FEED' | 'AM_FEED') {
 export const CmsFeedGuard = feedGuard('CMS_FEED');
 export const TrackerFeedGuard = feedGuard('TRACKER_FEED');
 export const AmFeedGuard = feedGuard('AM_FEED');
+export const SqlConnectorGuard = feedGuard('SQL_CONNECTOR');
 
 /** The CMS Command Centre app (apps/cms): events and closed alarms in, and its directory out. */
 @Controller('api/integrations/cms/v1')
@@ -518,4 +533,33 @@ export class AmFeedController {
   }
 }
 
-export const SPECIAL_OPS_CONTROLLERS = [SpecialOpsController, CmsFeedController, TrackerFeedController, AmFeedController];
+/**
+ * The SQL Account office connector (apps/sql-connector; Fauzan, 29 Nov 2026: "Can we tunnel to on premise server that
+ * host the sql?"). The program on the office PC that runs SQL Account calls these two routes, signed like the feeds
+ * above with SQL_CONNECTOR_API_KEY and SQL_CONNECTOR_SIGNING_SECRET; Prima never calls the office, so the office router
+ * opens no port. It runs as the system sign-in u-sql-connector, which sees a company's posting jobs only through the
+ * company lines the CEO gives it in the app. Nothing is handed out unless SQL_POSTING_ENABLED=true.
+ */
+@Controller('api/integrations/sql-connector/v1')
+@UseGuards(SqlConnectorGuard)
+export class SqlConnectorController {
+  constructor(private db: Db) {}
+  private uid() {
+    return process.env.SQL_CONNECTOR_USER_ID ?? 'u-sql-connector';
+  }
+
+  /** The next posts, look-ups and read-backs, at most `max` (1 to 20). */
+  @Post('next')
+  next(@Body() body: { max?: unknown }) {
+    return this.db.asUser(this.uid(), async (svc, u) => svc.financeSqlPosting.connectorNext(Number(body?.max) || 5, await svc.visibleCompanyIdsOf(u)));
+  }
+
+  /** The answer to one task. */
+  @Post('report')
+  report(@Body() body: Record<string, unknown>) {
+    if (!body || typeof body !== 'object') throw new BadRequestException('Send the answer to one task.');
+    return this.db.asUser(this.uid(), async (svc, u) => svc.financeSqlPosting.connectorReport(body, await svc.visibleCompanyIdsOf(u)));
+  }
+}
+
+export const SPECIAL_OPS_CONTROLLERS = [SpecialOpsController, CmsFeedController, TrackerFeedController, AmFeedController, SqlConnectorController];

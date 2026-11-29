@@ -1,10 +1,11 @@
 import { AccessDenied, isGroupLeader } from './access';
+import { ARCHIVE_ABOUT_KINDS, ARCHIVE_DESK_RULE, aboutKey, archiveMatchAbout, archiveProposals, archiveUnsure, type ArchiveAbout, type ArchiveAboutKind, type ArchiveProposal, type DeskLookups } from './archive-desk';
 import { sha256Bytes, toHex } from './audit';
 import { keyInAllowed, keyInRulesRead, keyInValuesIn } from './key-in';
 import { keyInFileKind, type KeyInFileKind } from './key-in-files';
 import { BadRequest, NotFound } from './service';
 import type { Store } from './store';
-import type { Id, IsoDate, IsoDateTime, User } from './types';
+import type { Id, IsoDate, IsoDateTime, Person, User } from './types';
 import { registerWall } from './walls';
 
 /**
@@ -115,6 +116,13 @@ export interface ArchiveFile {
   at: IsoDateTime;
   setAside: { byId: Id; by: string; at: IsoDateTime; reason: string } | null;
   history: { at: IsoDateTime; by: string; what: string }[];
+  /**
+   * Who or what the paper is about (the document desk, Fauzan 29 Nov 2026). Only confirmed tags put the paper in a
+   * person's or company's file. Older files have none.
+   */
+  about?: ArchiveAbout[];
+  /** Prima could not file it surely (no folder, or a tag a person must confirm): it waits in the unit's To sort list. */
+  toSort?: boolean;
 }
 
 /** What a browser gets: never the storage key. */
@@ -312,7 +320,9 @@ export interface ArchiveQuery {
   folder?: string;
   year?: number;
   q?: string;
-  status?: 'filed' | 'to_check' | 'set_aside' | 'mine';
+  status?: 'filed' | 'to_check' | 'set_aside' | 'mine' | 'to_sort';
+  /** "kind:id": only papers confirmed as about this person, company, site, vehicle, policy or licence (their file). */
+  about?: string;
   page?: number;
 }
 
@@ -427,7 +437,11 @@ export class ArchiveService {
       const same = (await tx.list('archiveFiles', { owner: f.owner })).find((x) => x.id !== f.id && x.sha256 === got.sha256 && (x.status === 'filed' || x.status === 'set_aside'));
       const at = this.now();
       const words = input.words === undefined ? f.words : text(String(input.words ?? '').replace(/\r\n?/g, '\n'), ARCHIVE_RULE.maxWordsChars);
-      const patch: Partial<ArchiveFile> = { ...d, kind, size: got.size, sha256: got.sha256, words, status: same ? 'duplicate' : 'filed', sameAs: same?.id ?? null, history: [{ at, by: user.name, what: same ? 'Added; the same file was already kept.' : 'Added.' }] };
+      // The document desk: Prima reads who or what the paper is about from its own words and files it there itself;
+      // only a paper it is unsure of waits in the unit's To sort list.
+      const about = same ? [] : archiveMatchAbout(f.fileName, words, await this.lookups(f.owner));
+      const toSort = !same && archiveUnsure({ folder: d.folder, about });
+      const patch: Partial<ArchiveFile> = { ...d, kind, size: got.size, sha256: got.sha256, words, status: same ? 'duplicate' : 'filed', sameAs: same?.id ?? null, about, toSort, history: [{ at, by: user.name, what: same ? 'Added; the same file was already kept.' : `Added${about.length ? `; Prima tagged ${about.map((a) => a.label).join(', ')}` : ''}${toSort ? '; waits to be sorted' : ''}.` }] };
       const row = await tx.update('archiveFiles', f.id, patch);
       await tx.audit({ at, actor: user.name, companyId: f.owner.startsWith('company:') ? f.owner.slice(8) : null, action: same ? 'archive.duplicate' : 'archive.filed', entity: 'archive_file', entityId: f.id, summary: `${same ? 'Duplicate of a kept file' : 'File kept'} in ${d.folder} for ${f.owner} (${got.size} bytes, sha256 ${got.sha256.slice(0, 12)}).` });
       return { file: this.view(user, row), duplicateOf: same ? this.view(user, same) : null };
@@ -437,7 +451,7 @@ export class ArchiveService {
   /** The files the person may see, newest first, never with their bytes or storage key. */
   async list(user: User, query: ArchiveQuery = {}) {
     this.must(user);
-    if (this.store.hasTable && !(await this.store.hasTable('archiveFiles'))) return { installed: false as const, storage: !!this.bytes, owners: archiveOwnersOf(user), files: [] as ArchiveFileView[], total: 0, page: 0, pages: 0, counts: {} as Record<string, number>, toCheck: 0, leader: isGroupLeader(user) };
+    if (this.store.hasTable && !(await this.store.hasTable('archiveFiles'))) return { installed: false as const, storage: !!this.bytes, owners: archiveOwnersOf(user), files: [] as ArchiveFileView[], total: 0, page: 0, pages: 0, counts: {} as Record<string, number>, toCheck: 0, toSort: 0, leader: isGroupLeader(user) };
     const owners = archiveOwnersOf(user);
     const q = text(query.q, 80).toLowerCase();
     const all = (await this.store.list('archiveFiles', {})).filter((f) => archiveMaySee(user, f) && f.status !== 'uploading' && f.status !== 'duplicate');
@@ -447,10 +461,13 @@ export class ArchiveService {
     const counts: Record<string, number> = {};
     for (const f of live) counts[f.folder] = (counts[f.folder] ?? 0) + 1;
     const toCheck = live.filter((f) => !f.checked && f.uploadedById === user.id).length;
+    const toSort = live.filter((f) => f.toSort && this.view(user, f).mayEdit).length;
     const hit = pool.filter((f) => {
       if (query.status === 'set_aside' ? f.status !== 'set_aside' : f.status !== 'filed') return false;
       if (query.status === 'to_check' && (f.checked || f.uploadedById !== user.id)) return false;
       if (query.status === 'mine' && f.uploadedById !== user.id) return false;
+      if (query.status === 'to_sort' && !(f.toSort && this.view(user, f).mayEdit)) return false;
+      if (query.about && !(f.about ?? []).some((a) => a.confirmed && aboutKey(a) === query.about)) return false;
       if (query.owner && f.owner !== query.owner) return false;
       if (query.folder && f.folder !== query.folder) return false;
       if (query.year && f.year !== query.year) return false;
@@ -470,6 +487,7 @@ export class ArchiveService {
       pages,
       counts,
       toCheck,
+      toSort,
     };
   }
 
@@ -527,7 +545,7 @@ export class ArchiveService {
       const changed = (['folder', 'title', 'docDate', 'ref', 'origin'] as const).filter((k) => d[k] !== f[k]);
       const what = changed.length ? `Changed ${changed.join(', ')}${d.checked && !f.checked ? '; checked' : ''}.` : d.checked && !f.checked ? 'Checked.' : null;
       if (!what) return this.view(user, f);
-      const row = await tx.update('archiveFiles', id, { ...d, history: [...f.history, { at, by: user.name, what }].slice(-30) });
+      const row = await tx.update('archiveFiles', id, { ...d, toSort: archiveUnsure({ folder: d.folder, about: f.about }), history: [...f.history, { at, by: user.name, what }].slice(-30) });
       await tx.audit({ at, actor: user.name, companyId: f.owner.startsWith('company:') ? f.owner.slice(8) : null, action: 'archive.details', entity: 'archive_file', entityId: id, summary: `${what}${f.folder !== d.folder ? ` Folder ${f.folder} to ${d.folder}.` : ''}` });
       return this.view(user, row);
     });
@@ -552,12 +570,129 @@ export class ArchiveService {
     });
   }
 
+  /**
+   * Prima's records a unit's papers are matched against: a company office's own company, or the whole group for a
+   * central department. Full IC numbers never leave the HR wall: only the masked number Prima keeps is compared.
+   */
+  private async lookups(owner: ArchiveOwner): Promise<DeskLookups> {
+    const companyId = owner.startsWith('company:') ? owner.slice(8) : null;
+    // People are matched for a company office (its own staff), central HR and the group leaders only: another central
+    // department's papers are matched to companies, sites, vehicles, policies and licences, never to the group's staff.
+    const withPeople = !!companyId || owner === 'dept:hr' || owner === 'dept:leadership';
+    const scope = companyId ? { companyId: [companyId] } : {};
+    const safe = async <T,>(p: Promise<T[]>): Promise<T[]> => p.catch(() => [] as T[]);
+    const [people, companies, sites, vehicles, policies, licences] = await Promise.all([
+      withPeople ? safe(this.store.list('people', scope)) : Promise.resolve([] as Person[]),
+      safe(this.store.list('companies', companyId ? { id: [companyId] } : {})),
+      safe(this.store.list('sites', scope)),
+      safe(this.store.list('vehicles', scope)),
+      safe(this.store.list('insurancePolicies', scope)),
+      safe(this.store.list('licences', scope)),
+    ]);
+    return {
+      people: people.map((p) => ({ id: p.id, companyId: p.companyId, name: p.name, staffNo: p.staffNo, idMasked: (p as { idMasked?: string }).idMasked })),
+      companies: companies.map((c) => ({ id: c.id, name: c.name, ssmNo: c.ssmNo ?? null })),
+      sites: sites.map((x) => ({ id: x.id, companyId: x.companyId, name: x.name })),
+      vehicles: vehicles.map((v) => ({ id: v.id, companyId: v.companyId, plate: v.plate })),
+      policies: policies.map((x) => ({ id: x.id, companyId: x.companyId, policyNo: x.policyNo, insurer: x.insurer })),
+      licences: licences.map((l) => ({ id: l.id, companyId: l.companyId, reference: l.reference, title: l.title ?? undefined })),
+    };
+  }
+
+  /** Finds a person, company, site, vehicle, policy or licence by name or number, to open its file or tag a paper. */
+  async aboutSearch(user: User, q: unknown) {
+    this.must(user);
+    const want = text(q, 60).toLowerCase();
+    if (want.length < 2) return [];
+    const out: { kind: ArchiveAboutKind; id: Id; label: string; companyId: Id | null; detail: string }[] = [];
+    for (const owner of isGroupLeader(user) || holdsArchiveHr(user) ? ['dept:leadership'] : archiveOwnersOf(user)) {
+      const lk = await this.lookups(owner);
+      const push = (kind: ArchiveAboutKind, id: Id, label: string, companyId: Id | null, detail: string, hay: string) => {
+        if (out.length < 20 && hay.toLowerCase().includes(want) && !out.some((x) => x.kind === kind && x.id === id)) out.push({ kind, id, label, companyId, detail });
+      };
+      for (const c of lk.companies) push('company', c.id, c.name, c.id, c.ssmNo ? `SSM ${c.ssmNo}` : '', `${c.name} ${c.ssmNo ?? ''}`);
+      for (const p of lk.people) push('person', p.id, p.name, p.companyId, p.staffNo ?? '', `${p.name} ${p.staffNo ?? ''}`);
+      for (const x of lk.sites) push('site', x.id, x.name, x.companyId, '', x.name);
+      for (const v of lk.vehicles) push('vehicle', v.id, v.plate, v.companyId, '', v.plate);
+      for (const x of lk.policies) push('policy', x.id, `${x.insurer ?? ''} ${x.policyNo}`.trim(), x.companyId, '', `${x.insurer ?? ''} ${x.policyNo}`);
+      for (const l of lk.licences) push('licence', l.id, `${l.title ?? ''} ${l.reference}`.trim(), l.companyId, '', `${l.title ?? ''} ${l.reference}`);
+    }
+    return out;
+  }
+
+  /**
+   * A person of the unit sorts a paper: confirms Prima's tags, takes wrong ones off and adds their own (only records
+   * Prima has, within the unit). The paper leaves the To sort list once it has a folder and every tag is confirmed.
+   */
+  async setAbout(user: User, id: Id, input: { about?: unknown }) {
+    this.must(user);
+    await this.ready();
+    const wanted = Array.isArray(input.about) ? input.about.slice(0, ARCHIVE_DESK_RULE.maxAbout + 1) : null;
+    if (!wanted) throw new BadRequest('Say who or what the paper is about (or leave the list empty).');
+    if (wanted.length > ARCHIVE_DESK_RULE.maxAbout) throw new BadRequest(`At most ${ARCHIVE_DESK_RULE.maxAbout} tags on one paper.`);
+    return this.store.transaction(async (tx) => {
+      await tx.lock?.('archiveFiles', id);
+      const f = await tx.get('archiveFiles', id);
+      if (!f || !archiveMaySee(user, f)) throw new NotFound('File');
+      if (f.status !== 'filed') throw new BadRequest('Only a kept file can be sorted.');
+      if (!this.view(user, f).mayEdit) throw new AccessDenied('view', 'sorting this file');
+      const lk = await this.lookups(f.owner);
+      const find = (kind: string, rid: string): Omit<ArchiveAbout, 'by' | 'confirmed' | 'why'> | null => {
+        if (kind === 'person') { const p = lk.people.find((x) => x.id === rid); return p ? { kind, id: p.id, label: p.name, companyId: p.companyId } : null; }
+        if (kind === 'company') { const c = lk.companies.find((x) => x.id === rid); return c ? { kind, id: c.id, label: c.name, companyId: c.id } : null; }
+        if (kind === 'site') { const x = lk.sites.find((y) => y.id === rid); return x ? { kind, id: x.id, label: x.name, companyId: x.companyId } : null; }
+        if (kind === 'vehicle') { const v = lk.vehicles.find((y) => y.id === rid); return v ? { kind, id: v.id, label: v.plate, companyId: v.companyId } : null; }
+        if (kind === 'policy') { const x = lk.policies.find((y) => y.id === rid); return x ? { kind, id: x.id, label: `${x.insurer ?? ''} ${x.policyNo}`.trim(), companyId: x.companyId } : null; }
+        if (kind === 'licence') { const l = lk.licences.find((y) => y.id === rid); return l ? { kind, id: l.id, label: `${l.title ?? ''} ${l.reference}`.trim(), companyId: l.companyId } : null; }
+        return null;
+      };
+      const about: ArchiveAbout[] = [];
+      for (const raw of wanted) {
+        const r = (raw ?? {}) as { kind?: unknown; id?: unknown };
+        const kind = String(r.kind ?? '');
+        const rid = String(r.id ?? '');
+        if (!(ARCHIVE_ABOUT_KINDS as readonly string[]).includes(kind)) throw new BadRequest('Unknown kind of tag.');
+        const hit = find(kind, rid);
+        if (!hit) throw new BadRequest(`No ${kind} with that id in this unit's records.`);
+        if (about.some((a) => a.kind === hit.kind && a.id === hit.id)) continue;
+        const was = (f.about ?? []).find((a) => a.kind === hit.kind && a.id === hit.id);
+        about.push({ ...hit, by: was?.by ?? 'person', why: was?.why, confirmed: true });
+      }
+      const at = this.now();
+      const before = (f.about ?? []).map((a) => `${a.label}${a.confirmed ? '' : '?'}`).join(', ') || 'none';
+      const after = about.map((a) => a.label).join(', ') || 'none';
+      const toSort = archiveUnsure({ folder: f.folder, about });
+      const what = `Sorted: about ${after}${before !== after ? ` (was ${before})` : ''}.`;
+      const row = await tx.update('archiveFiles', id, { about, toSort, history: [...f.history, { at, by: user.name, what }].slice(-30) });
+      await tx.audit({ at, actor: user.name, companyId: f.owner.startsWith('company:') ? f.owner.slice(8) : null, action: 'archive.about', entity: 'archive_file', entityId: id, summary: what });
+      return this.view(user, row);
+    });
+  }
+
+  /**
+   * Which record the paper's data belongs in, by fixed rules (licence, insurance policy, vehicle dates). Nothing is
+   * saved: the keeper opens that record's own form with the values filled in, checks them and saves, and only the
+   * record's keepers can.
+   */
+  async proposals(user: User, id: Id): Promise<ArchiveProposal[]> {
+    this.must(user);
+    await this.ready();
+    const f = await this.store.get('archiveFiles', id);
+    if (!f || !archiveMaySee(user, f) || f.status !== 'filed') throw new NotFound('File');
+    return archiveProposals({ folder: f.folder, title: f.title, words: f.words, about: (f.about ?? []).filter((a) => a.confirmed) });
+  }
+
   /** Home: the person's own files still waiting for their check. */
   async homeItems(user: User) {
     if (!archiveAllowed(user, this.now().slice(0, 10))) return [];
     if (this.store.hasTable && !(await this.store.hasTable('archiveFiles'))) return [];
     const n = (await this.store.list('archiveFiles', { uploadedById: user.id })).filter((f) => f.status === 'filed' && !f.checked).length;
-    return n ? [{ tone: 'info' as const, tag: 'Files', title: `${n} old file(s) waiting for your check`, detail: 'Open the data and file manager and confirm the folder, date and title.', go: { view: 'archive' as const } }] : [];
+    const owners = archiveOwnersOf(user);
+    const sort = (await this.store.list('archiveFiles', {})).filter((f) => f.status === 'filed' && f.toSort && f.uploadedById !== user.id && archiveMaySee(user, f) && (owners.includes(f.owner) || (f.restricted && holdsArchiveHr(user)))).length;
+    return [
+      ...(n ? [{ tone: 'info' as const, tag: 'Files', title: `${n} old file(s) waiting for your check`, detail: 'Open the data and file manager and confirm the folder, date and title.', go: { view: 'archive' as const } }] : []),
+      ...(sort ? [{ tone: 'info' as const, tag: 'Files', title: `${sort} paper(s) Prima could not file surely`, detail: 'Fail & data lama > Untuk disusun: say who or what each paper is about.', go: { view: 'archive' as const } }] : []),
+    ];
   }
 }
 

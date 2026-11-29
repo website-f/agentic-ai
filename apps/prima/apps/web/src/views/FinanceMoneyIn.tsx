@@ -1,4 +1,5 @@
 import { Select } from '../SearchSelect';
+import { Named } from '../named';
 import { useState } from 'react';
 import { finStampPenalty } from '@prima/core';
 import { api, type FinControls, type FinDesk } from '../api';
@@ -154,35 +155,35 @@ function BillingStep({ r, co, period, mode, onDone }: { r: BillRow; co: Co; peri
     <div className="fin-stack">
       {mode === 'invoice' && (
         <div className="row">
-          <input
+          <Named label="SQL Account invoice number"><input
             className="input"
             aria-label="SQL Account invoice number"
             placeholder="Invoice no."
             value={form.invoiceNo}
             onChange={(e) => setForm({ ...form, invoiceNo: e.target.value })}
-          />
-          <input
+          /></Named>
+          <Named label="Invoice date"><input
             className="input"
             type="date"
             aria-label="Invoice date"
             value={form.invoiceDate}
             onChange={(e) => setForm({ ...form, invoiceDate: e.target.value })}
-          />
-          <input
+          /></Named>
+          <Named label="Invoice amount RM"><input
             className="input"
             type="number"
             step="0.01"
             aria-label="Invoice amount RM"
             value={form.amount || ''}
             onChange={(e) => setForm({ ...form, amount: Math.max(0, Number(e.target.value) || 0) })}
-          />
-          <input
+          /></Named>
+          <Named label="Note"><input
             className="input"
             aria-label="Note"
             placeholder="Note (needed if not the contract amount)"
             value={form.note}
             onChange={(e) => setForm({ ...form, note: e.target.value })}
-          />
+          /></Named>
           <button
             className="btn btn-primary btn-sm"
             disabled={act.busy || !form.invoiceNo.trim() || !form.invoiceDate || !form.amount}
@@ -194,13 +195,13 @@ function BillingStep({ r, co, period, mode, onDone }: { r: BillRow; co: Co; peri
       )}
       {(mode === 'none' || mode === 'check') && (
         <div className="row">
-          <input
+          <Named label={mode === 'none' ? 'Why there is no invoice' : 'Check comment'}><input
             className="input fin-flex"
             aria-label={mode === 'none' ? 'Why there is no invoice' : 'Check comment'}
             placeholder={mode === 'none' ? 'Why (suspended, billed under another contract…)' : 'What you checked'}
             value={text}
             onChange={(e) => setText(e.target.value)}
-          />
+          /></Named>
           {mode === 'none' ? (
             <button
               className="btn btn-sm"
@@ -212,7 +213,7 @@ function BillingStep({ r, co, period, mode, onDone }: { r: BillRow; co: Co; peri
           ) : (
             <>
               <button
-                className="btn btn-primary btn-sm"
+                className="btn btn-primary btn-sm btn-decide-yes"
                 disabled={act.busy || !text.trim()}
                 onClick={() => go('billing', 'check', { ...base, comment: text }, 'Checked.').then((x) => x && onDone())}
               >
@@ -260,21 +261,21 @@ function GovtClaims({ m, co }: { m: MoneyIn; co: Co }) {
       </div>
       {adding && (
         <div className="row fin-mb">
-          <input
+          <Named label="Government client"><input
             className="input"
             aria-label="Government client"
             placeholder="Ministry, department or agency"
             value={form.agency}
             onChange={(e) => setForm({ ...form, agency: e.target.value })}
-          />
-          <input
+          /></Named>
+          <Named label="Invoice number"><input
             className="input"
             aria-label="Invoice number"
             placeholder="SQL Account invoice no."
             value={form.invoiceNo}
             onChange={(e) => setForm({ ...form, invoiceNo: e.target.value })}
-          />
-          <input
+          /></Named>
+          <Named label="Claim amount RM"><input
             className="input"
             type="number"
             step="0.01"
@@ -282,29 +283,29 @@ function GovtClaims({ m, co }: { m: MoneyIn; co: Co }) {
             placeholder="Amount RM"
             value={form.amount || ''}
             onChange={(e) => setForm({ ...form, amount: Math.max(0, Number(e.target.value) || 0) })}
-          />
-          <input
+          /></Named>
+          <Named label="Claim reference"><input
             className="input"
             aria-label="Claim reference"
             placeholder="ePerolehan / iGFMAS / letter ref"
             value={form.claimRef}
             onChange={(e) => setForm({ ...form, claimRef: e.target.value })}
-          />
-          <input
+          /></Named>
+          <Named label="Date submitted"><input
             className="input"
             type="date"
             aria-label="Date submitted"
             value={form.submittedOn}
             onChange={(e) => setForm({ ...form, submittedOn: e.target.value })}
-          />
-          <Select className="select" aria-label="Contract" value={form.contractId} onChange={(e) => setForm({ ...form, contractId: e.target.value })}>
+          /></Named>
+          <Named label="Contract"><Select className="select" aria-label="Contract" value={form.contractId} onChange={(e) => setForm({ ...form, contractId: e.target.value })}>
             <option value="">Contract (optional)…</option>
             {m.contracts.map((c) => (
               <option key={c.id} value={c.id}>
                 {c.client} · {c.ref}
               </option>
             ))}
-          </Select>
+          </Select></Named>
           <button
             className="btn btn-primary btn-sm"
             disabled={act.busy || !form.agency.trim() || !form.invoiceNo.trim() || !form.amount || !form.claimRef.trim() || !form.submittedOn}
@@ -431,7 +432,7 @@ function GovtLine({ c, co, unidentified, mode, onDone }: { c: Govt; co: Co; unid
       )}
       {mode && (
         <div className="row">
-          <input
+          <Named label="What happened"><input
             className="input fin-flex"
             aria-label="What happened"
             placeholder={
@@ -445,15 +446,15 @@ function GovtLine({ c, co, unidentified, mode, onDone }: { c: Govt; co: Co; unid
             }
             value={text}
             onChange={(e) => setText(e.target.value)}
-          />
+          /></Named>
           {(mode === 'follow' || mode === 'query' || mode === 'resubmit') && (
-            <input
+            <Named label={mode === 'resubmit' ? 'Date resubmitted' : 'Next follow-up'}><input
               className="input"
               type="date"
               aria-label={mode === 'resubmit' ? 'Date resubmitted' : 'Next follow-up'}
               value={on}
               onChange={(e) => setOn(e.target.value)}
-            />
+            /></Named>
           )}
           <button
             className="btn btn-primary btn-sm"
@@ -565,33 +566,33 @@ function UnidLine({ u, co }: { u: MoneyIn['unidentified'][number]; co: Co }) {
     <div className="fin-stack">
       {(
         <div className="row">
-          <select className="select" aria-label="What it is for" value={form.to} onChange={(e) => setForm({ ...form, to: e.target.value })}>
+          <Named label="What it is for"><select className="select" aria-label="What it is for" value={form.to} onChange={(e) => setForm({ ...form, to: e.target.value })}>
             <option value="invoice">Customer invoice</option>
             <option value="intercompany">Group company transfer</option>
             <option value="refund">Refund to us</option>
             <option value="other">Something else</option>
-          </select>
-          <input
+          </select></Named>
+          <Named label="Reference"><input
             className="input"
             aria-label="Reference"
             placeholder={form.to === 'invoice' ? 'Invoice no(s).' : form.to === 'intercompany' ? 'Company and reference' : 'Reference'}
             value={form.ref}
             onChange={(e) => setForm({ ...form, ref: e.target.value })}
-          />
-          <input
+          /></Named>
+          <Named label="Who paid"><input
             className="input"
             aria-label="Who paid"
-            placeholder="Who paid"
+
             value={form.payer}
             onChange={(e) => setForm({ ...form, payer: e.target.value })}
-          />
-          <input
+          /></Named>
+          <Named label="Note"><input
             className="input"
             aria-label="Note"
             placeholder={form.to === 'other' ? 'What it is (required)' : 'Note (optional)'}
             value={form.note}
             onChange={(e) => setForm({ ...form, note: e.target.value })}
-          />
+          /></Named>
           <button
             className="btn btn-primary btn-sm"
             disabled={act.busy || form.ref.trim().length < 2 || form.payer.trim().length < 2}
@@ -622,22 +623,22 @@ function AllocCheck({ a, co }: { a: MoneyIn['toCheck'][number]; co: Co }) {
         </div>
       </div>
       <div className="row">
-        <input
+        <Named label="Check comment"><input
           className="input fin-flex"
           aria-label="Check comment"
           placeholder="What you checked"
           value={text}
           onChange={(e) => setText(e.target.value)}
-        />
+        /></Named>
         <button
-          className="btn btn-primary btn-sm"
+          className="btn btn-primary btn-sm btn-decide-yes"
           disabled={act.busy || !text.trim()}
           onClick={() => go('moneyin', 'check', { ...base, comment: text }, 'Checked.')}
         >
           Agree
         </button>
         <button
-          className="btn btn-sm"
+          className="btn btn-sm btn-decide-no"
           disabled={act.busy || text.trim().length < 5}
           onClick={() => go('moneyin', 'check', { ...base, ok: false, comment: text }, 'Sent back.')}
         >
@@ -693,48 +694,48 @@ export function StampDuty({ v, co }: { v: FinControls; co: Co }) {
       )}
       {adding && (
         <div className="row fin-mb">
-          <Select className="select" aria-label="Kind" value={form.kind} onChange={(e) => setForm({ ...form, kind: e.target.value })}>
+          <Named label="Kind"><Select className="select" aria-label="Kind" value={form.kind} onChange={(e) => setForm({ ...form, kind: e.target.value })}>
             {Object.entries(STAMP_KIND).map(([k, l]) => (
               <option key={k} value={k}>
                 {l}
               </option>
             ))}
-          </Select>
+          </Select></Named>
           {form.kind === 'client_contract' ? (
-            <Select className="select" aria-label="Contract" value={form.contractId} onChange={(e) => setForm({ ...form, contractId: e.target.value })}>
+            <Named label="Contract"><Select className="select" aria-label="Contract" value={form.contractId} onChange={(e) => setForm({ ...form, contractId: e.target.value })}>
               <option value="">Choose the contract…</option>
               {s.contracts.map((c) => (
                 <option key={c.id} value={c.id}>
                   {c.client} · {c.ref}
                 </option>
               ))}
-            </Select>
+            </Select></Named>
           ) : (
             <>
-              <input
+              <Named label="Agreement"><input
                 className="input"
                 aria-label="Agreement"
-                placeholder="Agreement"
+
                 value={form.title}
                 onChange={(e) => setForm({ ...form, title: e.target.value })}
-              />
-              <input
+              /></Named>
+              <Named label="Other party"><input
                 className="input"
                 aria-label="Other party"
-                placeholder="Other party"
+
                 value={form.counterparty}
                 onChange={(e) => setForm({ ...form, counterparty: e.target.value })}
-              />
+              /></Named>
             </>
           )}
-          <input
+          <Named label="Date signed"><input
             className="input"
             type="date"
             aria-label="Date signed"
             value={form.signedOn}
             onChange={(e) => setForm({ ...form, signedOn: e.target.value })}
-          />
-          <input
+          /></Named>
+          <Named label="Value RM"><input
             className="input"
             type="number"
             step="0.01"
@@ -742,7 +743,7 @@ export function StampDuty({ v, co }: { v: FinControls; co: Co }) {
             placeholder="Value RM (optional)"
             value={form.value || ''}
             onChange={(e) => setForm({ ...form, value: Math.max(0, Number(e.target.value) || 0) })}
-          />
+          /></Named>
           <button
             className="btn btn-primary btn-sm"
             disabled={act.busy || !form.signedOn || (form.kind === 'client_contract' ? !form.contractId : !form.title.trim() || !form.counterparty.trim())}
@@ -846,24 +847,24 @@ function StampLine({ it, co, mode, onDone }: { it: Stamp['items'][number]; co: C
       {it.state.what && <div className="small">{it.state.what}</div>}
       {mode === 'stamped' && (
         <div className="row">
-          <input
+          <Named label="Certificate number"><input
             className="input"
             aria-label="Certificate number"
             placeholder="STAMPS certificate no."
             value={f.certNo}
             onChange={(e) => setF({ ...f, certNo: e.target.value })}
-          />
-          <input className="input" type="date" aria-label="Date stamped" value={f.on} onChange={(e) => setF({ ...f, on: e.target.value })} />
-          <input
+          /></Named>
+          <Named label="Date stamped"><input className="input" type="date" aria-label="Date stamped" value={f.on} onChange={(e) => setF({ ...f, on: e.target.value })} /></Named>
+          <Named label="Duty RM"><input
             className="input"
             type="number"
             step="0.01"
             aria-label="Duty RM"
-            placeholder="Duty RM"
+
             value={f.duty || ''}
             onChange={(e) => setF({ ...f, duty: Number(e.target.value) || 0 })}
-          />
-          <input
+          /></Named>
+          <Named label="Penalty RM"><input
             className="input"
             type="number"
             step="0.01"
@@ -871,18 +872,18 @@ function StampLine({ it, co, mode, onDone }: { it: Stamp['items'][number]; co: C
             placeholder="Late penalty RM"
             value={f.penalty || ''}
             onChange={(e) => setF({ ...f, penalty: Number(e.target.value) || 0 })}
-          />
+          /></Named>
           {f.on && f.on > it.stampBy && (
             <span className="muted small">Late: the law's penalty is {rm(finStampPenalty(f.duty, it.stampBy, f.on))} (s.47A).</span>
           )}
           {f.on && Math.abs(f.penalty - finStampPenalty(f.duty, it.stampBy, f.on)) >= 0.005 && (
-            <input
+            <Named label="Why the penalty is different"><input
               className="input"
               aria-label="Why the penalty is different"
               placeholder="Why the penalty is different (e.g. LHDN remitted it)"
               value={f.comment}
               onChange={(e) => setF({ ...f, comment: e.target.value })}
-            />
+            /></Named>
           )}
           <button
             className="btn btn-primary btn-sm"
@@ -898,25 +899,25 @@ function StampLine({ it, co, mode, onDone }: { it: Stamp['items'][number]; co: C
       {(mode === 'check' || mode === 'cancelled' || mode === 'outcome' || mode === 'submit') && (
         <div className="row">
           {(mode === 'cancelled' || mode === 'submit' || mode === 'outcome') && (
-            <input className="input" type="date" aria-label="Date" value={f.on} onChange={(e) => setF({ ...f, on: e.target.value })} />
+            <Named label="Date"><input className="input" type="date" aria-label="Date" value={f.on} onChange={(e) => setF({ ...f, on: e.target.value })} /></Named>
           )}
           {mode === 'submit' && (
-            <input
+            <Named label="LHDN reference"><input
               className="input"
               aria-label="LHDN reference"
-              placeholder="LHDN reference"
+
               value={f.ref}
               onChange={(e) => setF({ ...f, ref: e.target.value })}
-            />
+            /></Named>
           )}
           {mode === 'outcome' && (
             <>
-              <select className="select" aria-label="Result" value={f.result} onChange={(e) => setF({ ...f, result: e.target.value })}>
+              <Named label="Result"><select className="select" aria-label="Result" value={f.result} onChange={(e) => setF({ ...f, result: e.target.value })}>
                 <option value="approved">Approved</option>
                 <option value="refused">Refused</option>
-              </select>
+              </select></Named>
               {f.result === 'approved' && (
-                <input
+                <Named label="Amount approved RM"><input
                   className="input"
                   type="number"
                   step="0.01"
@@ -924,18 +925,18 @@ function StampLine({ it, co, mode, onDone }: { it: Stamp['items'][number]; co: C
                   placeholder="Amount RM"
                   value={f.amount || ''}
                   onChange={(e) => setF({ ...f, amount: Number(e.target.value) || 0 })}
-                />
+                /></Named>
               )}
             </>
           )}
           {mode !== 'submit' && (
-            <input
+            <Named label="Comment"><input
               className="input fin-flex"
               aria-label="Comment"
               placeholder={mode === 'cancelled' ? 'Why it was cancelled' : 'Comment'}
               value={f.comment}
               onChange={(e) => setF({ ...f, comment: e.target.value })}
-            />
+            /></Named>
           )}
           <button
             className="btn btn-primary btn-sm"
@@ -954,7 +955,7 @@ function StampLine({ it, co, mode, onDone }: { it: Stamp['items'][number]; co: C
           </button>
           {mode === 'check' && (
             <button
-              className="btn btn-sm"
+              className="btn btn-sm btn-decide-no"
               disabled={act.busy || f.comment.trim().length < 5}
               onClick={() => step('check', { ok: false, comment: f.comment }, 'Sent back.')}
             >
@@ -965,14 +966,14 @@ function StampLine({ it, co, mode, onDone }: { it: Stamp['items'][number]; co: C
       )}
       {mode === 'docs' && (
         <div className="row">
-          <textarea
+          <Named label="Documents, one per line"><textarea
             className="input fin-flex"
             rows={3}
             aria-label="Documents, one per line"
             placeholder="One document per line"
             value={f.docs}
             onChange={(e) => setF({ ...f, docs: e.target.value })}
-          />
+          /></Named>
           <button
             className="btn btn-primary btn-sm"
             disabled={act.busy}

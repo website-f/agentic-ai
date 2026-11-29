@@ -99,3 +99,32 @@ run, so nothing enters a live register without its rules. Linking a kept file to
 - `apps/api/test/file-store.test.ts`: the Azure piece-by-piece calls against a stand-in.
 - `scripts/archive-browser-uat.cjs` (26 steps, 1280 px and 390 px, demo build): add three files, duplicate, find by
   words, check, open (same bytes back), set aside.
+
+## Document desk (Fauzan, 29 Nov 2026)
+
+Fauzan, 29 Nov 2026: "Do we have each staff or company file manager?. Who sort and put all document uploaded in the
+right place. Read the document and determine what supposedly data from document sit in." Decision card: "Build all
+four parts". Then: "Make sure file manager can see all scan files from real copy" and "they can just upload all files
+they have, then prima can automaticly put in places from data uploaded".
+
+1. **Tags.** When a file is kept, Prima matches its words and name against the unit's own records
+   (`archiveMatchAbout` in `packages/core/src/archive-desk.ts`):
+   - a staff number with the IC number Prima keeps masked, or an SSM, plate, policy or licence number, is sure;
+   - a full name alone is only a suggestion;
+   - a shorter name inside a longer matched name is the longer one's.
+   A company office matches its own company; central HR and the group leaders match the whole group; any other
+   central department matches companies, sites, vehicles, policies and licences, never the group's staff.
+2. **Staff file and company file.** Look up a person, company, site, vehicle, policy or licence ("File of ...") to
+   see every paper confirmed as about them, from every folder the viewer may open.
+3. **To sort.** Prima files a sure paper itself. A paper with no folder, or with a suggested tag, waits in the
+   unit's To sort list. Any person of the unit sorts it (the unit's people see every scan of the unit, whoever
+   uploaded it; restricted staff and pay papers go to HR); the Company Manager or department sees a Home line.
+   Sorting confirms, takes off or adds tags (only the unit's own records) and is audited (`archive.about`).
+4. **Fill a record from this paper.** By fixed rules (the key-in rules reader): a licence paper fills the licence's
+   expiry and reference, an insurance schedule the policy's dates and premium, a road tax, Puspakom, insurance or
+   permit paper the vehicle's date. The record's own form opens filled in with a note to check each value; nothing
+   is saved until a keeper of that record presses Save.
+
+No new module: the tags live in the archive-v1 rows (jsonb) under the same database walls.
+Checks: core `test/archive-desk.test.ts`, PostgreSQL `apps/api/test/archive-desk-pg.test.ts`, browser
+`scripts/archive-desk-browser-uat.cjs`.

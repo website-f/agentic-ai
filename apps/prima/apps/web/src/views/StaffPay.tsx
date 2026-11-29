@@ -1,3 +1,5 @@
+import { Help } from '../help';
+import { Named } from '../named';
 import { Select } from '../SearchSelect';
 import { useEffect, useRef, useState } from "react";
 import { DataTable } from "../DataTable";
@@ -26,6 +28,7 @@ import { useApp, useRouteTab } from "../App";
 import { handOver, useScreenUploader } from "../upload-handlers";
 import { SopHelp } from "../sop/SopHelp";
 import { PayChangesPanel } from "./PayChanges";
+import { PayReviewPanel } from "./PayReview";
 import { StatTablesView } from "./StatTables";
 import { AdvancesOverdue } from "./FinanceCash";
 import {
@@ -59,9 +62,13 @@ const STAGE: Record<StaffPayStage, [Tone, string]> = {
 const ORDER: StaffPayStage[] = ["draft", "submitted", "approved", "coo_approved", "paid"];
 const FILES: [StaffPayFile, string][] = [
   ["bank", "Bank upload"],
+  ["hlb", "Hong Leong payroll sheet"],
+  ["maybank", "Maybank M2U Biz file"],
   ["sql", "SQL Account journal"],
   ["epf", "EPF list"],
+  ["iakaun", "KWSP i-Akaun file (HR)"],
   ["socso", "SOCSO and EIS list"],
+  ["assist", "PERKESO ASSIST file (HR)"],
   ["pcb", "PCB list"],
   ["zakat", "Zakat list by body"],
 ];
@@ -89,7 +96,7 @@ function runSteps(stage: StaffPayStage, late: boolean) {
   });
 }
 
-type PayTab = 'runs' | 'mine' | 'tables';
+type PayTab = 'runs' | 'mine' | 'tables' | 'review';
 
 export function StaffPayView() {
   const { me, go } = useApp();
@@ -111,7 +118,9 @@ export function StaffPayView() {
     isGroupLeader(me.user) ||
     me.user.department === "finance";
   // P121: a link may open a tab (#staffpay/tables); staff without a payroll role only have their payslips.
-  const [tab, setTab] = useRouteTab<PayTab | ''>('', ['runs', 'mine', 'tables']);
+  const [tab, setTab] = useRouteTab<PayTab | ''>('', ['runs', 'mine', 'tables', 'review']);
+  // Flow gap 7: the yearly pay review is HR's, the HR Director's and the leaders' (not Finance, not the company manager).
+  const seesReview = !!data && !!data.role && data.role !== "finance" && me.user.role !== "company_manager";
   const [open, setOpen] = useState<string | null>(null);
   const [preparing, setPreparing] = useState(false);
   if (error) return <ErrorNotice error={error} />;
@@ -163,6 +172,15 @@ export function StaffPayView() {
             >
               EPF and SOCSO tables
             </button>
+            {seesReview && (
+              <button
+                role="tab"
+                aria-selected={current === "review"}
+                onClick={() => setTab("review")}
+              >
+                Yearly pay review
+              </button>
+            )}
           </div>
         )}
       </PageHead>
@@ -170,6 +188,8 @@ export function StaffPayView() {
         <Runs data={data} onOpen={setOpen} seesPayChanges={seesPayChanges} />
       ) : current === "tables" ? (
         <StatTablesView />
+      ) : current === "review" && seesReview ? (
+        <PayReviewPanel data={data} />
       ) : (
         <Mine data={data} />
       )}
@@ -598,7 +618,11 @@ function RunBody({
       "Draft file saved. Check it before it goes to the bank or the agency.",
     );
     if (!f) return;
-    const url = URL.createObjectURL(new Blob([f.body], { type: "text/csv" }));
+    const blob =
+      f.encoding === "base64"
+        ? new Blob([Uint8Array.from(atob(f.body), (c) => c.charCodeAt(0))], { type: f.filename.endsWith(".zip") ? "application/zip" : "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" })
+        : new Blob([f.body], { type: f.filename.endsWith(".txt") ? "text/plain" : "text/csv" });
+    const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
     a.download = f.filename;
@@ -700,7 +724,7 @@ function RunBody({
             )}
             {can.approve && (
               <button
-                className="btn btn-primary btn-sm"
+                className="btn btn-primary btn-sm btn-decide-yes"
                 disabled={act.busy || !note.trim()}
                 onClick={() =>
                   act.run(
@@ -714,7 +738,7 @@ function RunBody({
             )}
             {can.cooApprove && (
               <button
-                className="btn btn-primary btn-sm"
+                className="btn btn-primary btn-sm btn-decide-yes"
                 disabled={act.busy || !note.trim()}
                 onClick={() =>
                   act.run(
@@ -816,6 +840,22 @@ function RunBody({
           </div>
         ))}
       </Card>
+      {(data.ceoChecks ?? []).length > 0 && (
+        <Card
+          title="For the CEO only"
+          sub="Shown only to you. Payroll carries on as normal."
+          actions={<Chip tone="warn">{`${data.ceoChecks.length} to check`}</Chip>}
+          flush
+        >
+          <ul className="pay-rows" data-ceo-checks>
+            {data.ceoChecks.map((x) => (
+              <li key={x.key} className="pay-row-stack">
+                {x.text}
+              </li>
+            ))}
+          </ul>
+        </Card>
+      )}
       {data.directorChecks.length > 0 && (
         <Card
           title="For directors to verify"
@@ -902,6 +942,7 @@ function RunBody({
           </div>
         </Card>
       )}
+      <AfterPayday data={data} />
       <Card
         title="Staff"
         sub={
@@ -1030,6 +1071,149 @@ function AllPayslips({
   );
 }
 
+const FIX_STATUS: Record<string, [Tone, string]> = {
+  waiting: ["warn", "Waiting"],
+  approved: ["info", "Approved"],
+  in_run: ["info", "In next month's run"],
+  paid: ["ok", "Paid"],
+  refused: ["crit", "Refused"],
+};
+
+/**
+ * Flow gap 2 (Fauzan, 28 Nov 2026): fixes after payday on a paid month. HR records arrears (too little paid, or a
+ * joiner left out), the Chief of Staff approves, and next month's run pays them. Finance records a salary the bank
+ * did not pay, HR confirms the account, and another Finance person pays it again.
+ */
+function AfterPayday({ data }: { data: StaffPayRunView }) {
+  const { run, can } = data;
+  const fixes = data.afterPay ?? [];
+  const act = useAction();
+  const [kind, setKind] = useState<null | "arrears" | "repay">(null);
+  const [personId, setPersonId] = useState("");
+  const [amount, setAmount] = useState("");
+  const [reason, setReason] = useState("");
+  const [notes, setNotes] = useState<Record<string, string>>({});
+  const [refs, setRefs] = useState<Record<string, string>>({});
+  if (run.stage !== "paid" || (!fixes.length && !can.raiseArrears && !can.raiseRepay)) return null;
+  const step = (fixId: string, action: "approve" | "refuse" | "paid", ok: string) =>
+    act.run(() => api.staffPayFixAct(run.id, action, { fixId, note: notes[fixId] ?? "", bankRef: refs[fixId] }), ok);
+  return (
+    <section className="panel">
+      <div className="panel-head">
+        <h3>After payday</h3>
+        <Chip tone={fixes.some((f) => f.status === "waiting" || f.status === "approved") ? "warn" : "ok"}>
+          {fixes.length ? `${fixes.length} fix${fixes.length === 1 ? "" : "es"}` : "None"}
+        </Chip>
+      </div>
+      <Help className="muted small">
+        Money still owed is paid as arrears in next month&apos;s run, so EPF, SOCSO, EIS and PCB are worked out with it.
+        A salary the bank did not pay is paid again once HR confirms the account. Money paid too much goes on the
+        overpayment list in Integrity checks.
+      </Help>
+      <div className="list">
+        {fixes.map((f) => (
+          <div key={f.id} className="list-item" style={{ flexDirection: "column", alignItems: "stretch", gap: 4 }}>
+            <div className="row" style={{ justifyContent: "space-between", gap: 6, flexWrap: "wrap" }}>
+              <span>
+                <strong>{f.kind === "arrears" ? "Arrears" : "Not paid by the bank"}</strong> · {f.name} ({f.staffNo}) · {rm(f.amount)}
+              </span>
+              <Chip tone={FIX_STATUS[f.status][0]}>{FIX_STATUS[f.status][1]}</Chip>
+            </div>
+            <div className="muted small">
+              {f.reason} · raised by {f.raised.by} {dateTimeLabel(f.raised.at)}
+              {f.approved ? ` · ${f.kind === "arrears" ? "approved" : "account confirmed"} by ${f.approved.by}: ${f.approved.note}` : ""}
+              {f.refused ? ` · refused by ${f.refused.by}: ${f.refused.note}` : ""}
+              {f.paid ? ` · paid ${dateLabel(f.paid.paidOn)}, ref ${f.paid.bankRef}` : ""}
+            </div>
+            {(f.outsideRunDue || f.outsideRun) && (
+              <div className="small">
+                {f.outsideRun ? "Paid on its own: " : "No longer on a payroll month, so Finance pays it on its own: "}
+                HR declares EPF, SOCSO, EIS and PCB on this payment by hand.
+              </div>
+            )}
+            {(f.can.approve || f.can.refuse) && (
+              <div className="row" style={{ gap: 6, flexWrap: "wrap" }}>
+                <input className="input" aria-label="Comment" placeholder="Comment (needed)" value={notes[f.id] ?? ""} onChange={(e) => setNotes({ ...notes, [f.id]: e.target.value })} />
+                <button className="btn btn-primary btn-sm btn-decide-yes" disabled={act.busy || !(notes[f.id] ?? "").trim()} onClick={() => step(f.id, "approve", f.kind === "arrears" ? "Approved. Next month's run pays it." : "Account confirmed. Finance can pay it again.")}>
+                  {f.kind === "arrears" ? "Approve" : "Account is right"}
+                </button>
+                <button className="btn btn-sm btn-decide-no" disabled={act.busy || !(notes[f.id] ?? "").trim()} onClick={() => step(f.id, "refuse", "Refused.")}>
+                  Refuse
+                </button>
+              </div>
+            )}
+            {f.can.pay && (
+              <div className="row" style={{ gap: 6, flexWrap: "wrap" }}>
+                <input className="input" aria-label="Bank reference" placeholder="Bank reference" value={refs[f.id] ?? ""} onChange={(e) => setRefs({ ...refs, [f.id]: e.target.value })} />
+                <button className="btn btn-primary btn-sm" disabled={act.busy || !(refs[f.id] ?? "").trim()} onClick={() => step(f.id, "paid", f.kind === "arrears" ? "Recorded as paid." : "Recorded as paid again.")}>
+                  {f.kind === "arrears" ? "Paid" : "Paid again"}
+                </button>
+              </div>
+            )}
+          </div>
+        ))}
+      </div>
+      {!kind && (
+        <div className="row" style={{ gap: 6, flexWrap: "wrap" }}>
+          {can.raiseArrears && (
+            <button className="btn btn-sm" onClick={() => setKind("arrears")}>
+              Record arrears
+            </button>
+          )}
+          {can.raiseRepay && (
+            <button className="btn btn-sm" onClick={() => setKind("repay")}>
+              Salary not paid by the bank
+            </button>
+          )}
+        </div>
+      )}
+      {kind && (
+        <div className="stack" style={{ gap: 6 }}>
+          <label className="small">
+            Staff member
+            <select className="input" aria-label="Staff member" value={personId} onChange={(e) => setPersonId(e.target.value)}>
+              <option value="">Choose</option>
+              {run.lines.map((l) => (
+                <option key={l.personId} value={l.personId}>
+                  {l.name} ({l.staffNo}){kind === "repay" ? ` · ${rm(l.net)}` : ""}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="small">
+            Amount (RM)
+            <input className="input" inputMode="decimal" aria-label="Amount" value={amount} onChange={(e) => setAmount(e.target.value)} />
+          </label>
+          <label className="small">
+            {kind === "repay" ? "The bank's reason" : "Why it is owed"}
+            <input className="input" aria-label="Reason" value={reason} onChange={(e) => setReason(e.target.value)} />
+          </label>
+          <ErrorNotice error={act.error} />
+          <div className="row" style={{ gap: 6 }}>
+            <button
+              className="btn btn-primary btn-sm"
+              disabled={act.busy || !personId || !(Number(amount) > 0) || reason.trim().length < 5}
+              onClick={async () => {
+                const r = await act.run(
+                  () => api.staffPayFixAct(run.id, kind, { personId, amount: Number(amount), reason: reason.trim() }),
+                  kind === "arrears" ? "Recorded. The Chief of Staff approves it." : "Recorded. HR confirms the account next.",
+                );
+                if (r) (setKind(null), setPersonId(""), setAmount(""), setReason(""));
+              }}
+            >
+              Record
+            </button>
+            <button className="btn btn-sm" onClick={() => setKind(null)}>
+              Cancel
+            </button>
+          </div>
+        </div>
+      )}
+      {!kind && <ErrorNotice error={act.error} />}
+    </section>
+  );
+}
+
 function PcbEdit({ runId, line }: { runId: string; line: StaffPayLine }) {
   const act = useAction();
   const [pcb, setPcb] = useState(
@@ -1037,14 +1221,14 @@ function PcbEdit({ runId, line }: { runId: string; line: StaffPayLine }) {
   );
   return (
     <div className="pay-edit">
-      <input
+      <Named label={`PCB for ${line.name}`}><input
         className="input pay-in-sm"
         aria-label={`PCB for ${line.name}`}
         inputMode="decimal"
         placeholder="PCB from e-PCB"
         value={pcb}
         onChange={(e) => setPcb(e.target.value)}
-      />
+      /></Named>
       <button
         className="btn btn-sm"
         disabled={act.busy}
@@ -1080,8 +1264,8 @@ function PartPayEdit({ runId, line }: { runId: string; line: StaffPayLine }) {
         Part month {dateLabel(line.partMonth!.from)} to {dateLabel(line.partMonth!.to)}:
       </span>
       <input className="input pay-in-sm" inputMode="decimal" aria-label={`Part-month basic for ${line.name}`} placeholder="Basic, RM" value={basic} onChange={(e) => setBasic(e.target.value)} />
-      <input className="input pay-in-md" inputMode="decimal" aria-label={`Part-month allowances for ${line.name}`} placeholder="Fixed allowances, RM" value={allow} onChange={(e) => setAllow(e.target.value)} />
-      <input className="input pay-in-lg" aria-label={`How the part-month pay was worked out for ${line.name}`} placeholder="How it was worked out" value={note} onChange={(e) => setNote(e.target.value)} />
+      <Named label={`Part-month allowances for ${line.name}`}><input className="input pay-in-md" inputMode="decimal" aria-label={`Part-month allowances for ${line.name}`} placeholder="Fixed allowances, RM" value={allow} onChange={(e) => setAllow(e.target.value)} /></Named>
+      <Named label={`How the part-month pay was worked out for ${line.name}`}><input className="input pay-in-lg" aria-label={`How the part-month pay was worked out for ${line.name}`} placeholder="How it was worked out" value={note} onChange={(e) => setNote(e.target.value)} /></Named>
       <button
         className="btn btn-sm"
         disabled={act.busy || basic.trim() === "" || note.trim().length < 5}
@@ -1122,21 +1306,21 @@ function OneOffEdit({ runId, line, types: oneOff }: { runId: string; line: Staff
       ))}
       {oneOff.length > 0 && (
         <>
-          <Select className="input pay-in-lg" aria-label={`One-off allowance for ${line.name}`} value={typeId} onChange={(e) => setTypeId(e.target.value)}>
+          <Named label={`One-off allowance for ${line.name}`}><Select className="input pay-in-lg" aria-label={`One-off allowance for ${line.name}`} value={typeId} onChange={(e) => setTypeId(e.target.value)}>
             <option value="">One-off allowance</option>
             {oneOff.map((t) => (
               <option key={t.id} value={t.id}>
                 {t.name}
               </option>
             ))}
-          </Select>
-          <input
+          </Select></Named>
+          <Named label={`One-off amount for ${line.name}`}><input
             className="input pay-in-sm"
             inputMode="decimal"
             aria-label={`One-off amount for ${line.name}`}
             value={amount}
             onChange={(e) => setAmount(e.target.value)}
-          />
+          /></Named>
           <button
             className="btn btn-sm"
             disabled={act.busy || !typeId || !(Number(amount) > 0)}

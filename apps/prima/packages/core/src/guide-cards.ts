@@ -317,23 +317,40 @@ export function guideCardsFor(
  * What Arisha reads: the same cards, from the same call, cut to the words she needs. Ids, version and order are those
  * of guideCardsFor for this person, so Arisha can never describe a task the screen does not show them.
  */
+/**
+ * What Arisha's task_guide tool returns. Without a card id: a short index of the person's cards (id, title, screen,
+ * purpose), so the whole system fits in a small context (Fauzan, 23 Nov 2026: "minimize the token amount"); with a card
+ * id: that one card in full (who, screen, fields and rules, steps, what is entered once and what is not verified).
+ */
 export function arishaGuideView(g: ReturnType<typeof guideCardsFor>, cardId?: string) {
-  const cards = cardId ? g.cards.filter((c) => c.id === cardId) : g.cards;
+  const full = (c: GuideCardView) => ({
+    id: c.id,
+    status: c.status,
+    title: c.title,
+    who: c.who,
+    screen: { view: c.screen.view, name: c.screen.name, action: c.screen.action },
+    enteredOnce: c.enteredOnce,
+    steps: c.steps,
+    fields: c.fields.map((f) => ({ key: f.key, label: f.label, required: f.required, format: f.format, rule: f.rule ?? null })),
+    notVerified: c.notVerified,
+  });
+  if (cardId !== undefined)
+    return { version: g.version, handovers: g.handovers, cards: g.cards.filter((c) => c.id === cardId).map(full), index: [] as GuideIndexRow[] };
   return {
     version: g.version,
     handovers: g.handovers,
-    cards: cards.map((c) => ({
-      id: c.id,
-      status: c.status,
-      title: c.title,
-      who: c.who,
-      screen: { view: c.screen.view, name: c.screen.name, action: c.screen.action },
-      enteredOnce: c.enteredOnce,
-      steps: c.steps,
-      fields: c.fields.map((f) => ({ key: f.key, label: f.label, required: f.required, format: f.format, rule: f.rule ?? null })),
-      notVerified: c.notVerified,
-    })),
+    cards: [] as ReturnType<typeof full>[],
+    index: g.cards.map((c): GuideIndexRow => ({ id: c.id, status: c.status, title: c.title.en, screen: c.screen.name, purpose: c.purpose.en })),
   };
+}
+
+/** One line of the guide index Arisha reads first. */
+export interface GuideIndexRow {
+  id: string;
+  status: GuideStatus;
+  title: string;
+  screen: string;
+  purpose: string;
 }
 
 /** Problems with a card, for tests: missing language, missing "entered once", invented fields. Names only. */

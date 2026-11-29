@@ -1,4 +1,5 @@
 import { Select } from '../SearchSelect';
+import { Help } from '../help';
 import { useState } from 'react';
 import { api, type FinControls } from '../api';
 import { Chip, ErrorNotice, dateLabel, useAction } from '../ui';
@@ -40,10 +41,10 @@ export function ContractEnds({ v }: { v: FinControls }) {
       <div className="panel-head">
         <h3>Contracts that ended</h3>
       </div>
-      <p className="muted small fin-intro">
+      <Help className="muted small fin-intro">
         Billing stops on the day a contract ends or is terminated. Prima lists what follows; each line ticks itself when it is done elsewhere (invoice recorded,
         money seen on the bank statement, guarantee closed).
-      </p>
+      </Help>
       {/* P107: the ended contracts as a table; "Open" shows the follow-up steps under the row. */}
       <DataTable
         label="Contracts that ended"
@@ -125,10 +126,10 @@ export function ClientDeposits({ v }: { v: FinControls }) {
           {adding ? 'Close' : 'Add'}
         </button>
       </div>
-      <p className="muted small fin-intro">
+      <Help className="muted small fin-intro">
         Money a client keeps until the contract ends. A second person checks each one. Claim it back when the contract ends; Prima finds the payment on the bank
         statement.
-      </p>
+      </Help>
       <ErrorNotice error={act.error} />
       {adding && (
         <div className="fin-pad">

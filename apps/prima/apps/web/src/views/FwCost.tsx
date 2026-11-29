@@ -1,4 +1,6 @@
 import { Select } from '../SearchSelect';
+import { Help } from '../help';
+import { Named } from '../named';
 import { useState } from 'react';
 import type { ProofInput } from '@prima/core';
 import { api, type FwCostBoard } from '../api';
@@ -7,6 +9,7 @@ import { DocList, ProofPicker } from './Proof';
 import { NoAddNote } from './FwmAdd';
 import { useRouteTab } from '../App';
 import { SopHelp } from '../sop/SopHelp';
+import { Kpis } from '../kpis';
 
 /**
  * Recruitment cost (Fauzan, 3 Nov 2026). A foreign worker owned by one company sometimes works under another company's
@@ -59,10 +62,10 @@ export function FwCostView() {
       <div className="page-head">
         <div>
           <h1>Recruitment cost</h1>
-          <p>
+          <Help>
             When a foreign worker works under another company's or a branch's job, the host pays FWM a monthly recruitment cost per worker, and FWM pays the
             owning company back. Any day in a month counts as the full month; two hosts in one month pay half each. The Finance Director or CEO sets both rates.
-          </p>
+          </Help>
         </div>
         {/* P93: the add at the top for FWM; for everyone else, who adds instead of a silent gap. */}
         <div className="k-head-actions">
@@ -76,13 +79,13 @@ export function FwCostView() {
           )}
         </div>
       </div>
-      <div className="kpis">
+      <Kpis>
         <Kpi label="Working under another job" value={running} tone={running ? 'warn' : 'ok'} note="Placements running today" />
         {data.rates && <Kpi label="Charge to host" value={rm(data.rates.charge)} tone={data.rates.charge === null ? 'unknown' : 'ok'} note="Per worker per month" />}
         {data.rates && <Kpi label="Payback to owner" value={rm(data.rates.payback)} tone={data.rates.payback === null ? 'unknown' : 'ok'} note="Per worker per month" />}
         <Kpi label="Months to draft" value={data.toDraft.length} tone={data.toDraft.length ? 'warn' : 'ok'} />
         <Kpi label="Not paid yet" value={unpaid.length} tone={unpaid.length ? 'warn' : 'ok'} note="Approved or billed" />
-      </div>
+      </Kpis>
       <section className="panel">
         <div className="panel-head">
           <h2>Recruitment cost</h2>
@@ -177,27 +180,27 @@ function Month({ month, charges, data }: { month: string; charges: Charge[]; dat
       {waitingOnOther && decidable.length === 0 && <div className="muted small">You drafted these, so another approver (FD or CEO) decides them.</div>}
       {decidable.length > 0 && !deciding && (
         <div className="row" style={{ gap: 6 }}>
-          <button className="btn btn-primary btn-sm" onClick={() => setDeciding('approve')}>
+          <button className="btn btn-primary btn-sm btn-decide-yes" onClick={() => setDeciding('approve')}>
             Approve {month}
           </button>
-          <button className="btn btn-sm" onClick={() => setDeciding('reject')}>
+          <button className="btn btn-sm btn-decide-no" onClick={() => setDeciding('reject')}>
             Reject
           </button>
         </div>
       )}
       {deciding && (
         <>
-          <input
+          <Named label="Reason"><input
             className="input"
             aria-label="Reason"
             placeholder={deciding === 'approve' ? 'Reason for approving (needed)' : 'Why it is rejected (needed)'}
             value={note}
             onChange={(e) => setNote(e.target.value)}
-          />
+          /></Named>
           <ErrorNotice error={act.error} />
           <div className="row" style={{ gap: 6 }}>
             <button
-              className="btn btn-primary btn-sm"
+              className="btn btn-primary btn-sm btn-decide-yes"
               disabled={act.busy || note.trim().length < 5}
               onClick={async () => {
                 const ok = await act.run(
@@ -301,14 +304,14 @@ function BookForm({ c, step, onDone }: { c: Charge; step: 'billed' | 'paid'; onD
           : 'Record the payment only when it has gone through the bank, with the slip attached.'}
       </div>
       <div className="grid-2">
-        <input
+        <Named label={step === 'billed' ? 'Invoice number' : 'Payment reference'}><input
           className="input"
           aria-label={step === 'billed' ? 'Invoice number' : 'Payment reference'}
           placeholder={step === 'billed' ? 'SQL Account invoice number' : 'Bank payment reference'}
           value={ref}
           onChange={(e) => setRef(e.target.value)}
-        />
-        <input className="input" type="date" aria-label={step === 'billed' ? 'Invoice date' : 'Payment date'} value={on} onChange={(e) => setOn(e.target.value)} />
+        /></Named>
+        <Named label={step === 'billed' ? 'Invoice date' : 'Payment date'}><input className="input" type="date" aria-label={step === 'billed' ? 'Invoice date' : 'Payment date'} value={on} onChange={(e) => setOn(e.target.value)} /></Named>
       </div>
       {step === 'paid' && <ProofPicker site={null} refText="FWM" items={proof} onChange={setProof} documentsOnly required />}
       <ErrorNotice error={act.error} />
@@ -398,8 +401,8 @@ function PlacementRow({ p, canEnd }: { p: Placement; canEnd: boolean }) {
       {ending && (
         <>
           <div className="grid-2">
-            <input className="input" type="date" aria-label="Last day" value={to} onChange={(e) => setTo(e.target.value)} />
-            <input className="input" aria-label="Why it ended" placeholder="Why it ended (needed)" value={note} onChange={(e) => setNote(e.target.value)} />
+            <Named label="Last day"><input className="input" type="date" aria-label="Last day" value={to} onChange={(e) => setTo(e.target.value)} /></Named>
+            <Named label="Why it ended"><input className="input" aria-label="Why it ended" placeholder="Why it ended (needed)" value={note} onChange={(e) => setNote(e.target.value)} /></Named>
           </div>
           <ErrorNotice error={act.error} />
           <div className="row" style={{ gap: 6 }}>
@@ -438,16 +441,16 @@ function PlacementForm({ data, onDone }: { data: FwCostBoard; onDone: () => void
   const ownCompany = worker && hostCompanyId === worker.companyId;
   return (
     <div className="panel" style={{ padding: 10, display: 'flex', flexDirection: 'column', gap: 8, margin: '0 12px' }}>
-      <Select className="select" aria-label="Worker" value={personId} onChange={(e) => setPersonId(e.target.value)}>
+      <Named label="Worker"><Select className="select" aria-label="Worker" value={personId} onChange={(e) => setPersonId(e.target.value)}>
         <option value="">Choose the worker</option>
         {data.workers.map((w) => (
           <option key={w.id} value={w.id}>
             {w.name} · {w.staffNo} · {w.companyName}
           </option>
         ))}
-      </Select>
+      </Select></Named>
       <div className="grid-2">
-        <Select
+        <Named label="Works under company"><Select
           className="select"
           aria-label="Works under company"
           value={hostCompanyId}
@@ -462,15 +465,15 @@ function PlacementForm({ data, onDone }: { data: FwCostBoard; onDone: () => void
               {c.name}
             </option>
           ))}
-        </Select>
-        <Select className="select" aria-label="Branch" value={hostBranchId} onChange={(e) => setBranch(e.target.value)} disabled={!branches.length}>
+        </Select></Named>
+        <Named label="Branch"><Select className="select" aria-label="Branch" value={hostBranchId} onChange={(e) => setBranch(e.target.value)} disabled={!branches.length}>
           <option value="">{branches.length ? (ownCompany ? 'Choose the branch (needed)' : 'No branch, the company itself') : 'No branch'}</option>
           {branches.map((b) => (
             <option key={b.id} value={b.id}>
               {b.name}
             </option>
           ))}
-        </Select>
+        </Select></Named>
       </div>
       <div className="muted small">The worker keeps wearing their own company's uniform at the host's site.</div>
       {hostBranchId && (
@@ -488,7 +491,7 @@ function PlacementForm({ data, onDone }: { data: FwCostBoard; onDone: () => void
         <span className="label">First day under that job</span>
         <input className="input" type="date" aria-label="First day" value={from} onChange={(e) => setFrom(e.target.value)} />
       </label>
-      <input className="input" aria-label="Placement note" placeholder="Note, such as the site or the request" value={note} onChange={(e) => setNote(e.target.value)} />
+      <Named label="Placement note"><input className="input" aria-label="Placement note" placeholder="Note, such as the site or the request" value={note} onChange={(e) => setNote(e.target.value)} /></Named>
       <ProofPicker site={null} refText="FWM" items={proof} onChange={setProof} documentsOnly />
       <ErrorNotice error={act.error} />
       <div className="row" style={{ gap: 6 }}>
@@ -558,15 +561,15 @@ function RateForm() {
     <div className="panel" style={{ padding: 10, display: 'flex', flexDirection: 'column', gap: 8, margin: '0 12px' }}>
       <div style={{ fontWeight: 600 }}>Set a rate</div>
       <div className="grid-2">
-        <select className="select" aria-label="Which rate" value={kind} onChange={(e) => setKind(e.target.value as 'charge' | 'payback')}>
+        <Named label="Which rate"><select className="select" aria-label="Which rate" value={kind} onChange={(e) => setKind(e.target.value as 'charge' | 'payback')}>
           <option value="charge">Charge to host (host pays FWM)</option>
           <option value="payback">Payback to owner (FWM pays owner)</option>
-        </select>
-        <input className="input" type="number" min="0.01" step="0.01" aria-label="RM per worker per month" placeholder="RM per worker per month" value={amount} onChange={(e) => setAmount(e.target.value)} />
+        </select></Named>
+        <Named label="RM per worker per month"><input className="input" type="number" min="0.01" step="0.01" aria-label="RM per worker per month" value={amount} onChange={(e) => setAmount(e.target.value)} /></Named>
       </div>
       <div className="grid-2">
-        <input className="input" type="month" aria-label="From month" min={thisMonth()} value={from} onChange={(e) => setFrom(e.target.value)} />
-        <input className="input" aria-label="Rate reason" placeholder="Reason (needed)" value={note} onChange={(e) => setNote(e.target.value)} />
+        <Named label="From month"><input className="input" type="month" aria-label="From month" min={thisMonth()} value={from} onChange={(e) => setFrom(e.target.value)} /></Named>
+        <Named label="Rate reason"><input className="input" aria-label="Rate reason" placeholder="Reason (needed)" value={note} onChange={(e) => setNote(e.target.value)} /></Named>
       </div>
       <ErrorNotice error={act.error} />
       <div>
@@ -610,7 +613,7 @@ function CeoLog({ legal }: { legal: Legal }) {
         </div>
       </div>
       <div className="panel" style={{ padding: 10, display: 'flex', flexDirection: 'column', gap: 8, margin: '0 12px' }}>
-        <textarea className="input" rows={3} aria-label="CEO details" placeholder="Details, such as counsel's view or KDN's answer" value={note} onChange={(e) => setNote(e.target.value)} />
+        <Named label="CEO details"><textarea className="input" rows={3} aria-label="CEO details" placeholder="Details, such as counsel's view or KDN's answer" value={note} onChange={(e) => setNote(e.target.value)} /></Named>
         <ErrorNotice error={act.error} />
         <div>
           <button

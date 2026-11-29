@@ -5,9 +5,10 @@
 // The owner keys in only what Prima cannot know (a short note per section) and sends it. Deterministic: no AI, no
 // provider call, nothing guessed. A figure Prima cannot read (module not installed, wall closed) is shown as "Not
 // available", never as zero.
+import { deployability, isBlocked } from './checks';
 import { simplePdf } from './simple-pdf';
 import type { Filter, Range, Row } from './store';
-import type { Id, IsoDate, IsoDateTime, TableName, User } from './types';
+import type { Credential, Id, IsoDate, IsoDateTime, TableName, User } from './types';
 
 export type AutoReportKind = 'company' | 'department' | 'client' | 'group';
 
@@ -98,8 +99,10 @@ export interface AutoReport {
   defId: string;
   name: string;
   kind: AutoReportKind;
-  /** The month reported, YYYY-MM. */
+  /** The month reported, YYYY-MM; for a weekly report its week on the report list, YYYY-Www. */
   period: string;
+  /** A weekly report: the 7 days it covers (rule RPT-AUTO-WEEKLY). */
+  span?: { from: IsoDate; to: IsoDate };
   companyId: Id | null;
   department: string | null;
   clientId: Id | null;
@@ -129,15 +132,32 @@ export function reportMonthAfter(ym: string): string {
   const [y, m] = ym.split('-').map(Number);
   return m === 12 ? `${y + 1}-01` : `${y}-${String(m + 1).padStart(2, '0')}`;
 }
+/** A month (YYYY-MM), a week (YYYY-Www) or a span of days (YYYY-MM-DD..YYYY-MM-DD) in words. */
 export function monthName(ym: string): string {
+  if (/^\d{4}-W\d{2}$/.test(ym)) return `week ${Number(ym.slice(6))} of ${ym.slice(0, 4)}`;
+  const w = SPAN.exec(ym);
+  if (w) return `${w[1]} to ${w[2]}`;
   const names = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
   return `${names[Number(ym.slice(5, 7)) - 1]} ${ym.slice(0, 4)}`;
 }
-const inMonth = (at: string | null | undefined, m: string) => !!at && at.slice(0, 7) === m;
+/** A weekly report's days: its first and last day, written YYYY-MM-DD..YYYY-MM-DD where a month would go. */
+const SPAN = /^(\d{4}-\d{2}-\d{2})\.\.(\d{4}-\d{2}-\d{2})$/;
+const monthEnd = (m: string) => `${m}-${String(new Date(Date.UTC(Number(m.slice(0, 4)), Number(m.slice(5, 7)), 0)).getUTCDate()).padStart(2, '0')}`;
+/** The first and last day of a month (YYYY-MM) or of a span of days (YYYY-MM-DD..YYYY-MM-DD). */
+export function spanOf(p: string): { from: IsoDate; to: IsoDate } {
+  const w = SPAN.exec(p);
+  return w ? { from: w[1], to: w[2] } : { from: `${p}-01`, to: monthEnd(p) };
+}
+const inMonth = (at: string | null | undefined, m: string) => {
+  if (!at) return false;
+  const sp = spanOf(m);
+  const d = at.slice(0, 10);
+  return d >= sp.from && d <= sp.to;
+};
 const NA = 'Not available (not installed or not readable here)';
 const n = (v: number) => v.toLocaleString('en-MY');
 const rm = (v: number) => `RM ${v.toLocaleString('en-MY', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-const lastDay = (m: string) => `${m}-${String(new Date(Date.UTC(Number(m.slice(0, 4)), Number(m.slice(5, 7)), 0)).getUTCDate()).padStart(2, '0')}`;
+const lastDay = (m: string) => spanOf(m).to;
 const plusDays = (d: IsoDate, k: number) => new Date(Date.parse(`${d}T00:00:00Z`) + k * 86_400_000).toISOString().slice(0, 10);
 
 /** One block of figures, or the line saying it could not be read. */
@@ -187,8 +207,8 @@ async function leaveLines(read: ReadRows, s: Scope): Promise<string[] | null> {
 }
 
 async function dutyLines(read: ReadRows, s: Scope, siteIds?: Id[]): Promise<string[] | null> {
-  const from = `${s.month}-01`;
-  const before = `${reportMonthAfter(s.month)}-01`;
+  const from = spanOf(s.month).from;
+  const before = plusDays(spanOf(s.month).to, 1);
   const shifts = await read('shifts', { companyId: s.companyIds }, { field: 'date', from, before });
   const att = await read('attendance', { companyId: s.companyIds }, { field: 'clockIn', from: plusDays(from, -1), before: plusDays(before, 1) });
   if (!shifts || !att) return null;
@@ -679,12 +699,131 @@ export async function buildGroupReport(read: ReadRows, scope: Scope, depts: stri
   ];
 }
 
+// ---------- weekly reports (Fauzan, 29 Nov 2026: "Can we build known gap") ----------
+// The weekly reports on the Director Office's list (operations weekly, HR monitor, regional operations) and a weekly
+// group report for the CEO. Each covers the 7 days before its due day (rule RPT-AUTO-WEEKLY); the scope's `month` is
+// then those days as YYYY-MM-DD..YYYY-MM-DD, so the same figures are counted for the week.
+
+export const GROUP_WEEKLY_ID = 'group-ceo-weekly';
+
+/** The figures say "the month"; a weekly report says "the week". */
+function weekWords(sections: AutoReportSection[]): AutoReportSection[] {
+  return sections.map((x) => ({ ...x, lines: x.lines.map((l) => l.replace(/\bthe month\b/g, 'the week').replace(/\bmonth end\b/g, 'week end')) }));
+}
+
+const secOf = async (title: string, ...fs: (() => Promise<string[] | null>)[]): Promise<AutoReportSection> => {
+  const lines: string[] = [];
+  for (const f of fs) await block(lines, f);
+  return { title, lines };
+};
+
+async function sitesLines(read: ReadRows, s: Scope): Promise<string[] | null> {
+  const sites = await read('sites', { companyId: s.companyIds });
+  if (!sites) return null;
+  return [`Sites on the books: ${n(sites.length)}`];
+}
+
+async function complaintLines(read: ReadRows, s: Scope): Promise<string[] | null> {
+  const acc = await read('clientAccounts', { companyId: s.companyIds });
+  if (!acc) return null;
+  const c = acc.flatMap((a) => a.complaints ?? []);
+  const end = lastDay(s.month);
+  return [
+    `Client complaints received: ${n(c.filter((x) => inMonth(x.at, s.month)).length)}; resolved: ${n(c.filter((x) => inMonth(x.resolvedAt, s.month)).length)}`,
+    `Client complaints still open: ${n(c.filter((x) => x.at.slice(0, 10) <= end && !x.resolvedAt).length)}`,
+  ];
+}
+
+/** Papers that stop guards working, KDN and CSG (the HR monitor), across the companies of the report. */
+async function guardPaperLines(read: ReadRows, s: Scope): Promise<string[] | null> {
+  const people = await read('people', { companyId: s.companyIds });
+  const creds = await read('credentials', { companyId: s.companyIds });
+  if (!people || !creds) return null;
+  const on = lastDay(s.month);
+  const byPerson = new Map<Id, Credential[]>();
+  for (const c of creds) byPerson.set(c.personId, [...(byPerson.get(c.personId) ?? []), c]);
+  const count = { blocked: 0, kdnPending: 0, kdnMissing: 0, csgDue: 0, csgPast: 0, foreign: 0 };
+  const active = people.filter((p) => p.status !== 'left');
+  for (const p of active) {
+    const f = deployability(p, byPerson.get(p.id) ?? [], on, false);
+    const codes = new Set(f.map((x) => x.code));
+    if (isBlocked(f)) count.blocked++;
+    if (codes.has('KDN_VETTING_PENDING')) count.kdnPending++;
+    if (codes.has('MISSING_KDN_GUARD_CARD')) count.kdnMissing++;
+    if (codes.has('CSG_DUE_FIRST_YEAR')) count.csgDue++;
+    if (codes.has('CSG_PAST_FIRST_YEAR')) count.csgPast++;
+    if (f.some((x) => ['PLKS_PERMIT', 'PASSPORT', 'FOMEMA', 'FW_INSURANCE'].some((t) => x.code.endsWith(t)))) count.foreign++;
+  }
+  return [
+    `Staff on the books: ${n(active.length)}; stopped from duty by missing or ended papers: ${n(count.blocked)}`,
+    `KDN vetting waiting: ${n(count.kdnPending)}; no KDN guard card: ${n(count.kdnMissing)}`,
+    `CSG to finish in the first year: ${n(count.csgDue)}; CSG past the first year: ${n(count.csgPast)}`,
+    `Foreign workers with a permit, passport, FOMEMA or insurance problem: ${n(count.foreign)}`,
+  ];
+}
+
+async function escalatedLines(read: ReadRows, s: Scope): Promise<string[] | null> {
+  const cases = await read('cases', { companyId: s.companyIds });
+  if (!cases) return null;
+  const esc = cases.filter((c) => c.status === 'escalated');
+  return [`Cases escalated and not closed: ${n(esc.length)} (P1 ${esc.filter((c) => c.severity === 'P1').length}, P2 ${esc.filter((c) => c.severity === 'P2').length})`];
+}
+
+/** A company's weekly report to the Director Office: sites, manpower, no-shows, incidents and client complaints. */
+export async function buildWeeklyCompanyReport(read: ReadRows, scope: Scope): Promise<AutoReportSection[]> {
+  return weekWords([
+    await secOf('Sites and manpower', () => sitesLines(read, scope), () => dutyLines(read, scope)),
+    await secOf('Incidents and cases', () => caseLines(read, scope)),
+    await secOf('Client complaints', () => complaintLines(read, scope)),
+    await secOf('Supervision visits', () => visitLines(read, scope)),
+    { title: 'Notes from the company', lines: [] },
+  ]);
+}
+
+/** A central department's weekly report. HR and Operations have their own figures; every department has its work. */
+export async function buildWeeklyDepartmentReport(read: ReadRows, i: Omit<DepartmentInput, 'sections'>): Promise<AutoReportSection[]> {
+  const out: AutoReportSection[] = [];
+  if (i.dept === 'hr') {
+    out.push(await secOf('Papers blocking guards, KDN and CSG', () => guardPaperLines(read, i.scope)));
+    out.push(await secOf('Joiners, leavers and leave', () => peopleLines(read, i.scope), () => leaveLines(read, i.scope)));
+  } else if (i.dept === 'operations') {
+    out.push(await secOf('Duty and patrol gaps', () => dutyLines(read, i.scope), () => visitLines(read, i.scope)));
+    out.push(await secOf('Cases and escalations', () => caseLines(read, i.scope), () => escalatedLines(read, i.scope)));
+    out.push(await secOf('Staffing', () => peopleLines(read, i.scope)));
+  } else {
+    const figures = await departmentFigures(read, i.dept, i.scope);
+    out.push({ title: 'This week in figures', lines: figures.length ? figures : [KEY_IN] });
+  }
+  out.push(await secOf('Work done and open', () => workLines(read, i.scope.month, i.staff.map((u) => u.id)), () => meetingLines(read, i.scope.month, i.dept, null)));
+  out.push({ title: 'Notes from the department', lines: [] });
+  return weekWords(out);
+}
+
+/** The weekly group report for the CEO from the Director Office. `week` is the week's report period (YYYY-Www). */
+export async function buildWeeklyGroupReport(read: ReadRows, scope: Scope, week: string): Promise<AutoReportSection[]> {
+  return weekWords([
+    await secOf('Operations', () => dutyLines(read, scope), () => caseLines(read, scope), () => escalatedLines(read, scope)),
+    await secOf('People', () => peopleLines(read, scope), () => guardPaperLines(read, scope)),
+    await secOf('Clients', () => complaintLines(read, scope)),
+    await secOf('Tenders', () => tenderLines(read, scope)),
+    await secOf('Licences, permits and insurance due', () => datesDueLines(read, scope)),
+    await secOf('Weekly reports', async () => {
+      const auto = await read('autoReports');
+      if (!auto) return null;
+      const made = auto.filter((a) => a.period === week && a.defId !== GROUP_WEEKLY_ID);
+      const sent = made.filter((a) => a.sent);
+      return [`Weekly reports Prima made: ${n(made.length)}; sent: ${n(sent.length)}; sent by Prima without a check: ${n(sent.filter((a) => !a.sent!.checked).length)}`];
+    }),
+    { title: 'Decisions or help needed from the CEO', lines: [] },
+  ]);
+}
+
 // ---------- the papers ----------
 
 function header(r: AutoReport): string[] {
   return [
     r.name,
-    `${r.scopeName} - ${monthName(r.period)}`,
+    `${r.scopeName} - ${monthName(r.period)}${r.span ? ` (${r.span.from} to ${r.span.to})` : ''}`,
     `Made by Prima from its own records on ${r.madeAt.slice(0, 10)} (version ${r.version}). Due ${r.due}.`,
     r.sent ? `Sent by ${r.sent.by} on ${r.sent.at.slice(0, 10)}${r.sent.checked ? '' : ' (sent by Prima on the due day, not checked by the owner)'}.` : 'Not sent yet.',
     '',

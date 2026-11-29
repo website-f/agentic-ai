@@ -1,3 +1,4 @@
+import { Named } from '../named';
 import { useEffect, useRef, useState } from 'react';
 import { EVIDENCE_PLACE_LABEL, EVIDENCE_TIME_LABEL, fromMs, type EvidencePhoto } from '@prima/core';
 import { api, type PhotoInput } from '../api';
@@ -196,7 +197,7 @@ export function EvidenceCamera({
         </div>
       ) : (
         <>
-          <input className="input" aria-label="Photo caption" placeholder="What the photo shows" value={caption} onChange={(e) => setCaption(e.target.value)} />
+          <Named label="Photo caption"><input className="input" aria-label="Photo caption" placeholder="What the photo shows" value={caption} onChange={(e) => setCaption(e.target.value)} /></Named>
           <ErrorNotice error={error} />
           <div className="row">
             <button className="btn btn-primary" disabled={busy} onClick={send}>

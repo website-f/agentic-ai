@@ -1,7 +1,10 @@
+import { Help } from '../help';
+import { Named } from '../named';
 import { useRef, useState } from 'react';
 import { api } from '../api';
 import { saveFile } from '../save';
 import { Chip, ErrorNotice, Kpi, dateLabel, dateTimeLabel, useAction, useLoad, type Tone } from '../ui';
+import { Kpis } from '../kpis';
 
 // Monthly reports Prima makes by itself (Fauzan, 23 Nov 2026: "Let system automaticly create every month report
 // needed"). Prima fills them on the 1st from its own records; the owner keys in a short note where Prima has no record,
@@ -13,6 +16,9 @@ interface Row {
   name: string;
   kind: 'company' | 'department' | 'client' | 'group';
   period: string;
+  /** Weekly reports (rule RPT-AUTO-WEEKLY) cover the 7 days in span. */
+  every?: 'monthly' | 'weekly';
+  span?: { from: string; to: string } | null;
   monthName: string;
   scopeName: string;
   due: string;
@@ -98,12 +104,12 @@ export function AutoReportsPanel() {
     return (
       <section className="panel">
         <div className="panel-head">
-          <h3>Monthly reports made by Prima</h3>
+          <h3>Monthly and weekly reports made by Prima</h3>
           <Chip tone="unknown">Not installed</Chip>
         </div>
-        <p className="muted small" style={{ padding: 12 }}>
+        <Help className="muted small" style={{ padding: 12 }}>
           Prima makes every monthly report on the 1st once the database module auto-reports-v1 is installed.
-        </p>
+        </Help>
       </section>
     );
   const mine = data.reports.filter((r) => r.owner);
@@ -114,7 +120,7 @@ export function AutoReportsPanel() {
     <section className="panel">
       <div className="panel-head">
         <div>
-          <h3>Monthly reports made by Prima</h3>
+          <h3>Monthly and weekly reports made by Prima</h3>
           <span className="muted small">
             Made on the 1st from Prima's records{data.month ? `; latest month ${data.month}` : ''}. Check, key in a note where Prima has no record, then send. Internal reports
             not sent by the due day are sent by Prima, marked Not checked.
@@ -136,10 +142,10 @@ export function AutoReportsPanel() {
       {settings && <ReportSettings />}
       <ErrorNotice error={act.error} />
       {mine.length > 0 && (
-        <div className="kpis">
+        <Kpis>
           <Kpi label="Yours to check" value={waiting} tone={waiting ? 'warn' : 'ok'} />
           <Kpi label="Past due" value={late} tone={late ? 'crit' : 'ok'} />
-        </div>
+        </Kpis>
       )}
       {mine.length > 0 && mine.length < data.reports.length && (
         <div className="row" style={{ gap: 6, padding: '0 12px' }}>
@@ -151,7 +157,7 @@ export function AutoReportsPanel() {
           </button>
         </div>
       )}
-      {shown.length === 0 && <div className="empty">No monthly report made yet.</div>}
+      {shown.length === 0 && <div className="empty">No report made yet.</div>}
       <div className="list">
         {shown.map((r) => {
           const st = state(r);
@@ -159,7 +165,7 @@ export function AutoReportsPanel() {
             <div key={r.id} className="list-item" style={{ flexDirection: 'column', alignItems: 'stretch', gap: 6 }}>
               <button className="list-button" style={{ textAlign: 'left', background: 'none', border: 0, padding: 0 }} onClick={() => setOpen(open === r.id ? null : r.id)}>
                 <div style={{ fontWeight: 600 }}>
-                  {r.name} · {r.monthName}
+                  {r.name} · {r.span ? `${dateLabel(r.span.from)} to ${dateLabel(r.span.to)}` : r.monthName}
                 </div>
                 <div className="muted small">
                   {r.scopeName} · {KIND[r.kind]} · due {dateLabel(r.due)} · {r.filled} of {r.sections} parts filled by Prima{r.notes ? `, ${r.notes} notes` : ''}
@@ -223,7 +229,7 @@ function AutoReportDetail({ id }: { id: string }) {
           {can && !s.hidden &&
             (editing === i ? (
               <div style={{ display: 'flex', flexDirection: 'column', gap: 4, marginTop: 4 }}>
-                <textarea className="input" aria-label={`Note for ${s.title}`} maxLength={data.noteMax} rows={3} value={text} onChange={(e) => setText(e.target.value)} />
+                <Named label={`Note for ${s.title}`}><textarea className="input" aria-label={`Note for ${s.title}`} maxLength={data.noteMax} rows={3} value={text} onChange={(e) => setText(e.target.value)} /></Named>
                 <div className="row" style={{ gap: 6 }}>
                   <button
                     className="btn btn-primary btn-sm"
@@ -255,7 +261,7 @@ function AutoReportDetail({ id }: { id: string }) {
       ))}
       {can && data.ownParts && data.sectionsList.filter((s) => s.source === 'own').length < data.maxOwn && (
         <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
-          <input className="input" aria-label="Name of your own part" placeholder="Add a part of your own (kept for next month)" maxLength={80} value={own} onChange={(e) => setOwn(e.target.value)} />
+          <Named label="Name of your own part"><input className="input" aria-label="Name of your own part" placeholder="Add a part of your own (kept for next month)" maxLength={80} value={own} onChange={(e) => setOwn(e.target.value)} /></Named>
           <button
             className="btn btn-sm"
             disabled={act.busy || own.trim().length < 3}
@@ -312,7 +318,7 @@ function AutoReportDetail({ id }: { id: string }) {
       {can && data.missing.length > 0 && <div className="small">Key in these parts before sending (the Director Office says they must be there): {data.missing.join(', ')}</div>}
       {can && (
         <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
-          <input className="input" aria-label="Note when sending" placeholder="Note when sending (optional)" value={note} maxLength={300} onChange={(e) => setNote(e.target.value)} />
+          <Named label="Note when sending"><input className="input" aria-label="Note when sending" placeholder="Note when sending (optional)" value={note} maxLength={300} onChange={(e) => setNote(e.target.value)} /></Named>
           <button className="btn btn-primary btn-sm" disabled={act.busy} onClick={() => act.run(() => api.autoReportAct('send', { id, note }), data.kind === 'client' ? 'Recorded as sent to the client.' : data.kind === 'group' ? 'Sent to the CEO.' : 'Sent to the Director Office.')}>
             {data.kind === 'client' ? 'Checked: record as sent to the client' : data.kind === 'group' ? 'Checked: send to the CEO' : 'Checked: send'}
           </button>
@@ -386,8 +392,8 @@ function LayoutEditor({ report, canSet, limits }: { report: Settings['reports'][
       {added.length === 0 && <div className="muted small">None added.</div>}
       {added.map((a, i) => (
         <div key={i} className="row" style={{ gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
-          <input className="input" aria-label={`Added part ${i + 1} name`} placeholder="Part name" maxLength={80} disabled={!canSet} value={a.title} onChange={(e) => setAdded(added.map((x, j) => (j === i ? { ...x, title: e.target.value } : x)))} />
-          <input className="input" aria-label={`Added part ${i + 1} what to write`} placeholder="What the owner should write" maxLength={limits.hintMax} disabled={!canSet} value={a.hint} onChange={(e) => setAdded(added.map((x, j) => (j === i ? { ...x, hint: e.target.value } : x)))} />
+          <Named label={`Added part ${i + 1} name`}><input className="input" aria-label={`Added part ${i + 1} name`} placeholder="Part name" maxLength={80} disabled={!canSet} value={a.title} onChange={(e) => setAdded(added.map((x, j) => (j === i ? { ...x, title: e.target.value } : x)))} /></Named>
+          <Named label={`Added part ${i + 1} what to write`}><input className="input" aria-label={`Added part ${i + 1} what to write`} placeholder="What the owner should write" maxLength={limits.hintMax} disabled={!canSet} value={a.hint} onChange={(e) => setAdded(added.map((x, j) => (j === i ? { ...x, hint: e.target.value } : x)))} /></Named>
           <label className="small">
             <input type="checkbox" disabled={!canSet} checked={a.must} onChange={(e) => setAdded(added.map((x, j) => (j === i ? { ...x, must: e.target.checked } : x)))} /> Must have
           </label>
@@ -410,7 +416,7 @@ function LayoutEditor({ report, canSet, limits }: { report: Settings['reports'][
       </label>
       {canSet && (
         <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
-          <input className="input" aria-label="What changed" placeholder="What changed (needed)" maxLength={300} value={note} onChange={(e) => setNote(e.target.value)} />
+          <Named label="What changed"><input className="input" aria-label="What changed" placeholder="What changed (needed)" maxLength={300} value={note} onChange={(e) => setNote(e.target.value)} /></Named>
           <button
             className="btn btn-primary btn-sm"
             disabled={act.busy}

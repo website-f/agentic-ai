@@ -1,3 +1,4 @@
+import { RecordRemoval } from './record-remove';
 import { applyArrivalRecovery, checkArrivalSnapshot, recordArrivalRepayments, cashCeo } from './arrival-cash';
 import { FinanceSqlPostingService } from './finance-sql-posting';
 import type { SqlAccountPoster } from './sql-posting';
@@ -6,6 +7,13 @@ import { staffZakatReleaseProblem, staffSqlOtherSharesProblem } from './staff-za
 import { medicalSickDays, medicalLeaveUsage } from './medical-leave';
 import type { DutyOfflineContext } from "./types";
 import type { TenderAttendance, TenderAttendanceKind } from "./types";
+import { LEAVING_CAUSE_LABEL } from "./types";
+import { COMPANY_STATUS_LABEL, type CompanyStatus, type CompanyCloseTick } from "./types";
+import { finPlanProfit, finSameFigures, finVarianceFigures } from "./finance-controls";
+import { finSettingsOf } from "./finance";
+import type { FinPlan } from "./types";
+import type { PayReview, PayReviewLine } from "./types";
+import type { LeavingCause } from "./types";
 import { WorkflowMetricsService } from "./it-workflow-metrics";
 import { metricCohorts } from "./it-workflow-metrics";
 import { MetricInputError } from "./it-workflow-metrics";
@@ -54,6 +62,8 @@ import { ExportService } from "./screen-tools";
 import { AssistantService } from "./assistant-service";
 import { OrgStructureService } from "./org-structure";
 import { withOrgChart } from "./org-structure";
+import { StaffPostsService } from "./staff-posts";
+import { TeamTrainingService } from "./team-training";
 import { AccountsAccessService } from "./accounts-access";
 import { SharedLoginService } from "./shared-logins";
 import { SHARED_LOGIN_PLACE_LABEL, TENDER_LOGIN_KINDS, mayBeOnSharedLogin } from "./shared-logins";
@@ -87,6 +97,8 @@ import { inPilot } from "./access";
 import { assetRole } from "./access";
 import { processSheet } from "./process-sheet";
 import { actRole } from "./access";
+import type { SiteAwardEvidence } from "./site-pnl";
+import { actSample, costSpikeFlags, monthsFrom, omFuelFlags, type CostFlag } from "./site-pnl-controls";
 import { pdpaRole } from "./access";
 import { bcmRole } from "./access";
 import { canCloseAccess } from "./access";
@@ -219,6 +231,14 @@ import type { PayFormulaUse } from "./pay-formulas";
 import type { PayPlace } from "./pay-formulas";
 import { DEFAULT_PAY_LAW } from "./pay-formulas";
 import { payLawFor } from "./pay-formulas";
+import { model4bHold, MODEL_4B_HOLD_SITE } from "./team-commission";
+import { LAW_HOURS } from "./pay-formulas";
+import { agedInvoices, COLLECTION_STEP, contractCostRow, renewalNeedsCeo, daysToCollect, extraHoursRow, fixExitDue, nextMonth, orderedHours, OVERDUE_CHOICE, rosterOverOrder, SITE_PLAN_ACTION, siteContractHours, sitePlanResult } from "./profit-controls";
+import type { ClientCollectionLog, CollectionStep, ContractCostRow, ContractReprice, ExtraWorkOrder, OverdueChoice, SitePlan, SitePlanAction } from "./profit-controls";
+import { SITE_PNL_ENTRY_KINDS, SITE_PNL_ENTRY_LABEL, SITE_PNL_PURCHASE_KINDS, sitePnlEntriesInForce, sitePnlClosesInForce, sitePnlOmRollup, sitePnlOmsFromTeams, sitePnlStatement } from "./site-pnl";
+import type { SitePnlAuto, SitePnlClose, SitePnlEntry, SitePnlEntryKind, SitePnlOm, SitePnlSource, SitePnlStatement, SitePnlTeam } from "./site-pnl";
+import { TEAM_KPI_PARTS, allocateTeamPool, applySetWeights, creditValidIn, monthsBetween, siteTeamMarksInForce, teamAwardPool, teamCommissionPolicy, teamKpiProposal, teamKpiScore, teamPool } from "./team-commission";
+import type { SiteTeamMark, TeamKpiPart, TeamMember, TeamRole } from "./team-commission";
 import { FIN_SITE_COST_LABEL, finSiteBelowTarget, finSiteTargetFor, finUnbilledSites, finSiteFlagKey, finCeoRow, finCeoTotals, FIN_SITE_FLAG_LABEL } from "./finance-site-checks";
 import type { FinSiteCostKind, FinSiteFlagKind, FinSiteCostRates, FinSiteTargets } from "./finance-site-checks";
 import { quotationCostCheck } from "./quotation-cost";
@@ -271,6 +291,12 @@ import { socsoDocItems } from "./socso";
 import { socsoDutyFindings } from "./socso";
 import { socsoForm34Clock } from "./socso";
 import { socsoLaterDeadlines } from "./socso";
+import { assistLine } from "./perkeso-assist";
+import { KWSP_HEADING, kwspRow } from "./kwsp-ecaruman";
+import { bytesToBase64, hlbPayrollXlsx, hlbRow } from "./hlb-payroll";
+import { MAYBANK_TO_CHECK, maybankCsvParts, maybankRow } from "./maybank-m2u-biz";
+import { canEndOthers, idleMinutesFor, type WebSession } from "./web-sessions";
+import { zipFiles } from "./am-bq-xlsx";
 import { socsoPayrollTreatment } from "./socso";
 import { socsoRtwOffered } from "./socso";
 import { FWM_TASK_LABEL } from "./fw";
@@ -293,7 +319,7 @@ import { tenderHourly } from "./tender";
 import { PROPOSAL_CHECKLIST, tenderPriority } from "./tender";
 import { ATTENDANCE_LABEL, attendanceGaps, attendanceUrgent, tenderAttendance } from "./tender-attendance";
 import type { TenderReader } from "./tender";
-import type { Store } from "./store";
+import type { Store, Filter as StoreFilter, Row as StoreRow } from "./store";
 import { addDays } from "./time";
 import { addMinutes } from "./time";
 import { ageOn } from "./time";
@@ -305,12 +331,17 @@ import { myt } from "./time";
 import { toMs } from "./time";
 import { weekday } from "./time";
 import { buildStaffPayLine } from "./payroll";
+import { STAFF_PAY_ARREARS } from "./payroll";
+import type { StaffPayFix } from "./types";
 import { payAccountCheck } from "./payroll";
 import { periodEnd } from "./payroll";
 import { staffPartMonthPay } from "./payroll";
 import { staffWorkingDays } from "./payroll";
 import { staffPayInputsKey } from "./payroll";
 import { staffPayStatutoryKey } from "./payroll";
+import { isBoardPayment } from "./payroll";
+import { BOARD_PAY_POSTS } from "./payroll";
+import { postOf } from "./staff-posts";
 import { minimumWageFor } from "./hr-payroll-checks";
 import { minimumWageShort } from "./hr-payroll-checks";
 import { overtimePay } from "./hr-payroll-checks";
@@ -441,6 +472,7 @@ import { ToolboxService } from "./toolbox-service";
 import { GroupMonthService } from "./group-month-service";
 import { DutyRegisterService } from "./duty-registers";
 import { FwGapsService, fwLevyFor, fwLevyShare } from "./fw-gaps";
+import { IntegrityService, INTEGRITY_MISSING } from "./integrity";
 import { SiteSuppliesService } from "./site-supplies";
 import { InventoryControlService, reorderSuggestion } from "./inventory-control";
 import { RentalService } from "./am-rental";
@@ -461,14 +493,17 @@ import type { Branch } from "./types";
 import type { BranchModel } from "./types";
 import type { Contract } from "./types";
 import type { ContractPost } from "./types";
+import type { ContractSource } from "./types";
 import type { ContractState } from "./types";
 import type { ContractVersion } from "./types";
 import type { FinPackStatus } from "./types";
 import type { FinStatus } from "./types";
+import type { FinSign } from "./types";
 import type { ClaimRate } from "./types";
 import type { StaffPayLine } from "./types";
 import type { StaffPayRun } from "./types";
 import type { StaffPayStage } from "./types";
+import type { LeaveChange, LeaveChangeKind } from "./types";
 import type { Memo } from "./types";
 import type { MemoAudience } from "./types";
 import type { PdpaCase } from "./types";
@@ -675,6 +710,7 @@ import { FIN_AUTO } from "./finance";
 import { FinanceDeskService } from "./finance";
 import { finActor } from "./finance";
 import { isLead } from "./finance";
+import { actsOn } from "./finance";
 import { isFinCoo } from "./finance";
 import { finPackItems } from "./finance";
 import { finSupplierBillsUnposted } from "./finance";
@@ -871,6 +907,8 @@ import type { TerminationStep } from "./branch-ledger";
 import type { BranchAccount } from "./types";
 import type { BranchBusinessCase } from "./types";
 import type { InsuranceClaim } from "./types";
+import type { PurReturn } from "./types";
+import type { CaseClientClaim } from "./types";
 import type { BranchTreasuryDay } from "./types";
 import type { BranchPurchase } from "./types";
 import type { BranchSettlement } from "./types";
@@ -1143,6 +1181,8 @@ import type { FwRecruitFile } from "./types";
 import type { FwRecruitStep } from "./types";
 import type { FwRecruitStepRecord } from "./types";
 import type { FwContractLanguage } from "./types";
+import { withActing, actingGrantOf, actingFitFor, actingLineFor } from "./acting";
+import type { ActingHead, SiteKey, LostItem, MandatoryLeaveSetting } from "./types";
 
 
 
@@ -1240,6 +1280,20 @@ export class BadRequest extends Error {
  * ok"). Any non-blank text passes; it is trimmed and kept to 500 characters. Used by the HR approvals (slice 3A).
  */
 /** A real calendar date in YYYY-MM-DD (rejects 2026-02-30 and the like). */
+/**
+ * A contract that can cover a roster date (review fix, 29 Nov 2026): not terminated, and not waiting for the COO to
+ * confirm a price below the approved quote (it cannot go live until then).
+ */
+export function contractStands(c: Contract): boolean {
+  return c.state !== 'terminated' && !(c.source?.belowQuote && !c.source.coo);
+}
+
+/** The payroll month after YYYY-MM. */
+export function staffPayNextPeriod(period: string): string {
+  const [y, m] = period.split('-').map(Number);
+  return m === 12 ? `${y + 1}-01` : `${y}-${String(m + 1).padStart(2, '0')}`;
+}
+
 function realDate(v: unknown): v is IsoDate {
   if (typeof v !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(v)) return false;
   const d = new Date(`${v}T00:00:00Z`);
@@ -1539,6 +1593,7 @@ export type HomeView =
   | 'data-cleanup'
   | 'payreq'
   | 'act'
+  | 'integrity'
   | 'staffclock'
   | 'assets'
   | 'overview'
@@ -1971,7 +2026,16 @@ export class PrimaService {
     const u = await this.store.get('users', userId);
     if (!u) throw new NotFound('User');
     if (accessClosed(u, this.today())) throw new AccessClosed(u.accessClosedFrom!);
-    return this.withActingAssetDirector(withRunCompanies(u, await this.store.list('companyRunLinks')));
+    return this.withActingAssetDirector(withActing(withRunCompanies(u, await this.store.list('companyRunLinks')), (await this.actingHeadsIfInstalled()) ?? [], this.today()));
+  }
+
+  private async actingHeadsIfInstalled(): Promise<ActingHead[] | null> {
+    try {
+      if (this.store.hasTable && !(await this.store.hasTable('actingHeads'))) return null;
+      return await this.store.list('actingHeads', {});
+    } catch {
+      return null;
+    }
   }
 
   /**
@@ -2034,8 +2098,27 @@ export class PrimaService {
     return visibleCompanyIds(user, await this.grants(), this.today());
   }
 
+  /** Rows of an optional module's table, or none when the module is not installed (a failed query would end the PostgreSQL transaction). */
+  private async listIfInstalled<T extends TableName>(table: T, filter?: StoreFilter<T>): Promise<StoreRow<T>[]> {
+    if (this.store.hasTable && !(await this.store.hasTable(table))) return [];
+    return this.store.list(table, filter);
+  }
+
   private async grants(): Promise<AuthorityGrant[]> {
     return this.store.list('grants');
+  }
+
+  /**
+   * Company names for forms (Fauzan, 28 Nov 2026, "Ok"): an office account picks a company by name instead of typing
+   * its id. Only id and name; supervisors, site devices and guards get none. With module company-names-v1 every group
+   * company is listed; before it, only the companies this person already sees. Picking a name grants nothing: every
+   * action still checks the company wall.
+   */
+  async companyNames(user: User): Promise<{ id: string; name: string }[]> {
+    if (!['director', 'pwvsb_officer', 'company_manager', 'admin_exec'].includes(user.role)) return [];
+    const all = this.store.companyNames ? await this.store.companyNames() : (await this.store.list('companies', {})).map((c) => ({ id: c.id, name: c.name }));
+    const rows = all ?? (await this.visibleCompanies(user)).map((c) => ({ id: c.id, name: c.name }));
+    return rows.map((r) => ({ id: r.id, name: r.name || r.id })).sort((a, b) => a.name.localeCompare(b.name));
   }
 
   async visibleCompanies(user: User): Promise<Company[]> {
@@ -2168,6 +2251,10 @@ export class PrimaService {
     }
     const unfilledNext7 = (await this.store.list('shifts', { companyId })).filter((s) => !s.personId && s.date >= today && s.date <= addDays(today, 7));
     const cases = await this.caseViews((await this.store.list('cases', { companyId })).filter((c) => c.status !== 'closed'));
+    const credIssues = await this.credentialIssues(people, creds);
+    const replaceable = new Map<Id, boolean>();
+    for (const b of blockedRostered.values())
+      if (!replaceable.has(b.site.id)) replaceable.set(b.site.id, await this.canRoster(user, 'roster.edit', companyId, b.site.id));
 
     return {
       row,
@@ -2192,9 +2279,18 @@ export class PrimaService {
           siteName: b.site.name,
           shiftStart: b.firstShift.start,
           reasons: b.findings.map((f) => f.message),
+          // Staff ease recheck (29 Nov 2026): the shifts still to come, so Prima can offer a replacement for each.
+          shiftIds: upcoming
+            .filter((s) => s.personId === b.person.id && toMs(s.end) > toMs(this.now()))
+            .sort((x, y) => x.start.localeCompare(y.start))
+            .map((s) => s.id),
+          // Only someone who may change this site's roster gets the button; the server checks each swap again.
+          canReplace: replaceable.get(b.site.id) ?? false,
         })),
         unfilledNext7: unfilledNext7.length,
-        credentialIssues: (await this.credentialIssues(people, creds)).slice(0, 50),
+        credentialIssues: credIssues.slice(0, 50),
+        // Staff ease recheck (29 Nov 2026): every paper running out within 14 days, for the Monday renewal list.
+        credentialDueSoon: credIssues.filter((c) => c.status === 'DUE' && c.daysLeft != null && c.daysLeft >= 0 && c.daysLeft <= RULES.paperRemind.value.weeklyAheadDays),
       },
       cases: cases.sort(caseOrder),
     };
@@ -2808,7 +2904,7 @@ export class PrimaService {
       const live = corrects || medical ? await tx.list('leaveRequests', { companyId: person.companyId }) : [];
       if (corrects && live.some((l) => l.correctsId === corrects!.id))
         throw new BadRequest('This refused request was already corrected and sent again. Open the newer request.');
-      if (medical && live.some((l) => l.status !== 'rejected' && l.mcNo === mcNo && (l.clinic ?? '').toLowerCase() === clinic.toLowerCase()))
+      if (medical && live.some((l) => l.status !== 'rejected' && l.status !== 'cancelled' && l.mcNo === mcNo && (l.clinic ?? '').toLowerCase() === clinic.toLowerCase()))
         throw new BadRequest(`MC ${mcNo} from ${clinic} has already been used.`);
       const proofIds = [...reusedProof, ...(docs.length ? await this.saveProof(tx, { photos: [], docs }) : [])];
       const q: LeaveRequest = {
@@ -2905,6 +3001,17 @@ export class PrimaService {
         managerAuthorised: q.managerAuthorised ?? null,
         /** The Company Manager's authorisation step (office staff of a licensed company). */
         managerStage: cmStage,
+        /** Fauzan, 29 Nov 2026: the company has no Company Manager, so the request went straight to HR. */
+        noManager:
+          lad.office &&
+          !isCentralEmployer(q.companyId) &&
+          !q.managerAuthorised &&
+          !ctx.users.some((u) => u.role === 'company_manager' && u.personId === q.personId) &&
+          !this.hasCompanyManager(q.companyId, q.personId, ctx.users),
+        /** Flow gap 1: withdraw while waiting, cancel before it starts, or cut short. */
+        canChange: await this.leaveChangeOptions(user, q, p),
+        /** Flow gap 1: withdrawals, cancellations and cut-short changes, oldest first. */
+        changes: q.changes ?? [],
         /** Office staff leave: approving needs a comment, and HR's approval waits for the Vice Chairman's consent. */
         staffLeave: lad.office,
         canDecide,
@@ -3112,6 +3219,105 @@ export class PrimaService {
   }
 
   /**
+   * Who may change a leave request after it was sent (flow gap 1, Fauzan 28 Nov 2026 "All 9 gaps"): the person, and
+   * the people who may ask for their leave (for staff: their line manager or HR; for guards: the company office). Those
+   * who decide the leave may also cut it short when they call the person back. Never anyone else.
+   */
+  private async leaveChanger(user: User, q: LeaveRequest, p: Person): Promise<{ asks: boolean; decides: boolean }> {
+    if (user.role === 'site_device' || user.integration) return { asks: false, decides: false };
+    if (isOwnRecord(user, p)) return { asks: true, decides: false };
+    const g = await this.grants();
+    const today = this.today();
+    // A JV branch's staff: its Branch Manager decides (and the company manager for the Branch Manager's own leave).
+    const lad = await this.leaveLadder(q, p, await this.ladderContext());
+    const branchDecider = !!lad.deciderIds?.includes(user.id);
+    const decides = branchDecider || can(user, g, today, 'leave.decide', q.companyId) || (p.role === 'office' && (user.department === 'hr' || isHrDirector(user)));
+    if (p.role === 'office') {
+      const asks =
+        user.department === 'hr' ||
+        isHrDirector(user) ||
+        (!!p.reportsTo && p.reportsTo.trim().toLowerCase() === user.name.trim().toLowerCase()) ||
+        (await this.isOrgLineManagerOfPerson(user, p.id));
+      return { asks, decides };
+    }
+    return { asks: branchDecider || can(user, g, today, 'leave.request', q.companyId), decides };
+  }
+
+  /** What this user may do to a request now: withdraw it, cancel it before it starts, or cut it short. */
+  private async leaveChangeOptions(user: User, q: LeaveRequest, p: Person) {
+    const today = this.today();
+    const who = await this.leaveChanger(user, q, p);
+    return {
+      withdraw: q.status === 'pending' && who.asks,
+      cancel: q.status === 'approved' && q.from > today && (who.asks || who.decides),
+      cutShort: q.status === 'approved' && q.from <= today && q.to >= today && q.from < q.to && (who.asks || who.decides),
+    };
+  }
+
+  /**
+   * Flow gap 1 (Fauzan, 28 Nov 2026): leave can be withdrawn while it waits, cancelled before it starts, or cut short
+   * when the person comes back early. A reason is always given, the days go back to the balance at once (only approved
+   * days count), the first dates are kept on the record, and the decision trail stays. Days already taken are never
+   * given back: a cut-short leave ends no earlier than yesterday.
+   */
+  async changeLeave(user: User, id: Id, action: LeaveChangeKind, input: { note?: string; lastDay?: IsoDate | null } = {}) {
+    const initial = await this.store.get('leaveRequests', id);
+    if (!initial) throw new NotFound('Leave request');
+    if (!['withdrawn', 'cancelled', 'cut_short'].includes(action)) throw new BadRequest('Choose withdraw, cancel or cut short.');
+    const note = String(input.note ?? '').trim().slice(0, 500);
+    if (note.length < 3) throw new BadRequest('Give the reason.');
+    return withLeavePersonLock(this.store, initial.personId, async (tx) => {
+      await tx.lock?.('people', initial.personId);
+      await tx.lock?.('leaveRequests', id);
+      const q = await tx.get('leaveRequests', id);
+      if (!q || q.status !== initial.status || q.to !== initial.to) throw new BadRequest('Leave request changed or already moved on. Reload and try again.');
+      const p = await tx.get('people', q.personId);
+      if (!p) throw new NotFound('Person');
+      const opts = await this.leaveChangeOptions(user, q, p);
+      const today = this.today();
+      const at = this.now();
+      const before = { to: q.to, days: q.days, status: q.status };
+      let patch: Partial<LeaveRequest>;
+      let summary: string;
+      if (action === 'withdrawn') {
+        if (q.status !== 'pending') throw new BadRequest('Only a request still waiting for a decision can be withdrawn.');
+        if (!opts.withdraw) throw new AccessDenied('leave.request', '(only the person, their manager or HR withdraws their leave)');
+        patch = { status: 'cancelled' };
+        summary = 'withdrawn before a decision';
+      } else if (action === 'cancelled') {
+        if (q.status !== 'approved') throw new BadRequest('Only approved leave can be cancelled; withdraw a request that is still waiting.');
+        if (q.from <= today) throw new BadRequest('This leave has started. Cut it short instead, from the day the person came back.');
+        if (!opts.cancel) throw new AccessDenied('leave.request', '(only the person, their manager, HR or the approver cancels their leave)');
+        patch = { status: 'cancelled' };
+        summary = 'cancelled before it started';
+      } else {
+        if (q.status !== 'approved') throw new BadRequest('Only approved leave can be cut short.');
+        if (!opts.cutShort) throw new AccessDenied('leave.request', '(only the person, their manager, HR or the approver cuts their leave short)');
+        const lastDay = String(input.lastDay ?? '');
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(lastDay)) throw new BadRequest('Give the new last day of leave.');
+        if (lastDay < q.from || lastDay >= q.to) throw new BadRequest(`The new last day is between ${q.from} and the day before ${q.to}.`);
+        if (lastDay < addDays(today, -1)) throw new BadRequest('Days already taken are not given back: the new last day is yesterday at the earliest.');
+        const days =
+          p.role === 'office' && !CALENDAR_DAY_LEAVE.has(q.kind) ? officeLeaveDays(q.from, lastDay, await this.holidaysFor(p)) : daysBetween(q.from, lastDay) + 1;
+        patch = { to: lastDay, days };
+        summary = `cut short to end on ${lastDay} (${days} of ${q.days} day${q.days === 1 ? '' : 's'} kept)`;
+      }
+      const change: LeaveChange = { kind: action, by: user.name, byId: user.id, at, note, before, ...(patch.to ? { after: { to: patch.to, days: patch.days! } } : {}) };
+      const updated = await tx.update('leaveRequests', q.id, { ...patch, changes: [...(q.changes ?? []), change] });
+      await tx.audit({
+        at,
+        actor: user.name,
+        companyId: q.companyId,
+        action: `leave.${action === 'cut_short' ? 'cut_short' : action === 'withdrawn' ? 'withdraw' : 'cancel'}`,
+        entity: 'person',
+        entityId: p.id,
+        summary: `${LEAVE_LABEL[q.kind]} ${q.from} to ${before.to} for ${p.staffNo} ${summary}${q.decidedBy ? `; approved earlier by ${q.decidedBy}` : ''}: ${note}`,
+      });
+      return updated;
+    });
+  }
+
+  /**
    * The guard profile (Fauzan, 25 Oct 2026): HR details, papers and training with what comes next, hours worked,
    * warnings and problems, chances to upgrade, leave and sick-day balances, and, for the company and HR only, pay
    * and medical benefits. Open to the guard's company, the HR administrator and operations (for the roster).
@@ -3313,7 +3519,13 @@ export class PrimaService {
 
     const allRequests = (await this.store.list('leaveRequests', { personId })).sort((a, b) => b.requestedAt.localeCompare(a.requestedAt));
     // The illness is medical data: the worker, the company and HR see it; operations sees that an MC is on file.
-    const requests = seePay ? allRequests : allRequests.map((q) => ({ ...q, illness: undefined, clinic: undefined }));
+    // Flow gap 1: what this viewer may do to each request (withdraw, cancel before it starts, cut short).
+    const requests = await Promise.all(
+      (seePay ? allRequests : allRequests.map((q) => ({ ...q, illness: undefined, clinic: undefined }))).map(async (q) => ({
+        ...q,
+        canChange: await this.leaveChangeOptions(user, q as LeaveRequest, person),
+      })),
+    );
     const medical = seePay
       ? allRequests
           .filter((q) => (q.kind === 'SICK' || q.kind === 'HOSPITAL') && q.from >= addDays(today, -365))
@@ -3709,8 +3921,12 @@ export class PrimaService {
       byPerson.get(s.personId!)!.push(s);
     }
     const q = query.trim().toLowerCase();
+    const hoursOf = (s: Pick<Shift, 'start' | 'end'>) => Math.max(0, (Date.parse(s.end) - Date.parse(s.start)) / 3_600_000);
+    const shiftHours = hoursOf(shift);
+    const dow = (new Date(`${shift.date}T00:00:00Z`).getUTCDay() + 6) % 7;
+    const weekStart = addDays(shift.date, -dow);
     const leave = (await this.store.list('leaveRequests', { companyId: shift.companyId })).filter(
-      (l) => l.status !== 'rejected' && l.from <= shift.date && shift.date <= l.to,
+      (l) => l.status !== 'rejected' && l.status !== 'cancelled' && l.from <= shift.date && shift.date <= l.to,
     );
     const socso = await this.store.list('socsoClaims', { companyId: shift.companyId });
     const patrolSite = (await this.store.list('checkpoints', { siteId: site.id })).length > 0;
@@ -3733,22 +3949,44 @@ export class PrimaService {
               ? { level: 'block', code: 'ON_LEAVE', message: `On ${LEAVE_LABEL[l.kind].toLowerCase()} ${l.from} to ${l.to}` }
               : { level: 'warn', code: 'LEAVE_PENDING', message: `Asked for ${LEAVE_LABEL[l.kind].toLowerCase()} ${l.from} to ${l.to}, not decided yet` },
           );
+        // Build 7 (Fauzan, 28 Nov 2026): cover at normal rate before overtime. Hours this guard already has in the
+        // shift's week (Monday to Sunday) decide how much of this shift's normal part would go past the 45-hour week
+        // and be paid as overtime; the 4 hours past 8 in a 12-hour shift are overtime for anyone.
+        const weekHours = (byPerson.get(person.id) ?? []).filter((s) => s.date >= weekStart && s.date <= addDays(weekStart, 6)).reduce((n, s) => n + hoursOf(s), 0);
+        const normalPart = Math.min(LAW_HOURS.normalDay, shiftHours);
+        const extraOt = Math.round(Math.max(0, Math.min(normalPart, weekHours + normalPart - LAW_HOURS.normalWeek)) * 10) / 10;
+        const hourly = person.basicPay ? person.basicPay / 26 / LAW_HOURS.normalDay : null;
         return {
           person,
           sameBranch: person.branchId === site.branchId,
           shiftsThisWeek: (byPerson.get(person.id) ?? []).filter((s) => s.date >= addDays(shift.date, -3) && s.date <= addDays(shift.date, 3)).length,
           findings,
           blocked: isBlocked(findings),
+          weekHours: Math.round(weekHours * 10) / 10,
+          /** Hours of this shift that would be paid as overtime because the guard's week is full (0 = normal rate). */
+          extraOt,
+          /** RM of that overtime at 1.5 times the hourly basic rate; null when the basic pay is not on record. */
+          extraOtCost: hourly == null ? null : Math.round(extraOt * hourly * 1.5 * 100) / 100,
         };
       });
     out.sort(
       (a, b) =>
         Number(a.blocked) - Number(b.blocked) ||
+        Number(a.extraOt > 0) - Number(b.extraOt > 0) ||
         a.findings.length - b.findings.length ||
         Number(b.sameBranch) - Number(a.sameBranch) ||
         a.shiftsThisWeek - b.shiftsThisWeek,
     );
-    return { shift, site, candidates: out.slice(0, 40) };
+    const top = out.slice(0, 40);
+    const free = top.filter((c) => !c.blocked && c.extraOt === 0);
+    const ot = top.filter((c) => !c.blocked && c.extraOt > 0 && c.extraOtCost != null);
+    return {
+      shift,
+      site,
+      candidates: top,
+      // Build 7: how many can take it at normal rate, and what the cheapest overtime choice would add.
+      cover: { normalRate: free.length, cheapestOt: ot.length ? Math.min(...ot.map((c) => c.extraOtCost!)) : null, note: free.length ? `${free.length} guard${free.length > 1 ? 's' : ''} can take this shift at normal rate; they are listed first.` : 'Nobody free can take this shift at normal rate this week: overtime applies.' },
+    };
   }
 
   async assignShift(user: User, shiftId: Id, personId: Id | null) {
@@ -3798,6 +4036,9 @@ export class PrimaService {
       if (isBlocked(f)) blocked.push({ shiftId: s.id, findings: f });
     }
     if (blocked.length) throw new RuleBlocked(blocked.flatMap((b) => b.findings));
+    // No more hours than the client wants billed (Fauzan, 28 Nov 2026): the roster for a month may not pass the
+    // contract's hours plus the client's signed extra work orders.
+    await this.assertRosterWithinOrders(site, drafts);
     return this.store.transaction(async (tx) => {
       for (const s of drafts) await tx.update('shifts', s.id, { status: 'published' });
       await tx.audit({
@@ -3883,6 +4124,29 @@ export class PrimaService {
       });
       return { added: made.length, from: input.from, to };
     });
+  }
+
+  /** Refuse a roster that puts more hours at a site in a month than the contract and the client's extra orders allow. */
+  private async assertRosterWithinOrders(site: Site, drafts: Shift[]) {
+    const months = [...new Set(drafts.map((d) => d.date.slice(0, 7)))];
+    if (!months.length) return;
+    const contracts = (await this.store.list('contracts', { companyId: site.companyId })).filter((c) => c.siteIds.includes(site.id));
+    if (!contracts.length) return;
+    const posts = await this.store.list('posts', { siteId: site.id });
+    const postSite = (id: Id) => (posts.some((p) => p.id === id) ? site.id : null);
+    const orders = (await this.store.list('clientAccounts', { companyId: site.companyId })).flatMap((a) => (a.extraOrders ?? []));
+    const hours = (x: Shift) => Math.max(0, (Date.parse(x.end) - Date.parse(x.start)) / 3_600_000);
+    const ids = new Set(drafts.map((d) => d.id));
+    for (const m of months) {
+      const contracted = siteContractHours(contracts, site.id, m, postSite);
+      const published = (await this.store.list('shifts', { siteId: site.id, status: 'published' })).filter((x) => x.date.slice(0, 7) === m && !ids.has(x.id));
+      const rostered = [...published, ...drafts.filter((d) => d.date.slice(0, 7) === m)].reduce((n, x) => n + hours(x), 0);
+      const over = rosterOverOrder({ contracted, ordered: orderedHours(orders, site.id, m), rostered });
+      if (over)
+        throw new BadRequest(
+          `${site.name}, ${m}: ${over.rostered} hours rostered, but the client ordered ${over.allowed} (contract plus signed extra work orders). Take ${over.over} hours off the roster, or record the client's signed order for the extra hours first.`,
+        );
+    }
   }
 
   // ---------- Attendance ----------
@@ -5515,6 +5779,7 @@ export class PrimaService {
         sinceIncident,
         sinceNotice,
         covered,
+        caseId: c.caseId ?? null,
         missingDocs: missingClaimDocs(pol?.kind ?? null, c.docs ?? []),
         typicalDocs: pol ? CLAIM_DOCS[pol.kind] : [],
         can: {
@@ -5524,6 +5789,47 @@ export class PrimaService {
         },
       };
     });
+
+    // Flow gap 4 (Fauzan, 28 Nov 2026): serious incidents with no insurance decision yet, with the notice countdown, and
+    // the clients' loss claims on cases.
+    const cases = await this.store.list('cases', { companyId: ids });
+    const serious = RULES.flowHandoffs.value.seriousCaseDays;
+    const claimByCase = new Map(claims.filter((c) => c.caseId).map((c) => [c.caseId!, c]));
+    const casesToCheck = cases
+      .filter((k) => (k.severity === 'P1' || k.severity === 'P2') && (k.type === 'INCIDENT' || k.type === 'COMPLAINT') && !k.insurance && !claimByCase.has(k.id))
+      .map((k) => {
+        const on = dateOf(k.openedAt);
+        const since = daysBetween(on, today);
+        return { caseId: k.id, ref: k.ref, title: k.title, severity: k.severity, companyId: k.companyId, companyName: name.get(k.companyId) ?? k.companyId, incidentOn: on, noticeLeft: noticeDays - since, unresolved: k.status !== 'resolved' && k.status !== 'closed', can: this.recordCan(user, 'insuranceClaim', k.companyId), policies: policies.filter((p) => p.companyId === k.companyId && !isHistory(p) && on >= p.startsOn && on <= p.expiresOn).map((p) => ({ id: p.id, label: `${INSURANCE_LABEL[p.kind]} · ${p.insurer} ${p.policyNo}` })) };
+      })
+      // Review fix (Fauzan, 29 Nov 2026): a serious case still unresolved stays on the list after day 30 until the
+      // desk opens a claim or records why there is none; only a resolved or closed case drops off after the window.
+      .filter((r) => r.unresolved || noticeDays - r.noticeLeft <= serious)
+      .sort((a, b) => a.noticeLeft - b.noticeLeft);
+    for (const r of casesToCheck)
+      alert(r.noticeLeft < 7 ? 'crit' : 'warn', 'Claim', r.companyId, `Serious case with no insurance decision: ${r.title}`, `${r.ref} · ${r.noticeLeft >= 0 ? `${r.noticeLeft} days left to tell the insurer` : `notice ${-r.noticeLeft} days late`}`);
+    const financeCo = new Set<Id>();
+    for (const cid of new Set(cases.filter((k) => k.clientClaim?.status === 'agreed').map((k) => k.companyId))) if (await this.branchFinanceOk(user, cid)) financeCo.add(cid);
+    const clientClaims = cases
+      .filter((k) => k.clientClaim)
+      .map((k) => {
+        const cc = k.clientClaim!;
+        const mgr = user.role === 'company_manager' && user.companyIds.includes(k.companyId);
+        return {
+          caseId: k.id,
+          ref: k.ref,
+          title: k.title,
+          companyName: name.get(k.companyId) ?? k.companyId,
+          claim: cc,
+          insuranceClaimRef: k.insurance?.claimId ? (claims.find((c) => c.id === k.insurance!.claimId)?.ref ?? null) : null,
+          can: {
+            decide: mgr && cc.received.byId !== user.id && (cc.status === 'received' || cc.status === 'disputed'),
+            settle: financeCo.has(k.companyId) && cc.status === 'agreed' && cc.decided?.byId !== user.id,
+            recover: mgr && cc.status === 'settled',
+          },
+        };
+      })
+      .sort((a, b) => Number(a.claim.status === 'closed') - Number(b.claim.status === 'closed'));
 
     const guaranteeRows = guarantees.map((b) => {
       const live = !b.releasedOn;
@@ -5605,6 +5911,8 @@ export class PrimaService {
     const detail = rows.filter((r) => r.hasDetail);
     return {
       today,
+      casesToCheck,
+      clientClaims,
       rules: { renewDays, premiumDays, noticeDays, claimAge, bondDays },
       tiles: {
         lapsed: policyRows.filter((r) => r.cover.status === 'OVERDUE').length,
@@ -5794,6 +6102,7 @@ export class PrimaService {
       ...(await this.archive.homeItems(user).catch(() => [])),
       ...(await this.dataCleanup.homeItems(user).catch(() => [])),
       ...(await this.sharedLogins.homeItems(user).catch(() => [])),
+      ...(await this.integrity.homeItems(user).catch(() => [])),
       // D3 (Fauzan, 23 Nov 2026): the Chief of Staff carries the PDPA officer's breaches and requests while the officer is away.
       ...(await this.pdpaOfficer.homeItems(user).catch(() => [])),
       // Part P: hostel moves and needs (FWM, OM) and short stays (Asset Management, Finance, staff applicants).
@@ -5879,6 +6188,12 @@ export class PrimaService {
     // The Chief of Staff publishes the month's mileage rates and approves trips that need it (Fauzan, 26 Oct 2026).
     if (user.department === 'chief_of_staff') {
       const missing = await this.missingClaimRates();
+      const month = this.today().slice(0, 7);
+      const allRates = await this.store.list('claimRates', {});
+      const carried = CLAIM_VEHICLES.filter((v) => !missing.includes(v)).flatMap((v) => {
+        const r = claimRateFor(allRates, month, v);
+        return r && r.month !== month ? [r] : [];
+      });
       const trips = (await this.store.list('staffClaims', { companyId: tenantCompanyIds(user, await this.grants(), this.today()) })).filter(
         (c) => c.status === 'submitted' && this.needsCos(c),
       );
@@ -5890,6 +6205,18 @@ export class PrimaService {
                 tag: 'Mileage rates',
                 title: `Publish the ${this.today().slice(0, 7)} mileage rates`,
                 detail: `${missing.length} vehicle type(s) missing; staff cannot claim travel this month until published`,
+                go: { view: 'claims' as const },
+              },
+            ]
+          : []),
+        // Staff ease recheck (29 Nov 2026): last month's rates run on by themselves; a note in the first week only.
+        ...(carried.length && Number(this.today().slice(8, 10)) <= 7
+          ? [
+              {
+                tone: 'info' as const,
+                tag: 'Mileage rates',
+                title: `${month} mileage rates carried forward from ${carried[0].month}`,
+                detail: `${carried.map((r) => `${r.vehicle.toLowerCase().replace('_', ' ')} RM${r.perKm.toFixed(2)}/km`).join(', ')}. Change one only if it changed.`,
                 go: { view: 'claims' as const },
               },
             ]
@@ -6192,8 +6519,27 @@ export class PrimaService {
     const lic = d.row.licences.filter((l) => l.status !== 'OK');
     const serious = d.cases.filter((c) => (c.severity === 'P1' || c.severity === 'P2') && c.status !== 'resolved');
     const attAlerts = await this.attendanceIssues([companyId], today, today);
+    // Staff ease recheck (29 Nov 2026): the PIC handles a fresh alert; the manager sees it by name only after nobody has
+    // acted for ATT-ESCALATE-CM minutes. Younger ones are one count line.
+    const escalateMs = RULES.attendanceEscalateCm.value * 60_000;
+    const nowMs = toMs(this.now());
+    const late = attAlerts.filter((i) => i.repeating && nowMs - toMs(i.raisedAt) >= escalateMs);
+    const fresh = attAlerts.filter((i) => i.repeating && nowMs - toMs(i.raisedAt) < escalateMs);
+    const alertedPeople = new Set(attAlerts.filter((i) => i.repeating && i.personId).map((i) => i.personId));
     const todo: HomeItem[] = [
-      ...attendanceHomeItems(attAlerts, companyId),
+      ...this.weeklyRenewalItem(d.attention.credentialDueSoon, companyId),
+      ...attendanceHomeItems(late, companyId),
+      ...(fresh.length
+        ? [
+            {
+              tone: 'info' as const,
+              tag: 'Guard alerts',
+              title: `${fresh.length} guard alert${fresh.length === 1 ? '' : 's'} with the officers now`,
+              detail: `They come to you by name if nobody acts within ${RULES.attendanceEscalateCm.value} minutes`,
+              go: { view: 'attendance' as const, companyId },
+            },
+          ]
+        : []),
       // FWM check B2 (23 Nov 2026): this company's hostel certificates due within 90 days.
       ...(await this.fwGaps.homeItems(user).catch(() => [] as HomeItem[])),
       ...armsLate.map((o) => ({
@@ -6217,7 +6563,8 @@ export class PrimaService {
         detail: `RM ${q.monthlyTotal.toLocaleString('en-MY')} a month · prepared by ${q.preparedBy}`,
         go: { view: 'commercial' as const, companyId },
       })),
-      ...d.attention.noShows.map((v) => ({
+      // A no-show already alerting above is not listed twice (staff ease recheck, 29 Nov 2026).
+      ...d.attention.noShows.filter((v) => !alertedPeople.has(v.personId)).map((v) => ({
         tone: 'crit' as const,
         tag: 'No-show',
         title: `${v.personName} has not clocked in`,
@@ -6236,7 +6583,8 @@ export class PrimaService {
         tag: 'Rostered',
         title: `${b.name} is rostered but not allowed to work`,
         detail: b.reasons.join(' '),
-        go: { view: 'people' as const, personId: b.personId, companyId },
+        // Company today offers Prima's replacement for each of the guard's coming shifts (staff ease recheck, 29 Nov 2026).
+        go: { view: 'company' as const, companyId },
       })),
       ...(jaOwns('hostels') ? [] : await this.hostelReminders(companyId)),
       ...(await this.marketingHome(user, companyId)),
@@ -6355,7 +6703,8 @@ export class PrimaService {
         detail: 'Start the renewal pack',
         go: { view: 'compliance' as const, companyId },
       })),
-      ...d.attention.credentialIssues.slice(0, 15).map((c) => ({
+      ...this.weeklyRenewalItem(d.attention.credentialDueSoon, companyId),
+      ...d.attention.credentialIssues.map((c) => ({
         tone: c.status === 'OVERDUE' ? ('crit' as const) : ('warn' as const),
         tag: 'Guard papers',
         title: c.name,
@@ -6421,6 +6770,58 @@ export class PrimaService {
     };
   }
 
+  /**
+   * Staff ease recheck (29 Nov 2026, rule PAPER-REMIND, Unverified): the papers of guards rostered at the officer's
+   * sites (the last 7 days to the next 14) that expire within the first step (60 days) or are already out, so the
+   * officer on the ground reminds the guard. Tone rises at each step; a guard with no record is left to the office.
+   */
+  private async officerPaperItems(companyId: Id, siteIds: Id[]): Promise<HomeItem[]> {
+    if (!siteIds.length) return [];
+    const { steps } = RULES.paperRemind.value;
+    const today = this.today();
+    const shifts = (await this.store.list('shifts', { companyId, siteId: siteIds })).filter(
+      (s) => s.personId && s.date >= addDays(today, -7) && s.date <= addDays(today, 14),
+    );
+    const ids = new Set(shifts.map((s) => s.personId!));
+    if (!ids.size) return [];
+    const people = (await this.store.list('people', { companyId })).filter((p) => ids.has(p.id));
+    const creds = (await this.store.list('credentials', { companyId })).filter((c) => ids.has(c.personId));
+    const issues = (await this.credentialIssues(people, creds)).filter(
+      (c) => c.status === 'OVERDUE' || (c.status === 'DUE' && c.daysLeft != null && c.daysLeft <= steps[0]),
+    );
+    return issues.map((c) => ({
+      tone: c.status === 'OVERDUE' || (c.daysLeft ?? 0) <= steps[2] ? ('crit' as const) : (c.daysLeft ?? 0) <= steps[1] ? ('warn' as const) : ('info' as const),
+      tag: 'Guard papers',
+      title: c.name,
+      detail: `${c.message} Remind the guard to renew and send the new paper to the office.`,
+      go: { view: 'people' as const, personId: c.personId, companyId },
+    }));
+  }
+
+  /**
+   * Staff ease recheck (29 Nov 2026, rule PAPER-REMIND): on Mondays one line listing every guard paper of the company
+   * that runs out in the next 14 days, so the office books renewals for the week in one go.
+   */
+  private weeklyRenewalItem(
+    issues: { name: string; label: string; status: ExpiryStatus; daysLeft: number | null }[],
+    companyId: Id,
+  ): HomeItem[] {
+    const { weeklyDay, weeklyAheadDays } = RULES.paperRemind.value;
+    if (new Date(`${this.today()}T00:00:00Z`).getUTCDay() !== weeklyDay) return [];
+    const soon = issues.filter((c) => c.status === 'DUE' && c.daysLeft != null && c.daysLeft >= 0 && c.daysLeft <= weeklyAheadDays);
+    if (!soon.length) return [];
+    const names = soon.slice(0, 5).map((c) => `${c.name} (${c.label}, ${c.daysLeft} days)`);
+    return [
+      {
+        tone: 'warn',
+        tag: 'Weekly renewals',
+        title: `${soon.length} guard paper${soon.length === 1 ? '' : 's'} run out in the next ${weeklyAheadDays} days`,
+        detail: `${names.join(', ')}${soon.length > 5 ? ` and ${soon.length - 5} more` : ''}. Book the renewals this week.`,
+        go: { view: 'people', companyId },
+      },
+    ];
+  }
+
   private async supervisorHome(user: User): Promise<Home> {
     const companyId = user.companyIds[0];
     const company = await this.company(user, companyId);
@@ -6445,6 +6846,7 @@ export class PrimaService {
     const onDuty = todayViews.filter((v) => v.state === 'on_duty' || v.state === 'late_on_duty');
     const attAlerts = (await this.attendanceIssues([companyId], today, today)).filter((i) => user.siteIds.includes(i.siteId));
     const span = user.opsTier === 'patrol' ? (await this.patrolSpans([user], user))[0] : null;
+    const paperLines = await this.officerPaperItems(companyId, sites.map((s) => s.id));
     const todo: HomeItem[] = [
       ...(span?.over
         ? [
@@ -6493,6 +6895,7 @@ export class PrimaService {
         detail: `${c.siteName} · ${c.ref} · ${c.status}`,
         go: { view: 'cases' as const, caseId: c.id, companyId },
       })),
+      ...paperLines,
     ];
     return {
       title: `My sites, ${company.name}`,
@@ -8839,7 +9242,7 @@ export class PrimaService {
       throw new BadRequest(`Only Malaysian guards go on armed jobs (rule ARMS-LOCAL-ONLY): ${foreign.map((p) => p.name).join(', ')}.`);
     const noPermit = people.filter((p) => !permits.some((c) => c.personId === p.id && (!c.expiresOn || c.expiresOn >= dateOf(input.end))));
     if (noPermit.length) throw new BadRequest(`No valid firearm permit for the whole job: ${noPermit.map((p) => p.name).join(', ')}.`);
-    const busy = people.filter((p) => jobs.some((j) => j.status !== 'completed' && j.crew.includes(p.id) && toMs(j.start) < endMs && toMs(j.end) > startMs));
+    const busy = people.filter((p) => jobs.some((j) => j.status !== 'completed' && j.status !== 'cancelled' && j.crew.includes(p.id) && toMs(j.start) < endMs && toMs(j.end) > startMs));
     if (busy.length) throw new BadRequest(`Already on another armed job at that time: ${busy.map((p) => p.name).join(', ')}.`);
     const home = vaults.find((v) => (v.kind ?? 'COMPANY_ARMOURY') === 'COMPANY_ARMOURY')?.state ?? null;
     const states = [...new Set((input.states ?? []).map((x) => String(x).slice(0, 40)).filter(Boolean))];
@@ -8893,6 +9296,7 @@ export class PrimaService {
       throw new AccessDenied('arms.handle', job.companyId);
     if (!['in_progress', 'completed', 'delayed', 'incident'].includes(status)) throw new BadRequest('Choose started, delayed, incident or completed.');
     if (job.status === 'completed') throw new BadRequest('This job is already completed.');
+    if (job.status === 'cancelled') throw new BadRequest('This job was cancelled.');
     const text = String(note ?? '')
       .trim()
       .slice(0, 300);
@@ -8915,6 +9319,39 @@ export class PrimaService {
         entityId: id,
         summary: `${job.ref}: ${status.replace('_', ' ')}. ${text}`,
       });
+      return updated;
+    });
+  }
+
+  /**
+   * Flow gap 9 (Fauzan, 28 Nov 2026): the company calls an armed job off before it starts, with the reason (for example,
+   * the client cancelled). The crew and the firearms booked for it are free again. A job already under way, or one whose
+   * firearm is out of the vault, is not cancelled: it is completed or marked delayed or incident instead.
+   */
+  async cancelArmedJob(user: User, id: Id, reason: string) {
+    const jid = String(id ?? '').slice(0, 160);
+    await this.store.lock?.('armedJobs', jid);
+    const job = await this.store.get('armedJobs', jid);
+    if (!job) throw new NotFound('Armed job');
+    if (user.role === 'supervisor' || !can(user, await this.grants(), this.today(), 'arms.handle', job.companyId)) throw new AccessDenied('arms.handle', job.companyId);
+    if (job.status !== 'scheduled' && job.status !== 'delayed') throw new BadRequest(job.status === 'cancelled' ? 'This job is already cancelled.' : `A job that is ${job.status.replace('_', ' ')} cannot be cancelled.`);
+    const at = this.now();
+    if (toMs(job.start) <= toMs(at) && job.status !== 'delayed') throw new BadRequest('The job has started. Record it as delayed, incident or completed instead.');
+    const text = String(reason ?? '').trim().slice(0, 300);
+    if (text.length < 5) throw new BadRequest('Say why the job is cancelled (for example, the client called it off).');
+    for (const fid of job.firearmIds)
+      if ((await this.store.list('armsMovements', { firearmId: fid })).some((m) => !m.returnedAt)) throw new BadRequest('A firearm booked for this job is out of the vault. Return it first.');
+    return this.store.transaction(async (tx) => {
+      const cur = await tx.get('armedJobs', jid);
+      if (!cur || cur.status !== job.status) throw new BadRequest('This job changed; reload it.');
+      const updated = await tx.update('armedJobs', jid, {
+        status: 'cancelled',
+        firearmIds: [],
+        lastUpdate: `Cancelled: ${text}`,
+        lastUpdateAt: at,
+        cancelled: { by: user.name, byId: user.id, at, reason: text, releasedFirearmIds: cur.firearmIds },
+      });
+      await tx.audit({ at, actor: user.name, companyId: job.companyId, action: 'arms.job.cancel', entity: 'armedJob', entityId: jid, summary: `${job.ref}: cancelled before it started, ${cur.firearmIds.length} firearm${cur.firearmIds.length === 1 ? '' : 's'} released. ${text}` });
       return updated;
     });
   }
@@ -11662,7 +12099,7 @@ export class PrimaService {
         monthlyTotal: q.monthlyTotal,
         companyName: companies.find((c) => c.id === q.companyId)?.name ?? '',
         preparedAt: q.preparedAt,
-        costFlags: q.costCheck?.reasons ?? [],
+        costFlags: [...(q.costCheck?.reasons ?? []), ...(q.marginFloor?.needsCeo ? [`${q.marginFloor.text}: only the CEO approves it`] : [])],
       })),
       reader: { name: this.tenderReader.name, readsFiles: this.tenderReader.readsFiles },
       // B4 (23 Nov 2026): once the Marketing desk has started, the Director Office only monitors bids.
@@ -11763,6 +12200,7 @@ export class PrimaService {
   ) {
     const company = await this.company(user, companyId);
     assertCan(user, await this.grants(), this.today(), 'commercial.prepare', companyId);
+    await this.assertCompanyTakesWork(companyId);
     if (!input.client.trim()) throw new BadRequest('Name the client.');
     if (!Number.isInteger(input.guards) || input.guards < 1 || input.guards > 1000) throw new BadRequest('Guards must be a whole number from 1 to 1,000.');
     if (!(input.ratePerGuard > 0) || input.ratePerGuard > 50_000) throw new BadRequest('Give the monthly rate per guard in RM.');
@@ -11813,6 +12251,25 @@ export class PrimaService {
   }
 
   /** C10: the quotation cost check, with the cost rates the Finance Director entered (none entered = "rate not set"). */
+  /**
+   * The margin floor on a quotation (build 6): margin over the guards' cost against the net target plus the FD's
+   * overhead rates in force (HQ administration, bad debt, financing). Unknown cost (a rate not set) also needs the CEO.
+   */
+  private async quotationMarginFloor(q: Quotation) {
+    const check = await this.quotationCost(q);
+    const g = await this.store.get('finStatus', `fin-${GROUP_EMPLOYER_ID}`);
+    const month = this.today().slice(0, 7);
+    const inForce = [...(g?.siteOverheadRates?.history ?? [])].filter((x) => x.from <= month).sort((a, b) => a.from.localeCompare(b.from) || a.set.at.localeCompare(b.set.at)).pop();
+    const overheadPct = Math.round(((inForce?.rates.hqAdminPct ?? 0) + (inForce?.rates.badDebtPct ?? 0) + (inForce?.rates.financingPct ?? 0)) * 100) / 100;
+    const floorPct = Math.round((RULES.profitControls.value.bidFloorNetPct + overheadPct) * 100) / 100;
+    const price = check.monthlyPrice;
+    const marginPct = check.monthlyCost == null || price <= 0 ? null : Math.round(((price - check.monthlyCost) / price) * 10000) / 100;
+    // Only a margin under the floor needs the CEO (Fauzan's decision); a cost that cannot be checked is shown, not stopped.
+    const needsCeo = marginPct != null && marginPct < floorPct;
+    const text = marginPct == null ? 'The cost of this quotation cannot be checked yet (a rate is not set): the Finance Director sets it' : marginPct < floorPct ? `Margin over the guards' cost ${marginPct}% is under the floor of ${floorPct}% (net target ${RULES.profitControls.value.bidFloorNetPct}% plus overheads ${overheadPct}%)` : `Margin over the guards' cost ${marginPct}% meets the floor of ${floorPct}%`;
+    return { floorPct, overheadPct, marginPct, needsCeo, text };
+  }
+
   private async quotationCost(q: Pick<Quotation, 'guards' | 'nepaliGuards' | 'hoursPerDay' | 'ratePerGuard'>) {
     const g = await this.store.get('finStatus', `fin-${GROUP_EMPLOYER_ID}`);
     return quotationCostCheck(q, g?.siteCostRates?.rates ?? {}, await this.statutorySettingsFor(this.today().slice(0, 7)));
@@ -11824,7 +12281,10 @@ export class PrimaService {
     if (!q) throw new NotFound('Quotation');
     const g = await this.grants();
     const today = this.today();
-    assertCan(user, g, today, action === 'approve' || action === 'return' ? 'commercial.approve' : 'commercial.prepare', q.companyId);
+    // The CEO approves or returns a quotation under the margin floor (build 6) on any company he can see.
+    const ceoFloor = (action === 'approve' || action === 'return') && user.opsTier === 'ceo' && !user.integration;
+    if (ceoFloor) assertCan(user, g, today, 'view', q.companyId);
+    else assertCan(user, g, today, action === 'approve' || action === 'return' ? 'commercial.approve' : 'commercial.prepare', q.companyId);
     const from: Record<typeof action, QuotationStatus[]> = {
       submit: ['draft', 'returned'],
       approve: ['awaiting_approval'],
@@ -11838,6 +12298,14 @@ export class PrimaService {
     if (action === 'approve' && q.validUntil < today) throw new BadRequest('This quotation has passed its valid-until date. Return it for a new date.');
     if (action === 'return' && !note?.trim()) throw new BadRequest('Say what needs changing.');
     if (action === 'approve') requireApprovalReason(note);
+    // Build 6 (Fauzan, 28 Nov 2026): a quotation under the margin floor needs the CEO, with a reason in full; the floor is
+    // the net target plus the FD's overhead rates in force.
+    const floor = action === 'approve' || action === 'submit' || action === 'return' ? await this.quotationMarginFloor(q) : null;
+    if (ceoFloor && !floor?.needsCeo && !(await this.canDo(user, 'commercial.approve', q.companyId))) throw new AccessDenied('commercial.approve', '(the company approves a quotation that meets the margin floor)');
+    if (action === 'approve' && floor?.needsCeo) {
+      if (user.opsTier !== 'ceo') throw new AccessDenied('commercial.approve', `(${floor.text}: only the CEO approves it)`);
+      if ((note ?? '').trim().length < 20) throw new BadRequest(`${floor.text}. Say why the company should take it (at least 20 characters).`);
+    }
     const at = this.now();
     const status: Record<typeof action, QuotationStatus> = {
       submit: 'awaiting_approval',
@@ -11850,6 +12318,7 @@ export class PrimaService {
     const patch: Partial<Quotation> = { status: status[action] };
     // C10: the cost check is worked out again on submit, with the rates in force then, so the approver sees it.
     if (action === 'submit') patch.costCheck = await this.quotationCost(q);
+    if (floor && action !== 'return') patch.marginFloor = { ...floor, ...(action === 'approve' && floor.needsCeo ? { ceo: { by: user.name, at: this.now(), reason: (note ?? '').trim().slice(0, 500) } } : {}) };
     if (action === 'approve') Object.assign(patch, { approvedBy: user.name, approvedAt: at });
     if (action === 'sent') patch.sent = { userId: user.id, by: user.name, at };
     if (action === 'accepted' || action === 'rejected') patch.decided = { status: action, userId: user.id, by: user.name, at };
@@ -11977,6 +12446,15 @@ export class PrimaService {
     return {
       canStart: access.start,
       canManage: access.manage,
+      // HR records a Malaysian's LINDUNG 24 Jam choice (Fauzan, 29 Nov 2026).
+      canSetLindung: !self && access.manage && !user.integration && person.nationality === 'MY',
+      lindungChoice: person.lindungChoice ? { optOut: person.lindungChoice.optOut, signedOn: person.lindungChoice.signedOn, by: person.lindungChoice.by, at: person.lindungChoice.at, hasForm: !!person.lindungChoice.docId } : null,
+      // Group board pay (Fauzan, 29 Nov 2026): EPF borne by the company; "directors no need socso", so no SOCSO, EIS or
+      // LINDUNG is worked out for them.
+      board: await (async () => {
+        const post = await this.boardPostOf(person.id);
+        return post ? { post } : null;
+      })(),
       lindung:
         person.nationality === 'NP'
           ? ('covered' as const)
@@ -12979,6 +13457,8 @@ export class PrimaService {
       /** The face descriptor the phone's free engine made from this photo (face.ts); the server scores it. */
       descriptor?: number[] | null;
       source?: string;
+      /** Recheck T12 (28 Nov 2026): the office code for the day the person typed at clock-in. */
+      placeCode?: string | null;
     },
     faceEnrolled: boolean,
   ): { shot: StaffClockShot; flags: StaffClockFlag[] } {
@@ -13055,6 +13535,8 @@ export class PrimaService {
     const { shot, flags } = this.staffShot(user, { ...input, face: await this.serverFace(user, input) }, await this.staffFaceEnrolled(user));
     await this.refuseReusedClockPhoto(shot);
     const companyId = this.staffCompany(user);
+    // Recheck T12 (28 Nov 2026): the office code for the day, and a location that looks set by an app. Flags only.
+    for (const f of await this.integrity.clockFlags(companyId ?? '', input.placeCode, shot.accuracyM, shot.lat !== null).catch(() => [] as StaffClockFlag[])) if (!flags.includes(f)) flags.push(f);
     const rec: StaffClock = {
       id: `sc-${user.id}-${toMs(shot.receivedAt)}`,
       userId: user.id,
@@ -13087,6 +13569,7 @@ export class PrimaService {
     input = await this.consentedShot(user, input);
     const { shot, flags } = this.staffShot(user, { ...input, face: await this.serverFace(user, input) }, await this.staffFaceEnrolled(user));
     await this.refuseReusedClockPhoto(shot);
+    if (shot.lat !== null && shot.accuracyM !== null && shot.accuracyM <= RULES.integrityChecks.value.gpsTooExactM) flags.push('GPS_TOO_EXACT');
     const all = [...new Set([...open.flags, ...flags])];
     return this.store.transaction(async (tx) => {
       const updated = await tx.update('staffClocks', open.id, { out: shot, flags: all });
@@ -16029,7 +16512,7 @@ export class PrimaService {
   private async missingClaimRates(): Promise<ClaimVehicle[]> {
     const month = this.today().slice(0, 7);
     const rates = await this.store.list('claimRates', {});
-    return CLAIM_VEHICLES.filter((v) => !rates.some((r) => r.month === month && r.vehicle === v));
+    return CLAIM_VEHICLES.filter((v) => !claimRateFor(rates, month, v));
   }
 
   /** Staff are everyone except guards, patrolling officers and officers. */
@@ -16138,7 +16621,7 @@ export class PrimaService {
   /** What the policy allows this year (medical and dental share RM1,000) and in two years (optical). */
   private async claimHeadroom(person: Person, kind: StaffClaimKind, date: IsoDate) {
     const r = RULES.staffClaims.value;
-    const mine = (await this.store.list('staffClaims', { personId: person.id })).filter((c) => c.status !== 'rejected');
+    const mine = (await this.store.list('staffClaims', { personId: person.id })).filter((c) => c.status !== 'rejected' && c.status !== 'returned' && c.status !== 'withdrawn');
     if (kind === 'MEDICAL' || kind === 'DENTAL') {
       const used = mine
         .filter((c) => (c.kind === 'MEDICAL' || c.kind === 'DENTAL') && c.date.slice(0, 4) === date.slice(0, 4))
@@ -16192,8 +16675,8 @@ export class PrimaService {
     const maxAge = RULES.insiderControls.value.claimMaxAgeDays;
     if (input.date < addDays(this.today(), -maxAge)) throw new BadRequest(`A claim must be made within ${maxAge} days of the receipt or trip.`);
     const rm = (n: unknown) => Math.max(0, Math.round(Number(n ?? 0) * 100) / 100);
-    const earlier = (await this.store.list('staffClaims', { personId: person.id })).filter((c) => c.status !== 'rejected');
-    const id = `scl-${person.id}-${toMs(this.now())}-${earlier.length + 1}`;
+    const earlier = (await this.store.list('staffClaims', { personId: person.id })).filter((c) => c.status !== 'rejected' && c.status !== 'returned' && c.status !== 'withdrawn');
+    const id = `scl-${person.id}-${toMs(this.now())}-${(await this.store.list('staffClaims', { personId: person.id })).length + 1}`;
     const rec = this.proofRecords(user, person.companyId, null, proof, {}, { documentsOnly: true });
     // Receipts from the wallet: the staff member's own, not removed and not in another claim (Fauzan, 2 Nov 2026).
     const walletDocs: EvidenceDoc[] = [];
@@ -16226,7 +16709,8 @@ export class PrimaService {
       if (!['CAR', 'MOTORCYCLE', 'COMPANY_CAR'].includes(t.vehicle)) throw new BadRequest('Choose the vehicle.');
       const kmClaimed = Math.round(Number(t.kmClaimed) * 10) / 10;
       if (!(kmClaimed > 0) || kmClaimed > 3000) throw new BadRequest('Give the km, office to the place and back.');
-      const rate = (await this.store.list('claimRates', {})).find((x) => x.month === input.date.slice(0, 7) && x.vehicle === t.vehicle);
+      // A month the Chief of Staff has not set uses the last published rate (rule CLAIM-RATE-CARRY, staff ease recheck 29 Nov 2026).
+      const rate = claimRateFor(await this.store.list('claimRates', {}), input.date.slice(0, 7), t.vehicle);
       if (!rate) throw new BadRequest(`The Chief of Staff has not published the ${input.date.slice(0, 7)} rate for this vehicle yet.`);
       const nights = Math.max(0, Math.min(30, Math.floor(Number(t.overnightNights ?? 0))));
       const hotelCap = r.hotelPerNight * nights;
@@ -16374,6 +16858,8 @@ export class PrimaService {
         canCoo: role === 'coo' && c.status === 'hr_checked' && !(c.headIds?.length && !c.headCheck),
         // Finance pays once the COO approves; the Finance Director in the pilot (Fauzan, 28 Oct 2026).
         canPay: this.pilotPays(user) && c.status === 'approved' && !c.paid,
+        // Flow gap 5: whoever decides it now may send it back to fix instead of rejecting it.
+        canReturn: this.claimDecidesNow(user, c, role, hrOwnClaim(c)),
       }));
     // Trips asked before they are made: my own, and the Chief of Staff's queue (insider abuse audit, 27 Oct 2026).
     const trips = await this.store.list('tripApprovals', { companyId: tenantCompanyIds(user, await this.grants(), today) });
@@ -16386,7 +16872,12 @@ export class PrimaService {
             .slice(0, 50)
         : [];
     const rates = (await this.store.list('claimRates', {})).sort((a, b) => b.month.localeCompare(a.month) || a.vehicle.localeCompare(b.vehicle));
-    const missingRates = CLAIM_VEHICLES.filter((v) => !rates.some((r) => r.month === today.slice(0, 7) && r.vehicle === v));
+    const missingRates = CLAIM_VEHICLES.filter((v) => !claimRateFor(rates, today.slice(0, 7), v));
+    // Rates this month runs on from an earlier month, until the Chief of Staff sets the month's own (rule CLAIM-RATE-CARRY).
+    const carriedRates = CLAIM_VEHICLES.flatMap((v) => {
+      const r = claimRateFor(rates, today.slice(0, 7), v);
+      return r && r.month !== today.slice(0, 7) ? [{ vehicle: v, from: r.month, perKm: r.perKm }] : [];
+    });
     return {
       canClaim,
       mine,
@@ -16408,6 +16899,7 @@ export class PrimaService {
       canSetRates: user.department === 'chief_of_staff' || this.pilotApproves(user),
       // Reminder to the Chief of Staff until this month's rates are published.
       missingRates,
+      carriedRates,
       thisMonth: today.slice(0, 7),
       rule: RULES.staffClaims,
       myTrips,
@@ -16482,6 +16974,41 @@ export class PrimaService {
     });
   }
 
+  /**
+   * Flow gaps batch 4 (29 Nov 2026): the staff member (or HR who entered it for them) withdraws a trip still waiting, or
+   * cancels an approved trip that will not be made, with the reason. A trip already claimed is not cancelled: the claim
+   * is withdrawn first.
+   */
+  async callOffTrip(user: User, tripId: Id, reason: string) {
+    const id = String(tripId ?? '').slice(0, 160);
+    await this.store.lock?.('tripApprovals', id);
+    const t = await this.store.get('tripApprovals', id);
+    if (!t) throw new NotFound('Trip');
+    const own = t.userId === user.id || (!!user.personId && user.personId === t.personId);
+    if (!own) throw new AccessDenied('view', '(only the staff member, or HR who entered it, calls off a trip)');
+    if (t.status !== 'pending' && t.status !== 'approved') throw new BadRequest('Only a trip waiting or approved can be called off.');
+    if (t.claimId) throw new BadRequest('This trip is already claimed. Withdraw the claim first.');
+    const text = String(reason ?? '').trim().slice(0, 300);
+    if (text.length < 3) throw new BadRequest('Say why.');
+    const at = this.now();
+    const status = t.status === 'pending' ? 'withdrawn' : 'cancelled';
+    return this.store.transaction(async (tx) => {
+      const cur = await tx.get('tripApprovals', id);
+      if (!cur || cur.status !== t.status || cur.claimId) throw new BadRequest('This trip changed; reload it.');
+      const updated = await tx.update('tripApprovals', id, { status, called: { by: user.name, byId: user.id, at, reason: text } });
+      await tx.audit({
+        at,
+        actor: user.name,
+        companyId: t.companyId === GROUP_EMPLOYER_ID ? null : t.companyId,
+        action: `claims.trip.${status === 'withdrawn' ? 'withdraw' : 'cancel'}`,
+        entity: 'trip',
+        entityId: id,
+        summary: `Trip for ${t.personName} to ${t.destination} on ${t.date} ${status}. ${text}`,
+      });
+      return updated;
+    });
+  }
+
   /** The Chief of Staff approves a trip that was not pre-approved or whose km is more than 10% off. */
   async cosDecideClaim(user: User, claimId: Id, ok: boolean, note: string) {
     if (this.claimRoleOf(user) !== 'cos') throw new AccessDenied('hr.monitor', '(staff claims)');
@@ -16503,6 +17030,65 @@ export class PrimaService {
         entity: 'staff_claim',
         entityId: c.id,
         summary: `${c.personName} ${c.kind.toLowerCase()} claim ${c.date}: ${ok ? 'approved' : 'rejected'} by the Chief of Staff. ${step.note}`.trim(),
+      });
+      return updated;
+    });
+  }
+
+  /**
+   * Flow gap 5 (Fauzan, 28 Nov 2026 "All 9 gaps"): a claim no longer has to be rejected for a small mistake.
+   * - return: whoever decides it now (the Chief of Staff, HR, the company head or the COO) sends it back with what to fix;
+   * - withdraw: the staff member (or HR who entered it for them) takes it back before it is approved.
+   * The receipts go back into the staff member's wallet and the trip is free again, so they claim again with them.
+   */
+  /** Flow gap 5: the person who decides a claim at its current step (the same tests as the claims screen). */
+  private claimDecidesNow(user: User, c: StaffClaim, role: ReturnType<PrimaService['claimRoleOf']>, hrOwn: boolean): boolean {
+    if (c.userId === user.id) return false;
+    return (
+      this.claimHeadMay(user, c) ||
+      (role === 'cos' && c.status === 'submitted' && this.needsCos(c)) ||
+      ((hrOwn ? role === 'cos' : role === 'hr') && (c.status === 'submitted' || c.status === 'cos_approved') && !this.needsCos(c)) ||
+      (role === 'coo' && c.status === 'hr_checked' && !(c.headIds?.length && !c.headCheck))
+    );
+  }
+
+  async changeStaffClaim(user: User, claimId: Id, action: 'return' | 'withdraw', note: string) {
+    const text = String(note ?? '').trim().slice(0, 300);
+    if (text.length < 3) throw new BadRequest(action === 'return' ? 'Say what needs to be fixed.' : 'Give the reason.');
+    const at = this.now();
+    return this.store.transaction(async (tx) => {
+      await tx.lock?.('staffClaims', claimId);
+      const c = await tx.get('staffClaims', claimId);
+      if (!c) throw new NotFound('Claim');
+      if (!['submitted', 'cos_approved', 'hr_checked'].includes(c.status)) throw new BadRequest('Only a claim not yet approved can be sent back or withdrawn.');
+      const own = c.userId === user.id || (!!user.personId && user.personId === c.personId);
+      if (action === 'withdraw') {
+        if (!own && c.enteredBy?.userId !== user.id) throw new AccessDenied('view', '(only the staff member, or HR who entered it, withdraws a claim)');
+      } else {
+        if (own) throw new BadRequest('Another person decides your own claim.');
+        const hrOwn = this.claimByHrStaff(c, await tx.list('users', {}));
+        if (!this.claimDecidesNow(user, c, this.claimRoleOf(user), hrOwn)) throw new AccessDenied('hr.monitor', '(only the person who decides the claim now sends it back)');
+      }
+      const step = { userId: user.id, by: user.name, at, note: text };
+      const updated = await tx.update('staffClaims', c.id, { status: action === 'return' ? 'returned' : 'withdrawn', changed: step });
+      // The receipts go back to the wallet, free for a new claim; the trip may be claimed again.
+      for (const rid of c.receiptIds) {
+        const d = await tx.get('evidenceDocs', rid);
+        if (!d) continue;
+        const wallet = d.wallet
+          ? { ...d.wallet, claimId: null }
+          : { personId: c.personId, userId: c.userId, read: null, readState: 'off' as const, confirmed: null, claimId: null, removed: null };
+        await tx.update('evidenceDocs', rid, { staffClaimId: null, walletOf: c.personId, wallet });
+      }
+      for (const trip of (await tx.list('tripApprovals', {}).catch(() => [])).filter((t) => t.claimId === c.id)) await tx.update('tripApprovals', trip.id, { claimId: null });
+      await tx.audit({
+        at,
+        actor: user.name,
+        companyId: c.companyId === GROUP_EMPLOYER_ID ? null : c.companyId,
+        action: action === 'return' ? 'claims.return' : 'claims.withdraw',
+        entity: 'staff_claim',
+        entityId: c.id,
+        summary: `${c.personName} ${c.kind.toLowerCase()} claim ${c.date}: ${action === 'return' ? 'sent back to fix' : 'withdrawn'} by ${user.name}. ${text}`,
       });
       return updated;
     });
@@ -17267,6 +17853,7 @@ export class PrimaService {
         companyName: companies.find((c) => c.id === e.companyId)?.name ?? e.companyId,
         waitingOn: this.expenseWaitingOn(e),
         canEdit: e.userId === user.id && (e.status === 'draft' || e.status === 'returned'),
+        canWithdraw: e.userId === user.id && !['approved', 'rejected', 'withdrawn'].includes(e.status),
         canCos: r.cos && e.kind === 'OFFICE' && e.status === 'submitted',
         canCoo: r.coo && ((e.kind === 'OPS_CLAIM' && e.status === 'submitted') || (e.kind === 'OFFICE' && e.status === 'cos_approved')),
         canHead: this.expenseHeadChecks(user, r, e),
@@ -17421,6 +18008,29 @@ export class PrimaService {
   }
 
   /** The Chief of Staff approves office requests; the COO approves operation claims and gives the final approval on office requests. */
+  /**
+   * Flow gaps batch 4 (29 Nov 2026): the person who prepared an office request or an operation claim takes it back
+   * before the final approval, with the reason (for example, the supplier withdrew the quote).
+   */
+  async withdrawExpense(user: User, id: Id, reason: string) {
+    const rid = String(id ?? '').slice(0, 160);
+    await this.store.lock?.('expenseRequests', rid);
+    const e = await this.store.get('expenseRequests', rid);
+    if (!e || !(await this.expenseScope(user)).some((x) => x.id === rid)) throw new NotFound('Request');
+    if (e.userId !== user.id) throw new AccessDenied('view', '(only the person who prepared it withdraws it)');
+    if (e.status === 'approved' || e.status === 'rejected' || e.status === 'withdrawn') throw new BadRequest(`This request is already ${e.status}.`);
+    const text = String(reason ?? '').trim().slice(0, 300);
+    if (text.length < 3) throw new BadRequest('Say why.');
+    const at = this.now();
+    return this.store.transaction(async (tx) => {
+      const cur = await tx.get('expenseRequests', rid);
+      if (!cur || cur.status !== e.status) throw new BadRequest('This request changed; reload it.');
+      const updated = await tx.update('expenseRequests', rid, { status: 'withdrawn', withdrawn: { by: user.name, byId: user.id, at, reason: text } });
+      await tx.audit({ at, actor: user.name, companyId: e.companyId, action: 'expense.withdraw', entity: 'expense', entityId: rid, summary: `RM${e.total.toFixed(2)} withdrawn by ${user.name}. ${text}` });
+      return updated;
+    });
+  }
+
   async decideExpense(user: User, id: Id, decision: 'approve' | 'return' | 'reject', note: string) {
     const r = await this.expenseRoleOf(user);
     const e = await this.store.get('expenseRequests', id);
@@ -17891,7 +18501,66 @@ export class PrimaService {
     });
   }
 
+  /** Each board member's person id and board post (BOARD_PAY_POSTS), from the accounts' posts. */
+  private async boardPostsOf(): Promise<Map<Id, string>> {
+    const out = new Map<Id, string>();
+    for (const u of await this.store.list('users', {})) {
+      if (!u.personId || u.integration) continue;
+      const post = postOf(u);
+      if (post && (BOARD_PAY_POSTS as readonly string[]).includes(post)) out.set(u.personId, post);
+    }
+    return out;
+  }
+
+  /** One person's board post, reading only their own accounts. */
+  private async boardPostOf(personId: Id): Promise<string | null> {
+    for (const u of await this.store.list('users', { personId: [personId] })) {
+      const post = !u.integration ? postOf(u) : null;
+      if (post && (BOARD_PAY_POSTS as readonly string[]).includes(post)) return post;
+    }
+    return null;
+  }
+
   /** The PDPA officer files a driver's written consent to dashcam and health monitoring. */
+  /**
+   * LINDUNG 24 Jam choice (Fauzan, 29 Nov 2026: "Yes put"). HR records a Malaysian worker's opt-out with the signed
+   * "TIDAK MENYERTAI" form, or that the worker joins (or rejoins). Foreign workers cannot opt out. Payroll then deducts
+   * or skips LINDUNG from the next pay run; Prima never tells PERKESO itself.
+   */
+  async setLindungChoice(user: User, personId: Id, input: { optOut: boolean; signedOn: IsoDate; note?: string; proof?: ProofInput[] }) {
+    const person = await this.store.get('people', personId);
+    if (!person) throw new NotFound('Person');
+    const access = await this.socsoAccess(user, person);
+    if (!access.manage || user.integration) throw new AccessDenied('hr.pay', '(LINDUNG 24 Jam choice)');
+    if (person.nationality !== 'MY') throw new BadRequest('Foreign workers cannot opt out of LINDUNG 24 Jam: it is always deducted.');
+    if (typeof input.optOut !== 'boolean') throw new BadRequest('Choose opted out or joins.');
+    const signedOn = PrimaService.day(input.signedOn);
+    if (!signedOn || signedOn > this.today()) throw new BadRequest('Give the day the worker signed the form (not in the future).');
+    const note = (input.note ?? '').trim().slice(0, 300);
+    const rec = this.proofRecords(user, person.companyId, null, input.proof ?? [], {}, { documentsOnly: true });
+    if (input.optOut && !rec.docs.length) throw new BadRequest('Attach the signed TIDAK MENYERTAI form: LINDUNG is deducted unless the opt-out form is on file.');
+    const docs = rec.docs.map((d) => ({ ...d, hrPersonId: person.id, caption: d.caption || (input.optOut ? 'LINDUNG 24 Jam opt-out form (TIDAK MENYERTAI)' : 'LINDUNG 24 Jam joining form') }));
+    const at = this.now();
+    return this.store.transaction(async (tx) => {
+      await tx.lock?.('people', person.id);
+      if (docs.length) await this.saveProof(tx, { photos: [], docs });
+      const updated = await tx.update('people', person.id, {
+        lindungOptOut: input.optOut,
+        lindungChoice: { optOut: input.optOut, signedOn, docId: docs[0]?.id ?? null, by: user.name, byId: user.id, at, note },
+      });
+      await tx.audit({
+        at,
+        actor: user.name,
+        companyId: person.companyId,
+        action: 'hr.lindung_choice',
+        entity: 'person',
+        entityId: person.id,
+        summary: `${person.name}: LINDUNG 24 Jam ${input.optOut ? 'opted out' : 'joins'} (form signed ${signedOn})${note ? `: ${note}` : ''}.`,
+      });
+      return updated;
+    });
+  }
+
   async fileMonitoringConsent(user: User, personId: Id, proof: ProofInput[]) {
     if (this.fleetRoleOf(user) !== 'pdpa') throw new AccessDenied('view', '(only the PDPA officer files consent)');
     const person = await this.store.get('people', personId);
@@ -19433,6 +20102,119 @@ export class PrimaService {
    * CEO) checks against SSM in the company record, as for any company. The database allows it only once the module
    * company-add-v1 is installed (CEO-run migration).
    */
+  /** Flow gap 8: a paused, closing or closed company takes no new tenders, quotations or contracts. */
+  private async assertCompanyTakesWork(companyId: Id) {
+    const c = await this.store.get('companies', companyId);
+    const st = c?.status ?? 'live';
+    if (st === 'paused' || st === 'closing' || st === 'closed') throw new BadRequest(`${c?.name ?? companyId} is ${COMPANY_STATUS_LABEL[st].toLowerCase()} in the group, so it takes no new tenders, quotations or contracts.`);
+  }
+
+  /**
+   * Flow gap 8 (Fauzan, 28 Nov 2026): where each company stands, and for a closing company the checklist: contracts ended,
+   * staff left, firearms off its register (from Prima's records), and the KDN licence, bank accounts and SSM filing
+   * confirmed with a reference. Group leaders see it; the CEO sets the status.
+   */
+  async companyStatuses(user: User) {
+    if (!isGroupLeader(user)) throw new AccessDenied('view', '(company status: group leaders)');
+    const companies = await this.store.list('companies', {});
+    const ids = companies.map((c) => c.id);
+    const [contracts, people, firearms] = await Promise.all([
+      this.store.list('contracts', { companyId: ids }),
+      this.store.list('people', { companyId: ids }),
+      this.store.list('firearms', { companyId: ids }),
+    ]);
+    const ceo = user.opsTier === 'ceo' && !user.integration;
+    const tickers = ceo || isChiefOfStaff(user);
+    const rows = companies
+      .filter((c) => c.id !== GROUP_EMPLOYER_ID)
+      .map((c) => {
+        const status = c.status ?? 'live';
+        const checklist = status === 'closing' || status === 'closed' ? this.companyCloseChecklist(c, contracts, people, firearms) : null;
+        return {
+          id: c.id,
+          code: c.code,
+          name: c.name,
+          status,
+          label: COMPANY_STATUS_LABEL[status],
+          log: c.statusLog ?? [],
+          checklist,
+          canSet: ceo && status !== 'closed',
+          canTick: tickers && status === 'closing',
+          canClose: ceo && status === 'closing' && !!checklist && checklist.every((i) => i.done),
+        };
+      })
+      .sort((a, b) => a.code.localeCompare(b.code));
+    const count = (st: CompanyStatus) => rows.filter((r) => r.status === st).length;
+    return { rows, counts: { live: count('live'), not_live: count('not_live'), paused: count('paused'), closing: count('closing'), closed: count('closed') } };
+  }
+
+  private companyCloseChecklist(c: Company, contracts: Contract[], people: Person[], firearms: Firearm[]) {
+    const liveContracts = contracts.filter((x) => x.companyId === c.id && x.state !== 'terminated');
+    const staff = people.filter((p) => p.companyId === c.id && p.status !== 'left');
+    const arms = firearms.filter((f) => f.companyId === c.id && f.status !== 'OFF_REGISTER' && f.status !== 'DEPOSITED');
+    const tick = (k: CompanyCloseTick) => c.closing?.[k] ?? null;
+    return [
+      { key: 'contracts', label: 'Contracts ended or handed to another group company', done: !liveContracts.length, detail: liveContracts.length ? `${liveContracts.length} still running: ${liveContracts.slice(0, 5).map((x) => x.ref).join(', ')}` : 'None running', auto: true },
+      { key: 'staff', label: 'Staff left or moved, with final pay', done: !staff.length, detail: staff.length ? `${staff.length} people still on its books` : 'Nobody left on its books', auto: true },
+      { key: 'arms', label: 'Firearms sold, moved or deposited with the police', done: !arms.length, detail: arms.length ? `${arms.length} firearms still on its register` : 'None on its register', auto: true },
+      ...(['licence', 'bank', 'ssm'] as const).map((k) => ({
+        key: k,
+        label: { licence: 'KDN licence surrendered', bank: 'Bank accounts closed', ssm: 'SSM strike-off or winding-up lodged' }[k],
+        done: !!tick(k),
+        detail: tick(k) ? `${tick(k)!.ref} (${tick(k)!.by})` : 'Not confirmed yet',
+        auto: false,
+      })),
+    ];
+  }
+
+  /** Flow gap 8: the CEO sets a company's status with a reason; the CEO or the Chief of Staff confirms closing steps. */
+  async companyStatusAct(user: User, companyId: Id, action: 'set' | 'tick' | 'close', body: { status?: unknown; reason?: unknown; tick?: unknown; ref?: unknown }) {
+    const id = String(companyId ?? '').slice(0, 120);
+    await this.store.lock?.('companies', id);
+    const c = await this.store.get('companies', id);
+    if (!c || id === GROUP_EMPLOYER_ID) throw new NotFound('Company');
+    const ceo = user.opsTier === 'ceo' && !user.integration;
+    const from = c.status ?? 'live';
+    const at = this.now();
+    const reason = String(body.reason ?? '').trim().slice(0, 300);
+    let patch: Partial<Company>;
+    let summary: string;
+    if (action === 'set') {
+      if (!ceo) throw new AccessDenied('view', '(the CEO sets a company status)');
+      const to = (['live', 'not_live', 'paused', 'closing'] as const).find((x) => x === body.status);
+      if (!to) throw new BadRequest('Choose Live, Not yet live, Paused or Closing. A company is closed only from Closing, once its checklist is done.');
+      if (from === 'closed') throw new BadRequest('This company is closed.');
+      if (to === from) throw new BadRequest(`It is already ${COMPANY_STATUS_LABEL[to].toLowerCase()}.`);
+      if (reason.length < 10) throw new BadRequest('Say why (for example, the KDN licence lapsed, or the company is dormant).');
+      patch = { status: to, statusLog: [...(c.statusLog ?? []), { from, to, reason, by: user.name, byId: user.id, at }] };
+      summary = `${c.name}: ${COMPANY_STATUS_LABEL[from]} to ${COMPANY_STATUS_LABEL[to]}. ${reason}`;
+    } else if (action === 'tick') {
+      if (!(ceo || isChiefOfStaff(user))) throw new AccessDenied('view', '(the CEO or the Chief of Staff confirms a closing step)');
+      if (from !== 'closing') throw new BadRequest('Closing steps are confirmed while the company is closing.');
+      const k = (['licence', 'bank', 'ssm'] as const).find((x) => x === body.tick);
+      if (!k) throw new BadRequest('Choose the step.');
+      const ref = String(body.ref ?? '').trim().slice(0, 120);
+      if (ref.length < 3) throw new BadRequest('Give the reference (the KDN letter, the bank letter or the SSM lodgement).');
+      patch = { closing: { ...(c.closing ?? {}), [k]: { ref, by: user.name, byId: user.id, at } } };
+      summary = `${c.name}: closing step ${k} confirmed, ${ref}`;
+    } else if (action === 'close') {
+      if (!ceo) throw new AccessDenied('view', '(the CEO closes a company)');
+      if (from !== 'closing') throw new BadRequest('A company is closed from Closing.');
+      const ids = [id];
+      const list = this.companyCloseChecklist(c, await this.store.list('contracts', { companyId: ids }), await this.store.list('people', { companyId: ids }), await this.store.list('firearms', { companyId: ids }));
+      const open = list.filter((i) => !i.done);
+      if (open.length) throw new BadRequest(`Not ready to close: ${open.map((i) => i.label).join('; ')}.`);
+      if (reason.length < 3) throw new BadRequest('Write a comment to close it.');
+      patch = { status: 'closed', statusLog: [...(c.statusLog ?? []), { from, to: 'closed', reason, by: user.name, byId: user.id, at }] };
+      summary = `${c.name}: closed. ${reason}`;
+    } else throw new BadRequest('Unknown step.');
+    return this.store.transaction(async (tx) => {
+      await tx.update('companies', id, patch);
+      await tx.audit({ at, actor: user.name, companyId: id, action: `company.status.${action}`, entity: 'company', entityId: id, summary });
+      return (await tx.get('companies', id))!;
+    });
+  }
+
   async addCompany(user: User, input: Record<string, unknown>) {
     if (!holdsCompanyAdd(user)) throw new AccessDenied('view', 'adding a company (only the CEO adds a company)');
     const str = (v: unknown, what: string, min: number, max: number) => {
@@ -19640,6 +20422,7 @@ export class PrimaService {
         noticeOn: p.leaving?.noticeOn ?? null,
         lastDayOn: p.leaving?.lastDayOn ?? null,
         leavingReason: p.leaving?.reason ?? null,
+        leavingCause: p.leaving?.cause ?? null,
       };
     }
     if (kind === 'cmsStaff') {
@@ -19846,6 +20629,7 @@ export class PrimaService {
             noticeOn: (values.noticeOn as IsoDate | null) ?? null,
             lastDayOn: values.lastDayOn as IsoDate,
             reason: String(values.leavingReason).trim(),
+            cause: values.leavingCause && String(values.leavingCause) in LEAVING_CAUSE_LABEL ? (values.leavingCause as LeavingCause) : null,
             by: same ? old!.leaving!.by : user.name,
             at: same ? old!.leaving!.at : at,
           };
@@ -20443,6 +21227,19 @@ export class PrimaService {
         const acct = await tx.get('staffAccounts', person.id);
         const full = acct?.pending?.changeId === c.id ? acct.pending.accountFull : (c.bankTo!.accountFull ?? null);
         if (!full) throw new BadRequest('The new salary account number is missing. Ask HR to key the change again.');
+        // Recheck T2 (28 Nov 2026): two people never share one salary account (a ghost's pay lands with a real person).
+        const fullDigits = String(full).replace(/\D/g, '');
+        const twinId =
+          fullDigits.length < 6
+            ? undefined
+            : ((await tx.list('staffAccounts', {})).find((a) => a.personId !== person.id && String(a.accountFull ?? '').replace(/\D/g, '') === fullDigits)?.personId ??
+              (await tx.list('people', {})).find((p) => p.id !== person.id && String(p.bankAccountFull ?? '').replace(/\D/g, '') === fullDigits)?.id);
+        if (twinId) {
+          const twin = { personId: twinId };
+          const other = await tx.get('people', twin.personId);
+          if (!other || (other.status === 'active' && !(other.leaving && other.leaving.lastDayOn < this.today())))
+            throw new BadRequest(`This account is already the salary account of ${other?.name ?? 'another person'} (${other?.staffNo ?? twin.personId}). Two people never share one salary account. Ask the staff member for their own account, and tell ACT if this looks wrong.`);
+        }
         await this.putStaffAccount(tx, user, person.id, c.companyId, at, { accountFull: full, pending: null });
         await tx.update('people', person.id, {
           bank: { bank: c.bankTo!.bank, accountMasked: c.bankTo!.accountMasked },
@@ -20975,7 +21772,7 @@ export class PrimaService {
       }))
       .sort((a, b) => Number(b.reviewDue) - Number(a.reviewDue) || a.account.name.localeCompare(b.account.name));
     const requestRows = accessRequests
-      .map((r) => ({ request: r, system: accounts.find((a) => a.id === r.accountId)?.name ?? r.accountId, canDecide: ceo && r.status === 'waiting' }))
+      .map((r) => ({ request: r, system: accounts.find((a) => a.id === r.accountId)?.name ?? r.accountId, canDecide: ceo && r.status === 'waiting', canWithdraw: r.status === 'waiting' && (r.askedById === user.id || this.itRoleOf(user) === 'manager') }))
       .sort((a, b) => Number(b.request.status === 'waiting') - Number(a.request.status === 'waiting') || b.request.at.localeCompare(a.request.at));
     // Everything given to me, soonest first: jobs, help requests, joiners and leavers, tender parts.
     const myWork = isStaff
@@ -21872,6 +22669,8 @@ export class PrimaService {
         });
       case 'decideAccess':
         return this.decideItAccess(user, id, i.approve === true, str(i.note, 300));
+      case 'withdrawAccess':
+        return this.withdrawItAccess(user, id, str(i.note, 300));
       case 'reviewAccount':
         return this.reviewItAccount(user, id, str(i.note, 300));
       case 'codeHolder':
@@ -23292,6 +24091,24 @@ export class PrimaService {
         entityId: acc.id,
         summary: `${r.ref} ${approve ? 'approved' : 'rejected'} by the CEO${text ? `: ${text}` : ''}.`,
       });
+      return (await tx.get('itAccessRequests', id))!;
+    });
+  }
+
+  /** Flow gap 5 (Fauzan, 28 Nov 2026): IT takes back an access request the CEO has not decided, with the reason. */
+  async withdrawItAccess(user: User, id: Id, note: string) {
+    const text = String(note ?? '').trim().slice(0, 300);
+    if (text.length < 3) throw new BadRequest('Give the reason.');
+    return withItRecordLock(this.store, 'account-access', async (tx) => {
+      await tx.lock?.('itAccessRequests', id);
+      const r = await tx.get('itAccessRequests', id);
+      if (!r) throw new NotFound('Access request');
+      if (r.status !== 'waiting') throw new BadRequest(`${r.ref} is already decided.`);
+      // The person who asked, or the IT Manager, takes it back.
+      if (r.askedById !== user.id && this.itRoleOf(user) !== 'manager') throw new AccessDenied('view', '(the person who asked, or the IT Manager, withdraws it)');
+      const at = this.now();
+      await tx.update('itAccessRequests', id, { status: 'withdrawn', decidedBy: user.name, decidedAt: at, decisionNote: text });
+      await tx.audit({ at, actor: user.name, companyId: null, action: 'it.access.withdraw', entity: 'it_account', entityId: r.accountId, summary: `${r.ref} withdrawn by ${user.name}: ${text}.` });
       return (await tx.get('itAccessRequests', id))!;
     });
   }
@@ -26408,13 +27225,24 @@ export class PrimaService {
                 : r.status === 'ordered'
                   ? 'Storekeeper to receive'
                   : r.status === 'received'
-                    ? r.match && !r.match.ok
-                      ? 'Finance to resolve the invoice mismatch'
-                      : 'Finance to match the invoice'
+                    ? (r.returns ?? []).some((x) => x.status === 'open')
+                      ? 'Supplier to replace or credit the returned goods'
+                      : r.match && !r.match.ok
+                        ? 'Finance to resolve the invoice mismatch'
+                        : 'Finance to match the invoice'
                     : null;
+        // Flow gap 5: the person who asked, Procurement, the company manager or the COO/CEO cancels before the goods arrive.
+        const canCancel = ['quoting', 'awaiting_approval', 'approved', 'ordered'].includes(r.status) && !r.onlinePay && (user.id === r.raisedById || ['proc', 'manager', 'coo', 'ceo'].includes(role ?? ''));
         const tone: 'crit' | 'warn' | 'info' | 'ok' =
-          r.status === 'rejected' ? 'info' : (r.match && !r.match.ok) || purOrderLate(r, today) || urgentOwed === 'overdue' ? 'crit' : r.status === 'posted' && !urgentOwed ? 'ok' : canApprove ? 'warn' : 'info';
+          r.status === 'rejected' || r.status === 'cancelled' ? 'info' : (r.match && !r.match.ok) || purOrderLate(r, today) || urgentOwed === 'overdue' ? 'crit' : r.status === 'posted' && !urgentOwed ? 'ok' : canApprove ? 'warn' : 'info';
+        // Flow gap 6: damaged or wrong pieces still to send back, and who closes an open return.
+        const toReturn = r.status === 'received' && r.grn ? r.lines.map((_, i) => Math.max(0, (r.grn!.condition?.[i] ? r.grn!.condition![i].damaged + r.grn!.condition![i].wrong : 0) - (r.returns ?? []).reduce((n, x) => n + (x.qty[i] ?? 0), 0))) : [];
         return {
+          canCancel,
+          toReturn,
+          canReturn: toReturn.some((q) => q > 0) && (role === 'store' || role === 'proc'),
+          canReplace: r.status === 'received' && role === 'store' && (r.returns ?? []).some((x) => x.status === 'open'),
+          canCredit: r.status === 'received' && role === 'finance' && (r.returns ?? []).some((x) => x.status === 'open'),
           req: r,
           companyName: name(r.companyId),
           role,
@@ -26639,7 +27467,7 @@ export class PrimaService {
   async purStep(
     user: User,
     id: Id,
-    action: 'quote' | 'online' | 'submit' | 'approve' | 'reject' | 'reopen' | 'order' | 'receive' | 'invoice' | 'post' | 'pay_online' | 'urgent_seen',
+    action: 'quote' | 'online' | 'submit' | 'approve' | 'reject' | 'reopen' | 'order' | 'receive' | 'invoice' | 'post' | 'pay_online' | 'urgent_seen' | 'cancel' | 'return_open' | 'return_replaced' | 'return_credited',
     body: {
       /** submit (D3): the online listing (its number in the online prices, from 0) chosen instead of a supplier quote. */
       online?: number;
@@ -26663,6 +27491,8 @@ export class PrimaService {
       sqlRef?: string;
       source?: string;
       onlineReason?: string;
+      /** return_replaced / return_credited: which return. */
+      returnId?: Id;
       /** The supplier's quotation (PDF) or a screenshot of the online listing. */
       proof?: ProofInput[];
     } = {},
@@ -26687,7 +27517,14 @@ export class PrimaService {
     const wrong = () => new BadRequest(`${r.ref} is ${r.status.replace('_', ' ')}; you cannot ${action} it now.`);
     // D5: after an urgent approval the missing quotes and online prices still follow (within 3 working days).
     const late = !!this.purUrgentOwed(r, today) && r.status !== 'quoting';
-    if (action === 'quote') {
+    if (action === 'cancel') {
+      // Flow gap 5 (Fauzan, 28 Nov 2026): the person who asked, Procurement, the company manager or the COO/CEO cancels a
+      // purchase before the goods arrive, with the reason. Once paid online or received, it goes through a return instead.
+      if (!['quoting', 'awaiting_approval', 'approved', 'ordered'].includes(r.status) || r.onlinePay) throw wrong();
+      if (user.id !== r.raisedById && !['proc', 'manager', 'coo', 'ceo'].includes(role)) throw new AccessDenied('view', '(the person who asked, Procurement, the company manager, the COO or the CEO cancels a purchase)');
+      if (note.length < 5) throw new BadRequest(r.status === 'ordered' ? 'Give the reason, and say that the supplier was told the order is cancelled.' : 'Give the reason.');
+      patch = { status: 'cancelled', cancelled: step };
+    } else if (action === 'quote') {
       if (role !== 'proc' || (r.status !== 'quoting' && !late)) throw wrong();
       const s = await this.store.get('purSuppliers', body.supplierId ?? '');
       // D2 (Fauzan, 23 Nov 2026): one group supplier list for every company; older company lists still count.
@@ -26750,7 +27587,27 @@ export class PrimaService {
       // Within the CEO's purchase limit (Fauzan, 3 Nov 2026) the COO approves alone; above it, or with no limit set,
       // the usual approvers.
       const lim = limits.purchasesMax;
-      const tiers: PurTier[] = urgent ? ['coo'] : lim != null && amount <= lim ? rule.approvers.filter((a) => a !== 'ceo') : [...rule.approvers];
+      // Split purchases (Fauzan, 29 Nov 2026 "All purchases need approval. Then we set limit along the way"): under the
+      // limit, but together with other purchases of the same company from the same supplier or for the same item in the
+      // last 14 days over it, the full chain decides.
+      let splitWith: PurRequest['splitWith'] = null;
+      if (!urgent && lim != null && amount <= lim) {
+        const since = addDays(today, -RULES.fiveGaps.value.splitWindowDays);
+        const items = new Set(r.lines.map((l) => l.item.trim().toLowerCase()).filter(Boolean));
+        const supplierId = chosen ? chosen.supplierId : null;
+        const near = (await this.store.list('purRequests', { companyId: [r.companyId] })).filter(
+          (x) =>
+            x.id !== r.id &&
+            x.companyId === r.companyId &&
+            !['rejected', 'cancelled', 'quoting'].includes(x.status) &&
+            !!x.submitted &&
+            x.submitted.at.slice(0, 10) >= since &&
+            ((supplierId && x.chosenSupplierId === supplierId) || x.lines.some((l) => items.has(l.item.trim().toLowerCase()))),
+        );
+        const together = Math.round((amount + near.reduce((n, x) => n + x.total, 0)) * 100) / 100;
+        if (near.length && together > lim) splitWith = { refs: near.map((x) => x.ref), together, limit: lim };
+      }
+      const tiers: PurTier[] = urgent ? ['coo'] : lim != null && amount <= lim && !splitWith ? rule.approvers.filter((a) => a !== 'ceo') : [...rule.approvers];
       // D1 (Fauzan, 23 Nov 2026): the Inventory Manager checks it before the COO, unless the Inventory Manager raised or
       // sourced it (no one checks their own) or there is no Inventory Manager yet. Not on the urgent path.
       if (!urgent) {
@@ -26772,6 +27629,7 @@ export class PrimaService {
         notLowestReason: chosenAmount > lowest ? note : null,
         onlineReason: dearer ? onlineReason : null,
         tiers,
+        splitWith,
         urgent: urgent
           ? { reason: urgentReason, by: user.name, byId: user.id, at, quotesDue: addWorkingDaysExcept(today, rule.urgentQuotesWorkingDays, (await this.itHolidays()).set), ceoSeen: null }
           : null,
@@ -26912,6 +27770,53 @@ export class PrimaService {
       }
       const ids = quoteDocs.map((d) => d.id);
       patch = { status: 'received', grn: { ...step, qty, condition: bad, ...(ids.length ? { docIds: ids, doDocIds: ids } : {}), ...(doNo ? { doNo } : {}) } };
+    } else if (action === 'return_open') {
+      // Flow gap 6 (Fauzan, 28 Nov 2026): damaged or wrong pieces go back with the supplier's return reference. They never
+      // entered the store, so the store count does not change; the purchase is held from posting while the return is open.
+      if ((role !== 'store' && role !== 'proc') || r.status !== 'received' || !r.grn) throw wrong();
+      const back = r.lines.map((_, i) => Math.max(0, Math.round(Number(body.qty?.[i] ?? 0))));
+      if (!back.some((q) => q > 0)) throw new BadRequest('Give the pieces sent back.');
+      const sent = r.lines.map((_, i) => (r.returns ?? []).reduce((n, x) => n + (x.qty[i] ?? 0), 0));
+      const over = r.lines.findIndex((l, i) => {
+        const c = r.grn!.condition?.[i];
+        return back[i] > (c ? c.damaged + c.wrong : 0) - sent[i];
+      });
+      if (over >= 0) throw new BadRequest(`${r.lines[over].item}: only the damaged or wrong pieces at receiving can go back, less any already returned.`);
+      if (note.length < 5) throw new BadRequest('Say what is wrong and what the supplier agreed (replace or credit).');
+      if (!ref) throw new BadRequest("Give the supplier's return reference or the delivery note the goods went back on.");
+      if (body.proof?.length) quoteDocs = this.proofRecords(user, r.companyId, null, body.proof, {}, { documentsOnly: true }).docs;
+      const ret: PurReturn = { id: `${id}-rt${(r.returns ?? []).length + 1}`, qty: back, why: note, ref, opened: { ...step, docIds: quoteDocs.map((d) => d.id) }, status: 'open', replaced: null, credited: null };
+      patch = { returns: [...(r.returns ?? []), ret] };
+    } else if (action === 'return_replaced' || action === 'return_credited') {
+      const ret = (r.returns ?? []).find((x) => x.id === body.returnId);
+      if (!ret) throw new BadRequest('Choose the return.');
+      if (ret.status !== 'open' || r.status !== 'received') throw new BadRequest('This return is already closed.');
+      let closed: PurReturn;
+      if (action === 'return_replaced') {
+        if (role !== 'store') throw wrong();
+        const qty = r.lines.map((_, i) => Math.max(0, Math.round(Number(body.qty?.[i] ?? ret.qty[i]))));
+        const over = r.lines.findIndex((_, i) => qty[i] > ret.qty[i]);
+        if (over >= 0) throw new BadRequest(`${r.lines[over].item}: more than the ${ret.qty[over]} sent back.`);
+        if (qty.some((q, i) => q < ret.qty[i])) throw new BadRequest('Receive the full replacement, or record the supplier\'s credit note instead.');
+        const doNo = ref;
+        if (!doNo) throw new BadRequest("Give the supplier's delivery order number for the replacement.");
+        const est = r.lines.reduce((n, l) => n + l.qty * l.unitPrice, 0);
+        const scale = r.po && est > 0 ? r.po.amount / est : 1;
+        stockAdds = r.lines
+          .map((l, i) => ({ id: l.stockItemId ?? '', add: qty[i], cost: l.unitPrice > 0 ? Math.round(l.unitPrice * scale * 100) / 100 : null }))
+          .filter((x) => x.id && x.add > 0);
+        for (const a of stockAdds) await this.inventory.assertMovable(r.companyId, a.id, a.add, 'receive');
+        closed = { ...ret, status: 'replaced', replaced: { ...step, qty, doNo } };
+      } else {
+        if (role !== 'finance') throw wrong();
+        const number = (body.number ?? '').trim().slice(0, 40);
+        const amount = Math.round(Number(body.amount) * 100) / 100;
+        if (!number || !(amount > 0)) throw new BadRequest("Give the supplier's credit note number and amount.");
+        if (r.po && amount > r.po.amount) throw new BadRequest('The credit note is more than the order.');
+        closed = { ...ret, status: 'credited', credited: { ...step, number, amount } };
+      }
+      // A closed return clears the match, so Finance matches the invoice again (less any credit) before posting.
+      patch = { returns: (r.returns ?? []).map((x) => (x.id === ret.id ? closed : x)), match: null };
     } else if (action === 'invoice') {
       if (role !== 'finance' || r.status !== 'received') throw wrong();
       const uuid = (body.eInvoiceUuid ?? '').trim().slice(0, 64);
@@ -26925,12 +27830,20 @@ export class PrimaService {
         if (body.proof?.length) quoteDocs = this.proofRecords(user, r.companyId, null, body.proof, {}, { documentsOnly: true }).docs;
         if (!quoteDocs.length && !r.receiptDocIds?.length) throw new BadRequest("Attach the online platform's receipt for this order.");
       } else if (rule.eInvoiceRequired && !uuid) notes.push('No e-Invoice UUID from MyInvois: ask the supplier for a validated e-Invoice.');
+      // Flow gap 6: pieces returned and replaced count as received; pieces credited come off the order amount.
+      const rets = r.returns ?? [];
+      const openRet = rets.filter((x) => x.status === 'open');
+      for (const x of openRet) notes.push(`Return ${x.ref} is open with the supplier: wait for the replacement or the credit note.`);
+      const settledBack = (i: number) => rets.filter((x) => x.status !== 'open').reduce((n, x) => n + (x.qty[i] ?? 0), 0);
+      const credited = rets.reduce((n, x) => n + (x.credited?.amount ?? 0), 0);
       r.lines.forEach((l, i) => {
         if ((r.grn?.qty[i] ?? 0) < l.qty) notes.push(`${l.item}: ordered ${l.qty}, received ${r.grn?.qty[i] ?? 0}.`);
         const c = r.grn?.condition?.[i];
-        if (c && c.damaged + c.wrong > 0) notes.push(`${l.item}: ${c.damaged} damaged and ${c.wrong} wrong item, to return to the supplier (${c.note}).`);
+        if (c && c.damaged + c.wrong - settledBack(i) > 0) notes.push(`${l.item}: ${c.damaged} damaged and ${c.wrong} wrong item, to return to the supplier (${c.note}).`);
       });
-      const po = r.po!.amount;
+      const po = Math.round((r.po!.amount - credited) * 100) / 100;
+      if (credited > 0 && Math.abs(amount - po) > (po * rule.matchTolerancePct) / 100 && Math.abs(amount - r.po!.amount) <= (r.po!.amount * rule.matchTolerancePct) / 100)
+        notes.push(`The supplier credited RM${credited.toFixed(2)}: the invoice to pay is the order less the credit note.`);
       if (Math.abs(amount - po) > (po * rule.matchTolerancePct) / 100)
         notes.push(`Invoice RM${amount.toFixed(2)} differs from the order RM${po.toFixed(2)} by more than ${rule.matchTolerancePct}%.`);
       patch = {
@@ -26940,6 +27853,7 @@ export class PrimaService {
       };
     } else if (action === 'post') {
       if (role !== 'finance' || r.status !== 'received') throw wrong();
+      if ((r.returns ?? []).some((x) => x.status === 'open')) throw new BadRequest('Goods are still with the supplier on a return; it is paid once the replacement or the credit note is in.');
       if (!r.match?.ok) throw new BadRequest('The three-way match has not passed; it cannot go into SQL Account.');
       const sqlRef = (body.sqlRef ?? '').trim().slice(0, 40);
       if (!sqlRef) throw new BadRequest('Give the SQL Account purchase invoice number.');
@@ -27084,7 +27998,7 @@ export class PrimaService {
     });
   }
 
-  async purSupplierStep(user: User, id: Id, action: 'verify_bank' | 'review' | 'coi' | 'abc' | 'block' | 'unblock', note: string) {
+  async purSupplierStep(user: User, id: Id, action: 'verify_bank' | 'review' | 'coi' | 'abc' | 'block' | 'unblock', note: string, proof?: ProofInput[]) {
     const s = await this.store.get('purSuppliers', id);
     if (!s) throw new NotFound('Supplier');
     const role = this.purRoleOf(user, s.companyId);
@@ -27095,10 +28009,13 @@ export class PrimaService {
     let patch: Partial<PurSupplier>;
     if (action === 'verify_bank' && role === 'finance') {
       // A supplier paid into a staff member's salary account is a shell (insider abuse audit, 27 Oct 2026).
-      const acct = (await this.store.list('staffAccounts', {})).find((a) => a.accountFull === s.bank.account);
+      // Recheck T2 (28 Nov 2026): compare digits only, so spaces or dashes in the number do not hide a match.
+      const dg = (x: string | null | undefined) => String(x ?? '').replace(/\D/g, '');
+      const want = dg(s.bank.account);
+      const acct = want ? (await this.store.list('staffAccounts', {})).find((a) => dg(a.accountFull) === want) : undefined;
       const staff = acct
         ? await this.store.get('people', acct.personId)
-        : (await this.store.list('people', {})).find((p) => p.bankAccountFull && p.bankAccountFull === s.bank.account);
+        : want ? (await this.store.list('people', {})).find((p) => p.bankAccountFull && dg(p.bankAccountFull) === want) : undefined;
       if (staff) throw new BadRequest(`This account is also the salary account of ${staff.name} (${staff.staffNo}). Block the supplier and report it to ACT.`);
       requireApprovalReason(text, 'verify');
       patch = { bank: { ...s.bank, verifiedBy: user.name, verifiedOn: today } };
@@ -27107,6 +28024,8 @@ export class PrimaService {
       requireApprovalReason(text, 'record the review');
       patch = { reviewedOn: today };
     } else if ((action === 'coi' || action === 'abc') && company) {
+      // Recheck T20 (28 Nov 2026): the date is set only with the supplier's signed form attached.
+      if (!proof || !proof.length) throw new BadRequest(`Attach the supplier's signed ${action === 'coi' ? 'conflict-of-interest declaration' : 'anti-bribery acknowledgement'} form.`);
       patch = action === 'coi' ? { coiDeclaredOn: today } : { abcAckOn: today };
     }
     else if (action === 'block' && (role === 'finance' || role === 'proc' || role === 'manager')) {
@@ -27114,7 +28033,12 @@ export class PrimaService {
       patch = { blocked: { by: user.name, at, note: text } };
     } else if (action === 'unblock' && role === 'finance' && s.blocked) patch = { blocked: null };
     else throw new AccessDenied('view', '(this supplier step)');
+    const formRec = (action === 'coi' || action === 'abc') && proof?.length ? this.proofRecords(user, s.companyId, null, proof, {}, { documentsOnly: true }) : null;
     return this.store.transaction(async (tx) => {
+      if (formRec) {
+        const ids = await this.saveProof(tx, { photos: [], docs: formRec.docs.map((d) => ({ ...d, caption: d.caption || `${s.name}: signed ${action === 'coi' ? 'COI declaration' : 'ABC acknowledgement'}` })) });
+        patch = { ...patch, [action === 'coi' ? 'coiFormIds' : 'abcFormIds']: ids } as Partial<PurSupplier>;
+      }
       await tx.update('purSuppliers', id, patch);
       await tx.audit({
         at,
@@ -29406,6 +30330,9 @@ export class PrimaService {
           contract: c,
           companyName: companies.find((x) => x.id === c.companyId)?.name ?? c.companyId,
           role: role(c),
+          // Flow gap 3: a price below the approved quotation or tender waits for the COO before go-live.
+          priceWaiting: !!c.source?.belowQuote && !c.source.coo,
+          canConfirmPrice: !!c.source?.belowQuote && !c.source.coo && user.role === 'pwvsb_officer' && user.opsTier === 'coo',
           siteNames: c.siteIds.map((id) => ({ id, name: allSites.find((x) => x.id === id)?.name ?? id })),
           // Operations works only the site items; the company office records the rest.
           opsOnly: user.role === 'pwvsb_officer',
@@ -29427,11 +30354,32 @@ export class PrimaService {
         };
       }),
     );
+    // Flow gap 3: wins with no contract. Each won tender and accepted quotation is either a contract's source or waits;
+    // after the chase days it is listed for the company manager and the COO.
+    const [tenders, quotations] = await Promise.all([this.store.list('tenders', { companyId: allowed }), this.store.list('quotations', { companyId: allowed })]);
+    const linked = new Set(rows.flatMap((c) => (c.source ? [`${c.source.kind}:${c.source.id}`] : [])));
+    // A tender whose accepted quotation became the contract is covered too.
+    for (const c of rows) if (c.source?.kind === 'quotation') { const q = quotations.find((x) => x.id === c.source!.id); if (q?.tenderId) linked.add(`tender:${q.tenderId}`); }
+    for (const c of rows) if (c.source?.kind === 'tender') for (const q of quotations) if (q.tenderId === c.source.id) linked.add(`quotation:${q.id}`);
+    const chaseDays = RULES.flowHandoffs.value.contractChaseDays;
+    const wins = [
+      ...tenders
+        .filter((t) => (t.status === 'won' || t.outcome?.status === 'won') && !linked.has(`tender:${t.id}`))
+        .map((t) => ({ kind: 'tender' as const, id: t.id, companyId: t.companyId, ref: t.ref, title: `${t.title} (${t.buyer})`, wonOn: (t.outcome?.at ?? t.closesOn).slice(0, 10), monthly: quotations.find((q) => q.tenderId === t.id && q.status === 'accepted')?.monthlyTotal ?? t.estMonthly ?? null })),
+      ...quotations
+        .filter((q) => q.status === 'accepted' && !linked.has(`quotation:${q.id}`))
+        .map((q) => ({ kind: 'quotation' as const, id: q.id, companyId: q.companyId, ref: q.ref, title: `${q.client}, ${q.siteName}`, wonOn: (q.decided?.at ?? q.approvedAt ?? q.preparedAt).slice(0, 10), monthly: q.monthlyTotal })),
+    ].map((w) => ({ ...w, companyName: companies.find((x) => x.id === w.companyId)?.name ?? w.companyId, days: daysBetween(w.wonOn, today) }));
     return {
       rule: RULES.contracts.value,
+      chaseDays,
+      /** Wins with no contract after the chase days, oldest first. */
+      noContract: wins.filter((w) => w.days > chaseDays).sort((a, b) => b.days - a.days),
       canAdd: own.map((id) => ({
         companyId: id,
         companyName: companies.find((x) => x.id === id)?.name ?? id,
+        /** Flow gap 3: the wins a new contract can be started from, with the approved monthly price. */
+        wins: wins.filter((w) => w.companyId === id).map((w) => ({ kind: w.kind, id: w.id, ref: w.ref, title: w.title, monthly: w.monthly })),
         clients: accounts.filter((a) => a.companyId === id && a.stage !== 'ended').map((a) => ({ id: a.id, name: a.name, siteIds: a.siteIds })),
         sites: ownSites
           .filter((x) => x.companyId === id)
@@ -29568,6 +30516,7 @@ export class PrimaService {
     } else if (action === 'activate') {
       to = go(['ready'], 'active');
       if (today < c.startOn) throw new BadRequest(`The contract starts on ${c.startOn}.`);
+      if (c.source?.belowQuote && !c.source.coo) throw new BadRequest(`The price is below the approved ${c.source.ref}; the COO confirms it before go-live.`);
     } else if (action === 'suspend') {
       to = go(['active'], 'suspended');
       if (!text) throw new BadRequest('Say why the service is suspended.');
@@ -29580,7 +30529,51 @@ export class PrimaService {
     } else throw new BadRequest('Unknown step.');
     patch.state = to;
     patch.history = [...c.history, { at: this.now(), by: user.name, from: c.state, to, note: text }];
+    if (to === 'terminated')
+      // Flow gaps batch 4 (29 Nov 2026): shifts already published after the last day come off the roster in the same
+      // step, so guards are not sent to a site the client no longer pays for. They go back to draft with the guard still
+      // named, so Operations sees whom to move.
+      return this.writeContract(user, c, () => ({ patch, summary: `${c.state} to ${to}: ${text}.` }), null, (tx, cur) => this.rosterOffAfterEnd(tx, user, cur, patch.endedOn!));
     return this.saveContract(user, c, patch, `${c.state} to ${to}${text ? `: ${text}` : ''}.`);
+  }
+
+  private async rosterOffAfterEnd(tx: Store, user: User, c: Contract, lastDay: IsoDate) {
+    // Review fix (Fauzan, 29 Nov 2026): coverage is checked for each shift date, not per site. A shift stays published
+    // only when another contract that really stands covers that date at that site: not terminated, started on or
+    // before the date and not ended before it, and not an unconfirmed one (a price below the approved quote still
+    // waiting for the COO cannot go live, so it covers nothing). A 30 Nov end with a 15 Dec replacement takes
+    // 1-14 Dec off the roster and keeps 15 Dec onwards.
+    const others = (await tx.list('contracts', { companyId: c.companyId })).filter((x) => x.id !== c.id && contractStands(x));
+    const covered = (siteId: Id, date: IsoDate) =>
+      others.some((x) => x.siteIds.includes(siteId) && x.startOn <= date && date <= (x.endedOn ?? x.endOn));
+    let count = 0;
+    let kept = 0;
+    const sites: Id[] = [];
+    const dates = new Set<IsoDate>();
+    for (const siteId of c.siteIds) {
+      const after = (await tx.list('shifts', { siteId })).filter((s) => s.date > lastDay && s.status === 'published');
+      const off = after.filter((s) => !covered(siteId, s.date));
+      kept += after.length - off.length;
+      for (const s of off) {
+        await tx.update('shifts', s.id, { status: 'draft' });
+        dates.add(s.date);
+      }
+      if (off.length) sites.push(siteId);
+      count += off.length;
+    }
+    const sorted = [...dates].sort();
+    const range = sorted.length ? { from: sorted[0], to: sorted[sorted.length - 1] } : null;
+    await tx.update('contracts', c.id, { rosterCleared: { count, siteIds: sites, after: lastDay, at: this.now(), kept, dates: range } });
+    if (count)
+      await tx.audit({
+        at: this.now(),
+        actor: user.name,
+        companyId: c.companyId,
+        action: 'roster.contract_end',
+        entity: 'contract',
+        entityId: c.id,
+        summary: `${c.ref} ended on ${lastDay}: ${count} published shifts from ${range!.from} to ${range!.to} with no other contract covering the date taken off the roster${kept ? `; ${kept} covered by another contract kept` : ''}.`,
+      });
   }
 
   /** Day 1, 7, 14 and 30 reviews after go-live; day 30 checks the first invoice against the contract. */
@@ -29633,6 +30626,10 @@ export class PrimaService {
       bond?: { amount: number; ref: string; expiresOn: IsoDate } | null;
       /** The copy of the signed contract or letter of award. */
       proof?: ProofInput[];
+      /** Flow gap 3: the won tender or accepted quotation this contract comes from. */
+      from?: { kind: 'tender' | 'quotation'; id: Id } | null;
+      /** Flow gap 3: why the contract price is below the approved price (the COO confirms it). */
+      belowReason?: string | null;
     },
     /**
      * Office P81 real-data import only (OrgImportService; the API never passes it): a contract already running, keyed
@@ -29643,6 +30640,7 @@ export class PrimaService {
   ) {
     const companyId = String(input.companyId ?? '');
     if (this.contractRoleOf(user, companyId) !== 'manager') throw new AccessDenied('view', '(the company manager records a signed contract)');
+    await this.assertCompanyTakesWork(companyId);
     // Master plan W15 was a hard stop here. Fauzan, 2 Nov 2026 14:59Z: no legal-only blocks for staff; a contract
     // recorded while the KDN licence is past its expiry goes to the directors' legal flags (directorLegalFlags).
     const acct = input.clientAccountId ? await this.store.get('clientAccounts', String(input.clientAccountId)) : null;
@@ -29697,6 +30695,8 @@ export class PrimaService {
     if (!(sla.replaceAbsentMinutes > 0 && sla.replaceAbsentMinutes <= 1440) || !(sla.incidentReportHours > 0 && sla.incidentReportHours <= 168) || !(sla.monthlyReportByDay >= 1 && sla.monthlyReportByDay <= 28))
       throw new BadRequest('Check the service levels: replacement in minutes, incident report in hours, monthly report by a day from 1 to 28.');
     const terms = this.contractTerms(input, input.startOn);
+    const firstVersion = { billingMethod: input.billingMethod, posts: cPosts, fixedFee: fixed ? Math.round(Number(input.fixedFee) * 100) / 100 : null } as ContractVersion;
+    const source = input.from ? await this.contractSourceFor(companyId, input.from, existing, contractBilling(firstVersion, input.startOn.slice(0, 7), RULES.contracts.value.daysPerMonthM1).total, input.belowReason) : null;
     const rec = this.proofRecords(user, companyId, null, input.proof ?? [], {}, { documentsOnly: true });
     if (!rec.docs.length && !opts.imported) throw new BadRequest(`Attach the copy of the signed ${paperKind === 'loa' ? 'letter of award' : 'contract'}.`);
     const docs = rec.docs.map((d) => ({ ...d, caption: d.caption || `${signedRef}: ${paperKind === 'loa' ? 'letter of award' : 'signed contract'}` }));
@@ -29739,8 +30739,12 @@ export class PrimaService {
       rounds: [],
       renewals: [],
       variationDocs: [],
+      source,
     };
     return this.store.transaction(async (tx) => {
+      // One contract per win: a second contract from the same tender or quotation is refused inside the write.
+      if (source && (await tx.list('contracts', { companyId })).some((x) => x.source?.kind === source.kind && x.source.id === source.id))
+        throw new BadRequest(`${source.ref} already has a contract.`);
       await this.saveProof(tx, { photos: [], docs });
       await tx.insert('contracts', contract);
       await this.syncClientFromContract(tx, contract.clientAccountId, siteIds, input.endOn);
@@ -29751,9 +30755,54 @@ export class PrimaService {
         action: 'contract.add',
         entity: 'contract',
         entityId: contract.id,
-        summary: `${signedRef}: ${clientName} ${paperKind === 'loa' ? 'letter of award' : 'contract'} recorded ${docs.length ? 'with its copy' : 'by import, copy to file on mobilisation'}, ${input.startOn} to ${input.endOn}; mobilisation opened.`,
+        summary: `${signedRef}: ${clientName} ${paperKind === 'loa' ? 'letter of award' : 'contract'} recorded ${docs.length ? 'with its copy' : 'by import, copy to file on mobilisation'}, ${input.startOn} to ${input.endOn}; mobilisation opened.${source ? ` From ${source.kind} ${source.ref}${source.belowQuote ? `, RM${source.contracted.toFixed(2)} a month is below the approved RM${(source.quoted ?? 0).toFixed(2)} (${source.reason}); waits for the COO` : ''}.` : ''}`,
       });
       return contract;
+    });
+  }
+
+  /**
+   * Flow gap 3 (Fauzan, 28 Nov 2026): the won tender or accepted quotation a contract is started from, with its price. A
+   * contract below the approved monthly price needs the company manager's reason here and the COO's confirmation.
+   */
+  private async contractSourceFor(companyId: Id, from: { kind: 'tender' | 'quotation'; id: Id }, existing: Contract[], contracted: number, belowReason?: string | null): Promise<ContractSource> {
+    const id = String(from.id ?? '').slice(0, 120);
+    let ref: string;
+    let quoted: number | null;
+    if (from.kind === 'quotation') {
+      const q = await this.store.get('quotations', id);
+      if (!q || q.companyId !== companyId) throw new BadRequest('Choose a quotation of this company.');
+      if (q.status !== 'accepted') throw new BadRequest(`${q.ref} has not been accepted by the client.`);
+      ref = q.ref;
+      quoted = q.monthlyTotal > 0 ? q.monthlyTotal : null;
+    } else if (from.kind === 'tender') {
+      const t = await this.store.get('tenders', id);
+      if (!t || t.companyId !== companyId) throw new BadRequest('Choose a tender of this company.');
+      if (t.status !== 'won' && t.outcome?.status !== 'won') throw new BadRequest(`${t.ref} is not marked won.`);
+      ref = t.ref;
+      // The accepted quotation for the tender is the approved price when there is one; else the tender's estimate.
+      const q = (await this.store.list('quotations', { companyId })).find((x) => x.tenderId === t.id && x.status === 'accepted');
+      quoted = q && q.monthlyTotal > 0 ? q.monthlyTotal : t.estMonthly && t.estMonthly > 0 ? t.estMonthly : null;
+    } else throw new BadRequest('Choose a won tender or an accepted quotation.');
+    if (existing.some((c) => c.source?.kind === from.kind && c.source.id === id)) throw new BadRequest(`${ref} already has a contract.`);
+    const pct = RULES.flowHandoffs.value.belowQuotePct;
+    const belowQuote = quoted != null && contracted < quoted * (1 - pct / 100);
+    const reason = String(belowReason ?? '').trim().slice(0, 300);
+    if (belowQuote && reason.length < 10)
+      throw new BadRequest(`The contract bills RM${contracted.toFixed(2)} a month, below the approved RM${quoted!.toFixed(2)}. Say why; the COO confirms it before go-live.`);
+    return { kind: from.kind, id, ref, quoted, contracted, belowQuote, reason: belowQuote ? reason : null, coo: null };
+  }
+
+  /** Flow gap 3: the COO confirms a contract priced below the approved quotation or tender, with a comment. */
+  async confirmContractPrice(user: User, id: Id, note: string) {
+    if (!(user.role === 'pwvsb_officer' && user.opsTier === 'coo')) throw new AccessDenied('view', '(the COO confirms a contract below the approved price)');
+    const c = await this.store.get('contracts', String(id ?? '').slice(0, 120));
+    if (!c) throw new NotFound('Contract');
+    const text = requireApprovalReason(note);
+    return this.writeContract(user, c, (cur, at) => {
+      if (!cur.source?.belowQuote) throw new BadRequest('This contract is not below its approved price.');
+      if (cur.source.coo) throw new BadRequest('The COO has already confirmed this price.');
+      return { patch: { source: { ...cur.source, coo: { by: user.name, byId: user.id, at, note: text } } }, summary: `COO confirmed RM${cur.source.contracted.toFixed(2)} a month, below the approved RM${(cur.source.quoted ?? 0).toFixed(2)}: ${text}` };
     });
   }
 
@@ -30152,6 +31201,163 @@ export class PrimaService {
   // and posts to SQL Account. The Vice Chairman no longer consents to the monthly run; they consent to each salary amount
   // when it is set (a basic pay change), Fauzan 1 Nov 2026.
 
+  /**
+   * Flow gap 7 (Fauzan, 28 Nov 2026 "All 9 gaps"): the yearly pay review for one employer. HR, the HR Director and the
+   * leaders see it; the company manager does not (pay amounts stay with HR).
+   */
+  async payReview(user: User, companyId: Id, year: string) {
+    const role = this.staffPayRoleOf(user);
+    if (!role || role === 'finance' || user.role === 'company_manager') throw new AccessDenied('hr.monitor', '(the yearly pay review)');
+    if (!(await this.staffPayEmployers(user)).includes(companyId)) throw new NotFound('Employer');
+    if (!/^\d{4}$/.test(String(year))) throw new BadRequest('Give the year as YYYY.');
+    if (this.store.hasTable && !(await this.store.hasTable('payReviews'))) return { installed: false as const, review: null, can: null, totals: null };
+    const r = (await this.store.get('payReviews', `prv-${companyId}-${year}`)) ?? null;
+    const totals = r ? this.payReviewTotals(r) : null;
+    const today = this.today();
+    const hr = role === 'hr';
+    const cos = role === 'cos';
+    // Nobody decides or records consent on a review that changes their own pay.
+    const ownPay = !!r && !!user.personId && r.lines.some((l) => l.personId === user.personId && (l.increment > 0 || l.bonus > 0));
+    return {
+      installed: true as const,
+      review: r,
+      totals,
+      can: {
+        open: hr && !r,
+        edit: hr && !!r && r.status === 'draft',
+        submit: hr && !!r && r.status === 'draft' && r.lines.length > 0,
+        decide: cos && !!r && r.status === 'submitted' && r.prepared.byId !== user.id && r.submitted?.byId !== user.id && !ownPay,
+        // Two people stand behind each consent: the one who records it is not the one who approved (B1, 23 Nov 2026).
+        consent: vcRecorder(user) && !!r && r.status === 'approved' && r.approved?.byId !== user.id && !ownPay,
+        apply: hr && !!r && r.status === 'consented' && today >= `${r.effectivePeriod}-01`,
+      },
+    };
+  }
+
+  private payReviewTotals(r: PayReview) {
+    const inc = Math.round(r.lines.reduce((n, l) => n + l.increment, 0) * 100) / 100;
+    const bonus = Math.round(r.lines.reduce((n, l) => n + l.bonus, 0) * 100) / 100;
+    return { increment: inc, bonus, overIncrement: inc > r.budgetIncrement, overBonus: bonus > r.budgetBonus, people: r.lines.filter((l) => l.increment > 0 || l.bonus > 0).length };
+  }
+
+  async payReviewAct(
+    user: User,
+    companyId: Id,
+    year: string,
+    action: 'open' | 'line' | 'submit' | 'approve' | 'return' | 'consent' | 'apply',
+    body: { effectivePeriod?: unknown; budgetIncrement?: unknown; budgetBonus?: unknown; personId?: unknown; increment?: unknown; bonus?: unknown; note?: unknown; overBudgetReason?: unknown; how?: unknown; givenOn?: unknown } = {},
+  ) {
+    const view = await this.payReview(user, companyId, year);
+    if (!view.installed) throw new BadRequest('The yearly pay review is not installed in this database yet (module pay-review-v1).');
+    const id = `prv-${companyId}-${year}`;
+    await this.store.lock?.('payReviews', id);
+    const r = (await this.store.get('payReviews', id)) ?? null;
+    const at = this.now();
+    const today = this.today();
+    const step = { by: user.name, byId: user.id, at };
+    const note = String(body.note ?? '').trim().slice(0, 300);
+    const money = (v: unknown, what: string) => {
+      const n = Math.round(Number(v ?? 0) * 100) / 100;
+      if (!isMoney(n) || n < 0) throw new BadRequest(`Give ${what} in RM (0 or more).`);
+      return n;
+    };
+    const can = view.can!;
+    let next: PayReview;
+    let changes: PayChange[] = [];
+    let basics: { personId: Id; basicPay: number }[] = [];
+    let summary: string;
+    if (action === 'open') {
+      if (!can.open) throw new BadRequest(r ? 'This year\'s review is already open.' : 'HR opens the yearly pay review.');
+      const period = String(body.effectivePeriod ?? '');
+      if (!/^\d{4}-\d{2}$/.test(period) || period < today.slice(0, 7)) throw new BadRequest('Give the month the increments start, as YYYY-MM, this month or later.');
+      const [people, appraisals] = await Promise.all([this.store.list('people', { companyId }), this.store.list('staffAppraisals', { companyId })]);
+      const lines = people
+        .filter((p) => p.role === 'office' && p.status !== 'left' && !p.leaving && p.basicPay != null)
+        .sort((a, b) => a.staffNo.localeCompare(b.staffNo))
+        .map((p) => ({ personId: p.id, staffNo: p.staffNo, name: p.name, score: appraisals.find((a) => a.personId === p.id && a.year === year && a.closed)?.rating ?? null, basic: p.basicPay ?? 0, increment: 0, bonus: 0, note: '' }));
+      next = { id, companyId, year, effectivePeriod: period, budgetIncrement: money(body.budgetIncrement, 'the increments budget a month'), budgetBonus: money(body.budgetBonus, 'the bonus budget'), status: 'draft', lines, prepared: step, overBudgetReason: null, submitted: null, approved: null, returns: [], vc: null, applied: null };
+      summary = `${year} pay review opened for ${lines.length} staff, effective ${period}`;
+    } else {
+      if (!r) throw new BadRequest('Open the review first.');
+      if (action === 'line') {
+        if (!can.edit) throw new BadRequest('The review can be changed while it is with HR.');
+        const pid = String(body.personId ?? '');
+        const line = r.lines.find((l) => l.personId === pid);
+        if (!line) throw new BadRequest('Choose a staff member on the review.');
+        if (user.personId && line.personId === user.personId) throw new BadRequest('Your own increment and bonus are set by another HR person.');
+        const increment = money(body.increment, 'the increment a month');
+        const bonus = money(body.bonus, 'the bonus');
+        if (increment > line.basic) throw new BadRequest('An increment above the current basic pay is not a yearly increment; use a promotion.');
+        next = { ...r, lines: r.lines.map((l) => (l.personId === pid ? { ...l, increment, bonus, note } : l)) };
+        summary = `${line.staffNo}: increment RM${increment.toFixed(2)} a month, bonus RM${bonus.toFixed(2)}`;
+      } else if (action === 'submit') {
+        if (!can.submit) throw new BadRequest('HR sends the review while it is a draft.');
+        const t = this.payReviewTotals(r);
+        const over = String(body.overBudgetReason ?? '').trim().slice(0, 300);
+        if ((t.overIncrement || t.overBonus) && over.length < 10) throw new BadRequest('The review is over the budget. Say why.');
+        next = { ...r, status: 'submitted', submitted: step, overBudgetReason: t.overIncrement || t.overBonus ? over : null };
+        summary = `sent to the HR Director: increments RM${t.increment.toFixed(2)} a month, bonus RM${t.bonus.toFixed(2)}`;
+      } else if (action === 'approve' || action === 'return') {
+        if (!can.decide) throw new AccessDenied('view', '(the Chief of Staff or the Deputy decides the review, not the person who prepared it and not anyone whose pay it changes)');
+        const text = requireApprovalReason(note, action === 'approve' ? 'approve' : 'send it back');
+        next = action === 'approve' ? { ...r, status: 'approved', approved: { ...step, note: text } } : { ...r, status: 'draft', submitted: null, returns: [...r.returns, { ...step, note: text }] };
+        summary = action === 'approve' ? `approved by the HR Director: ${text}` : `sent back to HR: ${text}`;
+      } else if (action === 'consent') {
+        if (!can.consent) throw new BadRequest('The Vice Chairman consents after the HR Director approves. The Chief of Staff, the Deputy or the HR Administrator records it, not the person who approved and not anyone whose pay it changes.');
+        const how = (['app', 'call', 'meeting', 'letter'] as const).find((x) => x === body.how);
+        const givenOn = String(body.givenOn ?? '').slice(0, 10);
+        if (!how) throw new BadRequest('Say how the Vice Chairman consented (app, call, meeting or letter).');
+        if (!isRealDate(givenOn) || givenOn > today) throw new BadRequest('Give the day of the consent (up to today).');
+        if (note.length < 3) throw new BadRequest('Write what the Vice Chairman said.');
+        next = { ...r, status: 'consented', vc: { how, givenOn, note, ...step } };
+        summary = `Vice Chairman consent recorded (${how}, ${givenOn}): ${note}`;
+      } else if (action === 'apply') {
+        if (!can.apply) throw new BadRequest(`Increments are applied from ${r.effectivePeriod}-01, after the Vice Chairman consents.`);
+        const run = await this.store.get('staffPayRuns', `sp-${companyId}-${r.effectivePeriod}`);
+        if (run && run.stage !== 'draft') throw new BadRequest(`${r.effectivePeriod} payroll is already submitted. Return it to HR first, so the new basic pay is used.`);
+        const people = await this.store.list('people', { companyId });
+        for (const l of r.lines.filter((x) => x.increment > 0)) {
+          const p = people.find((x) => x.id === l.personId);
+          if (!p || p.status === 'left') continue;
+          const to = Math.round(((p.basicPay ?? l.basic) + l.increment) * 100) / 100;
+          basics.push({ personId: p.id, basicPay: to });
+          changes.push({
+            id: `pc-${id}-${p.id}`.slice(0, 160),
+            companyId,
+            personId: p.id,
+            from: p.basicPay ?? null,
+            to,
+            reason: `${year} yearly pay review: increment RM${l.increment.toFixed(2)}`,
+            effectiveOn: `${r.effectivePeriod}-01`,
+            requestedBy: r.prepared.by,
+            requestedById: r.prepared.byId,
+            requestedAt: r.prepared.at,
+            status: 'verified',
+            decidedBy: r.approved?.by ?? null,
+            decidedAt: r.approved?.at ?? null,
+            note: r.approved?.note ?? null,
+            kind: 'PAY',
+            hrDirectorCheck: r.approved ? { by: r.approved.by, byId: r.approved.byId, at: r.approved.at, note: r.approved.note } : null,
+            vcConsent: r.vc ? { by: `Vice Chairman (recorded by ${r.vc.by})`, byId: r.vc.byId, at: r.vc.at, note: r.vc.note } : null,
+            applied: { at, by: user.name },
+          });
+        }
+        next = { ...r, status: 'applied', applied: { ...step, payChangeIds: changes.map((c) => c.id) } };
+        summary = `${changes.length} increments applied to basic pay from ${r.effectivePeriod}; bonuses are paid in that month's payroll`;
+      } else throw new BadRequest('Unknown step.');
+    }
+    return this.store.transaction(async (tx) => {
+      const cur = await tx.get('payReviews', id);
+      if ((cur?.status ?? null) !== (r?.status ?? null)) throw new BadRequest('The review changed; reload it.');
+      if (cur) await tx.update('payReviews', id, next);
+      else await tx.insert('payReviews', next);
+      for (const c of changes) await tx.insert('payChanges', c);
+      for (const b of basics) await tx.update('people', b.personId, { basicPay: b.basicPay });
+      await tx.audit({ at, actor: user.name, companyId, action: `pay_review.${action}`, entity: 'pay_review', entityId: id, summary: `${year} pay review: ${summary}.` });
+      return (await tx.get('payReviews', id))!;
+    });
+  }
+
   /** What a user does in staff payroll. 'view' is group leadership and a company manager for their own company. */
   private staffPayRoleOf(user: User): 'hr' | 'cos' | 'coo' | 'finance' | 'view' | null {
     return staffPayRole(user);
@@ -30187,7 +31393,7 @@ export class PrimaService {
     const sum = (k: keyof StaffPayLine) => Math.round(lines.reduce((n, l) => n + ((l[k] as number | undefined) ?? 0), 0) * 100) / 100;
     const zakatByBody: Record<string, number> = {};
     for (const l of lines) if ((l.zakat ?? 0) > 0 && l.zakatBody) zakatByBody[l.zakatBody] = Math.round(((zakatByBody[l.zakatBody] ?? 0) + l.zakat!) * 100) / 100;
-    const employer = Math.round((sum('epfEr') + sum('socsoEr') + sum('eisEr') + sum('hrd')) * 100) / 100;
+    const employer = Math.round((sum('epfEr') + sum('epfEeBorne') + sum('socsoEr') + sum('eisEr') + sum('hrd')) * 100) / 100;
     return {
       headcount: lines.length,
       gross: sum('gross'),
@@ -30341,6 +31547,17 @@ export class PrimaService {
       // built-in copies or not yet checked, and PCB estimates. Shown only to the directors who answer for them; never
       // labelled compliant; no block on the routine payroll steps.
       directorChecks: ['cos', 'vc'].includes(role) || user.leadership === 'finance_director' || user.opsTier === 'ceo' ? staffPayDirectorChecks(run) : [],
+      // Group board pay: the PCB check on the EPF employee share the company pays, for the CEO only (Fauzan, 29 Nov
+      // 2026: "Just put the flag on my view only").
+      ceoChecks:
+        user.opsTier === 'ceo'
+          ? run.lines
+              .filter((l) => (l.epfEeBorne ?? 0) > 0)
+              .map((l) => ({
+                key: `board-epf:${l.personId}`,
+                text: `${l.name}: EPF employee share RM${(l.epfEeBorne ?? 0).toFixed(2)} paid by the company, not deducted. Check the PCB in e-PCB, because an employer-paid share counts as income.`,
+              }))
+          : [],
       companyName: co?.name ?? 'PWVSB (central staff)',
       totals: this.staffPayTotals(run.lines),
       waitingOn: this.staffPayWaiting(run.stage),
@@ -30369,8 +31586,169 @@ export class PrimaService {
           (role === 'finance' && run.stage === 'coo_approved'),
         export: (role === 'finance' || this.staffPayMaker(user)) && (run.stage === 'coo_approved' || run.stage === 'paid'),
         bankFile: role === 'finance' && (run.stage === 'coo_approved' || run.stage === 'paid'),
+        // Flow gap 2: after payday, HR records arrears and Finance records a salary the bank did not pay.
+        raiseArrears: role === 'hr' && run.stage === 'paid',
+        raiseRepay: role === 'finance' && run.stage === 'paid',
       },
+      /** Flow gap 2: fixes after payday on this month, with what this user may do to each. */
+      afterPay: await Promise.all(
+        (run.afterPay ?? []).map(async (fx) => {
+          const outsideRun = await this.arrearsOutsideRun(run, fx);
+          return { ...fx, outsideRunDue: outsideRun, can: this.staffPayFixCan(user, role, fx, standIn, outsideRun) };
+        }),
+      ),
     };
+  }
+
+  /** Flow gap 2: what this user may do to one fix after payday. Never the person who raised it, never their own pay. */
+  private staffPayFixCan(user: User, role: ReturnType<PrimaService['staffPayRoleOf']>, fx: StaffPayFix, standIn: boolean, outsideRun = false) {
+    const other = fx.raised.byId !== user.id && user.personId !== fx.personId;
+    const decide = fx.status === 'waiting' && other && (fx.kind === 'arrears' ? role === 'cos' || standIn : role === 'hr' || role === 'cos');
+    const payable = fx.status === 'approved' && (fx.kind === 'repay' || outsideRun);
+    return { approve: decide, refuse: decide, pay: payable && role === 'finance' && other && fx.approved?.byId !== user.id };
+  }
+
+  /**
+   * Review fix (Fauzan, 29 Nov 2026): approved arrears for someone no payroll month will pay any more (they left, or
+   * moved to another employer) would otherwise wait forever. Finance pays those on their own, like a salary paid again,
+   * and HR declares EPF, SOCSO, EIS and PCB on the payment by hand.
+   */
+  private async arrearsOutsideRun(run: StaffPayRun, fx: StaffPayFix, st: Store = this.store): Promise<boolean> {
+    if (fx.kind !== 'arrears' || fx.status !== 'approved') return false;
+    const p = await st.get('people', fx.personId);
+    if (!p) return true;
+    const following = staffPayNextPeriod(run.period);
+    const current = this.today().slice(0, 7);
+    let next = following > current ? following : current;
+    // The month already paid for this employer cannot take it any more; the one after it is the next chance.
+    const nextRun = await st.get('staffPayRuns', `sp-${run.companyId}-${next}`);
+    if (nextRun?.stage === 'paid') next = staffPayNextPeriod(next);
+    return p.companyId !== run.companyId || !this.paidInPeriod(p, next);
+  }
+
+  /**
+   * Flow gap 2 (Fauzan, 28 Nov 2026 "All 9 gaps"): fixing pay after payday on a paid month.
+   * - arrears: HR records money still owed (too little paid, or a joiner left out); the Chief of Staff or Deputy approves
+   *   with a reason; next month's run pays it as its own line, so EPF, SOCSO, EIS and PCB are worked out with it.
+   * - repay: Finance records a salary the bank did not pay, with the bank's reason; HR confirms the account on record is
+   *   now right; another Finance person pays it again and records the bank reference and date.
+   * Overpayments are recovered through the integrity overpayment list (PR #183), not here.
+   */
+  async staffPayFixAct(
+    user: User,
+    runId: Id,
+    action: 'arrears' | 'repay' | 'approve' | 'refuse' | 'paid',
+    input: { fixId?: Id; personId?: Id; amount?: number; reason?: string; note?: string; bankRef?: string; paidOn?: IsoDate } = {},
+  ) {
+    const view = await this.staffPayRun(user, runId);
+    const role = view.role;
+    const at = this.now();
+    const step = (note: string) => ({ by: user.name, byId: user.id, at, note });
+    return this.store.transaction(async (tx) => {
+      await tx.lock?.('staffPayRuns', runId);
+      const run = await tx.get('staffPayRuns', runId);
+      if (!run) throw new NotFound('Payroll month');
+      if (run.stage !== 'paid') throw new BadRequest('Fixes after payday are made on a month that has been paid. Before that, return the month to HR.');
+      const list = run.afterPay ?? [];
+      let next: StaffPayFix[];
+      let summary: string;
+      if (action === 'arrears' || action === 'repay') {
+        if (action === 'arrears' && role !== 'hr') throw new AccessDenied('hr.monitor', '(HR records arrears)');
+        if (action === 'repay' && role !== 'finance') throw new AccessDenied('view', '(Finance records a salary the bank did not pay)');
+        const reason = String(input.reason ?? '').trim().slice(0, 500);
+        if (reason.length < 5) throw new BadRequest(action === 'repay' ? "Give the bank's reason for not paying." : 'Say why this money is owed.');
+        const amount = Math.round(Number(input.amount) * 100) / 100;
+        if (!Number.isFinite(amount) || amount <= 0) throw new BadRequest('Give the amount above zero.');
+        const line = run.lines.find((l) => l.personId === input.personId);
+        let who: { id: Id; staffNo: string; name: string };
+        if (line) who = { id: line.personId, staffNo: line.staffNo, name: line.name };
+        else {
+          // Arrears may be for a joiner left out of the month; a salary the bank did not pay was on the month.
+          const p = input.personId ? await tx.get('people', input.personId) : undefined;
+          if (action === 'repay' || !p || p.companyId !== run.companyId || !this.paidInPeriod(p, run.period)) throw new NotFound('Staff member on this month');
+          who = { id: p.id, staffNo: p.staffNo, name: p.name };
+        }
+        if (user.personId === who.id) throw new BadRequest('Someone else records a fix to your own pay.');
+        if (action === 'repay') {
+          const owed = list.filter((x) => x.kind === 'repay' && x.personId === who.id && x.status !== 'refused').reduce((n, x) => n + x.amount, 0);
+          if (amount + owed > line!.net + 0.004) throw new BadRequest(`Only RM${line!.net.toFixed(2)} was due to ${who.name} this month.`);
+        }
+        const fx: StaffPayFix = {
+          id: `${run.id}-${action}-${list.length + 1}`,
+          kind: action,
+          personId: who.id,
+          staffNo: who.staffNo,
+          name: who.name,
+          amount,
+          reason,
+          raised: step(''),
+          approved: null,
+          refused: null,
+          status: 'waiting',
+          inRunId: null,
+          paid: null,
+        };
+        next = [...list, fx];
+        summary = action === 'arrears' ? `arrears of RM${amount.toFixed(2)} for ${who.staffNo} recorded: ${reason}` : `salary of RM${amount.toFixed(2)} for ${who.staffNo} not paid by the bank: ${reason}`;
+      } else {
+        const fx = list.find((x) => x.id === input.fixId);
+        if (!fx) throw new NotFound('Fix after payday');
+        const can = this.staffPayFixCan(user, role, fx, this.pilotApproves(user));
+        const note = String(input.note ?? '').trim().slice(0, 500);
+        let patch: Partial<StaffPayFix>;
+        if (action === 'approve') {
+          if (!can.approve) throw new AccessDenied('view', fx.kind === 'arrears' ? '(the Chief of Staff or Deputy approves arrears, never the person who raised them)' : '(HR confirms the account, never the person who raised it)');
+          if (fx.kind === 'repay') {
+            const p = await tx.get('people', fx.personId);
+            const problem = payAccountCheck(p?.bank as Person['bank']).problem;
+            if (problem) throw new BadRequest(`${problem}. Fix the salary account on the staff record first.`);
+          }
+          patch = { status: 'approved', approved: step(requireApprovalReason(note)) };
+          summary = fx.kind === 'arrears' ? `arrears for ${fx.staffNo} approved, to be paid in the next run` : `account for ${fx.staffNo} confirmed for paying again`;
+        } else if (action === 'refuse') {
+          if (!can.refuse) throw new AccessDenied('view', '(not yours to refuse)');
+          if (note.length < 3) throw new BadRequest('Give the reason.');
+          patch = { status: 'refused', refused: step(note) };
+          summary = `${fx.kind === 'arrears' ? 'arrears' : 'paying again'} for ${fx.staffNo} refused`;
+        } else {
+          const outsideRun = await this.arrearsOutsideRun(run, fx, tx);
+          const can2 = this.staffPayFixCan(user, role, fx, this.pilotApproves(user), outsideRun);
+          if (!can2.pay)
+            throw new AccessDenied(
+              'view',
+              fx.kind === 'arrears'
+                ? '(arrears are paid in the next payroll month; Finance pays them on their own only when that person is no longer on any month)'
+                : '(another Finance person pays it again, after HR confirmed the account)',
+            );
+          if (fx.kind === 'arrears') {
+            const p = await tx.get('people', fx.personId);
+            const problem = payAccountCheck(p?.bank as Person['bank']).problem;
+            if (problem) throw new BadRequest(`${problem}. HR records the former staff member's account on the staff record first.`);
+          }
+          const bankRef = String(input.bankRef ?? '').trim().slice(0, 60);
+          if (!bankRef) throw new BadRequest("Give the bank's payment reference.");
+          const paidOn = input.paidOn ?? this.today();
+          if (!/^\d{4}-\d{2}-\d{2}$/.test(paidOn) || paidOn > this.today()) throw new BadRequest('Give the date the bank paid.');
+          patch = { status: 'paid', paid: { ...step(note), bankRef, paidOn }, ...(fx.kind === 'arrears' ? { outsideRun: true } : {}) };
+          summary =
+            fx.kind === 'arrears'
+              ? `arrears for ${fx.staffNo} paid on their own (no longer on a payroll month), bank reference ${bankRef}; HR declares EPF, SOCSO, EIS and PCB on it by hand`
+              : `salary for ${fx.staffNo} paid again, bank reference ${bankRef}`;
+        }
+        next = list.map((x) => (x.id === fx.id ? { ...x, ...patch } : x));
+      }
+      await tx.update('staffPayRuns', runId, { afterPay: next });
+      await tx.audit({
+        at,
+        actor: user.name,
+        companyId: run.companyId === GROUP_EMPLOYER_ID ? null : run.companyId,
+        action: `payroll.after_pay.${action}`,
+        entity: 'staff_pay_run',
+        entityId: runId,
+        summary: `Staff payroll ${run.period} after payday: ${summary}.`,
+      });
+      return (await tx.get('staffPayRuns', runId))!;
+    });
   }
 
 
@@ -30421,6 +31799,22 @@ export class PrimaService {
       const list = await recovOf(p.id);
       if (list.length) recovMap.set(p.id, list);
     }
+    // Flow gap 2: arrears approved after an earlier month's payday are paid in this run, each in one run only.
+    const arrearsMap = new Map<Id, { id: string; label: string; amount: number }[]>();
+    const arrearsIds: Id[] = [];
+    for (const r of runs.filter((x) => x.id !== id && x.period < period))
+      for (const fx of r.afterPay ?? [])
+        if (fx.kind === 'arrears' && (fx.status === 'approved' || (fx.status === 'in_run' && fx.inRunId === id)) && people.some((p) => p.id === fx.personId && this.paidInPeriod(p, period))) {
+          arrearsMap.set(fx.personId, [...(arrearsMap.get(fx.personId) ?? []), { id: fx.id, label: `Arrears for ${r.period}`, amount: fx.amount }]);
+          arrearsIds.push(fx.id);
+        }
+    // Flow gap 7: the yearly bonus from a consented pay review is paid in its effective month.
+    const bonusMap = new Map<Id, { id: string; label: string; amount: number }[]>();
+    if (!this.store.hasTable || (await this.store.hasTable('payReviews')))
+      for (const rv of (await this.store.list('payReviews', { companyId })).filter((x) => x.effectivePeriod === period && (x.status === 'consented' || x.status === 'applied')))
+        for (const l of rv.lines.filter((x) => x.bonus > 0)) bonusMap.set(l.personId, [...(bonusMap.get(l.personId) ?? []), { id: `${rv.id}-${l.personId}`, label: `Bonus ${rv.year}`, amount: l.bonus }]);
+    // Group board pay (Fauzan, 29 Nov 2026): the person's board post, from their account's post.
+    const boardPosts = await this.boardPostsOf();
     const lines = people
       .filter((p) => this.paidInPeriod(p, period))
       .sort((a, b) => a.staffNo.localeCompare(b.staffNo))
@@ -30455,6 +31849,9 @@ export class PrimaService {
           holidays: holidayOf.get(p.id),
           overtime: ot?.lines,
           recoveries: recovMap.get(p.id),
+          arrears: arrearsMap.get(p.id),
+          bonus: bonusMap.get(p.id),
+          boardPost: boardPosts.get(p.id) ?? null,
         });
         if (ot?.flags.length) built.flags = [...built.flags, ...ot.flags];
         return built;
@@ -30462,7 +31859,7 @@ export class PrimaService {
       .map((l) => this.flagOwnLine(user, l));
     const step = { by: user.name, byId: user.id, at: this.now(), note: '' };
     return this.store.transaction(async (tx) => {
-      if (existing) await tx.update('staffPayRuns', id, { lines, prepared: step });
+      if (existing) await tx.update('staffPayRuns', id, { lines, prepared: step, arrearsIds });
       else
         await tx.insert('staffPayRuns', {
           id,
@@ -30476,7 +31873,24 @@ export class PrimaService {
           cooApproved: null,
           paid: null,
           returns: [],
+          arrearsIds,
         });
+      // The arrears now sit in this run; a recalculation that leaves one out puts it back on the list.
+      for (const r of runs.filter((x) => x.id !== id && (x.afterPay ?? []).some((fx) => fx.kind === 'arrears' && (arrearsIds.includes(fx.id) || (fx.status === 'in_run' && fx.inRunId === id))))) {
+        const cur = await tx.get('staffPayRuns', r.id);
+        if (!cur) continue;
+        await tx.update('staffPayRuns', r.id, {
+          afterPay: (cur.afterPay ?? []).map((fx) =>
+            fx.kind !== 'arrears' || fx.status === 'paid' || fx.status === 'refused' || fx.status === 'waiting'
+              ? fx
+              : arrearsIds.includes(fx.id)
+                ? { ...fx, status: 'in_run' as const, inRunId: id }
+                : fx.inRunId === id
+                  ? { ...fx, status: 'approved' as const, inRunId: null }
+                  : fx,
+          ),
+        });
+      }
       await tx.audit({
         at: step.at,
         actor: user.name,
@@ -30659,6 +32073,17 @@ export class PrimaService {
       await tx.update('staffPayRuns', runId, patch);
       // Part P24: consented staff stay damage deducted in this run is marked recovered once the run is paid.
       if (action === 'pay') await this.inventory.markChargesRecovered(tx, cur.lines.flatMap((l) => l.recoveryIds ?? []), user);
+      // Flow gap 2: arrears paid in this run are marked paid on the month they belong to.
+      if (action === 'pay' && cur.arrearsIds?.length)
+        for (const r of await tx.list('staffPayRuns', { companyId: cur.companyId }))
+          if ((r.afterPay ?? []).some((fx) => cur.arrearsIds!.includes(fx.id)))
+            await tx.update('staffPayRuns', r.id, {
+              afterPay: (r.afterPay ?? []).map((fx) =>
+                cur.arrearsIds!.includes(fx.id) && fx.status === 'in_run' && fx.inRunId === cur.id
+                  ? { ...fx, status: 'paid' as const, paid: { ...step, bankRef: patch.paid!.bankRef, paidOn: patch.paid!.paidOn } }
+                  : fx,
+              ),
+            });
       if (action === 'pay' && (!this.store.hasTable || (await this.store.hasTable('ssRecs'))))
         for (const rid of cur.lines.flatMap((l) => l.recoveryIds ?? [])) {
           const r = (await tx.get('ssRecs', rid)) as { status?: string } | undefined;
@@ -30682,13 +32107,13 @@ export class PrimaService {
    * Draft files for Finance once the COO has approved: the bank's payroll upload, the SQL Account journal,
    * and the EPF, SOCSO and EIS, and PCB lists. Prima never sends them; Finance checks, uploads and files.
    */
-  async staffPayExport(user: User, runId: Id, kind: 'bank' | 'sql' | 'epf' | 'socso' | 'pcb' | 'zakat') {
+  async staffPayExport(user: User, runId: Id, kind: 'bank' | 'hlb' | 'maybank' | 'sql' | 'epf' | 'iakaun' | 'socso' | 'assist' | 'pcb' | 'zakat') {
     const view = await this.staffPayRun(user, runId);
     const exportProblem = staffZakatReleaseProblem(view.run) ?? (kind === 'sql' ? staffSqlOtherSharesProblem(view.run) : null);
     if (exportProblem) throw new BadRequest(exportProblem);
     if (!view.can.export) throw new BadRequest('Files are ready once the COO has approved.');
     // Only Finance takes the bank file, so nobody between HR and the bank can alter it (insider abuse audit, 27 Oct 2026).
-    if (kind === 'bank' && view.role !== 'finance') throw new AccessDenied('hr.pay', '(only Finance downloads the bank file)');
+    if ((kind === 'bank' || kind === 'hlb' || kind === 'maybank') && view.role !== 'finance') throw new AccessDenied('hr.pay', '(only Finance downloads the bank file)');
     const run = view.run;
     if (run.stage !== 'paid') {
       const statutoryProblem = await this.staffPayStatutoryProblem(run);
@@ -30705,7 +32130,7 @@ export class PrimaService {
     // The bank needs the full account, so Finance's file reads it from behind the HR wall. A line whose full number is
     // missing or does not match the account on the payslip says so, and Finance fixes it with HR before paying.
     const accounts =
-      kind === 'bank' && seesStaffAccounts(user)
+      (kind === 'bank' || kind === 'hlb' || kind === 'maybank') && seesStaffAccounts(user)
         ? new Map((await this.store.list('staffAccounts', { personId: run.lines.map((l) => l.personId) })).map((a) => [a.personId, a.accountFull]))
         : new Map<Id, string | null>();
     const fullAccount = (l: (typeof run.lines)[number]) => {
@@ -30716,6 +32141,98 @@ export class PrimaService {
     // Slice 3D: KWSP and PERKESO match contributions by IC and member number. The full IC comes from behind the HR wall
     // when HR takes the file; Finance's copy carries the masked IC and HR completes it before upload.
     const member = await this.contributionMembers(user, kind, run.lines.map((l) => l.personId));
+    if (kind === 'assist') return this.staffAssistFile(user, run, nos?.socso ?? null);
+    if (kind === 'iakaun') return this.staffKwspFile(user, run);
+    if (kind === 'hlb') {
+      // Hong Leong ConnectPro FF01 payroll sheet (Fauzan, 29 Nov 2026). Every problem is listed; no half file.
+      const problems: string[] = [];
+      const rows: (string | number)[][] = [];
+      for (const l of run.lines.filter((x) => x.net > 0)) {
+        const acct = fullAccount(l);
+        if (acct.startsWith('MISSING')) {
+          problems.push(`${l.staffNo}: full account number (ask HR)`);
+          continue;
+        }
+        try {
+          rows.push(hlbRow({ bankName: l.bank?.bank ?? '', account: acct, name: l.name, amount: l.net, reference: `SALARY ${run.period}`, details: l.staffNo }));
+        } catch (e) {
+          problems.push(`${l.staffNo}: ${e instanceof Error ? e.message : String(e)}`);
+        }
+      }
+      if (problems.length) throw new BadRequest(`The Hong Leong file needs: ${problems.slice(0, 10).join('; ')}${problems.length > 10 ? `; and ${problems.length - 10} more` : ''}.`);
+      await this.store.transaction(async (tx) =>
+        tx.audit({
+          at: this.now(),
+          actor: user.name,
+          companyId: run.companyId === GROUP_EMPLOYER_ID ? null : run.companyId,
+          action: 'payroll.export',
+          entity: 'staff_pay_run',
+          entityId: runId,
+          summary: `Staff payroll ${run.period}: Hong Leong payroll file taken (${rows.length} payments, control ${view.control.code}).`,
+        }),
+      );
+      return {
+        filename: `${run.companyId}-${run.period}-hongleong-payroll.xlsx`,
+        body: bytesToBase64(hlbPayrollXlsx(rows)),
+        encoding: 'base64' as const,
+        note: `Hong Leong ConnectPro payroll sheet (FF01 columns), ${rows.length} payments, total RM${view.control.net.toFixed(2)}. Check the total in ConnectPro before authorising. Prima does not upload it.`,
+      };
+    }
+    if (kind === 'maybank') {
+      // Maybank M2U Biz bulk payment CSV (Fauzan, 29 Nov 2026, from the bank's Maker & Checker guide). M2U Biz needs the
+      // payee's IC or passport for a Maybank account, so this file alone reads the full ID from behind the HR wall,
+      // server side, for the Finance member who takes it; the screen never shows it and the file is audited.
+      const ids = new Map((await this.store.list('staffIds', { personId: run.lines.map((l) => l.personId) })).map((r) => [r.personId, r.idFull]));
+      const people = new Map((await this.store.list('people', { id: run.lines.map((l) => l.personId) })).map((p) => [p.id, p]));
+      const problems: string[] = [];
+      const rows: string[][] = [];
+      for (const l of run.lines.filter((x) => x.net > 0)) {
+        const acct = fullAccount(l);
+        if (acct.startsWith('MISSING')) {
+          problems.push(`${l.staffNo}: full account number (ask HR)`);
+          continue;
+        }
+        const idFull = ids.get(l.personId);
+        if (!idFull) {
+          problems.push(`${l.staffNo}: full IC or passport (ask HR)`);
+          continue;
+        }
+        try {
+          const idKind = people.get(l.personId)?.nationality === 'NP' ? 'passport' : 'ic';
+          rows.push(maybankRow({ bankName: l.bank?.bank ?? '', account: acct, name: l.name, idKind, idNumber: idFull, amount: l.net, reference: `SALARY ${run.period}`, description: l.staffNo }));
+        } catch (e) {
+          problems.push(`${l.staffNo}: ${e instanceof Error ? e.message : String(e)}`);
+        }
+      }
+      if (problems.length) throw new BadRequest(`The Maybank file needs: ${problems.slice(0, 10).join('; ')}${problems.length > 10 ? `; and ${problems.length - 10} more` : ''}.`);
+      const employer = run.companyId === GROUP_EMPLOYER_ID ? 'PWVSB' : ((await this.store.get('companies', run.companyId))?.name ?? run.companyId);
+      let parts: string[];
+      try {
+        parts = maybankCsvParts({ employer, creditOn: this.today(), today: this.today(), reference: `SALARY ${run.period}`, description: `Staff salary ${run.period}`, rows });
+      } catch (e) {
+        throw new BadRequest(e instanceof Error ? e.message : String(e));
+      }
+      await this.store.transaction(async (tx) =>
+        tx.audit({
+          at: this.now(),
+          actor: user.name,
+          companyId: run.companyId === GROUP_EMPLOYER_ID ? null : run.companyId,
+          action: 'payroll.export',
+          entity: 'staff_pay_run',
+          entityId: runId,
+          summary: `Staff payroll ${run.period}: Maybank M2U Biz file taken (${rows.length} payments with full ID in ${parts.length} submission(s), control ${view.control.code}).`,
+        }),
+      );
+      const base = `${run.companyId}-${run.period}-maybank-m2u-biz`;
+      const enc = new TextEncoder();
+      const many = parts.length > 1;
+      return {
+        filename: many ? `${base}.zip` : `${base}.csv`,
+        body: many ? bytesToBase64(zipFiles(parts.map((p, i) => ({ name: `${base}-part${i + 1}-of-${parts.length}.csv`, data: enc.encode(p) })))) : parts[0],
+        ...(many ? { encoding: 'base64' as const } : {}),
+        note: `Maybank M2U Biz bulk payment CSV${many ? ` in ${parts.length} parts (each under the RM250,000 a submission limit; upload each part as its own submission)` : ''}, ${rows.length} payments, total RM${view.control.net.toFixed(2)}, crediting date today (change it in the file if paying later, at most 30 days ahead; upload by 3.30pm for today). Before the first upload, check against the template from M2U Biz: Bulk Payment Type "${MAYBANK_TO_CHECK.bulkPaymentType}", ID Type "${MAYBANK_TO_CHECK.idTypeIc}"/"${MAYBANK_TO_CHECK.idTypePassport}" and the bank names. Do not re-save it in Excel. A second person approves in M2U Biz; Prima does not upload it.`,
+      };
+    }
     if (kind === 'bank')
       rows = [
         ['Staff no', 'Name', 'Bank', 'Account', 'Amount', 'Reference'],
@@ -30729,6 +32246,7 @@ export class PrimaService {
         [end, a.salaries, `Staff salaries ${run.period}`, t.gross, 0],
         [end, a.claims, `Staff claims paid with salary ${run.period}`, t.claims, 0],
         [end, a.epfEr, `EPF employer ${run.period}`, run.lines.reduce((n, l) => n + l.epfEr, 0), 0],
+        ...(run.lines.some((l) => (l.epfEeBorne ?? 0) > 0) ? [[end, a.epfEr, `EPF employee share paid by the company (board) ${run.period}`, Math.round(run.lines.reduce((n, l) => n + (l.epfEeBorne ?? 0), 0) * 100) / 100, 0] as (string | number)[]] : []),
         [end, a.socsoEr, `SOCSO employer ${run.period}`, run.lines.reduce((n, l) => n + l.socsoEr, 0), 0],
         [end, a.eisEr, `EIS employer ${run.period}`, run.lines.reduce((n, l) => n + l.eisEr, 0), 0],
         [end, a.hrd, `HRD levy ${run.period}`, t.hrd, 0],
@@ -31918,6 +33436,22 @@ export class PrimaService {
     });
   }
 
+  /** Flow gap 5 (Fauzan, 28 Nov 2026): the staff member takes back a flexible work request HR has not answered. */
+  async withdrawFlex(user: User, id: Id, note: string) {
+    const text = String(note ?? '').trim().slice(0, 300);
+    if (text.length < 3) throw new BadRequest('Give the reason.');
+    return this.store.transaction(async (tx) => {
+      await tx.lock?.('flexRequests', id);
+      const r = await tx.get('flexRequests', id);
+      if (!r || r.userId !== user.id) throw new NotFound('Flexible work request');
+      if (r.status !== 'pending') throw new BadRequest('This request has been answered.');
+      const at = this.now();
+      const updated = await tx.update('flexRequests', id, { status: 'withdrawn', decidedBy: user.name, decidedById: user.id, decidedAt: at, note: text });
+      await tx.audit({ at, actor: user.name, companyId: r.companyId, action: 'hr.flex_withdraw', entity: 'flex_request', entityId: id, summary: `Flexible ${r.kind} request withdrawn by ${r.name}: ${text}` });
+      return updated;
+    });
+  }
+
   // ---------- HR Phase 3, slice 3B: joining and leaving (Fauzan, 2 Nov 2026) ----------
 
   /** HR's joining and leaving board: filings due (latest day), probation and retirement reminders, s.41A warnings. */
@@ -31938,7 +33472,7 @@ export class PrimaService {
       .filter((p) => p.role === 'office' && p.leaving?.kind === 'terminated' && p.leaving.lastDayOn >= addDays(today, -60))
       .filter((p) =>
         leaves.some(
-          (l) => l.personId === p.id && l.kind === 'MATERNITY' && l.status !== 'rejected' && l.to >= addDays(p.leaving!.lastDayOn, -RULES.familyLeave.value.maternityDays),
+          (l) => l.personId === p.id && l.kind === 'MATERNITY' && l.status !== 'rejected' && l.status !== 'cancelled' && l.to >= addDays(p.leaving!.lastDayOn, -RULES.familyLeave.value.maternityDays),
         ),
       )
       .map(brief);
@@ -32111,6 +33645,9 @@ export class PrimaService {
     if (!p || p.role !== 'office') throw new NotFound('Staff member');
     if (p.id === user.personId) throw new BadRequest('Someone else in HR works out your own final pay.');
     if (!p.leaving) throw new BadRequest('Record the leaving first.');
+    // Recheck W1 (28 Nov 2026): final pay waits for a clear exit, or the HR Director's release with a reason.
+    const exitBlock = await this.integrity.exitBlock(p);
+    if (exitBlock) throw new BadRequest(exitBlock);
     const on = p.leaving.lastDayOn;
     const f = await this.finalPayFigures(p, on, serviceYears(p.hiredOn, on));
     const money = (k: string, prima: number) => {
@@ -32200,9 +33737,16 @@ export class PrimaService {
     const applicantRows = seesApplicants(user) ? await this.store.list('applicants', {}) : [];
     const applicantCounts = new Map<string, number>();
     const hiredCounts = new Map<string, number>();
+    const notJoined = new Map<string, number>();
+    const lastHire = new Map<string, string>();
     for (const a of applicantRows) {
       applicantCounts.set(a.vacancyId, (applicantCounts.get(a.vacancyId) ?? 0) + 1);
       if (a.status === 'hired') hiredCounts.set(a.vacancyId, (hiredCounts.get(a.vacancyId) ?? 0) + 1);
+      if (a.status === 'hired' && !a.joined) notJoined.set(a.vacancyId, (notJoined.get(a.vacancyId) ?? 0) + 1);
+      if (a.status === 'hired') {
+        const on = [...a.history].reverse().find((h) => h.status === 'hired')?.at.slice(0, 10);
+        if (on && on > (lastHire.get(a.vacancyId) ?? '')) lastHire.set(a.vacancyId, on);
+      }
     }
     const romRegions = new Set(allUsers.filter((x) => x.opsTier === 'regional' && !x.integration).flatMap((x) => x.regionIds ?? []));
     return {
@@ -32223,7 +33767,33 @@ export class PrimaService {
           // Applicant counts only for those behind the applicants wall.
           applicantCount: seesApplicants(user) ? applicantCounts.get(v.id) ?? 0 : null,
           hiredCount: seesApplicants(user) ? hiredCounts.get(v.id) ?? 0 : null,
+          // Flow gaps batch 4: hired, but HR has not yet linked a staff record.
+          hiredNotJoined: seesApplicants(user) ? notJoined.get(v.id) ?? 0 : null,
+          ...this.perkesoView(user, v, (hiredCounts.get(v.id) ?? 0) >= v.headcount ? lastHire.get(v.id) ?? null : null),
         })),
+    };
+  }
+
+  /**
+   * PERKESO vacancy notices (EIS Act s.45F from 2 January 2027; rule HR-PERKESO-VACANCY). The first before the post is
+   * filled; the second within 7 days after it is filled (closed as filled, or the last place hired).
+   */
+  private perkesoView(user: User, v: Vacancy, allHiredOn: IsoDate | null) {
+    const r = RULES.perkesoVacancy.value;
+    const today = this.today();
+    const inForce = today >= r.from;
+    const n = v.perkeso ?? null;
+    const records = !user.integration && (this.writesAdvert(user, v) || this.companyHeadSigns(user, v));
+    const filledOn = v.status === 'filled' && v.closed ? v.closed.at.slice(0, 10) : allHiredOn;
+    const filledDue = filledOn && filledOn >= r.from && !n?.filled ? addDays(filledOn, r.filledNoticeDays) : null;
+    return {
+      perkesoInForce: inForce,
+      // Offers and hires wait for this from 2 January 2027.
+      perkesoVacancyNeeded: inForce && v.status === 'open' && !n?.vacancy,
+      perkesoFilledDue: filledDue,
+      perkesoFilledLate: !!filledDue && filledDue < today,
+      canPerkesoVacancy: records && !n?.vacancy && (v.status === 'open' || v.status === 'filled'),
+      canPerkesoFilled: records && !!filledOn && !n?.filled,
     };
   }
 
@@ -32276,7 +33846,7 @@ export class PrimaService {
   }
 
   /** The CEO approves or refuses (comment needed), then the company head signs the approval (comment needed). */
-  async vacancyStep(user: User, id: Id, action: 'ceo_approve' | 'ceo_refuse' | 'sign' | 'close', note: string) {
+  async vacancyStep(user: User, id: Id, action: 'ceo_approve' | 'ceo_refuse' | 'sign' | 'close' | 'perkeso_vacancy' | 'perkeso_filled', note: string) {
     const v = await this.store.get('vacancies', id);
     if (!v) throw new NotFound('Vacancy');
     const view = (await this.vacancies(user)).rows.find((r) => r.id === id);
@@ -32298,7 +33868,16 @@ export class PrimaService {
       const text = requireApprovalReason(note, 'sign');
       patch = { status: 'open', head: { by: user.name, byId: user.id, at, note: text } };
       summary = `approval signed by the company head: ${text}`;
+    } else if ((action === 'perkeso_vacancy' && view.canPerkesoVacancy) || (action === 'perkeso_filled' && view.canPerkesoFilled)) {
+      // Rule HR-PERKESO-VACANCY: the person records the reference PERKESO gave; Prima never files.
+      const ref = (note ?? '').trim().slice(0, 60);
+      if (ref.length < 3) throw new BadRequest('Give the reference PERKESO gave for this notice.');
+      const stamp = { by: user.name, byId: user.id, at, ref, on: this.today() };
+      const prev = v.perkeso ?? { vacancy: null, filled: null };
+      patch = { perkeso: action === 'perkeso_vacancy' ? { ...prev, vacancy: stamp } : { ...prev, filled: stamp } };
+      summary = `${action === 'perkeso_vacancy' ? 'vacancy' : 'filled'} notice to PERKESO recorded (ref ${ref})${action === 'perkeso_filled' && view.perkesoFilledLate ? `, after the ${RULES.perkesoVacancy.value.filledNoticeDays}-day limit` : ''}`;
     } else if (action === 'close' && view.canClose) {
+      if (v.status === 'open' && view.perkesoVacancyNeeded) throw new BadRequest('Record the vacancy notice to PERKESO first (EIS Act s.45F): it is needed before the post is filled.');
       const text = requireApprovalReason(note, 'close it');
       patch = { status: v.status === 'open' ? 'filled' : 'cancelled', closed: { by: user.name, byId: user.id, at, note: text } };
       closeNote = text;
@@ -32309,6 +33888,11 @@ export class PrimaService {
       await tx.lock?.('vacancies', id);
       const fresh = await tx.get('vacancies', id);
       if (!fresh || fresh.status !== v.status) throw new BadRequest('This vacancy changed since you opened it. Reload and look again.');
+      if (action === 'perkeso_vacancy' || action === 'perkeso_filled') {
+        const kept = fresh.perkeso ?? { vacancy: null, filled: null };
+        if ((action === 'perkeso_vacancy' ? kept.vacancy : kept.filled)) throw new BadRequest('This notice is already recorded.');
+        patch.perkeso = action === 'perkeso_vacancy' ? { ...kept, vacancy: patch.perkeso!.vacancy } : { ...kept, filled: patch.perkeso!.filled };
+      }
       // A closed vacancy takes its job post down with it; HR is reminded to remove posts made by hand.
       const ad = fresh.advert;
       if (closeNote !== null && ad && ad.status !== 'withdrawn') {
@@ -32554,8 +34138,40 @@ export class PrimaService {
       canAdd: keeps && vacancy.status === 'open',
       rows: rows
         .sort((a, b) => b.addedAt.localeCompare(a.addedAt))
-        .map((a) => ({ ...a, next: keeps ? PrimaService.APPLICANT_NEXT[a.status] : [] })),
+        .map((a) => ({ ...a, next: keeps ? PrimaService.APPLICANT_NEXT[a.status] : [], canLink: keeps && a.status === 'hired' && !a.joined })),
     };
+  }
+
+  /**
+   * Flow gaps batch 4 (29 Nov 2026): a hired applicant becomes a staff member. HR links the staff record it added for
+   * them and the start day, so the vacancy shows who joined and who is hired but not yet on the staff records.
+   */
+  async linkHiredApplicant(user: User, applicantId: Id, input: { personId?: unknown; staffNo?: unknown; startOn: unknown }) {
+    if (!seesApplicants(user) || !this.keepsHr(user)) throw new AccessDenied('hr.monitor', '(applicants)');
+    const id = String(applicantId ?? '').slice(0, 160);
+    await this.store.lock?.('applicants', id);
+    const a = await this.store.get('applicants', id);
+    if (!a || !(await this.vacancies(user)).rows.some((r) => r.id === a.vacancyId)) throw new NotFound('Applicant');
+    if (a.status !== 'hired') throw new BadRequest('Only a hired applicant is linked to a staff record.');
+    if (a.joined) throw new BadRequest('This applicant is already linked to a staff record.');
+    const staffNo = String(input.staffNo ?? '').trim().toUpperCase().slice(0, 40);
+    const p = input.personId
+      ? await this.store.get('people', String(input.personId).slice(0, 120))
+      : (await this.store.list('people', { companyId: a.companyId })).find((x) => x.staffNo.toUpperCase() === staffNo);
+    if (!p || p.companyId !== a.companyId) throw new BadRequest('Choose the staff record added for them in the same employer (by its staff number).');
+    const pid = p.id;
+    if (p.status === 'left') throw new BadRequest('That staff record has left.');
+    const startOn = String(input.startOn ?? '').slice(0, 10);
+    if (!realCalendarDate(startOn) || startOn < addDays(this.today(), -90)) throw new BadRequest('Give the start day (from 90 days ago).');
+    if ((await this.store.list('applicants', {})).some((x) => x.id !== id && x.joined?.personId === pid)) throw new BadRequest('That staff record is already linked to another applicant.');
+    const at = this.now();
+    return this.store.transaction(async (tx) => {
+      const cur = await tx.get('applicants', id);
+      if (!cur || cur.joined || cur.status !== 'hired') throw new BadRequest('This applicant changed; reload it.');
+      const updated = await tx.update('applicants', id, { joined: { personId: pid, staffNo: p.staffNo, startOn, by: user.name, byId: user.id, at } });
+      await tx.audit({ at, actor: user.name, companyId: null, action: 'hr.applicant_joined', entity: 'applicant', entityId: id, summary: `Hired applicant linked to staff record ${p.staffNo}, starting ${startOn} (vacancy ${a.vacancyId})` });
+      return updated;
+    });
   }
 
   async addApplicant(user: User, vacancyId: Id, input: { name: string; phone?: string; email?: string; source: Applicant['source']; appliedOn: IsoDate }) {
@@ -32619,6 +34235,10 @@ export class PrimaService {
     // A hire may still be recorded for someone offered before the vacancy was closed as filled.
     const stillHiring = v.status === 'open' || (status === 'hired' && a.status === 'offered' && v.status === 'filled');
     if ((status === 'shortlisted' || status === 'interview' || status === 'offered' || status === 'hired') && !stillHiring) throw new BadRequest('The vacancy is closed.');
+    // EIS Act s.45F (rule HR-PERKESO-VACANCY): from 2 January 2027 PERKESO is told of the vacancy before it is filled.
+    if ((status === 'offered' || status === 'hired') && this.today() >= RULES.perkesoVacancy.value.from && !v.perkeso?.vacancy) {
+      throw new BadRequest('Record the vacancy notice to PERKESO first (EIS Act s.45F): it is needed before an offer or a hire.');
+    }
     const text = ['rejected', 'offered', 'hired', 'withdrawn'].includes(status) ? requireApprovalReason(note, 'record it') : (note ?? '').trim().slice(0, 300);
     if (status === 'interview') {
       // Needs an explicit time zone, so 10am in Malaysia is never stored as 10am UTC.
@@ -34985,6 +36605,32 @@ export class PrimaService {
   }
 
   /**
+   * Recheck T12 (28 Nov 2026): the staff member types the office code for the day shown in the company office. A wrong
+   * code is flagged for the manager; a clock with no code by the end of the day shows on the Integrity checks list.
+   * Flags only: the clock is kept either way.
+   */
+  async staffEnterPlaceCode(user: User, code: unknown) {
+    if (!this.staffClockAllowed(user)) throw new BadRequest('Guards clock in on the site device.');
+    const open = await this.openStaffClock(user);
+    if (!open || dateOf(open.in.receivedAt) !== this.today()) throw new BadRequest('You are not clocked in today.');
+    if (open.placeCode) throw new BadRequest('The office code for today is already entered.');
+    const typed = String(code ?? '').replace(/\D/g, '').slice(0, 12);
+    if (!typed) throw new BadRequest('Type the 6-digit code shown in the office today.');
+    const flags = await this.integrity.clockFlags(open.companyId ?? '', typed, null, false);
+    if (!(await this.integrity.installed())) throw new BadRequest(INTEGRITY_MISSING);
+    const wrong = flags.includes('PLACE_CODE_WRONG');
+    const noCode = flags.length === 0 && !(await this.integrity.codeShown(open.companyId ?? ''));
+    if (noCode) throw new BadRequest('The office has not shown a code today. Ask the company manager or an admin executive to open it.');
+    const at = this.now();
+    const all = [...new Set([...open.flags.filter((f) => f !== 'NO_PLACE_CODE'), ...(wrong ? (['PLACE_CODE_WRONG'] as StaffClockFlag[]) : [])])];
+    return this.store.transaction(async (tx) => {
+      const updated = await tx.update('staffClocks', open.id, { flags: all, placeCode: { at, ok: !wrong } });
+      await tx.audit({ at, actor: user.name, companyId: open.companyId, action: 'staff.place_code', entity: 'staff_clock', entityId: open.id, summary: `${user.name} typed the office code for ${this.today()}: ${wrong ? 'WRONG' : 'correct'}.` });
+      return updated;
+    });
+  }
+
+  /**
    * The face check after signing in (Fauzan, 2 Nov 2026): the phone takes a photo, its engine makes the descriptor,
    * and the server scores it against the approved face. The photo is kept with the clock for HR to spot-check.
    */
@@ -35107,6 +36753,7 @@ export class PrimaService {
     if (cap != null && usualAmount != null && usualAmount > cap) throw new BadRequest('The usual amount is above the cap.');
     for (const k of ['epf', 'socso', 'pcb', 'hrd', 'active'] as const) if (typeof input[k] !== 'boolean') throw new BadRequest('Tick or untick each box.');
     if (basis.length < 5) throw new BadRequest('Say where the EPF, SOCSO, PCB and HRD ticks come from, e.g. the EPF wage definition or an LHDN ruling.');
+    if (input.epf && isBoardPayment(name)) throw new BadRequest(`${name} is a board payment to a director, which is never EPF wages. Untick EPF.`);
     const all = await this.store.list('allowanceTypes', {});
     if (all.some((t) => t.id !== input.id && t.name.toLowerCase() === name.toLowerCase())) throw new BadRequest('An allowance with this name is already on the list.');
     const at = this.now();
@@ -35317,6 +36964,10 @@ export class PrimaService {
     );
     for (const c of allowancesDue)
       out.push(`${people.find((p) => p.id === c.personId)?.name ?? c.personId}: allowance change from ${c.effectiveOn} is consented but not applied. Apply it first.`);
+    // Recheck T3 (28 Nov 2026): a new office staff member's first salary waits for the HR Director's "real person" check.
+    const unseen = await this.integrity.firstPayMissing(run.companyId, run.period, run.lines.map((l) => l.personId)).catch(() => [] as Person[]);
+    for (const p of unseen)
+      out.push(`${p.name} (${p.staffNo}): first salary. The HR Director confirms this is a real person (the hired applicant of a CEO-approved vacancy, or seen in person) on Integrity checks first.`);
     return out;
   }
 
@@ -35328,6 +36979,107 @@ export class PrimaService {
     return run.lines.some((line) => line.statutoryInputs !== key)
       ? 'Statutory contribution settings changed or were not recorded for this payroll calculation. Return the month to HR if needed and recalculate it before submitting, approving or paying.'
       : null;
+  }
+
+  /**
+   * PERKESO ASSIST combined SOCSO + EIS + LINDUNG text file (Fauzan, 29 Nov 2026: "Yes make that also"). PERKESO
+   * matches each line by the full IC (or the foreign worker's SOCSO number), so only people behind the HR ID wall take
+   * it; every missing number is listed instead of writing a file PERKESO would reject.
+   */
+  private async staffAssistFile(user: User, run: StaffPayRun, employerCode: string | null) {
+    if (!seesStaffIds(user)) throw new AccessDenied('hr.pay', '(the PERKESO file carries full IC numbers: HR takes it)');
+    const ids = run.lines.map((l) => l.personId);
+    const people = new Map((await this.store.list('people', { id: ids })).map((p) => [p.id, p]));
+    const full = new Map((await this.store.list('staffIds', { personId: ids })).map((r) => [r.personId, r.idFull]));
+    const company = run.companyId === GROUP_EMPLOYER_ID ? null : await this.store.get('companies', run.companyId);
+    const problems: string[] = [];
+    if (!employerCode) problems.push('the PERKESO employer code (Staff payroll, Employer numbers)');
+    const lines: string[] = [];
+    for (const l of run.lines) {
+      const p = people.get(l.personId);
+      const foreign = l.nationality !== 'MY';
+      const id = foreign ? p?.socsoNo ?? '' : full.get(l.personId) ?? '';
+      if (!id) {
+        problems.push(`${l.staffNo}: ${foreign ? 'SOCSO foreign worker number' : 'full IC number'}`);
+        continue;
+      }
+      if (!employerCode) continue;
+      try {
+        lines.push(
+          assistLine({
+            employerCode,
+            ssmNo: company?.ssmNo ?? null,
+            id,
+            name: l.name,
+            period: run.period,
+            wage: l.socsoWage ?? l.gross,
+            socsoEr: l.socsoEr,
+            socsoEe: l.socsoEe,
+            eisEr: foreign ? 0 : l.eisEr,
+            eisEe: foreign ? 0 : l.eisEe,
+            lindungEe: l.lindungStatus === 'opted_out' ? 0 : l.lindungEe,
+          }),
+        );
+      } catch (e) {
+        problems.push(`${l.staffNo}: ${e instanceof Error ? e.message : String(e)}`);
+      }
+    }
+    if (problems.length) throw new BadRequest(`The PERKESO file needs: ${problems.slice(0, 10).join('; ')}${problems.length > 10 ? `; and ${problems.length - 10} more` : ''}.`);
+    await this.store.transaction(async (tx) =>
+      tx.audit({
+        at: this.now(),
+        actor: user.name,
+        companyId: run.companyId === GROUP_EMPLOYER_ID ? null : run.companyId,
+        action: 'payroll.export',
+        entity: 'staff_pay_run',
+        entityId: run.id,
+        summary: `Staff payroll ${run.period}: PERKESO ASSIST file taken (${lines.length} lines).`,
+      }),
+    );
+    return {
+      filename: `${run.companyId}-${run.period}-perkeso-assist.txt`,
+      body: lines.map((x) => `${x}\r\n`).join(''),
+      note: 'PERKESO ASSIST text file (SOCSO, EIS and LINDUNG 24 Jam), 278 characters a line. Check it in ASSIST before paying. Prima does not upload it.',
+    };
+  }
+
+  /**
+   * KWSP i-Akaun e-Caruman CSV (Fauzan, 29 Nov 2026, KWSP Easy Guide June 2020). Full IC, so HR only; every missing
+   * member number or IC is listed instead of writing a file KWSP would reject. Staff with no EPF share (none due) are
+   * left out.
+   */
+  private async staffKwspFile(user: User, run: StaffPayRun) {
+    if (!seesStaffIds(user)) throw new AccessDenied('hr.pay', '(the KWSP file carries full IC numbers: HR takes it)');
+    const ids = run.lines.map((l) => l.personId);
+    const people = new Map((await this.store.list('people', { id: ids })).map((p) => [p.id, p]));
+    const full = new Map((await this.store.list('staffIds', { personId: ids })).map((r) => [r.personId, r.idFull]));
+    const problems: string[] = [];
+    const rows: string[] = [KWSP_HEADING.join(',')];
+    for (const l of run.lines) {
+      if (l.epfEe === 0 && l.epfEr === 0) continue;
+      try {
+        rows.push(kwspRow({ memberNo: people.get(l.personId)?.epfNo ?? '', id: full.get(l.personId) ?? '', name: l.name, wage: l.epfWage ?? l.gross, employer: l.epfEr, employee: l.epfEe }));
+      } catch (e) {
+        problems.push(`${l.staffNo}: ${e instanceof Error ? e.message : String(e)}`);
+      }
+    }
+    if (problems.length) throw new BadRequest(`The KWSP file needs: ${problems.slice(0, 10).join('; ')}${problems.length > 10 ? `; and ${problems.length - 10} more` : ''}.`);
+    await this.store.transaction(async (tx) =>
+      tx.audit({
+        at: this.now(),
+        actor: user.name,
+        companyId: run.companyId === GROUP_EMPLOYER_ID ? null : run.companyId,
+        action: 'payroll.export',
+        entity: 'staff_pay_run',
+        entityId: run.id,
+        summary: `Staff payroll ${run.period}: KWSP i-Akaun file taken (${rows.length - 1} members).`,
+      }),
+    );
+    return {
+      filename: `${run.companyId}-${run.period}-kwsp-iakaun.csv`,
+      body: rows.map((x) => `${x}\r\n`).join(''),
+      note: `KWSP i-Akaun e-Caruman file. In i-Akaun choose contribution month ${nextMonth(run.period)} (the month after the wage month ${run.period}). Prima does not upload it.`,
+    };
   }
 
   /** IC and EPF/SOCSO numbers for the statutory files (slice 3D). Full IC only for those behind the HR wall. */
@@ -36281,10 +38033,29 @@ export class PrimaService {
     return today > addDays(periodEnd(period), RULES.guardPayroll.value.payByDay) && (!run || run.stage !== 'paid');
   }
 
-  /** JA's figures for the same company and month, for the side-by-side check. */
+  /**
+   * JA's figures for the same company and month, for the side-by-side check. The salary file uploaded from JA (one line
+   * per guard, JA uploads > Salary file) is used when there is one, so the run is checked guard by guard (Fauzan,
+   * 29 Nov 2026: "So they can upload ja payroll data to make our payroll run to check"); otherwise JA's company totals
+   * from the JA feed.
+   */
   private async guardPayJa(companyId: Id, period: string) {
+    const r2 = (n: number) => Math.round(n * 100) / 100;
+    const file = (await this.store.list('jaRecords', { companyId, dataset: 'paySummary' })).filter((r) => r.paySummary?.period === period);
+    if (file.length) {
+      const lines = file.map((r) => r.paySummary!);
+      return {
+        source: 'file' as const,
+        headcount: lines.length,
+        gross: r2(lines.reduce((n, l) => n + l.gross, 0)),
+        net: r2(lines.reduce((n, l) => n + l.net, 0)),
+        status: 'uploaded',
+        receivedAt: file.map((r) => r.receivedAt).sort().at(-1)!,
+        lines,
+      };
+    }
     const rec = (await this.store.list('jaRecords', { companyId, dataset: 'payroll' })).find((r) => r.payroll?.period === period);
-    return rec?.payroll ? { headcount: rec.payroll.headcount, gross: rec.payroll.gross, net: rec.payroll.net, status: rec.payroll.status, receivedAt: rec.receivedAt } : null;
+    return rec?.payroll ? { source: 'feed' as const, headcount: rec.payroll.headcount, gross: rec.payroll.gross, net: rec.payroll.net, status: rec.payroll.status, receivedAt: rec.receivedAt, lines: null } : null;
   }
 
   /** The guard pay screen: each company's month, what waits on whom. */
@@ -36424,7 +38195,20 @@ export class PrimaService {
       late: this.guardPayLate(run, run.period, this.today()),
       role,
       monthOpen: open,
-      ja: ja ? { ...ja, diffGross: Math.round((totals.gross - ja.gross) * 100) / 100, diffNet: Math.round((totals.net - ja.net) * 100) / 100, diffHeadcount: totals.headcount - ja.headcount } : null,
+      ja: ja
+        ? {
+            source: ja.source,
+            headcount: ja.headcount,
+            gross: ja.gross,
+            net: ja.net,
+            status: ja.status,
+            receivedAt: ja.receivedAt,
+            diffGross: r2(totals.gross - ja.gross),
+            diffNet: r2(totals.net - ja.net),
+            diffHeadcount: totals.headcount - ja.headcount,
+            guards: ja.lines ? guardPayJaGuards(run.lines, ja.lines) : null,
+          }
+        : null,
       // Only lines with pay go to the bank: a nil line (no shift, no paid leave) stays on the run but is not a payment.
       bankLines: payable,
       ewalletLines: ewallet,
@@ -38127,7 +39911,7 @@ export class PrimaService {
       out.multiSite = a.multiSite === 'per_site' ? 'per_site' : 'main_site';
       out.holidaysArePaidDays = a.holidaysArePaidDays !== false;
       out.deductShortDays = a.deductShortDays !== false;
-      out.epfOnRestHolidayPay = a.epfOnRestHolidayPay !== false;
+      out.epfOnRestHolidayPay = false; // never EPF wages (Fauzan, 29 Nov 2026)
     } else {
       out.otMealAllowance = opt('otMealAllowance', 0);
       out.mealAfterHours = opt('mealAfterHours', 0);
@@ -41202,6 +42986,32 @@ export class PrimaService {
   }
 
   /** Close a client complaint with what was done about it. */
+  /**
+   * Flow gaps batch 4 (29 Nov 2026): the client says a closed complaint is not fixed. The company office opens it again
+   * with how the client said so and why; the earlier resolution is kept.
+   */
+  async reopenClientComplaint(user: User, accountId: Id, complaintId: Id, input: { via: unknown; reason: unknown }) {
+    const a = await this.clientFor(user, accountId, 'act');
+    const via = CLIENT_VIA.find((x) => x === input.via);
+    if (!via) throw new BadRequest('Say how the client told you (meeting, visit, call, email or form).');
+    const text = String(input.reason ?? '').trim().slice(0, 500);
+    if (text.length < 5) throw new BadRequest('Say what the client says is still wrong.');
+    const at = this.now();
+    return this.store.transaction(async (tx) => {
+      await tx.lock?.('clientAccounts', a.id);
+      const cur = (await tx.get('clientAccounts', a.id))!;
+      const c = (cur.complaints ?? []).find((x) => x.id === complaintId);
+      if (!c) throw new NotFound('Complaint');
+      if (!c.resolvedAt) throw new BadRequest('This complaint is still open.');
+      const entry = { at, by: user.name, byId: user.id, via, reason: text, earlier: { at: c.resolvedAt, by: c.resolvedBy, resolution: c.resolution } };
+      const updated = await tx.update('clientAccounts', a.id, {
+        complaints: (cur.complaints ?? []).map((x) => (x.id === complaintId ? { ...x, resolvedAt: null, resolvedBy: null, resolution: null, reopened: [...(x.reopened ?? []), entry] } : x)),
+      });
+      await tx.audit({ at, actor: user.name, companyId: a.companyId, action: 'client.complaint_reopened', entity: 'client', entityId: a.id, summary: `${a.name}: complaint opened again (${via}). ${text}` });
+      return updated;
+    });
+  }
+
   async resolveClientComplaint(user: User, accountId: Id, complaintId: Id, resolution: string, proof: ProofInput[] = []) {
     const a = await this.clientFor(user, accountId, 'act');
     const text = String(resolution ?? '')
@@ -41275,7 +43085,7 @@ export class PrimaService {
       request: live && (act || own),
       closeRequest: live && act,
       decide: a.stage === 'active' && window && this.ownManager(user, a.companyId) && !rn?.answer && !renewalDeclined(a),
-      offer: a.stage === 'active' && own && !!rn?.decision && rn.decision.choice !== 'let_go' && !rn.proposal,
+      offer: a.stage === 'active' && own && !!rn?.decision && rn.decision.choice !== 'let_go' && !rn.proposal && !(rn.decision.needsCeo && !rn.decision.ceo?.approve),
       answer: a.stage === 'active' && own && !!rn?.decision && rn.decision.choice !== 'let_go' && (!rn.answer || rn.answer.choice === 'tender_called'),
       offboard: a.stage === 'active' && act,
     };
@@ -41713,6 +43523,17 @@ export class PrimaService {
     });
   }
 
+  /** The price change the cost check suggests for a client's live contracts (the largest), or null when it cannot tell. */
+  private async renewalSuggestedPct(a: ClientAccount): Promise<number | null> {
+    const today = this.today();
+    const contracts = (await this.store.list('contracts', { companyId: a.companyId })).filter((c) => c.clientAccountId === a.id && ['ready', 'active', 'suspended'].includes(c.state));
+    if (!contracts.length) return null;
+    const g = await this.store.get('finStatus', `fin-${GROUP_EMPLOYER_ID}`);
+    const st = await this.statutorySettingsFor(today.slice(0, 7));
+    const rows = contracts.map((c) => contractCostRow(c, today, g?.siteCostRates?.rates ?? {}, st));
+    return rows.reduce<number | null>((n, r) => (r.suggestedPct == null ? n : Math.max(n ?? 0, r.suggestedPct)), null);
+  }
+
   /**
    * The company manager decides the renewal: renew, renew at a new price, bid again, or let it end, with the reason.
    * It can be changed until the client answers.
@@ -41726,6 +43547,10 @@ export class PrimaService {
     const pct = Math.round(Number(input.pricePct ?? 0) * 10) / 10;
     if (choice === 'renew_new_price' && !(pct !== 0 && pct >= -50 && pct <= 100)) throw new BadRequest('Give the price change in percent (for example 5 or -3).');
     if (!a.contractEndsOn) throw new BadRequest('The contract end date is not on record.');
+    // Profit controls (Fauzan, 28 Nov 2026): the renewal is priced from today's cost check; renewing below the
+    // suggested change needs the CEO before the offer goes.
+    const suggestedPct = await this.renewalSuggestedPct(a);
+    const needsCeo = renewalNeedsCeo(choice, pct, suggestedPct);
     return this.crmWrite(user, a, 'renewal.decide', (cur, at) => {
       const rn: ClientRenewal = cur.renewal && !cur.renewal.closedAt ? cur.renewal : { id: `rn-${toMs(at)}`, endsOn: cur.contractEndsOn!, openedAt: at, decision: null, proposal: null, answer: null, closedAt: null };
       if (rn.answer) throw new BadRequest('The client has answered; the decision can no longer change.');
@@ -41733,8 +43558,8 @@ export class PrimaService {
       // A changed decision clears an offer sent on the old one.
       const keepOffer = rn.decision && rn.decision.choice === choice && rn.decision.pricePct === (choice === 'renew_new_price' ? pct : 0);
       return {
-        patch: { renewal: { ...rn, decision: { choice, pricePct: choice === 'renew_new_price' ? pct : 0, reason, by: user.name, at }, proposal: keepOffer ? rn.proposal : null } },
-        summary: `renewal decided: ${CLIENT_RENEWAL_DECISION[choice].toLowerCase()}${choice === 'renew_new_price' ? ` (${pct > 0 ? '+' : ''}${pct}%)` : ''}${changed}. ${reason}`,
+        patch: { renewal: { ...rn, decision: { choice, pricePct: choice === 'renew_new_price' ? pct : 0, reason, by: user.name, at, suggestedPct, needsCeo, ceo: null }, proposal: keepOffer && !needsCeo ? rn.proposal : null } },
+        summary: `renewal decided: ${CLIENT_RENEWAL_DECISION[choice].toLowerCase()}${choice === 'renew_new_price' ? ` (${pct > 0 ? '+' : ''}${pct}%)` : ''}${changed}${needsCeo ? `; below the suggested +${suggestedPct}%, so the CEO approves the price first` : ''}. ${reason}`,
       };
     });
   }
@@ -41752,6 +43577,8 @@ export class PrimaService {
       (cur, at) => {
         const rn = cur.renewal;
         if (!rn || rn.closedAt || !rn.decision || rn.decision.choice === 'let_go' || rn.proposal) throw new BadRequest('There is no renewal offer to send.');
+        if (rn.decision.needsCeo && !rn.decision.ceo?.approve)
+          throw new BadRequest(rn.decision.ceo ? 'The CEO returned this renewal price: decide the renewal again.' : `The price is below the suggested +${rn.decision.suggestedPct}%: the CEO approves it before the offer goes.`);
         return { patch: { renewal: { ...rn, proposal: { at, by: user.name, docId: docs[0].id } } }, summary: 'renewal offer sent to the client.' };
       },
       docs,
@@ -41873,9 +43700,11 @@ export class PrimaService {
   /** SQL Account posting link (Build 1). The API sets these from SQL_POSTING_ENABLED (off by default); no adapter is installed. */
   sqlPostingEnabled = false;
   sqlPoster: SqlAccountPoster | null = null;
+  /** The office connector's keys are set on the API (SQL_CONNECTOR_API_KEY and SQL_CONNECTOR_SIGNING_SECRET). */
+  sqlConnector = false;
 
   get financeSqlPosting(): FinanceSqlPostingService {
-    return new FinanceSqlPostingService(this.store, this.clock, this.finance, { enabled: this.sqlPostingEnabled, poster: this.sqlPoster });
+    return new FinanceSqlPostingService(this.store, this.clock, this.finance, { enabled: this.sqlPostingEnabled, poster: this.sqlPoster, connector: this.sqlConnector });
   }
 
   // ---------- Company head verification and the receipt wallet (Fauzan, 2 Nov 2026) ----------
@@ -43211,6 +45040,484 @@ export class PrimaService {
       if (m) await tx.update('legalMatters', m.id, { updates: [...m.updates, { at, by: user.name, text: `Legal hold released on ${label}: ${text}` }] });
       await tx.audit({ at, actor: user.name, companyId: h.companyId, action: 'legal.hold.release', entity: 'legal_hold', entityId: holdId, summary: `${m?.ref ?? h.matterId}: legal hold released on ${label}.` });
       return (await tx.get('legalHolds', holdId))!;
+    });
+  }
+
+  // ---------- The last five gaps (Fauzan, 29 Nov 2026; module five-gaps-v1, rule FIVE-GAPS) ----------
+
+  private async fiveTable<T>(table: 'actingHeads' | 'siteKeys' | 'lostItems' | 'mandatoryLeave', what: string): Promise<T[]> {
+    if (this.store.hasTable && !(await this.store.hasTable(table))) throw new BadRequest(`${what} is not set up on this database yet (module five-gaps-v1).`);
+    return (await this.store.list(table, {})) as unknown as T[];
+  }
+
+  /** Who names, and what the head may hand over. The head is the signed-in user, never a person picked in the browser. */
+  async actingBoard(user: User) {
+    const all = (await this.actingHeadsIfInstalled()) ?? [];
+    const today = this.today();
+    const own = actingGrantOf(user.acting ? (await this.store.get('users', user.id)) ?? user : user);
+    const leader = user.opsTier === 'ceo' || user.leadership === 'cos' || user.leadership === 'deputy_cos';
+    const mine = all.filter((l) => l.holderId === user.id || l.actingId === user.id || (leader && !user.integration));
+    let people: { id: Id; name: string; title: string }[] = [];
+    if (own && !user.acting) {
+      people = (await this.store.list('users', {}))
+        .filter((u) => !actingFitFor(user, u, today))
+        .map((u) => ({ id: u.id, name: u.name, title: u.title ?? '' }))
+        .sort((a, b) => a.name.localeCompare(b.name));
+    }
+    const state = (l: ActingHead) => (l.ended ? 'ended' : l.to < today ? 'over' : l.from > today ? 'coming' : 'acting');
+    return {
+      installed: (await this.actingHeadsIfInstalled()) !== null,
+      canName: !!own && !user.acting,
+      post: own?.post ?? null,
+      people,
+      maxDays: RULES.fiveGaps.value.actingMaxDays,
+      rows: mine
+        .map((l) => ({ line: l, state: state(l), canEnd: !l.ended && l.to >= today && (l.holderId === user.id || leader) }))
+        .sort((a, b) => b.line.from.localeCompare(a.line.from))
+        .slice(0, 50),
+      actingNow: user.acting ?? null,
+    };
+  }
+
+  /** The head names who acts for them, for up to 30 days. Effective for the dates without a second approval. */
+  async nameActing(user: User, input: { actingId: Id; from: string; to: string; reason: string }) {
+    const all = await this.fiveTable<ActingHead>('actingHeads', 'Acting heads');
+    if (user.acting) throw new BadRequest('You are acting for someone; only the head names an acting.');
+    const own = actingGrantOf(user);
+    if (!own) throw new AccessDenied('view', '(a company head or a department head names who acts for them; group leaders use the delegation register)');
+    const today = this.today();
+    const r = RULES.fiveGaps.value;
+    const from = String(input.from ?? '').slice(0, 10);
+    const to = String(input.to ?? '').slice(0, 10);
+    if (!isRealDate(from) || !isRealDate(to)) throw new BadRequest('Give the first and last day.');
+    if (from < today) throw new BadRequest('The first day is today or later.');
+    if (from > addDays(today, r.actingAheadDays)) throw new BadRequest(`Name an acting at most ${r.actingAheadDays} days ahead.`);
+    if (to < from) throw new BadRequest('The last day is on or after the first day.');
+    if (daysBetween(from, to) + 1 > r.actingMaxDays) throw new BadRequest(`An acting line is at most ${r.actingMaxDays} days; name it again after that.`);
+    const reason = approvalReason(input.reason);
+    if (!reason || reason.length < 5) throw new BadRequest('Say why, for example "Annual leave 1-5 Dec".');
+    const acting = await this.store.get('users', String(input.actingId ?? ''));
+    if (!acting) throw new BadRequest('Choose who acts for you.');
+    const unfit = actingFitFor(user, acting, today);
+    if (unfit) throw new BadRequest(unfit);
+    const overlaps = (l: ActingHead) => !l.ended && l.from <= to && l.to >= from;
+    if (all.some((l) => l.holderId === user.id && overlaps(l))) throw new BadRequest('You already have someone acting for you on some of these days. End that line first.');
+    if (all.some((l) => l.actingId === acting.id && overlaps(l))) throw new BadRequest(`${acting.name} is already acting for someone on some of these days.`);
+    if (all.some((l) => l.holderId === acting.id && overlaps(l))) throw new BadRequest(`${acting.name} is away on some of these days (someone acts for them).`);
+    const at = this.now();
+    const companyId = user.role === 'company_manager' ? (acting.companyIds[0] ?? user.companyIds[0]) : GROUP_EMPLOYER_ID;
+    const line: ActingHead = {
+      id: `act-${user.id}-${toMs(at).toString(36)}`,
+      companyId,
+      holderId: user.id,
+      holderName: user.name,
+      post: own.post,
+      actingId: acting.id,
+      actingName: acting.name,
+      grant: own.grant,
+      from,
+      to,
+      reason,
+      by: user.name,
+      byId: user.id,
+      at,
+      ended: null,
+    };
+    return this.store.transaction(async (tx) => {
+      await tx.insert('actingHeads', line);
+      await tx.audit({ at, actor: user.name, companyId: companyId === GROUP_EMPLOYER_ID ? null : companyId, action: 'acting.name', entity: 'acting_head', entityId: line.id, summary: `${acting.name} acts as ${own.post} for ${user.name}, ${from} to ${to}: ${reason}.` });
+      return line;
+    });
+  }
+
+  /** The head (or the CEO, the CoS or the DCoS) ends an acting line early, with a reason. */
+  async endActing(user: User, id: Id, note: string) {
+    await this.fiveTable<ActingHead>('actingHeads', 'Acting heads');
+    await this.store.lock?.('actingHeads', id);
+    const l = await this.store.get('actingHeads', id);
+    if (!l) throw new NotFound('Acting line');
+    const leader = !user.integration && (user.opsTier === 'ceo' || user.leadership === 'cos' || user.leadership === 'deputy_cos');
+    if (l.holderId !== user.id && !leader) throw new AccessDenied('view', '(the head, the CEO, the CoS or the DCoS ends an acting line)');
+    if (l.ended) throw new BadRequest('This acting line has already ended.');
+    if (l.to < this.today()) throw new BadRequest('This acting line is already over.');
+    const n = approvalReason(note);
+    if (!n || n.length < 3) throw new BadRequest('Say why it ends early.');
+    const at = this.now();
+    return this.store.transaction(async (tx) => {
+      await tx.update('actingHeads', id, { ended: { by: user.name, byId: user.id, at, note: n } });
+      await tx.audit({ at, actor: user.name, companyId: l.companyId === GROUP_EMPLOYER_ID ? null : l.companyId, action: 'acting.end', entity: 'acting_head', entityId: id, summary: `${l.actingName} no longer acts for ${l.holderName}: ${n}.` });
+      return { ok: true };
+    });
+  }
+
+  // ---------- Signed-in computers (Fauzan, 29 Nov 2026; rule WEB-IDLE-LOCK; module web-sessions-v1) ----------
+
+  private async webSessionsInstalled(): Promise<boolean> {
+    return !this.store.hasTable || (await this.store.hasTable('webSessions'));
+  }
+
+  /**
+   * The computers this person is signed in on (each open tab), and for the CEO or the IT Manager every open one in the
+   * group. Only labels and times: no screen, keystroke, address or place.
+   */
+  async webSessionsBoard(user: User, thisId?: string | null) {
+    const installed = await this.webSessionsInstalled();
+    const idleMinutes = idleMinutesFor(user);
+    if (!installed || user.integration) return { installed, idleMinutes, mine: [], others: [], canEndOthers: false };
+    const now = toMs(this.now());
+    const open = ((await this.store.list('webSessions', {})) as WebSession[]).filter((s) => !s.endedAt);
+    const users = new Map((await this.store.list('users', { id: [...new Set(open.map((s) => s.userId))] })).map((u) => [u.id, u]));
+    const row = (s: WebSession) => {
+      const u = users.get(s.userId);
+      const limit = u ? idleMinutesFor(u) : idleMinutes;
+      return {
+        id: s.id,
+        userId: s.userId,
+        name: u?.name ?? s.userId,
+        title: u?.title ?? '',
+        label: s.label,
+        startedAt: s.startedAt,
+        lastActiveAt: s.lastActiveAt,
+        // Past the limit already: the next request locks it, so it shows as locked here too.
+        idleLocked: now - toMs(s.lastActiveAt) > limit * 60_000,
+        thisOne: !!thisId && s.id === thisId,
+      };
+    };
+    const others = canEndOthers(user)
+      ? open
+          .filter((s) => s.userId !== user.id)
+          .map(row)
+          .sort((a, b) => a.name.localeCompare(b.name) || b.lastActiveAt.localeCompare(a.lastActiveAt))
+      : [];
+    return {
+      installed,
+      idleMinutes,
+      mine: open.filter((s) => s.userId === user.id).map(row).sort((a, b) => b.lastActiveAt.localeCompare(a.lastActiveAt)),
+      others,
+      canEndOthers: canEndOthers(user),
+    };
+  }
+
+  /**
+   * Sign a computer out of Prima. Your own: any of them, from any device. Someone else's: the CEO, or the IT Manager
+   * with a reason (the IT Manager never a group leader's). The person is told on that screen at their next click.
+   */
+  async endWebSession(user: User, id: Id, note?: string | null) {
+    if (!(await this.webSessionsInstalled())) throw new BadRequest('Signed-in computers are not set up on this database yet (module web-sessions-v1).');
+    if (user.integration) throw new AccessDenied('view', '(a system feed has no computers)');
+    await this.store.lock?.('webSessions', id);
+    const s = (await this.store.get('webSessions', id)) as WebSession | undefined;
+    if (!s) throw new NotFound('Signed-in computer');
+    if (s.endedAt) throw new BadRequest('That computer is already signed out.');
+    const own = s.userId === user.id;
+    const owner = own ? user : await this.store.get('users', s.userId);
+    let why: string | null = null;
+    if (!own) {
+      if (!canEndOthers(user)) throw new AccessDenied('view', '(only the CEO or the IT Manager signs out another person)');
+      if (owner && isGroupLeader(owner) && user.opsTier !== 'ceo') throw new AccessDenied('view', "(only the CEO signs out a group leader's computer)");
+      why = approvalReason(note ?? '');
+      if (!why || why.length < 5) throw new BadRequest("Say why you are signing out this person's computer.");
+    }
+    const at = this.now();
+    return this.store.transaction(async (tx) => {
+      await tx.update('webSessions', id, { endedAt: at, endReason: own ? 'signed_out' : 'ended_remotely', endedBy: user.name, endedById: user.id, endNote: why });
+      await tx.audit({
+        at,
+        actor: user.name,
+        companyId: null,
+        action: 'web_session.end',
+        entity: 'web_session',
+        entityId: id,
+        summary: own ? `${user.name} signed out their own computer (${s.label}).` : `${user.name} signed out ${owner?.name ?? s.userId}'s computer (${s.label}): ${why}.`,
+      });
+      return { ok: true };
+    });
+  }
+
+  /** Sign out every other computer of mine at once (lost phone, forgot a shared PC). */
+  async endMyOtherWebSessions(user: User, thisId: string | null) {
+    if (!(await this.webSessionsInstalled())) throw new BadRequest('Signed-in computers are not set up on this database yet (module web-sessions-v1).');
+    const mine = ((await this.store.list('webSessions', { userId: user.id })) as WebSession[]).filter((s) => !s.endedAt && s.id !== thisId);
+    const at = this.now();
+    await this.store.transaction(async (tx) => {
+      for (const s of mine) await tx.update('webSessions', s.id, { endedAt: at, endReason: 'signed_out', endedBy: user.name, endedById: user.id, endNote: null });
+      if (mine.length) await tx.audit({ at, actor: user.name, companyId: null, action: 'web_session.end', entity: 'web_session', entityId: user.id, summary: `${user.name} signed out ${mine.length} other computer(s).` });
+    });
+    return { ended: mine.length };
+  }
+
+  // W8 keys register and W9 lost and found: the company office (head and admin executives) and the operations line of
+  // the company keep them; group leaders see them.
+  private fiveCompanyRole(user: User, companyId: Id): 'keep' | 'view' | null {
+    if (user.integration) return null;
+    if ((user.role === 'company_manager' || user.role === 'admin_exec') && user.companyIds.includes(companyId)) return 'keep';
+    if ((user.opsTier === 'om' || user.opsTier === 'regional' || user.opsTier === 'patrol') && user.companyIds.includes(companyId)) return 'keep';
+    if (isGroupLeader(user)) return 'view';
+    return null;
+  }
+
+  private async fiveSite(companyId: Id, siteId: Id | null | undefined): Promise<Site | null> {
+    if (!siteId) return null;
+    const site = await this.store.get('sites', siteId);
+    if (!site || site.companyId !== companyId) throw new BadRequest('Choose a site of this company, or leave it empty for the office.');
+    return site;
+  }
+
+  async keysBoard(user: User, companyId: Id) {
+    const role = this.fiveCompanyRole(user, companyId);
+    if (!role) throw new AccessDenied('view', '(the company office and its operations keep the keys register)');
+    const installed = !this.store.hasTable || (await this.store.hasTable('siteKeys'));
+    const keys = installed ? ((await this.store.list('siteKeys', { companyId: [companyId] })) as SiteKey[]).filter((k) => k.companyId === companyId) : [];
+    const warn = RULES.fiveGaps.value.keyOutWarnDays;
+    const today = this.today();
+    const sites = new Map((await this.store.list('sites', { companyId: [companyId] })).map((s) => [s.id, s.name]));
+    return {
+      installed,
+      canKeep: role === 'keep',
+      sites: [...sites].map(([id, name]) => ({ id, name })),
+      rows: keys
+        .filter((k) => k.status !== 'retired')
+        .map((k) => ({ key: k, siteName: k.siteId ? (sites.get(k.siteId) ?? k.siteId) : 'Company office', outLong: k.status === 'out' && !!k.holder && daysBetween(k.holder.since.slice(0, 10), today) > warn }))
+        .sort((a, b) => Number(b.key.status === 'lost') - Number(a.key.status === 'lost') || Number(b.outLong) - Number(a.outLong) || a.siteName.localeCompare(b.siteName)),
+      retired: keys.filter((k) => k.status === 'retired').length,
+      warnDays: warn,
+    };
+  }
+
+  async addKey(user: User, companyId: Id, input: { siteId?: Id | null; label: string; copies?: number }) {
+    if (this.fiveCompanyRole(user, companyId) !== 'keep') throw new AccessDenied('view', '(the company office keeps the keys register)');
+    const all = await this.fiveTable<SiteKey>('siteKeys', 'The keys register');
+    const site = await this.fiveSite(companyId, input.siteId);
+    const label = String(input.label ?? '').trim().slice(0, 80);
+    if (label.length < 2) throw new BadRequest('Say which key, for example "Main gate padlock".');
+    const copies = Math.round(Number(input.copies ?? 1));
+    if (!(copies >= 1 && copies <= 20)) throw new BadRequest('Copies: 1 to 20.');
+    if (all.some((k) => k.companyId === companyId && k.siteId === (site?.id ?? null) && k.status !== 'retired' && k.label.toLowerCase() === label.toLowerCase())) throw new BadRequest('This key is already on the register.');
+    const at = this.now();
+    const k: SiteKey = { id: `key-${companyId}-${toMs(at).toString(36)}-${all.length + 1}`, companyId, siteId: site?.id ?? null, label, copies, status: 'in_office', holder: null, log: [{ action: 'add', at, by: user.name, byId: user.id, note: `${copies} cop${copies === 1 ? 'y' : 'ies'}` }], by: user.name, byId: user.id, at };
+    return this.store.transaction(async (tx) => {
+      await tx.insert('siteKeys', k);
+      await tx.audit({ at, actor: user.name, companyId, action: 'keys.add', entity: 'site_key', entityId: k.id, summary: `Key ${label} (${site?.name ?? 'company office'}), ${copies} cop${copies === 1 ? 'y' : 'ies'}.` });
+      return k;
+    });
+  }
+
+  /** hand_over: to a named person; return: back to the office; lost: reported with what was done; found; retire. */
+  async keyStep(user: User, id: Id, action: 'hand_over' | 'return' | 'lost' | 'found' | 'retire', body: { to?: string; personId?: Id | null; note?: string } = {}) {
+    await this.fiveTable<SiteKey>('siteKeys', 'The keys register');
+    await this.store.lock?.('siteKeys', id);
+    const k = await this.store.get('siteKeys', id);
+    if (!k || !this.fiveCompanyRole(user, k.companyId)) throw new NotFound('Key');
+    if (this.fiveCompanyRole(user, k.companyId) !== 'keep') throw new AccessDenied('view', '(the company office keeps the keys register)');
+    const note = (body.note ?? '').trim().slice(0, 300);
+    const at = this.now();
+    let patch: Partial<SiteKey>;
+    let to: string | undefined;
+    const wrong = () => new BadRequest(`This key is ${k.status.replace('_', ' ')}; you cannot ${action.replace('_', ' ')} it now.`);
+    if (action === 'hand_over') {
+      if (k.status !== 'in_office') throw wrong();
+      let personId: Id | null = null;
+      to = String(body.to ?? '').trim().slice(0, 80);
+      if (body.personId) {
+        const p = await this.store.get('people', body.personId);
+        if (!p || p.companyId !== k.companyId) throw new BadRequest('Choose someone of this company, or type the name.');
+        personId = p.id;
+        to = p.name;
+      }
+      if (!to || to.length < 2) throw new BadRequest('Say who takes the key.');
+      patch = { status: 'out', holder: { name: to, personId, since: at } };
+    } else if (action === 'return') {
+      if (k.status !== 'out') throw wrong();
+      patch = { status: 'in_office', holder: null };
+    } else if (action === 'lost') {
+      if (k.status !== 'out' && k.status !== 'in_office') throw wrong();
+      if (note.length < 10) throw new BadRequest('Say what happened and what was done, for example "Padlock changed, client told".');
+      patch = { status: 'lost' };
+    } else if (action === 'found') {
+      if (k.status !== 'lost') throw wrong();
+      if (note.length < 3) throw new BadRequest('Say where it was found.');
+      patch = { status: 'in_office', holder: null };
+    } else {
+      if (k.status === 'out' || k.status === 'retired') throw wrong();
+      if (note.length < 3) throw new BadRequest('Say why it comes off the register.');
+      patch = { status: 'retired', holder: null };
+    }
+    patch.log = [...k.log, { action, at, by: user.name, byId: user.id, ...(to ? { to } : {}), note }];
+    return this.store.transaction(async (tx) => {
+      await tx.update('siteKeys', id, patch);
+      await tx.audit({ at, actor: user.name, companyId: k.companyId, action: `keys.${action}`, entity: 'site_key', entityId: id, summary: `Key ${k.label}: ${action.replace('_', ' ')}${to ? ` to ${to}` : ''}${note ? `: ${note}` : ''}.` });
+      return { ...k, ...patch };
+    });
+  }
+
+  async lostBoard(user: User, companyId: Id) {
+    const role = this.fiveCompanyRole(user, companyId);
+    if (!role) throw new AccessDenied('view', '(the company office and its operations keep lost and found)');
+    const installed = !this.store.hasTable || (await this.store.hasTable('lostItems'));
+    const items = installed ? ((await this.store.list('lostItems', { companyId: [companyId] })) as LostItem[]).filter((x) => x.companyId === companyId) : [];
+    const today = this.today();
+    const hold = RULES.fiveGaps.value.lostHoldDays;
+    const sites = new Map((await this.store.list('sites', { companyId: [companyId] })).map((s) => [s.id, s.name]));
+    return {
+      installed,
+      canKeep: role === 'keep',
+      sites: [...sites].map(([id, name]) => ({ id, name })),
+      holdDays: hold,
+      rows: items
+        .map((x) => ({ item: x, siteName: x.siteId ? (sites.get(x.siteId) ?? x.siteId) : 'Company office', heldLong: x.status === 'held' && daysBetween(x.foundOn, today) > hold }))
+        .sort((a, b) => Number(b.item.status === 'held') - Number(a.item.status === 'held') || b.item.foundOn.localeCompare(a.item.foundOn))
+        .slice(0, 200),
+    };
+  }
+
+  /** Log a found item with a photo: what, where, when, who found it and where it is kept. */
+  async logLostItem(user: User, companyId: Id, input: { siteId?: Id | null; what: string; where: string; foundOn: string; foundBy: string; keptAt: string }, proof: ProofInput[] = []) {
+    if (this.fiveCompanyRole(user, companyId) !== 'keep') throw new AccessDenied('view', '(the company office and its operations keep lost and found)');
+    const all = await this.fiveTable<LostItem>('lostItems', 'Lost and found');
+    const site = await this.fiveSite(companyId, input.siteId);
+    const text = (v: unknown, what: string, min = 2, max = 200) => {
+      const t = String(v ?? '').trim().slice(0, max);
+      if (t.length < min) throw new BadRequest(`Give ${what}.`);
+      return t;
+    };
+    const what = text(input.what, 'what was found, for example "Black wallet with IC"', 3);
+    const where = text(input.where, 'where it was found');
+    const foundBy = text(input.foundBy, 'who found it', 2, 80);
+    const keptAt = text(input.keptAt, 'where it is kept now', 2, 120);
+    const foundOn = String(input.foundOn ?? '').slice(0, 10);
+    if (!isRealDate(foundOn) || foundOn > this.today() || foundOn < addDays(this.today(), -30)) throw new BadRequest('Give the day it was found, within the last 30 days.');
+    if (!proof.length) throw new BadRequest('Add a photo of the item.');
+    const rec = this.proofRecords(user, companyId, site, proof, {});
+    const at = this.now();
+    const ref = `LF-${companyId.replace(/^co-/, '').toUpperCase().slice(0, 6)}-${String(all.filter((x) => x.companyId === companyId).length + 1).padStart(4, '0')}`;
+    const item: LostItem = { id: `lost-${companyId}-${toMs(at).toString(36)}-${all.length + 1}`, ref, companyId, siteId: site?.id ?? null, what, where, foundOn, foundBy, keptAt, docIds: [...rec.photos.map((p) => p.id), ...rec.docs.map((d) => d.id)], status: 'held', closed: null, by: user.name, byId: user.id, at };
+    return this.store.transaction(async (tx) => {
+      await this.saveProof(tx, rec);
+      await tx.insert('lostItems', item);
+      await tx.audit({ at, actor: user.name, companyId, action: 'lost.log', entity: 'lost_item', entityId: item.id, summary: `${ref}: ${what}, found ${foundOn} at ${where} (${site?.name ?? 'company office'}) by ${foundBy}; kept at ${keptAt}.` });
+      return item;
+    });
+  }
+
+  /** Hand back against the owner's signature (photo of the signed slip), or hand to the police, or dispose after the hold. */
+  async closeLostItem(user: User, id: Id, input: { action: 'returned' | 'to_police' | 'disposed'; to: string; note: string }, proof: ProofInput[] = []) {
+    await this.fiveTable<LostItem>('lostItems', 'Lost and found');
+    await this.store.lock?.('lostItems', id);
+    const x = await this.store.get('lostItems', id);
+    if (!x || !this.fiveCompanyRole(user, x.companyId)) throw new NotFound('Item');
+    if (this.fiveCompanyRole(user, x.companyId) !== 'keep') throw new AccessDenied('view', '(the company office and its operations keep lost and found)');
+    if (x.status !== 'held') throw new BadRequest(`${x.ref} is already closed.`);
+    if (!['returned', 'to_police', 'disposed'].includes(input.action)) throw new BadRequest('Choose returned, handed to the police or disposed.');
+    const to = String(input.to ?? '').trim().slice(0, 120);
+    const note = String(input.note ?? '').trim().slice(0, 300);
+    if (input.action === 'returned') {
+      if (to.length < 2) throw new BadRequest('Give the owner\'s name.');
+      if (note.length < 5) throw new BadRequest('Say how the owner proved it is theirs, for example "IC matched the card in the wallet".');
+      if (!proof.length) throw new BadRequest('Add a photo of the slip the owner signed.');
+    } else if (input.action === 'to_police') {
+      if (to.length < 2) throw new BadRequest('Give the police station.');
+      if (!proof.length) throw new BadRequest('Add the police receipt.');
+    } else {
+      const hold = RULES.fiveGaps.value.lostHoldDays;
+      if (daysBetween(x.foundOn, this.today()) <= hold) throw new BadRequest(`Keep it at least ${hold} days before it is disposed of.`);
+      if (user.role !== 'company_manager') throw new AccessDenied('view', '(the company head decides to dispose of an item)');
+      if (note.length < 5) throw new BadRequest('Say how it was disposed of.');
+    }
+    const site = x.siteId ? ((await this.store.get('sites', x.siteId)) ?? null) : null;
+    const rec = proof.length ? this.proofRecords(user, x.companyId, site, proof, {}) : { photos: [], docs: [] };
+    const at = this.now();
+    const closed: LostItem['closed'] = { action: input.action, to, note, docIds: [...rec.photos.map((p) => p.id), ...rec.docs.map((d) => d.id)], by: user.name, byId: user.id, at };
+    return this.store.transaction(async (tx) => {
+      if (rec.photos.length || rec.docs.length) await this.saveProof(tx, rec);
+      await tx.update('lostItems', id, { status: input.action, closed });
+      await tx.audit({ at, actor: user.name, companyId: x.companyId, action: `lost.${input.action}`, entity: 'lost_item', entityId: id, summary: `${x.ref} (${x.what}): ${input.action === 'returned' ? `handed back to ${to}` : input.action === 'to_police' ? `handed to ${to}` : 'disposed of'}${note ? `: ${note}` : ''}.` });
+      return { ...x, status: input.action, closed };
+    });
+  }
+
+  // W7 mandatory leave ("Let cos set it", Fauzan 29 Nov 2026): the Chief of Staff lists the staff in money posts and the
+  // days in a row of annual leave each takes in the year. HR, the CEO and the Deputy see the list; each listed person
+  // sees their own line. Prima only shows who has not taken it; it never books leave.
+  private mlSees(user: User): boolean {
+    return !user.integration && (user.leadership === 'cos' || user.leadership === 'deputy_cos' || user.opsTier === 'ceo' || (user.role === 'pwvsb_officer' && user.department === 'hr'));
+  }
+
+  private async mlLongestBlock(personId: Id | undefined, year: string, today: IsoDate) {
+    if (!personId) return { done: 0, booked: 0 };
+    const ls = (await this.store.list('leaveRequests', {})).filter((l) => l.personId === personId && l.kind === 'ANNUAL' && l.status === 'approved' && l.to.slice(0, 4) >= year && l.from.slice(0, 4) <= year);
+    const ranges = ls.map((l) => [l.from < `${year}-01-01` ? `${year}-01-01` : l.from, l.to > `${year}-12-31` ? `${year}-12-31` : l.to] as [IsoDate, IsoDate]).sort((a, b) => a[0].localeCompare(b[0]));
+    // Leave next to leave (or over a weekend between) counts as one block.
+    const blocks: [IsoDate, IsoDate][] = [];
+    for (const r of ranges) {
+      const last = blocks[blocks.length - 1];
+      if (last && daysBetween(last[1], r[0]) <= 3) last[1] = r[1] > last[1] ? r[1] : last[1];
+      else blocks.push([r[0], r[1]]);
+    }
+    const len = (b: [IsoDate, IsoDate]) => daysBetween(b[0], b[1]) + 1;
+    return { done: Math.max(0, ...blocks.filter((b) => b[1] < today).map(len)), booked: Math.max(0, ...blocks.map(len)) };
+  }
+
+  async mandatoryLeaveBoard(user: User, year?: string) {
+    const today = this.today();
+    const y = /^\d{4}$/.test(String(year ?? '')) ? String(year) : today.slice(0, 4);
+    const installed = !this.store.hasTable || (await this.store.hasTable('mandatoryLeave'));
+    const row = installed ? ((await this.store.get('mandatoryLeave', `ml-${y}`)) ?? null) : null;
+    const sees = this.mlSees(user);
+    const listed = (row?.staff ?? []).filter((s) => sees || s.userId === user.id);
+    if (!sees && !listed.length) return { installed, year: y, canSet: false, days: row?.days ?? null, rows: [], setting: null, people: [] };
+    const users = new Map((await this.store.list('users', {})).map((u) => [u.id, u]));
+    const rows = [];
+    for (const s of listed) {
+      const u = users.get(s.userId);
+      const b = await this.mlLongestBlock(u?.personId, y, today);
+      rows.push({ ...s, done: b.done, booked: b.booked, state: b.done >= (row?.days ?? 0) ? 'taken' : b.booked >= (row?.days ?? 0) ? 'booked' : 'not_yet' });
+    }
+    const canSet = !user.integration && user.leadership === 'cos';
+    return {
+      installed,
+      year: y,
+      canSet,
+      days: row?.days ?? null,
+      setting: sees ? row : null,
+      rows: rows.sort((a, b) => ['not_yet', 'booked', 'taken'].indexOf(a.state) - ['not_yet', 'booked', 'taken'].indexOf(b.state) || a.name.localeCompare(b.name)),
+      people: canSet
+        ? [...users.values()].filter((u) => !u.integration && u.role !== 'guard' && !accessClosed(u, today) && u.personId).map((u) => ({ id: u.id, name: u.name, title: u.title ?? '' })).sort((a, b) => a.name.localeCompare(b.name))
+        : [],
+    };
+  }
+
+  /** The Chief of Staff sets the year's list and the days, with a reason. */
+  async setMandatoryLeave(user: User, input: { year: string; days: number; staff: { userId: Id; post: string }[]; reason: string }) {
+    if (user.integration || user.leadership !== 'cos') throw new AccessDenied('view', '(the Chief of Staff sets mandatory leave)');
+    await this.fiveTable<MandatoryLeaveSetting>('mandatoryLeave', 'Mandatory leave');
+    const r = RULES.fiveGaps.value;
+    const year = String(input.year ?? '');
+    const thisYear = this.today().slice(0, 4);
+    if (!/^\d{4}$/.test(year) || year < thisYear || Number(year) > Number(thisYear) + 1) throw new BadRequest('Choose this year or next year.');
+    const days = Math.round(Number(input.days));
+    if (!(days >= r.mandatoryMinDays && days <= r.mandatoryMaxDays)) throw new BadRequest(`Days in a row: ${r.mandatoryMinDays} to ${r.mandatoryMaxDays}.`);
+    const reason = approvalReason(input.reason);
+    if (!reason || reason.length < 5) throw new BadRequest('Say why, even a short reason.');
+    if (!Array.isArray(input.staff) || input.staff.length > 200) throw new BadRequest('List up to 200 staff.');
+    const today = this.today();
+    const staff: MandatoryLeaveSetting['staff'] = [];
+    for (const s of input.staff) {
+      const u = await this.store.get('users', String(s?.userId ?? ''));
+      if (!u || u.integration || u.role === 'guard' || accessClosed(u, today) || !u.personId) throw new BadRequest('Choose each person from the staff list.');
+      if (staff.some((x) => x.userId === u.id)) continue;
+      const post = String(s.post ?? '').trim().slice(0, 80) || (u.title ?? '');
+      staff.push({ userId: u.id, name: u.name, post });
+    }
+    const at = this.now();
+    const id = `ml-${year}`;
+    await this.store.lock?.('mandatoryLeave', id);
+    const old = await this.store.get('mandatoryLeave', id);
+    const row: MandatoryLeaveSetting = { id, companyId: GROUP_EMPLOYER_ID, year, days, staff, reason, by: user.name, byId: user.id, at, history: [...(old?.history ?? []), { at, by: user.name, days, count: staff.length, reason }].slice(-20) };
+    return this.store.transaction(async (tx) => {
+      if (old) await tx.update('mandatoryLeave', id, row);
+      else await tx.insert('mandatoryLeave', row);
+      await tx.audit({ at, actor: user.name, companyId: null, action: 'leave.mandatory_set', entity: 'mandatory_leave', entityId: id, summary: `Mandatory leave ${year}: ${days} days in a row for ${staff.length} staff in money posts: ${reason}.` });
+      return row;
     });
   }
 
@@ -45270,7 +47577,7 @@ export class PrimaService {
   async armsRequestStep(
     user: User,
     id: Id,
-    action: 'resubmit' | 'pass' | 'return' | 'authorise' | 'refuse' | 'legal_ok' | 'legal_stop' | 'spend' | 'police' | 'import' | 'verify' | 'reconcile' | 'close',
+    action: 'resubmit' | 'pass' | 'return' | 'authorise' | 'refuse' | 'legal_ok' | 'legal_stop' | 'spend' | 'police' | 'import' | 'verify' | 'reconcile' | 'close' | 'withdraw',
     reason: string,
     extra: {
       /** Resubmitting a returned request: what the requester corrected (the earlier values stay in the log). */
@@ -45420,6 +47727,15 @@ export class PrimaService {
         need('verified');
         if (!armsControl) throw new AccessDenied('arms.view', '(Arms Control reconciles the register)');
         to = 'reconciled';
+        break;
+      case 'withdraw':
+        // Flow gaps batch 4 (29 Nov 2026): the requester or the company head takes a request back before the company
+        // authorises it, with the reason. Nothing has moved yet, so nothing on the register changes.
+        if (!['draft', 'submitted', 'arms_review', 'company_auth'].includes(r.state)) throw new BadRequest(`${r.ref} is past the company's authorisation; it cannot be withdrawn now.`);
+        if (!own && !companyAuthority) throw new AccessDenied('arms.handle', '(the requester or the company manager withdraws)');
+        if (why.length < 5) throw new BadRequest('Say why it is withdrawn.');
+        to = 'closed';
+        effects.push('withdrawn before authorisation');
         break;
       case 'close':
         need('reconciled');
@@ -45790,7 +48106,7 @@ export class PrimaService {
       const home = new Map(vaults.filter((v) => (v.kind ?? 'COMPANY_ARMOURY') === 'COMPANY_ARMOURY').map((v) => [v.companyId, v.state]));
       // Source wording is what the plan records; the exact statutory reference is for Legal to confirm (not verified here).
       const SOP = 'Arms SOP (V13/V14, Phase 4 plan 4D); statutory reference to be confirmed by Legal';
-      for (const j of jobs.filter((x) => x.status !== 'completed' && toMs(x.end) > nowMs)) {
+      for (const j of jobs.filter((x) => x.status !== 'completed' && x.status !== 'cancelled' && toMs(x.end) > nowMs)) {
         const agr = agreements.find((a) => !a.siteId && a.companyId === j.companyId && a.client === j.client && a.jobKind === j.kind);
         const base = { companyId: j.companyId, companyName: name.get(j.companyId) ?? '', responsible: 'COO (armed operations)', responsibleAssumed: true, status: 'open' as const, since: j.start.slice(0, 10) };
         if (!agr?.setup?.policeNotice)
@@ -47311,7 +49627,7 @@ export class PrimaService {
   }
 
   /** The monitor for one sector's sites. Callers check access first. */
-  private async opsMonitor(user: User, sector: 'government' | 'private', month?: string) {
+  private async opsMonitor(user: User, sector: 'government' | 'private', month?: string, opts: { omOwnSites?: boolean } = {}) {
     const opsCo = opsCompanyOf(sector);
     const today = this.today();
     const m = month && /^\d{4}-(0[1-9]|1[0-2])$/.test(month) ? month : today.slice(0, 7);
@@ -47352,7 +49668,9 @@ export class PrimaService {
     const groupFin = await this.store.get('finStatus', `fin-${GROUP_EMPLOYER_ID}`);
     const costRates = groupFin?.siteCostRates?.rates ?? {};
     const inSector = (x: Site) => (x.sector ?? 'private') === sector;
-    const sites = allSites.filter((x) => inSector(x) && !!scopes.get(x.companyId)?.(x));
+    // The site profit and loss counts an OM's own site list where they have one (as its OM coverage does, omSiteIdsOf).
+    const ownSites = opts.omOwnSites && user.opsTier === 'om' && user.siteIds.length ? new Set(user.siteIds) : null;
+    const sites = allSites.filter((x) => inSector(x) && (ownSites ? ownSites.has(x.id) && onOpsSide(user, x.sector) : !!scopes.get(x.companyId)?.(x)));
     const siteIds = new Set(sites.map((x) => x.id));
     const person = new Map(people.map((p) => [p.id, p]));
     const company = (id: Id) => companies.find((c) => c.id === id)?.name ?? id;
@@ -47443,13 +49761,75 @@ export class PrimaService {
     // Employer costs on top of pay, worked from the statutory tables in Prima (payroll.ts) on the expected pay: EPF,
     // SOCSO, EIS, HRD levy for Malaysians, and the foreign worker levy of RM1,850 a year (Fauzan, 23 Oct 2026).
     const FW_LEVY_YEAR = 1850;
+    // Foreign worker and insurance costs from the records where they are entered once (Fauzan, 28 Nov 2026: "Use system
+    // wide data ... click once and all places will get the exact number"): the levy FWM recorded on the work permit
+    // renewal, the monthly foreign worker cost FWM charges the host company (approved, billed or paid), and the
+    // premiums of the company's insurance policies (a twelfth a month while in force) shared by the people they cover.
+    const levyPaid = new Map<Id, number>();
+    const fwCost = new Map<Id, number>();
+    const insuranceCost = new Map<Id, number>();
+    // Policies in force this month per company, for the award's compliance gate (null = insurance not installed).
+    let policiesInForce: Map<Id, Set<InsuranceKind>> | null = null;
+    try {
+      const [renewals, charges, policies] = await Promise.all([
+        this.listIfInstalled('fwRenewals', { companyId: companyIds }),
+        this.listIfInstalled('fwCostCharges'),
+        this.listIfInstalled('insurancePolicies', { companyId: companyIds }),
+      ]);
+      for (const r of renewals) {
+        if (r.paper !== 'PLKS_PERMIT' || !r.levy || !hoursOf.has(r.personId)) continue;
+        const start = r.levy.paidOn.slice(0, 7);
+        const n = (Number(m.slice(0, 4)) - Number(start.slice(0, 4))) * 12 + Number(m.slice(5)) - Number(start.slice(5));
+        if (n >= 0 && n < 12) levyPaid.set(r.personId, r.levy.amount);
+      }
+      for (const c of charges) {
+        if (c.direction !== 'host_pays_fwm' || c.month !== m || !['approved', 'billed', 'paid'].includes(c.status)) continue;
+        for (const l of c.lines) if (hoursOf.has(l.personId) && companyIds.includes(l.hostCompanyId)) fwCost.set(l.personId, (fwCost.get(l.personId) ?? 0) + l.amount);
+      }
+      // Who each policy covers: foreign worker hospitalisation the foreign guards; the group and site policies everyone
+      // who worked at the company's sites. Office, vehicle and cash-in-transit policies are not site costs.
+      const covers: Partial<Record<InsuranceKind, 'foreign' | 'all'>> = {
+        FW_HOSPITALISATION: 'foreign', GROUP_HOSPITALISATION: 'all', GROUP_PERSONAL_ACCIDENT: 'all', PUBLIC_LIABILITY: 'all',
+        PROFESSIONAL_INDEMNITY: 'all', FIDELITY_GUARANTEE: 'all', ARMED_SERVICE: 'all',
+      };
+      if (!this.store.hasTable || (await this.store.hasTable('insurancePolicies'))) {
+        policiesInForce = new Map();
+        for (const pol of policies)
+          if (pol.status !== 'cancelled' && pol.startsOn <= lastDay && pol.expiresOn >= from) policiesInForce.set(pol.companyId, (policiesInForce.get(pol.companyId) ?? new Set()).add(pol.kind));
+      }
+      for (const pol of policies) {
+        const who = covers[pol.kind];
+        if (!who || pol.status === 'cancelled' || !(pol.premium > 0) || pol.startsOn > lastDay || pol.expiresOn < from) continue;
+        const people = allRows.filter((r) => r.a.companyId === pol.companyId && (who === 'all' || (person.get(r.a.personId)?.nationality ?? 'MY') !== 'MY'));
+        const hrs = people.reduce((n, r) => n + r.normal + r.ot, 0);
+        if (!hrs) continue;
+        const monthly = (pol.premium / 12) * soFar;
+        for (const r of people) insuranceCost.set(r.a.personId, (insuranceCost.get(r.a.personId) ?? 0) + monthly * ((r.normal + r.ot) / hrs));
+      }
+    } catch {
+      // A table not installed leaves these out; nothing is guessed.
+    }
+    // CSG certificates (KDN: within the guard's first year) and the posts each contract line is for (review G3, G11).
+    // Training minimum (Fauzan, 28 Nov 2026: "Minimum is csg. Arm handling and csg for arm guard"): on an armed site each
+    // guard also needs a police firearm permit in force and arms handling (range practice) not yet due.
+    const [credRows, postRows] = await Promise.all([
+      this.store.list('credentials', { companyId: companyIds }),
+      this.store.list('posts', { companyId: companyIds }),
+    ]);
+    const csgCreds = new Set(credRows.filter((c) => c.type === 'CSG_TRAINING').map((c) => c.personId));
+    const armsValid = (pid: Id, t: CredentialType) => credRows.some((c) => c.personId === pid && c.type === t && c.issuedOn <= lastDay && (!c.expiresOn || c.expiresOn >= lastDay) && (t !== 'FIREARM_PERMIT' || !c.licenceState || c.licenceState === 'active'));
+    const postSite = new Map(postRows.map((x) => [x.id, x.siteId]));
     const employer = new Map<Id, number>();
     for (const x of pay) {
       const p = person.get(x.personId);
-      if (!p || x.expectedGross == null) continue;
+      if (!p || (x.expectedGross == null && !jaPay.has(`${p.companyId}:${p.staffNo}`))) continue;
       const age = p.dob ? ageOn(p.dob, lastDay) : 30;
-      const wage = x.expectedGross;
-      const levy = p.nationality === 'MY' ? hrdLevy((p.basicPay ?? 0) * soFar, p.nationality) : (FW_LEVY_YEAR / 12) * soFar;
+      const ja = jaPay.get(`${p.companyId}:${p.staffNo}`);
+      const wage = ja ? ja.gross : (x.expectedGross ?? 0);
+      // A foreign worker's levy is the amount FWM recorded on the work permit renewal for the permit year (entered once),
+      // or the rule's RM1,850 a year when none is recorded yet.
+      const paidLevy = levyPaid.get(x.personId);
+      const levy = p.nationality === 'MY' ? hrdLevy((p.basicPay ?? 0) * soFar, p.nationality) : ((paidLevy ?? FW_LEVY_YEAR) / 12) * soFar;
       employer.set(x.personId, epfShare(wage, age, p.nationality).er + socsoShare(wage, age).er + eisShare(wage, age, p.nationality).er + levy);
     }
     // Hostel cost per guard (Fauzan, 1 Nov 2026): each hostel's bills for the month shared by the people who stayed there.
@@ -47484,6 +49864,36 @@ export class PrimaService {
       itemCost = new Map();
     }
 
+    // Site costs Prima already holds (Fauzan, 28 Nov 2026: "capture all cost of site ... claim, salary, om itself"):
+    // approved staff claims (travel, mileage, medical and others) and employer-paid training of the people who worked at
+    // these sites in the month, and uniforms the company's own store issued to them at the store's unit cost. Each goes
+    // to the sites by the person's hours there, like the rest. OM claims are shared in the site profit and loss.
+    const claimCost = new Map<Id, number>();
+    const trainingCost = new Map<Id, number>();
+    const uniformIssued = new Map<Id, number>();
+    const actualUniformCompanies = new Set<Id>();
+    try {
+      const [claimsAll, trainingAll, issuesAll, itemsAll] = await Promise.all([
+        this.listIfInstalled('staffClaims', { companyId: companyIds }),
+        this.listIfInstalled('staffTraining', { companyId: companyIds }),
+        this.listIfInstalled('stockIssues', { companyId: companyIds }),
+        this.listIfInstalled('stockItems', { companyId: companyIds }),
+      ]);
+      for (const c of claimsAll) if (c.status === 'approved' && c.date.slice(0, 7) === m && hoursOf.has(c.personId)) claimCost.set(c.personId, (claimCost.get(c.personId) ?? 0) + (c.allowed ?? 0));
+      for (const t of trainingAll) if ((t.cost ?? 0) > 0 && t.from.slice(0, 7) === m && hoursOf.has(t.personId)) trainingCost.set(t.personId, (trainingCost.get(t.personId) ?? 0) + t.cost!);
+      const yearAgo = `${addDays(from, -365).slice(0, 7)}`;
+      for (const i of issuesAll) {
+        const it = itemsAll.find((x) => x.id === i.itemId);
+        if (it?.kind !== 'UNIFORM' || it.unitCost == null || i.companyId === GOV_OPS_COMPANY_ID) continue;
+        const month = dateOf(i.issuedAt).slice(0, 7);
+        // A company whose store recorded priced uniform issues in the last 12 months is charged what it issued, not the FD rate.
+        if (month >= yearAgo && month <= m) actualUniformCompanies.add(i.companyId);
+        if (month === m && hoursOf.has(i.personId)) uniformIssued.set(i.personId, (uniformIssued.get(i.personId) ?? 0) + it.unitCost * i.qty);
+      }
+    } catch {
+      // A table not installed leaves these lines out; nothing is guessed.
+    }
+
     // Site profit and loss: what the contract bills for the month, less guard pay for hours worked there (overtime at the
     // pay law's rate), employer EPF/SOCSO/EIS and levy, hostel, the Goodwill items its guards held, the shared costs per
     // guard the FD entered, and the management fee where the FD or the CEO says it comes off site profit (F2). An
@@ -47496,30 +49906,64 @@ export class PrimaService {
         const w = ids.reduce((n, id) => n + hoursAtSite(id), 0);
         return w > 0 ? hoursAtSite(site.id) / w : 1 / Math.max(1, ids.length);
       };
+      // A contract or invoice for several sites is split by each site's contracted posts (guards x hours a day), not by
+      // the hours clocked, so moving clock-ins cannot move income to a site (review G3, 28 Nov 2026); equally when the
+      // contract names no posts.
+      const versionOf = (c: Contract) => [...c.versions].filter((x) => x.effectiveFrom <= lastDay).sort((a, b) => b.version - a.version)[0] ?? c.versions[0];
+      const postWeight = (ids: Id[], of: Contract[]) => {
+        const w = new Map<Id, number>();
+        for (const c of of) for (const p of versionOf(c)?.posts ?? []) {
+          const at = p.postId ? postSite.get(p.postId) : undefined;
+          if (at && ids.includes(at)) w.set(at, (w.get(at) ?? 0) + p.guards * p.hoursPerDay);
+        }
+        const total = [...w.values()].reduce((n, x) => n + x, 0);
+        return total > 0 ? (w.get(site.id) ?? 0) / total : 1 / Math.max(1, ids.length);
+      };
+      const contractShare = (c: Contract) => (c.siteIds.length > 1 ? postWeight(c.siteIds, [c]) : 1);
+      const accountShare = (ids: Id[]) => (ids.length > 1 ? postWeight(ids, contracts.filter((c) => c.siteIds.some((x) => ids.includes(x)) && c.state !== 'terminated' && c.startOn <= lastDay && c.endOn >= from)) : 1);
       // The invoice the company sent the client for the month, when Finance has recorded it; otherwise the contract value.
       const invoiced = accounts
         .filter((acc) => acc.siteIds.includes(site.id))
-        .flatMap((acc) => (acc.invoices ?? []).filter((i) => i.period === m).map((i) => i.amount * shareOf(acc.siteIds)));
+        .flatMap((acc) => (acc.invoices ?? []).filter((i) => i.period === m).map((i) => i.amount * accountShare(acc.siteIds)));
       let revenue: number | null = live.length ? 0 : null;
       let contractedHours = 0;
       for (const c of live) {
         const v = [...c.versions].filter((x) => x.effectiveFrom <= lastDay).sort((a, b) => b.version - a.version)[0] ?? c.versions[0];
         const bill = contractBilling(v, m, RULES.contracts.value.daysPerMonthM1);
         const total = bill.total;
-        // A contract for several sites is split by the hours worked at each this month, or equally if none yet.
-        const share = shareOf(c.siteIds);
+        // A contract for several sites is split by each site's contracted posts (review G3), or equally without posts.
+        const share = contractShare(c);
         revenue! += total * share * soFar;
-        contractedHours += bill.lines.reduce((n, l) => n + l.hours, 0) * share * soFar;
+        // A fixed fee bills no hours, but its posts still say what cover the client pays for (the coverage gate).
+        const hrs = v.billingMethod === 'FIXED' ? v.posts.reduce((n, p) => n + p.guards * p.hoursPerDay * bill.days, 0) : bill.lines.reduce((n, l) => n + l.hours, 0);
+        contractedHours += hrs * share * soFar;
       }
       const revenueBasis: 'invoice' | 'contract' | null = invoiced.length ? 'invoice' : revenue != null ? 'contract' : null;
+      const contractValue = revenue;
       if (invoiced.length) revenue = invoiced.reduce((n, x) => n + x, 0);
       const here = rows.filter((r) => r.a.siteId === site.id);
       let guardCost = 0;
       let unpriced = 0;
+      // Site P&L (Fauzan, 27 Nov 2026: "A proper pnl for site"): a guard whose month the JA Group app has paid counts at
+      // what JA actually paid (gross), shared by their hours here over all their hours; the others are estimated from
+      // basic pay and the hours clocked, as before.
+      const jaGuards = new Set<Id>();
+      // The part paid to supervisors and patrol officers: the site P&L shows it as site overhead (Model 4B), not guard pay.
+      let supervisionCost = 0;
       for (const r of here) {
-        const hr = hourly(person.get(r.a.personId));
-        if (hr == null) unpriced += 1;
-        else guardCost += r.normal * hr + r.ot * hr * otX;
+        const p = person.get(r.a.personId);
+        const ja = p ? jaPay.get(`${p.companyId}:${p.staffNo}`) : undefined;
+        const total = hoursOf.get(r.a.personId) ?? 0;
+        const before = guardCost;
+        if (ja && total > 0) {
+          jaGuards.add(r.a.personId);
+          guardCost += ja.gross * ((r.normal + r.ot) / total);
+        } else {
+          const hr = hourly(p);
+          if (hr == null) unpriced += 1;
+          else guardCost += r.normal * hr + r.ot * hr * otX;
+        }
+        if (p?.role === 'supervisor' || p?.role === 'patrol_officer') supervisionCost += guardCost - before;
       }
       const guardsHere = [...new Set(here.map((r) => r.a.personId))];
       const byHours = (perPerson: Map<Id, number>) =>
@@ -47556,8 +50000,19 @@ export class PrimaService {
       const items = byHours(itemCost);
       // Shared costs per guard (F2): transport for foreign guards, uniform and equipment, at the rates entered in the
       // app, shared by hours like the rest. A rate not entered is "rate not set", never zero (rule C5).
-      const shared: { kind: FinSiteCostKind; label: string; amount: number | null }[] = [];
+      const shared: { kind: FinSiteCostKind | 'uniform_issued' | 'claims' | 'training' | 'fw_cost' | 'insurance'; label: string; amount: number | null }[] = [];
+      const actualUniform = actualUniformCompanies.has(site.companyId);
+      if (actualUniform) shared.push({ kind: 'uniform_issued', label: 'Uniform issued (store cost)', amount: r2(byHours(uniformIssued)) });
+      const claimsHere = r2(byHours(claimCost));
+      if (claimsHere) shared.push({ kind: 'claims', label: 'Staff claims of people who worked here (travel, medical and others)', amount: claimsHere });
+      const fwHere = r2(byHours(fwCost));
+      if (fwHere) shared.push({ kind: 'fw_cost', label: 'Foreign worker cost charged by FWM', amount: fwHere });
+      const insHere = r2(byHours(insuranceCost));
+      if (insHere) shared.push({ kind: 'insurance', label: 'Insurance premiums (hospitalisation, accident, liability)', amount: insHere });
+      const trainingHere = r2(byHours(trainingCost));
+      if (trainingHere) shared.push({ kind: 'training', label: 'Training paid by the company', amount: trainingHere });
       for (const kind of ['transport_foreign', 'uniform', 'equipment'] as FinSiteCostKind[]) {
+        if (kind === 'uniform' && actualUniform) continue;
         const who = guardsHere.filter((id) => kind !== 'transport_foreign' || (person.get(id)?.nationality ?? 'MY') !== 'MY');
         if (!who.length) continue;
         const rate = costRates[kind];
@@ -47595,9 +50050,20 @@ export class PrimaService {
         },
         target?.pct ?? null,
       );
+      // What keeps this site's profit from being complete (the site P&L statement lists them; none = complete).
+      const gaps = [
+        ...(revenue == null ? ['No contract or invoice for the site'] : []),
+        ...(here.length === 0 ? ['No attendance this month'] : []),
+        ...(unpriced ? [`${unpriced} shift${unpriced > 1 ? 's' : ''} by guards with no basic pay and no JA pay`] : []),
+        ...(coverage != null && here.length > 0 && coverage < 0.9 ? [`Only ${Math.round(coverage * 100)}% of the contract's hours are clocked`] : []),
+        ...(revenue != null && mgmtFee == null ? ['Management fee not entered by Finance'] : []),
+        ...(otherFees == null ? ["Another group company's fee is unknown"] : []),
+        ...(cashPayrollPending ? ['Additional payroll cash awaiting evidence'] : []),
+        ...shared.filter((x) => x.amount == null).map((x) => `${x.label}: rate not set`),
+      ];
       const notes = [
         ...(cashPayrollPending ? [`Additional payroll cash paid RM${cashPayrollPending.toFixed(2)} awaiting evidence/accounting; margin incomplete`] : []),
-        ...(revenue == null ? ['No contract recorded for this site'] : live.some((c) => c.siteIds.length > 1) ? ['Contract shared with other sites, split by hours worked'] : []),
+        ...(revenue == null ? ['No contract recorded for this site'] : live.some((c) => c.siteIds.length > 1) ? ['Contract shared with other sites, split by contracted posts'] : []),
         ...(here.length === 0 ? ['No attendance this month'] : []),
         ...(unpriced ? [`${unpriced} shift${unpriced > 1 ? 's' : ''} by guards with no basic pay recorded`] : []),
         ...(revenue != null && !fee ? ['Management fee not entered by Finance yet'] : []),
@@ -47620,6 +50086,11 @@ export class PrimaService {
         revenue: revenue == null ? null : r2(revenue),
         revenueBasis,
         guardCost: r2(guardCost),
+        // How guard pay was counted: JA's actual pay for these guards, the rest estimated from basic pay and hours.
+        guardPayBasis: { ja: jaGuards.size, estimated: guardsHere.length - jaGuards.size },
+        supervisionCost: r2(supervisionCost),
+        contractValue: contractValue == null ? null : r2(contractValue),
+        gaps,
         cashPayroll,
         cashPayrollPending,
         cashPayrollTrace: cashRows.filter(r => r.accounting).map(r => ({ id: r.id, journalRef: r.accounting!.journalRef, amount: r.accounting!.amount })),
@@ -47630,6 +50101,44 @@ export class PrimaService {
         otherFees: otherFees == null ? null : r2(otherFees),
         itemCharges: r2(items),
         sharedCosts: shared,
+        evidence: ((): SiteAwardEvidence => {
+          // Facts behind the award gates and the profit-lever board (review, 28 Nov 2026).
+          const faceBad = new Set<AttendanceFlag>(['NO_PHOTO', 'FACE_NOT_MATCHED', 'NO_LIVENESS', 'NO_FACE_ENROLMENT']);
+          const rostered = (r: (typeof here)[number]) => {
+            const sh = r.a.shiftId ? shifts.find((x) => x.id === r.a.shiftId) : undefined;
+            if (sh) return sh.siteId === site.id && sh.personId === r.a.personId;
+            return monthShifts.some((x) => x.personId === r.a.personId && x.siteId === site.id && x.date === dateOf(r.a.clockIn!));
+          };
+          const h = (r: (typeof here)[number]) => r.normal + r.ot;
+          const r1 = (n: number) => Math.round(n * 10) / 10;
+          const guardsOnly = guardsHere.map((id) => person.get(id)).filter((p): p is Person => !!p && p.role === 'guard');
+          const yearBefore = addDays(lastDay, -365);
+          const foreignHere = guardsHere.some((id) => (person.get(id)?.nationality ?? 'MY') !== 'MY');
+          const held = policiesInForce?.get(site.companyId) ?? new Set<InsuranceKind>();
+          return {
+            verifiedHours: r1(here.filter((r) => r.a.photo && !r.a.flags.some((f) => faceBad.has(f))).reduce((n, r) => n + h(r), 0)),
+            offRosterHours: r1(here.filter((r) => !rostered(r)).reduce((n, r) => n + h(r), 0)),
+            overtimeHours: r1(here.reduce((n, r) => n + r.ot, 0)),
+            unbilledHours: r1(Math.max(0, clocked - contractedHours)),
+            costPerHour: clocked > 0 ? r2(guardCost / clocked) : null,
+            estimatedGuards: guardsHere.length - jaGuards.size,
+            csgOverdue: guardsOnly.filter((p) => p.hiredOn && p.hiredOn <= yearBefore && !csgCreds.has(p.id)).map((p) => p.name),
+            armsUnready: site.armed
+              ? guardsOnly
+                  .map((p) => ({ p, miss: [!armsValid(p.id, 'FIREARM_PERMIT') ? 'firearm permit' : null, !armsValid(p.id, 'RANGE_PRACTICE') ? 'arms handling' : null].filter(Boolean) }))
+                  .filter((x) => x.miss.length)
+                  .map((x) => `${x.p.name} (${x.miss.join(', ')})`)
+              : [],
+            insuranceMissing: policiesInForce == null
+              ? []
+              : [
+                  ...(held.has('GROUP_PERSONAL_ACCIDENT') || held.has('PUBLIC_LIABILITY') ? [] : ['Group personal accident or public liability insurance']),
+                  ...(foreignHere && !held.has('FW_HOSPITALISATION') ? ['Foreign worker hospitalisation insurance'] : []),
+                ],
+            leftThisMonth: guardsHere.filter((id) => { const d = person.get(id)?.leaving?.lastDayOn; return !!d && d >= from && d < to; }).length,
+            leaverIds: guardsHere.filter((id) => { const d = person.get(id)?.leaving?.lastDayOn; return !!d && d >= from && d < to; }),
+          };
+        })(),
         margin,
         marginPct,
         target: target ? { pct: target.pct, from: target.from } : null,
@@ -47645,7 +50154,7 @@ export class PrimaService {
     // Guards and officers at these sites who are on leave today, and leave still waiting for a decision.
     const onSites = new Set([...rows.map((r) => r.a.personId), ...shifts.filter((x) => siteIds.has(x.siteId) && x.date >= from && x.date < to).map((x) => x.personId).filter(Boolean)]);
     const leave = leaves
-      .filter((l) => onSites.has(l.personId) && l.status !== 'rejected' && (l.status === 'pending' || (l.from <= today && l.to >= today) || (l.from <= lastDay && l.to >= from)))
+      .filter((l) => onSites.has(l.personId) && l.status !== 'rejected' && l.status !== 'cancelled' && (l.status === 'pending' || (l.from <= today && l.to >= today) || (l.from <= lastDay && l.to >= from)))
       .map((l) => {
         const p = person.get(l.personId);
         return {
@@ -48188,6 +50697,1889 @@ export class PrimaService {
     });
   }
 
+  // ---------- Site profit and loss, and the Operations Manager roll-up (Fauzan, 27 Nov 2026) ----------
+
+  private async sitePnlOn(): Promise<boolean> {
+    return (await this.store.hasTable?.('sitePnlEntries')) ?? true;
+  }
+
+  /**
+   * Who may read the site P&L and how far: Finance as for F2 (its team's companies; the FD, the CEO and the COO all),
+   * and Operations through their monitors (OM their own area, Regional OM their region, OGM government, Operations
+   * Director private, group leaders all). Returns the monitor rows for the month.
+   */
+  private async sitePnlRows(user: User, month: string) {
+    try {
+      const { ids, a } = await this.finSiteScope(user, 'f2');
+      return { rows: await this.finSiteProfitFor(user, ids, month), fin: a, ids };
+    } catch (e) {
+      if (!(e instanceof AccessDenied)) throw e;
+    }
+    // ACT reads every site's P&L to check the costs behind the team award (Fauzan, 28 Nov 2026: "Build all six").
+    if (actRole(user) === 'act') {
+      const ids = (await this.store.list('finStatus', {})).map((f) => f.companyId).filter((id) => !isCentralEmployer(id));
+      return { rows: await this.finSiteProfitFor(user, ids, month), fin: null, ids };
+    }
+    const today = this.today();
+    const gov = canGovOpsMonitor(user, today);
+    const priv = canPrivateOpsMonitor(user, today);
+    if (!gov && !priv) throw new AccessDenied('view', '(site profit and loss: Finance, the Operations Managers and their line, the COO and the CEO)');
+    const rows = [...(gov ? (await this.opsMonitor(user, 'government', month, { omOwnSites: true })).sites : []), ...(priv ? (await this.opsMonitor(user, 'private', month, { omOwnSites: true })).sites : [])];
+    return { rows, fin: null, ids: [...new Set(rows.map((r) => r.companyId))] };
+  }
+
+  /** The Operations Managers and the sites each covers: their own site list, or every site in their area's states. */
+  /**
+   * The Operations Managers and the days each covered each site in the month (review findings 2 and 3, 28 Nov 2026):
+   * a site in their own site list (or in their area's states), on the days their access to the site's company was in
+   * force and their account was open. An OM who takes over on 1 November does not cover October; an OM who left
+   * keeps the days they covered. Days run to the month end, or to today in the month now running.
+   */
+  private async sitePnlOms(companyIds: Id[], month?: string): Promise<SitePnlOm[]> {
+    if (!companyIds.length) return [];
+    const today = this.today();
+    const m = month ?? today.slice(0, 7);
+    const from = `${m}-01`;
+    const end = periodEnd(m) < today ? periodEnd(m) : today;
+    const [users, sites, branches, grants] = await Promise.all([this.store.list('users'), this.store.list('sites', { companyId: companyIds }), this.store.list('branches', { companyId: companyIds }), this.grants()]);
+    const branchState = new Map(branches.map((b) => [b.id, b.state]));
+    const dayMs = 86_400_000;
+    const dayN = (d: string) => Math.round(Date.parse(`${d}T00:00:00Z`) / dayMs);
+    return users
+      .filter((u) => !u.integration && u.role === 'pwvsb_officer' && u.department === 'operations' && u.opsTier === 'om' && !(u.accessClosedFrom && u.accessClosedFrom <= from))
+      .map((u) => {
+        const states = new Set(u.areaStates ?? []);
+        const listed = u.siteIds.length
+          ? sites.filter((s) => u.siteIds.includes(s.id) && onOpsSide(u, s.sector))
+          : sites.filter((s) => states.has(siteStateOf(s, branchState)) && onOpsSide(u, s.sector));
+        const lastOpen = u.accessClosedFrom ? addDays(u.accessClosedFrom, -1) : end;
+        const stop = lastOpen < end ? lastOpen : end;
+        const coverDays = new Map<Id, number>();
+        for (const companyId of new Set(listed.map((s) => s.companyId))) {
+          const days = new Set<number>();
+          for (const g of grants) {
+            if (g.userId !== u.id || g.companyId !== companyId) continue;
+            const a = g.validFrom > from ? g.validFrom : from;
+            const b = g.validTo < stop ? g.validTo : stop;
+            for (let d = dayN(a); d <= dayN(b); d++) days.add(d);
+          }
+          coverDays.set(companyId, days.size);
+        }
+        const days: Record<Id, number> = {};
+        for (const s of listed) if ((coverDays.get(s.companyId) ?? 0) > 0) days[s.id] = coverDays.get(s.companyId)!;
+        return { userId: u.id, name: u.name, siteIds: Object.keys(days), days };
+      });
+  }
+
+  /**
+   * Site overhead Prima works out itself (Fauzan, 28 Nov 2026: "Make sure the system automatically calculate all the
+   * amount"; review finding 1): each OM's month in Prima's staff payroll (gross plus employer EPF, SOCSO, EIS, HRD
+   * levy and other employer parts) and the fuel they put in group vehicles, shared over every site they covered by the
+   * guard-hours clocked there and the days they covered it; and the FD's rates for HQ administration, bad debt
+   * provision and financing in force for the quarter. Pay not in Prima payroll stays Unknown, so Finance enters it.
+   */
+  private async sitePnlAutoFor(rows: { siteId: Id; companyId: Id }[], month: string, oms: SitePnlOm[]) {
+    const out = new Map<Id, SitePnlAuto>();
+    if (!rows.length) return out;
+    const from = `${month}-01`;
+    const to = `${addDays(`${month}-28`, 4).slice(0, 7)}-01`;
+    const covering = oms.filter((o) => rows.some((r) => o.siteIds.includes(r.siteId)));
+    // Every site those OMs covered, in any company, so their pay is shared over all of it and never charged twice.
+    const allSites = await this.store.list('sites');
+    const companyOf = new Map(allSites.map((x) => [x.id, x.companyId]));
+    const everyCompany = [...new Set(allSites.map((x) => x.companyId))];
+    const allCover = covering.length ? await this.sitePnlOms(everyCompany, month) : [];
+    const theirSites = new Set(allCover.filter((o) => covering.some((c) => c.userId === o.userId)).flatMap((o) => o.siteIds));
+    const companies = [...new Set([...theirSites].map((id) => companyOf.get(id)!).filter(Boolean))];
+    const [att, users, runs, vehicles, groupFin, staffClaims] = await Promise.all([
+      companies.length ? this.store.list('attendance', { companyId: companies }, { field: 'clockIn', from: addDays(from, -1), before: addDays(to, 1) }) : Promise.resolve([]),
+      this.store.list('users'),
+      this.store.list('staffPayRuns'),
+      this.store.list('vehicles'),
+      this.store.get('finStatus', `fin-${GROUP_EMPLOYER_ID}`),
+      this.listIfInstalled('staffClaims'),
+    ]);
+    const hours = new Map<Id, number>();
+    for (const a of att) {
+      if (!a.clockIn || !a.clockOut || !theirSites.has(a.siteId) || dateOf(a.clockIn) < from || dateOf(a.clockIn) >= to) continue;
+      hours.set(a.siteId, (hours.get(a.siteId) ?? 0) + (toMs(a.clockOut) - toMs(a.clockIn)) / 3_600_000);
+    }
+    // Each OM's share of each site: guard-hours there times the days covered, over all their sites (equal by days when no hours).
+    const shares = new Map<Id, Map<Id, number>>();
+    for (const o of allCover.filter((x) => covering.some((c) => c.userId === x.userId))) {
+      const w = o.siteIds.map((id) => [id, (hours.get(id) ?? 0) * (o.days?.[id] ?? 0)] as const);
+      const total = w.reduce((n, [, x]) => n + x, 0);
+      const days = o.siteIds.reduce((n, id) => n + (o.days?.[id] ?? 0), 0);
+      shares.set(o.userId, new Map(w.map(([id, x]) => [id, total > 0 ? x / total : days > 0 ? (o.days?.[id] ?? 0) / days : 0])));
+    }
+    const pay = new Map<Id, { cost: number | null; note: string }>();
+    const fuel = new Map<Id, number>();
+    const claims = new Map<Id, number>();
+    const stageRank: Record<string, number> = { paid: 5, coo_approved: 4, approved: 3, submitted: 2, draft: 1 };
+    for (const o of covering) {
+      const u = users.find((x) => x.id === o.userId);
+      const lines = u?.personId
+        ? runs
+            .filter((r) => r.period === month)
+            .sort((a, b) => (stageRank[b.stage] ?? 0) - (stageRank[a.stage] ?? 0) || b.prepared.at.localeCompare(a.prepared.at))
+            .flatMap((r) => r.lines.filter((l) => l.personId === u.personId).map((l) => ({ l, r })))
+        : [];
+      const hit = lines[0];
+      pay.set(o.userId, hit
+        ? { cost: r2(hit.l.gross + hit.l.epfEr + (hit.l.epfEeBorne ?? 0) + hit.l.socsoEr + hit.l.eisEr + hit.l.hrd + (hit.l.others ?? []).reduce((n, x) => n + x.er, 0)), note: `${o.name}: ${month} staff payroll${hit.r.stage === 'paid' ? '' : ` (${hit.r.stage.replace('_', ' ')}, not paid yet)`}` }
+        : { cost: null, note: `${o.name}: not in Prima staff payroll for ${month}` });
+      fuel.set(o.userId, r2(vehicles.flatMap((v) => v.fuel ?? []).filter((f) => f.driverUserId === o.userId && f.at.slice(0, 7) === month).reduce((n, f) => n + f.amountRm, 0)));
+      // The OM's own approved claims for the month (travel, mileage, medical and others), shared the same way.
+      claims.set(o.userId, r2(staffClaims.filter((c) => c.status === 'approved' && c.date.slice(0, 7) === month && (c.userId === o.userId || (!!u?.personId && c.personId === u.personId))).reduce((n, c) => n + (c.allowed ?? 0), 0)));
+    }
+    // The FD's rates in force for the month: the newest set from a quarter at or before it.
+    const rateRow = [...(groupFin?.siteOverheadRates?.history ?? [])].filter((h) => h.from <= month).sort((a, b) => a.from.localeCompare(b.from) || a.set.at.localeCompare(b.set.at)).pop() ?? null;
+    for (const r of rows) {
+      const mine = covering.filter((o) => o.siteIds.includes(r.siteId));
+      const parts = mine.map((o) => ({ o, share: shares.get(o.userId)?.get(r.siteId) ?? 0, p: pay.get(o.userId)! }));
+      const unknown = parts.filter((x) => x.p.cost == null);
+      const omPay = unknown.length ? null : r2(parts.reduce((n, x) => n + x.p.cost! * x.share, 0));
+      const vehiclesAmt = r2(parts.reduce((n, x) => n + (fuel.get(x.o.userId) ?? 0) * x.share, 0));
+      out.set(r.siteId, {
+        omPay: mine.length ? omPay : 0,
+        omPayNote: mine.length ? parts.map((x) => `${x.p.note}, ${Math.round(x.share * 1000) / 10}% to this site`).join('; ') : 'No OM covered this site',
+        vehicles: vehiclesAmt,
+        vehiclesNote: mine.length ? 'OM fuel in group vehicles, shared the same way' : 'No OM covered this site',
+        omClaims: r2(parts.reduce((n, x) => n + (claims.get(x.o.userId) ?? 0) * x.share, 0)),
+        hqAdminPct: rateRow?.rates.hqAdminPct ?? null,
+        badDebtPct: rateRow?.rates.badDebtPct ?? null,
+        financingPct: rateRow?.rates.financingPct ?? null,
+        ratesFrom: rateRow ? quarterOf(rateRow.from) : null,
+      });
+    }
+    return out;
+  }
+
+  /** The monitor rows made ready for the statement: automatic overhead, and whether the company is registered for SST. */
+  private async sitePnlSources<R extends SitePnlSource>(rows: R[], month: string, oms: SitePnlOm[]): Promise<R[]> {
+    const auto = await this.sitePnlAutoFor(rows, month, oms);
+    const fins = new Map<Id, boolean>();
+    for (const id of new Set(rows.map((r) => r.companyId))) fins.set(id, !!(await this.store.get('finStatus', `fin-${id}`))?.sst?.registered);
+    return rows.map((r) => ({ ...r, auto: auto.get(r.siteId), sstRegistered: fins.get(r.companyId) ?? false }));
+  }
+
+  /**
+   * The FD or the CEO sets the rates for HQ administration, bad debt provision and financing (percent of a site's
+   * income before SST) from the start of a quarter. A quarter's rates are locked once it starts (Model 4B: cost
+   * drivers locked at quarter start): a change runs from the next quarter, unless none was set for this one yet.
+   */
+  async setSiteOverheadRates(user: User, input: { rates: { hqAdminPct?: number | null; badDebtPct?: number | null; financingPct?: number | null }; from?: string; reason: string }) {
+    const a = finActor(user);
+    if (!a || !isLead(a)) throw new AccessDenied('view', '(only the Finance Director or the CEO sets these rates)');
+    const reason = String(input.reason ?? '').trim();
+    if (reason.length < 10) throw new BadRequest('Say where the rates come from (at least 10 characters).');
+    const thisQ = quarterStart(this.today().slice(0, 7));
+    const from = input.from ? quarterStart(String(input.from)) : null;
+    const rates: Record<'hqAdminPct' | 'badDebtPct' | 'financingPct', number | null> = { hqAdminPct: null, badDebtPct: null, financingPct: null };
+    for (const k of Object.keys(rates) as (keyof typeof rates)[]) {
+      const v = input.rates?.[k];
+      if (v == null || (v as unknown) === '') continue;
+      const n = Number(v);
+      if (!Number.isFinite(n) || n < 0 || n > 50) throw new BadRequest('Each rate is 0 to 50 percent of income.');
+      rates[k] = Math.round(n * 100) / 100;
+    }
+    const id = `fin-${GROUP_EMPLOYER_ID}`;
+    return this.store.transaction(async (tx) => {
+      await tx.lock?.('finStatus', id);
+      const g = await tx.get('finStatus', id);
+      if (!g) throw new NotFound('Group Finance settings');
+      const history = g.siteOverheadRates?.history ?? [];
+      const hasThisQ = history.some((h) => h.from <= thisQ);
+      const start = from ?? (hasThisQ ? nextQuarterStart(thisQ) : thisQ);
+      if (!/^\d{4}-(01|04|07|10)$/.test(start)) throw new BadRequest('Rates start at a quarter: January, April, July or October.');
+      if (start < thisQ || (start === thisQ && hasThisQ)) throw new BadRequest(`The rates for ${quarterOf(thisQ)} are locked; set them from ${quarterOf(nextQuarterStart(thisQ))}.`);
+      const sign = { by: user.name, byId: user.id, at: this.now(), comment: reason.slice(0, 500) };
+      const next = { history: [...history, { from: start, rates, set: sign }].slice(-40) };
+      await tx.update('finStatus', id, { siteOverheadRates: next });
+      const show = (n: number | null) => (n == null ? 'not set' : `${n}%`);
+      await tx.audit({ at: sign.at, actor: user.name, companyId: null, action: 'finance.site_overhead.set', entity: 'fin_status', entityId: id, summary: `Site overhead rates from ${quarterOf(start)}: HQ administration ${show(rates.hqAdminPct)}, bad debt provision ${show(rates.badDebtPct)}, financing ${show(rates.financingPct)}. ${reason}`.slice(0, 900) });
+      return { from: start, rates };
+    });
+  }
+
+  /**
+   * A proper profit and loss per site for the month (Fauzan, 27 Nov 2026: "A proper pnl for site. To calculate om
+   * elaunce"): income less client deductions, direct costs (guard pay at JA's actual pay or estimated from hours,
+   * employer statutory, hostel, Goodwill items, shared costs per guard, site expenses Finance recorded), gross profit,
+   * group fees and net profit; then each Operations Manager's sites and totals. A month Finance has closed shows its
+   * frozen figures. An OM sees only their own sites and row. Prima monitors; SQL Account is the book of record.
+   */
+  async sitePnl(user: User, month?: string) {
+    const m = month && /^\d{4}-(0[1-9]|1[0-2])$/.test(month) && month <= this.today().slice(0, 7) ? month : this.prevPeriod(this.today().slice(0, 7));
+    const { rows, fin } = await this.sitePnlRows(user, m);
+    const installed = await this.sitePnlOn();
+    const companyIds = [...new Set(rows.map((r) => r.companyId))];
+    const [entries, closeRows] = installed && companyIds.length
+      ? await Promise.all([this.store.list('sitePnlEntries', { companyId: companyIds }), this.store.list('sitePnlCloses', { companyId: companyIds })])
+      : [[], []];
+    const closes = sitePnlClosesInForce(closeRows.filter((c) => c.month === m));
+    const liveOms = await this.sitePnlOms(companyIds, m);
+    // Closed sites are worked live too, so a cost or credit dated in a closed month after its close is seen (review G6, G8).
+    const ready = new Map((await this.sitePnlSources(rows, m, liveOms)).map((r) => [r.siteId, r]));
+    const liveClosed = new Map(rows.filter((r) => closes.get(`${r.companyId}:${m}`)?.state === 'closed').map((r) => [r.siteId, sitePnlStatement(ready.get(r.siteId) ?? r, m, entries)]));
+    const statements = rows.map((r) => {
+      const close = closes.get(`${r.companyId}:${m}`);
+      if (close?.state === 'closed') {
+        const frozen = close.sites.find((s) => s.siteId === r.siteId);
+        if (frozen) return { ...frozen, closed: { by: close.sign.by, at: close.sign.at, reason: close.reason } };
+      }
+      return sitePnlStatement(ready.get(r.siteId) ?? r, m, entries);
+    });
+    // A closed month keeps the team it was closed with (OMs, supervisors and patrol officers, sector and branch
+    // agreement), so a later change of OM does not move it; an open month works the team live for that month.
+    const teams = await this.sitePnlTeamsFor(statements, liveOms, m, closes);
+    const allOms = sitePnlOmsFromTeams(liveOms, teams);
+    const isOm = user.role === 'pwvsb_officer' && user.department === 'operations' && user.opsTier === 'om';
+    const oms = isOm ? allOms.filter((o) => o.userId === user.id) : allOms;
+    const team = await this.teamCommissionFor(statements, teams, m, closes, isOm ? user.id : null, liveClosed);
+    // ACT recoveries (cost-bloating control 6): what is taken from each person's awards this month, per company: frozen
+    // at the close, else worked now from what they still owe and this month's awards there.
+    const recovered = new Map<Id, number>();
+    const awardIn = (companyId: Id, personId: Id) => team.filter((t) => t.companyId === companyId && (t.status === 'held' || t.status === 'ready')).flatMap((t) => t.allocation.allocations.flatMap((a) => a.people)).filter((x) => x.personId === personId).reduce((n, x) => n + x.amount, 0);
+    for (const id of companyIds) {
+      const c = closes.get(`${id}:${m}`);
+      if (c?.state === 'closed') for (const x of c.recoveries ?? []) recovered.set(x.personId, r2((recovered.get(x.personId) ?? 0) + x.amount));
+      else for (const [pid, o] of await this.sitePnlRecoveryOwed(id, m)) {
+        const take = r2(Math.min(o.amount, awardIn(id, pid)));
+        if (take > 0) recovered.set(pid, r2((recovered.get(pid) ?? 0) + take));
+      }
+    }
+    const sum = (xs: (number | null)[]) => (xs.some((x) => x == null) ? null : Math.round(xs.reduce<number>((n, x) => n + (x ?? 0), 0) * 100) / 100);
+    const outstandingBy = new Map<Id, string[]>();
+    if (installed && !!fin && isLead(fin) && m < this.today().slice(0, 7))
+      for (const id of companyIds) if (closes.get(`${id}:${m}`)?.state !== 'closed') outstandingBy.set(id, await this.sitePnlOutstanding(id, m, statements.filter((x) => x.companyId === id)));
+    const companies = companyIds.map((id) => {
+      const c = closes.get(`${id}:${m}`);
+      return {
+        companyId: id,
+        name: rows.find((r) => r.companyId === id)?.companyName ?? id,
+        closed: c?.state === 'closed' ? { by: c.sign.by, at: c.sign.at, reason: c.reason } : null,
+        reopened: c?.state === 'reopened' ? { by: c.sign.by, at: c.sign.at, reason: c.reason } : null,
+        canEnter: installed && c?.state !== 'closed' && !!fin && fin.kind !== 'viewer',
+        // Register G14: what is still outstanding before the close (or what the closer confirmed at the close).
+        outstanding: c?.state === 'closed' ? c.outstanding ?? [] : !!fin && isLead(fin) && m < this.today().slice(0, 7) ? outstandingBy.get(id) ?? [] : [],
+      };
+    });
+    const monthOver = m < this.today().slice(0, 7);
+    return {
+      month: m,
+      installed,
+      sites: statements.sort((a, b) => a.companyName.localeCompare(b.companyName) || a.siteName.localeCompare(b.siteName)),
+      totals: {
+        sites: statements.length,
+        complete: statements.filter((s) => s.complete).length,
+        lossSites: statements.filter((s) => s.netProfit != null && s.netProfit < 0).length,
+        income: sum(statements.map((s) => s.income.total)),
+        netProfit: sum(statements.map((s) => s.netProfit)),
+      },
+      // Shared sites are counted over every OM, then an OM sees only their own row.
+      oms: sitePnlOmRollup(statements, allOms).filter((o) => oms.some((x) => x.userId === o.userId)).map((o) => ({
+        ...o,
+        // The OM's provisional team award (Model 4B): their OM share across the sites, held until the checks pass.
+        award: r2(Math.round(team.filter((t) => t.status === 'held' || t.status === 'ready').reduce((n, t) => n + t.allocation.allocations.filter((a) => a.role === 'om' || a.role === 'marketing').flatMap((a) => a.people).filter((x) => x.personId === o.userId).reduce((k, x) => k + x.amount, 0), 0) * 100) / 100 - (recovered.get(o.userId) ?? 0)),
+        // Taken from the award this month towards an ACT recovery (already out of award).
+        recovered: recovered.get(o.userId) ?? 0,
+      })),
+      // ACT's cost checks: the sites picked at each closed month's close (every flagged site and a random share).
+      actChecks: companies.filter((c) => c.closed).flatMap((c) => (closes.get(`${c.companyId}:${m}`)?.actSample ?? []).map((x) => {
+        const t = team.find((y) => y.siteId === x.siteId);
+        return { siteId: x.siteId, companyId: c.companyId, siteName: t?.siteName ?? x.siteId, why: x.why, finding: t?.actFinding ?? null };
+      })),
+      canActCheck: installed && actRole(user) === 'act',
+      model4bHold: await (async () => {
+        const h = await this.model4bHoldState();
+        return {
+          ...h,
+          can: {
+            verify: installed && h.on && !h.verified && actRole(user) === 'act' && !user.integration,
+            lift: installed && h.on && !!h.verified && user.opsTier === 'ceo' && h.verified.byId !== user.id && !user.integration,
+            impose: installed && !h.on && !user.integration && (user.opsTier === 'ceo' || actRole(user) === 'act' || (!!fin && isLead(fin)) || (user.role === 'pwvsb_officer' && user.opsTier === 'coo')),
+          },
+        };
+      })(),
+      levers: await this.sitePnlLevers(statements, m, oms),
+      team,
+      teamPolicy: { rule: RULES.teamCommission, proposed: RULES.teamCommissionProposed },
+      companies,
+      entryKinds: SITE_PNL_ENTRY_KINDS.map((k) => ({ kind: k, label: SITE_PNL_ENTRY_LABEL[k] })),
+      canClose: installed && monthOver && !!fin && isLead(fin),
+      // The FD's overhead rates (HQ administration, bad debt provision, financing): the ones in force for this month,
+      // and whether this person may set the next quarter's.
+      overheadRates: await (async () => {
+        const h = (await this.store.get('finStatus', `fin-${GROUP_EMPLOYER_ID}`))?.siteOverheadRates?.history ?? [];
+        const inForce = [...h].filter((x) => x.from <= m).sort((a, b) => a.from.localeCompare(b.from) || a.set.at.localeCompare(b.set.at)).pop() ?? null;
+        const later = h.filter((x) => x.from > m).sort((a, b) => a.from.localeCompare(b.from));
+        return { inForce: inForce ? { from: quarterOf(inForce.from), rates: inForce.rates, by: inForce.set.by, at: inForce.set.at } : null, later: later.map((x) => ({ from: quarterOf(x.from), rates: x.rates, by: x.set.by })), canSet: !!fin && isLead(fin) };
+      })(),
+      canMarkTeam: installed && !user.integration && (user.opsTier === 'ceo' || (user.role === 'pwvsb_officer' && (user.opsTier === 'coo' || isOpsDirectorUser(user) || isOgmUser(user)))),
+      canMarkCollection: installed && !!fin && fin.kind !== 'viewer',
+      kpiParts: Object.entries(TEAM_KPI_PARTS).map(([key, v]) => ({ key: key as TeamKpiPart, label: v.label, weight: v.weight })),
+      canReopen: installed && !!fin && fin.kind === 'ceo',
+      allowance: { note: 'Team award (Model 4B): provisional only, held until Finance closes the month, the KPI is scored, the invoice is fully paid and the Model 4B hold is lifted; nothing goes to payroll from here.' },
+      basis: 'Estimate from Prima data; SQL Account is the book of record',
+    };
+  }
+
+  /**
+   * Each site's team award base for the month, worked live: sector, the branch agreement in force in the month, the
+   * OMs covering the site and the supervisors and patrol officers who clocked hours there that month.
+   */
+  private async sitePnlTeamsLive(siteIds: Id[], companyIds: Id[], oms: SitePnlOm[], month: string): Promise<Map<Id, SitePnlTeam>> {
+    const out = new Map<Id, SitePnlTeam>();
+    if (!companyIds.length || !siteIds.length) return out;
+    const from = `${month}-01`;
+    const to = `${addDays(`${month}-28`, 4).slice(0, 7)}-01`;
+    const [sites, branches, att, people] = await Promise.all([
+      this.store.list('sites', { companyId: companyIds }),
+      this.store.list('branches', { companyId: companyIds }),
+      this.store.list('attendance', { companyId: companyIds }, { field: 'clockIn', from: addDays(from, -1), before: addDays(to, 1) }),
+      this.store.list('people', { companyId: companyIds }),
+    ]);
+    const person = new Map(people.map((p) => [p.id, p]));
+    // Set duty weights (Fauzan, 27 Nov 2026: "set weight"), in force from their month until changed.
+    const marksOn = (await this.store.hasTable?.('siteTeamMarks')) ?? true;
+    const marks = siteTeamMarksInForce(marksOn ? await this.store.list('siteTeamMarks', { companyId: companyIds }) : []);
+    for (const siteId of siteIds) {
+      const site = sites.find((x) => x.id === siteId);
+      const branch = site?.branchId ? branches.find((b) => b.id === site.branchId) : undefined;
+      // Every agreement version in force at any time in the month: a site that was a branch-partner site (Model A or C)
+      // for part of the month is out of the team award for that month.
+      const inMonth = branch ? [agreementOn(branch.agreements, from), ...(branch.agreements ?? []).filter((a) => a.effectiveFrom > from && a.effectiveFrom < to)].filter((a): a is BranchAgreement => !!a) : [];
+      const partner = inMonth.find((a) => a.model === 'A' || a.model === 'C');
+      const branchModel = partner ? partner.model : inMonth.length ? inMonth[inMonth.length - 1].model : null;
+      const hours = new Map<Id, number>();
+      for (const a of att) {
+        if (a.siteId !== siteId || !a.clockIn || !a.clockOut || dateOf(a.clockIn) < from || dateOf(a.clockIn) >= to) continue;
+        const role = person.get(a.personId)?.role;
+        if (role !== 'supervisor' && role !== 'patrol_officer') continue;
+        hours.set(a.personId, (hours.get(a.personId) ?? 0) + (toMs(a.clockOut) - toMs(a.clockIn)) / 3_600_000);
+      }
+      const defaults = [
+        // By default OMs share the OM pool by the days each covered the site in the month (equal when both covered all
+        // of it), and supervisors and patrol officers by their hours there.
+        ...oms.filter((o) => o.siteIds.includes(siteId)).map((o) => ({ role: 'om' as const, personId: o.userId, name: o.name, weight: o.days?.[siteId] ?? 1 })),
+        ...[...hours].map(([id, h]) => ({ role: (person.get(id)!.role === 'supervisor' ? 'supervisor' : 'patrol') as 'supervisor' | 'patrol', personId: id, name: person.get(id)!.name, weight: Math.round(h * 10) / 10 })),
+      ];
+      const set = marks.weights(siteId, month);
+      const applied = applySetWeights(defaults, set);
+      out.set(siteId, {
+        siteId,
+        sector: site?.sector ?? 'private',
+        branchModel,
+        jv: branchModel === 'A' || branchModel === 'C',
+        members: applied.members,
+        setWeights: set?.weights?.people.length ? { from: set.month, by: set.by, at: set.at, roles: [...new Set(set.weights.people.map((x) => x.role))] } : null,
+        unlisted: applied.unlisted.map((x) => x.name),
+      });
+    }
+    return out;
+  }
+
+  /**
+   * The team for each statement: as frozen at close when the company's month is closed, else live. Where a closed
+   * month's team differs from today's OM cover, the difference is noted (the award stays with the team at close; the
+   * CEO corrects it by reopening the month with a reason and closing it again, both audited).
+   */
+  private async sitePnlTeamsFor(statements: SitePnlStatement[], liveOms: SitePnlOm[], month: string, closes: Map<string, SitePnlClose>) {
+    const companyIds = [...new Set(statements.map((s) => s.companyId))];
+    const live = await this.sitePnlTeamsLive(statements.map((s) => s.siteId), companyIds, liveOms, month);
+    const out = new Map<Id, { team: SitePnlTeam; asAt: 'close' | 'live'; liveOmIds: Id[] }>();
+    for (const st of statements) {
+      const close = closes.get(`${st.companyId}:${month}`);
+      const frozen = close?.state === 'closed' ? close.team?.find((t) => t.siteId === st.siteId) : undefined;
+      const now = live.get(st.siteId)!;
+      out.set(st.siteId, { team: frozen ?? now, asAt: frozen ? 'close' : 'live', liveOmIds: now.members.filter((x) => x.role === 'om').map((x) => x.personId) });
+    }
+    return out;
+  }
+
+  /**
+   * The award checks Prima works out from its own records (Fauzan, 28 Nov 2026: "Make sure the system automatically
+   * calculate all the amount"), for each site and month:
+   *   collection  the month's SQL Account invoices Finance recorded for the site's contracts, against the money in
+   *               Finance allocated to those invoice numbers and someone else checked: paid, part paid or unpaid; null
+   *               when Finance recorded no invoice (then a hand record by Finance counts)
+   *   KPI         a proposed score from coverage, complaints, renewal, overdue days and margin (rule
+   *               TEAM-COMMISSION-PROPOSED); patrols are in the JA app, so that part is always entered
+   *   credit      who brought in the client, from the client's won sales lead (its owner, matched by name to an OM,
+   *               supervisor or patrol officer), and the first service month from the contract start
+   */
+  private async sitePnlChecksAuto(statements: SitePnlStatement[], month: string) {
+    const companyIds = [...new Set(statements.map((s) => s.companyId))];
+    const norm = (x: string) => x.toUpperCase().replace(/[^A-Z0-9]/g, '');
+    const [contracts, accounts, leads, users, people, groupFin, tenders] = await Promise.all([
+      this.store.list('contracts', { companyId: companyIds }),
+      this.store.list('clientAccounts', { companyId: companyIds }),
+      this.store.list('salesLeads', { companyId: companyIds }),
+      this.store.list('users'),
+      this.store.list('people', { companyId: companyIds }),
+      this.store.get('finStatus', `fin-${GROUP_EMPLOYER_ID}`),
+      this.store.list('tenders', { companyId: companyIds }),
+    ]);
+    const govSites = new Set((await this.store.list('sites', { companyId: companyIds })).filter((x) => x.sector === 'government').map((x) => x.id));
+    const fins = new Map<Id, FinStatus | null>();
+    for (const id of companyIds) fins.set(id, (await this.store.get('finStatus', `fin-${id}`)) ?? null);
+    const monthEnd = periodEnd(month);
+    const collectionAuto = new Map<Id, { state: 'paid' | 'part' | 'unpaid'; invoiced: number; received: number; refs: string[] }>();
+    const kpiProposals = new Map<Id, ReturnType<typeof teamKpiProposal>>();
+    const creditSuggestions = new Map<Id, { startMonth: string | null; origin: string; originators: { id: Id; name: string }[]; marketingDept: boolean; note: string }>();
+    const acks = new Map<Id, { outcome: 'satisfied' | 'complaints' }>();
+    for (const st of statements) {
+      const f = fins.get(st.companyId);
+      const mine = contracts.filter((c) => c.siteIds.includes(st.siteId));
+      const invoices = (f?.billing ?? []).filter((b) => b.period === month && b.invoice && mine.some((c) => c.id === b.contractId)).map((b) => b.invoice!);
+      if (invoices.length) {
+        const lines = (f?.statements ?? []).flatMap((x) => x.lines).filter((l) => l.amount > 0 && l.match?.kind === 'allocated' && l.match.to === 'invoice' && !!l.match.checked);
+        let invoiced = 0;
+        let received = 0;
+        let allPaid = true;
+        for (const inv of invoices) {
+          const got = lines.filter((l) => l.match?.kind === 'allocated' && norm(l.match.ref).includes(norm(inv.no))).reduce((n, l) => n + l.amount, 0);
+          invoiced += inv.amount;
+          received += Math.min(got, inv.amount);
+          if (got + 0.005 < inv.amount) allPaid = false;
+        }
+        collectionAuto.set(st.siteId, { state: allPaid ? 'paid' : received > 0 ? 'part' : 'unpaid', invoiced: r2(invoiced), received: r2(received), refs: invoices.map((i) => i.no) });
+      }
+      const acct = accounts.find((a) => a.siteIds.includes(st.siteId)) ?? null;
+      const live = mine.filter((c) => c.state !== 'terminated' && c.startOn <= monthEnd && c.endOn >= `${month}-01`);
+      const endsOn = acct?.contractEndsOn ?? (live.length ? live.map((c) => c.endOn).sort()[0] : null);
+      const complaints = (acct?.complaints ?? []).filter((c) => c.at.slice(0, 7) === month && (c.siteId == null || c.siteId === st.siteId));
+      // The client's signed slip for the month (review G5): every account of the site must have one.
+      const siteAccts = accounts.filter((a) => a.siteIds.includes(st.siteId));
+      const slips = siteAccts.map((a) => (a.workAcks ?? []).filter((w) => w.period === month).pop() ?? null);
+      if (siteAccts.length && slips.every((w) => !!w)) acks.set(st.siteId, { outcome: slips.some((w) => w!.outcome === 'complaints') ? 'complaints' : 'satisfied' });
+      kpiProposals.set(st.siteId, teamKpiProposal({
+        clockedHours: st.clockedHours,
+        contractedHours: st.contractedHours,
+        complaints: complaints.map((c) => ({ resolved: !!c.resolvedAt })),
+        contractEndsOn: endsOn,
+        renewalOpen: !!acct?.renewal,
+        monthEnd,
+        overdueDays: acct?.billing ? acct.billing.overdueDays : null,
+        clientAck: acks.get(st.siteId) ?? null,
+      }));
+      // The first service month is the start of the first contract the site ever had (renewals do not restart it).
+      const first = mine.map((c) => c.startOn).sort()[0] ?? null;
+      const origin = acct?.origin ?? null;
+      const lead = origin?.kind === 'lead' && origin.id ? leads.find((l) => l.id === origin.id) ?? null : null;
+      const owner = lead?.owner ? norm(lead.owner) : '';
+      // A government site won through a Marketing desk tender: Marketing's 20% goes to the whole department, equally
+      // (Fauzan, 28 Nov 2026).
+      const bid = govSites.has(st.siteId) ? wonDeskTenderIn(tenders, st.companyId, origin) : null;
+      const match = bid
+        ? []
+        : owner
+        ? [
+            ...users.filter((u) => !u.integration && u.role === 'pwvsb_officer' && u.department === 'operations' && u.opsTier === 'om' && norm(u.name) === owner).map((u) => ({ id: u.id, name: u.name })),
+            ...people.filter((p) => p.companyId === st.companyId && (p.role === 'supervisor' || p.role === 'patrol_officer') && norm(p.name) === owner).map((p) => ({ id: p.id, name: p.name })),
+          ]
+        : [];
+      creditSuggestions.set(st.siteId, {
+        startMonth: first ? first.slice(0, 7) : null,
+        origin: origin ? `${origin.kind}${origin.ref ? ` ${origin.ref}` : ''}` : 'not recorded',
+        originators: match,
+        marketingDept: !!bid,
+        note: !origin || origin.kind === 'direct'
+          ? 'The client has no won lead or tender on record, so no marketing credit can be recorded'
+          : bid
+            ? `Won Marketing tender ${bid.ref}: the 20% marketing share goes to the whole Marketing department, equally`
+          : lead
+            ? match.length ? `Won lead ${lead.ref}: owner ${lead.owner}` : `Won lead ${lead.ref}: its owner ${lead.owner || '(none)'} is not an OM, supervisor or patrol officer here`
+            : `Won ${origin.kind}${origin.ref ? ` ${origin.ref}` : ''}: name who brought it in`,
+      });
+    }
+    return { collectionAuto, kpiProposals, creditSuggestions, acks };
+  }
+
+  /**
+   * Model 4B team award per site (Fauzan, 25 Nov 2026; chosen as the OM allowance rule 27 Nov 2026). Private and
+   * government sites (government added 28 Nov 2026); branch-partner (JV) sites are out of scope. The team is the OM(s) covering the site and
+   * the supervisors and patrol officers who clocked hours there (weighted by those hours), as frozen when Finance closed
+   * the month. Every award is provisional and held: the month must be closed by Finance, the site KPI scored and the
+   * invoice fully paid. onlyFor: an OM viewing sees only their own name and amount inside each role.
+   */
+  /**
+   * The profit-lever board (Fauzan, 28 Nov 2026, review: "Do research is this the best way to improve profitability"):
+   * what moves profit more than the award, per site and per OM, from Prima's own records: hours clocked over what the
+   * contract pays for (priced at the site's guard cost per hour), overtime hours, contracts ending soon (reprice with a
+   * wage-rise clause), client overdue days, guards who left; and each company's guard turnover over 12 months.
+   */
+  private async sitePnlLevers(statements: SitePnlStatement[], month: string, oms: SitePnlOm[]) {
+    const g = RULES.teamCommissionProposed.value.guards;
+    const companyIds = [...new Set(statements.map((s) => s.companyId))];
+    if (!companyIds.length) return { sites: [], oms: [], companies: [] };
+    const [contracts, accounts, people] = await Promise.all([
+      this.store.list('contracts', { companyId: companyIds }),
+      this.store.list('clientAccounts', { companyId: companyIds }),
+      this.store.list('people', { companyId: companyIds }),
+    ]);
+    const monthEnd = periodEnd(month);
+    const soon = addDays(monthEnd, g.renewalWindowDays);
+    const sites = statements.map((st) => {
+      const ev = st.evidence;
+      const live = contracts.filter((c) => c.siteIds.includes(st.siteId) && c.state !== 'terminated' && c.endOn >= `${month}-01`);
+      const endsOn = live.map((c) => c.endOn).sort()[0] ?? null;
+      const acct = accounts.find((a) => a.siteIds.includes(st.siteId));
+      return {
+        siteId: st.siteId,
+        siteName: st.siteName,
+        companyId: st.companyId,
+        unbilledHours: ev?.unbilledHours ?? null,
+        unbilledRm: ev && ev.costPerHour != null ? r2(ev.unbilledHours * ev.costPerHour) : null,
+        overtimeHours: ev?.overtimeHours ?? null,
+        renewalDue: endsOn && endsOn <= soon ? endsOn : null,
+        renewalOpen: !!acct?.renewal,
+        overdueDays: acct?.billing ? acct.billing.overdueDays : null,
+        leftThisMonth: ev?.leftThisMonth ?? null,
+      };
+    }).sort((a, b) => (b.unbilledRm ?? 0) - (a.unbilledRm ?? 0));
+    const sum = (xs: (number | null)[]) => r2(xs.reduce<number>((n, x) => n + (x ?? 0), 0));
+    const omRows = oms.map((o) => {
+      const mine = sites.filter((x) => o.siteIds.includes(x.siteId));
+      return { userId: o.userId, name: o.name, sites: mine.length, unbilledRm: sum(mine.map((x) => x.unbilledRm)), overtimeHours: sum(mine.map((x) => x.overtimeHours)), renewalsDue: mine.filter((x) => x.renewalDue).length, leftThisMonth: mine.reduce((n, x) => n + (x.leftThisMonth ?? 0), 0) };
+    }).sort((a, b) => b.unbilledRm - a.unbilledRm);
+    const yearAgo = addDays(monthEnd, -365);
+    // Build 8 (Fauzan, 28 Nov 2026): what each leaver cost the company, from the records entered once: training paid
+    // (CSG and other courses), uniform issued from the store at unit cost, and the levy paid on the work permit. Hiring
+    // adverts and agency fees are not in Prima, so they are not counted.
+    const leaverCost = new Map<Id, { training: number; uniform: number; levy: number; total: number }>();
+    const leaversAll = people.filter((p) => p.role === 'guard' && !!p.leaving?.lastDayOn && p.leaving.lastDayOn > yearAgo && p.leaving.lastDayOn <= monthEnd && p.leaving.kind !== 'transferred');
+    if (leaversAll.length) {
+      const ids = new Set(leaversAll.map((p) => p.id));
+      const [training, issues, items, renewals] = await Promise.all([
+        this.listIfInstalled('staffTraining', { companyId: companyIds }).catch(() => []),
+        this.listIfInstalled('stockIssues', { companyId: companyIds }).catch(() => []),
+        this.listIfInstalled('stockItems', { companyId: companyIds }).catch(() => []),
+        this.listIfInstalled('fwRenewals', { companyId: companyIds }).catch(() => []),
+      ]);
+      const add = (id: Id, k: 'training' | 'uniform' | 'levy', n: number) => {
+        const c = leaverCost.get(id) ?? { training: 0, uniform: 0, levy: 0, total: 0 };
+        c[k] = r2(c[k] + n);
+        c.total = r2(c.training + c.uniform + c.levy);
+        leaverCost.set(id, c);
+      };
+      const hired = new Map(leaversAll.map((p) => [p.id, p.hiredOn ?? '0000-01-01']));
+      for (const t of training) if (ids.has(t.personId) && (t.cost ?? 0) > 0 && t.from >= hired.get(t.personId)!) add(t.personId, 'training', t.cost!);
+      for (const i of issues) {
+        const it = items.find((x) => x.id === i.itemId);
+        if (ids.has(i.personId) && it?.kind === 'UNIFORM' && it.unitCost != null && dateOf(i.issuedAt) >= hired.get(i.personId)!) add(i.personId, 'uniform', it.unitCost * i.qty);
+      }
+      for (const r of renewals) if (ids.has(r.personId) && r.paper === 'PLKS_PERMIT' && r.levy && r.levy.paidOn >= hired.get(r.personId)!) add(r.personId, 'levy', r.levy.amount);
+    }
+    const causeOf = (p: Person) => (p.leaving?.cause ? LEAVING_CAUSE_LABEL[p.leaving.cause] : 'Not recorded');
+    const causes = (list: Person[]) => {
+      const m = new Map<string, number>();
+      for (const p of list) m.set(causeOf(p), (m.get(causeOf(p)) ?? 0) + 1);
+      return [...m.entries()].map(([cause, count]) => ({ cause, count })).sort((a, b) => b.count - a.count);
+    };
+    const personById = new Map(people.map((p) => [p.id, p]));
+    const leaversAt = (siteId: Id) => (statements.find((x) => x.siteId === siteId)?.evidence?.leaverIds ?? []).map((id) => personById.get(id)).filter((p): p is Person => !!p);
+    for (const x of sites) {
+      const list = leaversAt(x.siteId);
+      Object.assign(x, { leaverCost: r2(list.reduce((n, p) => n + (leaverCost.get(p.id)?.total ?? 0), 0)), leaverCauses: causes(list) });
+    }
+    for (const o of omRows) {
+      const mine = statements.filter((st) => oms.find((y) => y.userId === o.userId)?.siteIds.includes(st.siteId));
+      const list = [...new Map(mine.flatMap((st) => leaversAt(st.siteId)).map((p) => [p.id, p])).values()];
+      Object.assign(o, { leaverCost: r2(list.reduce((n, p) => n + (leaverCost.get(p.id)?.total ?? 0), 0)), leaverCauses: causes(list) });
+    }
+    const companies = companyIds.map((id) => {
+      const guards = people.filter((p) => p.companyId === id && p.role === 'guard');
+      const left = guards.filter((p) => { const d = p.leaving?.lastDayOn; return !!d && d > yearAgo && d <= monthEnd; }).length;
+      const active = guards.filter((p) => p.status === 'active').length;
+      const mine = leaversAll.filter((p) => p.companyId === id);
+      const cost = r2(mine.reduce((n, p) => n + (leaverCost.get(p.id)?.total ?? 0), 0));
+      return {
+        companyId: id,
+        name: statements.find((s) => s.companyId === id)?.companyName ?? id,
+        guards: active,
+        left12m: left,
+        turnoverPct: active > 0 ? Math.round((left / active) * 1000) / 10 : null,
+        leaverCost12m: cost,
+        costPerLeaver: mine.length ? r2(cost / mine.length) : null,
+        causes12m: causes(mine),
+      };
+    });
+    return { sites: sites as (typeof sites[number] & { leaverCost?: number; leaverCauses?: { cause: string; count: number }[] })[], oms: omRows as (typeof omRows[number] & { leaverCost?: number; leaverCauses?: { cause: string; count: number }[] })[], companies, renewalWindowDays: g.renewalWindowDays, leaverCostNote: 'Cost per leaver: training paid, uniform issued at store cost and levy paid since they joined. Hiring adverts and agency fees are not in Prima.' };
+  }
+
+  private async teamCommissionFor(statements: SitePnlStatement[], teams: Map<Id, { team: SitePnlTeam; asAt: 'close' | 'live'; liveOmIds: Id[] }>, month: string, closes: Map<string, SitePnlClose>, onlyFor: Id | null, live?: Map<Id, SitePnlStatement>) {
+    const companyIds = [...new Set(statements.map((s) => s.companyId))];
+    if (!companyIds.length) return [];
+    const guards = RULES.teamCommissionProposed.value.guards;
+    // Each site's earlier closed months, newest first: the rolling measure and the site's own baseline (review F1, F2).
+    const history = new Map<Id, SitePnlStatement[]>();
+    if (await this.sitePnlOn())
+      for (const c of sitePnlClosesInForce(await this.store.list('sitePnlCloses', { companyId: companyIds })).values())
+        if (c.state === 'closed' && c.month < month) for (const st of c.sites) history.set(st.siteId, [...(history.get(st.siteId) ?? []), { ...st, month: c.month }]);
+    for (const h of history.values()) h.sort((a, b) => b.month.localeCompare(a.month));
+    const policy = teamCommissionPolicy();
+    const govPolicy = teamCommissionPolicy('government');
+    const proposed = RULES.teamCommissionProposed.value;
+    const marksOn = (await this.store.hasTable?.('siteTeamMarks')) ?? true;
+    const marks = siteTeamMarksInForce(marksOn ? await this.store.list('siteTeamMarks', { companyId: companyIds }) : []);
+    const { collectionAuto, kpiProposals, creditSuggestions, acks } = await this.sitePnlChecksAuto(statements, month);
+    const users = await this.store.list('users');
+    const hold = await this.model4bHoldState();
+    return statements.map((st) => {
+      const { team: base, asAt, liveOmIds } = teams.get(st.siteId)!;
+      // Government sites are in the team award too (Fauzan, 28 Nov 2026: "Ready the system for gov operations also. With
+      // marketing department also get a cut of it"); branch-partner (JV) sites keep their own profit share.
+      const scopeNote = base.jv ? `Branch-partner site (Model ${base.branchModel}): its own profit share applies, not the team award` : null;
+      // Government sites: half the private pool rate (Fauzan, 28 Nov 2026: "operation get half percent from what private
+      // sector get").
+      const sitePolicy = base.sector === 'government' ? govPolicy : policy;
+      // A closed month whose figures moved down since the close (a late claim, store issue or credit note dated in it)
+      // is worked on the lower figure and held until the CEO reopens and closes it again (review G6, G8).
+      const now = closes.get(`${st.companyId}:${month}`)?.state === 'closed' ? live?.get(st.siteId) : undefined;
+      const lateDrop = now && st.netProfit != null && now.netProfit != null && now.netProfit < st.netProfit - guards.lateChangeRm ? r2(st.netProfit - now.netProfit) : 0;
+      const fig = lateDrop ? now! : st;
+      const pool = teamAwardPool({ revenue: fig.income.total, grossProfit: fig.grossProfit, netProfit: fig.netProfit, complete: fig.complete }, (history.get(st.siteId) ?? []).map((h) => ({ revenue: h.income.total, grossProfit: h.grossProfit, netProfit: h.netProfit, complete: h.complete })), sitePolicy);
+      // The gates from Prima's own records (review G1, G2, G4, G5, G9, G10, G11), frozen with the statement at the close.
+      const ev = st.evidence;
+      const coveragePct = ev && st.contractedHours > 0 ? Math.round((ev.verifiedHours / st.contractedHours) * 1000) / 10 : null;
+      const lowCover = coveragePct != null && coveragePct < guards.coverageMinPct;
+      const offPct = ev && st.clockedHours > 0 ? Math.round((ev.offRosterHours / st.clockedHours) * 1000) / 10 : 0;
+      const gates: string[] = ev
+        ? [
+            ...(st.contractedHours > 0 ? [] : ['The contract names no posts, so coverage cannot be checked']),
+            ...(offPct > guards.offRosterMaxPct ? [`${offPct}% of the hours here were clocked with no roster shift at this site (over ${guards.offRosterMaxPct}%)`] : []),
+            ...(ev.estimatedGuards ? [`Pay for ${ev.estimatedGuards} guard${ev.estimatedGuards > 1 ? 's is' : ' is'} still an estimate: the award waits for JA's actual pay`] : []),
+            ...(ev.csgOverdue.length ? [`CSG not done within the first year: ${ev.csgOverdue.slice(0, 3).join(', ')}${ev.csgOverdue.length > 3 ? ` and ${ev.csgOverdue.length - 3} more` : ''}`] : []),
+            ...(ev.armsUnready?.length ? [`Armed site, arms training not in force: ${ev.armsUnready.slice(0, 3).join(', ')}${ev.armsUnready.length > 3 ? ` and ${ev.armsUnready.length - 3} more` : ''}`] : []),
+            ...ev.insuranceMissing.map((x) => `Not in force this month: ${x}`),
+          ]
+        : ['The award checks were not worked for this month (closed before 28 Nov 2026): the CEO reopens and closes it again'];
+      const cashPending = (st.notes ?? []).some((n) => /awaiting evidence/i.test(n));
+      if (cashPending) gates.push('Cash payroll paid here is awaiting evidence');
+      if (!acks.has(st.siteId)) gates.push("The client's signed acknowledgement slip for the month is not uploaded");
+      if (lateDrop) gates.push(`Net profit is RM${lateDrop.toFixed(2)} lower than at the close (costs or credits recorded later): the award is worked on the lower figure until the CEO reopens and closes the month again`);
+      const covering = base.members.filter((x) => x.role === 'om');
+      const members: TeamMember[] = base.members.map((x) => ({ ...x }));
+      // Who brought in the client (Model 4B): the verified originators for the credit months from mobilisation.
+      // A closed month uses the credit and the KPI frozen with it (review finding 4); an open month the ones in force.
+      const frozenMarks = asAt === 'close' ? base.marks : undefined;
+      const credit = frozenMarks ? frozenMarks.credit : marks.credit(st.siteId);
+      const creditOk = creditValidIn(credit, month);
+      // A Marketing department credit is shared equally by the month's department (frozen with the close).
+      const originators = credit?.credit?.marketingDept && !credit.credit.originators.length ? marketingDeptIn(users, month) : credit?.credit?.originators ?? [];
+      const hasCredit = creditOk && originators.length > 0;
+      if (hasCredit) for (const o of originators) members.push({ role: 'marketing', personId: o.id, name: o.name, weight: o.weight });
+      const closed = closes.get(`${st.companyId}:${month}`)?.state === 'closed';
+      const kpi = frozenMarks ? frozenMarks.kpi : marks.kpi(st.siteId, month);
+      const handPaid = marks.collection(st.siteId, month);
+      // Invoice paid, worked out from Finance's own records: the month's SQL Account invoices for the site's contracts
+      // and the money-in lines allocated to them and checked. A hand record counts only when Prima cannot tell.
+      const autoPaid = collectionAuto.get(st.siteId) ?? null;
+      const paidOk = autoPaid?.state === 'paid' || (!autoPaid && !!handPaid?.collection?.paid);
+      const spotEarly = marks.spot(st.siteId, month);
+      const spotShort = !!spotEarly?.spot && spotEarly.spot.seen < spotEarly.spot.expected;
+      const kpiFailed = (!!kpi?.kpi && kpi.kpi.score < proposed.kpiMin) || lowCover || spotShort;
+      // Nobody is shown an amount on a site out of scope or under the KPI minimum: there is no award that month.
+      const allocation = allocateTeamPool(scopeNote || kpiFailed ? 0 : pool.pool, members, hasCredit, sitePolicy);
+      // Cost-bloating controls (Fauzan, 28 Nov 2026: "Build all six"): the cost flags frozen at the close hold the
+      // award until the COO or the head of the side clears them with a reason; a person ACT found bloating costs on
+      // this site gets no award here for the ban months (their share stays with the company).
+      const closeRow = closes.get(`${st.companyId}:${month}`);
+      const flags = closeRow?.state === 'closed' ? closeRow.flags?.find((x) => x.siteId === st.siteId)?.flags ?? [] : [];
+      const clearedKeys = new Set(marks.cleared(st.siteId, month)?.cleared?.keys ?? []);
+      const openFlags = flags.filter((f) => !clearedKeys.has(f.key));
+      const banned = new Map<Id, string>();
+      for (const f of marks.acts()) {
+        if (f.siteId !== st.siteId || f.act?.result !== 'bloated' || !monthsFrom(f.act.banFrom, f.act.banMonths).includes(month)) continue;
+        for (const x of f.act.people) banned.set(x.id, `${f.act.banFrom} for ${f.act.banMonths} months`);
+      }
+      let withheld = 0;
+      for (const a of allocation.allocations)
+        for (const x of a.people)
+          if (banned.has(x.personId) && x.amount > 0) {
+            withheld = r2(withheld + x.amount);
+            x.amount = 0;
+          }
+      if (withheld) {
+        allocation.paid = r2(allocation.paid - withheld);
+        allocation.retainedByCompany = r2(allocation.retainedByCompany + withheld);
+      }
+      const actFinding = marks.act(st.siteId, month);
+      // Register G2: a site picked for an attendance spot check waits for ACT's check; fewer guards seen than rostered
+      // means no award this month.
+      const spotPicked = closeRow?.state === 'closed' && (closeRow.spotSample ?? []).includes(st.siteId);
+      const spot = marks.spot(st.siteId, month);
+      const spotFailed = !!spot?.spot && spot.spot.seen < spot.spot.expected;
+      const sampled = closeRow?.state === 'closed' ? closeRow.actSample?.find((x) => x.siteId === st.siteId)?.why ?? null : null;
+      if (onlyFor) for (const a of allocation.allocations) a.people = a.people.filter((x) => x.personId === onlyFor);
+      const held = pool.pool > 0 && !kpiFailed
+        ? [
+            ...(closed ? [] : ['Finance has not closed the month']),
+            ...(kpi?.kpi ? [] : [`Site KPI not scored yet (minimum ${proposed.kpiMin}/100)`]),
+            ...(paidOk ? [] : [autoPaid?.state === 'part' ? `Invoice part paid (RM${autoPaid.received.toFixed(2)} of RM${autoPaid.invoiced.toFixed(2)})` : "The month's invoice is not recorded as fully paid"]),
+            ...openFlags.map((f) => `Cost check: ${f.text}`),
+            ...gates,
+            ...(spotPicked && !spot ? ['Picked for an ACT attendance spot check, not recorded yet'] : []),
+            ...(hold.on ? ['Model 4B is on hold (directive of 28 Nov 2026): no award is released until ACT has verified the controls and the CEO lifts the hold'] : []),
+          ]
+        : [];
+      const frozenOmIds = covering.map((x) => x.personId);
+      const setWeights = base.setWeights ?? null;
+      const coverMoved = asAt === 'close' && (frozenOmIds.length !== liveOmIds.length || frozenOmIds.some((id) => !liveOmIds.includes(id)));
+      const roleLabel: Record<string, string> = { om: 'OMs', supervisor: 'supervisors', patrol: 'patrol officers' };
+      const notes = [
+        ...(base.setWeights
+          ? [`Set duty weights from ${base.setWeights.from} (${base.setWeights.roles.map((r) => roleLabel[r] ?? r).join(', ')}) by ${base.setWeights.by}; other roles use the defaults`]
+          : covering.length > 1
+            ? [`${covering.length} OMs covered this site: OM pool shared by the days each covered it (${covering.map((x) => `${x.name} ${x.weight} days`).join(', ')}) until duty weights are set`]
+            : []),
+        ...(base.unlisted?.length && !onlyFor ? [`Not in the set weights, so no share this month: ${base.unlisted.join(', ')}`] : []),
+        ...(lowCover ? [`Face-verified coverage ${coveragePct}% of the contracted hours is under ${guards.coverageMinPct}%: no award this month`] : []),
+        ...(kpiFailed && kpi?.kpi && kpi.kpi.score < proposed.kpiMin ? [`Site KPI ${kpi.kpi.score}/100 is under ${proposed.kpiMin}: no award this month`] : []),
+        ...(pool.pool > 0 ? [`Rate ${Math.round(pool.candidateRate * 10000) / 100}% (net margin ${pool.rollingNetPct}% over ${pool.rollingMonths} month${pool.rollingMonths > 1 ? 's' : ''}) on RM${(pool.improvement ?? 0).toFixed(2)} of net profit above the site's baseline of ${pool.baselinePct}%${pool.baselineMonths ? ` (its last ${pool.baselineMonths} closed months)` : ' (the net margin gate until it has 3 closed months)'}`] : []),
+        ...(closed && asAt === 'live' ? ['This close has no team on record, so the team is worked live; the CEO can reopen and close the month to freeze it'] : []),
+        ...(coverMoved ? ["Today's OM cover differs from the team at close. The award stays with the team at close; only the CEO can correct it, by reopening the month with a reason and closing it again"] : []),
+        ...(withheld && !onlyFor ? [`No award this month for ${[...banned.keys()].map((id) => members.find((m) => m.personId === id)?.name ?? id).join(', ')}: ACT found bloated costs on this site (from ${[...banned.values()][0]}); RM${withheld.toFixed(2)} stays with the company`] : []),
+        ...(withheld && onlyFor && banned.has(onlyFor) ? ['No award for you on this site this month: ACT found bloated costs here'] : []),
+        ...(spotFailed ? [`ACT spot check on ${spot!.spot!.on}: ${spot!.spot!.seen} of ${spot!.spot!.expected} rostered guards on site: no award this month`] : []),
+        ...(actFinding?.act?.result === 'bloated' ? [`ACT found costs bloated by RM${actFinding.act.bloatedRm.toFixed(2)} this month; the award is recovered from later awards`] : []),
+      ];
+      const status: 'out_of_scope' | 'no_award' | 'not_eligible' | 'held' | 'ready' = scopeNote ? 'out_of_scope' : pool.pool <= 0 ? 'no_award' : kpiFailed ? 'not_eligible' : held.length ? 'held' : 'ready';
+      return {
+        siteId: st.siteId,
+        companyId: st.companyId,
+        siteName: st.siteName,
+        inScope: !scopeNote,
+        scopeNote,
+        sector: base.sector,
+        /** 'close' = the team, sector and branch agreement frozen when Finance closed the month; 'live' = worked now. */
+        teamAsAt: asAt,
+        setWeights,
+        // The team and its weights now (not shown to an OM), for setting duty weights.
+        team: onlyFor ? [] : base.members.map((x) => ({ id: x.personId, name: x.name, role: x.role, weight: x.weight })),
+        hasCredit,
+        creditNote: hasCredit
+          ? `Marketing credit${credit!.credit!.marketingDept ? ` (Marketing department, tender ${credit!.credit!.marketingDept.tenderRef}, shared equally${onlyFor ? '' : ` by ${originators.length}`})` : ''}${onlyFor || credit!.credit!.marketingDept ? '' : `: ${originators.map((o) => o.name).join(', ')}`} (service month ${monthsBetween(credit!.month, month) + 1} of ${credit!.credit!.months}), split 20/40/24/16`
+          : creditOk && credit?.credit?.marketingDept
+            ? 'Marketing department credit: nobody is in the Marketing department this month, so the split 0/50/30/20 is used'
+          : credit?.credit?.originators.length || credit?.credit?.marketingDept
+            ? 'Marketing credit has ended or not started, so the split 0/50/30/20 is used'
+            : 'No marketing credit recorded, so the split 0/50/30/20 is used',
+        credit: credit?.credit ? { originators: onlyFor ? originators.filter((o) => o.id === onlyFor) : originators, marketingDept: credit.credit.marketingDept ?? null, from: credit.month, months: credit.credit.months, by: credit.by } : null,
+        kpi: kpi?.kpi ? { score: kpi.kpi.score, parts: kpi.kpi.parts, by: kpi.by, at: kpi.at } : null,
+        collection: autoPaid
+          ? { paid: autoPaid.state === 'paid', receiptRef: autoPaid.refs.join(', '), by: 'Prima (from Finance money in)', at: '', auto: autoPaid }
+          : handPaid?.collection
+            ? { paid: handPaid.collection.paid, receiptRef: handPaid.collection.receiptRef, by: handPaid.by, at: handPaid.at, auto: null }
+            : null,
+        kpiProposal: onlyFor ? null : kpiProposals.get(st.siteId) ?? null,
+        creditSuggestion: onlyFor ? null : creditSuggestions.get(st.siteId) ?? null,
+        marksFrozen: !!frozenMarks,
+        // Cost checks (not shown to an OM): flags frozen at the close, whether cleared, ACT's sample and finding.
+        costFlags: onlyFor ? [] : flags.map((f) => ({ ...f, cleared: clearedKeys.has(f.key) })),
+        costCleared: onlyFor ? null : (() => { const c = marks.cleared(st.siteId, month); return c ? { by: c.by, at: c.at, reason: c.reason } : null; })(),
+        actSampled: onlyFor ? null : sampled,
+        spotPicked: onlyFor ? false : spotPicked,
+        spotCheck: onlyFor || !spot?.spot ? null : { ...spot.spot, by: spot.by, at: spot.at, reason: spot.reason },
+        actFinding: onlyFor || !actFinding?.act ? null : { result: actFinding.act.result, bloatedRm: actFinding.act.bloatedRm, people: actFinding.act.people, by: actFinding.by, at: actFinding.at, reason: actFinding.reason },
+        pool,
+        allocation,
+        held,
+        coveragePct,
+        lateDrop,
+        notes,
+        status,
+        // Who may be named as an originator here (the site's OMs, supervisors and patrol officers); not shown to an OM.
+        choices: onlyFor ? [] : [...new Map(members.filter((m) => m.role !== 'marketing').map((m) => [m.personId, { id: m.personId, name: m.name }])).values()],
+      };
+    });
+  }
+
+  /**
+   * The checks before a Model 4B team award is released (Fauzan, 27 Nov 2026: "Yes proceed"), each with a reason:
+   *   credit      the COO, the Operations Director (head of private sector) or the CEO records who brought in the
+   *               client: OMs, supervisors or patrol officers with weights, from the first service month (credit runs
+   *               the credit months). HQ leaders cannot be originators, and nobody records their own credit.
+   *   kpi         the same people score the site for a month from the six Model 4B parts (0 to 100 each); never an OM
+   *               of that site.
+   *   collection  Finance (its companies, the FD, the CEO) records the month's invoice fully paid, with the receipt.
+   */
+  // ---------- Profit controls (Fauzan, 28 Nov 2026: study "Making Prima secure group profit", builds 1 to 5) ----------
+
+  /** Who reads profit controls, and for which companies: Finance and the company manager (F1 scope), Operations in its line. */
+  private async profitScope(user: User): Promise<{ ids: Id[]; ops: boolean }> {
+    try {
+      const { ids } = await this.finSiteScope(user, 'f1');
+      return { ids, ops: false };
+    } catch (e) {
+      if (!(e instanceof AccessDenied)) throw e;
+    }
+    const today = this.today();
+    if (canGovOpsMonitor(user, today) || canPrivateOpsMonitor(user, today))
+      return { ids: visibleCompanyIds(user, await this.grants(), today).filter((id) => !isCentralEmployer(id)), ops: true };
+    throw new AccessDenied('view', '(profit controls: Finance, the company manager, Operations in its line, the COO and the CEO)');
+  }
+
+  /** The share of foreign guards among those who clocked in at a contract's sites in the month (for hostel and transport). */
+  private async foreignShareAt(siteIds: Id[], month: string, people: Map<Id, Person>, attendance: Attendance[]) {
+    const ids = new Set(attendance.filter((a) => siteIds.includes(a.siteId) && a.clockIn?.slice(0, 7) === month).map((a) => a.personId));
+    if (!ids.size) return 0;
+    return [...ids].filter((id) => people.get(id)?.nationality === 'NP').length / ids.size;
+  }
+
+  /** Hours clocked at each site in a month (clock-in to clock-out). */
+  private hoursBySite(attendance: Attendance[], month: string) {
+    const out = new Map<Id, number>();
+    for (const a of attendance) {
+      if (!a.clockIn || !a.clockOut || a.clockIn.slice(0, 7) !== month) continue;
+      const h = Math.max(0, (Date.parse(a.clockOut) - Date.parse(a.clockIn)) / 3_600_000);
+      out.set(a.siteId, r2((out.get(a.siteId) ?? 0) + h));
+    }
+    return out;
+  }
+
+  /**
+   * Profit controls: contracts to reprice, renewals to price, sites that need a fix-or-exit plan, extra hours against
+   * the client's orders, and private invoices aged with their collection steps. Read only; each line says who acts.
+   */
+  async profitControls(user: User, month?: string) {
+    const { ids, ops } = await this.profitScope(user);
+    const today = this.today();
+    const m = month && /^\d{4}-(0[1-9]|1[0-2])$/.test(month) && month <= today.slice(0, 7) ? month : this.prevPeriod(today.slice(0, 7));
+    const R = RULES.profitControls.value;
+    const [contractsAll, sitesAll, clientsAll, finRows, peopleAll, postsAll] = await Promise.all([
+      this.store.list('contracts', { companyId: ids }),
+      this.store.list('sites', { companyId: ids }),
+      this.store.list('clientAccounts', {}),
+      this.store.list('finStatus', {}),
+      this.store.list('people', { companyId: ids }),
+      this.store.list('posts', { companyId: ids }),
+    ]);
+    const cover = ops ? await this.opsCoverage(user, ids) : () => true;
+    const sites = sitesAll.filter((s) => cover(s.companyId, [s.id]));
+    const siteIds = new Set(sites.map((s) => s.id));
+    const contracts = contractsAll.filter((c) => c.siteIds.some((id) => siteIds.has(id)));
+    const clients = clientsAll.filter((a) => ids.includes(a.companyId) && a.siteIds.some((id) => siteIds.has(id)));
+    const attendance = (await this.store.list('attendance', { companyId: ids }, { field: 'clockIn', from: `${m}-01T00:00:00`, before: `${nextMonth(m)}-01T00:00:00` })).filter((a) => siteIds.has(a.siteId));
+    const people = new Map(peopleAll.map((p) => [p.id, p]));
+    const groupFin = finRows.find((f) => f.companyId === GROUP_EMPLOYER_ID);
+    const rates = groupFin?.siteCostRates?.rates ?? {};
+    const st = await this.statutorySettingsFor(today.slice(0, 7));
+    const ceo = user.opsTier === 'ceo';
+    const gov = (c: Contract) => c.siteIds.some((id) => sitesAll.find((s) => s.id === id)?.sector === 'government');
+    const companyName = new Map((await this.store.list('companies', {})).map((c) => [c.id, c.name]));
+
+    // 1. Live contracts against today's cost.
+    const live = contracts.filter((c) => ['ready', 'active', 'suspended'].includes(c.state) && c.startOn <= today && (c.endedOn ?? c.endOn) >= today);
+    const costRows = new Map<Id, ContractCostRow>();
+    for (const c of live) costRows.set(c.id, contractCostRow(c, today, rates, st, await this.foreignShareAt(c.siteIds, m, people, attendance)));
+    const reprice = live
+      .map((c) => {
+        const row = costRows.get(c.id)!;
+        const last = (c.reprices ?? []).at(-1) ?? null;
+        return { ...row, company: companyName.get(c.companyId) ?? c.companyId, reprice: last, canPropose: (this.ownManager(user, c.companyId) || ceo) && !(last && !last.decision), canDecide: ceo && !!last && !last.decision && last.byId !== user.id };
+      })
+      .filter((r) => r.below || (r.reprice && !r.reprice.decision))
+      .sort((a, b) => (b.shortfall ?? 0) - (a.shortfall ?? 0));
+    // A cost rate not entered is never zero: those contracts cannot be checked yet, named once instead of row by row.
+    const unchecked = [...costRows.values()].filter((r) => r.missing.length);
+    const missingRates = [...new Set(unchecked.flatMap((r) => r.missing))];
+
+    // 2. Renewals within the window, priced from the check.
+    const renewals = clients
+      .filter((a) => a.stage === 'active' && a.contractEndsOn && daysBetween(today, a.contractEndsOn) <= R.renewalWindowDays && a.contractEndsOn >= today)
+      .map((a) => {
+        const rows = live.filter((c) => c.clientAccountId === a.id).map((c) => costRows.get(c.id)!);
+        const suggested = rows.reduce<number | null>((n, r) => (r.suggestedPct == null ? n : Math.max(n ?? 0, r.suggestedPct)), null);
+        const rn = a.renewal && !a.renewal.closedAt ? a.renewal : null;
+        const d = rn?.decision ?? null;
+        return {
+          accountId: a.id,
+          companyId: a.companyId,
+          client: a.name,
+          endsOn: a.contractEndsOn!,
+          daysLeft: daysBetween(today, a.contractEndsOn!),
+          marginPct: rows.length ? Math.min(...rows.map((r) => r.marginPct ?? 100)) : null,
+          suggestedPct: suggested,
+          decision: d,
+          waitingCeo: !!d?.needsCeo && !d.ceo,
+          canDecideCeo: ceo && !!d?.needsCeo && !d.ceo && d.by !== user.name,
+        };
+      })
+      .sort((a, b) => a.daysLeft - b.daysLeft);
+
+    // 3. Fix or exit: closed months, net margin against the target.
+    const closes = (await this.sitePnlOn()) ? await this.store.list('sitePnlCloses', { companyId: ids }) : [];
+    const inForce = [...sitePnlClosesInForce(closes).values()].filter((c) => c.state === 'closed');
+    const history = new Map<Id, { month: string; marginPct: number | null }[]>();
+    for (const c of inForce.sort((a, b) => a.month.localeCompare(b.month)))
+      for (const s of c.sites) if (siteIds.has(s.siteId)) history.set(s.siteId, [...(history.get(s.siteId) ?? []), { month: c.month, marginPct: s.marginPct }]);
+    const plans = sites
+      .map((s) => {
+        const target = finSiteTargetFor(groupFin?.siteTargets, s.companyId)?.pct ?? R.netTargetPct;
+        const h = history.get(s.id) ?? [];
+        const plan = (s.profitPlans ?? []).at(-1) ?? null;
+        const due = fixExitDue(h, target);
+        const result = plan ? sitePlanResult(plan, h) : null;
+        const open = !!plan && plan.decision?.approve !== false && !(result?.ready);
+        const covered = this.ownManager(user, s.companyId) || ceo || user.opsTier === 'coo' || (user.department === 'operations' && ops);
+        return {
+          siteId: s.id,
+          companyId: s.companyId,
+          site: s.name,
+          targetPct: target,
+          due,
+          plan,
+          result,
+          needsPlan: !!due && !open,
+          waitingCeo: !!plan && plan.actions.includes('exit') && !plan.decision,
+          canOpen: !!due && !open && covered && !user.integration,
+          canDecide: ceo && !!plan && !plan.decision && plan.byId !== user.id,
+        };
+      })
+      .filter((x) => x.due || x.plan)
+      .sort((a, b) => Number(b.needsPlan) - Number(a.needsPlan) || a.site.localeCompare(b.site));
+
+    // 4. Extra hours against the client's orders.
+    const postSite = (postId: Id) => postsAll.find((p) => p.id === postId)?.siteId ?? null;
+    const worked = this.hoursBySite(attendance, m);
+    const orders = clients.flatMap((a) => (a.extraOrders ?? []).map((o) => ({ ...o, accountId: a.id, client: a.name })));
+    const extra = sites
+      .map((s) => {
+        const contracted = siteContractHours(contracts, s.id, m, postSite);
+        const mine = orders.filter((o) => o.siteId === s.id && o.month === m);
+        const row = extraHoursRow({ contracted, worked: worked.get(s.id) ?? 0, orders: mine });
+        return { siteId: s.id, companyId: s.companyId, site: s.name, ...row, orders: mine };
+      })
+      .filter((x) => x.contracted > 0 && (x.over > 0 || x.orders.length));
+
+    // 5. Private invoices aged, with the collection steps.
+    const fa = finActor(user);
+    const aged = finRows.filter((f) => ids.includes(f.companyId)).flatMap((f) => agedInvoices(f, contracts, clients, (c) => !gov(c), today));
+    const collect = finRows
+      .filter((f) => ids.includes(f.companyId) && (f.billing ?? []).length)
+      .map((f) => ({ companyId: f.companyId, company: companyName.get(f.companyId) ?? f.companyId, daysToCollect: daysToCollect(f, today) }));
+    const overdueClients = [...new Set(aged.filter((x) => x.stepDue === 'ceo').map((x) => x.clientAccountId).filter((x): x is Id => !!x))].map((id) => {
+      const a = clientsAll.find((x) => x.id === id)!;
+      return { accountId: id, client: a.name, amount: r2(aged.filter((x) => x.clientAccountId === id && x.stepDue === 'ceo').reduce((n, x) => n + x.amount, 0)), decision: a.overdueDecision ?? null, canDecide: ceo };
+    });
+
+    // 6. Budget against actual per company (build 9): the month's profit against the approved budget; the company
+    // manager explains a gap past the FD's variance settings; the FD or the CEO accepts the explanation.
+    const fset = finSettingsOf(groupFin, today);
+    const budget = ids
+      .filter((id) => !isCentralEmployer(id))
+      .map((id) => {
+        const f = finRows.find((x) => x.companyId === id);
+        const plan = (f?.plans ?? []).find((p) => p.year === Number(m.slice(0, 4)) && p.budget.status === 'approved');
+        if (!plan) return { companyId: id, company: companyName.get(id) ?? id, month: m, budget: null, actual: null, gap: null, gapPct: null, off: false, key: null, explained: null, accepted: null, canExplain: false, canAccept: false };
+        const fig = finPlanProfit(plan, Number(m.slice(5)) - 1);
+        const gap = fig.actual == null ? null : r2(fig.actual - fig.budget);
+        const gapPct = gap == null || fig.budget === 0 ? null : Math.round((gap / Math.abs(fig.budget)) * 1000) / 10;
+        const off = gap != null && Math.abs(gap) >= fset.varianceMinRm && (fig.budget === 0 || Math.abs(gap / fig.budget) * 100 > fset.variancePct);
+        const key = `${m}:profit`;
+        const v = plan.variances.find((x) => x.key === key);
+        const current = !!v && finSameFigures(v.figures, fig);
+        return {
+          companyId: id,
+          company: companyName.get(id) ?? id,
+          month: m,
+          budget: fig.budget,
+          actual: fig.actual,
+          gap,
+          gapPct,
+          off,
+          key,
+          explained: current ? { text: v!.text, by: v!.by.by, at: v!.by.at } : null,
+          accepted: current && v!.accepted && finSameFigures(v!.accepted.figures, fig) ? { by: v!.accepted.by, at: v!.accepted.at } : null,
+          canExplain: off && (this.ownManager(user, id) || ceo),
+          canAccept: off && current && !v!.accepted && v!.by.byId !== user.id && (ceo || (!!finActor(user) && isLead(finActor(user)!))),
+        };
+      });
+
+    return {
+      month: m,
+      rule: RULES.profitControls,
+      budget,
+      reprice,
+      unchecked: { contracts: unchecked.length, rates: missingRates },
+      renewals,
+      plans,
+      extra,
+      aged: aged.filter((x) => x.daysOverdue > 0),
+      buckets: (['1-30', '31-60', '61-90', '90+'] as const).map((b) => ({ bucket: b, count: aged.filter((x) => x.bucket === b).length, amount: r2(aged.filter((x) => x.bucket === b).reduce((n, x) => n + x.amount, 0)) })),
+      collect,
+      overdueClients,
+      sites: sites.map((s) => ({ id: s.id, name: s.name, companyId: s.companyId })),
+      clients: clients.filter((a) => a.stage === 'active').map((a) => ({ id: a.id, name: a.name, siteIds: a.siteIds })),
+      can: {
+        finance: !!fa && fa.kind !== 'viewer',
+        ceo,
+        order: user.role === 'company_manager',
+        // The OD for private sites and the OGM for government sites set the extra hours on an order.
+        setHours: isOgmUser(user) || actsAsOpsDirectorUser(user),
+      },
+      planActions: SITE_PLAN_ACTION,
+      steps: COLLECTION_STEP,
+      overdueChoices: OVERDUE_CHOICE,
+    };
+  }
+
+  /** One profit-control action. Each checks its own person: see the comment on each case. */
+  async profitControlAct(user: User, action: string, input: Record<string, unknown>) {
+    if (user.integration) throw new AccessDenied('view', '(a person does this)');
+    const at = this.now();
+    const today = this.today();
+    const ceo = user.opsTier === 'ceo';
+    const reason = (min = 10) => {
+      const r = String(input.reason ?? '').trim();
+      if (r.length < min) throw new BadRequest(`Give a reason (at least ${min} characters).`);
+      return r.slice(0, 500);
+    };
+    const audit = (tx: Store, companyId: Id, entity: string, entityId: Id, summary: string) =>
+      tx.audit({ at, actor: user.name, companyId, action: `profit.${action}`, entity, entityId, summary });
+
+    if (action === 'proposeReprice' || action === 'decideReprice') {
+      const c = await this.store.get('contracts', String(input.contractId ?? ''));
+      if (!c) throw new NotFound('Contract');
+      if (!(await this.canDo(user, 'view', c.companyId))) throw new AccessDenied('view', c.companyId);
+      const why = reason();
+      return this.store.transaction(async (tx) => {
+        await tx.lock?.('contracts', c.id);
+        const cur = (await tx.get('contracts', c.id))!;
+        const list = cur.reprices ?? [];
+        const last = list.at(-1) ?? null;
+        if (action === 'proposeReprice') {
+          // The company manager proposes (or the CEO); one waits for the CEO at a time.
+          if (!this.ownManager(user, c.companyId) && !ceo) throw new AccessDenied('view', '(the company manager proposes a reprice)');
+          if (last && !last.decision) throw new BadRequest('A reprice is already waiting for the CEO.');
+          const pct = Math.round(Number(input.pct) * 10) / 10;
+          if (!Number.isFinite(pct) || pct <= 0 || pct > 300) throw new BadRequest('Give the price rise in percent (for example 6.5).');
+          const g = await tx.get('finStatus', `fin-${GROUP_EMPLOYER_ID}`);
+          const row = contractCostRow(cur, today, g?.siteCostRates?.rates ?? {}, await this.statutorySettingsFor(today.slice(0, 7)));
+          const rp: ContractReprice = { id: `rp-${globalThis.crypto.randomUUID().slice(0, 12)}`, pct, marginPct: row.marginPct, suggestedPct: row.suggestedPct, reason: why, by: user.name, byId: user.id, at, decision: null };
+          await tx.update('contracts', c.id, { reprices: [...list, rp] });
+          await audit(tx, c.companyId, 'contract', c.id, `${c.ref}: reprice +${pct}% proposed (check suggested ${row.suggestedPct ?? 'n/a'}%). ${why}`);
+          return rp;
+        }
+        // The CEO approves or returns it; never their own proposal.
+        if (!ceo) throw new AccessDenied('view', '(the CEO approves a reprice)');
+        if (!last || last.decision) throw new BadRequest('There is no reprice waiting.');
+        if (last.byId === user.id) throw new AccessDenied('view', '(someone other than the person who proposed it decides)');
+        const approve = input.approve !== false;
+        const done = { ...last, decision: { approve, reason: why, by: user.name, byId: user.id, at } };
+        await tx.update('contracts', c.id, { reprices: [...list.slice(0, -1), done] });
+        await audit(tx, c.companyId, 'contract', c.id, `${c.ref}: reprice +${last.pct}% ${approve ? 'approved; record the signed variation in Contracts' : 'returned'}. ${why}`);
+        return done;
+      });
+    }
+
+    if (action === 'renewalPrice') {
+      // The CEO approves a renewal priced below the check's suggestion, before the offer goes.
+      if (!ceo) throw new AccessDenied('view', '(the CEO approves a renewal price below the suggested one)');
+      const why = reason();
+      const a = (await this.clientScope(user)).find((x) => x.id === String(input.accountId ?? ''));
+      if (!a) throw new NotFound('Client');
+      return this.crmWrite(user, a, 'renewal.ceo', (cur) => {
+        const rn = cur.renewal;
+        if (!rn || rn.closedAt || !rn.decision?.needsCeo || rn.decision.ceo) throw new BadRequest('No renewal price is waiting for the CEO.');
+        if (rn.decision.by === user.name) throw new AccessDenied('view', '(someone other than the person who decided it approves)');
+        const approve = input.approve !== false;
+        return { patch: { renewal: { ...rn, decision: { ...rn.decision, ceo: { approve, reason: why, by: user.name, byId: user.id, at } } } }, summary: `renewal price ${approve ? 'approved' : 'returned'} by the CEO. ${why}` };
+      });
+    }
+
+    if (action === 'openPlan' || action === 'decidePlan') {
+      const site = await this.store.get('sites', String(input.siteId ?? ''));
+      if (!site) throw new NotFound('Site');
+      if (!(await this.canDo(user, 'view', site.companyId)) || !(await this.opsCovers(user, site.companyId, [site.id]))) throw new AccessDenied('view', site.companyId);
+      const why = action === 'decidePlan' ? reason() : '';
+      const view = await this.profitControls(user);
+      const row = view.plans.find((p) => p.siteId === site.id);
+      return this.store.transaction(async (tx) => {
+        await tx.lock?.('sites', site.id);
+        const cur = (await tx.get('sites', site.id))!;
+        const list = cur.profitPlans ?? [];
+        if (action === 'openPlan') {
+          // The site's OM, the company manager, the Operations line, the COO or the CEO plans it.
+          if (!row?.canOpen || !row.due) throw new BadRequest('This site does not need a fix-or-exit plan now.');
+          const acts = (Array.isArray(input.actions) ? input.actions : []).filter((x): x is SitePlanAction => typeof x === 'string' && x in SITE_PLAN_ACTION);
+          if (!acts.length) throw new BadRequest('Choose at least one action.');
+          const what = String(input.what ?? '').trim();
+          if (what.length < 20) throw new BadRequest('Say what will be done, by whom and how much it saves (at least 20 characters).');
+          const owner = String(input.owner ?? '').trim();
+          if (owner.length < 2) throw new BadRequest('Name the person who owns the plan.');
+          const dueOn = String(input.dueOn ?? '');
+          if (!/^\d{4}-\d{2}-\d{2}$/.test(dueOn) || dueOn < today || dueOn > addDays(today, 92)) throw new BadRequest('Give a due date within the next 3 months.');
+          const plan: SitePlan = { id: `sp-${globalThis.crypto.randomUUID().slice(0, 12)}`, siteId: site.id, companyId: site.companyId, months: row.due.months, marginPcts: row.due.marginPcts, targetPct: row.targetPct, actions: [...new Set(acts)], what: what.slice(0, 1000), owner: owner.slice(0, 120), dueOn, by: user.name, byId: user.id, at, decision: null, reviewFrom: nextMonth(today.slice(0, 7)) };
+          await tx.update('sites', site.id, { profitPlans: [...list, plan] });
+          await audit(tx, site.companyId, 'site', site.id, `${site.name}: fix-or-exit plan (${plan.actions.map((x) => SITE_PLAN_ACTION[x].toLowerCase()).join(', ')}), owner ${plan.owner}, due ${dueOn}. ${plan.what}`);
+          return plan;
+        }
+        if (!ceo) throw new AccessDenied('view', '(the CEO decides a fix-or-exit plan)');
+        const last = list.at(-1);
+        if (!last || last.decision) throw new BadRequest('There is no plan waiting.');
+        if (last.byId === user.id) throw new AccessDenied('view', '(someone other than the person who made the plan decides)');
+        const approve = input.approve !== false;
+        const done = { ...last, decision: { approve, reason: why, by: user.name, byId: user.id, at } };
+        // A returned plan is no plan: the site asks for a new one.
+        await tx.update('sites', site.id, { profitPlans: [...list.slice(0, -1), done] });
+        await audit(tx, site.companyId, 'site', site.id, `${site.name}: plan ${approve ? 'approved' : 'returned'} by the CEO. ${why}`);
+        return done;
+      });
+    }
+
+    if (action === 'explainGap' || action === 'acceptGap') {
+      // Build 9: the company manager explains the month's profit gap against budget; the FD or the CEO accepts it, never
+      // the person who wrote it. Kept with the plan's variances (key YYYY-MM:profit), bound to the figures.
+      const companyId = String(input.companyId ?? '');
+      const month = String(input.month ?? '');
+      if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) throw new BadRequest('Choose the month.');
+      const fa = finActor(user);
+      if (action === 'explainGap' ? !(this.ownManager(user, companyId) || ceo) : !(ceo || (!!fa && isLead(fa)))) throw new AccessDenied('view', action === 'explainGap' ? '(the company manager explains the gap)' : '(the Finance Director or the CEO accepts an explanation)');
+      const why = reason(action === 'explainGap' ? 20 : 10);
+      const key = `${month}:profit`;
+      return this.store.transaction(async (tx) => {
+        await tx.lock?.('finStatus', `fin-${companyId}`);
+        const f = await tx.get('finStatus', `fin-${companyId}`);
+        const plan = (f?.plans ?? []).find((p) => p.year === Number(month.slice(0, 4)) && p.budget.status === 'approved');
+        if (!f || !plan) throw new BadRequest('The company has no approved budget for that year.');
+        const figures = finVarianceFigures(plan, key)!;
+        if (figures.actual == null) throw new BadRequest('The month has no actual from SQL Account yet.');
+        const sign = { by: user.name, byId: user.id, at, comment: why };
+        let next: FinPlan;
+        if (action === 'explainGap') next = { ...plan, variances: [...plan.variances.filter((v) => v.key !== key), { key, text: why, by: sign, figures, accepted: null }] };
+        else {
+          const v = plan.variances.find((x) => x.key === key);
+          if (!v || !finSameFigures(v.figures, figures)) throw new BadRequest('There is no explanation for these figures yet.');
+          if (v.accepted) throw new BadRequest('That explanation is accepted already.');
+          if (v.by.byId === user.id) throw new AccessDenied('view', '(nobody accepts their own explanation)');
+          next = { ...plan, variances: plan.variances.map((x) => (x.key === key ? { ...x, accepted: { ...sign, figures } } : x)) };
+        }
+        await tx.update('finStatus', f.id, { plans: (f.plans ?? []).map((p) => (p.year === plan.year ? next : p)) });
+        await audit(tx, companyId, 'fin_status', f.id, `Profit against budget ${month}: ${action === 'explainGap' ? 'gap explained' : 'explanation accepted'} (budget RM${figures.budget.toFixed(2)}, actual RM${figures.actual.toFixed(2)}). ${why}`);
+        return next.variances.find((v) => v.key === key);
+      });
+    }
+
+    if (action === 'setOrderHours') {
+      // Fauzan, 28 Nov 2026: "Extra site hours are set by od or ogm on its respective lines". The same approvers as the
+      // site man-hours approval: the OGM for a government site; the Operations Director (or the deputy, or the COO
+      // covering) for a private site. Never more than the client signed for.
+      const a = await this.store.get('clientAccounts', String(input.accountId ?? ''));
+      if (!a) throw new NotFound('Client');
+      const o = (a.extraOrders ?? []).find((x) => x.id === input.orderId);
+      if (!o || o.cancelled) throw new NotFound('Extra work order');
+      if (o.invoice) throw new BadRequest('That order is already invoiced.');
+      const site = await this.store.get('sites', o.siteId);
+      if (!site) throw new NotFound('Site');
+      assertCan(user, await this.grants(), today, 'view', site.companyId);
+      const tier = siteHoursApproverTier(site);
+      if (tier === 'ogm' ? !isOgmUser(user) : !actsAsOpsDirectorUser(user))
+        throw new AccessDenied('view', tier === 'ogm' ? '(only the OGM sets extra hours at a government site)' : '(only the Operations Director, the deputy or the COO sets extra hours at a private site)');
+      const hours = Math.round(Number(input.hours) * 100) / 100;
+      if (!Number.isFinite(hours) || hours < 0) throw new BadRequest('Give the extra hours to set (0 to refuse them).');
+      if (hours > o.hours) throw new BadRequest(`The client signed for ${o.hours} hours: set no more than that.`);
+      const why = reason(5);
+      const set = { hours, reason: why, by: user.name, byId: user.id, at };
+      return this.store.transaction(async (tx) => {
+        const cur = (await tx.get('clientAccounts', a.id))!;
+        await tx.update('clientAccounts', a.id, { extraOrders: (cur.extraOrders ?? []).map((x) => (x.id === o.id ? { ...x, set } : x)) });
+        await audit(tx, a.companyId, 'clientAccount', a.id, `${a.name}: extra hours for ${site.name} ${o.month} set at ${hours} of ${o.hours} signed. ${why}`);
+        return set;
+      });
+    }
+
+    if (action === 'addOrder' || action === 'cancelOrder') {
+      // Fauzan, 28 Nov 2026: "Client comfirmation done by company manager who also deal with all client relations".
+      // The company manager records the client's signed order; the OD or OGM then sets the hours (setOrderHours).
+      const a = await this.crmFor(user, String(input.accountId ?? ''), 'request');
+      if (!this.ownManager(user, a.companyId)) throw new AccessDenied('view', "(the company manager records the client's signed order)");
+      if (action === 'cancelOrder') {
+        const why = reason();
+        return this.crmWrite(user, a, 'extra.cancel', (cur) => {
+          const o = (cur.extraOrders ?? []).find((x) => x.id === input.orderId);
+          if (!o || o.cancelled) throw new NotFound('Extra work order');
+          if (o.invoice) throw new BadRequest('That order is already invoiced.');
+          return { patch: { extraOrders: (cur.extraOrders ?? []).map((x) => (x.id === o.id ? { ...x, cancelled: { reason: why, by: user.name, at } } : x)) }, summary: `extra work order for ${o.month} cancelled: ${why}` };
+        });
+      }
+      const siteId = String(input.siteId ?? '');
+      if (!a.siteIds.includes(siteId)) throw new BadRequest('Choose one of the client\'s sites.');
+      const monthIn = String(input.month ?? '');
+      if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(monthIn) || monthIn < this.prevPeriod(today.slice(0, 7))) throw new BadRequest('Choose last month, this month or a later month.');
+      const hours = Math.round(Number(input.hours) * 100) / 100;
+      if (!Number.isFinite(hours) || hours <= 0 || hours > 10_000) throw new BadRequest('Give the extra hours the client ordered.');
+      const rate = Math.round(Number(input.rate) * 100) / 100;
+      if (!Number.isFinite(rate) || rate <= 0 || rate > 1000) throw new BadRequest('Give the RM an hour the client agreed.');
+      const signer = String(input.signer ?? '').trim();
+      if (signer.length < 3) throw new BadRequest('Say who signed the order for the client, with their post.');
+      const rec = this.proofRecords(user, a.companyId, null, (input.proof as ProofInput[] | undefined) ?? [], {}, { documentsOnly: true });
+      if (!rec.docs.length) throw new BadRequest("Attach the client's signed order.");
+      const docs = rec.docs.map((d) => ({ ...d, caption: d.caption || `${a.name}: extra work order ${monthIn}` }));
+      const o: ExtraWorkOrder = { id: `xo-${globalThis.crypto.randomUUID().slice(0, 12)}`, siteId, month: monthIn, hours, rate, signer: signer.slice(0, 120), docId: docs[0].id, note: String(input.note ?? '').trim().slice(0, 300), by: user.name, byId: user.id, at, invoice: null, cancelled: null };
+      return this.crmWrite(user, a, 'extra.order', (cur) => ({ patch: { extraOrders: [...(cur.extraOrders ?? []), o] }, summary: `extra work order: ${hours} hours at RM${rate.toFixed(2)} an hour in ${monthIn}, signed by ${o.signer}.` }), docs);
+    }
+
+    if (action === 'invoiceOrder' || action === 'collectionStep') {
+      // Finance for the client's company.
+      const a = (await this.store.get('clientAccounts', String(input.accountId ?? '')))!;
+      if (!a) throw new NotFound('Client');
+      const fa = finActor(user);
+      const f = await this.store.get('finStatus', `fin-${a.companyId}`);
+      if (!fa || fa.kind === 'viewer' || !f || !actsOn(fa, f)) throw new AccessDenied('view', '(Finance for this company)');
+      if (action === 'invoiceOrder') {
+        const no = String(input.invoiceNo ?? '').trim();
+        if (no.length < 2) throw new BadRequest('Give the SQL Account invoice number.');
+        const amount = Math.round(Number(input.amount) * 100) / 100;
+        if (!Number.isFinite(amount) || amount <= 0) throw new BadRequest('Give the amount invoiced.');
+        return this.crmWrite(user, a, 'extra.invoiced', (cur) => {
+          const o = (cur.extraOrders ?? []).find((x) => x.id === input.orderId);
+          if (!o || o.cancelled) throw new NotFound('Extra work order');
+          if (o.invoice) throw new BadRequest('That order is already invoiced.');
+          return { patch: { extraOrders: (cur.extraOrders ?? []).map((x) => (x.id === o.id ? { ...x, invoice: { no: no.slice(0, 60), amount, by: user.name, at } } : x)) }, summary: `extra hours for ${o.month} invoiced on ${no}, RM${amount.toFixed(2)}.` };
+        });
+      }
+      const step = (Object.keys(COLLECTION_STEP) as CollectionStep[]).find((k) => k === input.step);
+      if (!step) throw new BadRequest('Choose the step taken.');
+      const invoiceNo = String(input.invoiceNo ?? '').trim();
+      if (!(f.billing ?? []).some((b) => b.invoice?.no === invoiceNo)) throw new BadRequest('Choose one of the company\'s invoices.');
+      const note = String(input.note ?? '').trim();
+      if (note.length < 5) throw new BadRequest('Say what was sent or said (at least 5 characters).');
+      const log: ClientCollectionLog = { id: `cl-${globalThis.crypto.randomUUID().slice(0, 12)}`, invoiceNo, step, note: note.slice(0, 500), by: user.name, byId: user.id, at };
+      return this.crmWrite(user, a, 'collection', (cur) => ({ patch: { collections: [...(cur.collections ?? []), log] }, summary: `${COLLECTION_STEP[step].toLowerCase()} for invoice ${invoiceNo}: ${log.note}` }));
+    }
+
+    if (action === 'decideOverdue') {
+      // The CEO decides a client 90 days overdue: stop the service, send to legal, or continue for now until a date.
+      if (!ceo) throw new AccessDenied('view', '(the CEO decides a client 90 days overdue)');
+      const why = reason();
+      const a = (await this.clientScope(user)).find((x) => x.id === String(input.accountId ?? ''));
+      if (!a) throw new NotFound('Client');
+      const choice = (Object.keys(OVERDUE_CHOICE) as OverdueChoice[]).find((k) => k === input.choice);
+      if (!choice) throw new BadRequest('Choose stop the service, send to legal, or continue for now.');
+      const until = choice === 'continue' ? String(input.until ?? '') : null;
+      if (until != null && (!/^\d{4}-\d{2}-\d{2}$/.test(until) || until <= today || until > addDays(today, 92))) throw new BadRequest('Continue until a date within the next 3 months.');
+      return this.crmWrite(user, a, 'overdue', () => ({ patch: { overdueDecision: { choice, reason: why, until, by: user.name, byId: user.id, at } }, summary: `overdue decision: ${OVERDUE_CHOICE[choice].toLowerCase()}${until ? ` until ${until}` : ''}. ${why}` }));
+    }
+    throw new BadRequest('Unknown action.');
+  }
+
+  async recordSiteTeamMark(
+    user: User,
+    input: { siteId: Id; kind: 'credit' | 'kpi' | 'collection' | 'weights'; month: string; reason: string; originators?: { id: Id; weight: number }[]; marketingDept?: boolean; parts?: Partial<Record<TeamKpiPart, number | null>>; patrolRef?: string; paid?: boolean; receiptRef?: string; people?: { id: Id; role: 'om' | 'supervisor' | 'patrol'; weight: number }[] },
+  ) {
+    if (!((await this.store.hasTable?.('siteTeamMarks')) ?? true)) throw new BadRequest('Team award checks are not installed in this database yet (module site-pnl-v1).');
+    if (user.integration) throw new AccessDenied('view', '(a person records this)');
+    const kind = input.kind;
+    if (!['credit', 'kpi', 'collection', 'weights'].includes(kind)) throw new BadRequest('Choose credit, KPI, collection or weights.');
+    let month = String(input.month ?? '');
+    if (kind !== 'credit' && (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month) || month > this.today().slice(0, 7))) throw new BadRequest('Choose this month or an earlier one.');
+    const reason = String(input.reason ?? '').trim();
+    if (reason.length < 10) throw new BadRequest('Give a reason (at least 10 characters).');
+    const site = await this.store.get('sites', String(input.siteId ?? ''));
+    if (!site) throw new NotFound('Site');
+    const gov = site.sector === 'government';
+    // A closed month keeps its KPI, credit and weights (review finding 4, 28 Nov 2026): only a CEO reopen changes them.
+    if ((kind === 'kpi' || kind === 'weights') && (await this.sitePnlOn())) {
+      const closed = sitePnlClosesInForce((await this.store.list('sitePnlCloses', { companyId: [site.companyId] })).filter((c) => c.month === month)).get(`${site.companyId}:${month}`);
+      if (closed?.state === 'closed') throw new BadRequest(`${month} is closed for this company: its ${kind === 'kpi' ? 'KPI' : 'weights'} are frozen. Only the CEO can reopen it.`);
+    }
+    // The COO, the CEO, and the head of the site's side: the OGM (or Deputy OGM) for government sites, the Operations
+    // Director (or deputy) for private sites.
+    const head = user.role === 'pwvsb_officer' && (user.opsTier === 'coo' || (gov ? isOgmUser(user) : isOpsDirectorUser(user)));
+    const ceo = user.opsTier === 'ceo';
+    let mark: SiteTeamMark;
+    const at = this.now();
+    const base = { id: `stm-${globalThis.crypto.randomUUID().slice(0, 12)}`, companyId: site.companyId, siteId: site.id, kind, month, seq: 0, reason: reason.slice(0, 500), by: user.name, byId: user.id, at };
+    if (kind === 'collection') {
+      const a = finActor(user);
+      const f = await this.store.get('finStatus', `fin-${site.companyId}`);
+      if (!a || a.kind === 'viewer' || !f || !actsOn(a, f)) throw new AccessDenied('view', '(Finance records the invoice as paid)');
+      const receiptRef = String(input.receiptRef ?? '').trim();
+      const paid = input.paid !== false;
+      if (paid && receiptRef.length < 2) throw new BadRequest('Give the SQL Account receipt reference.');
+      mark = { ...base, collection: { paid, receiptRef: receiptRef.slice(0, 80) } };
+    } else {
+      if (!head && !ceo) throw new AccessDenied('view', gov ? '(the COO, the OGM or the CEO records this)' : '(the COO, the Operations Director or the CEO records this)');
+      if (!(await this.canDo(user, 'view', site.companyId))) throw new AccessDenied('view', site.companyId);
+      if (kind === 'weights') {
+        // Set duty weights for the site's team (Fauzan, 27 Nov 2026: "set weight"), from this month until changed. An
+        // empty list goes back to the defaults (OMs equal, supervisors and patrol officers by hours).
+        const raw = Array.isArray(input.people) ? input.people : [];
+        if (raw.length > 30) throw new BadRequest('At most 30 people.');
+        const covering = (await this.sitePnlOms([site.companyId], month)).filter((o) => o.siteIds.includes(site.id));
+        const [users, people, grants] = await Promise.all([this.store.list('users'), this.store.list('people', { companyId: [site.companyId] }), this.grants()]);
+        const today = this.today();
+        const set = raw.map((x) => {
+          const w = Number(x.weight);
+          if (!Number.isFinite(w) || w <= 0 || w > 1000) throw new BadRequest('Each weight is more than 0 (up to 1000).');
+          if (x.role === 'om') {
+            const u = users.find((y) => y.id === x.id);
+            const covers = covering.some((o) => o.userId === x.id);
+            if (!u || u.integration || u.role !== 'pwvsb_officer' || u.department !== 'operations' || u.opsTier !== 'om' || !onOpsSide(u, site.sector) || !(covers || visibleCompanyIds(u, grants, today).includes(site.companyId))) throw new BadRequest(`Choose an OM of this company's ${gov ? 'government' : 'private'} sites.`);
+            return { id: u.id, name: u.name, role: 'om' as const, weight: w };
+          }
+          if (x.role !== 'supervisor' && x.role !== 'patrol') throw new BadRequest('Choose OM, supervisor or patrol officer.');
+          const p = people.find((y) => y.id === x.id);
+          if (!p || p.role !== (x.role === 'supervisor' ? 'supervisor' : 'patrol_officer')) throw new BadRequest('Choose a supervisor or patrol officer of this company in that role.');
+          return { id: p.id, name: p.name, role: x.role, weight: w };
+        });
+        if (new Set(set.map((x) => `${x.role}:${x.id}`)).size !== set.length) throw new BadRequest('Name each person once.');
+        mark = { ...base, weights: { people: set } };
+      } else if (kind === 'credit') {
+        const raw = Array.isArray(input.originators) ? input.originators : [];
+        if (raw.length > 5) throw new BadRequest('At most 5 originators.');
+        // Review finding 5 (28 Nov 2026): the credit runs from the site's first service month, the start of the first
+        // contract it ever had (Model 4B: 12 service months from mobilisation; renewals do not restart it), and only for
+        // a client won from a sales lead or a tender. It cannot be put on an old site or backdated by hand.
+        const firstStart = (await this.store.list('contracts', { companyId: [site.companyId] })).filter((c) => c.siteIds.includes(site.id)).map((c) => c.startOn).sort()[0];
+        if (!firstStart) throw new BadRequest('This site has no contract, so there is no first service month for a credit.');
+        month = firstStart.slice(0, 7);
+        if (month > this.today().slice(0, 7)) throw new BadRequest('The contract has not started yet: record the credit from its first service month.');
+        const [users, people, grants] = await Promise.all([this.store.list('users'), this.store.list('people', { companyId: [site.companyId] }), this.grants()]);
+        const today = this.today();
+        const acct = (await this.store.list('clientAccounts', { companyId: [site.companyId] })).find((x) => x.siteIds.includes(site.id));
+        // A government site won through a Marketing desk tender: the Marketing department holds the credit, shared
+        // equally by everyone in it each month (Fauzan, 28 Nov 2026: "With marketing department also get a cut of it";
+        // decision card: "Shared by the whole department").
+        if (input.marketingDept) {
+          if (!gov) throw new BadRequest('The Marketing department credit is for government sites.');
+          if (raw.length) throw new BadRequest('The Marketing department credit is shared by the whole department: name no one else.');
+          if (!(await this.wonDeskTender(site.companyId, acct?.origin ?? null))) throw new BadRequest('The client did not come from a won Marketing desk tender, so there is no Marketing department credit.');
+        }
+        const bid = input.marketingDept ? await this.wonDeskTender(site.companyId, acct?.origin ?? null) : null;
+        const originators = raw.map((o) => {
+          const w = Number(o.weight);
+          if (!Number.isFinite(w) || w <= 0 || w > 100) throw new BadRequest('Each originator needs a weight more than 0.');
+          if (o.id === user.id) throw new BadRequest('You cannot record a marketing credit for yourself.');
+          const u = users.find((x) => x.id === o.id);
+          if (u) {
+            if (u.integration || u.role !== 'pwvsb_officer' || u.department !== 'operations' || u.opsTier !== 'om') throw new BadRequest(`${u.name}: only an OM, a supervisor or a patrol officer can hold a marketing credit (HQ leads do not).`);
+            if (!visibleCompanyIds(u, grants, today).includes(site.companyId) || !onOpsSide(u, site.sector)) throw new BadRequest(`${u.name}: not an OM of this company's ${gov ? 'government' : 'private'} sites.`);
+            return { id: u.id, name: u.name, weight: w };
+          }
+          const p = people.find((x) => x.id === o.id);
+          if (!p || (p.role !== 'supervisor' && p.role !== 'patrol_officer')) throw new BadRequest('Choose an OM, a supervisor or a patrol officer of this company.');
+          if (users.some((x) => x.id === user.id && x.personId === p.id)) throw new BadRequest('You cannot record a marketing credit for yourself.');
+          return { id: p.id, name: p.name, weight: w };
+        });
+        if (new Set(originators.map((o) => o.id)).size !== originators.length) throw new BadRequest('Name each originator once.');
+        let notLeadOwner = false;
+        if (raw.length) {
+          if (!acct?.origin || acct.origin.kind === 'direct' || !acct.origin.id) throw new BadRequest('The client has no won sales lead or tender on record. A marketing credit needs one (Model 4B: lead registered and contract attributed).');
+          // Register G13 (28 Nov 2026): the lead must have been registered before the first contract started and before
+          // any quotation to the client, so nobody claims a client after the fact.
+          if (acct.origin.kind === 'lead') {
+            const lead = await this.store.get('salesLeads', acct.origin.id);
+            if (!lead || lead.stage !== 'won') throw new BadRequest('The sales lead on the client record is not a won lead.');
+            const reg = lead.createdAt.slice(0, 10);
+            if (reg >= firstStart) throw new BadRequest(`The sales lead ${lead.ref} was registered on ${reg}, not before the first contract started (${firstStart}): no marketing credit.`);
+            const norm = (x: string) => x.trim().toLowerCase().replace(/\s+/g, ' ');
+            const names = new Set([norm(acct.name), norm(lead.prospect)]);
+            const earlier = (await this.store.list('quotations', { companyId: [site.companyId] })).filter((q) => names.has(norm(q.client)) && q.preparedAt < lead.createdAt);
+            if (earlier.length) throw new BadRequest(`A quotation to this client (${earlier[0].ref ?? earlier[0].id}) was prepared before the sales lead ${lead.ref} was registered: no marketing credit.`);
+            const owner = norm(lead.owner);
+            notLeadOwner = !raw.some((o) => norm(users.find((x) => x.id === o.id)?.name ?? people.find((x) => x.id === o.id)?.name ?? '') === owner);
+            if (notLeadOwner && reason.length < 30) throw new BadRequest(`The lead owner is ${lead.owner}. To credit someone else, say why in full (at least 30 characters).`);
+          }
+        }
+        // Government sites: the credit runs 3 service months (Fauzan, 28 Nov 2026: "Gov marketing get 3 month of it only").
+        const months = gov ? RULES.teamCommission.value.government.creditMonths : RULES.teamCommissionProposed.value.creditMonths;
+        mark = { ...base, month, credit: { originators, months, ...(bid ? { marketingDept: { tenderId: bid.id, tenderRef: bid.ref } } : {}), ...(notLeadOwner ? { notLeadOwner: true } : {}) } };
+      } else {
+        const coveringOms = (await this.sitePnlOms([site.companyId], month)).filter((o) => o.siteIds.includes(site.id));
+        const closeRows = (await this.sitePnlOn()) ? (await this.store.list('sitePnlCloses', { companyId: [site.companyId] })).filter((c) => c.month === month) : [];
+        const atClose = sitePnlClosesInForce(closeRows).get(`${site.companyId}:${month}`);
+        const frozenOm = atClose?.state === 'closed' && (atClose.team?.find((t) => t.siteId === site.id)?.members ?? []).some((x) => x.role === 'om' && x.personId === user.id);
+        if (frozenOm || coveringOms.some((o) => o.userId === user.id)) throw new BadRequest('The OM of the site cannot score it.');
+        const parts: Partial<Record<TeamKpiPart, number | null>> = {};
+        // A part left out takes Prima's proposal from its own records (coverage, complaints, renewal, overdue days,
+        // margin); patrols are never proposed, so they are always entered.
+        const proposal = (await this.sitePnl(user, month)).team.find((t) => t.siteId === site.id)?.kpiProposal ?? null;
+        const need = (Object.keys(TEAM_KPI_PARTS) as TeamKpiPart[]).filter((k) => !(input.parts && Object.prototype.hasOwnProperty.call(input.parts, k)) && (!proposal || proposal.missing.includes(k) || !(k in proposal.parts)));
+        if (need.length) throw new BadRequest(`Enter ${need.map((k) => TEAM_KPI_PARTS[k].label).join(', ')}: Prima has no figure for ${need.length > 1 ? 'these parts' : 'this part'}.`);
+        for (const k of Object.keys(TEAM_KPI_PARTS) as TeamKpiPart[]) {
+          const given = input.parts && Object.prototype.hasOwnProperty.call(input.parts, k);
+          const auto = proposal && !proposal.missing.includes(k) && k in proposal.parts ? proposal.parts[k] : undefined;
+          const v = given ? input.parts![k] : auto === undefined ? undefined : auto === null ? null : auto * 100;
+          if (v === null && k === 'retention') {
+            parts[k] = null;
+            continue;
+          }
+          const n = Number(v);
+          if (v == null || !Number.isFinite(n) || n < 0 || n > 100) throw new BadRequest(`${TEAM_KPI_PARTS[k].label}: 0 to 100%${k === 'retention' ? ', or empty when nothing is due' : ''}.`);
+          parts[k] = Math.round(n * 10) / 1000;
+        }
+        // The patrol part comes from the JA Group app: its patrol report reference is required (review G12).
+        const patrolRef = String(input.patrolRef ?? '').trim();
+        if (patrolRef.length < 3) throw new BadRequest("Give the JA patrol report reference for the patrol score.");
+        mark = { ...base, kpi: { parts, score: teamKpiScore(parts).score!, proposed: proposal ? proposal.parts : null, patrolRef: patrolRef.slice(0, 80) } };
+      }
+    }
+    return this.store.transaction(async (tx) => {
+      await tx.lock?.('finStatus', `fin-${site.companyId}`);
+      const rows = (await tx.list('siteTeamMarks', { companyId: [site.companyId] })).filter((r) => r.siteId === site.id);
+      mark.seq = siteTeamMarksInForce(rows).next(mark);
+      await tx.insert('siteTeamMarks', mark);
+      const what =
+        kind === 'credit'
+          ? `marketing credit ${mark.credit!.originators.length ? mark.credit!.originators.map((o) => `${o.name} (${o.weight})`).join(', ') : 'cleared'} from ${month} for ${mark.credit!.months} months`
+          : kind === 'weights'
+            ? `duty weights from ${month}: ${mark.weights!.people.map((x) => `${x.name} (${x.role} ${x.weight})`).join(', ') || 'back to the defaults'}`
+            : kind === 'kpi'
+            ? `KPI ${month} ${mark.kpi!.score}/100`
+            : `invoice ${month} ${mark.collection!.paid ? `fully paid (${mark.collection!.receiptRef})` : 'not fully paid'}`;
+      await tx.audit({ at, actor: user.name, companyId: site.companyId, action: `site_team.${kind}`, entity: 'site_team_marks', entityId: mark.id, summary: `${site.name}: ${what}. ${reason}`.slice(0, 900) });
+      return mark;
+    });
+  }
+
+  /**
+   * What the close needs for the cost-bloating controls (Fauzan, 28 Nov 2026: "Build all six"): each site's last closed
+   * months (its own baseline), every site's direct costs that month by side (similar sites, worked by the closing FD or
+   * CEO across all companies), and the OMs whose own fuel per site-day is above the other OMs of the side.
+   */
+  private async sitePnlControlInputs(user: User, companyId: Id, month: string) {
+    const c = RULES.teamCommissionProposed.value.controls;
+    const history = new Map<Id, SitePnlStatement[]>();
+    const mine = await this.store.list('sitePnlCloses', { companyId: [companyId] });
+    const earlier = [...new Set(mine.map((x) => x.month).filter((m) => m < month))].sort().reverse();
+    const inForce = sitePnlClosesInForce(mine);
+    for (const m of earlier) {
+      const row = inForce.get(`${companyId}:${m}`);
+      if (row?.state !== 'closed') continue;
+      for (const st of row.sites) {
+        const h = history.get(st.siteId) ?? [];
+        if (h.length < c.historyMonths) history.set(st.siteId, [...h, st]);
+      }
+    }
+    const all = (await this.store.list('finStatus', {})).map((f) => f.companyId).filter((id) => !isCentralEmployer(id));
+    const [sites, entries, vehicles] = await Promise.all([this.store.list('sites', { companyId: all }), this.store.list('sitePnlEntries', { companyId: all }), this.store.list('vehicles')]);
+    const sectorOf = new Map(sites.map((x) => [x.id, x.sector ?? 'private']));
+    const peers = new Map<string, SitePnlStatement[]>();
+    for (const r of await this.finSiteProfitFor(user, all, month)) {
+      const sector = sectorOf.get(r.siteId) ?? 'private';
+      peers.set(sector, [...(peers.get(sector) ?? []), sitePnlStatement(r, month, entries)]);
+    }
+    const cover = await this.sitePnlOms(all, month);
+    const omFuel = new Map<string, Map<Id, CostFlag>>();
+    for (const sector of ['government', 'private']) {
+      const list = cover
+        .map((o) => {
+          const ids = o.siteIds.filter((id) => sectorOf.get(id) === sector);
+          return { userId: o.userId, name: o.name, days: ids.reduce((n, id) => n + (o.days?.[id] ?? 0), 0), fuel: vehicles.flatMap((v) => v.fuel ?? []).filter((f) => f.driverUserId === o.userId && f.at.slice(0, 7) === month).reduce((n, f) => n + f.amountRm, 0) };
+        })
+        .filter((o) => o.days > 0);
+      omFuel.set(sector, omFuelFlags(list));
+    }
+    return { history, peers, omFuel };
+  }
+
+  /**
+   * ACT recoveries still owed in a company per person: each ACT finding of bloated costs names what to recover from
+   * each person, and every closed month since took what it could from their awards in that company.
+   */
+  private async sitePnlRecoveryOwed(companyId: Id, exceptMonth: string | null) {
+    const marksOn = (await this.store.hasTable?.('siteTeamMarks')) ?? true;
+    const marks = siteTeamMarksInForce(marksOn ? await this.store.list('siteTeamMarks', { companyId: [companyId] }) : []);
+    const owed = new Map<Id, { name: string; amount: number }>();
+    for (const f of marks.acts()) if (f.act?.result === 'bloated') for (const x of f.act.people) owed.set(x.id, { name: x.name, amount: r2((owed.get(x.id)?.amount ?? 0) + x.recover) });
+    if (!owed.size) return owed;
+    const closes = sitePnlClosesInForce(await this.store.list('sitePnlCloses', { companyId: [companyId] }));
+    for (const row of closes.values()) {
+      if (row.state !== 'closed' || row.month === exceptMonth) continue;
+      for (const x of row.recoveries ?? []) {
+        const o = owed.get(x.personId);
+        if (o) o.amount = r2(o.amount - x.amount);
+      }
+    }
+    for (const [id, o] of owed) if (o.amount <= 0) owed.delete(id);
+    return owed;
+  }
+
+  /** Each person's award on the company's sites for the month (held or ready), worked from the figures being frozen. */
+  private async sitePnlAwardsAt(companyId: Id, month: string, statements: SitePnlStatement[], team: SitePnlTeam[]) {
+    const teams = new Map(team.map((t) => [t.siteId, { team: t, asAt: 'close' as const, liveOmIds: [] as Id[] }]));
+    const fake = new Map<string, SitePnlClose>([[`${companyId}:${month}`, { id: 'x', companyId, month, state: 'closed', seq: 1, reason: '', sign: { by: '', byId: '', at: '', comment: '' } as FinSign, sites: statements, team }]]);
+    const awards = await this.teamCommissionFor(statements.filter((s) => teams.has(s.siteId)), teams, month, fake, null);
+    const out = new Map<Id, { name: string; amount: number; bySite: Map<Id, number> }>();
+    for (const t of awards) {
+      if (t.status !== 'held' && t.status !== 'ready') continue;
+      for (const a of t.allocation.allocations)
+        for (const x of a.people) {
+          const o = out.get(x.personId) ?? { name: x.name, amount: 0, bySite: new Map<Id, number>() };
+          o.amount = r2(o.amount + x.amount);
+          o.bySite.set(t.siteId, r2((o.bySite.get(t.siteId) ?? 0) + x.amount));
+          out.set(x.personId, o);
+        }
+    }
+    return out;
+  }
+
+  /** At the close: what is taken from each person's awards in the month towards what they owe from ACT findings. */
+  private async sitePnlRecoveriesAt(companyId: Id, month: string, statements: SitePnlStatement[], team: SitePnlTeam[]) {
+    const owed = await this.sitePnlRecoveryOwed(companyId, month);
+    if (!owed.size) return [];
+    const awards = await this.sitePnlAwardsAt(companyId, month, statements, team);
+    return [...owed].map(([id, o]) => ({ personId: id, name: o.name, amount: r2(Math.min(o.amount, awards.get(id)?.amount ?? 0)) })).filter((x) => x.amount > 0);
+  }
+
+  /** A closed month of a company (in force), or a refusal. */
+  private async sitePnlClosedRow(companyId: Id, month: string) {
+    if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) throw new BadRequest('Choose a month.');
+    const row = sitePnlClosesInForce((await this.store.list('sitePnlCloses', { companyId: [companyId] })).filter((c) => c.month === month)).get(`${companyId}:${month}`);
+    if (row?.state !== 'closed') throw new BadRequest(`${month} is not closed for this company: the cost checks are made once Finance closes the month.`);
+    return row;
+  }
+
+  /**
+   * ACT's attendance spot check on a closed month (register G2, 28 Nov 2026): on a day of the month, the guards ACT saw
+   * on site against those rostered, with the spot check report reference. Fewer seen than rostered: no award that month.
+   */
+  async recordSpotCheck(user: User, input: { siteId: Id; month: string; on: string; seen: number; expected: number; ref: string; reason: string }) {
+    if (!((await this.store.hasTable?.('siteTeamMarks')) ?? true)) throw new BadRequest('Team award checks are not installed in this database yet (module site-pnl-v1).');
+    if (user.integration || actRole(user) !== 'act') throw new AccessDenied('view', '(ACT records attendance spot checks)');
+    const site = await this.store.get('sites', String(input.siteId ?? ''));
+    if (!site) throw new NotFound('Site');
+    if (!(await this.canDo(user, 'view', site.companyId))) throw new AccessDenied('view', site.companyId);
+    const month = String(input.month ?? '');
+    await this.sitePnlClosedRow(site.companyId, month);
+    const on = String(input.on ?? '');
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(on) || on.slice(0, 7) !== month) throw new BadRequest(`Give the day of ${month} ACT checked the site.`);
+    const seen = Math.trunc(Number(input.seen));
+    const expected = Math.trunc(Number(input.expected));
+    if (!Number.isFinite(expected) || expected < 1 || expected > 2000) throw new BadRequest('Give the guards rostered at the time of the check.');
+    if (!Number.isFinite(seen) || seen < 0 || seen > 2000) throw new BadRequest('Give the guards ACT saw on site.');
+    const ref = String(input.ref ?? '').trim();
+    if (ref.length < 3) throw new BadRequest('Give the spot check report reference.');
+    const reason = String(input.reason ?? '').trim();
+    if (reason.length < 10) throw new BadRequest('Say what ACT saw (at least 10 characters).');
+    const mark: SiteTeamMark = { id: `stm-${globalThis.crypto.randomUUID().slice(0, 12)}`, companyId: site.companyId, siteId: site.id, kind: 'spot_check', month, seq: 0, spot: { on, seen, expected, ref: ref.slice(0, 80) }, reason: reason.slice(0, 500), by: user.name, byId: user.id, at: this.now() };
+    return this.saveSiteTeamMark(user, site, mark, `ACT attendance spot check ${on}: ${seen} of ${expected} rostered guards on site`);
+  }
+
+  /** The Model 4B hold as this person can read it; anything unreadable or not installed counts as on. */
+  private async model4bHoldState() {
+    const marksOn = (await this.store.hasTable?.('siteTeamMarks')) ?? true;
+    if (!marksOn) return model4bHold([]);
+    try {
+      return model4bHold((await this.store.list('siteTeamMarks', { companyId: [GROUP_EMPLOYER_ID] })).filter((r) => r.siteId === MODEL_4B_HOLD_SITE));
+    } catch {
+      return model4bHold([]);
+    }
+  }
+
+  /**
+   * A step on the Model 4B hold (register of 28 Nov 2026; release gates GATE-03 and GATE-08):
+   *   act_verified  ACT records that it tested the P1 controls, with its test report reference
+   *   lift          the CEO lifts the hold with the written authorisation reference, only after ACT's verification and
+   *                 never on their own verification
+   *   impose        the CEO, ACT, the FD or the COO puts the hold back on (ACT must verify again before a lift)
+   */
+  async model4bHoldAct(user: User, input: { step: 'act_verified' | 'lift' | 'impose'; ref?: string; reason: string }) {
+    if (!((await this.store.hasTable?.('siteTeamMarks')) ?? true)) throw new BadRequest('Team award checks are not installed in this database yet (module site-pnl-v1).');
+    if (user.integration) throw new AccessDenied('view', '(a person does this)');
+    const step = input.step;
+    if (step !== 'act_verified' && step !== 'lift' && step !== 'impose') throw new BadRequest('Choose verify, lift or put the hold back on.');
+    const reason = String(input.reason ?? '').trim();
+    if (reason.length < 20) throw new BadRequest('Give the reason in full (at least 20 characters).');
+    const ref = String(input.ref ?? '').trim();
+    const h = await this.model4bHoldState();
+    const fin = finActor(user);
+    if (step === 'act_verified') {
+      if (actRole(user) !== 'act') throw new AccessDenied('view', '(ACT verifies the Model 4B controls)');
+      if (!h.on) throw new BadRequest('The hold is already lifted.');
+      if (ref.length < 3) throw new BadRequest("Give ACT's test report reference.");
+    } else if (step === 'lift') {
+      if (user.opsTier !== 'ceo') throw new AccessDenied('view', '(only the CEO lifts the Model 4B hold)');
+      if (!h.on) throw new BadRequest('The hold is already lifted.');
+      if (!h.verified) throw new BadRequest('ACT has not recorded its verification of the controls yet.');
+      if (h.verified.byId === user.id) throw new BadRequest('You recorded the verification: someone else lifts the hold.');
+      if (ref.length < 3) throw new BadRequest('Give the reference of the written authorisation to lift the hold.');
+    } else {
+      const may = user.opsTier === 'ceo' || actRole(user) === 'act' || (!!fin && isLead(fin)) || (user.role === 'pwvsb_officer' && user.opsTier === 'coo');
+      if (!may) throw new AccessDenied('view', '(the CEO, ACT, the FD or the COO puts the hold back on)');
+      if (h.on) throw new BadRequest('The hold is already on.');
+    }
+    const at = this.now();
+    return this.store.transaction(async (tx) => {
+      await tx.lock?.('finStatus', `fin-${GROUP_EMPLOYER_ID}`);
+      const rows = (await tx.list('siteTeamMarks', { companyId: [GROUP_EMPLOYER_ID] })).filter((r) => r.siteId === MODEL_4B_HOLD_SITE);
+      const month = this.today().slice(0, 7);
+      const mark: SiteTeamMark = { id: `stm-${globalThis.crypto.randomUUID().slice(0, 12)}`, companyId: GROUP_EMPLOYER_ID, siteId: MODEL_4B_HOLD_SITE, kind: 'hold', month, seq: rows.filter((r) => r.month === month).length + 1, hold: { step, ref: ref.slice(0, 120) }, reason: reason.slice(0, 500), by: user.name, byId: user.id, at };
+      await tx.insert('siteTeamMarks', mark);
+      const what = step === 'act_verified' ? `ACT verified the Model 4B controls (${mark.hold!.ref})` : step === 'lift' ? `Model 4B hold lifted on written authorisation ${mark.hold!.ref}` : 'Model 4B hold put back on';
+      await tx.audit({ at, actor: user.name, companyId: null, action: `site_team.hold.${step}`, entity: 'site_team_marks', entityId: mark.id, summary: `${what}. ${mark.reason}`.slice(0, 900) });
+      return model4bHold([...rows, mark]);
+    });
+  }
+
+  private async saveSiteTeamMark(user: User, site: Site, mark: SiteTeamMark, what: string) {
+    return this.store.transaction(async (tx) => {
+      await tx.lock?.('finStatus', `fin-${site.companyId}`);
+      const rows = (await tx.list('siteTeamMarks', { companyId: [site.companyId] })).filter((r) => r.siteId === site.id);
+      mark.seq = siteTeamMarksInForce(rows).next(mark);
+      await tx.insert('siteTeamMarks', mark);
+      await tx.audit({ at: mark.at, actor: user.name, companyId: site.companyId, action: `site_team.${mark.kind}`, entity: 'site_team_marks', entityId: mark.id, summary: `${site.name}: ${what}. ${mark.reason}`.slice(0, 900) });
+      return mark;
+    });
+  }
+
+  /**
+   * The COO, the head of the site's side (the OGM for government sites, the Operations Director for private) or the
+   * CEO clears a closed month's cost flags on a site after looking into them, with a reason (cost-bloating control 1).
+   * Never an OM of the site. A flag that appears after the clearing holds the award again.
+   */
+  async clearSiteCostFlags(user: User, input: { siteId: Id; month: string; reason: string }) {
+    if (!((await this.store.hasTable?.('siteTeamMarks')) ?? true)) throw new BadRequest('Team award checks are not installed in this database yet (module site-pnl-v1).');
+    if (user.integration) throw new AccessDenied('view', '(a person clears this)');
+    const site = await this.store.get('sites', String(input.siteId ?? ''));
+    if (!site) throw new NotFound('Site');
+    const gov = site.sector === 'government';
+    const head = user.role === 'pwvsb_officer' && (user.opsTier === 'coo' || (gov ? isOgmUser(user) : isOpsDirectorUser(user)));
+    if (!head && user.opsTier !== 'ceo') throw new AccessDenied('view', gov ? '(the COO, the OGM or the CEO clears cost checks)' : '(the COO, the Operations Director or the CEO clears cost checks)');
+    if (!(await this.canDo(user, 'view', site.companyId))) throw new AccessDenied('view', site.companyId);
+    const reason = String(input.reason ?? '').trim();
+    if (reason.length < 10) throw new BadRequest('Say what you looked into (at least 10 characters).');
+    const month = String(input.month ?? '');
+    const row = await this.sitePnlClosedRow(site.companyId, month);
+    if ((row.team?.find((t) => t.siteId === site.id)?.members ?? []).some((x) => x.role === 'om' && x.personId === user.id)) throw new BadRequest('The OM of the site cannot clear its cost checks.');
+    const flags = row.flags?.find((x) => x.siteId === site.id)?.flags ?? [];
+    if (!flags.length) throw new BadRequest('There are no cost checks on this site for that month.');
+    // Whoever set the duty weights cannot clear their own change (review G12).
+    const weightIds = flags.filter((f) => f.basis === 'weights').map((f) => f.key.slice('weights:'.length));
+    if (weightIds.length && (await this.store.list('siteTeamMarks', { companyId: [site.companyId] })).some((x) => weightIds.includes(x.id) && x.byId === user.id))
+      throw new BadRequest('You set these duty weights: someone else checks and clears them.');
+    const mark: SiteTeamMark = { id: `stm-${globalThis.crypto.randomUUID().slice(0, 12)}`, companyId: site.companyId, siteId: site.id, kind: 'cost_clear', month, seq: 0, cleared: { keys: flags.map((f) => f.key) }, reason: reason.slice(0, 500), by: user.name, byId: user.id, at: this.now() };
+    return this.saveSiteTeamMark(user, site, mark, `cost checks ${month} cleared: ${flags.map((f) => f.text).join('; ')}`);
+  }
+
+  /**
+   * ACT records its check of a closed month's costs on a site (cost-bloating controls 5 and 6): clear, or bloated by an
+   * amount. A bloated finding names the people (by default the site's OMs at the close); each one's award on the site
+   * that month is recovered from their later awards in the company (never from salary; the wording needs counsel before
+   * any payout), and they get no award on the site for the ban months from this month. ACT staff only, with a reason.
+   */
+  async recordActCostCheck(user: User, input: { siteId: Id; month: string; result: 'clear' | 'bloated'; bloatedRm?: number; people?: Id[]; reason: string }) {
+    if (!((await this.store.hasTable?.('siteTeamMarks')) ?? true)) throw new BadRequest('Team award checks are not installed in this database yet (module site-pnl-v1).');
+    if (actRole(user) !== 'act') throw new AccessDenied('view', '(ACT records cost checks)');
+    const site = await this.store.get('sites', String(input.siteId ?? ''));
+    if (!site) throw new NotFound('Site');
+    const reason = String(input.reason ?? '').trim();
+    if (reason.length < 10) throw new BadRequest('Say what ACT checked and found (at least 10 characters).');
+    const result = input.result;
+    if (result !== 'clear' && result !== 'bloated') throw new BadRequest('Choose clear or bloated.');
+    const month = String(input.month ?? '');
+    const row = await this.sitePnlClosedRow(site.companyId, month);
+    const frozen = row.team?.find((t) => t.siteId === site.id);
+    const st = row.sites.find((x) => x.siteId === site.id);
+    if (!frozen || !st) throw new BadRequest('This site is not in that closed month.');
+    const c = RULES.teamCommissionProposed.value.controls;
+    let act: NonNullable<SiteTeamMark['act']> = { result, bloatedRm: 0, people: [], banFrom: this.today().slice(0, 7), banMonths: c.banMonths };
+    if (result === 'bloated') {
+      const bloatedRm = Math.round(Number(input.bloatedRm) * 100) / 100;
+      if (!Number.isFinite(bloatedRm) || bloatedRm <= 0) throw new BadRequest('Give the amount of bloated cost ACT found, in RM.');
+      const ids = input.people?.length ? [...new Set(input.people.map(String))] : frozen.members.filter((x) => x.role === 'om').map((x) => x.personId);
+      if (!ids.length) throw new BadRequest('Name who bloated the costs.');
+      const awards = await this.sitePnlAwardsAt(site.companyId, month, [st], [frozen]);
+      const people = ids.map((id) => {
+        const m = frozen.members.find((x) => x.personId === id);
+        if (!m) throw new BadRequest('Name people of the site\'s team for that month.');
+        return { id, name: m.name, recover: awards.get(id)?.bySite.get(site.id) ?? 0 };
+      });
+      act = { ...act, bloatedRm, people };
+    }
+    const mark: SiteTeamMark = { id: `stm-${globalThis.crypto.randomUUID().slice(0, 12)}`, companyId: site.companyId, siteId: site.id, kind: 'act_check', month, seq: 0, act, reason: reason.slice(0, 500), by: user.name, byId: user.id, at: this.now() };
+    return this.saveSiteTeamMark(user, site, mark, result === 'clear' ? `ACT cost check ${month}: clear` : `ACT cost check ${month}: costs bloated by RM${act.bloatedRm.toFixed(2)}; recover ${act.people.map((x) => `${x.name} RM${x.recover.toFixed(2)}`).join(', ')}; no award on the site from ${act.banFrom} for ${act.banMonths} months`);
+  }
+
+  /** Finance in its own companies (team staff, the FD, the CEO) records a client deduction or a site expense, with a reason. */
+  async addSitePnlEntry(user: User, input: { siteId: Id; month: string; kind: SitePnlEntryKind; amount: number; ref: string; reason: string; reverses?: Id | null; poRef?: string | null }) {
+    if (!(await this.sitePnlOn())) throw new BadRequest('Site profit and loss entries are not installed in this database yet (module site-pnl-v1).');
+    const a = finActor(user);
+    if (!a || a.kind === 'viewer') throw new AccessDenied('view', '(Finance records site deductions and expenses)');
+    const month = String(input.month ?? '');
+    if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month) || month > this.today().slice(0, 7)) throw new BadRequest('Choose this month or an earlier one.');
+    const site = await this.store.get('sites', String(input.siteId ?? ''));
+    if (!site) throw new NotFound('Site');
+    const f = await this.store.get('finStatus', `fin-${site.companyId}`);
+    if (!f || !actsOn(a, f)) throw new AccessDenied('view', '(not one of your Finance companies)');
+    const reason = String(input.reason ?? '').trim();
+    const ref = String(input.ref ?? '').trim();
+    if (reason.length < 10) throw new BadRequest('Give a reason (at least 10 characters).');
+    if (ref.length < 2) throw new BadRequest('Give the SQL Account reference (invoice, credit note, PV or journal number).');
+    return this.store.transaction(async (tx) => {
+      await tx.lock?.('finStatus', f.id);
+      const closes = sitePnlClosesInForce((await tx.list('sitePnlCloses', { companyId: [site.companyId] })).filter((c) => c.month === month));
+      if (closes.get(`${site.companyId}:${month}`)?.state === 'closed') throw new BadRequest(`${month} is closed for this company. Only the CEO can reopen it.`);
+      let kind = input.kind;
+      let amount = Number(input.amount);
+      let reverses: Id | null = null;
+      if (input.reverses) {
+        const all = await tx.list('sitePnlEntries', { companyId: [site.companyId] });
+        const target = all.find((e) => e.id === input.reverses);
+        if (!target || target.siteId !== site.id || target.month !== month || target.reverses) throw new BadRequest('Choose an entry of this site and month to reverse.');
+        if (all.some((e) => e.reverses === target.id)) throw new BadRequest('That entry is already reversed.');
+        kind = target.kind;
+        amount = target.amount;
+        reverses = target.id;
+      }
+      if (!SITE_PNL_ENTRY_KINDS.includes(kind)) throw new BadRequest('Choose what the amount is for.');
+      if (!Number.isFinite(amount) || amount <= 0 || amount > 10_000_000) throw new BadRequest('Amount in RM, more than 0.');
+      // Cost-bloating control 4 (Fauzan, 28 Nov 2026: "Build all six"): a site purchase is entered only against a
+      // Procurement purchase order of the company whose goods were received, and never for more than the order is
+      // worth across every entry made on it.
+      let poRef: string | null = null;
+      if (!reverses && SITE_PNL_PURCHASE_KINDS.includes(kind)) {
+        const want = String(input.poRef ?? '').trim();
+        if (want.length < 2) throw new BadRequest('Give the Procurement purchase order number: site purchases go through Procurement.');
+        const norm = (x: string) => x.toUpperCase().replace(/[^A-Z0-9]/g, '');
+        const po = (await tx.list('purRequests', { companyId: [site.companyId] })).find((r) => r.companyId === site.companyId && r.po && norm(r.po.ref) === norm(want));
+        if (!po?.po) throw new BadRequest(`No Procurement purchase order ${want} for this company.`);
+        if (!po.grn && po.status !== 'received' && po.status !== 'posted') throw new BadRequest(`Purchase order ${po.po.ref} has no goods received yet.`);
+        const all = await tx.list('sitePnlEntries', { companyId: [site.companyId] });
+        const used = sitePnlEntriesInForce(all).inForce.filter((e) => e.poRef && norm(e.poRef) === norm(po.po!.ref)).reduce((n, e) => n + e.amount, 0);
+        if (used + amount > po.po.amount + 0.005) throw new BadRequest(`Purchase order ${po.po.ref} is RM${po.po.amount.toFixed(2)}; RM${used.toFixed(2)} is already entered against it.`);
+        poRef = po.po.ref;
+      }
+      if (reverses) poRef = (await tx.list('sitePnlEntries', { companyId: [site.companyId] })).find((e) => e.id === reverses)?.poRef ?? null;
+      const at = this.now();
+      const entry: SitePnlEntry = {
+        id: `spe-${globalThis.crypto.randomUUID().slice(0, 12)}`,
+        companyId: site.companyId,
+        siteId: site.id,
+        month,
+        kind,
+        amount: Math.round(amount * 100) / 100,
+        ref: ref.slice(0, 80),
+        reason: reason.slice(0, 500),
+        reverses,
+        ...(poRef ? { poRef } : {}),
+        by: user.name,
+        byId: user.id,
+        at,
+      };
+      await tx.insert('sitePnlEntries', entry);
+      await tx.audit({ at, actor: user.name, companyId: site.companyId, action: reverses ? 'site_pnl.entry.reversed' : 'site_pnl.entry', entity: 'site_pnl_entries', entityId: entry.id, summary: `${site.name} ${month}: ${reverses ? 'reversed ' : ''}${SITE_PNL_ENTRY_LABEL[kind]} RM${entry.amount.toFixed(2)} (${entry.ref}). ${entry.reason}`.slice(0, 900) });
+      return entry;
+    });
+  }
+
+  /**
+   * The FD or the CEO closes a company's month once it is over: every site's statement is frozen as it stands, so an OM
+   * allowance is worked from figures that no longer move. The CEO may reopen it with a reason (closing again freezes anew).
+   */
+  /**
+   * What is still outstanding for a company's month before it is closed (register G14, 28 Nov 2026): Procurement
+   * purchase orders whose goods were received in the month but are not fully entered on a site, and site statements
+   * still incomplete. The closer confirms the list with a reason; it is frozen with the close.
+   */
+  private async sitePnlOutstanding(companyId: Id, month: string, statements: { siteName: string; missing: string[] }[]) {
+    const out: string[] = [];
+    const norm = (x: string) => x.toUpperCase().replace(/[^A-Z0-9]/g, '');
+    const entries = sitePnlEntriesInForce(await this.store.list('sitePnlEntries', { companyId: [companyId] })).inForce;
+    for (const r of await this.store.list('purRequests', { companyId: [companyId] })) {
+      if (r.companyId !== companyId || !r.po || !r.grn || r.grn.at.slice(0, 7) !== month) continue;
+      const used = entries.filter((e) => e.poRef && norm(e.poRef) === norm(r.po!.ref)).reduce((n, e) => n + e.amount, 0);
+      if (used + 0.005 < r.po.amount) out.push(`Purchase order ${r.po.ref}: goods received ${r.grn.at.slice(0, 10)}, RM${r.po.amount.toFixed(2)}, RM${used.toFixed(2)} entered on sites`);
+    }
+    for (const st of statements) if (st.missing.length) out.push(`${st.siteName}: ${st.missing.join('; ')}`);
+    return out.slice(0, 200);
+  }
+
+  async closeSitePnlMonth(user: User, input: { companyId: Id; month: string; reason: string; reopen?: boolean; outstandingChecked?: boolean }) {
+    if (!(await this.sitePnlOn())) throw new BadRequest('Closing a month of site profit and loss is not installed in this database yet (module site-pnl-v1).');
+    const a = finActor(user);
+    const reopen = !!input.reopen;
+    if (!a || (reopen ? a.kind !== 'ceo' : !isLead(a))) throw new AccessDenied('view', reopen ? '(only the CEO reopens a closed month)' : '(only the Finance Director or the CEO closes a month)');
+    const month = String(input.month ?? '');
+    if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month) || month >= this.today().slice(0, 7)) throw new BadRequest('Choose a month that is over.');
+    // Close only once late claims and JA's pay are in (review G14): from the 10th of the next month.
+    const closeFrom = `${addDays(`${month}-28`, 4).slice(0, 7)}-${String(RULES.teamCommissionProposed.value.guards.closeFromDay).padStart(2, '0')}`;
+    if (!reopen && this.today() < closeFrom) throw new BadRequest(`${month} can be closed from ${closeFrom}, when late claims and JA's pay are in.`);
+    const reason = String(input.reason ?? '').trim();
+    if (reason.length < 10) throw new BadRequest('Give a reason (at least 10 characters).');
+    const companyId = String(input.companyId ?? '');
+    const f = await this.store.get('finStatus', `fin-${companyId}`);
+    if (!f || isCentralEmployer(companyId)) throw new BadRequest('Choose a company.');
+    // Worked before the transaction (it reads widely); the lock below makes a second close wait and then refuse.
+    const coverOms = reopen ? [] : await this.sitePnlOms([companyId], month);
+    const sources = reopen ? [] : await this.sitePnlSources((await this.finSiteProfitFor(user, [companyId], month)).filter((r) => r.companyId === companyId), month, coverOms);
+    // The team award base is frozen with the figures: the month's OMs (by the days each covered), supervisors and patrol
+    // officers, the sector and the branch agreement in force, and the marketing credit and site KPI in force, so a later
+    // change of OM, agreement, credit or score cannot move a closed month.
+    const teamLive = reopen ? [] : [...(await this.sitePnlTeamsLive(sources.map((s) => s.siteId), [companyId], coverOms, month)).values()];
+    const marksNow = siteTeamMarksInForce(reopen || !((await this.store.hasTable?.('siteTeamMarks')) ?? true) ? [] : await this.store.list('siteTeamMarks', { companyId: [companyId] }));
+    const closeUsers = reopen ? [] : await this.store.list('users');
+    // A Marketing department credit is frozen with the department as it was in the month.
+    const freezeCredit = (c: SiteTeamMark | null) => (c?.credit?.marketingDept && !c.credit.originators.length ? { ...c, credit: { ...c.credit, originators: marketingDeptIn(closeUsers, month) } } : c);
+    const team = teamLive.map((t) => ({ ...t, marks: { credit: freezeCredit(marksNow.credit(t.siteId)), kpi: marksNow.kpi(t.siteId, month) } }));
+    const ctl = reopen ? null : await this.sitePnlControlInputs(user, companyId, month);
+    return this.store.transaction(async (tx) => {
+      await tx.lock?.('finStatus', f.id);
+      const earlier = (await tx.list('sitePnlCloses', { companyId: [companyId] })).filter((c) => c.month === month);
+      const now = sitePnlClosesInForce(earlier).get(`${companyId}:${month}`);
+      if (reopen && now?.state !== 'closed') throw new BadRequest('That month is not closed.');
+      if (!reopen && now?.state === 'closed') throw new BadRequest('That month is already closed.');
+      // Entries are read under the lock, so one Finance records while the close is being worked is never left out.
+      const entries = reopen ? [] : (await tx.list('sitePnlEntries', { companyId: [companyId] }));
+      const statements = sources.map((r) => sitePnlStatement(r, month, entries));
+      // Register G14: the closer sees and confirms what is still outstanding, with a reason in full.
+      const outstanding = reopen ? [] : await this.sitePnlOutstanding(companyId, month, statements);
+      if (outstanding.length && (input.outstandingChecked !== true || reason.length < 30))
+        throw new BadRequest(`${outstanding.length} item${outstanding.length > 1 ? 's are' : ' is'} still outstanding for ${month} (${outstanding.slice(0, 3).join(' | ')}${outstanding.length > 3 ? ' ...' : ''}). Tick that you checked them and say why the month can close anyway (at least 30 characters).`);
+      // Cost-bloating controls frozen with the figures: each site's cost flags, the sites ACT checks, and what is taken
+      // from each person's awards this month towards an ACT recovery.
+      const flags = ctl
+        ? statements.map((st) => {
+            const sector = team.find((t) => t.siteId === st.siteId)?.sector ?? 'private';
+            const f = costSpikeFlags(st, ctl.history.get(st.siteId) ?? [], ctl.peers.get(sector) ?? []);
+            for (const om of team.find((t) => t.siteId === st.siteId)?.members.filter((x) => x.role === 'om') ?? []) {
+              const x = ctl.omFuel.get(sector)?.get(om.personId);
+              if (x) f.push(x);
+            }
+            // Duty weights set or changed for this month (review G12): a second person checks them before the award goes.
+            const w = marksNow.weights(st.siteId, month);
+            if (w && (w.month === month || w.at.slice(0, 7) === month))
+              f.push({ key: `weights:${w.id}`, basis: 'weights', line: 'Duty weights', amount: 0, against: 0, text: `Duty weights set by ${w.by} from ${w.month}: someone other than ${w.by} checks them` });
+            return { siteId: st.siteId, flags: f };
+          })
+        : [];
+      const rand = () => globalThis.crypto.getRandomValues(new Uint32Array(1))[0] / 2 ** 32;
+      const sample = ctl ? actSample(statements.map((x) => x.siteId), new Set(flags.filter((x) => x.flags.length).map((x) => x.siteId)), rand) : [];
+      const spotSample = ctl ? actSample(statements.map((x) => x.siteId), new Set(), rand, RULES.teamCommissionProposed.value.guards.spotCheckPct).map((x) => x.siteId) : [];
+      const recoveries = ctl ? await this.sitePnlRecoveriesAt(companyId, month, statements, team) : [];
+      const at = this.now();
+      const row: SitePnlClose = {
+        id: `spc-${companyId}-${month}-${globalThis.crypto.randomUUID().slice(0, 8)}`,
+        companyId,
+        month,
+        state: reopen ? 'reopened' : 'closed',
+        seq: earlier.length + 1,
+        reason: reason.slice(0, 500),
+        sign: { by: user.name, byId: user.id, at, comment: reason.slice(0, 500) },
+        sites: statements,
+        team,
+        ...(reopen ? {} : { flags, actSample: sample, spotSample, recoveries, ...(outstanding.length ? { outstanding } : {}) }),
+      };
+      await tx.insert('sitePnlCloses', row);
+      const net = statements.reduce((n, s) => n + (s.netProfit ?? 0), 0);
+      await tx.audit({
+        at,
+        actor: user.name,
+        companyId,
+        action: reopen ? 'site_pnl.reopened' : 'site_pnl.closed',
+        entity: 'site_pnl_closes',
+        entityId: row.id,
+        summary: (reopen ? `Site P&L ${month} reopened. ${reason}` : `Site P&L ${month} closed: ${statements.length} sites, ${statements.filter((s) => s.complete).length} complete, net profit RM${net.toFixed(2)}; team frozen (${team.flatMap((t) => t.members.filter((x) => x.role === 'om').map((x) => x.name)).filter((n, i, a) => a.indexOf(n) === i).join(', ') || 'no OM'}). ${reason}`).slice(0, 900),
+      });
+      return { id: row.id, state: row.state, sites: statements.length };
+    });
+  }
+
   /**
    * F3: one page a month for the CEO. Every company in a row and the group at the top: cash, the first short week,
    * payments due in 30 days, debtors over 90 days and days to collect, banks reconciled, books closed, open exceptions,
@@ -48355,6 +52747,12 @@ export class PrimaService {
       uploadedBy: user.name,
       receivedAt: this.now(),
     };
+  }
+
+  /** The won Marketing desk tender the client came from, if the client's origin is one (in the site's company). */
+  private async wonDeskTender(companyId: Id, origin: { kind: string; id: Id | null } | null): Promise<Tender | null> {
+    if (origin?.kind !== 'tender' || !origin.id) return null;
+    return wonDeskTenderIn(await this.store.list('tenders', { companyId: [companyId] }), companyId, origin);
   }
 
   private isGovOm(u: User): boolean {
@@ -48803,7 +53201,7 @@ export class PrimaService {
         return { id: `sup:${x.id}`, ref: x.name, text: `Supplier record ${x.name} lists the same bank account number as the salary account on staff record ${p.staffNo}.`, at: dateOf(x.at) };
       });
     // 2. More than one claim by one person with the same kind, date and amount, paid or not yet paid.
-    const live = claims.filter((c) => c.status !== 'rejected' && c.date >= since);
+    const live = claims.filter((c) => c.status !== 'rejected' && c.status !== 'returned' && c.status !== 'withdrawn' && c.date >= since);
     const groups = new Map<string, StaffClaim[]>();
     for (const c of live) {
       const k = `${c.personId}|${c.kind}|${c.date}|${c.amount}`;
@@ -48896,6 +53294,8 @@ export class PrimaService {
         why: 'Several rent payment reversals recorded by one person in the period. Reversals are often corrections; a person checks each against the bank record.',
         items: rent,
       },
+      // Recheck 28 Nov 2026: flag-only patterns from the integrity checks (module integrity-v1).
+      ...(await this.integrity.anomalies().catch(() => [])),
     ];
   }
 
@@ -49342,6 +53742,9 @@ export class PrimaService {
   /** Org chart and reporting lines (Fauzan, 23 Nov 2026). */
   get org(): OrgStructureService { return new OrgStructureService(this.store, () => this.now()); }
   get accounts(): AccountsAccessService { return new AccountsAccessService(this.store, () => this.now()); }
+  get posts(): StaffPostsService { return new StaffPostsService(this.store, () => this.now(), this.integrity); }
+  /** Train my team (Fauzan, 28 Nov 2026): skill lists from each post, coaching signs, handovers and the new manager track. */
+  get training(): TeamTrainingService { return new TeamTrainingService(this.store, () => this.now()); }
   /** Where the data and file manager keeps bytes: the private file storage in the API, memory in the demo; null = off. */
   archiveBytes: ArchiveBytes | null = null;
   /** Data and file manager for old records (Fauzan, 23 Nov 2026). */
@@ -49350,6 +53753,8 @@ export class PrimaService {
   get dataCleanup(): DataCleanupService { return new DataCleanupService(this.store, () => this.now()); }
   /** Upload, Key in and Download on every screen (Fauzan, 23 Nov 2026): every download is logged first. */
   get exports(): ExportService { return new ExportService(this.store, () => this.now()); }
+  /** Padam / Remove: a record keyed in by mistake is taken out by its keepers with a reason, kept on record (29 Nov 2026). */
+  get removal(): RecordRemoval { return new RecordRemoval({ store: this.store, now: () => this.now(), can: (u, k, c) => this.recordCan(u, k, c), kindsFor: (u) => this.recordKindsFor(u) }); }
   /** Prima agent (23 Nov 2026): fills a form from an instruction; the person sends it through the usual action. */
   get assistant(): AssistantService { return new AssistantService(this.store, () => this.now(), this); }
   /** Shared login list (Fauzan, 23 Nov 2026): the list only, never a password. */
@@ -49416,6 +53821,10 @@ export class PrimaService {
     return this.groupMonth.act(user, op, i);
   }
   /** FWM check gaps (Fauzan, 23 Nov 2026): bulk paper dates, levy, exits, absconding, quotas, caseload, hostel certificates. */
+  get integrity(): IntegrityService { return new IntegrityService(this.store, () => this.now(), this); }
+  async integrityAct(user: User, op: string, i: Record<string, unknown>) {
+    return this.integrity.act(user, op, i);
+  }
   get fwGaps(): FwGapsService { return new FwGapsService(this.store, () => this.now(), this); }
   async fwGapsAct(user: User, op: string, i: Record<string, unknown>) {
     return this.fwGaps.act(user, op, i);
@@ -50049,7 +54458,7 @@ export class PrimaService {
       // Leave dates only: never the kind, the reason or any medical detail.
       const leave = u.personId ? await this.store.list('leaveRequests', { personId: u.personId }) : [];
       const away = leave
-        .filter((q) => q.status !== 'rejected' && q.kind !== 'ABSENCE_REASON' && q.to >= today)
+        .filter((q) => q.status !== 'rejected' && q.status !== 'cancelled' && q.kind !== 'ABSENCE_REASON' && q.to >= today)
         .map((q) => ({ from: q.from, to: q.to, approved: q.status === 'approved' }));
       members.push({ userId: u.id, name: u.name, title: u.title, companyId: this.staffCompany(u), role: playbookFor(u).key, away, open, recentHours });
     }
@@ -51283,6 +55692,164 @@ export class PrimaService {
    * insurer; the company manager accepts an offer for the company (never one they recorded); Finance records the money
    * received from the bank statement (never the person who accepted). Prima never contacts the insurer or pays.
    */
+  /**
+   * Flow gap 4 (Fauzan, 28 Nov 2026): from a serious case, the company desk opens the insurance claim (the case report and
+   * photos go with it, and the notice countdown starts from the incident), or says why there is no claim.
+   */
+  async caseInsurance(user: User, caseId: Id, input: { action: 'claim' | 'no_claim'; policyId?: Id; amountClaimed?: number; note?: string }) {
+    const id = String(caseId ?? '').slice(0, 120);
+    await this.store.lock?.('cases', id);
+    const k = await this.store.get('cases', id);
+    if (!k) throw new NotFound('Case');
+    if (!this.recordCan(user, 'insuranceClaim', k.companyId)) throw new AccessDenied('view', '(the company desk or the Chief of Staff opens an insurance claim)');
+    if (k.insurance) throw new BadRequest(k.insurance.decision === 'claim' ? 'An insurance claim is already open for this case.' : 'This case is already marked as no claim.');
+    const at = this.now();
+    const note = String(input.note ?? '').trim().slice(0, 300);
+    const incidentOn = dateOf(k.openedAt);
+    if (input.action === 'no_claim') {
+      if (note.length < 5) throw new BadRequest('Say why there is no insurance claim (for example, no loss, below the excess).');
+      return this.store.transaction(async (tx) => {
+        await tx.update('cases', k.id, { insurance: { decision: 'no_claim', claimId: null, note, by: user.name, byId: user.id, at } });
+        await tx.audit({ at, actor: user.name, companyId: k.companyId, action: 'case.insurance.no_claim', entity: 'case', entityId: k.id, summary: `${k.ref}: no insurance claim. ${note}` });
+        return { case: (await tx.get('cases', k.id))!, claim: null };
+      });
+    }
+    if (input.action !== 'claim') throw new BadRequest('Open a claim, or say why there is none.');
+    const pol = await this.store.get('insurancePolicies', String(input.policyId ?? '').slice(0, 120));
+    if (!pol || pol.companyId !== k.companyId || (pol.status ?? 'active') === 'cancelled') throw new BadRequest("Choose one of this company's policies.");
+    if (!(incidentOn >= pol.startsOn && incidentOn <= pol.expiresOn)) throw new BadRequest(`The incident on ${incidentOn} is outside this policy's cover (${pol.startsOn} to ${pol.expiresOn}).`);
+    const amount = Math.round(Number(input.amountClaimed) * 100) / 100;
+    if (!isMoney(amount) || amount <= 0) throw new BadRequest('Give the amount to claim (an estimate is fine; it can be changed before the insurer is told).');
+    const claim: InsuranceClaim = {
+      id: `ic-${k.id}`.slice(0, 120),
+      companyId: k.companyId,
+      policyId: pol.id,
+      caseId: k.id,
+      ref: `${k.ref}-INS`,
+      what: k.title.slice(0, 300),
+      incidentOn,
+      notifiedOn: null,
+      amountClaimed: amount,
+      status: 'to_notify',
+      settledAmount: null,
+      settledOn: null,
+      openedBy: user.name,
+      openedById: user.id,
+      // The case report and its photos are the first document; the insurer's own forms follow as claim steps.
+      docs: [{ name: 'Incident report and photos', ref: k.ref, by: user.name, at }],
+      steps: [{ at, by: user.name, what: 'opened', note: `From case ${k.ref}${note ? `. ${note}` : ''}` }],
+    };
+    return this.store.transaction(async (tx) => {
+      if (await tx.get('insuranceClaims', claim.id)) throw new BadRequest('An insurance claim is already open for this case.');
+      await tx.insert('insuranceClaims', claim);
+      await tx.update('cases', k.id, { insurance: { decision: 'claim', claimId: claim.id, note, by: user.name, byId: user.id, at } });
+      await tx.audit({ at, actor: user.name, companyId: k.companyId, action: 'case.insurance.claim', entity: 'case', entityId: k.id, summary: `${k.ref}: insurance claim ${claim.ref} opened on ${pol.insurer} ${pol.policyNo}, RM${amount.toFixed(2)}; tell the insurer within ${RULES.insuranceClaimNoticeDays.value} days of ${incidentOn}.` });
+      return { case: (await tx.get('cases', k.id))!, claim };
+    });
+  }
+
+  /**
+   * Flow gap 4: a client's loss claim on a case (theft or damage on site). The desk records it with the client's letter;
+   * the company manager agrees or disputes it; Finance records the payment or credit note; the company manager then
+   * records the recovery: from the insurer (the case's claim), from the guard only with the guard's signed consent, or
+   * none with the reason. Nothing is deducted from pay here.
+   */
+  async caseClientClaim(user: User, caseId: Id, action: 'record' | 'agree' | 'dispute' | 'drop' | 'settle' | 'recover', body: Record<string, unknown> = {}) {
+    const id = String(caseId ?? '').slice(0, 120);
+    await this.store.lock?.('cases', id);
+    const k = await this.store.get('cases', id);
+    if (!k) throw new NotFound('Case');
+    const desk = this.recordCan(user, 'insuranceClaim', k.companyId);
+    const manager = user.role === 'company_manager' && user.companyIds.includes(k.companyId);
+    if (!desk && !manager && !(await this.branchFinanceOk(user, k.companyId))) throw new NotFound('Case');
+    const cc = k.clientClaim ?? null;
+    const today = this.today();
+    const at = this.now();
+    const str = (v: unknown, what: string, min = 3, max = 300) => {
+      const t = String(v ?? '').trim().slice(0, max);
+      if (t.length < min) throw new BadRequest(`Give ${what}.`);
+      return t;
+    };
+    const money = (v: unknown, what: string) => {
+      const n = Math.round(Number(v) * 100) / 100;
+      if (!isMoney(n) || n <= 0) throw new BadRequest(`Give ${what}.`);
+      return n;
+    };
+    const step = { by: user.name, byId: user.id, at };
+    let next: CaseClientClaim;
+    let docs: EvidenceDoc[] = [];
+    let summary: string;
+    if (action === 'record') {
+      if (!desk) throw new AccessDenied('view', '(the company desk records a client claim)');
+      if (cc) throw new BadRequest('A client claim is already recorded on this case.');
+      docs = this.proofRecords(user, k.companyId, null, (body.proof as ProofInput[]) ?? [], {}, { documentsOnly: true }).docs;
+      if (!docs.length) throw new BadRequest("Attach the client's claim letter or email.");
+      const amount = money(body.amount, 'the amount the client claims');
+      next = { amount, clientRef: str(body.clientRef, "the client's letter reference", 2, 80), what: str(body.what, 'what the client says was lost or damaged', 5), status: 'received', received: { ...step, docIds: docs.map((d) => d.id) }, decided: null, settled: null, recovery: null };
+      summary = `client claims RM${amount.toFixed(2)} (${next.clientRef})`;
+    } else {
+      if (!cc) throw new BadRequest('No client claim is recorded on this case.');
+      if (action === 'agree' || action === 'dispute' || action === 'drop') {
+        if (!manager) throw new AccessDenied('view', '(the company manager decides a client claim)');
+        if (cc.received.byId === user.id) throw new BadRequest('You recorded this claim; another person decides it.');
+        const note = requireApprovalReason(String(body.note ?? ''), action === 'agree' ? 'agree' : 'decide');
+        if (action === 'drop') {
+          if (cc.status !== 'disputed') throw new BadRequest('Only a disputed claim is closed this way.');
+          next = { ...cc, status: 'closed', recovery: { from: 'none', ref: '', amount: 0, note, consentDocIds: [], ...step } };
+          summary = `client claim closed, nothing paid: ${note}`;
+        } else {
+          if (cc.status !== 'received' && cc.status !== 'disputed') throw new BadRequest('This client claim is already decided.');
+          if (action === 'dispute' && cc.status === 'disputed') throw new BadRequest('Already disputed.');
+          const amount = action === 'agree' ? (body.amount == null ? cc.amount : money(body.amount, 'the amount agreed')) : 0;
+          if (amount > cc.amount) throw new BadRequest('The amount agreed cannot be more than the client claims.');
+          next = { ...cc, status: action === 'agree' ? 'agreed' : 'disputed', decided: { ...step, note, amount } };
+          summary = action === 'agree' ? `client claim agreed at RM${amount.toFixed(2)}: ${note}` : `client claim disputed: ${note}`;
+        }
+      } else if (action === 'settle') {
+        if (!(await this.branchFinanceOk(user, k.companyId))) throw new AccessDenied('view', "(the company's Finance records the payment or credit note)");
+        if (cc.status !== 'agreed' || !cc.decided) throw new BadRequest('The company manager agrees the claim first.');
+        if (cc.decided.byId === user.id) throw new BadRequest('You agreed this claim; another person records the payment.');
+        const how = body.how === 'credit_note' ? 'credit_note' : body.how === 'paid' ? 'paid' : null;
+        if (!how) throw new BadRequest('Say whether it was paid or credited on the invoice.');
+        const on = String(body.on ?? '').slice(0, 10);
+        if (!isRealDate(on) || on > today || on < dateOf(cc.received.at)) throw new BadRequest('Give the date it was paid or credited (up to today).');
+        next = { ...cc, status: 'settled', settled: { how, ref: str(body.ref, how === 'paid' ? 'the bank reference' : 'the credit note number', 2, 80), on, ...step } };
+        summary = `client claim ${how === 'paid' ? 'paid' : 'credited'}, RM${cc.decided.amount.toFixed(2)}, ${next.settled!.ref}`;
+      } else if (action === 'recover') {
+        if (!manager) throw new AccessDenied('view', '(the company manager records the recovery)');
+        if (cc.status !== 'settled' || !cc.decided) throw new BadRequest('Record the payment or credit note first.');
+        const from = body.from === 'insurer' ? 'insurer' : body.from === 'guard' ? 'guard' : body.from === 'none' ? 'none' : null;
+        if (!from) throw new BadRequest('Say where it is recovered from: the insurer, the guard (with consent) or none.');
+        const note = str(body.note, from === 'none' ? 'why it is not recovered' : 'a short note', from === 'none' ? 10 : 3);
+        let ref = '';
+        let amount = 0;
+        if (from === 'insurer') {
+          if (k.insurance?.decision !== 'claim' || !k.insurance.claimId) throw new BadRequest('Open the insurance claim from this case first.');
+          ref = (await this.store.get('insuranceClaims', k.insurance.claimId))?.ref ?? k.insurance.claimId;
+          amount = cc.decided.amount;
+        } else if (from === 'guard') {
+          // A deduction from wages needs the worker's written consent (Employment Act 1955, s.24); Prima keeps the signed
+          // consent and the amount, and payroll is never changed from here.
+          docs = this.proofRecords(user, k.companyId, null, (body.proof as ProofInput[]) ?? [], {}, { documentsOnly: true }).docs;
+          if (!docs.length) throw new BadRequest("Attach the guard's signed consent to the recovery.");
+          amount = money(body.amount, 'the amount the guard agreed to repay');
+          if (amount > cc.decided.amount) throw new BadRequest('The recovery cannot be more than was paid to the client.');
+          ref = str(body.ref, "the guard's name or staff number", 2, 80);
+        }
+        next = { ...cc, status: 'closed', recovery: { from, ref, amount, note, consentDocIds: docs.map((d) => d.id), ...step } };
+        summary = from === 'none' ? `client claim closed, not recovered: ${note}` : `client claim recovered from the ${from} (${ref}), RM${amount.toFixed(2)}`;
+      } else throw new BadRequest('Unknown client claim step.');
+    }
+    return this.store.transaction(async (tx) => {
+      const cur = await tx.get('cases', k.id);
+      if ((cur?.clientClaim?.status ?? null) !== (cc?.status ?? null)) throw new BadRequest('This client claim changed; reload it.');
+      if (docs.length) await this.saveProof(tx, { photos: [], docs });
+      await tx.update('cases', k.id, { clientClaim: next });
+      await tx.audit({ at, actor: user.name, companyId: k.companyId, action: `case.client_claim.${action}`, entity: 'case', entityId: k.id, summary: `${k.ref}: ${summary}.` });
+      return (await tx.get('cases', k.id))!;
+    });
+  }
+
   async insuranceClaimAct(user: User, claimId: Id, action: string, body: Record<string, unknown>) {
     const id = String(claimId ?? '').slice(0, 120);
     await this.store.lock?.('insuranceClaims', id);
@@ -52322,7 +56889,15 @@ export class PrimaService {
    */
   private managerStage(q: LeaveRequest, lad: { office: boolean }, users: User[]): boolean {
     if (!lad.office || isCentralEmployer(q.companyId) || q.managerAuthorised) return false;
-    return !users.some((u) => u.role === 'company_manager' && u.personId === q.personId);
+    if (users.some((u) => u.role === 'company_manager' && u.personId === q.personId)) return false;
+    // Fauzan, 29 Nov 2026: "If no manager. It escalate directly to hr." With no open Company Manager account for the
+    // company, the request skips the authorise step and goes straight to HR (it no longer waits forever).
+    return this.hasCompanyManager(q.companyId, q.personId, users);
+  }
+
+  /** Whether the company has an open Company Manager account other than this person. */
+  private hasCompanyManager(companyId: Id, personId: Id, users: User[]): boolean {
+    return users.some((u) => u.personId !== personId && this.isCompanyManagerOf(u, companyId));
   }
 
   private isCompanyManagerOf(user: User, companyId: Id): boolean {
@@ -53542,7 +58117,11 @@ export class PrimaService {
   }
 
   /** Ask for a time slip: a date, the hours away within office hours (at most 4 hours) and the reason. */
-  async requestTimeSlip(user: User, input: { date: IsoDate; from: string; to: string; reason: string }) {
+  async requestTimeSlip(user: User, input: { date: IsoDate; from: string; to: string; reason: string; purpose?: 'personal' | 'official'; place?: string }) {
+    const official = input.purpose === 'official';
+    if (input.purpose != null && input.purpose !== 'personal' && !official) throw new BadRequest('Say whether the slip is personal or official.');
+    const place = official ? (typeof input.place === 'string' ? input.place.trim() : '') : '';
+    if (official && (place.length < 3 || place.length > 160)) throw new BadRequest('Official slip: say where you are going (3 to 160 characters).');
     if (!this.staffClockAllowed(user)) throw new BadRequest('Time slips are for office staff.');
     const r = RULES.timeSlip.value;
     const hours = RULES.staffHours.value;
@@ -53553,7 +58132,8 @@ export class PrimaService {
     const minutes = slipMinutes(input.from, input.to);
     if (minutes === null) throw new BadRequest('Give the time you go out and the time you come back (HH:MM), the return after the start.');
     if (input.from < hours.start || input.to > hours.end) throw new BadRequest(`A time slip is for office hours, ${hours.start} to ${hours.end}.`);
-    if (minutes > r.maxHours * 60) throw new BadRequest(`A time slip is at most ${r.maxHours} hours. For longer, ask for leave.`);
+    // Official work out of the office may take the whole office day (Fauzan, 28 Nov 2026); personal slips stay capped.
+    if (!official && minutes > r.maxHours * 60) throw new BadRequest(`A time slip is at most ${r.maxHours} hours. For longer, ask for leave.`);
     const reason = (input.reason ?? '').trim();
     if (reason.length < 5) throw new BadRequest('Give the reason.');
     const mine = await this.store.list('timeSlips', { userId: user.id });
@@ -53573,6 +58153,8 @@ export class PrimaService {
       to: input.to,
       minutes,
       reason: reason.slice(0, 300),
+      purpose: official ? 'official' : 'personal',
+      ...(official ? { place } : {}),
       requestedAt: at,
       status: 'pending',
       decidedBy: null,
@@ -53595,7 +58177,7 @@ export class PrimaService {
         action: 'timeslip.request',
         entity: 'time_slip',
         entityId: s.id,
-        summary: `${user.name} asked for a time slip on ${s.date}, ${s.from} to ${s.to} (${minutes} min); approver: ${a.label}`,
+        summary: `${user.name} asked for ${official ? `an official time slip (${place})` : 'a time slip'} on ${s.date}, ${s.from} to ${s.to} (${minutes} min); approver: ${a.label}`,
       });
       return s;
     });
@@ -53624,7 +58206,8 @@ export class PrimaService {
         decidedAt: at,
         decisionNote: text.slice(0, 500),
         approverMode: mode,
-        makeUpBy: approve ? makeUpByOf(s.date) : null,
+        // An official slip is company work: nothing to work back, nothing taken from leave.
+        makeUpBy: approve && s.purpose !== 'official' ? makeUpByOf(s.date) : null,
         hrNotice: approve ? { to: hrIds, seen: [] } : null,
       });
       await tx.audit({
@@ -53635,7 +58218,9 @@ export class PrimaService {
         entity: 'time_slip',
         entityId: id,
         summary: approve
-          ? `Time slip approved for ${s.userName} on ${s.date}, ${s.from} to ${s.to}; to work back by ${makeUpByOf(s.date)}; HR told. ${text.slice(0, 120)}`
+          ? s.purpose === 'official'
+            ? `Official time slip approved for ${s.userName} on ${s.date}, ${s.from} to ${s.to} (${s.place ?? ''}); nothing to work back; HR told. ${text.slice(0, 120)}`
+            : `Time slip approved for ${s.userName} on ${s.date}, ${s.from} to ${s.to}; to work back by ${makeUpByOf(s.date)}; HR told. ${text.slice(0, 120)}`
           : `Time slip refused for ${s.userName} on ${s.date}: ${text.slice(0, 120)}`,
       });
       return updated;
@@ -54952,6 +59537,7 @@ export class PrimaService {
     deskOn = false,
   ) {
     let tenderId: Id | null = null;
+    await this.assertCompanyTakesWork(companyId);
     if (o.kind === 'TENDER') {
       const own = o.ref ? (await tx.list('tenders', { companyId })).find((t) => t.ref === o.ref) : undefined;
       if (own) tenderId = own.id;
@@ -55149,6 +59735,7 @@ export class PrimaService {
     const companyId = typeof input.companyId === 'string' ? input.companyId : '';
     if (!isMarketing(user) || !can(user, g, today, 'tender.work', companyId)) throw new AccessDenied('tender.work', companyId || '(proposal)');
     if (!(await this.deskOn())) throw new BadRequest('The Marketing desk has not started; the company prepares its own offers until then.');
+    await this.assertCompanyTakesWork(companyId);
     const str = (v: unknown, max: number) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
     const client = str(input.client, 120);
     const title = str(input.title, 160);
@@ -61600,6 +66187,17 @@ function peakOut(movements: ArmsMovement[], fromMs: number, toMsEnd: number): nu
   return peak;
 }
 
+/**
+ * The mileage rate for a month: the Chief of Staff's own rate for that month, otherwise (rule CLAIM-RATE-CARRY) the last
+ * rate published before it, so travel claims are not blocked on the 1st. Never a rate from a later month.
+ */
+export function claimRateFor(rates: ClaimRate[], month: string, vehicle: ClaimVehicle): ClaimRate | null {
+  const own = rates.find((r) => r.month === month && r.vehicle === vehicle);
+  if (own) return own;
+  if (!RULES.claimRateCarry.value.on) return null;
+  return rates.filter((r) => r.vehicle === vehicle && r.month < month).sort((a, b) => b.month.localeCompare(a.month))[0] ?? null;
+}
+
 /** Home items for open attendance alerts, repeated to the PIC until someone acts (Shahirah, 25 Oct 2026). */
 function attendanceHomeItems(issues: AttendanceIssueView[], companyId: Id): HomeItem[] {
   return issues
@@ -62450,4 +67048,70 @@ const FORTNIGHT_ANCHOR: IsoDate = '2026-01-05';
 function isDuplicateKey(e: unknown): boolean {
   const err = e as { code?: unknown; message?: unknown } | null;
   return !!err && (err.code === '23505' || (typeof err.message === 'string' && /duplicate key|already exists/i.test(err.message)));
+}
+
+/** The first month (YYYY-MM) of the quarter a month is in. */
+function quarterStart(m: string): string {
+  const [y, mo] = m.split('-').map(Number);
+  return `${y}-${String(Math.floor((mo - 1) / 3) * 3 + 1).padStart(2, '0')}`;
+}
+function nextQuarterStart(q: string): string {
+  const [y, mo] = q.split('-').map(Number);
+  return mo >= 10 ? `${y + 1}-01` : `${y}-${String(mo + 3).padStart(2, '0')}`;
+}
+/** "2026 Q4" for a month of that quarter. */
+function quarterOf(m: string): string {
+  const [y, mo] = m.split('-').map(Number);
+  return `${y} Q${Math.floor((mo - 1) / 3) + 1}`;
+}
+/** RM rounded to the cent. */
+function r2(n: number): number {
+  return Math.round(n * 100) / 100;
+}
+
+/** A won Marketing desk bid in the site's company that the client's origin names. */
+function wonDeskTenderIn(tenders: Tender[], companyId: Id, origin: { kind: string; id: Id | null } | null): Tender | null {
+  if (origin?.kind !== 'tender' || !origin.id) return null;
+  const t = tenders.find((x) => x.id === origin.id && x.companyId === companyId);
+  return t && t.desk === 'MARKETING' && t.outcome?.status === 'won' ? t : null;
+}
+
+/**
+ * Everyone in the Marketing department in a month, each with weight 1 (Fauzan, 28 Nov 2026: "Shared by the whole
+ * department"): Marketing staff accounts not closed before the month began. A system feed is never one.
+ */
+function marketingDeptIn(users: User[], month: string): { id: Id; name: string; weight: number }[] {
+  return users
+    .filter((u) => u.role === 'pwvsb_officer' && u.department === 'marketing' && !u.integration && (!u.accessClosedFrom || u.accessClosedFrom > `${month}-01`))
+    .sort((a, b) => a.name.localeCompare(b.name))
+    .map((u) => ({ id: u.id, name: u.name, weight: 1 }));
+}
+
+/**
+ * Prima's guard pay lines beside the JA salary file, guard by guard (Fauzan, 29 Nov 2026). A guard differs when gross
+ * or net is more than RM1 apart; guards only on one side are listed too. Lists are capped for the screen; the counts
+ * are whole.
+ */
+export function guardPayJaGuards(prima: Pick<GuardPayLine, 'personId' | 'staffNo' | 'name' | 'gross' | 'net'>[], ja: Pick<JaPaySummary, 'staffNo' | 'gross' | 'net'>[]) {
+  const r2 = (n: number) => Math.round(n * 100) / 100;
+  const key = (s: string) => s.trim().toUpperCase();
+  const jaBy = new Map(ja.map((l) => [key(l.staffNo), l]));
+  const primaNos = new Set(prima.map((l) => key(l.staffNo)));
+  const differ: { personId: Id; staffNo: string; name: string; primaGross: number; jaGross: number; primaNet: number; jaNet: number; diffNet: number }[] = [];
+  const onlyPrima: { personId: Id; staffNo: string; name: string; net: number }[] = [];
+  let same = 0;
+  for (const l of prima) {
+    const j = jaBy.get(key(l.staffNo));
+    if (!j) {
+      onlyPrima.push({ personId: l.personId, staffNo: l.staffNo, name: l.name, net: l.net });
+      continue;
+    }
+    if (Math.abs(l.gross - j.gross) > 1 || Math.abs(l.net - j.net) > 1)
+      differ.push({ personId: l.personId, staffNo: l.staffNo, name: l.name, primaGross: l.gross, jaGross: j.gross, primaNet: l.net, jaNet: j.net, diffNet: r2(l.net - j.net) });
+    else same++;
+  }
+  const onlyJa = ja.filter((l) => !primaNos.has(key(l.staffNo))).map((l) => ({ staffNo: l.staffNo, net: l.net }));
+  differ.sort((a, b) => Math.abs(b.diffNet) - Math.abs(a.diffNet));
+  const CAP = 200;
+  return { same, differCount: differ.length, onlyPrimaCount: onlyPrima.length, onlyJaCount: onlyJa.length, differ: differ.slice(0, CAP), onlyPrima: onlyPrima.slice(0, CAP), onlyJa: onlyJa.slice(0, CAP) };
 }

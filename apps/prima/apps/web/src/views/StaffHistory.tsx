@@ -1,9 +1,12 @@
 import { Select } from '../SearchSelect';
+import { Help } from '../help';
+import { Named } from '../named';
 import { useState } from 'react';
 import { staffHistoryRole } from '@prima/core';
 import { api, type GroupHistory, type HistoryLookupResult } from '../api';
 import { useApp } from '../App';
 import { Chip, Drawer, ErrorNotice, Kpi, Loading, dateLabel, useAction, useLoad } from '../ui';
+import { Kpis } from '../kpis';
 
 /**
  * Group employment history (Fauzan, 4 Nov 2026: "guard sometimes leave the company a and join back company b. Or leave
@@ -87,7 +90,7 @@ function GroupHistoryBody({ d, reload }: { d: GroupHistory; reload: () => void }
   return (
     <div className="stack" aria-label="Group history" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
       {d.doNotRehire && <DoNotHireNotice by={d.rehire?.setBy} at={d.rehire?.setAt} />}
-      <div className="kpis">
+      <Kpis>
         <Kpi label="First joined the group" value={dateLabel(d.firstJoinedOn)} />
         <Kpi
           label="Without a break since"
@@ -96,7 +99,7 @@ function GroupHistoryBody({ d, reload }: { d: GroupHistory; reload: () => void }
         />
         <Kpi label="Times joined" value={d.timesJoined} tone={d.timesJoined > 1 ? 'warn' : 'ok'} />
         <Kpi label="Group companies" value={d.companies} />
-      </div>
+      </Kpis>
       <div className="row" style={{ gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
         <strong>Rehire:</strong> <RehireChip r={d.rehire} />
         {d.rehire && (
@@ -330,10 +333,10 @@ function GroupHistoryBody({ d, reload }: { d: GroupHistory; reload: () => void }
           )}
           {open === 'link' && (
             <div className="list-item" style={{ flexDirection: 'column', alignItems: 'stretch', gap: 8 }}>
-              <div className="muted small">
+              <Help className="muted small">
                 For a renewed passport or an old IC: give the number on the other record. Prima finds that record and links this one to the same person. The
                 number is not kept.
-              </div>
+              </Help>
               <div className="grid-2">
                 <label className="field">
                   <span className="label">IC or passport on the other record</span>
@@ -387,13 +390,13 @@ function GroupHistoryBody({ d, reload }: { d: GroupHistory; reload: () => void }
                   </span>
                   {l.method === 'hr_link' && d.can.link && (
                     <>
-                      <input
+                      <Named label={`Separate reason ${l.staffNo}`}><input
                         className="input"
                         aria-label={`Separate reason ${l.staffNo}`}
                         placeholder="Reason to separate"
                         value={sep[l.personId] ?? ''}
                         onChange={(e) => setSep({ ...sep, [l.personId]: e.target.value })}
-                      />
+                      /></Named>
                       <button
                         className="btn btn-sm"
                         disabled={act.busy}
@@ -461,9 +464,9 @@ export function HistoryLookupPanel() {
       <div className="panel-head">
         <div>
           <h2>Look up staff history</h2>
-          <div className="muted small">
+          <Help className="muted small">
             Type the IC or passport to see that one person's history in the group. The number is not kept; each lookup is recorded with the masked number.
-          </div>
+          </Help>
         </div>
       </div>
       <div className="row" style={{ gap: 8, flexWrap: 'wrap', alignItems: 'flex-end' }}>
@@ -627,10 +630,10 @@ export function GroupHistoryPanel() {
       <div className="panel-head">
         <div>
           <h2>Group employment history</h2>
-          <div className="muted small">
+          <Help className="muted small">
             One person across the group's companies. Each company keeps its own employment record; Prima links them by IC or passport. Rehiring is HR's decision
             with a reason.
-          </div>
+          </Help>
         </div>
         {d.canLinkExisting && (
           <button
@@ -653,13 +656,13 @@ export function GroupHistoryPanel() {
           Linking is off until IT sets the key for the history (the same Key Vault secret as staff PINs).
         </div>
       )}
-      <div className="kpis">
+      <Kpis>
         <Kpi label="People" value={d.counts.people} />
         <Kpi label="Came back or moved" value={d.counts.returning} note={`${d.counts.severalCompanies} in more than one company`} />
         <Kpi label="Check before hiring" value={d.counts.checkFirst} tone={d.counts.checkFirst ? 'warn' : 'ok'} />
         <Kpi label="Do not hire again" value={d.counts.doNotRehire} tone={d.counts.doNotRehire ? 'crit' : 'ok'} />
         <Kpi label="Not linked yet" value={d.counts.unlinked} tone={d.counts.unlinked ? 'warn' : 'ok'} note="No IC or passport match yet" />
-      </div>
+      </Kpis>
       <ErrorNotice error={act.error} />
       {!d.lists && <div className="muted small">FWM opens a person only by typing their passport number in the lookup.</div>}
       {d.lists && (

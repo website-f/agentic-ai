@@ -9,6 +9,7 @@
   "sop"
  ],
  "common": [
+  "GET archive",
   "GET arisha",
   "GET arisha/draft-form",
   "GET arisha/drafts",
@@ -27,6 +28,8 @@
   "GET org/processes",
   "GET records/:/form",
   "GET records/kinds",
+  "GET records/remove-panel",
+  "POST archive/files/:/set-aside",
   "POST arisha",
   "POST arisha/drafts",
   "POST arisha/drafts/:/commit",
@@ -48,7 +51,9 @@
   "POST org/import/:/preview",
   "POST org/inbox/:/close",
   "POST org/inbox/:/read",
-  "POST records/:"
+  "POST records/:",
+  "POST records/:/:/remove",
+  "POST records/:/:/restore"
  ],
  "first_parts": {
   "connections": [
@@ -601,6 +606,28 @@
        }
       },
       {
+       "id": "posts",
+       "title": {
+        "en": "Staff posts",
+        "ms": "Jawatan kakitangan"
+       },
+       "blurb": {
+        "en": "Each staff post: its duties, who holds it and who is under it.",
+        "ms": "Setiap jawatan staf: tugasnya, siapa memegangnya dan siapa di bawahnya."
+       }
+      },
+      {
+       "id": "training",
+       "title": {
+        "en": "Train my team",
+        "ms": "Latih pasukan saya"
+       },
+       "blurb": {
+        "en": "Coach your team on each post, handovers and the new manager track.",
+        "ms": "Bimbing pasukan anda bagi setiap jawatan, serahan tugas dan laluan pengurus baharu."
+       }
+      },
+      {
        "id": "work-kpi",
        "title": {
         "en": "Work KPIs",
@@ -1147,6 +1174,17 @@
        }
       },
       {
+       "id": "integrity",
+       "title": {
+        "en": "Integrity checks",
+        "ms": "Semakan integriti"
+       },
+       "blurb": {
+        "en": "Checks against ways to fool Prima: bank results, first pay, samples, office codes.",
+        "ms": "Semakan terhadap cara menipu Prima: keputusan bank, gaji pertama, sampel, kod pejabat."
+       }
+      },
+      {
        "id": "audit",
        "title": {
         "en": "Audit trail",
@@ -1507,14 +1545,15 @@
    "POST statutory"
   ],
   "archive": [
-   "GET archive",
+   "GET archive/about",
    "GET archive/files/:/content",
+   "GET archive/files/:/proposals",
    "POST archive/files",
+   "POST archive/files/:/about",
    "POST archive/files/:/content/:",
    "POST archive/files/:/details",
    "POST archive/files/:/finish",
-   "POST archive/files/:/parts/:",
-   "POST archive/files/:/set-aside"
+   "POST archive/files/:/parts/:"
   ],
   "arms": [
    "GET arms",
@@ -1523,9 +1562,14 @@
    "GET arms/police-help",
    "GET arms/trading",
    "GET companies/:/arms",
+   "GET companies/:/people",
+   "GET companies/:/sites",
+   "GET companies/names",
    "GET key-in",
+   "GET org/chart",
    "POST arms/issue",
    "POST arms/jobs",
+   "POST arms/jobs/:/cancel",
    "POST arms/jobs/:/update",
    "POST arms/movements/:/escalate",
    "POST arms/movements/:/return",
@@ -1556,8 +1600,12 @@
    "GET assets/fixed",
    "GET assets/today",
    "GET assets/work-orders/:/bq",
+   "GET companies/:/people",
+   "GET companies/:/sites",
+   "GET companies/names",
    "GET fw-hostel",
    "GET key-in",
+   "GET org/chart",
    "GET short-stays",
    "POST am-rental/:",
    "POST am/office/:",
@@ -1614,6 +1662,7 @@
    "POST hr/movements",
    "POST hr/people/:/job-title",
    "POST leave",
+   "POST leave/:/change",
    "POST leave/:/decide",
    "POST leave/:/vc-record"
   ],
@@ -1682,6 +1731,7 @@
    "POST arms/police-help/:/withdraw",
    "POST cases",
    "POST cases/:/:",
+   "POST cases/:/client-claim/:",
    "POST cases/:/photos",
    "POST cases/:/signoff",
    "POST cms/dispatches",
@@ -1702,11 +1752,13 @@
    "GET claims/receipts",
    "POST claim-rates",
    "POST claims",
+   "POST claims/:/change",
    "POST claims/:/decide",
    "POST claims/:/head",
    "POST claims/receipts",
    "POST claims/receipts/:/:",
    "POST claims/trips",
+   "POST claims/trips/:/call-off",
    "POST claims/trips/:/decide"
   ],
   "cleaning": [
@@ -1739,6 +1791,7 @@
    "POST clients",
    "POST clients/:/billing",
    "POST clients/:/complaints",
+   "POST clients/:/complaints/:/reopen",
    "POST clients/:/complaints/:/resolve",
    "POST clients/:/contact",
    "POST clients/:/invoice",
@@ -1754,6 +1807,7 @@
    "POST contracts/:/client",
    "POST contracts/:/cms-service",
    "POST contracts/:/cms-service/accept/:",
+   "POST contracts/:/confirm-price",
    "POST contracts/:/items",
    "POST contracts/:/items/:",
    "POST contracts/:/renew",
@@ -1811,6 +1865,7 @@
    "POST checkin/rules",
    "POST flex",
    "POST flex/:/decide",
+   "POST flex/:/withdraw",
    "POST hr/appraisals",
    "POST hr/appraisals/:/close",
    "POST hr/appraisals/:/comment",
@@ -1991,9 +2046,13 @@
    "GET hr/people/:/leaving-guide",
    "GET hr/register",
    "GET ops/standards-duties",
+   "GET profit-controls",
+   "GET shifts/:/candidates",
+   "GET site-pnl",
    "GET vacancies",
    "GET vacancies/:/applicants",
    "POST applicants/:/:",
+   "POST applicants/:/link",
    "POST finance/site-profit/costs",
    "POST finance/site-profit/target",
    "POST finance/unbilled/clear",
@@ -2005,6 +2064,16 @@
    "POST hr/movements/apply-due",
    "POST hr/people/:/final-pay",
    "POST hr/people/:/probation",
+   "POST profit-controls/act",
+   "POST shifts/:/assign",
+   "POST site-pnl/act-check",
+   "POST site-pnl/close",
+   "POST site-pnl/cost-clear",
+   "POST site-pnl/entry",
+   "POST site-pnl/model-4b-hold",
+   "POST site-pnl/overhead-rates",
+   "POST site-pnl/spot-check",
+   "POST site-pnl/team-mark",
    "POST vacancies",
    "POST vacancies/:/:",
    "POST vacancies/:/advert/:",
@@ -2031,6 +2100,7 @@
    "POST contracts/:/client",
    "POST contracts/:/cms-service",
    "POST contracts/:/cms-service/accept/:",
+   "POST contracts/:/confirm-price",
    "POST contracts/:/items",
    "POST contracts/:/items/:",
    "POST contracts/:/renew",
@@ -2120,6 +2190,7 @@
    "POST items/act",
    "POST items/device/pending",
    "POST leave",
+   "POST leave/:/change",
    "POST leave/:/decide",
    "POST leave/:/vc-record"
   ],
@@ -2212,8 +2283,12 @@
    "PUT sites/:/kit"
   ],
   "equiprequests": [
+   "GET companies/:/people",
+   "GET companies/:/sites",
+   "GET companies/names",
    "GET key-in",
    "GET me/items",
+   "GET org/chart",
    "GET purchasing",
    "GET purchasing/issues/:/proof",
    "GET purchasing/requests/:/po",
@@ -2268,6 +2343,8 @@
    "GET finance/today",
    "GET finance/unbilled",
    "GET key-in",
+   "GET profit-controls",
+   "GET site-pnl",
    "POST finance/:/:/:",
    "POST finance/:/banks",
    "POST finance/:/books",
@@ -2289,7 +2366,16 @@
    "POST finance/site-profit/target",
    "POST finance/sql-posting/:",
    "POST finance/unbilled/clear",
-   "POST key-in/:"
+   "POST key-in/:",
+   "POST profit-controls/act",
+   "POST site-pnl/act-check",
+   "POST site-pnl/close",
+   "POST site-pnl/cost-clear",
+   "POST site-pnl/entry",
+   "POST site-pnl/model-4b-hold",
+   "POST site-pnl/overhead-rates",
+   "POST site-pnl/spot-check",
+   "POST site-pnl/team-mark"
   ],
   "fleet": [
    "GET fleet",
@@ -2452,14 +2538,25 @@
    "POST people/:/hiring-docs"
   ],
   "home": [
+   "GET acting",
    "GET approval-limits",
    "GET cash-stand-in",
    "GET growth",
    "GET growth/margin",
    "GET home",
+   "GET keys/:",
+   "GET lost-found/:",
+   "GET mandatory-leave",
    "GET staff-leave-vc",
+   "POST acting",
+   "POST acting/:/end",
    "POST approval-limits",
    "POST cash-stand-in",
+   "POST keys/:",
+   "POST keys/item/:/:",
+   "POST lost-found/:",
+   "POST lost-found/item/:/close",
+   "POST mandatory-leave",
    "POST staff-leave-vc"
   ],
   "hostels": [
@@ -2524,6 +2621,7 @@
    "GET vacancies/:/applicants",
    "POST accounts/:/close",
    "POST applicants/:/:",
+   "POST applicants/:/link",
    "POST attendance-reports/match",
    "POST attendance-reports/uploads",
    "POST attendance-reports/uploads/:/cancel",
@@ -2536,6 +2634,7 @@
    "POST discipline/:/appeal/decide",
    "POST flex",
    "POST flex/:/decide",
+   "POST flex/:/withdraw",
    "POST guard-phones/:/revoke",
    "POST hr/allowances/staff/:",
    "POST hr/allowances/types",
@@ -2589,6 +2688,7 @@
    "POST hr/screening/:/repeat",
    "POST hr/training",
    "POST leave",
+   "POST leave/:/change",
    "POST leave/:/decide",
    "POST leave/:/hospital-claim",
    "POST leave/:/vc-record",
@@ -2598,6 +2698,7 @@
    "POST people/:/age-exception",
    "POST people/:/guard-phone/code",
    "POST people/:/hiring-docs",
+   "POST people/:/lindung-choice",
    "POST people/:/pin",
    "POST people/:/socso",
    "POST socso/:/appointments",
@@ -2631,19 +2732,30 @@
   "insurance": [
    "GET insurance",
    "GET key-in",
+   "POST cases/:/client-claim/:",
+   "POST cases/:/insurance",
    "POST insurance-claims/:/act",
    "POST insurance/policies/:/cancel",
    "POST insurance/policies/:/premium",
    "POST insurance/policies/:/renew",
    "POST key-in/:"
   ],
+  "integrity": [
+   "POST integrity/:",
+   "POST org/posts/:"
+  ],
   "it": [
+   "GET companies/:/people",
+   "GET companies/:/sites",
+   "GET companies/names",
    "GET it",
    "GET it/plan",
    "GET key-in",
    "GET login-handovers",
+   "GET org/chart",
    "GET problems",
    "GET warranty-claims",
+   "GET web-sessions",
    "GET websites",
    "POST hr/movements/:/login/confirm",
    "POST it/act/:",
@@ -2661,6 +2773,8 @@
    "POST warranty-claims/:/check",
    "POST warranty-claims/:/close",
    "POST warranty-claims/:/send",
+   "POST web-sessions/:/end",
+   "POST web-sessions/end-others",
    "POST websites-sync",
    "POST websites/:"
   ],
@@ -2741,8 +2855,12 @@
    "POST tender-sources/starter"
   ],
   "meetings": [
+   "GET companies/:/people",
+   "GET companies/:/sites",
+   "GET companies/names",
    "GET key-in",
    "GET meetings",
+   "GET org/chart",
    "POST group-month/:",
    "POST it/act/:",
    "POST key-in/:",
@@ -2772,6 +2890,7 @@
    "GET companies/:/guard-phones",
    "GET companies/:/people",
    "GET companies/:/sites",
+   "GET companies/names",
    "GET dosh/register/:",
    "GET guard-pay",
    "GET guard-pay/:",
@@ -2795,6 +2914,7 @@
    "GET me/duty",
    "GET me/items",
    "GET me/roster",
+   "GET org/chart",
    "GET pdpa-officer/client-steps",
    "GET pdpa-officer/downloads",
    "GET pdpa-officer/inbox",
@@ -2863,6 +2983,7 @@
    "POST it/act/:",
    "POST key-in/:",
    "POST leave",
+   "POST leave/:/change",
    "POST leave/:/decide",
    "POST leave/:/hospital-claim",
    "POST leave/:/vc-record",
@@ -2874,6 +2995,7 @@
    "POST people/:/age-exception",
    "POST people/:/guard-phone/code",
    "POST people/:/hiring-docs",
+   "POST people/:/lindung-choice",
    "POST people/:/pin",
    "POST people/:/socso",
    "POST purchasing/issues/:/handover/:",
@@ -2924,10 +3046,21 @@
    "PUT roster/sites/:/months/:"
   ],
   "office": [
+   "GET acting",
    "GET companies/:/office",
+   "GET keys/:",
+   "GET lost-found/:",
+   "GET mandatory-leave",
    "GET offices",
+   "POST acting",
+   "POST acting/:/end",
    "POST companies/:/office/desks",
-   "POST companies/:/office/run-by"
+   "POST companies/:/office/run-by",
+   "POST keys/:",
+   "POST keys/item/:/:",
+   "POST lost-found/:",
+   "POST lost-found/item/:/close",
+   "POST mandatory-leave"
   ],
   "ops": [
    "GET finance/management-fee-bills",
@@ -2941,16 +3074,29 @@
    "GET ops/private",
    "GET ops/region",
    "GET ops/standards-duties",
+   "GET profit-controls",
+   "GET site-pnl",
    "GET vacancies",
    "GET vacancies/:/applicants",
    "POST applicants/:/:",
+   "POST applicants/:/link",
    "POST finance/management-fees/:",
    "POST hr/filings",
    "POST hr/people/:/final-pay",
    "POST hr/people/:/probation",
    "POST leave",
+   "POST leave/:/change",
    "POST leave/:/decide",
    "POST leave/:/vc-record",
+   "POST profit-controls/act",
+   "POST site-pnl/act-check",
+   "POST site-pnl/close",
+   "POST site-pnl/cost-clear",
+   "POST site-pnl/entry",
+   "POST site-pnl/model-4b-hold",
+   "POST site-pnl/overhead-rates",
+   "POST site-pnl/spot-check",
+   "POST site-pnl/team-mark",
    "POST vacancies",
    "POST vacancies/:/:",
    "POST vacancies/:/advert/:",
@@ -2963,8 +3109,10 @@
    "POST org/unit"
   ],
   "overview": [
+   "GET company-status",
    "GET group/overview",
-   "POST companies"
+   "POST companies",
+   "POST company-status/:/:"
   ],
   "payformulas": [
    "GET pay-formulas",
@@ -2977,6 +3125,8 @@
   ],
   "payreq": [
    "GET finance/requests",
+   "POST finance/request-submitters/:",
+   "POST finance/request-types",
    "POST finance/requests/:",
    "POST finance/requests/:/:/:"
   ],
@@ -3067,6 +3217,7 @@
    "POST hr/policies/:/copies",
    "POST hr/training",
    "POST leave",
+   "POST leave/:/change",
    "POST leave/:/decide",
    "POST leave/:/hospital-claim",
    "POST leave/:/vc-record",
@@ -3074,6 +3225,7 @@
    "POST people/:/age-exception",
    "POST people/:/guard-phone/code",
    "POST people/:/hiring-docs",
+   "POST people/:/lindung-choice",
    "POST people/:/pin",
    "POST people/:/socso",
    "POST socso/:/appointments",
@@ -3097,9 +3249,17 @@
    "POST socso/:/restrictions/:/clear",
    "POST socso/:/status"
   ],
+  "posts": [
+   "GET org/posts",
+   "POST org/posts/:"
+  ],
   "purchasing": [
+   "GET companies/:/people",
+   "GET companies/:/sites",
+   "GET companies/names",
    "GET key-in",
    "GET me/items",
+   "GET org/chart",
    "GET purchasing",
    "GET purchasing/issues/:/proof",
    "GET purchasing/requests/:/po",
@@ -3153,8 +3313,12 @@
    "POST registers/:"
   ],
   "renewals": [
+   "GET companies/:/people",
+   "GET companies/:/sites",
+   "GET companies/names",
    "GET compliance",
    "GET key-in",
+   "GET org/chart",
    "GET renewals",
    "POST it/act/:",
    "POST key-in/:",
@@ -3168,7 +3332,11 @@
    "POST reports/list"
   ],
   "requests": [
+   "GET companies/:/people",
+   "GET companies/:/sites",
+   "GET companies/names",
    "GET key-in",
+   "GET org/chart",
    "GET requests",
    "GET requests/:/docs",
    "GET short-stays",
@@ -3179,6 +3347,7 @@
    "POST requests",
    "POST requests/:/decide",
    "POST requests/:/submit",
+   "POST requests/:/withdraw",
    "POST short-stays/:"
   ],
   "roster": [
@@ -3286,6 +3455,7 @@
    "GET dosh/register/:",
    "GET socso",
    "GET socso/:",
+   "POST people/:/lindung-choice",
    "POST people/:/socso",
    "POST socso/:/appointments",
    "POST socso/:/checkins",
@@ -3351,6 +3521,7 @@
    "POST checkin/rules",
    "POST flex",
    "POST flex/:/decide",
+   "POST flex/:/withdraw",
    "POST hr/appraisals",
    "POST hr/appraisals/:/close",
    "POST hr/appraisals/:/comment",
@@ -3406,6 +3577,7 @@
    "GET finance/cash/mine",
    "GET hr/allowances",
    "GET pay-changes",
+   "GET pay-review/:/:",
    "GET staff-pay",
    "GET staff-pay/:",
    "GET staff-pay/my-zakat",
@@ -3413,8 +3585,10 @@
    "POST finance/:/controls/:/:",
    "POST pay-changes/:/:",
    "POST pay-changes/:/vc-record",
+   "POST pay-review/:/:/:",
    "POST staff-pay",
    "POST staff-pay/:/:",
+   "POST staff-pay/:/after-pay/:",
    "POST staff-pay/:/files/:",
    "POST staff-pay/:/lines/:",
    "POST staff-pay/employer-nos/:",
@@ -3454,6 +3628,10 @@
    "POST site-surveys",
    "POST site-surveys/:/photos",
    "POST site-surveys/:/review"
+  ],
+  "training": [
+   "GET org/training",
+   "POST org/training/:"
   ],
   "websites": [
    "GET websites",

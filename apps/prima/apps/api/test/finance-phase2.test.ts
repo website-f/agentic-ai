@@ -286,8 +286,11 @@ describe('Finance Phase 2 on PostgreSQL', () => {
   it('prepares regular payments due within 7 days and approves them together through the restricted login (A3, A4)', async () => {
     const f = await rowOf('fin-pwvsb');
     const bankId = f.banks[0].id;
+    // The first due date is 3 days from the real clock, so exactly one instalment falls inside the 7-day window whatever
+    // day the test runs (a fixed 3 Nov date picked up the December instalment too once run late in November).
+    const firstDue = new Date(Date.now() + 3 * 86400000).toISOString().slice(0, 10);
     const r = (await db.asUser('u-fin-t1-de1', (svc, u) =>
-      svc.financeControls.regularAction(u, 'pwvsb', 'add', { kind: 'rent', name: 'API office rent', payeeId: 'payee-pwvsb-001', reference: 'API-RENT-1', method: 'transfer', bankId, every: 'monthly', dueDay: 3, firstDue: '2026-11-03', amount: 2500 }),
+      svc.financeControls.regularAction(u, 'pwvsb', 'add', { kind: 'rent', name: 'API office rent', payeeId: 'payee-pwvsb-001', reference: 'API-RENT-1', method: 'transfer', bankId, every: 'monthly', dueDay: Number(firstDue.slice(8, 10)), firstDue, amount: 2500 }),
     )) as { id: string };
     await db.asUser('u-fin-t1-dep', (svc, u) => svc.financeControls.regularAction(u, 'pwvsb', 'check', { regularId: r.id, comment: 'Agreed to the tenancy (API mock)' }));
     const out = (await db.asUser('u-fin-t1-de2', (svc, u) => svc.financeControls.regularAction(u, 'pwvsb', 'prepareDue', {}))) as { prepared: { id: string; regularId: string }[] };

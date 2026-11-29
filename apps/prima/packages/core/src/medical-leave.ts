@@ -32,7 +32,7 @@ export function medicalLeaveUsage(requests: LeaveRequest[], on: IsoDate, state?:
   const policy = medicalLeavePolicy(on, state);
   const notes = policy.note ? [policy.note] : [];
   const start = `${policy.year}-01-01`, end = `${policy.year}-12-31`;
-  const medical = requests.filter(q => (q.kind === 'SICK' || q.kind === 'HOSPITAL') && q.status !== 'rejected' && q.from <= end && q.to >= start);
+  const medical = requests.filter(q => (q.kind === 'SICK' || q.kind === 'HOSPITAL') && q.status !== 'rejected' && q.status !== 'cancelled' && q.from <= end && q.to >= start);
   const unique = new Map<string, LeaveRequest>();
   for (const q of medical) {
     const old = unique.get(q.id);

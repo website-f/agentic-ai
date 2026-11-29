@@ -1,4 +1,5 @@
 import { Select } from '../SearchSelect';
+import { Named } from '../named';
 import { useState } from "react";
 import {
   DILIGENCE_CHECK_LABEL,
@@ -132,7 +133,7 @@ export function DiligenceSection({ accountId }: { accountId: string }) {
       {d.can.work && dd && (
         <div style={{ display: "grid", gap: 6, marginTop: 6 }}>
           <div className="row" style={{ gap: 6, flexWrap: "wrap" }}>
-            <Select
+            <Named label="Check"><Select
               className="input"
               aria-label="Check"
               value={v("kind")}
@@ -144,8 +145,8 @@ export function DiligenceSection({ accountId }: { accountId: string }) {
                   {DILIGENCE_CHECK_LABEL[k.kind]}
                 </option>
               ))}
-            </Select>
-            <select
+            </Select></Named>
+            <Named label="Result"><select
               className="input"
               aria-label="Result"
               value={v("status") || "clear"}
@@ -155,22 +156,22 @@ export function DiligenceSection({ accountId }: { accountId: string }) {
               <option value="concern">Concern</option>
               <option value="not_needed">Not needed</option>
               <option value="pending">Back to to-do</option>
-            </select>
+            </select></Named>
           </div>
-          <input
+          <Named label="Reference"><input
             className="input"
             placeholder="Reference: search result, letter or where it is filed"
             aria-label="Reference"
             value={v("ref")}
             onChange={(e) => set("ref", e.target.value)}
-          />
-          <input
+          /></Named>
+          <Named label="Check note"><input
             className="input"
             placeholder="Note (needed for a concern or not needed)"
             aria-label="Check note"
             value={v("note")}
             onChange={(e) => set("note", e.target.value)}
-          />
+          /></Named>
           <div>
             <button
               className="btn btn-sm btn-primary"
@@ -203,7 +204,7 @@ export function DiligenceSection({ accountId }: { accountId: string }) {
               {d.open.map((k) => DILIGENCE_CHECK_LABEL[k]).join("; ")}
             </div>
           )}
-          <Select
+          <Named label="Decision"><Select
             className="input"
             aria-label="Decision"
             value={v("result")}
@@ -221,22 +222,22 @@ export function DiligenceSection({ accountId }: { accountId: string }) {
               </option>
             )}
             <option value="declined">{DILIGENCE_RESULT_LABEL.declined}</option>
-          </Select>
-          <input
+          </Select></Named>
+          <Named label="Decision reason"><input
             className="input"
             placeholder="Reason for the decision"
             aria-label="Decision reason"
             value={v("reason")}
             onChange={(e) => set("reason", e.target.value)}
-          />
+          /></Named>
           {v("result") === "accepted_conditions" && (
-            <input
+            <Named label="Conditions"><input
               className="input"
               placeholder="Conditions, e.g. one month deposit"
               aria-label="Conditions"
               value={v("conditions")}
               onChange={(e) => set("conditions", e.target.value)}
-            />
+            /></Named>
           )}
           <div>
             <button
@@ -380,17 +381,17 @@ function SiteInstructions({ siteId }: { siteId: string }) {
       )}
       {edit && (
         <div style={{ display: "grid", gap: 6 }}>
-          <textarea
+          <Named label="Site routine"><textarea
             className="input"
             rows={3}
             placeholder="Site routine: access control, patrols, keys, logbooks"
             aria-label="Site routine"
             value={edit.general}
             onChange={(e) => setEdit({ ...edit, general: e.target.value })}
-          />
+          /></Named>
           {d.posts.map((p) => (
-            <textarea
-              key={p.id}
+            <Named key={p.id} label={`Duties at ${p.name}`}><textarea
+
               className="input"
               rows={2}
               placeholder={`Duties at ${p.name}`}
@@ -399,22 +400,22 @@ function SiteInstructions({ siteId }: { siteId: string }) {
               onChange={(e) =>
                 setEdit({ ...edit, [`post:${p.id}`]: e.target.value })
               }
-            />
+            /></Named>
           ))}
-          <input
+          <Named label="Reporting"><input
             className="input"
             placeholder="Who guards report to, how incidents are reported"
             aria-label="Reporting"
             value={edit.reporting}
             onChange={(e) => setEdit({ ...edit, reporting: e.target.value })}
-          />
-          <input
+          /></Named>
+          <Named label="Emergency contacts"><input
             className="input"
             placeholder="Emergency contacts: police, Bomba, hospital, client"
             aria-label="Emergency contacts"
             value={edit.emergency}
             onChange={(e) => setEdit({ ...edit, emergency: e.target.value })}
-          />
+          /></Named>
           {ins && (
             <label style={{ display: "flex", gap: 6, alignItems: "center" }}>
               <input
@@ -462,35 +463,35 @@ function SiteInstructions({ siteId }: { siteId: string }) {
       {sign && (
         <div style={{ display: "grid", gap: 6 }}>
           <div className="row" style={{ gap: 6, flexWrap: "wrap" }}>
-            <input
+            <Named label="Signatory name"><input
               className="input"
               placeholder="Client signatory's name"
               aria-label="Signatory name"
               value={sign.name}
               onChange={(e) => setSign({ ...sign, name: e.target.value })}
-            />
-            <input
+            /></Named>
+            <Named label="Signatory position"><input
               className="input"
               placeholder="Position"
               aria-label="Signatory position"
               value={sign.role}
               onChange={(e) => setSign({ ...sign, role: e.target.value })}
-            />
-            <input
+            /></Named>
+            <Named label="Date signed"><input
               className="input"
               type="date"
               aria-label="Date signed"
               value={sign.on}
               onChange={(e) => setSign({ ...sign, on: e.target.value })}
-            />
+            /></Named>
           </div>
-          <input
+          <Named label="Signed copy reference"><input
             className="input"
             placeholder="Where the signed copy is filed"
             aria-label="Signed copy reference"
             value={sign.ref}
             onChange={(e) => setSign({ ...sign, ref: e.target.value })}
-          />
+          /></Named>
           <div>
             <button
               className="btn btn-sm btn-primary"

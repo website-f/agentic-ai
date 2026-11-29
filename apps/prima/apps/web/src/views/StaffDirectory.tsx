@@ -1,4 +1,6 @@
 import { Select } from '../SearchSelect';
+import { Help } from '../help';
+import { Named } from '../named';
 import { useRef, useState } from "react";
 import { DataTable, type DtColumn, type DtFilter } from "../DataTable";
 import {
@@ -10,6 +12,7 @@ import { api } from "../api";
 import { Chip, ErrorNotice, Kpi, Loading, useAction, useLoad } from "../ui";
 import { Empty, PageHead } from "../kit";
 import { jumpTo } from "./AddImportMenu";
+import { Kpis } from '../kpis';
 
 /**
  * Staff directory (Fauzan, 4 Nov 2026): HR loads the office staff list once (preview, send, and the HR Director or the
@@ -116,7 +119,7 @@ function Directory() {
     <>
       {/* P91: the two ways to add (the whole list from a file, approved as a batch, or one person) now sit in the
           table's toolbar below (P107b), for the same people. */}
-      <div className="kpis">
+      <Kpis>
         <Kpi label="People listed" value={b.entries.length} />
         <Kpi
           label="Personal Outlook"
@@ -138,7 +141,7 @@ function Directory() {
           value={waiting.length}
           tone={waiting.length ? "info" : "neutral"}
         />
-      </div>
+      </Kpis>
       {b.batches.length > 0 && <Batches batches={b.batches} />}
       {b.can.prepare && (
         <div id="sd-import">
@@ -243,7 +246,7 @@ function Batches({ batches }: { batches: BatchRow[] }) {
               )}
               {x.canDecide && (
                 <div className="row" style={{ gap: 6, flexWrap: "wrap" }}>
-                  <input
+                  <Named label="Comment"><input
                     className="input"
                     aria-label="Comment"
                     placeholder="Your comment (needed)"
@@ -252,9 +255,9 @@ function Batches({ batches }: { batches: BatchRow[] }) {
                     onChange={(e) =>
                       setComment((c) => ({ ...c, [x.id]: e.target.value }))
                     }
-                  />
+                  /></Named>
                   <button
-                    className="btn btn-sm"
+                    className="btn btn-sm btn-decide-yes"
                     disabled={
                       act.busy || (comment[x.id] ?? "").trim().length < 3
                     }
@@ -344,25 +347,25 @@ function Import() {
         <h3>Load the staff list</h3>
       </div>
       <div className="panel-body">
-        <p className="muted small">
+        <Help className="muted small">
           Choose the CSV in the staff directory format
           (data/staff-directory/TEMPLATE.csv), or paste rows copied from Excel
           with the heading row. Needed columns: group, org_unit, name. Check the
           preview, then send it; the HR Director or the CEO approves, and every
           row goes in at once. People already listed are left out. In the test
           link, use dummy rows only.
-        </p>
+        </Help>
         <div
           className="row"
           style={{ gap: 6, flexWrap: "wrap", marginBottom: 6 }}
         >
-          <input
+          <Named label="Where the rows come from"><input
             className="input"
             aria-label="Where the rows come from"
             placeholder="Where from: file name and date"
             value={source}
             onChange={(e) => edit(() => setSource(e.target.value))}
-          />
+          /></Named>
           <input
             className="input"
             type="file"
@@ -371,14 +374,14 @@ function Import() {
             onChange={(e) => readFile(e.target.files?.[0])}
           />
         </div>
-        <textarea
+        <Named label="Rows"><textarea
           className="textarea"
           aria-label="Rows"
           rows={6}
           placeholder="Or paste the rows here, heading row first"
           value={text}
           onChange={(e) => edit(() => setText(e.target.value))}
-        />
+        /></Named>
         <div className="row" style={{ gap: 6, marginTop: 6 }}>
           <button
             className="btn btn-sm"
@@ -505,7 +508,7 @@ function AddOne() {
       </div>
       <div className="panel-body">
         <div className="row" style={{ gap: 6, flexWrap: "wrap" }}>
-          <Select
+          <Named label="Group"><Select
             className="select"
             aria-label="Group"
             value={f.group}
@@ -516,70 +519,70 @@ function AddOne() {
                 {l}
               </option>
             ))}
-          </Select>
-          <input
+          </Select></Named>
+          <Named label="Company, unit or region"><input
             className="input"
             aria-label="Company, unit or region"
-            placeholder="Company, unit or region"
+
             value={f.orgUnit}
             onChange={set("orgUnit")}
-          />
-          <input
+          /></Named>
+          <Named label="Name"><input
             className="input"
             aria-label="Name"
-            placeholder="Name"
+
             value={f.name}
             onChange={set("name")}
-          />
-          <input
+          /></Named>
+          <Named label="Job title"><input
             className="input"
             aria-label="Job title"
-            placeholder="Job title"
+
             value={f.title}
             onChange={set("title")}
-          />
-          <input
+          /></Named>
+          <Named label="Mailbox"><input
             className="input"
             aria-label="Mailbox"
-            placeholder="Mailbox"
+
             value={f.email}
             onChange={set("email")}
-          />
-          <input
+          /></Named>
+          <Named label="Account type"><input
             className="input"
             aria-label="Account type"
             placeholder="Account type (Outlook HQ, Admin, Personal)"
             value={f.accountType}
             onChange={set("accountType")}
-          />
-          <input
+          /></Named>
+          <Named label="Entra status"><input
             className="input"
             aria-label="Entra status"
-            placeholder="Entra status"
+
             value={f.entraStatus}
             onChange={set("entraStatus")}
-          />
-          <input
+          /></Named>
+          <Named label="Verified"><input
             className="input"
             aria-label="Verified"
-            placeholder="Verified"
+
             value={f.verified}
             onChange={set("verified")}
-          />
-          <input
+          /></Named>
+          <Named label="Account status"><input
             className="input"
             aria-label="Account status"
-            placeholder="Account status"
+
             value={f.accountStatus}
             onChange={set("accountStatus")}
-          />
-          <input
+          /></Named>
+          <Named label="Where the details come from"><input
             className="input"
             aria-label="Where the details come from"
             placeholder="Where the details come from (needed)"
             value={f.sourceNote}
             onChange={set("sourceNote")}
-          />
+          /></Named>
           <button
             className="btn btn-sm"
             disabled={

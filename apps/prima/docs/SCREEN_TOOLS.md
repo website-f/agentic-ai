@@ -34,6 +34,42 @@ The toolbar adds no new authority and no new database table.
 - Excel never gets a formula from screen text, and IC, phone and account numbers stay as text. In a CSV a cell starting with = + - @ gets a leading apostrophe so a spreadsheet never runs it.
 - A download is what the screen shows. A statutory submission file (EPF, SOCSO, PCB) with the agency's exact layout comes from that pay screen's own export, not from this button.
 
+## Remove and How to use (29 Nov 2026)
+
+Fauzan, 29 Nov 2026: "Than do search once more, make sure staff can understand and use the system. Must be a way to key
+in or delete upload or download." A crawl of the demo build (25 people, 90 screens, 351 tabs, 2,818 visits, no errors)
+found the toolbar on every tab, but on 176 of the 263 tabs that show a list there was no way to take out something put
+in by mistake, and each screen's guide was shown only on the Hand-overs screen. Two buttons were added, so the toolbar is
+now **? Cara guna / How to use**, **Muat naik / Upload**, **Isi data / Key in**, **Padam / Remove**,
+**Muat turun / Download**.
+
+| Button | What it does | Who may use it |
+|---|---|---|
+| How to use | What the screen is for and who it is for, what each toolbar button does, then the person's own task cards for this screen (what to key in, where the paper is, what happens after Save). | Everyone; each card shows only to the people allowed that task. Nothing is saved from it. |
+| Remove | Three parts: the open tab's own Withdraw, Cancel, End and Set aside buttons; the records the person keeps on this screen, each with **Take out** (and **Put back** for ones taken out); and the files they uploaded to this screen's folder, each with **Set aside**. | Records: only the people who keep that record (the same rule as Edit; the server checks again). Files: as the file manager allows. |
+
+### How a record is taken out (decision card, 29 Nov 2026: "Take out of lists, keep on record")
+
+- The keeper gives a reason of at least 10 letters. The row is not erased: it gets `entryRemoved` (who, when, why), the
+  audit trail gets `record.removed`, and every list leaves the row out (both stores filter it on the record tables). A
+  read by id still finds it, so receipts and history keep working.
+- **Put back** clears it with a reason (`record.restored`).
+- Only a fresh mistake is taken out (Fauzan, 29 Nov 2026: "let staff take mistaken drafts out of lists, but not active
+  records"): the record was keyed in through its form in the last 7 days (the form's id carries the time; the 7 days is
+  my choice), and a workflow record is still at its first step: an insurance claim not yet notified to the insurer, a
+  policy not cancelled, a work order still open, a dealer licence still planned, an asset in use with no buy or
+  disposal. Anything else is an active record and stays on its own correction or closure steps, so its follow-ups stay
+  visible. The panel lists only records that pass, and the server checks again.
+- A record that anything else points to is refused, with the tables that use it (a vault holding firearms, a site with
+  posts). It is closed or changed on its own screen instead. On PostgreSQL the check reads every installed table with a
+  `data` column, as the person (row-level security applies), and refuses when it cannot run.
+- Never taken out here: companies (the CEO sets company status), office staff (HR marks a person as left; a duplicate
+  goes to the data clean-up checker) and tenancies (ended on the unit). Approved, paid or signed work is reversed by its
+  own correction step.
+- Code: `packages/core/src/record-remove.ts` (`svc.removal`), `record-remove-rows.ts`, the two stores, routes
+  `GET /records/remove-panel`, `POST /records/:kind/:id/remove` and `/restore`. No new table and no module.
+- The 10-letter reason is my choice, the same as for sensitive downloads.
+
 ## Rules for new screens
 
 - A new screen must have an entry in `SCREEN_TOOLS` (`packages/core/src/screen-tools.ts`); a test fails otherwise.
@@ -47,6 +83,9 @@ The toolbar adds no new authority and no new database table.
 - Key in and Download need no module and no setting.
 
 ## Checks
+
+- `packages/core/test/record-remove.test.ts` and `apps/api/test/record-remove-pg.test.ts` (Remove on memory and PostgreSQL).
+- `scripts/screen-remove-browser-uat.cjs` (How to use and Remove on the demo build, 1280 px and 390 px, English and Malay).
 
 - `packages/core/test/screen-tools.test.ts`: every menu screen covered, record kinds placed, sensitivity, reasons,
   speak-up refusal, log lines, Excel and PDF contents.

@@ -1,4 +1,5 @@
 import { Select } from '../SearchSelect';
+import { Named } from '../named';
 import { useState } from 'react';
 import { api, type FinDashboard, type FinPack } from '../api';
 import { BankIcon, CalendarCheckIcon, ChartLineUpIcon, MapPinIcon, PrinterIcon, ReceiptIcon, WarningOctagonIcon } from '@phosphor-icons/react';
@@ -241,11 +242,11 @@ function PackView({ companyId }: { companyId: string }) {
           </p>
         </div>
         <div className="k-card-actions">
-          <Select className="select" aria-label="Month" value={d.period} onChange={(e) => setPeriod(e.target.value)}>
+          <Named label="Month"><Select className="select" aria-label="Month" value={d.period} onChange={(e) => setPeriod(e.target.value)}>
             {data.periods.map((p) => (
               <option key={p}>{p}</option>
             ))}
-          </Select>
+          </Select></Named>
           <button type="button" className="btn btn-sm" onClick={() => void printPage('Finance board')}>
             <PrinterIcon size={14} aria-hidden="true" />
             Print
@@ -403,13 +404,13 @@ function PackView({ companyId }: { companyId: string }) {
       </div>
       {data.mayReview && (
         <div className="k-card-foot fin-foot-form">
-          <input
+          <Named label="Review comment"><input
             className="input"
             aria-label="Review comment"
             placeholder="Review comment for the board"
             value={comment}
             onChange={(e) => setComment(e.target.value)}
-          />
+          /></Named>
           <button
             className="btn btn-primary btn-sm"
             disabled={act.busy || !comment.trim()}

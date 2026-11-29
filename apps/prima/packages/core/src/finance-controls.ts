@@ -208,8 +208,22 @@ function lastDayOf(p: string): IsoDate {
 const FIN_PAYROLL_FINAL: readonly string[] = ['consented', 'coo_approved', 'paid'];
 export const finPayrollFinal = (stage: string): boolean => FIN_PAYROLL_FINAL.includes(stage);
 
+/**
+ * Build 9 (Fauzan, 28 Nov 2026): a company's profit for a month of the plan: revenue less every cost line (capex is not
+ * a cost of the month). Actual is null until revenue for the month is in from SQL Account.
+ */
+export function finPlanProfit(plan: FinPlan, i: number): { budget: number; actual: number | null } {
+  const inForce = finBudgetInForce(plan);
+  const costs = FIN_PLAN_LINES.filter((l) => l !== 'revenue' && l !== 'capex');
+  const budget = Math.round(((inForce.revenue?.[i] ?? 0) - costs.reduce((n, l) => n + (inForce[l]?.[i] ?? 0), 0)) * 100) / 100;
+  const rev = plan.actuals.revenue?.[i];
+  const actual = rev == null ? null : Math.round((rev - costs.reduce((n, l) => n + (plan.actuals[l]?.[i] ?? 0), 0)) * 100) / 100;
+  return { budget, actual };
+}
+
 export function finVarianceFigures(plan: FinPlan, key: string): { budget: number; actual: number | null } | null {
   const m = /^(\d{4})-(\d{2}):([a-z_]+)$/.exec(key);
+  if (m && m[3] === 'profit' && Number(m[1]) === plan.year && Number(m[2]) >= 1 && Number(m[2]) <= 12) return finPlanProfit(plan, Number(m[2]) - 1);
   if (!m || Number(m[1]) !== plan.year || !(FIN_PLAN_LINES as readonly string[]).includes(m[3])) return null;
   const i = Number(m[2]) - 1;
   if (i < 0 || i > 11) return null;
@@ -217,7 +231,7 @@ export function finVarianceFigures(plan: FinPlan, key: string): { budget: number
   // The budget in force: approved revisions apply from their month (3 Nov 2026).
   return { budget: finBudgetInForce(plan)[line]?.[i] ?? 0, actual: plan.actuals[line]?.[i] ?? null };
 }
-const finSameFigures = (a: { budget: number; actual: number | null } | undefined, b: { budget: number; actual: number | null } | undefined) =>
+export const finSameFigures = (a: { budget: number; actual: number | null } | undefined, b: { budget: number; actual: number | null } | undefined) =>
   !!a && !!b && Math.abs(a.budget - b.budget) < 0.005 && (a.actual == null ? b.actual == null : b.actual != null && Math.abs(a.actual - b.actual) < 0.005);
 
 /** The service tax inside a receipt that includes it (Fauzan, 1 Nov 2026: 8/108 of the payment received). */

@@ -1,4 +1,6 @@
 import { Select } from '../SearchSelect';
+import { Help } from '../help';
+import { Named } from '../named';
 import { useState } from 'react';
 import { api, type PayFormulaBoard, type PayFormulaSaveInput } from '../api';
 import { Chip, ErrorNotice, Loading, dateTimeLabel, useAction, useLoad } from '../ui';
@@ -52,12 +54,12 @@ export function PayFormulasView() {
     <div className="page">
       <div className="page-head">
         <h1>Pay formulas</h1>
-        <p className="muted">
+        <Help className="muted">
           How guard salary and driver overtime are counted. The ACT Director sets each formula and decides where it is used: the whole group, a
           region, a company or a site. The narrowest one wins. The ACT team can prepare amount changes for the Director. Group leadership sees
           everything here.
-        </p>
-        <p className="small">
+        </Help>
+        <Help className="small">
           {data.role === 'director'
             ? data.canSetLaw
               ? 'You are the CEO: you set formulas, where they are used, and the pay law settings.'
@@ -65,11 +67,11 @@ export function PayFormulasView() {
             : data.role === 'team'
               ? 'You are in ACT: you prepare amount changes; the ACT Director makes them live.'
               : 'You can see the formulas. ACT sets them.'}
-        </p>
-        <p className="notice" data-tone="info">
+        </Help>
+        <Help className="notice" data-tone="info">
           Test data. The amounts are placeholders (minimum wage, no allowances) until ACT sets the real ones. The ACT Director&apos;s amounts are
           saved as chosen; labour law points are flagged here and to the CEO. A formula counts pay; it does not pay anyone.
-        </p>
+        </Help>
         <div className="row" style={{ marginTop: 8 }}>
           <SopHelp id="pay-formula" />
         </div>
@@ -266,12 +268,12 @@ function FormulaBody({ r, data, onEdit }: { r: Row; data: PayFormulaBoard; onEdi
       </div>
       {deciding && (
         <>
-          <input className="input" style={{ width: '100%', boxSizing: 'border-box' }} aria-label="Reason for your decision" placeholder="Reason for your decision (required)" value={note} onChange={(e) => setNote(e.target.value)} />
+          <Named label="Reason for your decision"><input className="input" style={{ width: '100%', boxSizing: 'border-box' }} aria-label="Reason for your decision" placeholder="Reason for your decision (required)" value={note} onChange={(e) => setNote(e.target.value)} /></Named>
           <div className="row" style={{ gap: 6 }}>
             <button className="btn btn-sm btn-primary" disabled={act.busy} onClick={() => act.run(() => api.decidePayFormula(f.id, true, note), 'Set. The formula is live from its month.')}>
               Set it live
             </button>
-            <button className="btn btn-sm" disabled={act.busy} onClick={() => act.run(() => api.decidePayFormula(f.id, false, note), 'Sent back.')}>
+            <button className="btn btn-sm btn-decide-no" disabled={act.busy} onClick={() => act.run(() => api.decidePayFormula(f.id, false, note), 'Sent back.')}>
               Send back
             </button>
             <button className="btn btn-sm btn-ghost" onClick={() => setDeciding(false)}>
@@ -346,7 +348,7 @@ const NUM_FIELDS: { k: keyof Amounts; label: string; step: string; kinds: Kind[]
 ];
 
 const BLANK: Record<Kind, Amounts> = {
-  guard_shift: { basicMonthly: 1700, normalHoursPerDay: 7.5, workDaysPerWeek: 6, otNormalRate: 1.5, otRestDayRate: 2, otPublicHolidayRate: 3, restDayDays: 1, publicHolidayDays: 2, fixedAllowances: [], shiftHours: 12, restHours: 2, restRelieved: true, fullMonthDays: 26, multiSite: 'main_site', holidaysArePaidDays: true, deductShortDays: true, epfOnRestHolidayPay: true },
+  guard_shift: { basicMonthly: 1700, normalHoursPerDay: 7.5, workDaysPerWeek: 6, otNormalRate: 1.5, otRestDayRate: 2, otPublicHolidayRate: 3, restDayDays: 1, publicHolidayDays: 2, fixedAllowances: [], shiftHours: 12, restHours: 2, restRelieved: true, fullMonthDays: 26, multiSite: 'main_site', holidaysArePaidDays: true, deductShortDays: true, epfOnRestHolidayPay: false },
   driver_ot: { basicMonthly: 1700, normalHoursPerDay: 8, workDaysPerWeek: 5.5, otNormalRate: 1.5, otRestDayRate: 2, otPublicHolidayRate: 3, restDayDays: 1, publicHolidayDays: 2, fixedAllowances: [], otMealAllowance: 0, mealAfterHours: 3, outstationPerNight: 0 },
   staff_ot: { basicMonthly: 1700, normalHoursPerDay: 8, workDaysPerWeek: 5.5, otNormalRate: 1.5, otRestDayRate: 2, otPublicHolidayRate: 3, restDayDays: 1, publicHolidayDays: 2, fixedAllowances: [], otMealAllowance: 0, mealAfterHours: 3, outstationPerNight: 0 },
 };
@@ -412,10 +414,9 @@ function FormulaForm({ data, from, kind, onDone }: { data: PayFormulaBoard; from
             <input type="checkbox" checked={a.deductShortDays !== false} onChange={(e) => setA({ ...a, deductShortDays: e.target.checked })} />
             Deduct days short of the full month at the daily rate (untick: only approved unpaid leave is deducted)
           </label>
-          <label className="small row" style={{ gap: 6 }}>
-            <input type="checkbox" checked={a.epfOnRestHolidayPay !== false} onChange={(e) => setA({ ...a, epfOnRestHolidayPay: e.target.checked })} />
-            Rest-day and holiday day pay count as EPF wages (overtime never does)
-          </label>
+          <div className="small muted" data-epf-note>
+            EPF is not charged on overtime or on pay for work on rest days and public holidays. SOCSO, EIS and LINDUNG count all of it.
+          </div>
         </div>
       )}
       <div style={{ marginTop: 8 }}>
@@ -424,14 +425,14 @@ function FormulaForm({ data, from, kind, onDone }: { data: PayFormulaBoard; from
         </div>
         {a.fixedAllowances.map((x, i) => (
           <div key={i} className="row" style={{ gap: 6, marginTop: 4 }}>
-            <input
+            <Named label="Allowance name"><input
               className="input"
               aria-label="Allowance name"
-              placeholder="Allowance name"
+
               value={x.label}
               onChange={(e) => setA({ ...a, fixedAllowances: a.fixedAllowances.map((y, j) => (j === i ? { ...y, label: e.target.value } : y)) })}
-            />
-            <input
+            /></Named>
+            <Named label="Allowance amount (RM)"><input
               className="input"
               aria-label="Allowance amount (RM)"
               type="number"
@@ -439,7 +440,7 @@ function FormulaForm({ data, from, kind, onDone }: { data: PayFormulaBoard; from
               step="0.01"
               value={String(x.amount)}
               onChange={(e) => setA({ ...a, fixedAllowances: a.fixedAllowances.map((y, j) => (j === i ? { ...y, amount: Number(e.target.value) } : y)) })}
-            />
+            /></Named>
             <button className="btn btn-sm btn-ghost" onClick={() => setA({ ...a, fixedAllowances: a.fixedAllowances.filter((_, j) => j !== i) })}>
               Remove
             </button>
@@ -568,7 +569,7 @@ function Uses({ data }: { data: PayFormulaBoard }) {
             Choose the formula for a place
           </div>
           <div style={{ display: 'grid', gap: 8, gridTemplateColumns: 'repeat(auto-fill, minmax(200px, 1fr))', marginTop: 4 }}>
-            <select
+            <Named label="Kind of pay"><select
               className="input"
               aria-label="Kind of pay"
               value={kind}
@@ -582,8 +583,8 @@ function Uses({ data }: { data: PayFormulaBoard }) {
               <option value="guard_shift">{KIND.guard_shift}</option>
               <option value="driver_ot">{KIND.driver_ot}</option>
               <option value="staff_ot">{KIND.staff_ot}</option>
-            </select>
-            <Select
+            </select></Named>
+            <Named label="Applies to"><Select
               className="input"
               aria-label="Applies to"
               value={scope}
@@ -597,28 +598,28 @@ function Uses({ data }: { data: PayFormulaBoard }) {
                   {SCOPE[s]}
                 </option>
               ))}
-            </Select>
+            </Select></Named>
             {scope !== 'group' && (
-              <Select className="input" aria-label="Place" value={scopeId} onChange={(e) => setScopeId(e.target.value)}>
+              <Named label="Place"><Select className="input" aria-label="Place" value={scopeId} onChange={(e) => setScopeId(e.target.value)}>
                 <option value="">Pick the {SCOPE[scope].toLowerCase()}</option>
                 {places.map((p) => (
                   <option key={p.id} value={p.id}>
                     {p.name}
                   </option>
                 ))}
-              </Select>
+              </Select></Named>
             )}
-            <Select className="input" aria-label="Formula" value={code} onChange={(e) => setCode(e.target.value)}>
+            <Named label="Formula"><Select className="input" aria-label="Formula" value={code} onChange={(e) => setCode(e.target.value)}>
               <option value="">{scope === 'group' ? 'Pick the formula' : 'None: use the wider choice'}</option>
               {codes.map(([c, n]) => (
                 <option key={c} value={c}>
                   {n} ({c})
                 </option>
               ))}
-            </Select>
-            <input className="input" aria-label="Starts from (month)" type="month" min={data.month} value={month} onChange={(e) => setMonth(e.target.value)} />
+            </Select></Named>
+            <Named label="Starts from (month)"><input className="input" aria-label="Starts from (month)" type="month" min={data.month} value={month} onChange={(e) => setMonth(e.target.value)} /></Named>
           </div>
-          <input className="input" style={{ marginTop: 8, display: 'block', width: '100%', boxSizing: 'border-box' }} aria-label="Reason" placeholder="Reason (kept with the choice)" value={reason} onChange={(e) => setReason(e.target.value)} />
+          <Named label="Reason"><input className="input" style={{ marginTop: 8, display: 'block', width: '100%', boxSizing: 'border-box' }} aria-label="Reason" placeholder="Reason (kept with the choice)" value={reason} onChange={(e) => setReason(e.target.value)} /></Named>
           <ErrorNotice error={act.error} />
           <button
             className="btn btn-primary btn-sm"
@@ -653,21 +654,21 @@ function Checker({ data }: { data: PayFormulaBoard }) {
         <h2>Which formula pays here?</h2>
       </div>
       <div style={{ display: 'grid', gap: 8, gridTemplateColumns: 'repeat(auto-fill, minmax(200px, 1fr))' }}>
-        <select className="input" aria-label="Kind of pay" value={kind} onChange={(e) => setKind(e.target.value as Kind)}>
+        <Named label="Kind of pay"><select className="input" aria-label="Kind of pay" value={kind} onChange={(e) => setKind(e.target.value as Kind)}>
           <option value="guard_shift">{KIND.guard_shift}</option>
           <option value="driver_ot">{KIND.driver_ot}</option>
           <option value="staff_ot">{KIND.staff_ot}</option>
-        </select>
-        <Select className="input" aria-label="Company" value={companyId} onChange={(e) => { setCompanyId(e.target.value); setSiteId(''); }}>
+        </select></Named>
+        <Named label="Company"><Select className="input" aria-label="Company" value={companyId} onChange={(e) => { setCompanyId(e.target.value); setSiteId(''); }}>
           <option value="">Any company</option>
           {data.places.companies.map((c) => (
             <option key={c.id} value={c.id}>
               {c.name}
             </option>
           ))}
-        </Select>
+        </Select></Named>
         {kind === 'guard_shift' && (
-          <Select className="input" aria-label="Site" value={siteId} onChange={(e) => setSiteId(e.target.value)}>
+          <Named label="Site"><Select className="input" aria-label="Site" value={siteId} onChange={(e) => setSiteId(e.target.value)}>
             <option value="">Any site</option>
             {data.places.sites
               .filter((s) => !companyId || s.companyId === companyId)
@@ -676,9 +677,9 @@ function Checker({ data }: { data: PayFormulaBoard }) {
                   {s.name}
                 </option>
               ))}
-          </Select>
+          </Select></Named>
         )}
-        <input className="input" aria-label="Month" type="month" value={month} onChange={(e) => setMonth(e.target.value)} />
+        <Named label="Month"><input className="input" aria-label="Month" type="month" value={month} onChange={(e) => setMonth(e.target.value)} /></Named>
       </div>
       <button
         className="btn btn-sm"
@@ -807,8 +808,8 @@ function LawSettings({ data }: { data: PayFormulaBoard }) {
               <input className="input" type="month" min={data.month} value={month} onChange={(e) => setMonth(e.target.value)} />
             </label>
           </div>
-          <input className="input" style={{ marginTop: 8, display: 'block', width: '100%', boxSizing: 'border-box' }} aria-label="What changed in the law" placeholder="What changed in the law (e.g. the gazette)" value={note} onChange={(e) => setNote(e.target.value)} />
-          <input className="input" style={{ marginTop: 8, display: 'block', width: '100%', boxSizing: 'border-box' }} aria-label="Reason" placeholder="Reason (kept with the settings)" value={reason} onChange={(e) => setReason(e.target.value)} />
+          <Named label="What changed in the law"><input className="input" style={{ marginTop: 8, display: 'block', width: '100%', boxSizing: 'border-box' }} aria-label="What changed in the law" placeholder="What changed in the law (e.g. the gazette)" value={note} onChange={(e) => setNote(e.target.value)} /></Named>
+          <Named label="Reason"><input className="input" style={{ marginTop: 8, display: 'block', width: '100%', boxSizing: 'border-box' }} aria-label="Reason" placeholder="Reason (kept with the settings)" value={reason} onChange={(e) => setReason(e.target.value)} /></Named>
           <ErrorNotice error={act.error} />
           <div className="row" style={{ gap: 6, marginTop: 8 }}>
             <button

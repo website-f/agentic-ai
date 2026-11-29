@@ -1,4 +1,5 @@
 import { Select } from '../SearchSelect';
+import { Named } from '../named';
 import { useState, type ReactNode } from 'react';
 import { DataTable, type DtColumn, type DtFilter } from '../DataTable';
 import { FirstAidKitIcon, GiftIcon, MegaphoneIcon, PlusIcon, QuestionIcon, ShieldWarningIcon, StampIcon } from '@phosphor-icons/react';
@@ -425,13 +426,13 @@ function SpeakUp({ data }: { data: GrcBoard }) {
         <Card title="Check a report" sub="Use the receipt code you were given.">
           <div className="gv-stack-sm">
             <div className="gv-inline">
-              <input
+              <Named label="Receipt code"><input
                 className="input"
                 aria-label="Receipt code"
                 placeholder="Receipt code, e.g. SU-0001-K7Q"
                 value={code}
                 onChange={(e) => setCode(e.target.value)}
-              />
+              /></Named>
               <button
                 className="btn btn-sm"
                 disabled={check.busy || !code.trim()}
@@ -637,7 +638,7 @@ function GiftLine({ g: row }: { g: GrcBoard['gifts'][number] }) {
       {row.canDecide && (
         <div className="gv-box">
           <div className="gv-box-title">Decide</div>
-          <input className="input" aria-label="Note" placeholder="Comment (needed to let them keep it)" value={note} onChange={(e) => setNote(e.target.value)} />
+          <Named label="Note"><input className="input" aria-label="Note" placeholder="Comment (needed to let them keep it)" value={note} onChange={(e) => setNote(e.target.value)} /></Named>
           <div className="gv-btns">
             {(['approved', 'return', 'donate', 'refused'] as const)
               .filter((o) => o !== 'approved' || (!g.cash && g.counterpartyKind !== 'PUBLIC_OFFICIAL'))
@@ -760,12 +761,12 @@ function OblLine({ o: row }: { o: Obl }) {
       {row.role === 'auditor' && o.evidence && !o.checked && (
         <div className="gv-box">
           <div className="gv-box-title">Check the proof</div>
-          <input className="input" aria-label="Check note" placeholder="Comment (needed to approve or reject)" value={note} onChange={(e) => setNote(e.target.value)} />
+          <Named label="Check note"><input className="input" aria-label="Check note" placeholder="Comment (needed to approve or reject)" value={note} onChange={(e) => setNote(e.target.value)} /></Named>
           <div className="gv-btns">
-            <button className="btn btn-sm btn-primary" disabled={act.busy || !note.trim()} onClick={() => act.run(() => api.grcCheck(o.id, true, note), 'Proof accepted.')}>
+            <button className="btn btn-sm btn-primary btn-decide-yes" disabled={act.busy || !note.trim()} onClick={() => act.run(() => api.grcCheck(o.id, true, note), 'Proof accepted.')}>
               Accept proof
             </button>
-            <button className="btn btn-sm" disabled={act.busy || !note.trim()} onClick={() => act.run(() => api.grcCheck(o.id, false, note), 'Proof rejected.')}>
+            <button className="btn btn-sm btn-decide-no" disabled={act.busy || !note.trim()} onClick={() => act.run(() => api.grcCheck(o.id, false, note), 'Proof rejected.')}>
               Reject
             </button>
           </div>
@@ -987,11 +988,11 @@ function ReviewLine({ t }: { t: GrcBoard['toReview'][number] }) {
       <div className="gv-box">
         <input className="input" aria-label="Review note" placeholder="Comment (needed to agree or send it back)" value={note} onChange={(e) => setNote(e.target.value)} />
         <div className="gv-btns">
-          <button className="btn btn-sm btn-primary" disabled={act.busy || !note.trim()} onClick={() => act.run(() => api.whistleReview(r.id, true, note), 'Agreed and closed.')}>
+          <button className="btn btn-sm btn-primary btn-decide-yes" disabled={act.busy || !note.trim()} onClick={() => act.run(() => api.whistleReview(r.id, true, note), 'Agreed and closed.')}>
             Agree and close
           </button>
           <button
-            className="btn btn-sm"
+            className="btn btn-sm btn-decide-no"
             disabled={act.busy || note.trim().length < 3}
             onClick={() => act.run(() => api.whistleReview(r.id, false, note), 'Sent back for more investigation.')}
           >
@@ -1032,14 +1033,14 @@ function ReporterThread({ s, onChanged }: { s: Awaited<ReturnType<typeof api.whi
       )}
       {s.canWrite && (
         <>
-          <textarea
+          <Named label="Your answer"><textarea
             className="input"
             rows={2}
             aria-label="Your answer"
             placeholder={closed ? 'Treated badly for reporting? Say what happened and when.' : 'Answer the handler, or add something you remember'}
             value={text}
             onChange={(e) => setText(e.target.value)}
-          />
+          /></Named>
           <div className="gv-btns">
             {!closed && (
               <button
@@ -1118,13 +1119,13 @@ function ReportLine({ h }: { h: GrcBoard['handled'][number] }) {
       )}
       {(r.status !== 'closed' || h.replyWaiting) && (
         <div className="gv-inline">
-          <input
+          <Named label="Message to the reporter"><input
             className="input"
             aria-label="Message to the reporter"
             placeholder="Message to the reporter (a question, or where it stands)"
             value={msg}
             onChange={(e) => setMsg(e.target.value)}
-          />
+          /></Named>
           <button className="btn btn-sm" disabled={act.busy || msg.trim().length < 10} onClick={() => act.run(() => api.whistleMessage(r.id, msg), 'Sent to the reporter.').then((x) => x && setMsg(''))}>
             Send to reporter
           </button>

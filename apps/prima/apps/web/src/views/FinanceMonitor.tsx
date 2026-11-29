@@ -1,8 +1,13 @@
 import { Select } from '../SearchSelect';
+import { Help } from '../help';
+import { Named } from '../named';
 import { useState } from 'react';
 import { api, type FinCeoSummary, type FinSiteProfit, type FinUnbilled } from '../api';
 import { Chip, ErrorNotice, Kpi, Loading, dateTimeLabel, useAction, useLoad } from '../ui';
 import { DataTable, type DtColumn, type DtFilter } from '../DataTable';
+import { SitePnlPanel } from './SitePnl';
+import { ProfitControlsPanel } from './ProfitControls';
+import { Kpis } from '../kpis';
 
 /**
  * Finance monitoring F1-F3 (Fauzan, 11 Nov 2026): unbilled sites, profit per site against a target margin, and one page
@@ -137,14 +142,14 @@ export function UnbilledSitesPanel({ companyId }: { companyId?: string }) {
         <h3>Every site with guards is billed, {data.period}</h3>
         <input className="input" type="month" style={{ width: 160 }} value={month} onChange={(e) => e.target.value && setMonth(e.target.value)} aria-label="Month" />
       </div>
-      <p className="muted small" style={{ padding: '0 12px' }}>
+      <Help className="muted small" style={{ padding: '0 12px' }}>
         From attendance: every site where guards clocked hours, and every site with a live contract. A flag is cleared only by a Finance reviewer with a reason, never by whoever recorded the invoice.
-      </p>
+      </Help>
       <ErrorNotice error={act.error} />
-      <div className="kpis">
+      <Kpis>
         <Kpi label="Sites flagged" value={companies.reduce((k, c) => k + c.sitesFlagged, 0)} tone={companies.some((c) => c.sitesFlagged) ? 'crit' : 'ok'} />
         <Kpi label="Open flags" value={companies.reduce((k, c) => k + c.open, 0)} tone={companies.some((c) => c.open) ? 'warn' : 'ok'} />
-      </div>
+      </Kpis>
       {companies.length === 0 && <p className="muted" style={{ padding: 12 }}>No site had guards or a live contract in {data.period}.</p>}
       {companies.length > 0 && openCount === 0 && <p className="muted" style={{ padding: '0 12px' }}>No open flags: every site is billed.</p>}
       {companies.length > 0 && (
@@ -248,13 +253,13 @@ export function SiteProfitPanel() {
         <h3>Profit per site, {data.month}</h3>
         <input className="input" type="month" style={{ width: 160 }} value={month} onChange={(e) => e.target.value && setMonth(e.target.value)} aria-label="Month" />
       </div>
-      <p className="notice" data-tone="info">
+      <Help className="notice" data-tone="info">
         {data.basis}. Costs: guard pay (overtime at the pay law rate), employer EPF, SOCSO, EIS and levy, hostel, Goodwill items, shared costs per guard and the management fee where the FD or the CEO says it comes off site profit.
-      </p>
-      <div className="kpis">
+      </Help>
+      <Kpis>
         <Kpi label="Sites under target" value={data.belowTarget} tone={data.belowTarget ? 'crit' : 'ok'} note={data.targets.group?.pct == null ? 'Group target not set' : `Group target ${data.targets.group.pct}%`} />
         <Kpi label="Sites" value={data.sites.length} tone="neutral" />
-      </div>
+      </Kpis>
       {/* P107: one data table (search, filters, sort, pages; cards on a phone); a row still opens its cost detail under it. */}
       <div style={{ padding: '0 12px 12px' }}>
         <DataTable
@@ -303,7 +308,7 @@ function TargetForm({ data, onSaved }: { data: FinSiteProfit; onSaved: () => voi
     <div className="panel" style={{ margin: 12 }}>
       <h4>Target margin (the FD or the CEO, with a reason)</h4>
       <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
-        <Select className="input" value={companyId} onChange={(e) => setCompanyId(e.target.value)} aria-label="For">
+        <Named label="For"><Select className="input" value={companyId} onChange={(e) => setCompanyId(e.target.value)} aria-label="For">
           <option value="">Group default</option>
           {data.targets.companies.map((c) => (
             <option key={c.companyId} value={c.companyId}>
@@ -311,7 +316,7 @@ function TargetForm({ data, onSaved }: { data: FinSiteProfit; onSaved: () => voi
               {c.own?.pct != null ? ` (now ${c.own.pct}%)` : ''}
             </option>
           ))}
-        </Select>
+        </Select></Named>
         <input className="input" style={{ width: 120 }} inputMode="decimal" placeholder="% (empty clears)" value={pct} onChange={(e) => setPct(e.target.value)} />
       </div>
       <label className="field">
@@ -442,9 +447,9 @@ export function CeoSummaryTab() {
           Print
         </button>
       </div>
-      <p className="muted small">
+      <Help className="muted small">
         {data.ready ? 'Ready: the month closed on the 15th.' : 'Not final yet: the month closes on the 15th.'} A figure from SQL Account older than {data.staleHours} hours shows Unknown. Read-only.
-      </p>
+      </Help>
       {/* P107: the group line (the old table's first row) sits above the companies table, figure for figure. */}
       <h4 style={{ margin: '12px 0 4px' }}>Group ({t.companies})</h4>
       <div className="kpis">
@@ -478,6 +483,8 @@ export function FinanceSitesTab() {
     <>
       <UnbilledSitesPanel />
       <SiteProfitPanel />
+      <SitePnlPanel />
+      <ProfitControlsPanel />
     </>
   );
 }

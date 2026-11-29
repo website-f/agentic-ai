@@ -222,10 +222,10 @@ export function BuyFlow({ row, data }: { row: PurchaseRow; data: ItBoard }) {
           <input className="input" aria-label="Note" placeholder={row.canDecide ? 'Comment (needed to approve or reject)' : 'Note (needed to reject)'} value={note} onChange={(e) => setNote(e.target.value)} />
           {row.canDecide ? (
             <div className="iw-actions">
-              <button className="btn btn-sm btn-primary" disabled={act.busy || !note.trim()} onClick={() => void step('decide', { decision: 'approve', note }, 'Approved.')}>
+              <button className="btn btn-sm btn-primary btn-decide-yes" disabled={act.busy || !note.trim()} onClick={() => void step('decide', { decision: 'approve', note }, 'Approved.')}>
                 Approve
               </button>
-              <button className="btn btn-sm" disabled={act.busy || !note.trim()} onClick={() => void step('decide', { decision: 'reject', note }, 'Rejected.')}>
+              <button className="btn btn-sm btn-decide-no" disabled={act.busy || !note.trim()} onClick={() => void step('decide', { decision: 'reject', note }, 'Rejected.')}>
                 Reject
               </button>
             </div>
@@ -1087,7 +1087,7 @@ function PartLine(p: {
         <div className="iw-naming">
           <input className="input" aria-label="What to fix" placeholder="What to fix" value={note} onChange={(e) => setNote(e.target.value)} />
           <div className="iw-actions">
-            <button className="btn btn-sm" disabled={act.busy || note.trim().length < 5} onClick={() => void act.run(() => api.itAct('tender', { id: p.tenderId, step: 'reopen', index: p.k, note }), 'Sent back.')}>
+            <button className="btn btn-sm btn-decide-no" disabled={act.busy || note.trim().length < 5} onClick={() => void act.run(() => api.itAct('tender', { id: p.tenderId, step: 'reopen', index: p.k, note }), 'Sent back.')}>
               Send back
             </button>
           </div>

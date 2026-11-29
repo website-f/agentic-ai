@@ -11,7 +11,7 @@ const fresh = (today = TODAY) => {
   const svc = new PrimaService(store, () => now);
   return { ds, store, svc, at: (d: string) => (now = myt(d, '09:00')) };
 };
-type Mine = { reports: { id: string; kind: string; owner: boolean; status: string; scopeName: string; name: string; period: string }[]; canRun: boolean; month: string | null };
+type Mine = { reports: { id: string; kind: string; owner: boolean; status: string; scopeName: string; name: string; period: string; every: 'monthly' | 'weekly' }[]; canRun: boolean; month: string | null };
 
 describe('Monthly reports made by Prima', () => {
   it('makes the company reports for last month when the company office opens Reports, owned by that office only', async () => {
@@ -19,7 +19,7 @@ describe('Monthly reports made by Prima', () => {
     const cm = await svc.user('u-cm-sasa');
     const mine = (await svc.autoReportAct(cm, 'mine', {})) as Mine;
     expect(mine.month).toBe('2026-11');
-    const own = mine.reports.filter((r) => r.kind === 'company');
+    const own = mine.reports.filter((r) => r.kind === 'company' && r.every === 'monthly');
     expect(own.length).toBeGreaterThan(0);
     expect(own.every((r) => r.owner && r.period === '2026-11' && r.status === 'made')).toBe(true);
     // Another company's office sees none of Sasa's.
@@ -27,14 +27,14 @@ describe('Monthly reports made by Prima', () => {
     expect(other.reports.some((r) => own.some((o) => o.id === r.id))).toBe(false);
     // Opening again makes no second copy.
     const again = (await svc.autoReportAct(cm, 'mine', {})) as Mine;
-    expect(again.reports.filter((r) => r.kind === 'company').length).toBe(own.length);
+    expect(again.reports.filter((r) => r.kind === 'company' && r.every === 'monthly').length).toBe(own.length);
   });
 
   it('fills figures from Prima records, lets the owner key in and upload, then sends to the Director Office', async () => {
     const { svc, store } = fresh();
     const cm = await svc.user('u-cm-sasa');
     const mine = (await svc.autoReportAct(cm, 'mine', {})) as Mine;
-    const r = mine.reports.find((x) => x.kind === 'company')!;
+    const r = mine.reports.find((x) => x.kind === 'company' && x.every === 'monthly')!;
     const v = (await svc.autoReportAct(cm, 'view', { id: r.id })) as { sectionsList: { title: string; lines: string[] }[] };
     expect(v.sectionsList.some((s) => s.lines.some((l) => /Headcount|invoices|Shifts/.test(l)))).toBe(true);
     const last = v.sectionsList.length - 1;
@@ -59,7 +59,7 @@ describe('Monthly reports made by Prima', () => {
     const { svc } = fresh();
     const hr = await svc.user('u-pwvsb-hr');
     const mine = (await svc.autoReportAct(hr, 'mine', {})) as Mine;
-    const dept = mine.reports.filter((r) => r.kind === 'department');
+    const dept = mine.reports.filter((r) => r.kind === 'department' && r.every === 'monthly');
     expect(dept.length).toBeGreaterThan(0);
     expect(dept.every((r) => r.owner)).toBe(true);
     const v = (await svc.autoReportAct(hr, 'view', { id: dept[0].id })) as { sectionsList: { title: string; lines: string[] }[] };
@@ -118,6 +118,6 @@ describe('Monthly reports made by Prima', () => {
     const { svc } = fresh('2026-11-23');
     // 23 Nov is after the 1st, so October is the month; nothing is made for the month still running.
     const mine = (await svc.autoReportAct(await svc.user('u-cm-sasa'), 'mine', {})) as Mine;
-    expect(mine.reports.every((r) => r.period === '2026-10')).toBe(true);
+    expect(mine.reports.filter((r) => r.every === 'monthly').every((r) => r.period === '2026-10')).toBe(true);
   });
 });

@@ -1,5 +1,5 @@
 import { CanActivate, ExecutionContext, ForbiddenException, Injectable, ServiceUnavailableException, UnauthorizedException, createParamDecorator } from '@nestjs/common';
-import { RULES, accessClosed, dateOf, fromMs, inPilot, rolloutAdmits, rolloutsOn, type User } from '@prima/core';
+import { RULES, accessClosed, dateOf, fromMs, inPilot, rolloutAdmits, rolloutsOn, type User, inFinanceRollout, checkWebSession, WEB_SESSION_ID, WEB_SESSION_MESSAGES, type WebSession } from '@prima/core';
 import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
 import type { Request } from 'express';
 import { Db } from './db';
@@ -48,6 +48,53 @@ export interface AuthedRequest extends Request {
   office?: OfficeCall;
   /** Set only for a guard's own phone token (guard-phone.ts): the open sign-in session it belongs to. */
   guardSessionId?: string;
+  /** This browser tab's signed-in-computer line (rule WEB-IDLE-LOCK), when the tab sent one. */
+  webSessionId?: string;
+}
+
+/** Whether module web-sessions-v1 is applied; checked at most once a minute. */
+let webSessionsTable: { ok: boolean; at: number } | null = null;
+async function webSessionsOn(db: Db): Promise<boolean> {
+  if (webSessionsTable && Date.now() - webSessionsTable.at < 60_000) return webSessionsTable.ok;
+  const r = await db.pool.query(`SELECT to_regclass($1) IS NOT NULL AS ok`, ['prima.web_sessions']);
+  webSessionsTable = { ok: r?.rows?.[0]?.ok === true, at: Date.now() };
+  return webSessionsTable.ok;
+}
+export function resetWebSessionsCache(): void {
+  webSessionsTable = null;
+}
+
+const header1 = (req: Request, name: string): string => {
+  const v = req.headers[name];
+  return (Array.isArray(v) ? v[0] : v) ?? '';
+};
+
+/**
+ * Signed-in computers (Fauzan, 29 Nov 2026; rule WEB-IDLE-LOCK; module web-sessions-v1). The tab's line is started,
+ * kept awake by the person's own use, or refused: left alone past the limit, signed out by the person elsewhere, or
+ * signed out by the CEO or the IT Manager. A refusal is 401 with code session_locked, so the screen asks for a new
+ * Microsoft sign-in with the password. Without the module nothing is checked. A tab that sends no line is let through
+ * unless WEB_SESSION_REQUIRED=true (set it once every staff browser runs the current Prima).
+ */
+export async function webSessionGate(db: Db, req: AuthedRequest, userId: string, known?: User): Promise<void> {
+  if (!(await webSessionsOn(db))) return;
+  const id = header1(req, 'x-prima-session');
+  if (!id) {
+    if (process.env.WEB_SESSION_REQUIRED === 'true') throw new UnauthorizedException({ message: 'Reload Prima to sign in again.', code: 'session_locked' });
+    return;
+  }
+  if (!WEB_SESSION_ID.test(id)) throw new UnauthorizedException({ message: 'Reload Prima to sign in again.', code: 'session_locked' });
+  const user = known ?? ((await db.pool.query('SELECT data FROM prima.users WHERE id = $1', [userId])).rows[0]?.data as User | undefined);
+  if (!user) throw new UnauthorizedException('Sign in again.');
+  const existing = ((await db.pool.query('SELECT data FROM prima.web_sessions WHERE id = $1', [id])).rows[0]?.data as WebSession | undefined) ?? null;
+  const c = checkWebSession({ existing, user, id, label: header1(req, 'x-prima-device'), idleSeconds: Number(header1(req, 'x-prima-idle')), nowMs: Date.now() });
+  if (c.kind === 'new') {
+    await db.pool.query('INSERT INTO prima.web_sessions (id, company_id, data) VALUES ($1, $2, $3) ON CONFLICT (id) DO NOTHING', [id, c.session.companyId, c.session]);
+  } else if (c.patch) {
+    await db.pool.query('UPDATE prima.web_sessions SET data = data || $2::jsonb WHERE id = $1', [id, JSON.stringify(c.patch)]);
+  }
+  if (c.kind === 'locked') throw new UnauthorizedException({ message: WEB_SESSION_MESSAGES[c.reason], code: 'session_locked' });
+  req.webSessionId = id;
 }
 
 /**
@@ -206,6 +253,7 @@ export class AuthGuard implements CanActivate {
     verifiedEntraAssertions.delete(req);
     delete req.office;
     req.guardSessionId = undefined;
+    req.webSessionId = undefined;
     // The Agentic Office (office.ts): a signed call naming a staff record. Once the headers are present the call
     // must verify; it never falls through to another way in.
     if (isOfficeCall(req.headers as Record<string, unknown>)) {
@@ -236,7 +284,9 @@ export class AuthGuard implements CanActivate {
     if (c.kind === 'unavailable') throw new ServiceUnavailableException('Microsoft sign-in cannot be checked right now. Try again in a minute.');
     if (c.kind === 'invalid' && c.microsoft) throw new UnauthorizedException('Sign in again with Microsoft.');
     if (c.kind === 'entra') {
-      req.userId = (await userForEntra(this.db, c.who)).id;
+      const user = await userForEntra(this.db, c.who);
+      await webSessionGate(this.db, req, user.id, user);
+      req.userId = user.id;
       verifiedEntraAssertions.set(req, Object.freeze({ userId: req.userId, oid: c.who.oid, tenantId: c.who.tid, accessToken: c.token }));
       return true;
     }
@@ -246,10 +296,14 @@ export class AuthGuard implements CanActivate {
       const user = await this.db.asUser(userId, async (_svc, u) => u);
       if (!leadershipOnboardingPermits(user)) throw new ForbiddenException('Prima is in leadership-only onboarding mode.');
     }
+    await webSessionGate(this.db, req, userId);
     req.userId = userId;
     return true;
   }
 }
+
+/** This request's signed-in-computer line, or null (no module, or the tab sent none). */
+export const WebSessionId = createParamDecorator((_: unknown, ctx: ExecutionContext): string | null => ctx.switchToHttp().getRequest<AuthedRequest>().webSessionId ?? null);
 
 /** The guard phone session of this request; refused when the request did not come from a signed-in guard phone. */
 export const GuardSession = createParamDecorator((_: unknown, ctx: ExecutionContext): string => {

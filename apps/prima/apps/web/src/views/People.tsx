@@ -1,3 +1,5 @@
+import { Help } from '../help';
+import { Named } from '../named';
 import { OpeningBalancesButton } from './OpeningBalances';
 import { HrListsButton } from './HrLists';
 import { FileHelper } from './BulkHelper';
@@ -10,7 +12,7 @@ import { api, type GuardProfile, type PersonDetail } from '../api';
 import { useApp } from '../App';
 import { Chip, Drawer, ErrorNotice, ExpiryChip, Findings, Kpi, Loading, dateLabel, dayLabel, hhmm, useAction, useLoad } from '../ui';
 import { Avatar, Card, Facts, PageHead, Person, Stat, Stats } from '../kit';
-import { LeaveForm } from './Leave';
+import { LeaveChangeButtons, LeaveForm } from './Leave';
 import { SocsoTab } from './Socso';
 import { ClaimsPolicy, DisciplinePolicy, HiringChecklist, HospitalClaims, MedicalHistory, Sec } from './HrFile';
 import { SHIFT_STATE } from './shared';
@@ -24,6 +26,7 @@ import { GuardPhoneBulkCodes, GuardPhoneCard } from './GuardPhoneOffice';
 import { StaffBulkBar, StaffPersonActions, useStaffChangeRights, type BulkPerson, type StaffChangeRights } from './StaffBulk';
 import { OfficeMemberCard } from './OfficeMemberCard';
 import '../styles/people.css';
+import { Kpis } from '../kpis';
 
 export function People({ openPersonId }: { openPersonId?: string }) {
   const { companyId: chosen, me } = useApp();
@@ -492,7 +495,7 @@ function AccessSection({ data }: { data: PersonDetail }) {
         </div>
         {data.canSetPin && p.status === 'active' && (
           <div className="list-item pp-pin">
-            <input
+            <Named label="New PIN"><input
               className="input"
               type="password"
               inputMode="numeric"
@@ -502,7 +505,7 @@ function AccessSection({ data }: { data: PersonDetail }) {
               maxLength={6}
               value={pin}
               onChange={(e) => setPin(e.target.value.replace(/\D/g, ''))}
-            />
+            /></Named>
             <button
               className="btn btn-primary btn-sm"
               disabled={act.busy || pin.length < 4}
@@ -532,12 +535,12 @@ function AccessSection({ data }: { data: PersonDetail }) {
             )}
             {closing === a.userId && (
               <div className="pp-form">
-                <input className="input" aria-label="Reason" placeholder="Reason, e.g. resigned, contract ended, dismissed" value={reason} onChange={(e) => setReason(e.target.value)} />
+                <Named label="Reason"><input className="input" aria-label="Reason" placeholder="Reason, e.g. resigned, contract ended, dismissed" value={reason} onChange={(e) => setReason(e.target.value)} /></Named>
                 <label className="field">
                   <span className="label">From (empty means now)</span>
                   <input className="input" type="date" aria-label="Close from" value={from} onChange={(e) => setFrom(e.target.value)} />
                 </label>
-                <p className="muted small">From that day Prima refuses this account and its company grants end. IT still disables the Microsoft account.</p>
+                <Help className="muted small">From that day Prima refuses this account and its company grants end. IT still disables the Microsoft account.</Help>
                 <div className="pp-actions">
                   <button className="btn btn-sm" onClick={() => setClosing(null)}>
                     Cancel
@@ -648,11 +651,11 @@ export function HoursTab({ d, self }: { d: GuardProfile; self?: boolean }) {
   const m = d.hours;
   return (
     <div className="pp-tab">
-      <div className="kpis">
+      <Kpis>
         <Kpi label="Hours this month" value={m.thisMonth.hours} note={`${m.thisMonth.days} days, ${m.thisMonth.overtimeHours} h overtime`} />
         <Kpi label="Hours last month" value={m.lastMonth.hours} note={`${m.lastMonth.days} days, ${m.lastMonth.overtimeHours} h overtime`} />
         <Kpi label="Missed shifts this month" value={m.thisMonth.missed} tone={m.thisMonth.missed ? 'warn' : 'ok'} note={`${m.thisMonth.late} late`} />
-      </div>
+      </Kpis>
       {!d.pay && d.access.pay && jaOwns('payroll') && <p className="pp-note">Pay and payslips are in the JA Group app.</p>}
       {d.pay && (
         <Sec title="Pay this month (estimate)">
@@ -682,7 +685,7 @@ export function HoursTab({ d, self }: { d: GuardProfile; self?: boolean }) {
               ))}
             </div>
           )}
-          <p className="pp-note">An estimate from clock-in times, before payroll. EPF, SOCSO, EIS and tax deductions come with the payroll rules and payslips.</p>
+          <Help className="pp-note">An estimate from clock-in times, before payroll. EPF, SOCSO, EIS and tax deductions come with the payroll rules and payslips.</Help>
         </Sec>
       )}
       <Sec title="Hours day by day, this month">
@@ -717,7 +720,7 @@ export function LeaveTab({ d, personId, self }: { d: GuardProfile; personId: str
   const b = d.leave.balances;
   return (
     <div className="pp-tab">
-      <div className="kpis">
+      <Kpis>
         <Kpi
           label="Annual leave left"
           value={b.annual.left}
@@ -727,14 +730,14 @@ export function LeaveTab({ d, personId, self }: { d: GuardProfile; personId: str
         <Kpi label="With hospitalisation" value={b.hospital.left} note={`of ${b.hospital.entitled} days a year`} />
         {b.maternity.entitled > 0 && <Kpi label="Maternity leave" value={b.maternity.entitled} note={b.maternity.taken ? `${b.maternity.taken} taken this year` : 'consecutive days a birth'} />}
         {b.paternity.entitled > 0 && <Kpi label="Paternity leave" value={b.paternity.entitled - b.paternity.taken} note={`of ${b.paternity.entitled} days a birth`} />}
-      </div>
+      </Kpis>
       <div className="pp-bar">
-        <p className="pp-note">
+        <Help className="pp-note">
           {b.years} year{b.years === 1 ? '' : 's'} of service. {b.note ? `${b.note} ` : ''}
           {b.lapse ? `${b.lapse.days} annual leave day(s) left lapse on ${b.lapse.on}${b.lapse.carryForward ? ` (up to ${b.lapse.carryForward} carry into next year)` : ''}. ` : ''}
           {b.opening ? `Includes the opening balance before Prima (to ${b.opening.asAt}): annual ${b.opening.annual}, sick ${b.opening.sick}, hospital ${b.opening.hospital} days. ` : ''}
           {!self && b.rule.source}
-        </p>
+        </Help>
         {d.access.requestLeave && !asking && (
           <button className="btn btn-sm btn-primary" onClick={() => setAsking(true)}>
             {self ? 'Ask for leave' : 'Ask for leave for this person'}
@@ -757,11 +760,13 @@ export function LeaveTab({ d, personId, self }: { d: GuardProfile; personId: str
                   {q.reason}
                   {q.decidedBy ? ` · ${q.status} by ${q.decidedBy}` : ''}
                   {q.decisionNote ? `: ${q.decisionNote}` : ''}
+                  {(q.changes ?? []).map((c) => ` · ${c.kind === 'cut_short' ? `cut short to ${dateLabel(c.after?.to ?? q.to)} (was to ${dateLabel(c.before.to)})` : c.kind} by ${c.by}: ${c.note}`).join('')}
                   {q.proofIds.length ? ` · ${q.kind === 'SICK' || q.kind === 'HOSPITAL' ? 'MC' : 'document'} uploaded` : ''}
                 </div>
               </div>
               <div className="pp-chips">
-                <Chip tone={q.status === 'approved' ? 'ok' : q.status === 'rejected' ? 'crit' : 'warn'}>{q.status}</Chip>
+                <Chip tone={q.status === 'approved' ? 'ok' : q.status === 'rejected' ? 'crit' : q.status === 'cancelled' ? 'info' : 'warn'}>{q.status}</Chip>
+                <LeaveChangeButtons id={q.id} can={q.canChange} from={q.from} to={q.to} />
                 {q.status === 'rejected' && d.access.requestLeave && !asking && !d.leave.requests.some((x) => x.correctsId === q.id) && (
                   <button
                     className="btn btn-sm"
@@ -910,15 +915,15 @@ export function DisciplineAppealBox({ x, self, onChange }: { x: DisciplineEntry;
       )}
       {open && (x.canAppealOwn || canRecord) && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-          <textarea className="input" rows={3} placeholder={x.canAppealOwn ? 'Why you appeal, in your own words and language' : "The guard's grounds, from their letter"} aria-label="Grounds of appeal" value={f.text} onChange={(e) => setF({ ...f, text: e.target.value })} />
-          <Select className="select" aria-label="Language of the appeal" value={f.lang} onChange={(e) => setF({ ...f, lang: e.target.value })}>
+          <Named label="Grounds of appeal"><textarea className="input" rows={3} placeholder={x.canAppealOwn ? 'Why you appeal, in your own words and language' : "The guard's grounds, from their letter"} aria-label="Grounds of appeal" value={f.text} onChange={(e) => setF({ ...f, text: e.target.value })} /></Named>
+          <Named label="Language of the appeal"><Select className="select" aria-label="Language of the appeal" value={f.lang} onChange={(e) => setF({ ...f, lang: e.target.value })}>
             <option value="">Language: the guard's mother tongue</option>
             {Object.entries(APPEAL_LANG_LABEL).map(([k, l]) => (
               <option key={k} value={k}>
                 {l}
               </option>
             ))}
-          </Select>
+          </Select></Named>
           <button
             className="btn btn-sm btn-primary"
             style={{ alignSelf: 'flex-start' }}
@@ -935,26 +940,26 @@ export function DisciplineAppealBox({ x, self, onChange }: { x: DisciplineEntry;
       {x.canDecideAppeal && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
           <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
-            <Select className="select" aria-label="Appeal decision" value={f.result} onChange={(e) => setF({ ...f, result: e.target.value })}>
+            <Named label="Appeal decision"><Select className="select" aria-label="Appeal decision" value={f.result} onChange={(e) => setF({ ...f, result: e.target.value })}>
               <option value="">Decision</option>
               {Object.entries(APPEAL_RESULT_LABEL).map(([k, l]) => (
                 <option key={k} value={k}>
                   {l}
                 </option>
               ))}
-            </Select>
+            </Select></Named>
             {f.result === 'varied' && (
-              <Select className="select" aria-label="Varied to" value={f.variedTo} onChange={(e) => setF({ ...f, variedTo: e.target.value })}>
+              <Named label="Varied to"><Select className="select" aria-label="Varied to" value={f.variedTo} onChange={(e) => setF({ ...f, variedTo: e.target.value })}>
                 <option value="">Lighter step</option>
                 {LIGHTER_STEPS.map((k) => (
                   <option key={k} value={k}>
                     {STEP_LABEL_SHORT[k]}
                   </option>
                 ))}
-              </Select>
+              </Select></Named>
             )}
           </div>
-          <input className="input" placeholder="Reasons in writing (needed)" aria-label="Reasons for the appeal decision" value={f.text} onChange={(e) => setF({ ...f, text: e.target.value })} />
+          <Named label="Reasons for the appeal decision"><input className="input" placeholder="Reasons in writing (needed)" aria-label="Reasons for the appeal decision" value={f.text} onChange={(e) => setF({ ...f, text: e.target.value })} /></Named>
           <button
             className="btn btn-sm btn-primary"
             style={{ alignSelf: 'flex-start' }}
@@ -1043,7 +1048,7 @@ function AgeExceptionSection({ data }: { data: PersonDetail }) {
       )}
       {canDecide && !over && (
         <div className="row" style={{ flexWrap: 'wrap', gap: 8, marginTop: 8 }}>
-          {!inForce && <input className="input" type="date" value={until} min={today} onChange={(e) => setUntil(e.target.value)} style={{ maxWidth: 170 }} aria-label="Last day of the exception" />}
+          {!inForce && <Named label="Last day of the exception"><input className="input" type="date" value={until} min={today} onChange={(e) => setUntil(e.target.value)} style={{ maxWidth: 170 }} aria-label="Last day of the exception" /></Named>}
           <input className="input" placeholder="Reason (at least 10 letters)" value={reason} onChange={(e) => setReason(e.target.value)} style={{ flex: 1, minWidth: 200 }} />
           {inForce ? (
             <button className="btn btn-sm" disabled={act.busy || reason.trim().length < 10} onClick={() => act.run(() => api.decideAgeException(p.id, { action: 'end', reason }), 'Exception ended')}>

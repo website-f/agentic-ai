@@ -1,4 +1,5 @@
 import { Select } from '../SearchSelect';
+import { Named } from '../named';
 import { useState } from 'react';
 import { ClockCountdownIcon, LightningIcon, TrayIcon } from '@phosphor-icons/react';
 import type { ProofInput } from '@prima/core';
@@ -305,7 +306,7 @@ function BillItem({ b }: { b: BillRow }) {
                         {b.can.check ? 'Checked, pass on' : 'Approve'}
                       </button>
                       <button
-                        className="btn btn-sm"
+                        className="btn btn-sm btn-decide-no"
                         disabled={act.busy || note.trim().length < 3}
                         onClick={() =>
                           act.run(() => api.hostelBillStep(bill.id, b.can.check ? 'check' : 'approve', false, note), 'Sent back to the company.')
@@ -490,7 +491,7 @@ function ChargeItem({ r }: { r: ChargeRow }) {
         {(r.canDecide || r.canAck) && (
           <>
             {r.canDecide && (
-              <input className="input hs-note" aria-label="HR note" placeholder="Note (optional)" value={note} onChange={(e) => setNote(e.target.value)} />
+              <Named label="HR note"><input className="input hs-note" aria-label="HR note" placeholder="Note (optional)" value={note} onChange={(e) => setNote(e.target.value)} /></Named>
             )}
             <ErrorNotice error={act.error} />
             <div className="hx-row-actions">
@@ -585,15 +586,15 @@ function StaysPanel({ data }: { data: HostelBoard }) {
       <p className="muted">One hostel at a time, never more people than beds. When a worker leaves, FWM writes the check-out memo: keys, room, utilities and belongings.</p>
       {data.canManageStays && data.hostels.length > 0 && (
         <div className="row" style={{ gap: 8, flexWrap: 'wrap', marginBottom: 12 }}>
-          <Select className="select" value={hostelId} onChange={(e) => setHostelId(e.target.value)} aria-label="Hostel">
+          <Named label="Hostel"><Select className="select" value={hostelId} onChange={(e) => setHostelId(e.target.value)} aria-label="Hostel">
             {data.hostels.map((h) => (
               <option key={h.hostel.id} value={h.hostel.id}>
                 {h.hostel.name} ({h.residents}/{h.hostel.beds})
               </option>
             ))}
-          </Select>
-          <input placeholder="Worker record ID" value={personId} onChange={(e) => setPersonId(e.target.value)} aria-label="Worker record ID" />
-          <input type="date" value={from} onChange={(e) => setFrom(e.target.value)} aria-label="Check-in date" />
+          </Select></Named>
+          <Named label="Worker record ID"><input value={personId} onChange={(e) => setPersonId(e.target.value)} aria-label="Worker record ID" /></Named>
+          <Named label="Check-in date"><input type="date" value={from} onChange={(e) => setFrom(e.target.value)} aria-label="Check-in date" /></Named>
           <button disabled={!hostelId || !personId || !from || checkIn.busy} onClick={() => checkIn.run(() => api.hostelCheckIn(hostelId, personId.trim(), from))}>
             Check in
           </button>

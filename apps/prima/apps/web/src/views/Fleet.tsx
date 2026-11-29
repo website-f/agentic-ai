@@ -1,4 +1,5 @@
 import { Select } from '../SearchSelect';
+import { Named } from '../named';
 import { useRef, useState } from 'react';
 import { CalendarCheckIcon, CarIcon, ClipboardTextIcon, QuestionIcon } from '@phosphor-icons/react';
 import { useApp, useRouteTab } from '../App';
@@ -527,22 +528,22 @@ function RequestLine({ r, edit, vehicles }: { r: Request; edit: boolean; vehicle
       </div>
       {edit && (
         <div className="op-act">
-          <Select className="select" aria-label="Vehicle" value={vehicleId} onChange={(e) => setVehicleId(e.target.value)}>
+          <Named label="Vehicle"><Select className="select" aria-label="Vehicle" value={vehicleId} onChange={(e) => setVehicleId(e.target.value)}>
             {vehicles.map((v) => (
               <option key={v.id} value={v.id}>
                 {v.plate} · {v.model}
               </option>
             ))}
-          </Select>
-          <input className="input" aria-label="Note" placeholder="Comment (needed to approve or reject)" value={note} onChange={(e) => setNote(e.target.value)} />
+          </Select></Named>
+          <Named label="Note"><input className="input" aria-label="Note" placeholder="Comment (needed to approve or reject)" value={note} onChange={(e) => setNote(e.target.value)} /></Named>
           <button
-            className="btn btn-primary btn-sm"
+            className="btn btn-primary btn-sm btn-decide-yes"
             disabled={act.busy || !vehicleId || !note.trim()}
             onClick={() => act.run(() => api.decideVehicleRequest(r.id, true, vehicleId, note), 'Approved.')}
           >
             Approve
           </button>
-          <button className="btn btn-sm" disabled={act.busy} onClick={() => act.run(() => api.decideVehicleRequest(r.id, false, null, note), 'Rejected.')}>
+          <button className="btn btn-sm btn-decide-no" disabled={act.busy} onClick={() => act.run(() => api.decideVehicleRequest(r.id, false, null, note), 'Rejected.')}>
             Reject
           </button>
         </div>

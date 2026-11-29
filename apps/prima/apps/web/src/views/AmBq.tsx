@@ -1,4 +1,6 @@
 import { Select } from '../SearchSelect';
+import { Help } from '../help';
+import { Named } from '../named';
 import { useEffect, useState } from "react";
 import { bqWorkbookXlsx } from "@prima/core";
 import { api, type AmBqView } from "../api";
@@ -310,11 +312,11 @@ function Editor({ data, workOrderId, reload }: { data: AmBqView; workOrderId: st
           </button>
         ) : null}
       </div>
-      <p className="muted small">
+      <Help className="muted small">
         The draft uses the site measurements and our own past awarded prices. A line with no past price stays empty: ask suppliers, and write where any
         price you enter comes from.
         {building ? " Quantities that need a factor (footing size, roof slope) say so in their working; check them against the drawings." : ""}
-      </p>
+      </Help>
       {building && (
         <div style={{ display: "grid", gap: 8, gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", marginBottom: 8 }}>
           <label className="small" style={{ display: "grid", gap: 2, gridColumn: "1 / -1" }}>
@@ -336,13 +338,13 @@ function Editor({ data, workOrderId, reload }: { data: AmBqView; workOrderId: st
           <summary className="small">Sections ({sections.length})</summary>
           {sections.map((x, i) => (
             <div key={i} className="row" style={{ gap: 6, marginTop: 4, flexWrap: "wrap" }}>
-              <input className="input" aria-label={`Section ${i + 1} letter`} value={x.code} style={{ width: 50 }} onChange={(e) => {
+              <Named label={`Section ${i + 1} letter`}><input className="input" aria-label={`Section ${i + 1} letter`} value={x.code} style={{ width: 50 }} onChange={(e) => {
                   // Lines under the old letter move with it, so renaming a section never leaves lines behind.
                   const code = e.target.value.toUpperCase().slice(0, 2);
                   setLines(lines.map((l) => (l.section === x.code ? { ...l, section: code } : l)));
                   setSections(sections.map((y, j) => (j === i ? { ...y, code } : y)));
-                }} />
-              <input className="input" aria-label={`Section ${i + 1} title`} value={x.title} style={{ flex: "1 1 220px" }} onChange={(e) => setSections(sections.map((y, j) => (j === i ? { ...y, title: e.target.value } : y)))} />
+                }} /></Named>
+              <Named label={`Section ${i + 1} title`}><input className="input" aria-label={`Section ${i + 1} title`} value={x.title} style={{ flex: "1 1 220px" }} onChange={(e) => setSections(sections.map((y, j) => (j === i ? { ...y, title: e.target.value } : y)))} /></Named>
               {!lines.some((l) => l.section === x.code) && (
                 <button className="btn btn-sm btn-ghost" onClick={() => setSections(sections.filter((_, j) => j !== i))}>
                   Remove
@@ -363,23 +365,23 @@ function Editor({ data, workOrderId, reload }: { data: AmBqView; workOrderId: st
                 <span className="small muted" style={{ width: 32 }}>
                   {bil[i]}
                 </span>
-                <Select className="input" aria-label={`Line ${i + 1} section`} value={l.section || sections[0]?.code || ""} onChange={(e) => set(i, "section", e.target.value)} style={{ width: 70 }}>
+                <Named label={`Line ${i + 1} section`}><Select className="input" aria-label={`Line ${i + 1} section`} value={l.section || sections[0]?.code || ""} onChange={(e) => set(i, "section", e.target.value)} style={{ width: 70 }}>
                   {sections.map((x) => (
                     <option key={x.code} value={x.code}>
                       {x.code}
                     </option>
                   ))}
-                </Select>
+                </Select></Named>
               </>
             )}
-            <input className="input" aria-label={`Line ${i + 1} item`} placeholder="Item" value={l.item} onChange={(e) => set(i, "item", e.target.value)} style={{ flex: "2 1 220px" }} />
-            <input className="input" aria-label={`Line ${i + 1} unit`} placeholder="Unit" value={l.unit} onChange={(e) => set(i, "unit", e.target.value)} style={{ width: 70 }} />
-            <input className="input" aria-label={`Line ${i + 1} quantity`} placeholder="Qty" inputMode="decimal" value={l.qty} onChange={(e) => set(i, "qty", e.target.value)} style={{ width: 90 }} />
-            <input className="input" aria-label={`Line ${i + 1} rate`} placeholder="Rate RM" inputMode="decimal" value={l.rate} onChange={(e) => set(i, "rate", e.target.value)} style={{ width: 100 }} />
-            <input className="input" aria-label={`Line ${i + 1} price source`} placeholder="Where the price comes from" value={l.note} onChange={(e) => set(i, "note", e.target.value)} style={{ flex: "1 1 160px" }} />
+            <Named label={`Line ${i + 1} item`}><input className="input" aria-label={`Line ${i + 1} item`} placeholder="Item" value={l.item} onChange={(e) => set(i, "item", e.target.value)} style={{ flex: "2 1 220px" }} /></Named>
+            <Named label={`Line ${i + 1} unit`}><input className="input" aria-label={`Line ${i + 1} unit`} placeholder="Unit" value={l.unit} onChange={(e) => set(i, "unit", e.target.value)} style={{ width: 70 }} /></Named>
+            <Named label={`Line ${i + 1} quantity`}><input className="input" aria-label={`Line ${i + 1} quantity`} placeholder="Qty" inputMode="decimal" value={l.qty} onChange={(e) => set(i, "qty", e.target.value)} style={{ width: 90 }} /></Named>
+            <Named label={`Line ${i + 1} rate`}><input className="input" aria-label={`Line ${i + 1} rate`} placeholder="Rate RM" inputMode="decimal" value={l.rate} onChange={(e) => set(i, "rate", e.target.value)} style={{ width: 100 }} /></Named>
+            <Named label={`Line ${i + 1} price source`}><input className="input" aria-label={`Line ${i + 1} price source`} placeholder="Where the price comes from" value={l.note} onChange={(e) => set(i, "note", e.target.value)} style={{ flex: "1 1 160px" }} /></Named>
             {building && (
               <>
-                <input className="input" aria-label={`Line ${i + 1} working`} placeholder="Working (e.g. 7.2 x 6.0)" value={l.calc} onChange={(e) => set(i, "calc", e.target.value)} style={{ flex: "1 1 160px" }} />
+                <Named label={`Line ${i + 1} working`}><input className="input" aria-label={`Line ${i + 1} working`} placeholder="Working (e.g. 7.2 x 6.0)" value={l.calc} onChange={(e) => set(i, "calc", e.target.value)} style={{ flex: "1 1 160px" }} /></Named>
                 <label className="small row" style={{ gap: 4 }}>
                   <input type="checkbox" checked={l.optional} onChange={(e) => set(i, "optional", e.target.checked)} /> Optional
                 </label>
@@ -402,8 +404,8 @@ function Editor({ data, workOrderId, reload }: { data: AmBqView; workOrderId: st
           </div>
           {drawings.map((d, i) => (
             <div key={i} className="row" style={{ gap: 6, marginTop: 4, flexWrap: "wrap" }}>
-              <input className="input" aria-label={`Drawing ${i + 1} number`} placeholder="L-01" value={d.ref} style={{ width: 80 }} onChange={(e) => setDrawings(drawings.map((y, j) => (j === i ? { ...y, ref: e.target.value } : y)))} />
-              <input className="input" aria-label={`Drawing ${i + 1} title`} placeholder="Pelan lantai" value={d.title} style={{ flex: "1 1 220px" }} onChange={(e) => setDrawings(drawings.map((y, j) => (j === i ? { ...y, title: e.target.value } : y)))} />
+              <Named label={`Drawing ${i + 1} number`}><input className="input" aria-label={`Drawing ${i + 1} number`} placeholder="L-01" value={d.ref} style={{ width: 80 }} onChange={(e) => setDrawings(drawings.map((y, j) => (j === i ? { ...y, ref: e.target.value } : y)))} /></Named>
+              <Named label={`Drawing ${i + 1} title`}><input className="input" aria-label={`Drawing ${i + 1} title`} placeholder="Pelan lantai" value={d.title} style={{ flex: "1 1 220px" }} onChange={(e) => setDrawings(drawings.map((y, j) => (j === i ? { ...y, title: e.target.value } : y)))} /></Named>
               <button className="btn btn-sm btn-ghost" onClick={() => setDrawings(drawings.filter((_, j) => j !== i))}>
                 Remove
               </button>
@@ -532,15 +534,15 @@ function Quotes({ data, workOrderId, reload }: { data: AmBqView; workOrderId: st
       {data.can.reopen && <Reopen workOrderId={workOrderId} reload={reload} />}
       {data.can.askAward && (
         <div className="row" style={{ gap: 6, flexWrap: "wrap", marginTop: 6 }}>
-          <Select className="input" aria-label="Quote to award" value={pick} onChange={(e) => setPick(e.target.value)}>
+          <Named label="Quote to award"><Select className="input" aria-label="Quote to award" value={pick} onChange={(e) => setPick(e.target.value)}>
             <option value="">Choose the quote</option>
             {bq.quotes.map((q) => (
               <option key={q.id} value={q.id}>
                 {q.contractor}
               </option>
             ))}
-          </Select>
-          <input className="input" aria-label="Reason" placeholder="Reason, if not the lowest or too few quotes" value={reason} onChange={(e) => setReason(e.target.value)} />
+          </Select></Named>
+          <Named label="Reason"><input className="input" aria-label="Reason" placeholder="Reason, if not the lowest or too few quotes" value={reason} onChange={(e) => setReason(e.target.value)} /></Named>
           <button className="btn btn-sm btn-primary" disabled={busy || !pick} onClick={ask}>
             Ask to award
           </button>
@@ -696,10 +698,10 @@ function Brief({ data, workOrderId, reload }: { data: AmBqView; workOrderId: str
       </div>
       {open && (
         <>
-          <p className="muted small">
+          <Help className="muted small">
             The Maintenance Executive or Manager fills these in from the talk with the requester and the site visit. The BQ can be drafted once every
             item marked * is in.
-          </p>
+          </Help>
           <label className="small" style={{ display: "grid", gap: 2 }}>
             Kind of job *
             <Select className="input" value={kind} onChange={(e) => setKind(e.target.value as Kind)}>
@@ -769,7 +771,7 @@ function Reopen({ workOrderId, reload }: { workOrderId: string; reload: () => vo
   return (
     <details style={{ marginTop: 8 }}>
       <summary className="btn btn-sm btn-ghost">Reopen the BQ</summary>
-      <p className="muted small">Use this when the job must go out on another route or the scope changed. The quotes so far are kept as an earlier round.</p>
+      <Help className="muted small">Use this when the job must go out on another route or the scope changed. The quotes so far are kept as an earlier round.</Help>
       <label className="small" style={{ display: "grid", gap: 2 }}>
         Reason
         <input className="input" value={reason} onChange={(e) => setReason(e.target.value)} />
@@ -840,7 +842,7 @@ function Variations({ data, workOrderId, reload }: { data: AmBqView; workOrderId
         Awarded {rm(price.awarded)} · price now <b>{rm(price.now)}</b>
         {price.now !== price.awarded ? ` (${price.voPct > 0 ? "+" : ""}${price.voPct}%)` : ""}
       </p>
-      <p className="muted small">Every change of work or price after the award goes through a variation order. The work order price changes only when it is approved.</p>
+      <Help className="muted small">Every change of work or price after the award goes through a variation order. The work order price changes only when it is approved.</Help>
       {vos.length > 0 && (
         <div className="list">
           {vos.map((v) => {
@@ -890,7 +892,7 @@ function Variations({ data, workOrderId, reload }: { data: AmBqView; workOrderId
         </div>
       )}
       {price.openVo && price.openVoCooToo && price.openVoNext === "approval" && <p className="muted small">The COO also approves {price.openVo}.</p>}
-      <p className="muted small">After approval, every variation order needs the CEO's consent and then the Chairman's before the price changes.</p>
+      <Help className="muted small">After approval, every variation order needs the CEO's consent and then the Chairman's before the price changes.</Help>
       {data.can.decideVo && price.openVo && (
         <Decide
           label={`variation order ${price.openVo}`}
@@ -913,26 +915,26 @@ function Variations({ data, workOrderId, reload }: { data: AmBqView; workOrderId
               <input className="input" value={ref} onChange={(e) => setRef(e.target.value)} />
             </label>
           </div>
-          <p className="muted small">Pick a BQ line to add or omit (a negative quantity omits), or leave it on new work. A rate other than the awarded rate needs its reason.</p>
+          <Help className="muted small">Pick a BQ line to add or omit (a negative quantity omits), or leave it on new work. A rate other than the awarded rate needs its reason.</Help>
           {lines.map((l, i) => (
             <div key={i} className="row" style={{ gap: 6, flexWrap: "wrap", marginTop: 4 }}>
-              <Select className="input" aria-label={`VO line ${i + 1}`} value={l.lineId} onChange={(e) => pickLine(i, e.target.value)}>
+              <Named label={`VO line ${i + 1}`}><Select className="input" aria-label={`VO line ${i + 1}`} value={l.lineId} onChange={(e) => pickLine(i, e.target.value)}>
                 <option value="">New work</option>
                 {bq.lines.map((b) => (
                   <option key={b.id} value={b.id}>
                     {b.id}. {b.item} ({b.unit})
                   </option>
                 ))}
-              </Select>
+              </Select></Named>
               {!l.lineId && (
                 <>
-                  <input className="input" aria-label={`Item ${i + 1}`} placeholder="Item" value={l.item} onChange={(e) => setLine(i, { item: e.target.value })} />
-                  <input className="input" aria-label={`Unit ${i + 1}`} placeholder="Unit" value={l.unit} onChange={(e) => setLine(i, { unit: e.target.value })} style={{ width: 70 }} />
+                  <Named label={`Item ${i + 1}`}><input className="input" aria-label={`Item ${i + 1}`} placeholder="Item" value={l.item} onChange={(e) => setLine(i, { item: e.target.value })} /></Named>
+                  <Named label={`Unit ${i + 1}`}><input className="input" aria-label={`Unit ${i + 1}`} placeholder="Unit" value={l.unit} onChange={(e) => setLine(i, { unit: e.target.value })} style={{ width: 70 }} /></Named>
                 </>
               )}
-              <input className="input" inputMode="decimal" aria-label={`Quantity ${i + 1}`} placeholder="Qty (+/-)" value={l.qty} onChange={(e) => setLine(i, { qty: e.target.value })} style={{ width: 90 }} />
-              <input className="input" inputMode="decimal" aria-label={`Rate ${i + 1}`} placeholder="Rate RM" value={l.rate} onChange={(e) => setLine(i, { rate: e.target.value })} style={{ width: 100 }} />
-              <input className="input" aria-label={`Note ${i + 1}`} placeholder="Note" value={l.note} onChange={(e) => setLine(i, { note: e.target.value })} />
+              <Named label={`Quantity ${i + 1}`}><input className="input" inputMode="decimal" aria-label={`Quantity ${i + 1}`} placeholder="Qty (+/-)" value={l.qty} onChange={(e) => setLine(i, { qty: e.target.value })} style={{ width: 90 }} /></Named>
+              <Named label={`Rate ${i + 1}`}><input className="input" inputMode="decimal" aria-label={`Rate ${i + 1}`} placeholder="Rate RM" value={l.rate} onChange={(e) => setLine(i, { rate: e.target.value })} style={{ width: 100 }} /></Named>
+              <Named label={`Note ${i + 1}`}><input className="input" aria-label={`Note ${i + 1}`} placeholder="Note" value={l.note} onChange={(e) => setLine(i, { note: e.target.value })} /></Named>
               {lines.length > 1 && (
                 <button className="btn btn-sm btn-ghost" onClick={() => setLines(lines.filter((_, j) => j !== i))}>
                   Remove

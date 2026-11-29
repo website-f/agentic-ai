@@ -1,4 +1,5 @@
 import { Select } from '../SearchSelect';
+import { Named } from '../named';
 import { useContext, useState } from 'react';
 import { ArrowSquareOutIcon, BellIcon, ClockCountdownIcon, TrayIcon } from '@phosphor-icons/react';
 import { Ctx, useApp, useRouteTab, type ViewName } from '../App';
@@ -295,14 +296,14 @@ function HandOver({ row }: { row: Item }) {
           <div className="ho-close">
             {t.kind === 'todo' ? (
               <>
-                <input
+                <Named label="What was done"><input
                   className="input"
                   aria-label="What was done"
                   placeholder="What was done (a reference helps)"
                   value={note}
                   maxLength={500}
                   onChange={(e) => setNote(e.target.value)}
-                />
+                /></Named>
                 <button
                   className="btn btn-primary btn-sm"
                   disabled={busy || note.trim().length < 3 || (!!row.joining && !joiningAllows(t.desk, 'done', row.joining.state))}
@@ -648,7 +649,7 @@ function ImportLoads() {
               <div className="small">OK by {l.ok.by}: {l.ok.comment}</div>
             ) : l.mayOk ? (
               <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
-                <input className="input" aria-label="Comment with the OK" value={why[l.id] ?? ''} onChange={(e) => setWhy((m) => ({ ...m, [l.id]: e.target.value }))} placeholder="Comment (needed)" />
+                <Named label="Comment with the OK"><input className="input" aria-label="Comment with the OK" value={why[l.id] ?? ''} onChange={(e) => setWhy((m) => ({ ...m, [l.id]: e.target.value }))} placeholder="Comment (needed)" /></Named>
                 <button className="btn btn-sm" disabled={busy} onClick={() => run(() => api.org.importOk(l.id, why[l.id] ?? ''), 'Load OK.').then((r) => r && v.reload())}>
                   OK this load
                 </button>

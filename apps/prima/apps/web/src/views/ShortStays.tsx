@@ -1,8 +1,10 @@
 import { Select } from '../SearchSelect';
+import { Named } from '../named';
 import { useState } from 'react';
 import { api } from '../api';
 import { useApp } from '../App';
 import { Chip, ErrorNotice, Kpi, useAction, useLoad } from '../ui';
+import { Kpis } from '../kpis';
 
 /**
  * Part P19-P39 (Fitri package, Fauzan 14 Nov 2026): short stays on the homestay houses. One calendar per house for
@@ -185,7 +187,7 @@ export function ShortStaysPanel() {
       </div>
       {!d.installed && <div className="notice">Short stays are not installed in this database yet (module short-stays-v1, run by the CEO).</div>}
       <ErrorNotice error={act.error} />
-      <div className="kpis">
+      <Kpis>
         <Kpi label="Permohonan staf / Staff requests" value={t.staffRequestsWaiting} tone={t.staffRequestsWaiting ? 'warn' : 'ok'} />
         <Kpi label="Tunggu deposit / Held for deposit" value={t.heldForDeposit} />
         <Kpi label="Airbnb to answer" value={t.airbnbToAnswer} tone={t.airbnbToAnswer ? 'crit' : 'ok'} />
@@ -196,7 +198,7 @@ export function ShortStaysPanel() {
         <Kpi label="Payouts not matched" value={t.payoutsNotMatched} tone={t.payoutsNotMatched ? 'warn' : 'ok'} />
         <Kpi label="Aduan / Complaints open" value={t.complaintsOpen} tone={t.complaintsLate ? 'crit' : t.complaintsOpen ? 'warn' : 'ok'} note={t.reviewScore != null ? `Review score ${t.reviewScore}` : undefined} />
         <Kpi label="Airbnb fees this month" value={`RM${t.airbnbFeesThisMonth}`} />
-      </div>
+      </Kpis>
       <div className="tabbar" role="tablist" aria-label="Short stays" style={{ flexWrap: 'wrap' }}>
         {(
           [
@@ -734,7 +736,7 @@ export function StayRequestPanel() {
               )}
               {r.bookingId && (
                 <>
-                  <input className="input" aria-label="Complaint" placeholder="Aduan / Complaint" value={String(f[`c-${r.id}`] ?? '')} onChange={(e) => set(`c-${r.id}`, e.target.value)} />
+                  <Named label="Complaint"><input className="input" aria-label="Complaint" placeholder="Aduan / Complaint" value={String(f[`c-${r.id}`] ?? '')} onChange={(e) => set(`c-${r.id}`, e.target.value)} /></Named>
                   <button className="btn btn-sm" onClick={() => void run('complaint', { requestId: r.id, level: 'NORMAL', what: f[`c-${r.id}`] }, 'Sent')}>
                     Hantar aduan / Send complaint
                   </button>

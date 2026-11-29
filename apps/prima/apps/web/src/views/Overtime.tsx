@@ -34,10 +34,10 @@ function DecideLine({ c }: { c: Claim }) {
             <input className="input" placeholder="Comment (needed)" value={note} onChange={(e) => setNote(e.target.value)} aria-label="Comment" />
           </label>
           <div className="hx-form-actions">
-            <button className="btn btn-primary btn-sm" disabled={act.busy || !note.trim()} onClick={() => act.run(() => api.decideOtClaim(c.id, true, note), 'Overtime approved.')}>
+            <button className="btn btn-primary btn-sm btn-decide-yes" disabled={act.busy || !note.trim()} onClick={() => act.run(() => api.decideOtClaim(c.id, true, note), 'Overtime approved.')}>
               Approve
             </button>
-            <button className="btn btn-sm" disabled={act.busy || !note.trim()} onClick={() => act.run(() => api.decideOtClaim(c.id, false, note), 'Overtime refused.')}>
+            <button className="btn btn-sm btn-decide-no" disabled={act.busy || !note.trim()} onClick={() => act.run(() => api.decideOtClaim(c.id, false, note), 'Overtime refused.')}>
               Refuse
             </button>
           </div>

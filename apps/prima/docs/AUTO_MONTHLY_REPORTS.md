@@ -28,7 +28,31 @@ Database module: `db/modules/auto-reports-v1.sql` (not on the release list).
 | Finance month-end close and packs | Finance | Checklists in Prima | Unchanged |
 | Cleaning monthly client acknowledgement | Client signs | Client's own paper | Unchanged (the client's signature is not a report Prima can make) |
 
-Weekly reports (operations weekly, HR monitor weekly, regional operations weekly) are not monthly and are not made yet.
+Weekly reports (operations weekly, HR monitor weekly, regional operations weekly) are made too since 29 Nov 2026: see
+*Weekly reports* below.
+
+## Weekly reports (Fauzan, 29 Nov 2026: "Can we build known gap", "Proceed. Automate this")
+
+Rule `RPT-AUTO-WEEKLY` (proposals, marked Unverified until Fauzan confirms the days). Every weekly report on the
+Director Office's list, and a weekly group report for the CEO, is made the same way as the monthly ones:
+
+- **Which week.** A weekly report covers the 7 days before its due day and is made on the due day (the daily run, Make
+  now, or the owner opening Reports). It carries the week the report list counts (`2026-W49`), so Prima's report and
+  one sent by hand are the same report on the Director Office board.
+- **What is in it.**
+  - Weekly operations report (each company): sites and manpower (shifts planned, attended, no-shows), incidents and
+    cases, client complaints, supervision visits, and the company's notes.
+  - HR monitor summary (HR): papers blocking guards (stopped from duty, KDN vetting waiting, no KDN card, CSG in the
+    first year and past it, foreign workers' permit problems), joiners, leavers and leave.
+  - Regional operations summary (Operations): duty and patrol gaps, cases and escalations, staffing.
+  - Any other weekly report the Director Office adds: that department's figures for the week and its work.
+  - Group weekly report for the CEO (Director Office, due Monday): operations, people and papers, clients, tenders,
+    dates due, and how many weekly reports were made and sent.
+- **Sending.** The owner checks and sends as for a monthly report. A company or department weekly report not sent by
+  the day after its due day is sent by Prima, marked *Sent by Prima, not checked*. The group report waits for the
+  Director Office.
+- The Director Office sets the parts of each weekly report on the same settings page.
+- Database: the `auto-reports-v1.sql` module takes the week as a period (`YYYY-Www`); no other module.
 
 ## How it works
 

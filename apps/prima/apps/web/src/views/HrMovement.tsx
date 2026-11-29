@@ -1,4 +1,5 @@
 import { Select } from '../SearchSelect';
+import { Named } from '../named';
 import { useState } from "react";
 import { api } from "../api";
 import { Card, Empty } from "../kit";
@@ -271,22 +272,22 @@ export function StaffMovementPanel({ onlyIfAny = false }: { onlyIfAny?: boolean 
                   )}
                   {r.canAuthoriseLogin && (
                     <div className="hp-inline">
-                      <input
+                      <Named label={`Login comment for ${r.personName}`}><input
                         className="input"
                         placeholder="Comment (needed)"
                         aria-label={`Login comment for ${r.personName}`}
                         value={note[`login-${r.id}`] ?? ""}
                         onChange={(e) => setNote((x) => ({ ...x, [`login-${r.id}`]: e.target.value }))}
-                      />
+                      /></Named>
                       <button
-                        className="btn btn-sm btn-primary"
+                        className="btn btn-sm btn-primary btn-decide-yes"
                         disabled={act.busy || !(note[`login-${r.id}`] ?? "").trim()}
                         onClick={() => void act.run(() => api.authoriseMovementLogin(r.id, true, note[`login-${r.id}`] ?? ""), "Authorised. IT moves the login next.").then(() => list.reload())}
                       >
                         Authorise login move
                       </button>
                       <button
-                        className="btn btn-sm"
+                        className="btn btn-sm btn-decide-no"
                         disabled={act.busy || !(note[`login-${r.id}`] ?? "").trim()}
                         onClick={() => void act.run(() => api.authoriseMovementLogin(r.id, false, note[`login-${r.id}`] ?? ""), "Refused.").then(() => list.reload())}
                       >
@@ -296,19 +297,19 @@ export function StaffMovementPanel({ onlyIfAny = false }: { onlyIfAny?: boolean 
                   )}
                   {(r.canAct || r.canCancel) && (
                     <div className="hp-inline">
-                      <input
+                      <Named label={`Comment on ${r.personName} movement`}><input
                         className="input"
                         placeholder="Comment (needed)"
                         aria-label={`Comment on ${r.personName} movement`}
                         value={note[r.id] ?? ""}
                         onChange={(e) => setNote((x) => ({ ...x, [r.id]: e.target.value }))}
-                      />
+                      /></Named>
                       {r.canAct && (
                         <>
-                          <button className="btn btn-sm btn-primary" disabled={act.busy || !(note[r.id] ?? "").trim()} onClick={() => step(r.id, true)}>
+                          <button className="btn btn-sm btn-primary btn-decide-yes" disabled={act.busy || !(note[r.id] ?? "").trim()} onClick={() => step(r.id, true)}>
                             {r.standIn ? "Approve (standing in)" : "Approve"}
                           </button>
-                          <button className="btn btn-sm" disabled={act.busy || !(note[r.id] ?? "").trim()} onClick={() => step(r.id, false)}>
+                          <button className="btn btn-sm btn-decide-no" disabled={act.busy || !(note[r.id] ?? "").trim()} onClick={() => step(r.id, false)}>
                             Refuse
                           </button>
                         </>

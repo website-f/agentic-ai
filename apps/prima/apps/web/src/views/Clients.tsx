@@ -1,4 +1,5 @@
 import { Select } from '../SearchSelect';
+import { Named } from '../named';
 import { useState } from 'react';
 import { BuildingsIcon, PlusIcon, SmileyIcon, UsersThreeIcon, WarningIcon } from '@phosphor-icons/react';
 import type { ProofInput } from '@prima/core';
@@ -440,6 +441,19 @@ function ClientDetail({ a, act, canBill, onClose, onFile }: { a: Account; act: b
                     </button>
                   </span>
                 )}
+                {act && c.resolvedAt && (
+                  <span>
+                    <button
+                      className="btn btn-ghost btn-sm"
+                      disabled={action.busy || note.trim().length < 5}
+                      title="The client says it is not fixed: write what is still wrong in the note, and pick how they said it"
+                      onClick={() => action.run(() => api.reopenClientComplaint(a.id, c.id, via, note), 'Complaint opened again.').then(clear)}
+                    >
+                      Client says not fixed: open again
+                    </button>
+                  </span>
+                )}
+                {(c.reopened ?? []).length > 0 && <span className="bz-row-meta">opened again {c.reopened!.length}×</span>}
               </li>
             ))}
           </ul>
@@ -1286,16 +1300,16 @@ function InfoPackBody({ clientId, siteIds }: { clientId: string; siteIds: string
       </ol>
       <div style={{ fontWeight: 600 }}>Record a site risk briefing (before a guard's first shift here)</div>
       <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
-        <Select className="select" value={brief.siteId} onChange={(e) => setBrief({ ...brief, siteId: e.target.value })} aria-label="Site">
+        <Named label="Site"><Select className="select" value={brief.siteId} onChange={(e) => setBrief({ ...brief, siteId: e.target.value })} aria-label="Site">
           {data.sites.map((x) => (
             <option key={x.id} value={x.id}>
               {x.name}
             </option>
           ))}
-        </Select>
-        <input placeholder="Guard record ID" value={brief.personId} onChange={(e) => setBrief({ ...brief, personId: e.target.value })} aria-label="Guard record ID" />
-        <input type="date" value={brief.on} onChange={(e) => setBrief({ ...brief, on: e.target.value })} aria-label="Briefing date" />
-        <input placeholder="What it covered" value={brief.note} onChange={(e) => setBrief({ ...brief, note: e.target.value })} aria-label="What it covered" />
+        </Select></Named>
+        <Named label="Guard record ID"><input placeholder="Guard record ID" value={brief.personId} onChange={(e) => setBrief({ ...brief, personId: e.target.value })} aria-label="Guard record ID" /></Named>
+        <Named label="Briefing date"><input type="date" value={brief.on} onChange={(e) => setBrief({ ...brief, on: e.target.value })} aria-label="Briefing date" /></Named>
+        <Named label="What it covered"><input placeholder="What it covered" value={brief.note} onChange={(e) => setBrief({ ...brief, note: e.target.value })} aria-label="What it covered" /></Named>
         <button className="btn btn-sm" disabled={act.busy || !brief.personId || !brief.siteId || !brief.on} onClick={() => act.run(() => api.recordRiskBriefing({ ...brief, personId: brief.personId.trim() }), 'Briefing recorded')}>
           Record
         </button>

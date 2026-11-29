@@ -1,8 +1,11 @@
 import { Select } from '../SearchSelect';
+import { Help } from '../help';
+import { Named } from '../named';
 import { useState } from 'react';
 import { api, type ManagementFeeBills, type ManagementFees } from '../api';
 import { Chip, ErrorNotice, Kpi, Loading, dateLabel, useAction, useLoad } from '../ui';
 import { DataTable } from '../DataTable';
+import { Kpis } from '../kpis';
 
 /** Today in Malaysia, whatever the device's clock zone (the app keeps Malaysian dates). */
 const mytNow = () => new Date(Date.now() + 8 * 3_600_000).toISOString();
@@ -33,13 +36,13 @@ export function ManagementFeesPanel() {
           {data && <Chip tone="neutral">{withFee} paying a fee now</Chip>}
         </div>
         <div className="panel-body">
-        <p className="muted small">
+        <Help className="muted small">
           Set the fee one group company bills another, from the signed management agreement. Any group company can bill or be billed a fee, including
           PWVSB, Merdeka, Goodwill, Sasa Team, Perfect Global Logistics and companies added later. Goodwill Empire&apos;s fee is on government sites and
           Sasa Team&apos;s on private sites (site profit and loss stays Unknown until they are in); any other company&apos;s fee is on all the paying
           company&apos;s sites. You choose whether each fee is taken off site profit and loss. Give a reason for every change. A change applies from the
           month you choose, so earlier bills stay as they were. Every change is kept and logged.
-        </p>
+        </Help>
         {error ? (
           <ErrorNotice error={error} />
         ) : !data ? (
@@ -148,23 +151,23 @@ function FeeForm({ r, d, chargedBy, current, onDone }: { r: Row; d: Data; charge
     <div style={{ display: 'grid', gap: 6 }}>
       <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
         {!chargedBy && (
-          <Select className="input" aria-label="Billed by" value={by} onChange={(e) => setBy(e.target.value)} style={{ width: 'auto' }}>
+          <Named label="Billed by"><Select className="input" aria-label="Billed by" value={by} onChange={(e) => setBy(e.target.value)} style={{ width: 'auto' }}>
             <option value="">Billed by…</option>
             {chargers.map((c) => (
               <option key={c.id} value={c.id}>
                 {c.name}
               </option>
             ))}
-          </Select>
+          </Select></Named>
         )}
-        <Select className="input" aria-label="Fee type" value={kind} onChange={(e) => setKind(e.target.value as 'percent' | 'fixed' | 'end')} style={{ width: 'auto' }}>
+        <Named label="Fee type"><Select className="input" aria-label="Fee type" value={kind} onChange={(e) => setKind(e.target.value as 'percent' | 'fixed' | 'end')} style={{ width: 'auto' }}>
           <option value="percent">% of billing</option>
           <option value="fixed">RM a month</option>
           {chargedBy && <option value="end">End the fee</option>}
-        </Select>
+        </Select></Named>
         {kind !== 'end' && (
           <>
-            <input
+            <Named label="Fee"><input
               className="input"
               aria-label="Fee"
               inputMode="decimal"
@@ -172,17 +175,17 @@ function FeeForm({ r, d, chargedBy, current, onDone }: { r: Row; d: Data; charge
               value={value}
               onChange={(e) => setValue(e.target.value)}
               style={{ width: 120 }}
-            />
-            <input className="input" aria-label="Agreement reference" placeholder="Agreement reference" value={ref} onChange={(e) => setRef(e.target.value)} />
+            /></Named>
+            <Named label="Agreement reference"><input className="input" aria-label="Agreement reference" value={ref} onChange={(e) => setRef(e.target.value)} /></Named>
           </>
         )}
-        <Select className="input" aria-label="Applies from" value={from} onChange={(e) => setFrom(e.target.value)} style={{ width: 'auto' }}>
+        <Named label="Applies from"><Select className="input" aria-label="Applies from" value={from} onChange={(e) => setFrom(e.target.value)} style={{ width: 'auto' }}>
           {months.map((m) => (
             <option key={m} value={m}>
               From {m}
             </option>
           ))}
-        </Select>
+        </Select></Named>
       </div>
       {kind !== 'end' && (
         <label className="small row" style={{ gap: 6 }}>
@@ -190,7 +193,7 @@ function FeeForm({ r, d, chargedBy, current, onDone }: { r: Row; d: Data; charge
           Take this fee off site profit and loss
         </label>
       )}
-      <input className="input" aria-label="Reason" placeholder="Reason for this change (required)" value={reason} onChange={(e) => setReason(e.target.value)} />
+      <Named label="Reason"><input className="input" aria-label="Reason" placeholder="Reason for this change (required)" value={reason} onChange={(e) => setReason(e.target.value)} /></Named>
       <div className="row" style={{ gap: 6 }}>
         <button
           className="btn btn-sm btn-primary"
@@ -252,7 +255,7 @@ export function ManagementFeeBillsPanel() {
 function Bills({ d }: { d: ManagementFeeBills }) {
   return (
     <>
-      <div className="kpis">
+      <Kpis>
         {d.totals.map((t) => (
           <Kpi
             key={t.chargedById}
@@ -262,7 +265,7 @@ function Bills({ d }: { d: ManagementFeeBills }) {
             note={t.unknownCompanies ? `plus ${t.unknownCompanies} compan${t.unknownCompanies === 1 ? 'y' : 'ies'} Unknown` : 'all companies known'}
           />
         ))}
-      </div>
+      </Kpis>
       {/* P107: the month's bills as a data table: find a company, filter by who bills, sort by billing or fee. */}
       <div className="panel-body">
         <DataTable

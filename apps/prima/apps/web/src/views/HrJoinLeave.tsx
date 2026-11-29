@@ -1,4 +1,6 @@
 import { Select } from '../SearchSelect';
+import { Help } from '../help';
+import { Named } from '../named';
 import { useState } from "react";
 import { isOwnerAdmin } from "@prima/core";
 import { api, type Vacancies } from "../api";
@@ -106,13 +108,13 @@ export function JoinLeavePanel() {
               {!f.filed && (
                 <div className="hx-row-body">
                   <div className="hp-inline">
-                    <input
+                    <Named label={`Reference for ${f.label}`}><input
                       className="input"
                       placeholder="Reference"
                       aria-label={`Reference for ${f.label}`}
                       value={ref[f.id] ?? ""}
                       onChange={(e) => setRef((x) => ({ ...x, [f.id]: e.target.value }))}
-                    />
+                    /></Named>
                     <button
                       className="btn btn-sm"
                       disabled={act.busy || (ref[f.id] ?? "").trim().length < 3}
@@ -290,14 +292,14 @@ function RegisterButtons() {
   return (
     <>
       <div className="hp-inline">
-        <Select className="select" value={cid} onChange={(e) => setCid(e.target.value)} aria-label="Employer">
+        <Named label="Employer"><Select className="select" value={cid} onChange={(e) => setCid(e.target.value)} aria-label="Employer">
           <option value="pwvsb">PWVSB (central)</option>
           {companies.map((c) => (
             <option key={c.id} value={c.id}>
               {c.name}
             </option>
           ))}
-        </Select>
+        </Select></Named>
         <button className="btn btn-sm" disabled={act.busy} onClick={() => void act.run(() => api.employeeRegister(cid)).then((r) => r && save(r))}>
           Download register
         </button>
@@ -324,6 +326,7 @@ export function VacanciesPanel() {
   const list = useLoad(() => (allowed ? api.vacancies() : Promise.resolve(null)), [allowed]);
   const act = useAction();
   const [note, setNote] = useState<Record<string, string>>({});
+  const [perkesoRef, setPerkesoRef] = useState<Record<string, string>>({});
   const [raising, setRaising] = useState(false);
   const [f, setF] = useState({
     companyId: u.role === "company_manager" ? (u.companyIds[0] ?? "") : "pwvsb",
@@ -342,6 +345,14 @@ export function VacanciesPanel() {
   const d = list.data;
   const step = (id: string, action: "ceo_approve" | "ceo_refuse" | "sign" | "close", done: string) =>
     void act.run(() => api.vacancyStep(id, action, note[id] ?? ""), done).then(() => list.reload());
+  /** PERKESO vacancy notices (Fauzan): the MYFutureJobs reference when the vacancy is told and when the post is filled. */
+  const perkeso = (id: string, action: "perkeso_vacancy" | "perkeso_filled") =>
+    void act
+      .run(() => api.vacancyStep(id, action, perkesoRef[id] ?? ""), "PERKESO notice recorded.")
+      .then(() => {
+        setPerkesoRef((x) => ({ ...x, [id]: "" }));
+        list.reload();
+      });
   const companies = me.companies ?? [];
   return (
     <Card
@@ -477,17 +488,18 @@ export function VacanciesPanel() {
               </div>
               <div className="hx-row-side">
                 <Chip tone={r.status === "open" || r.status === "filled" ? "ok" : r.status === "refused" || r.status === "cancelled" ? "neutral" : "warn"}>{VACANCY_STATUS[r.status]}</Chip>
+                {(r.hiredNotJoined ?? 0) > 0 && <Chip tone="warn">{r.hiredNotJoined} hired, not yet on the staff records</Chip>}
               </div>
               {(r.canCeo || r.canSign || r.canClose) && (
                 <div className="hx-row-body">
                   <div className="hp-inline">
-                    <input className="input" placeholder="Comment (needed)" aria-label={`Comment on ${r.title}`} value={note[r.id] ?? ""} onChange={(e) => setNote((x) => ({ ...x, [r.id]: e.target.value }))} />
+                    <Named label={`Comment on ${r.title}`}><input className="input" placeholder="Comment (needed)" aria-label={`Comment on ${r.title}`} value={note[r.id] ?? ""} onChange={(e) => setNote((x) => ({ ...x, [r.id]: e.target.value }))} /></Named>
                     {r.canCeo && (
                       <>
-                        <button className="btn btn-sm btn-primary" disabled={act.busy || !(note[r.id] ?? "").trim()} onClick={() => step(r.id, "ceo_approve", "Approved.")}>
+                        <button className="btn btn-sm btn-primary btn-decide-yes" disabled={act.busy || !(note[r.id] ?? "").trim()} onClick={() => step(r.id, "ceo_approve", "Approved.")}>
                           Approve
                         </button>
-                        <button className="btn btn-sm" disabled={act.busy || !(note[r.id] ?? "").trim()} onClick={() => step(r.id, "ceo_refuse", "Refused.")}>
+                        <button className="btn btn-sm btn-decide-no" disabled={act.busy || !(note[r.id] ?? "").trim()} onClick={() => step(r.id, "ceo_refuse", "Refused.")}>
                           Refuse
                         </button>
                       </>
@@ -500,6 +512,43 @@ export function VacanciesPanel() {
                     {r.canClose && (
                       <button className="btn btn-sm" disabled={act.busy || !(note[r.id] ?? "").trim()} onClick={() => step(r.id, "close", r.status === "open" ? "Marked filled." : "Cancelled.")}>
                         {r.status === "open" ? "Mark filled" : "Cancel"}
+                      </button>
+                    )}
+                  </div>
+                </div>
+              )}
+              {/* PERKESO vacancy notices (Fauzan: EIS Act s.45F from 2 Jan 2027). */}
+              {(r.perkeso?.vacancy || r.perkeso?.filled || r.perkesoVacancyNeeded || r.perkesoFilledDue) && (
+                <div className="hx-row-body">
+                  <div className="hp-inline">
+                    {r.perkeso?.vacancy ? (
+                      <Chip tone="ok">PERKESO told of the vacancy on {r.perkeso.vacancy.on} (ref {r.perkeso.vacancy.ref})</Chip>
+                    ) : r.perkesoVacancyNeeded ? (
+                      <Chip tone="warn">Tell PERKESO of this vacancy before any offer or hire (EIS Act s.45F)</Chip>
+                    ) : null}
+                    {r.perkeso?.filled ? (
+                      <Chip tone="ok">PERKESO told the post is filled on {r.perkeso.filled.on} (ref {r.perkeso.filled.ref})</Chip>
+                    ) : r.perkesoFilledDue ? (
+                      <Chip tone={r.perkesoFilledLate ? "crit" : "warn"}>
+                        Tell PERKESO the post is filled by {r.perkesoFilledDue}
+                        {r.perkesoFilledLate ? " (late)" : ""}
+                      </Chip>
+                    ) : null}
+                  </div>
+                </div>
+              )}
+              {(r.canPerkesoVacancy || r.canPerkesoFilled) && (r.perkesoInForce || r.perkesoFilledDue) && (
+                <div className="hx-row-body">
+                  <div className="hp-inline">
+                    <Named label={`PERKESO reference for ${r.title}`}><input className="input" placeholder="PERKESO reference (MYFutureJobs)" aria-label={`PERKESO reference for ${r.title}`} value={perkesoRef[r.id] ?? ""} onChange={(e) => setPerkesoRef((x) => ({ ...x, [r.id]: e.target.value }))} /></Named>
+                    {r.canPerkesoVacancy && (
+                      <button className="btn btn-sm" disabled={act.busy || (perkesoRef[r.id] ?? "").trim().length < 3} onClick={() => perkeso(r.id, "perkeso_vacancy")}>
+                        Record vacancy notice
+                      </button>
+                    )}
+                    {r.canPerkesoFilled && (
+                      <button className="btn btn-sm" disabled={act.busy || (perkesoRef[r.id] ?? "").trim().length < 3} onClick={() => perkeso(r.id, "perkeso_filled")}>
+                        Record filled notice
                       </button>
                     )}
                   </div>
@@ -662,25 +711,25 @@ function JobPost({
               </label>
             ))}
           </div>
-          <input
+          <Named label="How to apply"><input
             className="input"
             placeholder="How to apply: official company email, form link or recruitment number"
             aria-label="How to apply"
             value={applyHow}
             onChange={(e) => setApplyHow(e.target.value)}
-          />
+          /></Named>
           <label className="field">
             <span className="label">Closing date</span>
             <input className="input" type="date" aria-label="Closing date" value={closingDate} onChange={(e) => setClosingDate(e.target.value)} />
           </label>
-          <textarea
+          <Named label="Post wording"><textarea
             className="input"
             rows={8}
             placeholder="Leave empty and press Draft for me, or write the post yourself"
             aria-label="Post wording"
             value={text}
             onChange={(e) => setText(e.target.value)}
-          />
+          /></Named>
           <div className="row" style={{ gap: 6, flexWrap: "wrap" }}>
             <button className="btn btn-sm" disabled={act.busy || chosen.length === 0} onClick={() => step("draft", draftInput(false), "Drafted. Read it before sending.")}>
               Draft for me
@@ -721,7 +770,7 @@ function JobPost({
             </button>
           )}
           {(row.canAdvertApprove || row.canAdvertWithdraw) && (
-            <input className="input" placeholder="Comment (needed)" aria-label="Job post comment" value={note} onChange={(e) => setNote(e.target.value)} />
+            <Named label="Job post comment"><input className="input" placeholder="Comment (needed)" aria-label="Job post comment" value={note} onChange={(e) => setNote(e.target.value)} /></Named>
           )}
           {row.canAdvertApprove && (
             <>
@@ -729,10 +778,10 @@ function JobPost({
                 Approving queues this wording for {a?.channels.join(", ")}. Once an account is connected and automatic posting is switched on, this exact wording goes out without another check.
                 {row.approvingAsBackup ? " You are approving as the Regional OM backup." : ""}
               </div>
-              <button className="btn btn-sm btn-primary" disabled={act.busy || !note.trim()} onClick={() => step("approve", { note }, "Approved. It is queued; nothing is posted until an account is connected.")}>
+              <button className="btn btn-sm btn-primary btn-decide-yes" disabled={act.busy || !note.trim()} onClick={() => step("approve", { note }, "Approved. It is queued; nothing is posted until an account is connected.")}>
                 Approve wording
               </button>
-              <button className="btn btn-sm" disabled={act.busy || !note.trim()} onClick={() => step("return", { note }, "Sent back.")}>
+              <button className="btn btn-sm btn-decide-no" disabled={act.busy || !note.trim()} onClick={() => step("return", { note }, "Sent back.")}>
                 Send back
               </button>
             </>
@@ -749,7 +798,7 @@ function JobPost({
           <button className="btn btn-sm" onClick={() => void navigator.clipboard?.writeText(a.text)}>
             Copy the wording
           </button>
-          <Select className="select" aria-label="Posted on" value={postChannel} onChange={(e) => setPostChannel(e.target.value)} style={{ width: "auto" }}>
+          <Named label="Posted on"><Select className="select" aria-label="Posted on" value={postChannel} onChange={(e) => setPostChannel(e.target.value)} style={{ width: "auto" }}>
             {a.channels.map((c) => (
               <option key={c} value={c}>
                 {c}
@@ -758,11 +807,11 @@ function JobPost({
             <option value="whatsapp">WhatsApp group (no link)</option>
             <option value="notice_board">Notice board (no link)</option>
             <option value="other_place">Other place (no link)</option>
-          </Select>
+          </Select></Named>
           {noLink ? (
-            <input className="input" placeholder="Where: group or board name" aria-label="Where it was posted" value={where} onChange={(e) => setWhere(e.target.value)} />
+            <Named label="Where it was posted"><input className="input" placeholder="Where: group or board name" aria-label="Where it was posted" value={where} onChange={(e) => setWhere(e.target.value)} /></Named>
           ) : (
-            <input className="input" placeholder="https link to the post you made" aria-label="Post link" value={link} onChange={(e) => setLink(e.target.value)} />
+            <Named label="Post link"><input className="input" placeholder="https link to the post you made" aria-label="Post link" value={link} onChange={(e) => setLink(e.target.value)} /></Named>
           )}
           <button
             className="btn btn-sm"
@@ -794,6 +843,23 @@ const SOURCES = ["facebook", "instagram", "linkedin", "tiktok", "jobstreet", "wa
  * Applicants for one vacancy (Fauzan, 5 Nov 2026: HR only). Name and one way to reach them; no IC or CV kept here.
  * Hiring someone does not create a staff record: HR then uses the joining steps.
  */
+/** Flow gaps batch 4 (29 Nov 2026): HR links a hired applicant to the staff record it added, with the start day. */
+function LinkJoined({ id, name, onDone }: { id: string; name: string; onDone: () => void }) {
+  const act = useAction();
+  const [staffNo, setStaffNo] = useState("");
+  const [startOn, setStartOn] = useState("");
+  return (
+    <div className="row" style={{ gap: 6, flexWrap: "wrap" }}>
+      <Named label={`Staff number for ${name}`}><input className="input" style={{ maxWidth: 140 }} aria-label={`Staff number for ${name}`} placeholder="Staff number" value={staffNo} onChange={(e) => setStaffNo(e.target.value)} /></Named>
+      <Named label={`Start day for ${name}`}><input className="input" type="date" aria-label={`Start day for ${name}`} value={startOn} onChange={(e) => setStartOn(e.target.value)} /></Named>
+      <button className="btn btn-sm btn-primary" disabled={act.busy || staffNo.trim().length < 2 || !startOn} onClick={() => void act.run(() => api.linkHiredApplicant(id, staffNo, startOn), "Linked to the staff record.").then((r) => r && onDone())}>
+        Link staff record
+      </button>
+      <ErrorNotice error={act.error} />
+    </div>
+  );
+}
+
 function ApplicantList({ vacancyId, count, hired, headcount }: { vacancyId: string; count: number; hired: number; headcount: number }) {
   const [open, setOpen] = useState(false);
   const list = useLoad(() => (open ? api.applicants(vacancyId) : Promise.resolve(null)), [open, vacancyId]);
@@ -822,9 +888,9 @@ function ApplicantList({ vacancyId, count, hired, headcount }: { vacancyId: stri
         <div style={{ fontWeight: 600 }}>Applicants</div>
         <Chip tone="neutral">HR only</Chip>
       </div>
-      <div className="muted small">
-        Keep only the name and a way to reach them. Hiring here does not make a staff record: use the joining steps after.
-      </div>
+      <Help className="muted small">
+        Keep only the name and a way to reach them. Hiring here does not make a staff record: add the staff record in the joining steps, then link it here with its staff number.
+      </Help>
       {d.rows.length === 0 && <div className="empty">No applicants yet.</div>}
       {d.rows.map((a) => (
         <div key={a.id} style={{ display: "flex", flexDirection: "column", gap: 4, borderTop: "1px solid var(--line, #eee)", paddingTop: 6 }}>
@@ -840,24 +906,30 @@ function ApplicantList({ vacancyId, count, hired, headcount }: { vacancyId: stri
               {APPLICANT_LABEL[a.status]}
             </Chip>
           </div>
+          {a.joined && (
+            <div className="muted small">
+              Joined as staff {a.joined.staffNo} from {a.joined.startOn} (linked by {a.joined.by})
+            </div>
+          )}
+          {a.canLink && <LinkJoined id={a.id} name={a.name} onDone={() => list.reload()} />}
           {a.next.length > 0 && (
             <div className="row" style={{ gap: 6, flexWrap: "wrap" }}>
-              <input
+              <Named label={`Comment on ${a.name}`}><input
                 className="input"
                 placeholder="Comment (needed to refuse, offer or hire)"
                 aria-label={`Comment on ${a.name}`}
                 value={note[a.id] ?? ""}
                 onChange={(e) => setNote((x) => ({ ...x, [a.id]: e.target.value }))}
-              />
+              /></Named>
               {a.next.includes("interview") && (
-                <input
+                <Named label={`Interview time for ${a.name}`}><input
                   className="input"
                   type="datetime-local"
                   aria-label={`Interview time for ${a.name}`}
                   value={when[a.id] ?? ""}
                   onChange={(e) => setWhen((x) => ({ ...x, [a.id]: e.target.value }))}
                   style={{ width: "auto" }}
-                />
+                /></Named>
               )}
               {a.next.map((s) => (
                 <button
@@ -875,17 +947,17 @@ function ApplicantList({ vacancyId, count, hired, headcount }: { vacancyId: stri
       ))}
       {d.canAdd && (
         <div className="grid-2" style={{ marginTop: 6 }}>
-          <input className="input" placeholder="Name" aria-label="Applicant name" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} />
-          <input className="input" placeholder="Phone" aria-label="Applicant phone" inputMode="tel" value={f.phone} onChange={(e) => setF({ ...f, phone: e.target.value })} />
-          <input className="input" placeholder="Email" aria-label="Applicant email" inputMode="email" value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} />
-          <Select className="select" aria-label="Where they saw the post" value={f.source} onChange={(e) => setF({ ...f, source: e.target.value as typeof f.source })}>
+          <Named label="Applicant name"><input className="input" placeholder="Name" aria-label="Applicant name" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} /></Named>
+          <Named label="Applicant phone"><input className="input" placeholder="Phone" aria-label="Applicant phone" inputMode="tel" value={f.phone} onChange={(e) => setF({ ...f, phone: e.target.value })} /></Named>
+          <Named label="Applicant email"><input className="input" placeholder="Email" aria-label="Applicant email" inputMode="email" value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} /></Named>
+          <Named label="Where they saw the post"><Select className="select" aria-label="Where they saw the post" value={f.source} onChange={(e) => setF({ ...f, source: e.target.value as typeof f.source })}>
             {SOURCES.map((s) => (
               <option key={s} value={s}>
                 {s.replace("_", " ")}
               </option>
             ))}
-          </Select>
-          <input className="input" type="date" aria-label="Applied on" value={f.appliedOn} onChange={(e) => setF({ ...f, appliedOn: e.target.value })} />
+          </Select></Named>
+          <Named label="Applied on"><input className="input" type="date" aria-label="Applied on" value={f.appliedOn} onChange={(e) => setF({ ...f, appliedOn: e.target.value })} /></Named>
           <button
             className="btn btn-sm btn-primary"
             disabled={act.busy || f.name.trim().length < 2 || (!f.phone.trim() && !f.email.trim())}

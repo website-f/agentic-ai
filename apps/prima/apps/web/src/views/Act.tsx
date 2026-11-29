@@ -1,4 +1,6 @@
 import { Select } from '../SearchSelect';
+import { Help } from '../help';
+import { Named } from '../named';
 import { useState, type ReactNode } from 'react';
 import { DataTable, type DtColumn, type DtFilter } from '../DataTable';
 import {
@@ -511,10 +513,10 @@ function Findings({ data, prefill, clearPrefill }: { data: ActBoard; prefill: Pr
       }
     >
       <div className="gv-card-intro">
-        <p>
+        <Help>
           Fix within {data.rule.dueDays.high} days for high, {data.rule.dueDays.medium} for medium and {data.rule.dueDays.low} for low. The Auditor checks every
           fix; a high finding is closed only by the ACT Director. Enforcement follows up owners who are late.
-        </p>
+        </Help>
         {showForm && (
           <NewFinding
             key={JSON.stringify(prefill)}
@@ -775,13 +777,13 @@ function FindingLine({ r, data }: { r: FindingRow; data: ActBoard }) {
             <>
               <div className="gv-box-title">Mark it fixed</div>
               <div className="gv-inline">
-                <input
+                <Named label="Proof"><input
                   className="input"
                   aria-label="Proof"
                   placeholder="Proof it is fixed (records, photos, new procedure)"
                   value={g.proof}
                   onChange={(e) => setG({ ...g, proof: e.target.value })}
-                />
+                /></Named>
                 <button
                   className="btn btn-sm btn-primary"
                   disabled={act.busy}
@@ -860,7 +862,7 @@ function FindingLine({ r, data }: { r: FindingRow; data: ActBoard }) {
         <div className="gv-box">
           <div className="gv-box-title">Check the fix</div>
           {highForDirector && <span className="small">High finding: you can send it back, but only the ACT Director closes it.</span>}
-          <input className="input" aria-label="What you checked" placeholder="What you checked" value={g.note} onChange={(e) => setG({ ...g, note: e.target.value })} />
+          <Named label="What you checked"><input className="input" aria-label="What you checked" value={g.note} onChange={(e) => setG({ ...g, note: e.target.value })} /></Named>
           <div className="gv-btns">
             {!highForDirector && (
               <button
@@ -1123,7 +1125,7 @@ function Improvements({ data }: { data: ActBoard }) {
       }
     >
       <div className="gv-card-intro">
-        <p>ACT finds the cause and leads the change. The COO or CEO approves, the owner carries out each step, and ACT records whether the benefit came.</p>
+        <Help>ACT finds the cause and leads the change. The COO or CEO approves, the owner carries out each step, and ACT records whether the benefit came.</Help>
         {form && <NewImprovement data={data} onDone={() => setForm(false)} />}
       </div>
       <ActTable
@@ -1218,9 +1220,9 @@ function ImprovementLine({ r, data }: { r: ActBoard['improvements'][number]; dat
       {!i.approved && r.canApprove && (
         <div className="gv-box">
           <div className="gv-inline">
-            <input className="input" aria-label="Approval comment" placeholder="Comment (needed to approve; a short one is fine)" value={note} onChange={(e) => setNote(e.target.value)} />
+            <Named label="Approval comment"><input className="input" aria-label="Approval comment" placeholder="Comment (needed to approve; a short one is fine)" value={note} onChange={(e) => setNote(e.target.value)} /></Named>
             <button
-              className="btn btn-sm btn-primary"
+              className="btn btn-sm btn-primary btn-decide-yes"
               disabled={act.busy || !note.trim()}
               onClick={() => act.run(() => api.actImprovementStep(i.id, 'approve', { note }), 'Approved.')}
             >
@@ -1232,7 +1234,7 @@ function ImprovementLine({ r, data }: { r: ActBoard['improvements'][number]; dat
       {data.role === 'act' && !i.result && r.done === i.steps.length && (
         <div className="gv-box">
           <div className="gv-inline">
-            <input className="input" aria-label="Result" placeholder="What changed and the benefit seen" value={note} onChange={(e) => setNote(e.target.value)} />
+            <Named label="Result"><input className="input" aria-label="Result" placeholder="What changed and the benefit seen" value={note} onChange={(e) => setNote(e.target.value)} /></Named>
             <button
               className="btn btn-sm btn-primary"
               disabled={act.busy}
@@ -1359,10 +1361,10 @@ function Work({ data }: { data: ActBoard }) {
       }
     >
       <div className="gv-card-intro">
-        <p>
+        <Help>
           Both teams cover every workflow. The ACT Director decides who does what: workflow audits, monthly report reviews and findings. The team&apos;s Auditor
           records the work done; anything wrong becomes a finding.
-        </p>
+        </Help>
         {data.canAssign && <AssignWork data={data} />}
       </div>
       <ActTable
@@ -1603,11 +1605,11 @@ function Reports({ data }: { data: ActBoard }) {
       }
     >
       <div className="gv-card-intro">
-        <p>
+        <Help>
           Each department sends its monthly report once, through the Director Office report list; ACT reads it here, nothing is sent twice. ACT checks it is on
           time, complete and true against the records in Prima. A department with no monthly report set is not green. Due on the {data.standardForm.dueDay}th of
           the next month.
-        </p>
+        </Help>
         {kind === 'department' && <Forms data={data} />}
       </div>
       {/* P107: the senders as a table (search, status and review filters); the review buttons stay on each row. */}
@@ -1804,11 +1806,13 @@ const unitLabel = (n: number, u: 'hours' | 'days') => `${n} ${u === 'hours' ? (n
 function Timing({ data }: { data: ActBoard }) {
   return (
     <Card title="Workflow timing" flush>
-      <p className="gv-card-intro">
-        After ACT reviews a workflow, the ACT Director sets how often it is audited and the time each step may take, timed from when the work reaches the person.
-        The walk-through shows when each step falls due on a working day ({data.rule.workDay.start} to {data.rule.workDay.end}, Monday to Friday). Every{' '}
-        {data.rule.fieldCheckMonths} months ACT checks in the field what actually happens. A workflow with no timing or no field check is not green.
-      </p>
+      <div className="gv-card-intro">
+        <Help>
+          After ACT reviews a workflow, the ACT Director sets how often it is audited and the time each step may take, timed from when the work reaches the person.
+          The walk-through shows when each step falls due on a working day ({data.rule.workDay.start} to {data.rule.workDay.end}, Monday to Friday). Every{' '}
+          {data.rule.fieldCheckMonths} months ACT checks in the field what actually happens. A workflow with no timing or no field check is not green.
+        </Help>
+      </div>
       <ul className="gv-list">
         {data.plan.map((p) => (
           <li key={p.area.id}>
@@ -1928,13 +1932,13 @@ function TimingEditor({ p, data, onDone }: { p: PlanRow; data: ActBoard; onDone:
       <div className="gv-box-title">Steps and the time each may take</div>
       {segs.map((x, i) => (
         <div key={i} className="gv-form">
-          <input className="input" aria-label={`Step ${i + 1}`} placeholder={`Step ${i + 1}`} value={x.step} onChange={(e) => put(i, { step: e.target.value })} />
-          <input className="input" aria-label="Time" type="number" min={0.1} step={0.5} placeholder="Time" value={x.target} onChange={(e) => put(i, { target: e.target.value })} />
-          <select className="select" aria-label="Unit" value={x.unit} onChange={(e) => put(i, { unit: e.target.value as Seg['unit'] })}>
+          <Named label={`Step ${i + 1}`}><input className="input" aria-label={`Step ${i + 1}`} placeholder={`Step ${i + 1}`} value={x.step} onChange={(e) => put(i, { step: e.target.value })} /></Named>
+          <Named label="Time"><input className="input" aria-label="Time" type="number" min={0.1} step={0.5} placeholder="Time" value={x.target} onChange={(e) => put(i, { target: e.target.value })} /></Named>
+          <Named label="Unit"><select className="select" aria-label="Unit" value={x.unit} onChange={(e) => put(i, { unit: e.target.value as Seg['unit'] })}>
             <option value="hours">hours</option>
             <option value="days">working days</option>
-          </select>
-          <input className="input" aria-label="Work key (optional)" placeholder="Work key (optional)" value={x.key} onChange={(e) => put(i, { key: e.target.value })} />
+          </select></Named>
+          <Named label="Work key (optional)"><input className="input" aria-label="Work key (optional)" value={x.key} onChange={(e) => put(i, { key: e.target.value })} /></Named>
           <button className="btn btn-sm btn-ghost" onClick={() => setSegs(segs.filter((_, n) => n !== i))}>
             Remove
           </button>
@@ -2005,8 +2009,8 @@ function FieldCheckForm({ p, onDone }: { p: PlanRow; onDone: () => void }) {
       <div className="gv-box-title">What each step really took</div>
       {obs.map((o, i) => (
         <div key={i} className="gv-form">
-          <input className="input" aria-label={`Step ${i + 1}`} placeholder="Step" value={o.step} onChange={(e) => put(i, { step: e.target.value })} />
-          <input
+          <Named label={`Step ${i + 1}`}><input className="input" aria-label={`Step ${i + 1}`} placeholder="Step" value={o.step} onChange={(e) => put(i, { step: e.target.value })} /></Named>
+          <Named label="Time seen"><input
             className="input"
             aria-label="Time seen"
             type="number"
@@ -2015,12 +2019,12 @@ function FieldCheckForm({ p, onDone }: { p: PlanRow; onDone: () => void }) {
             placeholder="Seen"
             value={o.actual}
             onChange={(e) => put(i, { actual: e.target.value })}
-          />
-          <select className="select" aria-label="Unit" value={o.unit} onChange={(e) => put(i, { unit: e.target.value as 'hours' | 'days' })}>
+          /></Named>
+          <Named label="Unit"><select className="select" aria-label="Unit" value={o.unit} onChange={(e) => put(i, { unit: e.target.value as 'hours' | 'days' })}>
             <option value="hours">hours</option>
             <option value="days">working days</option>
-          </select>
-          <input className="input" aria-label="What you saw" placeholder="What you saw" value={o.note} onChange={(e) => put(i, { note: e.target.value })} />
+          </select></Named>
+          <Named label="What you saw"><input className="input" aria-label="What you saw" value={o.note} onChange={(e) => put(i, { note: e.target.value })} /></Named>
         </div>
       ))}
       <div className="gv-btns">
@@ -2171,10 +2175,10 @@ function Fraud({ data }: { data: ActBoard }) {
       </Card>
       <Card title="Investigations" flush>
         <div className="gv-card-intro">
-          <p>
+          <Help>
             Seen only by the ACT Director and the team it is given to. Evidence is kept with its SHA-256 and checked again each time it is opened; every open, add,
             view and close is in the custody log. Only the Director closes, with a reason; a referral goes to HR or Legal, who decide any action.
-          </p>
+          </Help>
           {canOpen && <NewInvestigation team={data.job === 'director' ? team : undefined} />}
         </div>
         <ActTable
@@ -2332,7 +2336,7 @@ function InvestigationLine({ v, data }: { v: Inv; data: ActBoard }) {
                 if (f) setFile({ name: f.name, data: await readFile(f) });
               }}
             />
-            <input className="input" aria-label="Where it came from" placeholder="Where it came from" value={g.source} onChange={(e) => setG({ ...g, source: e.target.value })} />
+            <Named label="Where it came from"><input className="input" aria-label="Where it came from" value={g.source} onChange={(e) => setG({ ...g, source: e.target.value })} /></Named>
             <button
               className="btn btn-sm"
               disabled={act.busy || !file}

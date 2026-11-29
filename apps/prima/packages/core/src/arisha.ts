@@ -43,7 +43,7 @@ export const ARISHA_TOOLS: ArishaToolSpec[] = [
   {
     name: 'task_guide',
     description:
-      'Read only. Returns the in-app guide cards this person may use (BM and English), the same versioned cards as the Guide tab: who does the task, which screen, the fields and rules, what is entered once and reused, and what is not verified or switched off. Explain from these cards only; never claim a task, screen or connection the cards do not show.',
+      'Read only. The in-app guide this person may use, the same versioned cards as the Guide tab, covering every screen and task in Prima they can reach. Call it first without cardId for the index (id, title, screen, purpose); then call it with the cardId that fits to get that card in full (BM and English): who does the task, which screen, the fields and rules, what is entered once and reused, and what is not verified or switched off. Explain from these cards only; never claim a task, screen or connection the cards do not show.',
     inputSchema: { type: 'object', properties: { cardId: { type: 'string' } }, required: [] },
   },
   {

@@ -139,6 +139,26 @@
   "body": "Record<string, unknown>"
  },
  {
+  "method": "GET",
+  "path": "api/acting",
+  "name": "actingBoard"
+ },
+ {
+  "method": "POST",
+  "path": "api/acting",
+  "name": "nameActing",
+  "body": "{ actingId?: unknown; from?: unknown; to?: unknown; reason?: unknown }"
+ },
+ {
+  "method": "POST",
+  "path": "api/acting/:id/end",
+  "name": "endActing",
+  "params": [
+   "id"
+  ],
+  "body": "{ note?: unknown }"
+ },
+ {
   "method": "POST",
   "path": "api/am-rental/:op",
   "name": "amRental",
@@ -245,6 +265,16 @@
   "body": "Record<string, unknown>"
  },
  {
+  "method": "POST",
+  "path": "api/applicants/:id/link",
+  "name": "linkHiredApplicant",
+  "doc": "Flow gaps batch 4 (29 Nov 2026): link a hired applicant to the staff record HR added, with the start day.",
+  "params": [
+   "id"
+  ],
+  "body": "Record<string, unknown>"
+ },
+ {
   "method": "GET",
   "path": "api/approval-limits",
   "name": "approvalLimits"
@@ -261,9 +291,26 @@
   "name": "archive"
  },
  {
+  "method": "GET",
+  "path": "api/archive/about",
+  "name": "archiveAboutSearch",
+  "query": [
+   "q"
+  ]
+ },
+ {
   "method": "POST",
   "path": "api/archive/files",
   "name": "archiveStart",
+  "body": "Record<string, unknown>"
+ },
+ {
+  "method": "POST",
+  "path": "api/archive/files/:id/about",
+  "name": "archiveSetAbout",
+  "params": [
+   "id"
+  ],
   "body": "Record<string, unknown>"
  },
  {
@@ -311,6 +358,14 @@
    "n"
   ],
   "body": "Record<string, unknown>"
+ },
+ {
+  "method": "GET",
+  "path": "api/archive/files/:id/proposals",
+  "name": "archiveProposals",
+  "params": [
+   "id"
+  ]
  },
  {
   "method": "POST",
@@ -515,6 +570,16 @@
   "path": "api/arms/jobs",
   "name": "planArmedJob",
   "body": "Record<string, unknown>"
+ },
+ {
+  "method": "POST",
+  "path": "api/arms/jobs/:id/cancel",
+  "name": "cancelArmedJob",
+  "doc": "Flow gap 9 (Fauzan, 28 Nov 2026): call an armed job off before it starts, with the reason.",
+  "params": [
+   "id"
+  ],
+  "body": "{ reason?: unknown }"
  },
  {
   "method": "GET",
@@ -1194,6 +1259,25 @@
  },
  {
   "method": "POST",
+  "path": "api/cases/:id/client-claim/:action",
+  "name": "caseClientClaim",
+  "params": [
+   "id",
+   "action"
+  ],
+  "body": "Record<string, unknown>"
+ },
+ {
+  "method": "POST",
+  "path": "api/cases/:id/insurance",
+  "name": "caseInsurance",
+  "params": [
+   "id"
+  ],
+  "body": "Record<string, unknown>"
+ },
+ {
+  "method": "POST",
   "path": "api/cases/:id/photos",
   "name": "casePhoto",
   "params": [
@@ -1313,6 +1397,16 @@
  },
  {
   "method": "POST",
+  "path": "api/claims/:id/change",
+  "name": "changeStaffClaim",
+  "doc": "Flow gap 5 (Fauzan, 28 Nov 2026): send a claim back to fix, or withdraw your own before it is approved.",
+  "params": [
+   "id"
+  ],
+  "body": "{ action?: unknown; note?: unknown }"
+ },
+ {
+  "method": "POST",
   "path": "api/claims/:id/decide",
   "name": "decideClaim",
   "params": [
@@ -1355,6 +1449,16 @@
   "path": "api/claims/trips",
   "name": "requestTrip",
   "body": "Record<string, unknown>"
+ },
+ {
+  "method": "POST",
+  "path": "api/claims/trips/:id/call-off",
+  "name": "callOffTrip",
+  "doc": "Flow gaps batch 4 (29 Nov 2026): withdraw a trip still waiting, or cancel an approved one, with the reason.",
+  "params": [
+   "id"
+  ],
+  "body": "{ reason?: unknown }"
  },
  {
   "method": "POST",
@@ -1444,6 +1548,17 @@
    "id"
   ],
   "body": "{ from?: unknown; via?: unknown; what?: unknown; siteId?: unknown; proof?: unknown },"
+ },
+ {
+  "method": "POST",
+  "path": "api/clients/:id/complaints/:complaintId/reopen",
+  "name": "reopenClientComplaint",
+  "doc": "Flow gaps batch 4 (29 Nov 2026): the client says a closed complaint is not fixed.",
+  "params": [
+   "id",
+   "complaintId"
+  ],
+  "body": "{ via?: unknown; reason?: unknown }"
  },
  {
   "method": "POST",
@@ -2067,6 +2182,28 @@
  },
  {
   "method": "GET",
+  "path": "api/companies/names",
+  "name": "companyNames",
+  "doc": "Company ids and names for an office account's forms (module company-names-v1; Fauzan, 28 Nov 2026)."
+ },
+ {
+  "method": "GET",
+  "path": "api/company-status",
+  "name": "companyStatuses",
+  "doc": "Flow gap 8 (Fauzan, 28 Nov 2026): where each company stands (live, not yet live, paused, closing, closed)."
+ },
+ {
+  "method": "POST",
+  "path": "api/company-status/:id/:action",
+  "name": "companyStatusAct",
+  "params": [
+   "id",
+   "action"
+  ],
+  "body": "Record<string, unknown>"
+ },
+ {
+  "method": "GET",
   "path": "api/compliance",
   "name": "compliance"
  },
@@ -2392,6 +2529,15 @@
    "id"
   ],
   "body": "Record<string, unknown>"
+ },
+ {
+  "method": "POST",
+  "path": "api/contracts/:id/confirm-price",
+  "name": "confirmContractPrice",
+  "params": [
+   "id"
+  ],
+  "body": "{ note?: unknown }"
  },
  {
   "method": "POST",
@@ -3382,6 +3528,21 @@
   "body": "{ source?: unknown; sourceId?: unknown; bankRef?: unknown; paidOn?: unknown; pcbChecked?: unknown }"
  },
  {
+  "method": "POST",
+  "path": "api/finance/request-submitters/:companyId",
+  "name": "finSetRequestSubmitter",
+  "params": [
+   "companyId"
+  ],
+  "body": "{ userId?: unknown; on?: unknown; reason?: unknown }"
+ },
+ {
+  "method": "POST",
+  "path": "api/finance/request-types",
+  "name": "finSetRequestTypes",
+  "body": "{ on?: unknown; reason?: unknown }"
+ },
+ {
   "method": "GET",
   "path": "api/finance/requests",
   "name": "finRequests"
@@ -3730,6 +3891,16 @@
    "id"
   ],
   "body": "{ approve?: unknown; note?: unknown }"
+ },
+ {
+  "method": "POST",
+  "path": "api/flex/:id/withdraw",
+  "name": "withdrawFlex",
+  "doc": "Flow gap 5: the staff member withdraws a flexible work request HR has not answered.",
+  "params": [
+   "id"
+  ],
+  "body": "{ note?: unknown }"
  },
  {
   "method": "POST",
@@ -4998,6 +5169,15 @@
  },
  {
   "method": "POST",
+  "path": "api/integrity/:op",
+  "name": "integrity",
+  "params": [
+   "op"
+  ],
+  "body": "Record<string, unknown>"
+ },
+ {
+  "method": "POST",
   "path": "api/inventory/:op",
   "name": "inventory",
   "params": [
@@ -5313,6 +5493,33 @@
  },
  {
   "method": "GET",
+  "path": "api/keys/:companyId",
+  "name": "keysBoard",
+  "params": [
+   "companyId"
+  ]
+ },
+ {
+  "method": "POST",
+  "path": "api/keys/:companyId",
+  "name": "addKey",
+  "params": [
+   "companyId"
+  ],
+  "body": "{ siteId?: unknown; label?: unknown; copies?: unknown }"
+ },
+ {
+  "method": "POST",
+  "path": "api/keys/item/:id/:action",
+  "name": "keyStep",
+  "params": [
+   "id",
+   "action"
+  ],
+  "body": "{ to?: unknown; personId?: unknown; note?: unknown }"
+ },
+ {
+  "method": "GET",
   "path": "api/kpi/work",
   "name": "workKpi",
   "doc": "Workflow KPIs across departments (speed from arrival, quality), for the KPI keepers only. Read-only.",
@@ -5344,6 +5551,16 @@
   "method": "POST",
   "path": "api/leave",
   "name": "requestLeave",
+  "body": "Record<string, unknown>"
+ },
+ {
+  "method": "POST",
+  "path": "api/leave/:id/change",
+  "name": "changeLeave",
+  "doc": "Flow gap 1 (Fauzan, 28 Nov 2026): withdraw a waiting request, cancel approved leave before it starts, or cut it short.",
+  "params": [
+   "id"
+  ],
   "body": "Record<string, unknown>"
  },
  {
@@ -5403,6 +5620,46 @@
   "path": "api/login-handovers",
   "name": "loginHandovers",
   "doc": "Login handovers after a transfer: no pay or reasons (IT, HR, the HR Director and the CEO)."
+ },
+ {
+  "method": "GET",
+  "path": "api/lost-found/:companyId",
+  "name": "lostBoard",
+  "params": [
+   "companyId"
+  ]
+ },
+ {
+  "method": "POST",
+  "path": "api/lost-found/:companyId",
+  "name": "logLostItem",
+  "params": [
+   "companyId"
+  ],
+  "body": "Record<string, unknown>"
+ },
+ {
+  "method": "POST",
+  "path": "api/lost-found/item/:id/close",
+  "name": "closeLostItem",
+  "params": [
+   "id"
+  ],
+  "body": "Record<string, unknown>"
+ },
+ {
+  "method": "GET",
+  "path": "api/mandatory-leave",
+  "name": "mandatoryLeaveBoard",
+  "query": [
+   "year"
+  ]
+ },
+ {
+  "method": "POST",
+  "path": "api/mandatory-leave",
+  "name": "setMandatoryLeave",
+  "body": "{ year?: unknown; days?: unknown; staff?: unknown; reason?: unknown }"
  },
  {
   "method": "GET",
@@ -5648,7 +5905,7 @@
   "method": "POST",
   "path": "api/me/time-slips",
   "name": "requestTimeSlip",
-  "body": "{ date?: unknown; from?: unknown; to?: unknown; reason?: unknown }"
+  "body": "{ date?: unknown; from?: unknown; to?: unknown; reason?: unknown; purpose?: unknown; place?: unknown }"
  },
  {
   "method": "POST",
@@ -5979,9 +6236,37 @@
  },
  {
   "method": "GET",
+  "path": "api/org/posts",
+  "name": "orgPosts"
+ },
+ {
+  "method": "POST",
+  "path": "api/org/posts/:action",
+  "name": "orgPostsAct",
+  "params": [
+   "action"
+  ],
+  "body": "Record<string, unknown>"
+ },
+ {
+  "method": "GET",
   "path": "api/org/processes",
   "name": "processes",
   "doc": "V13: the read-only process page: owner, approvers, papers, records kept and time targets per workflow rule."
+ },
+ {
+  "method": "GET",
+  "path": "api/org/training",
+  "name": "orgTraining"
+ },
+ {
+  "method": "POST",
+  "path": "api/org/training/:action",
+  "name": "orgTrainingAct",
+  "params": [
+   "action"
+  ],
+  "body": "Record<string, unknown>"
  },
  {
   "method": "POST",
@@ -6073,6 +6358,27 @@
   "method": "POST",
   "path": "api/pay-law",
   "name": "savePayLaw",
+  "body": "Record<string, unknown>"
+ },
+ {
+  "method": "GET",
+  "path": "api/pay-review/:companyId/:year",
+  "name": "payReview",
+  "doc": "Flow gap 7 (Fauzan, 28 Nov 2026): the yearly pay review of one employer.",
+  "params": [
+   "companyId",
+   "year"
+  ]
+ },
+ {
+  "method": "POST",
+  "path": "api/pay-review/:companyId/:year/:action",
+  "name": "payReviewAct",
+  "params": [
+   "companyId",
+   "year",
+   "action"
+  ],
   "body": "Record<string, unknown>"
  },
  {
@@ -6340,6 +6646,15 @@
  },
  {
   "method": "POST",
+  "path": "api/people/:id/lindung-choice",
+  "name": "setLindungChoice",
+  "params": [
+   "id"
+  ],
+  "body": "Record<string, unknown>"
+ },
+ {
+  "method": "POST",
   "path": "api/people/:id/monitoring-consent",
   "name": "monitoringConsent",
   "params": [
@@ -6422,6 +6737,20 @@
    "id"
   ],
   "body": "Record<string, unknown>"
+ },
+ {
+  "method": "GET",
+  "path": "api/profit-controls",
+  "name": "profitControls",
+  "query": [
+   "month"
+  ]
+ },
+ {
+  "method": "POST",
+  "path": "api/profit-controls/act",
+  "name": "profitControlAct",
+  "body": "{ action: string; input: Record<string, unknown> }"
  },
  {
   "method": "POST",
@@ -6580,7 +6909,7 @@
    "id",
    "action"
   ],
-  "body": "{ note?: unknown }"
+  "body": "{ note?: unknown; proof?: unknown }"
  },
  {
   "method": "GET",
@@ -6700,6 +7029,26 @@
   "body": "{ id?: unknown; companyId?: unknown; values?: unknown }"
  },
  {
+  "method": "POST",
+  "path": "api/records/:kind/:id/remove",
+  "name": "removeRecord",
+  "params": [
+   "kind",
+   "id"
+  ],
+  "body": "{ reason?: unknown }"
+ },
+ {
+  "method": "POST",
+  "path": "api/records/:kind/:id/restore",
+  "name": "restoreRecord",
+  "params": [
+   "kind",
+   "id"
+  ],
+  "body": "{ reason?: unknown }"
+ },
+ {
   "method": "GET",
   "path": "api/records/:kind/form",
   "name": "recordForm",
@@ -6715,6 +7064,14 @@
   "method": "GET",
   "path": "api/records/kinds",
   "name": "recordKinds"
+ },
+ {
+  "method": "GET",
+  "path": "api/records/remove-panel",
+  "name": "removePanel",
+  "query": [
+   "screen"
+  ]
  },
  {
   "method": "GET",
@@ -6849,6 +7206,16 @@
   ]
  },
  {
+  "method": "POST",
+  "path": "api/requests/:id/withdraw",
+  "name": "withdrawExpense",
+  "doc": "Flow gaps batch 4 (29 Nov 2026): the person who prepared a request withdraws it before the final approval.",
+  "params": [
+   "id"
+  ],
+  "body": "{ reason?: unknown }"
+ },
+ {
   "method": "GET",
   "path": "api/salary-calc",
   "name": "salaryCalcData"
@@ -6932,6 +7299,62 @@
   "path": "api/site-hours/approve",
   "name": "approveSiteHours",
   "body": "Record<string, unknown>"
+ },
+ {
+  "method": "GET",
+  "path": "api/site-pnl",
+  "name": "sitePnl",
+  "query": [
+   "month"
+  ]
+ },
+ {
+  "method": "POST",
+  "path": "api/site-pnl/act-check",
+  "name": "recordActCostCheck",
+  "body": "{ siteId: string; month: string; result: 'clear' | 'bloated'; bloatedRm?: number; people?: string[]; reason: string }"
+ },
+ {
+  "method": "POST",
+  "path": "api/site-pnl/close",
+  "name": "closeSitePnlMonth",
+  "body": "{ companyId: string; month: string; reason: string; reopen?: boolean; outstandingChecked?: boolean }"
+ },
+ {
+  "method": "POST",
+  "path": "api/site-pnl/cost-clear",
+  "name": "clearSiteCostFlags",
+  "body": "{ siteId: string; month: string; reason: string }"
+ },
+ {
+  "method": "POST",
+  "path": "api/site-pnl/entry",
+  "name": "addSitePnlEntry",
+  "body": "{ siteId: string; month: string; kind: SitePnlEntryKind; amount: number; ref: string; reason: string; reverses?: string | null; poRef?: string | null }"
+ },
+ {
+  "method": "POST",
+  "path": "api/site-pnl/model-4b-hold",
+  "name": "model4bHoldAct",
+  "body": "{ step: 'act_verified' | 'lift' | 'impose'; ref?: string; reason: string }"
+ },
+ {
+  "method": "POST",
+  "path": "api/site-pnl/overhead-rates",
+  "name": "setSiteOverheadRates",
+  "body": "{ rates: { hqAdminPct?: number | null; badDebtPct?: number | null; financingPct?: number | null }; from?: string; reason: string }"
+ },
+ {
+  "method": "POST",
+  "path": "api/site-pnl/spot-check",
+  "name": "recordSpotCheck",
+  "body": "{ siteId: string; month: string; on: string; seen: number; expected: number; ref: string; reason: string }"
+ },
+ {
+  "method": "POST",
+  "path": "api/site-pnl/team-mark",
+  "name": "recordSiteTeamMark",
+  "body": "{ siteId: string; kind: 'credit' | 'kpi' | 'collection' | 'weights'; month: string; reason: string; originators?: { id: string; weight: number }[]; marketingDept?: boolean; parts?: Record<string, number | null>; patrolRef?: string; paid?: boolean; receiptRef?: string; people?: { id: string; role: 'o"
  },
  {
   "method": "GET",
@@ -7359,6 +7782,12 @@
   ]
  },
  {
+  "method": "POST",
+  "path": "api/staff-clock/place-code",
+  "name": "staffPlaceCode",
+  "body": "{ code?: unknown }"
+ },
+ {
   "method": "GET",
   "path": "api/staff-leave-vc",
   "name": "staffLeaveVc"
@@ -7392,6 +7821,17 @@
   "method": "POST",
   "path": "api/staff-pay/:id/:action",
   "name": "staffPayStep",
+  "params": [
+   "id",
+   "action"
+  ],
+  "body": "Record<string, unknown>"
+ },
+ {
+  "method": "POST",
+  "path": "api/staff-pay/:id/after-pay/:action",
+  "name": "staffPayFixAct",
+  "doc": "Flow gap 2 (Fauzan, 28 Nov 2026): arrears and salaries the bank did not pay, on a month already paid.",
   "params": [
    "id",
    "action"
@@ -8021,6 +8461,25 @@
    "id"
   ],
   "body": "Record<string, unknown>"
+ },
+ {
+  "method": "GET",
+  "path": "api/web-sessions",
+  "name": "webSessions"
+ },
+ {
+  "method": "POST",
+  "path": "api/web-sessions/:id/end",
+  "name": "endWebSession",
+  "params": [
+   "id"
+  ],
+  "body": "{ note?: unknown }"
+ },
+ {
+  "method": "POST",
+  "path": "api/web-sessions/end-others",
+  "name": "endMyOtherWebSessions"
  },
  {
   "method": "GET",

@@ -189,11 +189,11 @@ function Decide({ p, onClose, onDone }: { p: Pay; onClose: () => void; onDone: (
             <span>Comment (needed to approve; a return needs at least 10 characters)</span>
             <textarea className="textarea" rows={3} value={comment} onChange={(e) => setComment(e.target.value)} />
           </label>
-          <div className="row">
-            <button className="btn btn-primary" disabled={act.busy} onClick={() => run('approve')}>
+          <div className="row" style={{ gap: 8 }}>
+            <button className="btn btn-primary btn-decide-yes" disabled={act.busy} onClick={() => run('approve')}>
               Approve
             </button>
-            <button className="btn" disabled={act.busy} onClick={() => run('return')}>
+            <button className="btn btn-decide-no" disabled={act.busy} onClick={() => run('return')}>
               Return
             </button>
           </div>

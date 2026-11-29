@@ -15,6 +15,8 @@ import {
   WarningCircleIcon,
 } from '@phosphor-icons/react';
 import { checkinScope, fromMs, isOwnerAdmin, type CheckinEvent, type StaffClockFlag } from '@prima/core';
+import { Help } from '../help';
+import { Named } from '../named';
 import { api, type MyStaffClock, type StaffClockBoard } from '../api';
 import { Card, Empty, PageHead, Person, Search, Stat, Stats } from '../kit';
 import { Chip, Drawer, ErrorNotice, Loading, dateTimeLabel, useAction, useLoad, type Tone } from '../ui';
@@ -53,6 +55,9 @@ const FLAG_LABEL: Record<StaffClockFlag, string> = {
   FACE_PENDING: 'Face check not done',
   OUT_OF_AREA: 'Checked in or out outside the area',
   ROUGH_GPS: 'Location only approximate (100 to 300 m)',
+  NO_PLACE_CODE: 'No office code typed',
+  PLACE_CODE_WRONG: 'Office code wrong',
+  GPS_TOO_EXACT: 'Location looks set by an app',
 };
 const FLAG_TONE: Partial<Record<StaffClockFlag, Tone>> = { PHOTO_ONLY: 'neutral', NO_GPS: 'warn', AWAY_FROM_BASE: 'warn', OUT_OF_AREA: 'warn', ROUGH_GPS: 'neutral' };
 const LOCATION: Record<'tracked' | 'away' | 'unknown' | 'off' | 'desk' | 'remote', { label: string; tone: Tone }> = {
@@ -357,10 +362,10 @@ export function StaffClockBoardView() {
           </>
         }
       >
-        <p className="ss-note">
+        <Help className="ss-note">
           Working hours {hm(data.hours.start)} to {hm(data.hours.end)}, with a {data.hours.breakMin}-minute break taken at any time. A first clock-in after{' '}
           {hm(data.hours.start)}, a clock-out before {hm(data.hours.end)} and a break over {data.hours.breakMin} minutes are flagged for a look.
-        </p>
+        </Help>
         {data.viewOnly && <p className="notice">You see your IT team's clock, view only.</p>}
       </PageHead>
       <FaceReviewsPanel />
@@ -515,10 +520,10 @@ export function StaffClockBoardView() {
                 },
               ]}
             />
-            <p className="ss-note ss-foot">
+            <Help className="ss-note ss-foot">
               Location and face are personal data, and face is biometric data under the PDPA. Staff must be told in writing what is recorded and why before this
               goes live.
-            </p>
+            </Help>
           </Card>
         </>
       )}
@@ -797,7 +802,7 @@ function MyFacePanel({ faceEnrolled, pending }: { faceEnrolled: boolean; pending
                 HR: {f.note}
               </div>
             )}
-            <p className="small">Register your face once. HR looks at the photo and approves it; after that each sign-in asks for a quick face check.</p>
+            <Help className="small">Register your face once. HR looks at the photo and approves it; after that each sign-in asks for a quick face check.</Help>
             <FaceCapture
               label="Register my face"
               title="Register your face"
@@ -863,23 +868,23 @@ function FaceReviewsPanel() {
                 <p className="ss-note">Your own face: someone else in HR approves it.</p>
               ) : (
                 <>
-                  <input
+                  <Named label={`Comment for ${r.name}`}><input
                     className="input"
                     placeholder="Comment (needed)"
                     aria-label={`Comment for ${r.name}`}
                     value={note[r.personId] ?? ''}
                     onChange={(e) => setNote((x) => ({ ...x, [r.personId]: e.target.value }))}
-                  />
+                  /></Named>
                   <div className="ss-actions">
                     <button
-                      className="btn btn-primary btn-sm"
+                      className="btn btn-primary btn-sm btn-decide-yes"
                       disabled={act.busy || !(note[r.personId] ?? '').trim()}
                       onClick={() => void act.run(() => api.decideFace(r.personId, true, note[r.personId] ?? ''), 'Face approved.').then(() => list.reload())}
                     >
                       Approve
                     </button>
                     <button
-                      className="btn btn-sm"
+                      className="btn btn-sm btn-decide-no"
                       disabled={act.busy || !(note[r.personId] ?? '').trim()}
                       onClick={() => void act.run(() => api.decideFace(r.personId, false, note[r.personId] ?? ''), 'Face refused.').then(() => list.reload())}
                     >

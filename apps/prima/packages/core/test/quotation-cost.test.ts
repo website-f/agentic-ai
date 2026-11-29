@@ -44,4 +44,26 @@ describe('C10: quotation cost checks', () => {
     expect(board.quotationsWaiting.find((x) => x.id === q.id)!.costFlags.join(' ')).toMatch(/below the cost/);
     await expect(svc.createQuotation(ae, 'co-arsh', { client: 'X', siteName: 'Y', tenderId: null, guards: 2, nepaliGuards: 3, hoursPerDay: 12, ratePerGuard: 3000, validDays: 30 })).rejects.toThrow(/Nepali guards/);
   });
+
+  it('needs the CEO to approve a quotation under the margin floor (build 6)', async () => {
+    const { svc } = fresh();
+    await svc.setSiteCostRates(await svc.user('u-fd'), { rates: RATES, reason: 'Synthetic rate list for the test' });
+    const ae = await svc.user('u-ae-arsh');
+    const cm = await svc.user('u-cm-arsh');
+    const ceo = await svc.user('u-fauzan');
+    const cost = quotationCostCheck({ guards: 1, nepaliGuards: 0, hoursPerDay: 12, ratePerGuard: 0 }, RATES).perGuard.local;
+    // 5% over the guards' cost: under the 10% floor.
+    const thin = await svc.createQuotation(ae, 'co-arsh', { client: 'Synthetic thin', siteName: 'Synthetic site', tenderId: null, guards: 2, nepaliGuards: 0, hoursPerDay: 12, ratePerGuard: Math.ceil(cost / 0.95), validDays: 30 });
+    await svc.quotationAction(ae, thin.id, 'submit');
+    await expect(svc.quotationAction(cm, thin.id, 'approve', 'Approve this one please')).rejects.toThrow(/only the CEO approves/);
+    await expect(svc.quotationAction(ceo, thin.id, 'approve', 'Too short')).rejects.toThrow(/20 characters/);
+    const ok = await svc.quotationAction(ceo, thin.id, 'approve', 'Strategic client: we take a thin margin for one year');
+    expect(ok.marginFloor).toMatchObject({ needsCeo: true, floorPct: 10, ceo: { by: ceo.name } });
+    // 20% over the cost: the company manager approves as before (a fresh book, as quotation ids follow the clock).
+    const two = fresh().svc;
+    await two.setSiteCostRates(await two.user('u-fd'), { rates: RATES, reason: 'Synthetic rate list for the test' });
+    const fair = await two.createQuotation(ae, 'co-arsh', { client: 'Synthetic fair', siteName: 'Synthetic site', tenderId: null, guards: 2, nepaliGuards: 0, hoursPerDay: 12, ratePerGuard: Math.ceil(cost / 0.8), validDays: 30 });
+    await two.quotationAction(ae, fair.id, 'submit');
+    expect((await two.quotationAction(cm, fair.id, 'approve', 'Margin is fine, approved')).marginFloor!.needsCeo).toBe(false);
+  });
 });

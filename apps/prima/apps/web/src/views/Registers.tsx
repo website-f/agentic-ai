@@ -1,4 +1,6 @@
 import { Select } from '../SearchSelect';
+import { Help } from '../help';
+import { Named } from '../named';
 import { useState } from "react";
 import {
   COMMITTEE_KIND_LABEL,
@@ -28,6 +30,7 @@ import {
   useAction,
   useLoad,
 } from "../ui";
+import { Kpis } from '../kpis';
 
 /**
  * Governance registers (Fauzan, 5 Nov 2026). The group does not list, but keeps four light registers the way a listed
@@ -127,7 +130,7 @@ export function RegistersView() {
           </span>
         )}
       </div>
-      <div className="kpis">
+      <Kpis>
         {data.deals && (
           <Kpi
             label={
@@ -190,7 +193,7 @@ export function RegistersView() {
             tone={data.risks.mine ? "warn" : "ok"}
           />
         )}
-      </div>
+      </Kpis>
       {tabs.length > 1 && (
         <div
           className="tabbar"
@@ -234,7 +237,7 @@ function CompanyPick({
 }) {
   if (companies.length < 2) return null;
   return (
-    <Select
+    <Named label="Company"><Select
       className="select"
       aria-label="Company"
       value={value}
@@ -245,7 +248,7 @@ function CompanyPick({
           {c.name}
         </option>
       ))}
-    </Select>
+    </Select></Named>
   );
 }
 
@@ -298,12 +301,12 @@ function DealsPanel({ d }: { d: Deals }) {
           )}
         </div>
       </div>
-      <p className="muted small">
+      <Help className="muted small">
         Any rent, loan, purchase, fee or rental between a group company and a
         director, a shareholder, their family, their companies or another PWVSB
         company. The Deputy Chief of Staff records it and the Chief of Staff
         reviews it with a reason.
-      </p>
+      </Help>
       <p className="muted small">
         {d.boardApprovalAbove === null
           ? "Board resolution: no limit set by the CEO yet, so no board step."
@@ -350,21 +353,21 @@ function BoardLimit({ d }: { d: Deals }) {
       </button>
       {open && (
         <>
-          <input
+          <Named label="Board limit"><input
             className="input"
             inputMode="numeric"
             aria-label="Board limit"
             placeholder="Deal value (RM) that needs the board. Empty: no board step"
             value={value}
             onChange={(e) => setValue(e.target.value)}
-          />
-          <input
+          /></Named>
+          <Named label="Reason"><input
             className="input"
             aria-label="Reason"
             placeholder="Reason (needed)"
             value={note}
             onChange={(e) => setNote(e.target.value)}
-          />
+          /></Named>
           <button
             className="btn btn-primary btn-sm"
             disabled={act.busy || note.trim().length < 3}
@@ -460,13 +463,13 @@ function DealLine({ row }: { row: DealRow }) {
       </div>
       {row.canReview && (
         <>
-          <input
+          <Named label="Reason"><input
             className="input"
             aria-label="Reason"
             placeholder="Reason (needed)"
             value={note}
             onChange={(e) => setNote(e.target.value)}
-          />
+          /></Named>
           <div className="row" style={{ gap: 6 }}>
             <button
               className="btn btn-primary btn-sm"
@@ -507,20 +510,20 @@ function DealLine({ row }: { row: DealRow }) {
       )}
       {row.canAnswer && (
         <>
-          <input
+          <Named label="Answer"><input
             className="input"
             aria-label="Answer"
             placeholder="Your answer (needed)"
             value={note}
             onChange={(e) => setNote(e.target.value)}
-          />
-          <input
+          /></Named>
+          <Named label="Fair price"><input
             className="input"
             aria-label="Fair price"
             placeholder="Updated reason the price is fair (optional)"
             value={basis}
             onChange={(e) => setBasis(e.target.value)}
-          />
+          /></Named>
           <div className="row" style={{ gap: 6 }}>
             <button
               className="btn btn-primary btn-sm"
@@ -561,20 +564,20 @@ function DealLine({ row }: { row: DealRow }) {
       )}
       {row.canRecordBoard && (
         <>
-          <input
+          <Named label="Resolution"><input
             className="input"
             aria-label="Resolution"
             placeholder="Board resolution reference"
             value={ref}
             onChange={(e) => setRef(e.target.value)}
-          />
-          <input
+          /></Named>
+          <Named label="Resolution date"><input
             className="input"
             type="date"
             aria-label="Resolution date"
             value={on}
             onChange={(e) => setOn(e.target.value)}
-          />
+          /></Named>
           <label className="row small" style={{ gap: 6 }}>
             <input
               type="checkbox"
@@ -633,14 +636,14 @@ function DealForm({
         value={companyId}
         onChange={setCompanyId}
       />
-      <input
+      <Named label="Other party"><input
         className="input"
         aria-label="Other party"
         placeholder="Other party (person or company)"
         value={counterparty}
         onChange={(e) => setCounterparty(e.target.value)}
-      />
-      <Select
+      /></Named>
+      <Named label="Who they are"><Select
         className="select"
         aria-label="Who they are"
         value={party}
@@ -651,15 +654,15 @@ function DealForm({
             {RPT_PARTY_LABEL[x]}
           </option>
         ))}
-      </Select>
-      <input
+      </Select></Named>
+      <Named label="How related"><input
         className="input"
         aria-label="How related"
         placeholder="How they are related"
         value={relationship}
         onChange={(e) => setRelationship(e.target.value)}
-      />
-      <Select
+      /></Named>
+      <Named label="Kind of deal"><Select
         className="select"
         aria-label="Kind of deal"
         value={nature}
@@ -670,15 +673,15 @@ function DealForm({
             {RPT_NATURE_LABEL[x]}
           </option>
         ))}
-      </Select>
-      <input
+      </Select></Named>
+      <Named label="Total value"><input
         className="input"
         inputMode="decimal"
         aria-label="Total value"
         placeholder="Total value (RM)"
         value={amount}
         onChange={(e) => setAmount(e.target.value)}
-      />
+      /></Named>
       <label className="small muted">Start date</label>
       <input
         className="input"
@@ -695,20 +698,20 @@ function DealForm({
         value={endOn}
         onChange={(e) => setEndOn(e.target.value)}
       />
-      <textarea
+      <Named label="Fair price"><textarea
         className="input"
         aria-label="Fair price"
         placeholder="Why the price is fair: quotes, market rent, group rate"
         value={basis}
         onChange={(e) => setBasis(e.target.value)}
-      />
-      <input
+      /></Named>
+      <Named label="Interested directors"><input
         className="input"
         aria-label="Interested directors"
         placeholder="Directors with an interest, separated by commas (optional)"
         value={interested}
         onChange={(e) => setInterested(e.target.value)}
-      />
+      /></Named>
       <button
         className="btn btn-primary btn-sm"
         disabled={act.busy || !counterparty.trim() || !amount || !startOn}
@@ -888,13 +891,13 @@ function InterestLine({
       </div>
       {row.canSee && (
         <div className="row" style={{ gap: 6 }}>
-          <input
+          <Named label="Comment"><input
             className="input"
             aria-label="Comment"
             placeholder="Comment (needed)"
             value={note}
             onChange={(e) => setNote(e.target.value)}
-          />
+          /></Named>
           <button
             className="btn btn-sm"
             disabled={act.busy || note.trim().length < 3}
@@ -945,13 +948,13 @@ function InterestForm({
         value={companyId}
         onChange={setCompanyId}
       />
-      <input
+      <Named label="Director"><input
         className="input"
         aria-label="Director"
         placeholder="Director's name"
         value={directorName}
         onChange={(e) => setDirectorName(e.target.value)}
-      />
+      /></Named>
       <label className="small muted">Date declared</label>
       <input
         className="input"
@@ -960,13 +963,13 @@ function InterestForm({
         value={declaredOn}
         onChange={(e) => setDeclaredOn(e.target.value)}
       />
-      <input
+      <Named label="Form"><input
         className="input"
         aria-label="Form"
         placeholder="Signed form reference"
         value={formRef}
         onChange={(e) => setFormRef(e.target.value)}
-      />
+      /></Named>
       <label className="row small" style={{ gap: 6 }}>
         <input
           type="checkbox"
@@ -978,7 +981,7 @@ function InterestForm({
       {!none &&
         items.map((it, n) => (
           <div key={n} className="row" style={{ gap: 6, flexWrap: "wrap" }}>
-            <Select
+            <Named label="Kind of interest"><Select
               className="select"
               aria-label="Kind of interest"
               value={it.kind}
@@ -997,8 +1000,8 @@ function InterestForm({
                   {INTEREST_KIND_LABEL[x]}
                 </option>
               ))}
-            </Select>
-            <input
+            </Select></Named>
+            <Named label="Interest"><input
               className="input"
               aria-label="Interest"
               placeholder="Company or person, and what"
@@ -1010,7 +1013,7 @@ function InterestForm({
                   ),
                 )
               }
-            />
+            /></Named>
           </div>
         ))}
       {!none && (
@@ -1089,10 +1092,10 @@ function CommitteesPanel({ d }: { d: Committees }) {
           </button>
         )}
       </div>
-      <p className="muted small">
+      <Help className="muted small">
         Who sits on each committee, how often it meets, and the minutes of each
         meeting. A committee with no meeting on file shows as Unknown.
-      </p>
+      </Help>
       {form && (
         <CommitteeForm companies={d.companies} onDone={() => setForm(false)} />
       )}
@@ -1168,36 +1171,36 @@ function CommitteeLine({ row }: { row: Committees["rows"][number] }) {
       )}
       {open && (
         <div style={col}>
-          <input
+          <Named label="Meeting date"><input
             className="input"
             type="date"
             aria-label="Meeting date"
             value={on}
             onChange={(e) => setOn(e.target.value)}
-          />
-          <input
+          /></Named>
+          <Named label="Present"><input
             className="input"
             inputMode="numeric"
             aria-label="Present"
             placeholder="Members present"
             value={present}
             onChange={(e) => setPresent(e.target.value)}
-          />
-          <input
+          /></Named>
+          <Named label="Minutes"><input
             className="input"
             aria-label="Minutes"
             placeholder="Minutes reference"
             value={minutesRef}
             onChange={(e) => setMinutesRef(e.target.value)}
-          />
-          <input
+          /></Named>
+          <Named label="Actions open"><input
             className="input"
             inputMode="numeric"
             aria-label="Actions open"
             placeholder="Actions still open (optional)"
             value={actionsOpen}
             onChange={(e) => setActionsOpen(e.target.value)}
-          />
+          /></Named>
           <button
             className="btn btn-primary btn-sm"
             disabled={act.busy || !on || !present || !minutesRef.trim()}
@@ -1256,14 +1259,14 @@ function CommitteeForm({
         value={companyId}
         onChange={setCompanyId}
       />
-      <input
+      <Named label="Committee name"><input
         className="input"
         aria-label="Committee name"
-        placeholder="Committee name"
+
         value={name}
         onChange={(e) => setName(e.target.value)}
-      />
-      <Select
+      /></Named>
+      <Named label="Kind"><Select
         className="select"
         aria-label="Kind"
         value={kind}
@@ -1274,31 +1277,31 @@ function CommitteeForm({
             {COMMITTEE_KIND_LABEL[x]}
           </option>
         ))}
-      </Select>
-      <input
+      </Select></Named>
+      <Named label="Meets every"><input
         className="input"
         inputMode="numeric"
         aria-label="Meets every"
         placeholder="Meets every how many months"
         value={every}
         onChange={(e) => setEvery(e.target.value)}
-      />
-      <input
+      /></Named>
+      <Named label="Terms"><input
         className="input"
         aria-label="Terms"
         placeholder="Board resolution or terms of reference"
         value={termsRef}
         onChange={(e) => setTermsRef(e.target.value)}
-      />
+      /></Named>
       {members.map((m, n) => (
         <div key={n} className="row" style={{ gap: 6, flexWrap: "wrap" }}>
-          <input
+          <Named label="Member"><input
             className="input"
             aria-label="Member"
             placeholder="Member's name"
             value={m.name}
             onChange={(e) => set(n, { name: e.target.value })}
-          />
+          /></Named>
           <label className="row small" style={{ gap: 4 }}>
             <input
               type="radio"
@@ -1409,9 +1412,9 @@ function RisksPanel({ d, rule }: { d: Risks; rule: RegBoard["rule"] }) {
           )}
         </div>
       </div>
-      <p className="muted small">
+      <Help className="muted small">
         {`ACT only. The ACT Director scores each risk 1 to 5 for how likely it is and how bad it would be, gives the work to the ACT team and settles it. ${rule.highRiskScore} or more is high and is reviewed every ${rule.highRiskReviewMonths} months; others every ${rule.otherRiskReviewMonths}.`}
-      </p>
+      </Help>
       <Heat heat={d.heat} rule={rule} />
       {form && (
         <RiskForm companies={d.companies} onDone={() => setForm(false)} />
@@ -1570,24 +1573,24 @@ function RiskLine({ row, team }: { row: RiskRow; team: Risks["team"] }) {
             <Score label="Likelihood" value={l} onChange={setL} />
             <Score label="Impact" value={i} onChange={setI} />
           </div>
-          <input
+          <Named label="Action"><input
             className="input"
             aria-label="Action"
             placeholder="Updated action (optional)"
             value={action}
             onChange={(e) => setAction(e.target.value)}
-          />
-          <input
+          /></Named>
+          <Named label="Action due"><input
             className="input"
             type="date"
             aria-label="Action due"
             value={due}
             onChange={(e) => setDue(e.target.value)}
-          />
+          /></Named>
         </div>
       )}
       {mode === "assign" && (
-        <Select
+        <Named label="Team member"><Select
           className="select"
           aria-label="Team member"
           value={toId}
@@ -1598,11 +1601,11 @@ function RiskLine({ row, team }: { row: RiskRow; team: Risks["team"] }) {
               {t.name}
             </option>
           ))}
-        </Select>
+        </Select></Named>
       )}
       {mode && (
         <>
-          <input
+          <Named label="Reason"><input
             className="input"
             aria-label="Reason"
             placeholder={
@@ -1614,7 +1617,7 @@ function RiskLine({ row, team }: { row: RiskRow; team: Risks["team"] }) {
             }
             value={note}
             onChange={(e) => setNote(e.target.value)}
-          />
+          /></Named>
           <button
             className="btn btn-primary btn-sm"
             disabled={act.busy || note.trim().length < 3}
@@ -1711,14 +1714,14 @@ function RiskForm({
         value={companyId}
         onChange={setCompanyId}
       />
-      <input
+      <Named label="Risk"><input
         className="input"
         aria-label="Risk"
         placeholder="What could go wrong"
         value={title}
         onChange={(e) => setTitle(e.target.value)}
-      />
-      <Select
+      /></Named>
+      <Named label="Kind of risk"><Select
         className="select"
         aria-label="Kind of risk"
         value={category}
@@ -1729,32 +1732,32 @@ function RiskForm({
             {RISK_CATEGORY_LABEL[x]}
           </option>
         ))}
-      </Select>
-      <input
+      </Select></Named>
+      <Named label="Owner"><input
         className="input"
         aria-label="Owner"
         placeholder="Who owns it"
         value={ownerName}
         onChange={(e) => setOwnerName(e.target.value)}
-      />
+      /></Named>
       <div className="row" style={{ gap: 6 }}>
         <Score label="Likelihood" value={l} onChange={setL} />
         <Score label="Impact" value={i} onChange={setI} />
       </div>
-      <textarea
+      <Named label="Controls"><textarea
         className="input"
         aria-label="Controls"
         placeholder="What is already in place"
         value={controls}
         onChange={(e) => setControls(e.target.value)}
-      />
-      <input
+      /></Named>
+      <Named label="Action"><input
         className="input"
         aria-label="Action"
         placeholder="What more will be done (needed for a high risk)"
         value={action}
         onChange={(e) => setAction(e.target.value)}
-      />
+      /></Named>
       <label className="small muted">Action due</label>
       <input
         className="input"

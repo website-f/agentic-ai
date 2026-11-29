@@ -1,5 +1,7 @@
 # Handover: the guard phone app (for Fitri)
 
+> **Superseded 28 Nov 2026.** The app is now built in this repository (`apps/guard-app`, `docs/GUARD_PHONE_APP.md`). Fauzan: "We build. Publish can wait." This note stays as the record of the routes and rules.
+
 Written 5 Nov 2026 for Fitri, who builds the native phone app for Prima Secure App. Fauzan asked for this note.
 
 ## Read this first: what state the code is in

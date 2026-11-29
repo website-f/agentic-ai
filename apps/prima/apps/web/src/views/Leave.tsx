@@ -165,6 +165,11 @@ function LeaveRow({ r }: { r: LeaveList["rows"][number] }) {
               ? ` · ${q.proofIds.length} document(s)`
               : " · no document"}
           </div>
+          {r.noManager && (
+            <div className="muted small">
+              This company has no Company Manager, so the request went straight to HR.
+            </div>
+          )}
           {r.managerAuthorised && (
             <div className="muted small">
               Authorised by the Company Manager ({r.managerAuthorised.by}) on{" "}
@@ -196,6 +201,7 @@ function LeaveRow({ r }: { r: LeaveList["rows"][number] }) {
           </button>
         </div>
       )}
+      {!open && <LeaveChangeButtons id={q.id} can={r.canChange} from={q.from} to={q.to} />}
       {r.canDecide && open && (
         <>
           <input
@@ -212,14 +218,14 @@ function LeaveRow({ r }: { r: LeaveList["rows"][number] }) {
           <ErrorNotice error={act.error} />
           <div className="row">
             <button
-              className="btn btn-primary btn-sm"
+              className="btn btn-primary btn-sm btn-decide-yes"
               disabled={act.busy || (needsComment && !note.trim())}
               onClick={() => decide(true)}
             >
               {authorise ? "Authorise" : consent ? "Consent" : "Approve"}
             </button>
             <button
-              className="btn btn-sm"
+              className="btn btn-sm btn-decide-no"
               disabled={act.busy}
               onClick={() => decide(false)}
             >
@@ -228,6 +234,75 @@ function LeaveRow({ r }: { r: LeaveList["rows"][number] }) {
           </div>
         </>
       )}
+    </div>
+  );
+}
+
+/** What the viewer may do to a request after it was sent (flow gap 1, Fauzan 28 Nov 2026). */
+export type LeaveChangeAllowed = { withdraw: boolean; cancel: boolean; cutShort: boolean };
+
+/**
+ * Withdraw a request still waiting, cancel approved leave before it starts, or cut it short when the person came
+ * back early. A reason is always asked; the days go back to the balance.
+ */
+export function LeaveChangeButtons({ id, can, from, to }: { id: string; can?: LeaveChangeAllowed; from: string; to: string }) {
+  const [mode, setMode] = useState<null | 'withdrawn' | 'cancelled' | 'cut_short'>(null);
+  const [note, setNote] = useState('');
+  const [lastDay, setLastDay] = useState('');
+  const act = useAction();
+  if (!can || (!can.withdraw && !can.cancel && !can.cutShort)) return null;
+  if (!mode)
+    return (
+      <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
+        {can.withdraw && (
+          <button className="btn btn-sm" onClick={() => setMode('withdrawn')}>
+            Withdraw
+          </button>
+        )}
+        {can.cancel && (
+          <button className="btn btn-sm" onClick={() => setMode('cancelled')}>
+            Cancel leave
+          </button>
+        )}
+        {can.cutShort && (
+          <button className="btn btn-sm" onClick={() => setMode('cut_short')}>
+            Back early
+          </button>
+        )}
+      </div>
+    );
+  const label = mode === 'withdrawn' ? 'Withdraw request' : mode === 'cancelled' ? 'Cancel leave' : 'Cut leave short';
+  return (
+    <div className="stack" style={{ gap: 6, width: '100%' }}>
+      {mode === 'cut_short' && (
+        <label className="small">
+          New last day of leave (between {dateLabel(from)} and the day before {dateLabel(to)})
+          <input className="input" type="date" aria-label="New last day of leave" min={from} max={to} value={lastDay} onChange={(e) => setLastDay(e.target.value)} />
+        </label>
+      )}
+      <label className="small">
+        Reason
+        <input className="input" aria-label="Reason for the change" value={note} onChange={(e) => setNote(e.target.value)} placeholder="Why it is changed" />
+      </label>
+      <ErrorNotice error={act.error} />
+      <div className="row" style={{ gap: 6 }}>
+        <button
+          className="btn btn-primary btn-sm"
+          disabled={act.busy || note.trim().length < 3 || (mode === 'cut_short' && !lastDay)}
+          onClick={async () => {
+            const r = await act.run(
+              () => api.changeLeave(id, mode, note.trim(), mode === 'cut_short' ? lastDay : null),
+              mode === 'cut_short' ? 'Leave cut short. The days not taken are back in the balance.' : mode === 'withdrawn' ? 'Request withdrawn.' : 'Leave cancelled. The days are back in the balance.',
+            );
+            if (r) (setMode(null), setNote(''), setLastDay(''));
+          }}
+        >
+          {label}
+        </button>
+        <button className="btn btn-sm" disabled={act.busy} onClick={() => setMode(null)}>
+          Keep it
+        </button>
+      </div>
     </div>
   );
 }

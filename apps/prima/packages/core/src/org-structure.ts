@@ -13,6 +13,8 @@ import { UNIT_DEPARTMENTS } from "./unit-heads";
 import { UNIT_HEAD_KEYS } from "./unit-heads";
 import { unitHeadsOf as markedUnitHeadsOf } from "./unit-heads";
 import { lineManagerOf } from "./work";
+import { applySectors } from "./sectors";
+import type { PostSector } from "./sectors";
 
 /**
  * Org chart and reporting lines (Fauzan, 23 Nov 2026: "Recheck and rethink the organizational structure and also
@@ -242,6 +244,7 @@ const CHART = Symbol.for('prima.orgChart');
 export function withOrgChart<S extends Store>(store: S, clock: () => IsoDateTime): S {
   if ((store as unknown as Record<symbol, unknown>)[CHART]) return store;
   let cached: OrgLine[] | null = null;
+  let sectorsCached: PostSector[] | null = null;
   const lines = async (): Promise<OrgLine[]> => {
     if (cached) return cached;
     try {
@@ -253,6 +256,17 @@ export function withOrgChart<S extends Store>(store: S, clock: () => IsoDateTime
     }
     return cached;
   };
+  // Company sectors (staff-posts-v1, Fauzan 28 Nov 2026): sectorOf on each sector head, read the same way.
+  const sectors = async (): Promise<PostSector[]> => {
+    if (sectorsCached) return sectorsCached;
+    try {
+      if (store.hasTable && !(await store.hasTable('postSectors'))) return (sectorsCached = []);
+      sectorsCached = (await store.list('postSectors', {})) ?? [];
+    } catch {
+      sectorsCached = [];
+    }
+    return sectorsCached;
+  };
   const proxy: S = new Proxy(store, {
     get(target, prop, receiver) {
       if (prop === CHART) return true;
@@ -260,13 +274,16 @@ export function withOrgChart<S extends Store>(store: S, clock: () => IsoDateTime
         return async (table: string, ...rest: unknown[]) => {
           const out = await (target.list as (...a: unknown[]) => Promise<unknown[]>).call(proxy, table, ...rest);
           if (table !== 'users') return out;
-          return applyOrgLines(out as User[], await lines(), dateOf(clock()));
+          const today = dateOf(clock());
+          return applySectors(applyOrgLines(out as User[], await lines(), today), await sectors(), today);
         };
       if (prop === 'get')
         return async (table: string, id: string) => {
           const out = await (target.get as (...a: unknown[]) => Promise<unknown>).call(proxy, table, id);
           if (table !== 'users' || !out) return out;
-          return overlayOne(out as User, await lines(), dateOf(clock()), (mid) => (target.get as (...a: unknown[]) => Promise<User | undefined>).call(proxy, 'users', mid));
+          const today = dateOf(clock());
+          const one = await overlayOne(out as User, await lines(), today, (mid) => (target.get as (...a: unknown[]) => Promise<User | undefined>).call(proxy, 'users', mid));
+          return applySectors([one], await sectors(), today)[0];
         };
       // A unit of work runs on this wrapper too (the store below may bind its own wrapper as the unit), so users read
       // inside it carry the chart and a line written inside it is seen straight after.
@@ -276,6 +293,7 @@ export function withOrgChart<S extends Store>(store: S, clock: () => IsoDateTime
             return await (target.transaction as (f: (tx: Store) => Promise<unknown>) => Promise<unknown>).call(proxy, () => fn(proxy));
           } finally {
             cached = null;
+            sectorsCached = null;
           }
         };
       // Taking the chart lock drops what was read before it, so the next read sees changes another request committed.
@@ -290,6 +308,7 @@ export function withOrgChart<S extends Store>(store: S, clock: () => IsoDateTime
       if (prop === 'insert' || prop === 'update')
         return async (table: string, ...rest: unknown[]) => {
           if (table === 'orgLines') cached = null;
+          if (table === 'postSectors') sectorsCached = null;
           return (Reflect.get(target, prop, receiver) as (...a: unknown[]) => Promise<unknown>).call(proxy, table, ...rest);
         };
       const v = Reflect.get(target, prop, receiver);

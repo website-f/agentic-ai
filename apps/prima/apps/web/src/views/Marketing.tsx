@@ -1,8 +1,11 @@
+import { Help } from '../help';
+import { Named } from '../named';
 import { useState } from 'react';
 import { api, type MarketingBoard } from '../api';
 import { useApp } from '../App';
 import { Chip, ErrorNotice, Kpi, Loading, dateLabel, useAction, useLoad, type Tone } from '../ui';
 import { TenderOpportunitiesPanel, TenderSourcesPanel } from './TenderOpportunities';
+import { Kpis } from '../kpis';
 
 const ROLE = { manager: 'Marketing Manager', deputy: 'Deputy Marketing Manager', executive: 'Tender Executive' } as const;
 
@@ -32,10 +35,10 @@ export function MarketingView() {
       <div className="page-head">
         <div>
           <h1>Marketing</h1>
-          <p>
+          <Help>
             Marketing prepares and lodges every tender in each company's name. The company manager approves the price and the bid once. Quotations stay with
             the companies.
-          </p>
+          </Help>
         </div>
       </div>
       {data.deskOn ? (
@@ -55,7 +58,7 @@ export function MarketingView() {
       )}
       {data.canStart && !data.desk && <StartDesk today={me.now.slice(0, 10)} />}
       {data.proposeFor.length > 0 && <NewProposal companies={data.proposeFor} today={me.now.slice(0, 10)} />}
-      <div className="kpis">
+      <Kpis>
         <Kpi label={`Tenders entered (${data.month})`} value={t.entered} />
         <Kpi label="Being prepared" value={t.working} />
         <Kpi label={`Proposals sent (${data.month})`} value={t.proposals} note="Our own offers to private clients; they do not count as tenders entered." />
@@ -72,7 +75,7 @@ export function MarketingView() {
           note={`${t.sentBack} sent back this month. ${t.lodged ? `${t.firstPassClean} of ${t.lodged} lodged bids passed the first time.` : 'No bid lodged yet this month.'}`}
           tone={t.caught ? 'warn' : undefined}
         />
-      </div>
+      </Kpis>
       <section className="panel">
         <div className="panel-head">
           <h3>To do</h3>
@@ -203,7 +206,7 @@ function NoEntryReason({ row }: { row: MarketingBoard['rows'][number] }) {
   if (edit)
     return (
       <div style={{ display: 'flex', flexDirection: 'column', gap: 4, minWidth: 200 }}>
-        <input className="input" aria-label={`Reason for ${row.companyName}`} placeholder="Why nothing was entered" value={text} onChange={(e) => setText(e.target.value)} />
+        <Named label={`Reason for ${row.companyName}`}><input className="input" aria-label={`Reason for ${row.companyName}`} placeholder="Why nothing was entered" value={text} onChange={(e) => setText(e.target.value)} /></Named>
         <div className="row" style={{ gap: 4 }}>
           <button
             className="btn btn-primary btn-sm"
@@ -265,30 +268,30 @@ function NewProposal({ companies, today }: { companies: { id: string; name: stri
           </button>
         )}
       </div>
-      <p className="small muted">
+      <Help className="small muted">
         A proposal is our own offer to a private client, with no tender papers. It is prepared from the proposal checklist, checked by the Marketing
         Manager or Deputy, and the company manager approves the price before it is sent.
-      </p>
+      </Help>
       {open && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-          <select className="input" aria-label="Company" value={f.companyId} onChange={set('companyId')}>
+          <Named label="Company"><select className="input" aria-label="Company" value={f.companyId} onChange={set('companyId')}>
             {companies.map((c) => (
               <option key={c.id} value={c.id}>
                 {c.name}
               </option>
             ))}
-          </select>
-          <input className="input" aria-label="Client" placeholder="Client" value={f.client} onChange={set('client')} />
-          <input className="input" aria-label="Proposal title" placeholder="Title, for example Guarding for the main office" value={f.title} onChange={set('title')} />
-          <textarea className="input" aria-label="What we offer" rows={2} placeholder="What we will offer: posts, shifts, services" value={f.scope} onChange={set('scope')} />
-          <input className="input" aria-label="Client contact" placeholder="Client contact (role or name, optional)" value={f.contact} onChange={set('contact')} />
+          </select></Named>
+          <Named label="Client"><input className="input" aria-label="Client" value={f.client} onChange={set('client')} /></Named>
+          <Named label="Proposal title"><input className="input" aria-label="Proposal title" placeholder="Title, for example Guarding for the main office" value={f.title} onChange={set('title')} /></Named>
+          <Named label="What we offer"><textarea className="input" aria-label="What we offer" rows={2} placeholder="What we will offer: posts, shifts, services" value={f.scope} onChange={set('scope')} /></Named>
+          <Named label="Client contact"><input className="input" aria-label="Client contact" placeholder="Client contact (role or name, optional)" value={f.contact} onChange={set('contact')} /></Named>
           <div className="row" style={{ flexWrap: 'wrap', gap: 8 }}>
             <label className="small">
               Send by{' '}
               <input className="input" type="date" aria-label="Send by" min={today} value={f.sendBy} onChange={set('sendBy')} />
             </label>
             <input className="input" type="number" min={0} aria-label="Guards" placeholder="Guards" value={f.guards} onChange={set('guards')} style={{ width: 110 }} />
-            <input className="input" type="number" min={0} aria-label="Sites" placeholder="Sites" value={f.sites} onChange={set('sites')} style={{ width: 110 }} />
+            <Named label="Sites"><input className="input" type="number" min={0} aria-label="Sites" value={f.sites} onChange={set('sites')} style={{ width: 110 }} /></Named>
           </div>
           <ErrorNotice error={act.error} />
           <div className="row" style={{ gap: 8 }}>
@@ -326,13 +329,13 @@ function StartDesk({ today }: { today: string }) {
       <div className="panel-head">
         <h3>Start the Marketing desk</h3>
       </div>
-      <p className="small">
+      <Help className="small">
         From the start date Marketing prepares and lodges every new tender for every company. Bids a company has already started are finished by that
         company. This cannot be switched back from this screen.
-      </p>
+      </Help>
       <div className="row" style={{ flexWrap: 'wrap', gap: 8 }}>
-        <input className="input" type="date" aria-label="Start date" min={today} value={from} onChange={(e) => setFrom(e.target.value)} />
-        <input className="input" aria-label="Comment" placeholder="Comment (needed)" value={note} onChange={(e) => setNote(e.target.value)} style={{ flex: 1, minWidth: 200 }} />
+        <Named label="Start date"><input className="input" type="date" aria-label="Start date" min={today} value={from} onChange={(e) => setFrom(e.target.value)} /></Named>
+        <Named label="Comment"><input className="input" aria-label="Comment" placeholder="Comment (needed)" value={note} onChange={(e) => setNote(e.target.value)} style={{ flex: 1, minWidth: 200 }} /></Named>
         <button
           className="btn btn-primary btn-sm"
           disabled={act.busy || !from || note.trim().length < 3}

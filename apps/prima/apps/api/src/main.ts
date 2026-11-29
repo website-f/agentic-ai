@@ -38,7 +38,7 @@ export async function createApp() {
     .split(',')
     .map((o) => o.trim().replace(/\/+$/, ''))
     .filter(Boolean);
-  if (origins.length) app.enableCors({ origin: origins, methods: ['GET', 'POST'], allowedHeaders: ['authorization', 'content-type'], maxAge: 600 });
+  if (origins.length) app.enableCors({ origin: origins, methods: ['GET', 'POST'], allowedHeaders: ['authorization', 'content-type', 'x-prima-session', 'x-prima-idle', 'x-prima-device'], maxAge: 600 });
   app.enableShutdownHooks();
   // On Azure the API must run as its own restricted login (prima_api), never as the database administrator, and only
   // on a database already set up for this build.

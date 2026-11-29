@@ -1,3 +1,5 @@
+import { Help } from '../help';
+import { savedLang } from '../i18n';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { demoPin } from '@prima/core';
 import { ApiError, guardPhone } from '../api';
@@ -5,8 +7,12 @@ import type { GuardDuty, GuardPhoneMe, GuardPhoneStatus } from '../api/guard-pho
 import { Chip, hhmm } from '../ui';
 import { gps } from './Camera';
 import { FaceCapture, FaceChallengeCapture } from './FaceCheck';
+import { beatDue, enrolLinkParts, freshFix, isNativeApp, openAppSettings, watchOnDuty, type NativeFix } from '../native-guard';
 
 declare const __DEMO__: boolean;
+
+/** One language at a time (phone review, 28 Nov 2026): Bahasa Melayu unless the person chose English. */
+const L = (ms: string, en: string) => (savedLang() === 'en' ? en : ms);
 
 /**
  * The guard's own phone (third audit item 2, Fauzan 5 Nov 2026): enrol with the office code, register the face, sign
@@ -22,15 +28,17 @@ export function GuardPhoneApp({ onLeave }: { onLeave: () => void }) {
           <div className="brand-mark">P</div>
           <div>
             <div className="brand-name">Prima Secure App</div>
-            <div className="brand-sub">Telefon pengawal · Guard phone</div>
+            <div className="brand-sub">{L('Telefon pengawal', 'Guard phone')}</div>
           </div>
         </div>
         {step === 'enrol' && <Enrol onDone={() => setStep('status')} />}
         {step === 'status' && <SignIn onSignedIn={() => setStep('duty')} onForget={() => setStep('enrol')} />}
         {step === 'duty' && <Duty onSignedOut={() => setStep(guardPhone.device() ? 'status' : 'enrol')} />}
-        <button className="btn btn-ghost btn-sm" style={{ alignSelf: 'flex-start' }} onClick={onLeave}>
-          Office staff sign-in
-        </button>
+        {!isNativeApp() && (
+          <button className="btn btn-ghost btn-sm" style={{ alignSelf: 'flex-start' }} onClick={onLeave}>
+            Office staff sign-in
+          </button>
+        )}
       </div>
     </div>
   );
@@ -56,15 +64,35 @@ function Enrol({ onDone }: { onDone: () => void }) {
   const ready = !!link.userId && !!link.phoneId;
   return (
     <div className="list" style={{ gap: 10 }}>
-      <h1>Daftar telefon ini · Enrol this phone</h1>
+      <h1>{L('Daftar telefon ini', 'Enrol this phone')}</h1>
       {!ready && (
-        <p className="muted">
-          Open the link the company office gave you, on this phone. It carries your enrolment. Buka pautan daripada pejabat syarikat pada telefon ini.
-        </p>
+        <p className="muted">{L('Buka pautan daripada pejabat syarikat pada telefon ini.', 'Open the link the company office gave you, on this phone. It carries your enrolment.')}</p>
+      )}
+      {!ready && (
+        <>
+          <label className="label" htmlFor="gp-link">
+            {L('Atau tampal pautan', 'Or paste the link here')}
+          </label>
+          <input
+            id="gp-link"
+            className="input"
+            autoComplete="off"
+            placeholder="…#guard-phone?u=…&p=…&c=…"
+            onChange={(e) => {
+              const parts = enrolLinkParts(e.target.value);
+              if (parts) {
+                setLink(parts);
+                setCode(parts.code);
+                setErr(null);
+              } else setErr(e.target.value.trim() ? L('Pautan ini bukan pautan pendaftaran daripada pejabat.', 'That is not the enrolment link from the office.') : null);
+            }}
+          />
+        </>
       )}
       {guardPhone.demoCode && !ready && (
         <button
           className="btn btn-sm"
+          style={{ whiteSpace: 'normal' }}
           onClick={() =>
             guardPhone.demoCode!().then(
               (c) => {
@@ -84,11 +112,11 @@ function Enrol({ onDone }: { onDone: () => void }) {
       {ready && (
         <>
           <label className="label" htmlFor="gp-code">
-            Kod · Code
+            {L('Kod', 'Code')}
           </label>
           <input id="gp-code" className="input" autoComplete="one-time-code" value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} maxLength={12} />
           <label className="label" htmlFor="gp-staff">
-            No. pekerja anda · Your staff number
+            {L('No. pekerja anda', 'Your staff number')}
           </label>
           <input id="gp-staff" className="input" value={staffNo} onChange={(e) => setStaffNo(e.target.value.toUpperCase())} maxLength={20} />
           <button
@@ -107,7 +135,7 @@ function Enrol({ onDone }: { onDone: () => void }) {
                 .finally(() => setBusy(false));
             }}
           >
-            Daftar · Enrol
+            {L('Daftar', 'Enrol')}
           </button>
         </>
       )}
@@ -141,7 +169,7 @@ function SignIn({ onSignedIn, onForget }: { onSignedIn: () => void; onForget: ()
 
   return (
     <div className="list" style={{ gap: 10 }}>
-      <h1>Log masuk · Sign in</h1>
+      <h1>{L('Log masuk', 'Sign in')}</h1>
       {st && (
         <p className="muted">
           {st.name} · {st.staffNo}
@@ -168,11 +196,9 @@ function SignIn({ onSignedIn, onForget }: { onSignedIn: () => void; onForget: ()
       />
       {st && (st.face === 'none' || st.face === 'refused') && (
         <>
-          <p className="muted small">
-            Daftar muka anda dahulu. HR akan menyemak gambar. Register your face first: take one photo; HR checks it before you can sign in.
-          </p>
+          <Help className="muted small">{L('Daftar muka anda dahulu. HR akan menyemak gambar.', 'Register your face first: take one photo; HR checks it before you can sign in.')}</Help>
           <FaceCapture
-            label="Daftar muka · Register my face"
+            label={L('Daftar muka', 'Register my face')}
             busy={busy || pin.length < 4}
             photoOnly={st.engine === 'server'}
             onCapture={(r) => done(guardPhone.registerFace(pin, r.photo, st.engine === 'server' ? null : r.descriptor), load)}
@@ -182,10 +208,10 @@ function SignIn({ onSignedIn, onForget }: { onSignedIn: () => void; onForget: ()
       {st?.face === 'pending' && <div className="notice">Muka anda menunggu kelulusan HR. Your face is waiting for HR to approve it.</div>}
       {st?.face === 'approved' && !st.lockedUntil && (
         <>
-          <p className="muted small">PIN dan muka · PIN and face. The PIN alone does not sign you in.</p>
+          <Help className="muted small">{L('PIN dan muka. PIN sahaja tidak boleh log masuk.', 'PIN and face. The PIN alone does not sign you in.')}</Help>
           {st.engine === 'server' ? (
             <FaceChallengeCapture
-              label="Imbas muka dan log masuk · Check face and sign in"
+              label={L('Imbas muka dan log masuk', 'Check face and sign in')}
               busy={busy || pin.length < 4}
               start={async () => {
                 const c = await guardPhone.challenge();
@@ -196,7 +222,7 @@ function SignIn({ onSignedIn, onForget }: { onSignedIn: () => void; onForget: ()
             />
           ) : (
             <FaceCapture
-              label="Imbas muka dan log masuk · Check face and sign in"
+              label={L('Imbas muka dan log masuk', 'Check face and sign in')}
               busy={busy || pin.length < 4}
               onCapture={(r) => done(guardPhone.signIn({ pin, descriptor: r.descriptor, live: r.live, photo: r.photo }), onSignedIn)}
             />
@@ -256,7 +282,7 @@ function SosButton({ onSent }: { onSent?: () => void } = {}) {
       >
         {arming ? 'Tahan… Hold…' : 'SOS'}
       </button>
-      <div className="muted small">Tekan dan tahan 1.5 saat · Press and hold for 1.5 seconds.</div>
+      <div className="muted small">{L('Tekan dan tahan 1.5 saat', 'Press and hold for 1.5 seconds.')}</div>
       {sent && (
         <div className="notice" data-tone="ok">
           {sent}
@@ -272,10 +298,10 @@ function SosButton({ onSent }: { onSent?: () => void } = {}) {
 }
 
 const LOCATION_TEXT: Record<string, string> = {
-  kept: 'Lokasi dihantar · Location sent',
-  none: 'Tiada GPS · No GPS fix from the phone',
-  off_duty: 'Luar waktu tugas: lokasi tidak dihantar · Off duty: location not sent',
-  too_soon: 'Lokasi dihantar · Location sent',
+  kept: L('Lokasi dihantar', 'Location sent'),
+  none: L('Tiada GPS', 'No GPS fix from the phone'),
+  off_duty: L('Luar waktu tugas: lokasi tidak dihantar', 'Off duty: location not sent'),
+  too_soon: L('Lokasi dihantar', 'Location sent'),
 };
 
 function Duty({ onSignedOut }: { onSignedOut: () => void }) {
@@ -291,28 +317,73 @@ function Duty({ onSignedOut }: { onSignedOut: () => void }) {
   useEffect(load, [load]);
 
   // Heartbeat while this screen is open: every rule interval, with the location only when the phone has a fix.
+  // In the Android or iPhone app a location watcher also runs with the screen locked; each of its fixes sends the
+  // heartbeat when one is due, so CMS keeps seeing the guard when the phone is in a pocket.
+  const lastFix = useRef<NativeFix | null>(null);
+  const lastBeat = useRef<number | null>(null);
+  const native = isNativeApp();
+  // On duty by the last heartbeat's answer, or by the shift the server listed before the first heartbeat.
+  const onDuty = beat ? beat.onDuty : !!me?.duty;
+  const onDutyRef = useRef(onDuty);
+  onDutyRef.current = onDuty;
+  const tickRef = useRef<() => Promise<void>>(async () => {});
   useEffect(() => {
     if (!me) return;
     let stop = false;
+    let sending = false;
     const tick = async () => {
-      const fix = await gps();
+      if (sending) return;
+      sending = true;
+      lastBeat.current = Date.now();
+      const recent = freshFix(lastFix.current, Date.now());
+      // Off duty the phone does not read its location at all; the server would not keep it anyway.
+      const fix = !onDutyRef.current ? { lat: null, lng: null, accuracyM: null } : recent ? { lat: recent.lat, lng: recent.lng, accuracyM: recent.accuracyM } : await gps();
       const nav = navigator as Navigator & { getBattery?: () => Promise<{ level: number }> };
       const battery = nav.getBattery ? Math.round((await nav.getBattery().catch(() => ({ level: NaN }))).level * 100) : null;
       try {
         const r = await guardPhone.heartbeat(fix, Number.isFinite(battery) ? battery : null);
-        if (!stop) setBeat({ at: r.session.lastSeenAt, location: r.location, onDuty: r.onDuty });
+        if (!stop) {
+          setBeat({ at: r.session.lastSeenAt, location: r.location, onDuty: r.onDuty });
+          setErr(null);
+        }
       } catch (e) {
         if (e instanceof ApiError && e.status === 401) return onSignedOut();
         if (!stop) setErr(errText(e));
+      } finally {
+        sending = false;
       }
     };
+    tickRef.current = tick;
     void tick();
-    const t = window.setInterval(() => void tick(), me.rule.heartbeatSec * 1000);
+    // The timer skips a beat the watcher already sent, so the two never send twice within one interval.
+    const t = window.setInterval(() => {
+      if (beatDue(lastBeat.current, Date.now(), me.rule.heartbeatSec)) void tick();
+    }, me.rule.heartbeatSec * 1000);
     return () => {
       stop = true;
       clearInterval(t);
     };
   }, [me, onSignedOut]);
+
+  // The locked-screen watcher (app only) runs only while on duty: it starts when a heartbeat says the shift has begun
+  // and stops, with its notification, when a heartbeat says the shift has ended or the guard signs out.
+  useEffect(() => {
+    if (!me || !native || !onDuty) return;
+    let stop = false;
+    let unwatch: () => void = () => {};
+    void watchOnDuty(
+      (fix) => {
+        lastFix.current = fix;
+        if (!stop && beatDue(lastBeat.current, Date.now(), me.rule.heartbeatSec)) void tickRef.current();
+      },
+      (m) => !stop && setErr(m),
+    ).then((u) => (stop ? u() : (unwatch = u)));
+    return () => {
+      stop = true;
+      lastFix.current = null;
+      unwatch();
+    };
+  }, [me, native, onDuty]);
 
   if (!me)
     return (
@@ -331,35 +402,43 @@ function Duty({ onSignedOut }: { onSignedOut: () => void }) {
     <div className="list" style={{ gap: 10 }}>
       <h1>{me.name}</h1>
       <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
-        <Chip tone="ok">Log masuk · Signed in {hhmm(me.session.startedAt)}</Chip>
-        {beat && <Chip tone={beat.onDuty ? 'info' : 'neutral'}>{beat.onDuty ? 'Bertugas · On duty' : 'Luar tugas · Off duty'}</Chip>}
+        <Chip tone="ok">{L('Log masuk', 'Signed in')} {hhmm(me.session.startedAt)}</Chip>
+        {beat && <Chip tone={beat.onDuty ? 'info' : 'neutral'}>{beat.onDuty ? L('Bertugas', 'On duty') : L('Luar tugas', 'Off duty')}</Chip>}
       </div>
       {me.duty ? (
         <p>
-          {me.duty.siteName} · {hhmm(me.duty.start)} to {hhmm(me.duty.end)}
+          {me.duty.siteName} · {hhmm(me.duty.start)} {L('hingga', 'to')} {hhmm(me.duty.end)}
         </p>
       ) : (
-        <p className="muted">Tiada syif sekarang · No shift on now.</p>
+        <p className="muted">{L('Tiada syif sekarang', 'No shift on now.')}</p>
       )}
       <SosButton onSent={load} />
       {me.sos.length > 0 && (
         <div className="notice" data-tone="warn">
-          SOS {hhmm(me.sos[0].at)}: {me.sos[0].status === 'new' ? 'menunggu CMS · waiting for CMS' : `CMS ${me.sos[0].ackBy ?? ''} sedang membantu · is on it`}
+          SOS {hhmm(me.sos[0].at)}: {me.sos[0].status === 'new' ? L('menunggu CMS', 'waiting for CMS') : `CMS ${me.sos[0].ackBy ?? ''} ${L('sedang membantu', 'is on it')}`}
         </div>
       )}
       {beat && (
         <div className="muted small">
-          {LOCATION_TEXT[beat.location] ?? beat.location} · {hhmm(beat.at)}. Keep this screen open while on duty.
+          {LOCATION_TEXT[beat.location] ?? beat.location} · {hhmm(beat.at)}.{' '}
+          {native
+            ? L('Aplikasi terus menghantar walaupun skrin dikunci semasa anda log masuk.', 'The app keeps sending with the screen locked while you are signed in.')
+            : L('Biarkan skrin ini terbuka semasa bertugas.', 'Keep this screen open while on duty.')}
         </div>
       )}
       {err && (
         <div className="notice" data-tone="crit">
           {err}
+          {native && /not allowed/.test(err) && (
+            <button className="btn btn-sm" style={{ marginLeft: 8 }} onClick={openAppSettings}>
+              {L('Tetapan', 'Settings')}
+            </button>
+          )}
         </div>
       )}
       <MyDuty />
       <button className="btn btn-sm" style={{ alignSelf: 'flex-start' }} onClick={() => guardPhone.signOut().then(onSignedOut)}>
-        Log keluar · Sign out
+        {L('Log keluar', 'Sign out')}
       </button>
     </div>
   );

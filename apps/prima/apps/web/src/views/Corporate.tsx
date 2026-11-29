@@ -1,4 +1,6 @@
 import { Select } from '../SearchSelect';
+import { Help } from '../help';
+import { Named } from '../named';
 import { useState } from 'react';
 import { CalendarCheckIcon, CalendarXIcon, GavelIcon, PlusIcon, ReceiptIcon } from '@phosphor-icons/react';
 import type { CorpChangeKind, CorpFilingKind } from '@prima/core';
@@ -121,10 +123,10 @@ export function CorporateView() {
           )
         }
       >
-        <p className="notice" data-tone="info">
+        <Help className="notice" data-tone="info">
           Prima opens each company's file, its annual return and financial statements 90 days before they are due, and its audit at each year end, from the
           company record. Deadlines follow the Companies Act 2016 and are for the secretaries to confirm.
-        </p>
+        </Help>
         {data.cover && (
           <p className="notice" data-tone="warn">
             The Deputy Chief of Staff is on approved leave today, so you stand in for Corporate Admin. Each step you take says so in the audit trail.
@@ -460,13 +462,13 @@ function FilingLine({ f: row }: { f: FilingRow }) {
         <div className="gv-box">
           <div className="gv-inline">
             {(f.status !== 'open' || (row.role === 'secretary' && row.can.lodge)) && (
-              <input
+              <Named label="Reference"><input
                 className="input"
                 aria-label="Reference"
                 placeholder={f.status === 'lodged' ? 'SSM receipt number' : 'MBRS lodgement reference from the secretary'}
                 value={ref}
                 onChange={(e) => setRef(e.target.value)}
-              />
+              /></Named>
             )}
             {row.can.prepare && (
               <button className="btn btn-sm btn-primary" disabled={act.busy} onClick={() => act.run(() => api.corpFilingStep(f.id, 'prepare', {}), 'Marked prepared.')}>
@@ -638,14 +640,14 @@ function ChangeLine({ c: row }: { c: ChangeRow }) {
           </div>
           <div className="gv-form-foot">
             <button
-              className="btn btn-primary btn-sm"
+              className="btn btn-primary btn-sm btn-decide-yes"
               disabled={act.busy || !clause.trim() || !note.trim()}
               onClick={() => act.run(() => api.decideCorpChange(c.id, 'approve', note, clause), 'Approved for PWVSB.')}
             >
               Approve
             </button>
             <button
-              className="btn btn-sm"
+              className="btn btn-sm btn-decide-no"
               disabled={act.busy || !clause.trim() || !note.trim()}
               onClick={() => act.run(() => api.decideCorpChange(c.id, 'reject', note, clause), 'Rejected.')}
             >

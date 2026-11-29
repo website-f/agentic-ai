@@ -253,7 +253,7 @@ Re-test on e2cf887 (Arisha main, 1 Nov 2026), fixed in 4aeaa68: a month's reconc
 3. **CEO full authority: DECIDED** (31 Oct 2026): the CEO can do anything the FD can, bound by the same separation of duties.
 4. **Approval lapse: DECIDED** (1 Nov 2026): 30 days, fixed on each approval when it is given.
 5. **Thresholds and due days: DECIDED to sit with the FD** (1 Nov 2026). The coded values (pack days, match window 3 days, uncleared after 5 days, ageing by the 10th, audit file and re-forecast by the 20th, variance RM5,000 and 10%, SST threshold RM500,000, write-off evidence 2) are **proposals until the FD sets them** in the Settings tab. The SST threshold and each company's taxable period still need the tax agent's confirmation.
-6. **e-Invoice: DECIDED** (1 Nov 2026): each company is its own entity, tested on its own turnover from RM3 million; the FD sets each company's set-up and who issues self-billed e-Invoices.
+6. **e-Invoice: DECIDED** (1 Nov 2026): each company is its own entity, tested on its own turnover from RM3 million; the FD sets each company's set-up and who issues self-billed e-Invoices. Fauzan, 29 Nov 2026: "Let team leader do self billed e invoice", so the default is the Finance team leader of the team that handles the payment (the FD can still change it in Settings).
 7. **Invoice problems (FIN-AR): DECIDED** (1 Nov 2026): case from 90 days, follow-up every 30 days, write-off not before 180 days unless insolvent, 2+ evidence, FD or CEO approves. No interest declaration for now.
 
 ## Coverage against the whole Finance plan (status at 4aeaa68, 1 Nov 2026; rows 2 and 5 corrected 3 Nov 2026)

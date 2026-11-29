@@ -11,6 +11,7 @@ import { Chip, ErrorNotice, Loading, useAction, useLoad, type Tone } from '../ui
 import { Card, Empty, PageHead, Person, Stat, Stats } from '../kit';
 import { DataTable, useTableState, type DtColumn, type DtFilter } from '../DataTable';
 import '../styles/leadership.css';
+import { KeysPanel, LostFoundPanel } from './FiveGaps';
 
 /**
  * Each licensed company's own office (Fauzan, 2 Nov 2026: 1 Company Manager or GM and 2 to 8 executives). The head
@@ -562,6 +563,9 @@ function OneOffice({ companyId, back }: { companyId: string; back?: () => void }
           </ul>
         )}
       </Card>
+      {/* Flow gaps batch 5 (Fauzan): the office's keys register and lost and found. */}
+      <KeysPanel companyId={companyId} />
+      <LostFoundPanel companyId={companyId} />
       <OfficeGuide role={data.role} />
     </div>
   );

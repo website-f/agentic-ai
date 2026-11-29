@@ -15,7 +15,7 @@ import { runAutoReports } from '../src/auto-reports-online';
 const URL = process.env.DATABASE_URL ?? 'postgres://postgres:localdev@localhost:5432/prima_test';
 process.env.DATABASE_URL = URL;
 const NOW = myt('2026-12-01', '09:00');
-type Mine = { installed: boolean; reports: { id: string; kind: string; owner: boolean; status: string }[] };
+type Mine = { installed: boolean; reports: { id: string; kind: string; owner: boolean; status: string; period: string }[] };
 
 describe('Monthly reports made by Prima (PostgreSQL)', () => {
   let db: Db;
@@ -84,7 +84,10 @@ describe('Monthly reports made by Prima (PostgreSQL)', () => {
 
   it('sends a checked report to the Director Office, then refuses changes and deletes', async () => {
     const sasa = (await as('u-cm-sasa', (svc, u) => svc.autoReportAct(u, 'mine', {}))) as Mine;
-    const r = sasa.reports.find((x) => x.kind === 'company' && x.status === 'made')!;
+    const r = sasa.reports.find((x) => x.kind === 'company' && x.status === 'made' && x.period === '2026-11')!;
+    // The weekly operations report (rule RPT-AUTO-WEEKLY) is kept too, under its week.
+    const weekly = await sql(`SELECT count(*)::int AS n FROM prima.auto_reports WHERE company_id = 'co-sasa' AND data->>'period' ~ '^2026-W'`);
+    assert.ok(weekly.rows[0].n >= 1);
     await as('u-cm-sasa', (svc, u) => svc.autoReportAct(u, 'note', { id: r.id, index: 0, text: 'Checked against the bank.' }));
     await as('u-cm-sasa', (svc, u) => svc.autoReportAct(u, 'send', { id: r.id, note: 'Checked.' }));
     const subs = await sql(`SELECT count(*)::int AS n FROM prima.report_submissions WHERE data->>'companyId' = 'co-sasa' AND data->>'period' = '2026-11'`);

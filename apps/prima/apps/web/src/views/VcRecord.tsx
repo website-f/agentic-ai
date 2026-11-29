@@ -1,3 +1,4 @@
+import { Named } from '../named';
 import { useState } from 'react';
 import type { ProofInput } from '@prima/core';
 import type { VcRecordBody } from '../api';
@@ -56,13 +57,13 @@ export function VcRecordForm({ refText, send, onClose }: { refText: string; send
           <input className="input" type="date" aria-label="Day he answered" value={givenOn} max={today} onChange={(e) => setGivenOn(e.target.value)} />
         </label>
       </div>
-      <input
+      <Named label="What the Vice Chairman said"><input
         className="input"
         aria-label="What the Vice Chairman said"
         placeholder={needsFile ? 'What he said (a short line)' : 'When you called or met him and what he said'}
         value={note}
         onChange={(e) => setNote(e.target.value)}
-      />
+      /></Named>
       <ProofPicker site={null} refText={refText} items={proof} onChange={setProof} documentsOnly required={needsFile} />
       <ErrorNotice error={act.error} />
       <div className="row">

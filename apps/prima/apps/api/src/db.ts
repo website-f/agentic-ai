@@ -1,5 +1,5 @@
 import { Injectable, OnModuleDestroy } from '@nestjs/common';
-import { AccessClosed, DEMO_PIN_KEY, PrimaService, accessClosed, dataWalls, dateOf, fromMs, isGroupRole, pinKeeper, tenantCompanyIds, RefusedAfterSave, type AuthorityGrant, type PinKeeper, type User, type Store, orgLinksEnabled, withOrgLinks, withFinPayments, withRunCompanies, overlayOne, idLinker, type IdLinker } from '@prima/core';
+import { AccessClosed, DEMO_PIN_KEY, PrimaService, accessClosed, dataWalls, dateOf, fromMs, isGroupRole, pinKeeper, tenantCompanyIds, RefusedAfterSave, type AuthorityGrant, type PinKeeper, type User, type Store, orgLinksEnabled, withOrgLinks, withFinPayments, withRunCompanies, overlayOne, withActing, type ActingHead, idLinker, type IdLinker } from '@prima/core';
 import { Pool } from 'pg';
 import { PgStore, TABLE } from './pg-store';
 import { withReadSnapshots } from './read-cache';
@@ -135,12 +135,18 @@ export class Db implements OnModuleDestroy {
       if (accessClosed(stored, dateOf(clock()))) throw new AccessClosed(stored.accessClosedFrom!);
       const g = await client.query('SELECT data FROM prima.grants WHERE data->>$1 = $2', ['userId', userId]);
       const grants = g.rows.map((r) => r.data as AuthorityGrant);
+      // Acting head (Fauzan, 29 Nov 2026; module five-gaps-v1): a line a head named for this person, read before the
+      // walls so the acting person carries the head's job fields for the dates. Before the module is installed, nothing.
+      const actingTable = await client.query(`SELECT to_regclass('prima.acting_heads') IS NOT NULL AS ok`);
+      const actingLines = actingTable.rows[0]?.ok
+        ? (await client.query(`SELECT data FROM prima.acting_heads WHERE data->>'actingId' = $1 AND data->'ended' = 'null'::jsonb`, [userId])).rows.map((r) => r.data as ActingHead)
+        : [];
       await client.query('SET LOCAL ROLE prima_app');
       const pgStore = new PgStore(client);
       // The org chart's named heads and lines (module org-lines-v1) are part of who the person is for this request,
       // so department walls (e.g. a named head's shared logins) follow them. Readable to the app role before any wall.
       const orgLines = (await pgStore.hasTable('orgLines')) ? await pgStore.list('orgLines') : [];
-      const user = await overlayOne(withRunCompanies(stored, await pgStore.list('companyRunLinks')), orgLines, dateOf(clock()), (id) => pgStore.get('users', id));
+      const user = withActing(await overlayOne(withRunCompanies(stored, await pgStore.list('companyRunLinks')), orgLines, dateOf(clock()), (id) => pgStore.get('users', id)), actingLines, dateOf(clock()));
       // P109: an office account of central staff also reaches its own staff record in a licensed company (office-accounts.ts).
       const companies = [...new Set([...tenantCompanyIds(user, grants, dateOf(clock())), ...ownRecordCompanyIds(user)])];
       // P148d: the five request settings in one round trip (they were five); the same values, set for this transaction.
@@ -163,8 +169,11 @@ export class Db implements OnModuleDestroy {
       svc.proofLinkHosts = this.proofLinkHosts;
       svc.teamsApprovals = process.env.TEAMS_APPROVALS_READ === 'true';
       // SQL Account posting link (Build 1): off unless SQL_POSTING_ENABLED=true (CEO's go-ahead). No adapter is installed
-      // in this repository, so nothing is ever sent from here until the reviewed vendor adapter is added.
+      // in this repository; nothing is sent from the API itself.
       svc.sqlPostingEnabled = process.env.SQL_POSTING_ENABLED?.trim() === 'true';
+      // The office connector (apps/sql-connector) collects the work when its keys are set; it is still off unless
+      // SQL_POSTING_ENABLED is on.
+      svc.sqlConnector = !!process.env.SQL_CONNECTOR_API_KEY?.trim() && !!process.env.SQL_CONNECTOR_SIGNING_SECRET?.trim();
       svc.teamsServiceOid = process.env.TEAMS_FLOW_SERVICE_OID ?? '';
       svc.homeShare = (key, build) => this.shareHome(key, build);
       const out = await fn(svc, user, store);

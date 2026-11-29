@@ -47,7 +47,7 @@ The rule is `OPS-GUARD-PHONE` in `packages/core/src/rules.ts`. The heartbeat (60
 | Tables | `prima.guard_phones`, `prima.guard_phone_sessions`, `prima.guard_pings` in `db/migrations/001_init.sql` |
 | Phone screens | `apps/web/src/views/GuardPhone.tsx`, opened at `#guard-phone` |
 | Office card | People → person → PIN and Prima access |
-| CMS board | CMS → Guard phones (`apps/web/src/views/GuardPhoneOffice.tsx`) |
+| CMS board and map | CMS → Guard phones (`apps/web/src/views/GuardPhoneOffice.tsx`); site distance from `whereOnSite` in `packages/core/src/guard-phone.ts` |
 
 The three tables use the company wall. A guard or officer sees and writes only their own rows; the API now sets `app.user_role` on each request for this.
 
@@ -56,15 +56,24 @@ The three tables use the company wall. A guard or officer sees and writes only t
 1. Run the database migration. This is CEO-only (`run-db-migration.sh`).
 2. Add `GUARD_PHONE_SECRET` (32+ characters, Key Vault), then set `GUARD_PHONE=on`. The API refuses to start with the switch on and no secret.
 3. Choose the face engine. `FACE_ENGINE=server` (PR #76) is stronger, because the phone sends pictures only.
-4. Each guard's sign-in user must exist (role `guard`, linked by `personId`). Today IT creates these; bulk creation for 8,000 guards is not built.
-5. The job that deletes readings after 90 days (PROPOSED) is not built yet.
+4. Each guard's sign-in user must exist (role `guard`, linked by `personId`). IT makes them in bulk per company with `guard-logins.ts` (A12).
+5. Run the daily location clean-up (`npm run locations:purge -w @prima/api -- --by "<job>" --apply`, `apps/api/src/purge-locations.ts`). It deletes readings older than the keep days and needs the PDPA officer's weekly OK.
 6. The guards leave the IT pilot (`PILOT-IT`) or a rollout admits them. Until then every guard phone call is refused.
+
+## CMS map (Fauzan, 28 Nov 2026: "Ok")
+
+The Guard phones tab shows one small map per site above the list. Prima draws it from the board's own numbers:
+
+- the site's centre and its clock-in area (the site's geofence) as a circle;
+- each on-duty phone's last reading as a dot: green live, amber late, red offline;
+- an amber edge on a dot that is outside the area by more than the phone's own stated accuracy, also shown as "Outside the site area" on the list;
+- an open SOS as a red ring.
+
+No outside map service is called, so no guard's location leaves Prima. There are no streets or buildings on it. Readings with no site, or a site whose location is not set, are counted but not drawn. Off duty there is no location, so nothing is drawn.
 
 ## Not proved / open
 
 - Real faces, real phones and real GPS were not tested. All tests use synthetic numbers.
 - A browser keeps the heartbeat only while the screen is open. The phone app for the locked-screen heartbeat will be built by Fitri, not in this PR (Fauzan, 5 Nov 2026). It can use the same `/api/guard-phone` routes.
-- The 90-day deletion job is not built.
-- Bulk creation of guard users is not built.
-- There is no map view; CMS sees coordinates.
+- Guard sign-ins are made in bulk per company with `apps/api/src/guard-logins.ts` (A12), run by IT on the server.
 - Patrol checkpoints are still tapped on the site device (NFC). The phone's location is not used as patrol proof.

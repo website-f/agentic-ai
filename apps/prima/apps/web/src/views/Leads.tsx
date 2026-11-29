@@ -1,8 +1,11 @@
 import { Select } from '../SearchSelect';
+import { Help } from '../help';
+import { Named } from '../named';
 import { useState } from 'react';
 import { api, type SalesLeadInput, type SalesLeads } from '../api';
 import { PlusIcon } from '@phosphor-icons/react';
 import { Chip, Drawer, ErrorNotice, Kpi, Loading, dateLabel, dateTimeLabel, useAction, useLoad } from '../ui';
+import { Kpis } from '../kpis';
 
 /**
  * Sales leads before quoting (V3 CRM). Research the prospect (SSM search, payment record, current provider, risks) and
@@ -58,16 +61,16 @@ export function LeadsPanel({ companyId }: { companyId: string }) {
           </button>
         </div>
       </div>
-      <p className="muted small">
+      <Help className="muted small">
         Before pricing, search SSM that the prospect is live, check how it pays, note the current provider and risks, then survey the site. A slow or unknown
         payer needs the company manager to accept the risk. A lead with no next step for {data.rule.staleDays} days is stale.
-      </p>
-      <div className="kpis">
+      </Help>
+      <Kpis>
         <Kpi label="Open leads" value={k.open} note={`${rm(k.pipeline)} a month`} />
         <Kpi label="Stale or overdue" value={k.stale} tone={k.stale ? 'warn' : 'ok'} />
         <Kpi label="Also chased by a group company" value={k.conflicts} tone={k.conflicts ? 'warn' : 'ok'} />
         <Kpi label="Won in 90 days" value={k.won90} note={`of ${k.closed90} closed`} />
-      </div>
+      </Kpis>
       {form && (
         <Drawer title="New lead" sub="Research the prospect and survey the site before pricing it." onClose={() => setForm(false)}>
           <NewLead companyId={companyId} onDone={() => setForm(false)} />
@@ -133,7 +136,7 @@ function LeadLine({ r, data }: { r: Row; data: SalesLeads }) {
         Next step date
         <input className="input" type="date" value={f.nextOn} onChange={(e) => setF({ ...f, nextOn: e.target.value })} />
       </label>
-      <input className="input" aria-label="Next step" placeholder="Next step" value={f.nextWhat} onChange={(e) => setF({ ...f, nextWhat: e.target.value })} />
+      <Named label="Next step"><input className="input" aria-label="Next step" value={f.nextWhat} onChange={(e) => setF({ ...f, nextWhat: e.target.value })} /></Named>
     </>
   );
   return (
@@ -201,13 +204,13 @@ function LeadLine({ r, data }: { r: Row; data: SalesLeads }) {
       )}
       {mode === 'research' && (
         <div style={{ display: 'grid', gap: 6 }}>
-          <input
+          <Named label="SSM number"><input
             className="input"
             aria-label="SSM number"
             placeholder="SSM registration number"
             value={f.ssmRegNo}
             onChange={(e) => setF({ ...f, ssmRegNo: e.target.value })}
-          />
+          /></Named>
           <label className="small">
             SSM searched on
             <input className="input" type="date" value={f.ssmCheckedOn} onChange={(e) => setF({ ...f, ssmCheckedOn: e.target.value })} />
@@ -222,14 +225,14 @@ function LeadLine({ r, data }: { r: Row; data: SalesLeads }) {
               </option>
             ))}
           </Select>
-          <input
+          <Named label="Current provider"><input
             className="input"
             aria-label="Current provider"
             placeholder="Current security provider (or none)"
             value={f.currentProvider}
             onChange={(e) => setF({ ...f, currentProvider: e.target.value })}
-          />
-          <input className="input" aria-label="Risks" placeholder="Risks found" value={f.risks} onChange={(e) => setF({ ...f, risks: e.target.value })} />
+          /></Named>
+          <Named label="Risks"><input className="input" aria-label="Risks" placeholder="Risks found" value={f.risks} onChange={(e) => setF({ ...f, risks: e.target.value })} /></Named>
           <label className="row small" style={{ gap: 6 }}>
             <input type="checkbox" checked={f.armed} onChange={(e) => setF({ ...f, armed: e.target.checked })} /> Needs armed guards
           </label>
@@ -272,7 +275,7 @@ function LeadLine({ r, data }: { r: Row; data: SalesLeads }) {
             value={f.guardsNeeded}
             onChange={(e) => setF({ ...f, guardsNeeded: e.target.value })}
           />
-          <select
+          <Named label="Shift length"><select
             className="input"
             aria-label="Shift length"
             value={f.hoursPerDay}
@@ -280,14 +283,14 @@ function LeadLine({ r, data }: { r: Row; data: SalesLeads }) {
           >
             <option value={12}>12-hour shifts</option>
             <option value={8}>8-hour shifts</option>
-          </select>
-          <input
+          </select></Named>
+          <Named label="Survey notes"><input
             className="input"
             aria-label="Survey notes"
             placeholder="Posts, gates, patrols"
             value={f.note}
             onChange={(e) => setF({ ...f, note: e.target.value })}
-          />
+          /></Named>
           {nextInputs}
           <button
             className="btn btn-sm btn-primary"
@@ -305,15 +308,15 @@ function LeadLine({ r, data }: { r: Row; data: SalesLeads }) {
       )}
       {mode === 'risk' && (
         <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
-          <input
+          <Named label="Why acceptable"><input
             className="input"
             aria-label="Why acceptable"
             placeholder="Why acceptable (deposit, terms)"
             value={f.text}
             onChange={(e) => setF({ ...f, text: e.target.value })}
-          />
+          /></Named>
           <button
-            className="btn btn-sm btn-primary"
+            className="btn btn-sm btn-primary btn-decide-yes"
             disabled={act.busy}
             onClick={() => act.run(() => api.salesLeadStep(l.id, 'accept_risk', { text: f.text }), 'Risk accepted.')}
           >
@@ -324,13 +327,13 @@ function LeadLine({ r, data }: { r: Row; data: SalesLeads }) {
       {mode === 'quotation' && (
         <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
           {data.quotations.length ? (
-            <Select className="input" aria-label="Quotation" value={f.quotationId} onChange={(e) => setF({ ...f, quotationId: e.target.value })}>
+            <Named label="Quotation"><Select className="input" aria-label="Quotation" value={f.quotationId} onChange={(e) => setF({ ...f, quotationId: e.target.value })}>
               {data.quotations.map((q) => (
                 <option key={q.id} value={q.id}>
                   {q.ref} {q.client} ({q.status.replace('_', ' ')})
                 </option>
               ))}
-            </Select>
+            </Select></Named>
           ) : (
             <span className="muted small">Make the quotation first with New quotation.</span>
           )}
@@ -345,7 +348,7 @@ function LeadLine({ r, data }: { r: Row; data: SalesLeads }) {
       )}
       {mode === 'note' && (
         <div style={{ display: 'grid', gap: 6 }}>
-          <input className="input" aria-label="Note" placeholder="What happened" value={f.text} onChange={(e) => setF({ ...f, text: e.target.value })} />
+          <Named label="Note"><input className="input" aria-label="Note" placeholder="What happened" value={f.text} onChange={(e) => setF({ ...f, text: e.target.value })} /></Named>
           {nextInputs}
           <button
             className="btn btn-sm btn-primary"
@@ -358,7 +361,7 @@ function LeadLine({ r, data }: { r: Row; data: SalesLeads }) {
       )}
       {mode === 'close' && (
         <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
-          <input className="input" aria-label="Reason" placeholder="Reason" value={f.text} onChange={(e) => setF({ ...f, text: e.target.value })} />
+          <Named label="Reason"><input className="input" aria-label="Reason" value={f.text} onChange={(e) => setF({ ...f, text: e.target.value })} /></Named>
           <button className="btn btn-sm" disabled={act.busy} onClick={() => act.run(() => api.salesLeadStep(l.id, 'lost', { text: f.text }), 'Marked lost.')}>
             Lost to another
           </button>

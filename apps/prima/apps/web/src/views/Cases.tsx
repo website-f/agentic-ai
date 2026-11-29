@@ -385,6 +385,7 @@ function CaseDrawer({ caseId, onClose }: { caseId: string; onClose: () => void }
               ))}
             </ol>
           </section>
+          <ClientClaimSection caseId={caseId} has={!!c.clientClaim} />
         </>
       )}
     </Drawer>
@@ -707,6 +708,41 @@ function Ladder({ data, caseId }: { data: CaseDetail; caseId: string }) {
               </button>
             ))}
           </div>
+          <ErrorNotice error={act.error} />
+        </div>
+      )}
+    </section>
+  );
+}
+
+/** Flow gap 4 (Fauzan, 28 Nov 2026): the company desk records a client's loss claim on the case; it follows in Insurance. */
+function ClientClaimSection({ caseId, has }: { caseId: string; has: boolean }) {
+  const act = useAction();
+  const [open, setOpen] = useState(false);
+  const [amount, setAmount] = useState('');
+  const [clientRef, setClientRef] = useState('');
+  const [what, setWhat] = useState('');
+  const [proof, setProof] = useState<ProofInput[]>([]);
+  if (has) return <p className="muted small">A client loss claim is recorded on this case. It is followed in Insurance, under Claims.</p>;
+  return (
+    <section>
+      <button className="btn btn-sm" aria-expanded={open} onClick={() => setOpen(!open)}>
+        Record a client loss claim
+      </button>
+      {open && (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 6, marginTop: 8 }}>
+          <input className="input" inputMode="decimal" aria-label="Amount the client claims" placeholder="Amount the client claims, RM" value={amount} onChange={(e) => setAmount(e.target.value)} />
+          <input className="input" aria-label="Client letter reference" placeholder="Client's letter or email reference" value={clientRef} onChange={(e) => setClientRef(e.target.value)} />
+          <input className="input" aria-label="What was lost or damaged" placeholder="What the client says was lost or damaged" value={what} onChange={(e) => setWhat(e.target.value)} />
+          <ProofPicker site={null} refText={`${caseId} client claim`} items={proof} onChange={setProof} documentsOnly required />
+          <button
+            className="btn btn-primary btn-sm"
+            style={{ alignSelf: 'flex-start' }}
+            disabled={act.busy || !(Number(amount) > 0) || !clientRef.trim() || what.trim().length < 5 || !proof.length}
+            onClick={() => act.run(() => api.caseClientClaim(caseId, 'record', { amount: Number(amount), clientRef, what, proof }), 'Client claim recorded. The company manager decides it in Insurance.')}
+          >
+            Record claim
+          </button>
           <ErrorNotice error={act.error} />
         </div>
       )}

@@ -1,3 +1,5 @@
+import { Help } from '../help';
+import { Named } from '../named';
 import { SiteSuppliesPanel } from './SiteSupplies';
 import { InventoryPanel } from './Inventory';
 import { KitsPanel } from './ItemKits';
@@ -63,6 +65,7 @@ const STATUS: Record<ReqRow['req']['status'], string> = {
   awaiting_approval: 'Waiting for approval',
   approved: 'Approved, to order',
   rejected: 'Rejected',
+  cancelled: 'Cancelled',
   ordered: 'Ordered, to receive',
   received: 'Received, Finance to match',
   posted: 'In SQL Account',
@@ -637,6 +640,11 @@ function RequestDetail({ r: row, data }: { r: ReqRow; data: PurBoard }) {
             ))}
           </ul>
           {r.notLowestReason && <p className="bz-note">Not the lowest because: {r.notLowestReason}</p>}
+          {r.splitWith && (
+            <p className="bz-note">
+              <Chip tone="warn">Possible split</Chip> With {r.splitWith.refs.join(', ')} in the last 14 days it comes to RM{r.splitWith.together.toFixed(2)}, over the RM{r.splitWith.limit.toFixed(2)} limit, so the CEO approves too.
+            </p>
+          )}
           {r.onlineReason && <p className="bz-note">Dearer than online because: {r.onlineReason}</p>}
         </section>
       )}
@@ -822,6 +830,8 @@ function RequestDetail({ r: row, data }: { r: ReqRow; data: PurBoard }) {
           )}
         </>
       )}
+      {row.canCancel && <PurCancel id={r.id} ordered={r.status === 'ordered'} />}
+      <PurReturns row={row} />
       {row.canApprove && (
         <section className="bz-act" aria-label="Your decision">
           <h3 className="bz-pu-acth">{row.nextTier === 'inventory' ? 'Inventory Manager check' : 'Your decision'}</h3>
@@ -836,7 +846,7 @@ function RequestDetail({ r: row, data }: { r: ReqRow; data: PurBoard }) {
             >
               {row.nextTier === 'inventory' ? 'Checked, send to the COO' : 'Approve'}
             </button>
-            <button className="btn" disabled={act.busy || !note.trim()} onClick={() => act.run(() => api.purStep(r.id, 'reject', { note }), 'Rejected.')}>
+            <button className="btn btn-decide-no" disabled={act.busy || !note.trim()} onClick={() => act.run(() => api.purStep(r.id, 'reject', { note }), 'Rejected.')}>
               Reject
             </button>
           </div>
@@ -850,7 +860,7 @@ function RequestDetail({ r: row, data }: { r: ReqRow; data: PurBoard }) {
             <input className="input" placeholder="Comment (needed)" value={note} onChange={(e) => setNote(e.target.value)} />
           </F>
           <div className="bz-actions">
-            <button className="btn btn-primary" disabled={act.busy || !note.trim()} onClick={() => act.run(() => api.purStep(r.id, 'pay_online', { note }), 'Online payment approved.')}>
+            <button className="btn btn-primary btn-decide-yes" disabled={act.busy || !note.trim()} onClick={() => act.run(() => api.purStep(r.id, 'pay_online', { note }), 'Online payment approved.')}>
               Approve paying the online platform
             </button>
           </div>
@@ -986,7 +996,7 @@ function RequestDetail({ r: row, data }: { r: ReqRow; data: PurBoard }) {
           </div>
           {r.chosenOnline != null && (
             <>
-              <p className="bz-note">Bought online: attach the platform's receipt or order confirmation instead of an e-Invoice.</p>
+              <Help className="bz-note">Bought online: attach the platform's receipt or order confirmation instead of an e-Invoice.</Help>
               <ProofPicker site={null} refText={r.ref} items={receipt} onChange={setReceipt} documentsOnly required />
             </>
           )}
@@ -1299,6 +1309,7 @@ function Suppliers({ data }: { data: PurBoard }) {
  */
 function SupplierSteps({ s: row, blocking }: { s: SupRow; blocking: boolean }) {
   const [checkNote, setCheckNote] = useState('');
+  const [formProof, setFormProof] = useState<ProofInput[]>([]);
   const act = useAction();
   const [note, setNote] = useState('');
   const s = row.supplier;
@@ -1308,13 +1319,17 @@ function SupplierSteps({ s: row, blocking }: { s: SupRow; blocking: boolean }) {
     <div data-no-row-click>
       <div className="bz-pu-sup-acts">
         {row.role === 'finance' && (!s.bank.verifiedOn || (!s.blocked && row.state !== 'approved')) && (
-          <input
+          <Named label="Check comment"><input
             className="input"
             aria-label="Check comment"
             placeholder="Comment (needed to verify or review; a short one is fine)"
             value={checkNote}
             onChange={(e) => setCheckNote(e.target.value)}
-          />
+          /></Named>
+        )}
+        {company && !s.blocked && (!s.coiDeclaredOn || !s.abcAckOn) && (
+          // Recheck T20 (28 Nov 2026): each date is set only with the supplier's signed form attached.
+          <ProofPicker site={null} refText={`Supplier ${s.name}: signed form`} items={formProof} onChange={setFormProof} documentsOnly />
         )}
         <div className="bz-actions">
           {row.role === 'finance' && !s.bank.verifiedOn && (
@@ -1329,14 +1344,14 @@ function SupplierSteps({ s: row, blocking }: { s: SupRow; blocking: boolean }) {
           {company && !s.blocked && !s.coiDeclaredOn && (
             <button
               className="btn btn-sm"
-              disabled={act.busy}
-              onClick={() => act.run(() => api.purSupplierStep(s.id, 'coi', ''), 'Conflict-of-interest declaration recorded.')}
+              disabled={act.busy || !formProof.length}
+              onClick={() => act.run(() => api.purSupplierStep(s.id, 'coi', '', formProof), 'Conflict-of-interest declaration recorded.')}
             >
               Conflict declaration received
             </button>
           )}
           {company && !s.blocked && !s.abcAckOn && (
-            <button className="btn btn-sm" disabled={act.busy} onClick={() => act.run(() => api.purSupplierStep(s.id, 'abc', ''), 'Anti-bribery acknowledgement recorded.')}>
+            <button className="btn btn-sm" disabled={act.busy || !formProof.length} onClick={() => act.run(() => api.purSupplierStep(s.id, 'abc', '', formProof), 'Anti-bribery acknowledgement recorded.')}>
               Anti-bribery signed
             </button>
           )}
@@ -1358,7 +1373,7 @@ function SupplierSteps({ s: row, blocking }: { s: SupRow; blocking: boolean }) {
         </div>
         {canBlock && blocking && (
           <div className="bz-pu-block">
-            <input className="input" aria-label="Reason to block" placeholder="Reason to block" value={note} onChange={(e) => setNote(e.target.value)} />
+            <Named label="Reason to block"><input className="input" aria-label="Reason to block" placeholder="Reason to block" value={note} onChange={(e) => setNote(e.target.value)} /></Named>
             <button
               className="btn btn-sm btn-danger"
               disabled={act.busy || !note.trim()}
@@ -1671,10 +1686,10 @@ function GoodwillPrices({ data }: { data: PurBoard }) {
                           <>
                             <input className="input" placeholder="Reason" value={why} onChange={(e) => setWhy(e.target.value)} />
                             <div className="row">
-                              <button className="btn btn-sm btn-primary" disabled={act.busy} onClick={() => act.run(() => api.decideGoodwillSale(item.id, { approve: true, reason: why }), 'Approved.')}>
+                              <button className="btn btn-sm btn-primary btn-decide-yes" disabled={act.busy} onClick={() => act.run(() => api.decideGoodwillSale(item.id, { approve: true, reason: why }), 'Approved.')}>
                                 Approve
                               </button>
-                              <button className="btn btn-sm" disabled={act.busy} onClick={() => act.run(() => api.decideGoodwillSale(item.id, { approve: false, reason: why }), 'Refused.')}>
+                              <button className="btn btn-sm btn-decide-no" disabled={act.busy} onClick={() => act.run(() => api.decideGoodwillSale(item.id, { approve: false, reason: why }), 'Refused.')}>
                                 Refuse
                               </button>
                             </div>
@@ -1765,15 +1780,15 @@ function SkuLink({ item, skus }: { item: PurBoard['stock'][number]['item']; skus
     );
   return (
     <div style={{ display: 'grid', gap: 4, marginTop: 4 }}>
-      <Select className="select" aria-label={`Item register type for ${item.name}`} value={sku} onChange={(e) => setSku(e.target.value)}>
+      <Named label={`Item register type for ${item.name}`}><Select className="select" aria-label={`Item register type for ${item.name}`} value={sku} onChange={(e) => setSku(e.target.value)}>
         <option value="">Not linked</option>
         {skus.map((k) => (
           <option key={k.id} value={k.id}>
             {k.code} {k.name}
           </option>
         ))}
-      </Select>
-      <input className="input" aria-label="Why the link changes" placeholder="Why (needed)" value={why} onChange={(e) => setWhy(e.target.value)} />
+      </Select></Named>
+      <Named label="Why the link changes"><input className="input" aria-label="Why the link changes" placeholder="Why (needed)" value={why} onChange={(e) => setWhy(e.target.value)} /></Named>
       <div className="row" style={{ gap: 4 }}>
         <button
           className="btn btn-sm btn-primary"
@@ -1945,7 +1960,7 @@ function LossLine({ l }: { l: PurBoard['losses'][number] }) {
       <div className="bz-pu-sup-acts">
         {l.canConfirm ? (
           <div className="bz-pu-block">
-            <input className="input" aria-label="Note" placeholder="Note (needed to refuse)" value={note} onChange={(e) => setNote(e.target.value)} />
+            <Named label="Note"><input className="input" aria-label="Note" placeholder="Note (needed to refuse)" value={note} onChange={(e) => setNote(e.target.value)} /></Named>
             <label className="small">
               Cause (Part U17){' '}
               <Select className="select" aria-label="Cause" value={cause} onChange={(e) => setCause(e.target.value)}>
@@ -1967,7 +1982,7 @@ function LossLine({ l }: { l: PurBoard['losses'][number] }) {
               Confirm
             </button>
             <button
-              className="btn btn-sm"
+              className="btn btn-sm btn-decide-no"
               disabled={act.busy || !note.trim()}
               onClick={() => act.run(() => api.confirmStockLoss(l.issue.id, false, note), 'Refused: the item is back on the person until it is returned.')}
             >
@@ -1996,7 +2011,7 @@ function CountButton({ itemId, companyId }: { itemId: string; companyId: string 
     );
   return (
     <div className="bz-pu-count">
-      <input className="input num" aria-label="Counted" placeholder="Counted on the shelf" inputMode="numeric" value={counted} onChange={(e) => setCounted(e.target.value)} />
+      <Named label="Counted"><input className="input num" aria-label="Counted" placeholder="Counted on the shelf" inputMode="numeric" value={counted} onChange={(e) => setCounted(e.target.value)} /></Named>
       <WitnessField id={`cnt-${itemId}`} companyId={companyId} value={witness} onChange={setWitness} />
       <div className="bz-actions">
         <button
@@ -2213,7 +2228,7 @@ function IssueLine({ t, canReturn }: { t: PurBoard['issues'][number]; canReturn:
               </button>
             )}
             {canReturn && (
-              <button className="btn btn-sm" aria-expanded={open} onClick={() => setOpen(!open)}>
+              <button className="btn btn-sm btn-decide-no" aria-expanded={open} onClick={() => setOpen(!open)}>
                 <ArrowCounterClockwiseIcon size={14} aria-hidden="true" />
                 Return
               </button>
@@ -2335,9 +2350,9 @@ function IssueForm({ data }: { data: PurBoard }) {
           </p>
         ) : (
           <>
-            <p className="bz-note">
+            <Help className="bz-note">
               Someone with a Prima account confirms receipt in their own details. For a guard with no Prima account, attach the issue slip they signed.
-            </p>
+            </Help>
             <ProofPicker site={null} refText="Issue slip" items={slip} onChange={setSlip} documentsOnly />
           </>
         )}
@@ -2523,16 +2538,16 @@ function DecideUniform({ r, data }: { r: { id: string; personId: string; billTo:
   return (
     <div style={{ display: 'grid', gap: 6 }}>
       {needsPatrol && (
-        <Select className="input" aria-label="Patrolling officer" value={patrolPersonId} onChange={(e) => setPatrolPersonId(e.target.value)}>
+        <Named label="Patrolling officer"><Select className="input" aria-label="Patrolling officer" value={patrolPersonId} onChange={(e) => setPatrolPersonId(e.target.value)}>
           <option value="">Patrolling officer who hands it to the guard…</option>
           {patrols.map((p) => (
             <option key={p.id} value={p.id}>
               {p.name}
             </option>
           ))}
-        </Select>
+        </Select></Named>
       )}
-      <input className="input" aria-label="Note" placeholder="Note (required to refuse)" value={note} onChange={(e) => setNote(e.target.value)} />
+      <Named label="Note"><input className="input" aria-label="Note" placeholder="Note (required to refuse)" value={note} onChange={(e) => setNote(e.target.value)} /></Named>
       <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
         <button
           className="btn btn-sm btn-primary"
@@ -2547,13 +2562,111 @@ function DecideUniform({ r, data }: { r: { id: string; personId: string; billTo:
           Issue to the OM
         </button>
         <button
-          className="btn btn-sm"
+          className="btn btn-sm btn-decide-no"
           disabled={act.busy || !note.trim()}
           onClick={() => act.run(() => api.decideUniformRequest(r.id, 'refuse', { note }), 'Refused. The OM can see why.')}
         >
           Refuse
         </button>
       </div>
+      <ErrorNotice error={act.error} />
+    </div>
+  );
+}
+
+/** Flow gap 5 (Fauzan, 28 Nov 2026): cancel a purchase before the goods arrive, with the reason. */
+function PurCancel({ id, ordered }: { id: string; ordered: boolean }) {
+  const act = useAction();
+  const [open, setOpen] = useState(false);
+  const [note, setNote] = useState('');
+  if (!open)
+    return (
+      <div>
+        <button className="btn btn-sm" onClick={() => setOpen(true)}>
+          Cancel purchase
+        </button>
+      </div>
+    );
+  return (
+    <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
+      <Named label="Reason">
+        <input className="input" aria-label="Reason to cancel" placeholder={ordered ? 'Why, and that the supplier was told' : 'Why it is no longer needed'} value={note} onChange={(e) => setNote(e.target.value)} />
+      </Named>
+      <button className="btn btn-sm btn-decide-no" disabled={act.busy || note.trim().length < 5} onClick={() => act.run(() => api.purStep(id, 'cancel', { note }), 'Purchase cancelled.')}>
+        Cancel purchase
+      </button>
+      <button className="btn btn-sm" disabled={act.busy} onClick={() => setOpen(false)}>
+        Keep it
+      </button>
+      <ErrorNotice error={act.error} />
+    </div>
+  );
+}
+
+/**
+ * Flow gap 6 (Fauzan, 28 Nov 2026): damaged or wrong pieces go back to the supplier. A return stays open until the
+ * replacement is received or the credit note is recorded, and the purchase is not posted for payment meanwhile.
+ */
+function PurReturns({ row }: { row: PurBoard['requests'][number] }) {
+  const r = row.req;
+  const act = useAction();
+  const [qty, setQty] = useState<string[]>(row.toReturn.map(String));
+  const [ref, setRef] = useState('');
+  const [note, setNote] = useState('');
+  const [number, setNumber] = useState('');
+  const [amount, setAmount] = useState('');
+  const rets = r.returns ?? [];
+  if (!rets.length && !row.canReturn) return null;
+  const STATUS = { open: 'With the supplier', replaced: 'Replaced', credited: 'Credited' } as const;
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+      {rets.map((x) => (
+        <div key={x.id} className="row" style={{ gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
+          <Chip tone={x.status === 'open' ? 'warn' : 'ok'}>{STATUS[x.status]}</Chip>
+          <span className="small">
+            Return {x.ref}: {r.lines.map((l, i) => (x.qty[i] ? `${x.qty[i]} ${l.item}` : '')).filter(Boolean).join(', ')} · {x.why}
+            {x.replaced ? ` · replacement on DO ${x.replaced.doNo}` : ''}
+            {x.credited ? ` · credit note ${x.credited.number}, RM${x.credited.amount.toFixed(2)}` : ''}
+          </span>
+          {x.status === 'open' && row.canReplace && (
+            <>
+              <Named label="Replacement DO"><input className="input" aria-label="Replacement delivery order" placeholder="Supplier's DO number" value={ref} onChange={(e) => setRef(e.target.value)} /></Named>
+              <button className="btn btn-sm" disabled={act.busy || !ref.trim()} onClick={() => act.run(() => api.purStep(r.id, 'return_replaced', { returnId: x.id, ref }), 'Replacement received into the store.')}>
+                Replacement received
+              </button>
+            </>
+          )}
+          {x.status === 'open' && row.canCredit && (
+            <>
+              <Named label="Credit note number"><input className="input" aria-label="Credit note number" value={number} onChange={(e) => setNumber(e.target.value)} /></Named>
+              <Named label="Credit note amount"><input className="input" inputMode="decimal" aria-label="Credit note amount" placeholder="RM" value={amount} onChange={(e) => setAmount(e.target.value)} /></Named>
+              <button className="btn btn-sm" disabled={act.busy || !number.trim() || !(Number(amount) > 0)} onClick={() => act.run(() => api.purStep(r.id, 'return_credited', { returnId: x.id, number, amount: Number(amount) }), 'Credit note recorded. Match the invoice again.')}>
+                Record credit note
+              </button>
+            </>
+          )}
+        </div>
+      ))}
+      {row.canReturn && (
+        <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
+          {r.lines.map((l, i) =>
+            row.toReturn[i] > 0 ? (
+              <Named key={i} label={`${l.item} to send back`}>
+                <input className="input" inputMode="numeric" aria-label={`${l.item} to send back`} value={qty[i] ?? ''} onChange={(e) => setQty(qty.map((q, k) => (k === i ? e.target.value : q)))} style={{ width: 80 }} />
+              </Named>
+            ) : null,
+          )}
+          <Named label="Return reference"><input className="input" aria-label="Return reference" placeholder="Supplier's return or RMA reference" value={ref} onChange={(e) => setRef(e.target.value)} /></Named>
+          <Named label="What is wrong"><input className="input" aria-label="What is wrong" placeholder="What is wrong, and replace or credit" value={note} onChange={(e) => setNote(e.target.value)} /></Named>
+          <button
+            className="btn btn-sm"
+            disabled={act.busy || !ref.trim() || note.trim().length < 5}
+            onClick={() => act.run(() => api.purStep(r.id, 'return_open', { qty: r.lines.map((_, i) => Number(qty[i] || 0)), ref, note }), 'Return recorded. Payment waits for the replacement or the credit note.')}
+          >
+            Send back to supplier
+          </button>
+        </div>
+      )}
       <ErrorNotice error={act.error} />
     </div>
   );

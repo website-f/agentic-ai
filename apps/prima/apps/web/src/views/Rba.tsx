@@ -1,8 +1,10 @@
 import { Select } from '../SearchSelect';
+import { Named } from '../named';
 import { useState } from 'react';
 import { api, type EthicsBoard, type RbaBoard, type RbaTraceBoard, type WorkerFilesBoard } from '../api';
 import { DataTable, type DtColumn, type DtFilter } from '../DataTable';
 import { Chip, Drawer, ErrorNotice, Kpi, Loading, dateLabel, useAction, useLoad, type Tone } from '../ui';
+import { Kpis } from '../kpis';
 import { useRouteTab } from '../App';
 import { SopHelp } from '../sop/SopHelp';
 
@@ -72,13 +74,13 @@ export function RbaView() {
         <h1>RBA readiness</h1>
         <span style={{ alignSelf: 'flex-start' }}><SopHelp id={current === 'ethics' || current === 'committee' ? 'gov-rba-ethics' : 'gov-rba-trace'} /></span>
         {b.companies.length > 1 && (
-          <Select className="select" aria-label="Company" value={cid ?? ''} onChange={(e) => setCompanyId(e.target.value)}>
+          <Named label="Company"><Select className="select" aria-label="Company" value={cid ?? ''} onChange={(e) => setCompanyId(e.target.value)}>
             {b.companies.map((c) => (
               <option key={c.id} value={c.id}>
                 {c.code} {c.name}
               </option>
             ))}
-          </Select>
+          </Select></Named>
         )}
       </div>
       <span className="muted small">
@@ -109,11 +111,11 @@ function Dashboard({ b }: { b: RbaBoard }) {
       <div className="panel-head">
         <h3>Monthly targets</h3>
       </div>
-      <div className="kpis">
+      <Kpis>
         {b.dashboard.map((k) => (
           <Kpi key={k.key} label={k.label} value={k.value == null ? 'UNKNOWN' : k.unit === 'pct' ? `${k.value}%` : k.value} note={`${k.unit === 'pct' ? `Target ${k.target}%` : `Target ${k.target}`} · ${k.detail}`} tone={KPI_TONE[k.state]} />
         ))}
-      </div>
+      </Kpis>
     </section>
   );
 }
@@ -241,8 +243,8 @@ function Committee({ b }: { b: RbaBoard }) {
               </span>
             </label>
           ))}
-          <input className="input" aria-label="Other members" placeholder="Other members without a sign-in, separated by commas (optional)" value={others} onChange={(e) => setOthers(e.target.value)} />
-          <input className="input" aria-label="Note" placeholder="Note (optional)" value={note} onChange={(e) => setNote(e.target.value)} />
+          <Named label="Other members"><input className="input" aria-label="Other members" placeholder="Other members without a sign-in, separated by commas (optional)" value={others} onChange={(e) => setOthers(e.target.value)} /></Named>
+          <Named label="Note"><input className="input" aria-label="Note" placeholder="Note (optional)" value={note} onChange={(e) => setNote(e.target.value)} /></Named>
           <div className="row" style={{ gap: 6 }}>
             <button
               className="btn btn-primary btn-sm"
@@ -294,7 +296,7 @@ function TraceTab({ companyId }: { companyId: string }) {
       <ErrorNotice error={act.error} />
       {t.canRun && (
         <div className="row" style={{ gap: 6, padding: 12 }}>
-          <input className="input" type="month" aria-label="Month" value={period} onChange={(e) => setPeriod(e.target.value)} />
+          <Named label="Month"><input className="input" type="month" aria-label="Month" value={period} onChange={(e) => setPeriod(e.target.value)} /></Named>
           <button className="btn btn-primary btn-sm" disabled={act.busy || !period} onClick={() => act.run(() => api.runRbaTrace(companyId, period), 'Trace review done.')}>
             Run the trace
           </button>
@@ -385,7 +387,7 @@ function TraceRowItem({ reviewId, row: x, canSettle }: { reviewId: string; row: 
       <ErrorNotice error={act.error} />
       {canSettle && open && (
         <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
-          <input className="input" aria-label="What was found" placeholder="What was found and what was done" value={note} onChange={(e) => setNote(e.target.value)} style={{ flex: 1, minWidth: 200 }} />
+          <Named label="What was found"><input className="input" aria-label="What was found" placeholder="What was found and what was done" value={note} onChange={(e) => setNote(e.target.value)} style={{ flex: 1, minWidth: 200 }} /></Named>
           {(x.outcome?.kind === 'finding' ? (['corrected'] as const) : (['explained', 'corrected', 'finding'] as const)).map((k) => (
             <button key={k} className="btn btn-sm" disabled={act.busy || note.trim().length < 10} onClick={() => act.run(() => api.settleRbaTraceRow(reviewId, x.personId, { kind: k, note }), 'Recorded.')}>
               {k === 'explained' ? 'Explained' : k === 'corrected' ? 'Corrected' : 'Finding'}
@@ -518,7 +520,7 @@ function EthicsTab({ companyId }: { companyId: string | null }) {
                 <span>{s.text}</span>
               </label>
             ))}
-            <textarea className="input" aria-label="Interests" rows={3} placeholder="Interests that could conflict with your work, such as a relative at a supplier or a side business" value={interests} disabled={none} onChange={(ev) => setInterests(ev.target.value)} />
+            <Named label="Interests"><textarea className="input" aria-label="Interests" rows={3} placeholder="Interests that could conflict with your work, such as a relative at a supplier or a side business" value={interests} disabled={none} onChange={(ev) => setInterests(ev.target.value)} /></Named>
             <label className="row" style={{ gap: 6 }}>
               <input type="checkbox" checked={none} onChange={(ev) => setNone(ev.target.checked)} />
               <span>I have no such interests</span>
@@ -588,7 +590,7 @@ function InterestRow({ d, canReview }: { d: NonNullable<EthicsBoard['list']>['si
       <ErrorNotice error={act.error} />
       {canReview && !d.review && (
         <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
-          <input className="input" aria-label="Review note" placeholder="Reason, and what was put in place if managed" value={note} onChange={(e) => setNote(e.target.value)} style={{ flex: 1, minWidth: 200 }} />
+          <Named label="Review note"><input className="input" aria-label="Review note" placeholder="Reason, and what was put in place if managed" value={note} onChange={(e) => setNote(e.target.value)} style={{ flex: 1, minWidth: 200 }} /></Named>
           <button className="btn btn-sm" disabled={act.busy || note.trim().length < 10} onClick={() => act.run(() => api.reviewEthicsInterests(d.id, { action: 'no_conflict', note }), 'Recorded.')}>
             No conflict
           </button>

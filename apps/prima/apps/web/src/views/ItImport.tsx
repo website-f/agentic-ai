@@ -112,7 +112,7 @@ export function ItImport() {
         preview && !result ? (
           <>
             <span className="muted small ix-foot-note">{preview.rows.length - going} left out</span>
-            <button className="btn btn-primary" disabled={act.busy || loading || going === 0 || blocked} onClick={approve}>
+            <button className="btn btn-primary btn-decide-yes" disabled={act.busy || loading || going === 0 || blocked} onClick={approve}>
               Approve and add {going}
             </button>
           </>

@@ -1,3 +1,5 @@
+import { Help } from '../help';
+import { Named } from '../named';
 import { useState } from 'react';
 import type { TenderProtocolStep } from '@prima/core';
 import { api, type Commercial } from '../api';
@@ -75,10 +77,10 @@ export function ProtocolPanel({ p }: { p: Protocol }) {
         </details>
       ))}
       {pr.steps.length === 0 && <div className="empty">No protocol set yet.</div>}
-      <p className="muted small">
+      <Help className="muted small">
         Tick each item when it is done. At the end the person who prepared the bid signs, then the company manager signs that all is verified by the guidelines,
         and the submission slip is uploaded.
-      </p>
+      </Help>
       {editing && <ProtocolEditor p={pr} onClose={() => setEditing(false)} />}
     </section>
   );
@@ -104,16 +106,16 @@ function ProtocolEditor({ p, onClose }: { p: Protocol['protocol']; onClose: () =
             <span className="label">Step {i + 1}</span>
             <input className="input" aria-label={`Step ${i + 1} name`} value={s.label} onChange={(e) => patch(i, { label: e.target.value })} />
           </label>
-          <textarea
+          <Named label={`Step ${i + 1} detail`}><textarea
             className="input"
             rows={2}
             aria-label={`Step ${i + 1} detail`}
             placeholder="What to do"
             value={s.detail}
             onChange={(e) => patch(i, { detail: e.target.value })}
-          />
+          /></Named>
           <div className="row" style={{ flexWrap: 'wrap', gap: 8 }}>
-            <select
+            <Named label={`Step ${i + 1} due`}><select
               className="select"
               aria-label={`Step ${i + 1} due`}
               value={s.before}
@@ -121,7 +123,7 @@ function ProtocolEditor({ p, onClose }: { p: Protocol['protocol']; onClose: () =
             >
               <option value="preparing">Before preparing</option>
               <option value="submitted">Before submitting</option>
-            </select>
+            </select></Named>
             <label className="row small" style={{ gap: 4 }}>
               <input type="checkbox" checked={s.needsDocument} onChange={(e) => patch(i, { needsDocument: e.target.checked })} /> Needs a document
             </label>
@@ -167,7 +169,7 @@ function ProtocolEditor({ p, onClose }: { p: Protocol['protocol']; onClose: () =
           Save protocol
         </button>
       </div>
-      <p className="muted small">Steps already done on a tender stay done. A new step applies to tenders that have not passed it yet.</p>
+      <Help className="muted small">Steps already done on a tender stay done. A new step applies to tenders that have not passed it yet.</Help>
     </Drawer>
   );
 }
@@ -317,13 +319,13 @@ export function StepRow({
       )}
       {naWaiting && canConfirm && (
         <>
-          <input
+          <Named label="T/B comment"><input
             className="input"
             aria-label="T/B comment"
             placeholder="Comment (needed to confirm; a short one is fine)"
             value={naNote}
             onChange={(e) => setNaNote(e.target.value)}
-          />
+          /></Named>
           <ErrorNotice error={act.error} />
           <div className="row">
             <button
@@ -334,7 +336,7 @@ export function StepRow({
               Confirm T/B
             </button>
             <button
-              className="btn btn-sm"
+              className="btn btn-sm btn-decide-no"
               disabled={act.busy}
               onClick={() => act.run(() => api.confirmTenderNa(t, item.id, false, naNote), 'T/B refused; the item is open again.')}
             >
@@ -356,15 +358,15 @@ export function StepRow({
       {open === 'plan' && (
         <>
           <div className="row" style={{ flexWrap: 'wrap', gap: 6 }}>
-            <input
+            <Named label="Person in charge"><input
               className="input"
               style={{ flex: 1, minWidth: 140 }}
               aria-label="Person in charge"
-              placeholder="Person in charge"
+
               value={pic}
               onChange={(e) => setPic(e.target.value)}
-            />
-            <input className="input" type="date" aria-label="Finish by" value={due} onChange={(e) => setDue(e.target.value)} />
+            /></Named>
+            <Named label="Finish by"><input className="input" type="date" aria-label="Finish by" value={due} onChange={(e) => setDue(e.target.value)} /></Named>
           </div>
           <ErrorNotice error={act.error} />
           <div className="row">

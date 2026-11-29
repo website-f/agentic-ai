@@ -1,4 +1,5 @@
 import { Select } from '../SearchSelect';
+import { Help } from '../help';
 import { useState } from "react";
 import { api, type FinControls, type FinDesk } from "../api";
 import { Chip, ErrorNotice, dateLabel, useAction, useLoad } from "../ui";
@@ -129,12 +130,12 @@ export function Mandates({ v, co }: { v: FinControls; co: Co }) {
       <div className="panel-head">
         <h3>Bank mandates: who signs and approves</h3>
       </div>
-      <p className="muted small fin-intro">
+      <Help className="muted small fin-intro">
         Record each account's mandate as the bank holds it (board resolution and
         mandate form). A second person checks it. Once checked, whoever records
         a release must be on it, and the second approver is named when the bank
         needs two. Reviewed every year and whenever someone on it leaves.
-      </p>
+      </Help>
       <ErrorNotice error={act.error} />
       <div className="list">
         {v.cash.mandates.map((m) => (
@@ -486,13 +487,13 @@ export function Advances({ v, co }: { v: FinControls; co: Co }) {
           </button>
         )}
       </div>
-      <p className="muted small fin-intro">
+      <Help className="muted small fin-intro">
         Paid as a normal payment (review and approval as usual). The staff
         member settles with receipts by the settle-by date (
         {v.cash.rules.advanceSettleDays} days unless set), from My work; someone
         else checks. Overdue ones show to Finance and HR, and nobody gets a new
         advance while one is overdue.
-      </p>
+      </Help>
       <ErrorNotice error={act.error} />
       {adding && (
         <div className="fin-grid fin-pad">
@@ -743,12 +744,12 @@ export function PettyCash({ v, co }: { v: FinControls; co: Co }) {
           </button>
         )}
       </div>
-      <p className="muted small fin-intro">
+      <Help className="muted small fin-intro">
         One float per office, kept by one custodian who records each voucher
         with its receipt (up to {rm(v.cash.rules.pettyVoucherMax)}) from My
         work. The top-up is a normal payment for exactly the vouchers spent.
         Someone other than the custodian counts the cash every month.
-      </p>
+      </Help>
       <ErrorNotice error={act.error} />
       {adding && (
         <div className="fin-grid fin-pad">
@@ -969,12 +970,12 @@ export function Cards({ v, co }: { v: FinControls; co: Co }) {
           </button>
         )}
       </div>
-      <p className="muted small fin-intro">
+      <Help className="muted small fin-intro">
         Finance loads each month's statement. The holder gives a receipt and
         purpose for every line, or marks it personal, from My work. Personal use
         is paid back. Someone other than the holder reviews the statement before
         the close.
-      </p>
+      </Help>
       <ErrorNotice error={act.error} />
       {adding && (
         <div className="fin-grid fin-pad">
@@ -1600,11 +1601,11 @@ export function AdvancesOverdue() {
       <div className="panel-head">
         <h3>Staff advances not settled</h3>
       </div>
-      <p className="muted small fin-intro">
+      <Help className="muted small fin-intro">
         Past the settle-by date with no receipts. Finance chases them; a
         recovery from salary is recorded by Finance and shows on the payroll
         line.
-      </p>
+      </Help>
       {/* P107: a table (search, sort by days overdue, pages) in place of the plain list. */}
       <DataTable
         label="Staff advances not settled"

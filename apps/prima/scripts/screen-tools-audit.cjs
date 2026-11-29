@@ -22,11 +22,14 @@ async function inspect(p) {
     const upload = !![...main.querySelectorAll('input[type=file]')].filter((e) => !inTools(e)).length || btns.some((b) => /upload|muat naik|attach|lampir|camera|kamera|take photo|ambil gambar|scan|import|choose file|pilih fail/i.test(txt(b)));
     const keyIn = btns.some((b) => /^(\+ ?)?(add|tambah|new|baru|record|rekod|key in|isi|create|cipta|daftar|register|log |raise|request|mohon|submit|hantar|save|simpan|report|lapor)/i.test(txt(b)) && !/report a problem/i.test(txt(b)));
     const download = !!main.querySelector('a[download]') || btns.some((b) => /download|muat turun|export|eksport|excel|\.xlsx|csv|pdf|print|cetak/i.test(txt(b)));
+    // Taking out something keyed in or uploaded by mistake: delete, remove, withdraw, cancel, set aside, close, retire.
+    const remove = btns.some((b) => /delete|padam|remove|buang|keluarkan|withdraw|tarik balik|cancel|batal|set aside|ketepikan|void|retire|undo|close|tutup|end\b|tamat|mark .*left|wrong|salah/i.test(txt(b)));
     const tools = main.querySelector('[data-screen-tools]');
     const toolBtns = tools ? [...tools.querySelectorAll('button')].map((b) => b.getAttribute('data-tool')).filter(Boolean) : [];
     const tables = main.querySelectorAll('table').length;
     const listItems = main.querySelectorAll('.list-item').length;
-    return { upload, keyIn, download, toolBtns, tables, listItems };
+    const rows = main.querySelectorAll('tbody tr, .list-item').length;
+    return { upload, keyIn, download, remove, toolBtns, tables, listItems, rows };
   });
 }
 

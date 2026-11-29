@@ -1,3 +1,4 @@
+import { Named } from '../named';
 import { useMemo, useState } from 'react';
 import { DataTable, useTableState, type DtColumn, type DtFilter } from '../DataTable';
 import { ArrowsClockwiseIcon, ClockCountdownIcon, QuestionIcon, WarningOctagonIcon } from '@phosphor-icons/react';
@@ -372,13 +373,13 @@ function RenewalRow({ r }: { r: Row }) {
               <div className="rn-line">
                 {c.papers && (
                   <>
-                    <input
+                    <Named label="Another paper"><input
                       className="input"
                       aria-label="Another paper"
                       placeholder="Another paper the agency asks for"
                       value={paper}
                       onChange={(e) => setPaper(e.target.value)}
-                    />
+                    /></Named>
                     <button className="btn btn-sm" disabled={act.busy || paper.trim().length < 3} onClick={() => step('addPaper', { name: paper }, 'Paper added.')}>
                       Add paper
                     </button>
@@ -456,7 +457,7 @@ function RenewalRow({ r }: { r: Row }) {
                   </>
                 )}
                 {c.returnIt && (
-                  <button className="btn btn-ghost btn-sm" disabled={act.busy} onClick={() => step('return', { note }, 'Sent back.')}>
+                  <button className="btn btn-sm btn-decide-no" disabled={act.busy} onClick={() => step('return', { note }, 'Sent back.')}>
                     Send back
                   </button>
                 )}

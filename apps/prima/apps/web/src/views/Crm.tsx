@@ -1,4 +1,6 @@
 import { Select } from '../SearchSelect';
+import { Help } from '../help';
+import { Named } from '../named';
 import { useState } from "react";
 import type {
   ClientLostReason,
@@ -31,6 +33,7 @@ import { ProofPicker } from "./Proof";
 import { DiligenceSection } from "./ClientQuality";
 import { NewContractForm, OPEN_CONTRACT_KEY } from "./Contracts";
 import { useApp } from "../App";
+import { Kpis } from '../kpis';
 
 /**
  * Client CRM (Fauzan, 4 Nov 2026: "Yes build that. We want complete"). The whole client lifecycle in one place: leads
@@ -358,11 +361,11 @@ function Renewals({
   const r = data.rule;
   return (
     <div className="page-section">
-      <p className="muted small">
+      <Help className="muted small">
         A renewal opens {r.renewalOpenDays} days before the contract ends. The
         company manager decides by {r.decideByDays} days before; the offer
         reaches the client by {r.proposalByDays} days before.
-      </p>
+      </Help>
       <section className="panel">
         <div className="list">
           {data.renewals.length === 0 && (
@@ -414,7 +417,7 @@ function OpenItems({
   const late = data.open.filter((x) => x.late).length;
   return (
     <div className="page-section">
-      <div className="kpis">
+      <Kpis>
         <Kpi
           label="Open requests"
           value={data.open.filter((x) => x.kind === "request").length}
@@ -424,7 +427,7 @@ function OpenItems({
           value={data.open.filter((x) => x.kind === "complaint").length}
         />
         <Kpi label="Overdue" value={late} tone={late ? "crit" : "ok"} />
-      </div>
+      </Kpis>
       <section className="panel">
         <div className="list">
           {data.open.length === 0 && (
@@ -747,7 +750,7 @@ function OwnerSection({ c }: { c: CrmClient }) {
       </div>
       {c.can.owner && c.owners.length > 0 && (
         <div className="row" style={{ gap: 6, flexWrap: "wrap" }}>
-          <Select
+          <Named label="Person in charge"><Select
             className="select"
             aria-label="Person in charge"
             value={who}
@@ -759,7 +762,7 @@ function OwnerSection({ c }: { c: CrmClient }) {
                 {o.name}
               </option>
             ))}
-          </Select>
+          </Select></Named>
           <button
             className="btn btn-sm"
             disabled={!who || act.busy}
@@ -846,21 +849,21 @@ function PeopleSection({ c }: { c: CrmClient }) {
       )}
       {adding && (
         <div className="form">
-          <input
+          <Named label="Name"><input
             className="input"
-            placeholder="Name"
+
             aria-label="Name"
             value={p.name}
             onChange={(e) => setP({ ...p, name: e.target.value })}
-          />
-          <input
+          /></Named>
+          <Named label="Position"><input
             className="input"
-            placeholder="Position"
+
             aria-label="Position"
             value={p.position}
             onChange={(e) => setP({ ...p, position: e.target.value })}
-          />
-          <Select
+          /></Named>
+          <Named label="What they do for us"><Select
             className="select"
             aria-label="What they do for us"
             value={p.role}
@@ -875,23 +878,23 @@ function PeopleSection({ c }: { c: CrmClient }) {
                 </option>
               ),
             )}
-          </Select>
-          <input
+          </Select></Named>
+          <Named label="Work phone"><input
             className="input"
             type="tel"
-            placeholder="Work phone"
+
             aria-label="Work phone"
             value={p.phone}
             onChange={(e) => setP({ ...p, phone: e.target.value })}
-          />
-          <input
+          /></Named>
+          <Named label="Work email"><input
             className="input"
             type="email"
-            placeholder="Work email"
+
             aria-label="Work email"
             value={p.email}
             onChange={(e) => setP({ ...p, email: e.target.value })}
-          />
+          /></Named>
           <label className="row" style={{ gap: 6 }}>
             <input
               type="checkbox"
@@ -970,6 +973,15 @@ function RenewalSection({ c }: { c: CrmClient }) {
             ? ` (${rn.decision.pricePct > 0 ? "+" : ""}${rn.decision.pricePct}%)`
             : ""}{" "}
           · {rn.decision.reason} · {rn.decision.by}
+          {rn.decision.needsCeo && (
+            <div className="small" style={{ color: "var(--warn)" }}>
+              {rn.decision.ceo
+                ? rn.decision.ceo.approve
+                  ? `The CEO approved the price: ${rn.decision.ceo.reason}`
+                  : `The CEO returned the price: ${rn.decision.ceo.reason}. Decide the renewal again.`
+                : `Below the suggested +${rn.decision.suggestedPct}% from the cost check: the CEO approves the price (Profit controls) before the offer goes.`}
+            </div>
+          )}
         </div>
       )}
       {rn?.proposal && (
@@ -1000,7 +1012,7 @@ function RenewalSection({ c }: { c: CrmClient }) {
           <div style={{ fontWeight: 600 }}>
             {rn?.decision ? "Change the decision" : "Decide the renewal"}
           </div>
-          <Select
+          <Named label="Decision"><Select
             className="select"
             aria-label="Decision"
             value={choice}
@@ -1013,7 +1025,7 @@ function RenewalSection({ c }: { c: CrmClient }) {
                 {CLIENT_RENEWAL_DECISION[k]}
               </option>
             ))}
-          </Select>
+          </Select></Named>
           {choice === "renew_new_price" && (
             <label>
               Price change %
@@ -1026,13 +1038,13 @@ function RenewalSection({ c }: { c: CrmClient }) {
               />
             </label>
           )}
-          <input
+          <Named label="Reason"><input
             className="input"
-            placeholder="Reason"
+
             aria-label="Reason"
             value={reason}
             onChange={(e) => setReason(e.target.value)}
-          />
+          /></Named>
           <button
             className="btn btn-primary btn-sm"
             disabled={act.busy}
@@ -1121,13 +1133,13 @@ function RenewalSection({ c }: { c: CrmClient }) {
               />
             </>
           )}
-          <input
+          <Named label="Note"><input
             className="input"
-            placeholder="Note"
+
             aria-label="Note"
             value={note}
             onChange={(e) => setNote(e.target.value)}
-          />
+          /></Named>
           <button
             className="btn btn-primary btn-sm"
             disabled={act.busy}
@@ -1215,7 +1227,7 @@ function RequestsSection({ c }: { c: CrmClient }) {
           )}
           {closing === x.id && (
             <div className="form">
-              <select
+              <Named label="Outcome"><select
                 className="select"
                 aria-label="Outcome"
                 value={out.status}
@@ -1228,8 +1240,8 @@ function RequestsSection({ c }: { c: CrmClient }) {
               >
                 <option value="done">Done</option>
                 <option value="declined">Declined</option>
-              </select>
-              <input
+              </select></Named>
+              <Named label="What was done"><input
                 className="input"
                 placeholder={
                   out.status === "done" ? "What was done" : "Why declined"
@@ -1237,18 +1249,18 @@ function RequestsSection({ c }: { c: CrmClient }) {
                 aria-label="What was done"
                 value={out.outcome}
                 onChange={(e) => setOut({ ...out, outcome: e.target.value })}
-              />
+              /></Named>
               {out.status === "done" &&
                 (x.kind === "more_guards" || x.kind === "fewer_guards") && (
-                  <input
+                  <Named label="Signed variation reference"><input
                     className="input"
-                    placeholder="Signed variation reference"
+
                     aria-label="Signed variation reference"
                     value={out.variationRef}
                     onChange={(e) =>
                       setOut({ ...out, variationRef: e.target.value })
                     }
-                  />
+                  /></Named>
                 )}
               <button
                 className="btn btn-primary btn-sm"
@@ -1288,7 +1300,7 @@ function RequestsSection({ c }: { c: CrmClient }) {
       )}
       {adding && (
         <div className="form">
-          <Select
+          <Named label="Request"><Select
             className="select"
             aria-label="Request"
             value={q.kind}
@@ -1303,21 +1315,21 @@ function RequestsSection({ c }: { c: CrmClient }) {
                 </option>
               ),
             )}
-          </Select>
-          <input
+          </Select></Named>
+          <Named label="What the client asked for"><input
             className="input"
-            placeholder="What the client asked for"
+
             aria-label="What the client asked for"
             value={q.what}
             onChange={(e) => setQ({ ...q, what: e.target.value })}
-          />
-          <input
+          /></Named>
+          <Named label="Who at the client asked"><input
             className="input"
-            placeholder="Who at the client asked"
+
             aria-label="Who at the client asked"
             value={q.from}
             onChange={(e) => setQ({ ...q, from: e.target.value })}
-          />
+          /></Named>
           <label>
             Needed by (if the client said)
             <input
@@ -1385,7 +1397,7 @@ function OffboardSection({ c }: { c: CrmClient }) {
         </button>
       ) : (
         <div className="form">
-          <Select
+          <Named label="Why the client is leaving"><Select
             className="select"
             aria-label="Why the client is leaving"
             value={reason}
@@ -1398,14 +1410,14 @@ function OffboardSection({ c }: { c: CrmClient }) {
                 </option>
               ),
             )}
-          </Select>
-          <input
+          </Select></Named>
+          <Named label="What happened"><input
             className="input"
-            placeholder="What happened"
+
             aria-label="What happened"
             value={why}
             onChange={(e) => setWhy(e.target.value)}
-          />
+          /></Named>
           <label>
             Approach again from (optional)
             <input

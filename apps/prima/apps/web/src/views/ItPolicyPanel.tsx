@@ -1,4 +1,6 @@
 import { Select } from '../SearchSelect';
+import { Help } from '../help';
+import { Named } from '../named';
 import type { KeyInAnyPaper, KeyInField, ProofInput } from '@prima/core';
 import { KeyIn } from '../KeyIn';
 import { createContext, useContext, useState } from 'react';
@@ -7,6 +9,7 @@ import { Drawer, ErrorNotice, Loading, humanize, useAction, useLoad } from '../u
 import { DataTable, type DtColumn, type DtFilter } from '../DataTable';
 import { useApp } from '../App';
 import { ProofPicker } from './Proof';
+import { PickBox, defaultFor, paperKindOf, paperMapFor, pickKindOf, readLast, usePickLists, writeLast, type PickKind, type PickOption } from './form-fill';
 
 /**
  * "Polisi IT" (Merdeka Network IT policies, Part Q6-Q24, effective 18 Nov 2026): equipment requests from any
@@ -117,7 +120,12 @@ const IT_FORBIDDEN_BM = [
 ];
 
 /** `labels` (P105): what a select shows for each value (a name for an id, plain words for a code); the value sent is unchanged. */
-export type Field = { k: string; l: string; t?: 'text' | 'number' | 'date' | 'select' | 'yn' | 'check' | 'proof' | 'photos' | 'list' | 'area' | 'company'; o?: readonly string[]; labels?: Readonly<Record<string, string>>; /** Shown text for a select value (the value still travels). */ ol?: Record<string, string> };
+export type Field = { k: string; l: string; t?: 'text' | 'number' | 'date' | 'select' | 'yn' | 'check' | 'proof' | 'photos' | 'list' | 'area' | 'company'; o?: readonly string[]; labels?: Readonly<Record<string, string>>; /** Shown text for a select value (the value still travels). */ ol?: Record<string, string>;
+  /** Names to pick from when the box takes a record's id (the id still travels). The engine fills company, staff, guard and site lists itself. */
+  pick?: PickOption[];
+  /** The value the box starts with; Prima also fills today, this month and the working company itself (form-fill.tsx). */
+  def?: unknown;
+};
 
 /** P105: a field that names a company by its id is a pick-list of the person's companies (the value sent is still the id). */
 const COMPANY_KEYS = /^(companyId|ownerId|ownerCompanyId|managingCompanyId|tenantCompanyId)$/;
@@ -193,19 +201,43 @@ export type FormKeyIn = { paper: KeyInAnyPaper; map: Record<string, string> };
 
 export function OpForm({ title, op, fields, fixed = {}, done = 'Saved.', send: sendTo, keyIn }: { title: string; op: string; fields: Field[]; fixed?: Record<string, unknown>; done?: string; send?: (input: Record<string, unknown>) => Promise<unknown>; keyIn?: FormKeyIn }) {
   const act = useAction();
-  const { me } = useApp();
+  const app = useApp() as ReturnType<typeof useApp> | null;
+  const me = app?.me;
+  const userId = me?.user.id ?? '';
+  const companyId = app?.companyId ?? '';
   const [open, setOpen] = useState(false);
   const [v, setV] = useState<Record<string, unknown>>({});
   const set = (k: string, x: unknown) => setV((p) => ({ ...p, [k]: x }));
   const companies = me?.companies ?? [];
+  // Boxes that take a record's id show names instead (form-fill.tsx); a screen's own list wins over the engine's.
+  const kindOf = (f: Field): PickKind | null => (f.t || f.pick ? null : pickKindOf(f.k, f.l));
+  const lists = usePickLists(fields.map(kindOf).filter((x): x is PickKind => x !== null), me, companyId, open);
+  // Isi automatik on any form that takes a paper, when the screen did not set its own.
+  const autoPaper = paperKindOf(op, title);
+  const autoMap = keyIn || !fields.some((f) => f.t === 'proof' || f.t === 'photos') ? {} : paperMapFor(autoPaper, fields);
+  const paper: FormKeyIn | undefined = keyIn ?? (Object.keys(autoMap).length ? { paper: autoPaper, map: autoMap } : undefined);
+  // Remembered: picked names and plain choices, never a decision, an outcome or a yes/no (those are the person's each time).
+  const remembers = (f: Field) => !!(kindOf(f) || f.pick || (f.t === 'select' && !/(decision|outcome|action|result|status|verdict|^ok$|approv|cause|level|severity|condition|keputusan)/i.test(f.k)));
+  const workingCompany = me?.companies.some((c) => c.id === companyId) ? companyId : undefined;
+  const start = () => {
+    const first: Record<string, unknown> = {};
+    for (const f of fields) {
+      if (f.k in fixed) continue;
+      const remembered = remembers(f) && userId ? readLast(userId, op, f.k) : undefined;
+      const x = f.def !== undefined ? f.def : remembered !== undefined && remembered !== '' ? remembered : defaultFor(f, { companyId: workingCompany });
+      if (x !== undefined && (f.t !== 'select' || (f.o ?? []).includes(String(x)))) first[f.k] = x;
+    }
+    setV(first);
+    setOpen(true);
+  };
   // Values read from a paper wait for the person's check before the form can be sent (rule KEY-IN).
   const [checked, setChecked] = useState(true);
   const fromPaper = (read: KeyInField[], ready: boolean) => {
     setChecked(ready);
-    if (!keyIn) return;
+    if (!paper) return;
     setV((p) => {
       const next = { ...p };
-      for (const [formKey, name] of Object.entries(keyIn.map)) {
+      for (const [formKey, name] of Object.entries(paper.map)) {
         const f = read.find((x) => x.name === name);
         if (f && f.origin !== 'prima') next[formKey] = f.value ?? '';
       }
@@ -221,20 +253,27 @@ export function OpForm({ title, op, fields, fixed = {}, done = 'Saved.', send: s
       else if (f.t === 'proof' || f.t === 'photos') out[f.k] = (x as ProofInput[] | undefined) ?? [];
       else if (x !== undefined) out[f.k] = x;
     }
-    void act.run(() => (sendTo ? sendTo(out) : api.itAct('policyAct', out)), (r: unknown) => answerText(r) ?? done).then((r) => r && (setV({}), setOpen(false)));
+    void act.run(() => (sendTo ? sendTo(out) : api.itAct('policyAct', out)), (r: unknown) => answerText(r) ?? done).then((r) => {
+      if (!r) return;
+      if (userId) for (const f of fields) if (remembers(f) && typeof v[f.k] === 'string') writeLast(userId, op, f.k, v[f.k] as string);
+      setV({});
+      setOpen(false);
+    });
   };
   if (!open)
     return (
-      <button className="btn btn-sm" onClick={() => setOpen(true)}>
+      <button className="btn btn-sm" onClick={start}>
         {title}
       </button>
     );
   return (
     <div className="panel" style={{ display: 'flex', flexDirection: 'column', gap: 6, marginTop: 6 }}>
       <strong>{title}</strong>
-      {keyIn && <KeyIn paper={keyIn.paper} only={Object.values(keyIn.map)} typed={Object.fromEntries(Object.entries(keyIn.map).map(([formKey, name]) => [name, v[formKey]]))} onFields={fromPaper} />}
+      {paper && <KeyIn paper={paper.paper} only={Object.values(paper.map)} typed={Object.fromEntries(Object.entries(paper.map).map(([formKey, name]) => [name, v[formKey]]))} onFields={fromPaper} />}
       {fields.map((f) =>
-        f.t === 'select' || f.t === 'yn' ? (
+        f.pick || kindOf(f) ? (
+          <PickBox key={f.k} label={f.l} value={String(v[f.k] ?? '')} options={f.pick ?? lists[kindOf(f)!]} onChange={(x) => set(f.k, x)} />
+        ) : f.t === 'select' || f.t === 'yn' ? (
           <label key={f.k} className="small">
             {f.l}{' '}
             <Select className="select" aria-label={f.l} value={String(v[f.k] ?? '')} onChange={(e) => set(f.k, e.target.value)}>
@@ -270,7 +309,7 @@ export function OpForm({ title, op, fields, fixed = {}, done = 'Saved.', send: s
         ) : f.t === 'proof' || f.t === 'photos' ? (
           <ProofPicker key={f.k} site={null} refText={f.l} items={(v[f.k] as ProofInput[]) ?? []} onChange={(x) => set(f.k, x)} documentsOnly={f.t === 'proof'} />
         ) : f.t === 'area' ? (
-          <textarea key={f.k} className="input" aria-label={f.l} placeholder={f.l} value={String(v[f.k] ?? '')} onChange={(e) => set(f.k, e.target.value)} />
+          <Named key={f.k} label={f.l}><textarea className="input" aria-label={f.l} placeholder={f.l} value={String(v[f.k] ?? '')} onChange={(e) => set(f.k, e.target.value)} /></Named>
         ) : (
           <input
             key={f.k}
@@ -469,8 +508,8 @@ function AgreementPrint({ r }: { r: Rec }) {
             <li>Penggantian peranti rosak dalam {String(d.replaceAfterDays ?? '-')} hari kerja; laporan kecacatan dalam {String(d.defectDays ?? '-')} hari</li>
             <li>Peranti dan aksesori dipulangkan dalam keadaan baik; yang hilang dicaj mengikut nilai buku</li>
           </ul>
-          <p className="small">Ditandatangani untuk Pihak A: ______________ &nbsp; Pihak B: ______________ &nbsp; Saksi: ______________</p>
-          <p className="muted small">Signed copies are filed in SharePoint and linked here. Prima does not sign or send the agreement.</p>
+          <Help className="small">Ditandatangani untuk Pihak A: ______________ &nbsp; Pihak B: ______________ &nbsp; Saksi: ______________</Help>
+          <Help className="muted small">Signed copies are filed in SharePoint and linked here. Prima does not sign or send the agreement.</Help>
           <button className="btn btn-sm" onClick={() => window.print()}>
             Print
           </button>
@@ -628,17 +667,17 @@ function QuotesForm({ purchaseId }: { purchaseId: string }) {
       <strong>Quotes (3 physical + 1 online, rule IT-BUY)</strong>
       {rows.map((r, i) => (
         <div key={i} className="row" style={{ gap: 4, flexWrap: 'wrap', marginTop: 4 }}>
-          <Select className="select" aria-label="Quote type" value={String(r.type)} onChange={(e) => set(i, 'type', e.target.value)}>
+          <Named label="Quote type"><Select className="select" aria-label="Quote type" value={String(r.type)} onChange={(e) => set(i, 'type', e.target.value)}>
             <option>physical</option>
             <option>online</option>
-          </Select>
+          </Select></Named>
           {cols.map(([k, l, t]) => (
             <input key={k} className="input" style={{ maxWidth: 140 }} type={t ?? 'text'} aria-label={l} placeholder={l} value={String(r[k])} onChange={(e) => set(i, k, e.target.value)} />
           ))}
           <label className="small">
             <input type="checkbox" checked={r.payFirst === true} onChange={(e) => set(i, 'payFirst', e.target.checked)} /> pay first
           </label>
-          {r.payFirst === true && <input className="input" aria-label="Payment terms" placeholder="Supplier's payment terms" value={String(r.payFirstTerms)} onChange={(e) => set(i, 'payFirstTerms', e.target.value)} />}
+          {r.payFirst === true && <Named label="Payment terms"><input className="input" aria-label="Payment terms" placeholder="Supplier's payment terms" value={String(r.payFirstTerms)} onChange={(e) => set(i, 'payFirstTerms', e.target.value)} /></Named>}
           <button className="btn btn-sm" aria-expanded={paperOf === i} aria-label={`Auto-fill quote ${i + 1}`} onClick={() => setPaperOf(paperOf === i ? null : i)}>
             Isi automatik{unchecked[i] ? ' •' : ''}
           </button>
@@ -742,13 +781,13 @@ function RefurbForm() {
     );
   return (
     <div className="panel">
-      <AssetPick value={assetId} onChange={setAssetId} />
+      <Named label="Asset"><AssetPick value={assetId} onChange={setAssetId} /></Named>
       {REFURB.map((k) => (
         <label key={k} className="small" style={{ marginRight: 8 }}>
           <input type="checkbox" checked={!!checks[k]} onChange={(e) => setChecks((p) => ({ ...p, [k]: e.target.checked }))} /> {k}
         </label>
       ))}
-      <input className="input" aria-label="Parts replaced" placeholder="Parts replaced" value={parts} onChange={(e) => setParts(e.target.value)} />
+      <Named label="Parts replaced"><input className="input" aria-label="Parts replaced" value={parts} onChange={(e) => setParts(e.target.value)} /></Named>
       <button className="btn btn-sm btn-primary" disabled={act.busy} onClick={() => void act.run(() => api.itAct('policyAct', { op: 'refurb', assetId, checks, partsReplaced: parts }), 'Saved.').then((x) => x && setOpen(false))}>
         Save
       </button>
@@ -772,13 +811,13 @@ function ReturnForm() {
     );
   return (
     <div className="panel">
-      <AssetPick value={assetId} onChange={setAssetId} />
+      <Named label="Asset"><AssetPick value={assetId} onChange={setAssetId} /></Named>
       {ACC.map((k) => (
         <label key={k} className="small" style={{ marginRight: 8 }}>
           <input type="checkbox" checked={!!returned[k]} onChange={(e) => setReturned((p) => ({ ...p, [k]: e.target.checked }))} /> {k} returned
         </label>
       ))}
-      <input className="input" aria-label="Condition" placeholder="Condition found" value={condition} onChange={(e) => setCondition(e.target.value)} />
+      <Named label="Condition"><input className="input" aria-label="Condition" placeholder="Condition found" value={condition} onChange={(e) => setCondition(e.target.value)} /></Named>
       <button className="btn btn-sm btn-primary" disabled={act.busy} onClick={() => void act.run(() => api.itAct('policyAct', { op: 'rentalReturn', assetId, returned, condition }), 'Return recorded.').then((x) => x && setOpen(false))}>
         Save
       </button>
@@ -931,7 +970,7 @@ export function ItPolicyPanel({ assets = [], companyNames = {} }: { assets?: { i
               </li>
             ))}
           </ul>
-          <p className="muted small">The signed BM copy and the checked English copy are kept in the HR policy library; staff acknowledge them there.</p>
+          <Help className="muted small">The signed BM copy and the checked English copy are kept in the HR policy library; staff acknowledge them there.</Help>
         </details>
         <div className="panel">
           <h3>Dilarang / not allowed</h3>

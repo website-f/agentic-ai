@@ -1,4 +1,5 @@
 import { Select } from '../SearchSelect';
+import { Named } from '../named';
 import { useState } from 'react';
 import { CaretDownIcon, CaretUpIcon, HourglassIcon, PlusIcon, ReceiptIcon } from '@phosphor-icons/react';
 import type { ProofInput } from '@prima/core';
@@ -34,6 +35,7 @@ const STATUS: Record<Row['status'], [Tone, string]> = {
   approved: ['ok', 'Approved'],
   returned: ['warn', 'Sent back'],
   rejected: ['crit', 'Rejected'],
+  withdrawn: ['neutral', 'Withdrawn'],
 };
 const rm = (n: number) => `RM${n.toFixed(2)}`;
 
@@ -155,7 +157,7 @@ export function RequestsView() {
             const isOpen = opened.has(r.id);
             return (
               <button className={decide && !isOpen ? 'btn btn-primary btn-sm' : 'btn btn-ghost btn-sm'} aria-expanded={isOpen} onClick={() => toggle(r.id)}>
-                {isOpen ? 'Hide' : decide || r.canEdit ? 'Act' : 'Details'}
+                {isOpen ? 'Hide' : decide || r.canEdit || r.canWithdraw ? 'Act' : 'Details'}
                 {isOpen ? <CaretUpIcon size={14} aria-hidden="true" /> : <CaretDownIcon size={14} aria-hidden="true" />}
               </button>
             );
@@ -306,7 +308,7 @@ function RequestDetail({ r, companies, canSendOffice }: { r: Row; companies: Exp
             >
               {r.canHead ? 'Check and send' : 'Approve'}
             </button>
-            <button className="btn btn-sm" disabled={act.busy || note.trim().length < 3} onClick={() => act.run(() => api.decideExpense(r.id, 'return', note), 'Sent back.')}>
+            <button className="btn btn-sm btn-decide-no" disabled={act.busy || note.trim().length < 3} onClick={() => act.run(() => api.decideExpense(r.id, 'return', note), 'Sent back.')}>
               Send back
             </button>
             {/* The company head checks and sends or sends back; only the Chief of Staff and the COO reject. */}
@@ -322,6 +324,12 @@ function RequestDetail({ r, companies, canSendOffice }: { r: Row; companies: Exp
           </div>
         </div>
       )}
+      {r.withdrawn && (
+        <div className="notice small">
+          Withdrawn by {r.withdrawn.by}, {dateTimeLabel(r.withdrawn.at)}: {r.withdrawn.reason}
+        </div>
+      )}
+      {r.canWithdraw && <WithdrawRequest id={r.id} />}
       <ErrorNotice error={act.error} />
     </div>
   );
@@ -449,13 +457,13 @@ function Prefill({ companies }: { companies: { id: string; name: string }[] }) {
   return (
     <>
       {companies.length > 1 && (
-        <Select className="select ss-prefill-co" aria-label="Company" value={companyId} onChange={(e) => setCompanyId(e.target.value)}>
+        <Named label="Company"><Select className="select ss-prefill-co" aria-label="Company" value={companyId} onChange={(e) => setCompanyId(e.target.value)}>
           {companies.map((c) => (
             <option key={c.id} value={c.id}>
               {c.name}
             </option>
           ))}
-        </Select>
+        </Select></Named>
       )}
       <button className="btn btn-sm" disabled={act.busy || !companyId} onClick={() => start('RENT')}>
         Rent from last month
@@ -465,5 +473,22 @@ function Prefill({ companies }: { companies: { id: string; name: string }[] }) {
       </button>
       {act.error && <span className="error small">{act.error.message}</span>}
     </>
+  );
+}
+
+/** Flow gaps batch 4 (29 Nov 2026): the person who prepared a request takes it back before the final approval. */
+function WithdrawRequest({ id }: { id: string }) {
+  const act = useAction();
+  const [why, setWhy] = useState('');
+  return (
+    <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
+      <Named label="Why withdraw it">
+        <input className="input" aria-label="Why withdraw it" value={why} onChange={(e) => setWhy(e.target.value)} />
+      </Named>
+      <button className="btn btn-sm btn-decide-no" disabled={act.busy || why.trim().length < 3} onClick={() => act.run(() => api.withdrawExpense(id, why), 'Request withdrawn.')}>
+        Withdraw
+      </button>
+      <ErrorNotice error={act.error} />
+    </div>
   );
 }

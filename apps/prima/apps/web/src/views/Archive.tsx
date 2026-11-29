@@ -1,3 +1,4 @@
+import { Named } from '../named';
 import { useEffect, useState } from 'react';
 import {
   ARCHIVE_FOLDERS,
@@ -6,9 +7,15 @@ import {
   archiveExt,
   archiveRestricted,
   archiveSuggest,
+  ARCHIVE_ABOUT_LABELS,
+  aboutKey,
+  type ArchiveAbout,
+  type ArchiveAboutKind,
   type ArchiveFileView,
   type ArchiveFolder,
+  type RecordKind,
 } from '@prima/core';
+import { RecordButton } from './RecordForm';
 import { api } from '../api';
 import { useLang } from '../i18n';
 import { readPaperWords } from '../paper-words';
@@ -39,6 +46,14 @@ const T = {
   all: { ms: 'Semua', en: 'All' },
   toCheck: { ms: 'Belum disemak', en: 'To check' },
   mine: { ms: 'Saya masukkan', en: 'Added by me' },
+  toSort: { ms: 'Untuk disusun', en: 'To sort' },
+  sortIntro: {
+    ms: 'Prima memfailkan setiap kertas sendiri. Kertas di sini belum pasti: pilih folder, atau sahkan siapa atau apa kertas itu.',
+    en: 'Prima files every paper itself. The papers here it is not sure of: choose the folder, or confirm who or what the paper is about.',
+  },
+  fileOf: { ms: 'Fail untuk orang, syarikat, tapak, kenderaan, polisi atau lesen', en: 'File of a person, company, site, vehicle, policy or licence' },
+  sort: { ms: 'Susun', en: 'Sort' },
+  fill: { ms: 'Isi rekod dari kertas ini', en: 'Fill a record from this paper' },
   aside: { ms: 'Diketepikan', en: 'Set aside' },
   none: { ms: 'Tiada fail.', en: 'No files.' },
   open: { ms: 'Buka', en: 'Open' },
@@ -79,15 +94,16 @@ export function ArchiveView() {
   const t = (k: keyof typeof T) => (lang === 'en' ? T[k].en : lang === 'ms' ? T[k].ms : `${T[k].ms} / ${T[k].en}`);
   const folderName = (f: ArchiveFolder) => (lang === 'en' ? ARCHIVE_FOLDER_LABELS[f].en : ARCHIVE_FOLDER_LABELS[f].bm);
   const [folder, setFolder] = useState('');
-  const [status, setStatus] = useState<'filed' | 'to_check' | 'mine' | 'set_aside'>('filed');
+  const [status, setStatus] = useState<'filed' | 'to_check' | 'mine' | 'set_aside' | 'to_sort'>('filed');
+  const [about, setAbout] = useState<{ key: string; label: string } | null>(null);
   const [q, setQ] = useState('');
   const [asked, setAsked] = useState('');
   const [year, setYear] = useState('');
   const [page, setPage] = useState(0);
   const [tick, setTick] = useState(0);
   const { data, error, loading } = useLoad(
-    () => api.archive({ folder: folder || undefined, status, q: asked || undefined, year: /^\d{4}$/.test(year) ? Number(year) : undefined, page }),
-    [folder, status, asked, year, page, tick],
+    () => api.archive({ folder: folder || undefined, status, q: asked || undefined, year: /^\d{4}$/.test(year) ? Number(year) : undefined, about: about?.key, page }),
+    [folder, status, asked, year, page, tick, about?.key],
   );
   const reload = () => setTick((x) => x + 1);
 
@@ -108,6 +124,7 @@ export function ArchiveView() {
           <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
             <Kpi label={lang === 'en' ? 'Files kept' : 'Fail disimpan'} value={total} />
             <Kpi label={t('toCheck')} value={data.toCheck} tone={data.toCheck ? 'warn' : 'ok'} />
+            <Kpi label={t('toSort')} value={data.toSort} tone={data.toSort ? 'warn' : 'ok'} />
           </div>
         </div>
       </section>
@@ -120,13 +137,24 @@ export function ArchiveView() {
         </div>
         <div className="panel-body" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
           <div className="tabbar" role="tablist" aria-label="File lists">
-            {(['filed', 'to_check', 'mine', 'set_aside'] as const).map((s) => (
+            {(['filed', 'to_sort', 'to_check', 'mine', 'set_aside'] as const).map((s) => (
               <button key={s} role="tab" aria-selected={status === s} onClick={() => (setStatus(s), setPage(0))}>
-                {s === 'filed' ? t('all') : s === 'to_check' ? t('toCheck') : s === 'mine' ? t('mine') : t('aside')}
+                {s === 'filed' ? t('all') : s === 'to_sort' ? t('toSort') : s === 'to_check' ? t('toCheck') : s === 'mine' ? t('mine') : t('aside')}
                 {s === 'to_check' && data.toCheck > 0 && <span className="tab-count">{data.toCheck}</span>}
+                {s === 'to_sort' && data.toSort > 0 && <span className="tab-count">{data.toSort}</span>}
               </button>
             ))}
           </div>
+          {status === 'to_sort' && <p className="muted small">{t('sortIntro')}</p>}
+          <AboutPicker label={t('fileOf')} onPick={(a) => (setAbout({ key: aboutKey(a), label: `${ARCHIVE_ABOUT_LABELS[a.kind][lang === 'en' ? 'en' : 'bm']}: ${a.label}` }), setPage(0))} />
+          {about && (
+            <div className="row" style={{ gap: 6 }} data-file-of>
+              <Chip tone="info">{lang === 'en' ? 'File of' : 'Fail'} {about.label}</Chip>
+              <button className="btn btn-sm btn-ghost" onClick={() => (setAbout(null), setPage(0))}>
+                ✕
+              </button>
+            </div>
+          )}
           <form
             className="row"
             style={{ gap: 6, flexWrap: 'wrap' }}
@@ -137,7 +165,7 @@ export function ArchiveView() {
             }}
           >
             <input className="input" style={{ flex: '1 1 240px' }} aria-label="Find a file" placeholder={t('find')} value={q} onChange={(e) => setQ(e.target.value)} />
-            <select className="input" style={{ width: 'auto' }} aria-label="Folder" value={folder} onChange={(e) => (setFolder(e.target.value), setPage(0))}>
+            <Named label="Folder"><select className="input" style={{ width: 'auto' }} aria-label="Folder" value={folder} onChange={(e) => (setFolder(e.target.value), setPage(0))}>
               <option value="">{lang === 'en' ? 'Every folder' : 'Semua folder'}</option>
               {ARCHIVE_FOLDERS.map((f) => (
                 <option key={f} value={f}>
@@ -145,8 +173,8 @@ export function ArchiveView() {
                   {data.counts[f] ? ` (${data.counts[f]})` : ''}
                 </option>
               ))}
-            </select>
-            <input className="input" style={{ width: 100 }} inputMode="numeric" aria-label="Year" placeholder={lang === 'en' ? 'Year' : 'Tahun'} value={year} onChange={(e) => (setYear(e.target.value.replace(/\D/g, '').slice(0, 4)), setPage(0))} />
+            </select></Named>
+            <Named label="Year"><input className="input" style={{ width: 100 }} inputMode="numeric" aria-label="Year" placeholder={lang === 'en' ? 'Year' : 'Tahun'} value={year} onChange={(e) => (setYear(e.target.value.replace(/\D/g, '').slice(0, 4)), setPage(0))} /></Named>
             <button className="btn btn-sm btn-primary" type="submit">
               {lang === 'en' ? 'Find' : 'Cari'}
             </button>
@@ -155,7 +183,7 @@ export function ArchiveView() {
           <div className="list">
             {data.files.length === 0 && <p className="muted small">{t('none')}</p>}
             {data.files.map((f) => (
-              <FileRow key={f.id} f={f} t={t} folderName={folderName} onChanged={reload} />
+              <FileRow key={f.id} f={f} t={t} folderName={folderName} onChanged={reload} onAbout={(a) => (setAbout({ key: aboutKey(a), label: `${ARCHIVE_ABOUT_LABELS[a.kind][lang === 'en' ? 'en' : 'bm']}: ${a.label}` }), setStatus('filed'), setPage(0))} />
             ))}
           </div>
           {data.pages > 1 && (
@@ -224,7 +252,9 @@ function AddFiles({ owners, t, folderName, onSaved, screenFolder, files: chosen 
         }
         const read = await readPaperWords(r.file).catch(() => null);
         const s = archiveSuggest(r.file.name, read?.words ?? null, read?.kind ?? 'unknown');
-        patch(r.n, { state: 'ready', words: read?.words ?? '', folder: s.folder === 'other' && screenFolder ? screenFolder : s.folder, title: s.title, docDate: s.docDate ?? '', refNo: s.ref ?? '', origin: s.origin });
+        // A date after today is an expiry or due date printed on the paper, not the date of the paper itself.
+        const docDate = s.docDate && s.docDate <= new Date().toISOString().slice(0, 10) ? s.docDate : '';
+        patch(r.n, { state: 'ready', words: read?.words ?? '', folder: s.folder === 'other' && screenFolder ? screenFolder : s.folder, title: s.title, docDate, refNo: s.ref ?? '', origin: s.origin });
       }
     } finally {
       setBusy(false);
@@ -306,16 +336,16 @@ function AddFiles({ owners, t, folderName, onSaved, screenFolder, files: chosen 
             </div>
             {r.state === 'ready' && (
               <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
-                <select className="input" style={{ width: 'auto' }} aria-label={`Folder for ${r.file.name}`} value={r.folder} onChange={(e) => patch(r.n, { folder: e.target.value as ArchiveFolder })}>
+                <Named label={`Folder for ${r.file.name}`}><select className="input" style={{ width: 'auto' }} aria-label={`Folder for ${r.file.name}`} value={r.folder} onChange={(e) => patch(r.n, { folder: e.target.value as ArchiveFolder })}>
                   {ARCHIVE_FOLDERS.map((f) => (
                     <option key={f} value={f} title={ARCHIVE_FOLDER_LABELS[f].hint}>
                       {folderName(f)}
                     </option>
                   ))}
-                </select>
-                <input className="input" style={{ flex: '1 1 200px' }} aria-label={`Title for ${r.file.name}`} value={r.title} onChange={(e) => patch(r.n, { title: e.target.value })} />
-                <input className="input" style={{ width: 'auto' }} type="date" aria-label={`Date on ${r.file.name}`} value={r.docDate} onChange={(e) => patch(r.n, { docDate: e.target.value })} />
-                <input className="input" style={{ width: 150 }} aria-label={`Reference on ${r.file.name}`} placeholder="Ref" value={r.refNo} onChange={(e) => patch(r.n, { refNo: e.target.value })} />
+                </select></Named>
+                <Named label={`Title for ${r.file.name}`}><input className="input" style={{ flex: '1 1 200px' }} aria-label={`Title for ${r.file.name}`} value={r.title} onChange={(e) => patch(r.n, { title: e.target.value })} /></Named>
+                <Named label={`Date on ${r.file.name}`}><input className="input" style={{ width: 'auto' }} type="date" aria-label={`Date on ${r.file.name}`} value={r.docDate} onChange={(e) => patch(r.n, { docDate: e.target.value })} /></Named>
+                <Named label={`Reference on ${r.file.name}`}><input className="input" style={{ width: 150 }} aria-label={`Reference on ${r.file.name}`} placeholder="Ref" value={r.refNo} onChange={(e) => patch(r.n, { refNo: e.target.value })} /></Named>
                 <label className="small">
                   <input type="checkbox" aria-label={`Checked ${r.file.name}`} checked={r.checked} onChange={(e) => patch(r.n, { checked: e.target.checked })} /> {t('checked')}
                 </label>
@@ -341,9 +371,10 @@ function AddFiles({ owners, t, folderName, onSaved, screenFolder, files: chosen 
   );
 }
 
-function FileRow({ f, t, folderName, onChanged }: { f: ArchiveFileView; t: Tr; folderName: (f: ArchiveFolder) => string; onChanged: () => void }) {
+function FileRow({ f, t, folderName, onChanged, onAbout }: { f: ArchiveFileView; t: Tr; folderName: (f: ArchiveFolder) => string; onChanged: () => void; onAbout: (a: ArchiveAbout) => void }) {
   const act = useAction();
-  const [mode, setMode] = useState<'edit' | 'aside' | null>(null);
+  const { lang } = useLang();
+  const [mode, setMode] = useState<'edit' | 'aside' | 'sort' | 'fill' | null>(null);
   const [d, setD] = useState({ folder: f.folder, title: f.title, docDate: f.docDate ?? '', ref: f.ref ?? '' });
   const [reason, setReason] = useState('');
   const [progress, setProgress] = useState('');
@@ -390,6 +421,17 @@ function FileRow({ f, t, folderName, onChanged }: { f: ArchiveFileView; t: Tr; f
         {f.ref ? `${f.ref} · ` : ''}
         {f.fileName} · {sizeLabel(f.size)} · {f.origin === 'scan' ? 'scan' : 'file'} · {ownerLabel(f.owner)} · {f.uploadedBy}, {dateTimeLabel(f.at)}
       </span>
+      {(f.about ?? []).length > 0 && (
+        <div className="row" style={{ gap: 4, flexWrap: 'wrap' }} data-about>
+          {(f.about ?? []).map((a) => (
+            <button key={aboutKey(a)} className="btn btn-sm btn-ghost" title={a.why ?? ''} onClick={() => a.confirmed && onAbout(a)} disabled={!a.confirmed}>
+              {ARCHIVE_ABOUT_LABELS[a.kind][lang === 'en' ? 'en' : 'bm']}: {a.label}
+              {a.confirmed ? '' : ' ?'}
+            </button>
+          ))}
+        </div>
+      )}
+      {f.toSort && <Chip tone="warn">{t('toSort')}</Chip>}
       {f.snippet && <span className="small">“…{f.snippet}…”</span>}
       {f.setAside && <span className="small">{f.setAside.reason} ({f.setAside.by})</span>}
       <ErrorNotice error={act.error} />
@@ -408,6 +450,12 @@ function FileRow({ f, t, folderName, onChanged }: { f: ArchiveFileView; t: Tr; f
                 ✓ {t('checked')}
               </button>
             )}
+            <button className={`btn btn-sm${f.toSort ? ' btn-primary' : ''}`} aria-expanded={mode === 'sort'} onClick={() => setMode(mode === 'sort' ? null : 'sort')}>
+              {t('sort')}
+            </button>
+            <button className="btn btn-sm" aria-expanded={mode === 'fill'} onClick={() => setMode(mode === 'fill' ? null : 'fill')}>
+              {t('fill')}
+            </button>
             <button className="btn btn-sm btn-ghost" aria-expanded={mode === 'aside'} onClick={() => setMode(mode === 'aside' ? null : 'aside')}>
               {t('setAside')}
             </button>
@@ -416,16 +464,16 @@ function FileRow({ f, t, folderName, onChanged }: { f: ArchiveFileView; t: Tr; f
       </div>
       {mode === 'edit' && (
         <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
-          <select className="input" style={{ width: 'auto' }} aria-label="Folder" value={d.folder} onChange={(e) => setD({ ...d, folder: e.target.value as ArchiveFolder })}>
+          <Named label="Folder"><select className="input" style={{ width: 'auto' }} aria-label="Folder" value={d.folder} onChange={(e) => setD({ ...d, folder: e.target.value as ArchiveFolder })}>
             {ARCHIVE_FOLDERS.map((x) => (
               <option key={x} value={x}>
                 {folderName(x)}
               </option>
             ))}
-          </select>
-          <input className="input" style={{ flex: '1 1 200px' }} aria-label="Title" value={d.title} onChange={(e) => setD({ ...d, title: e.target.value })} />
-          <input className="input" style={{ width: 'auto' }} type="date" aria-label="Date on the document" value={d.docDate} onChange={(e) => setD({ ...d, docDate: e.target.value })} />
-          <input className="input" style={{ width: 150 }} aria-label="Reference" placeholder="Ref" value={d.ref} onChange={(e) => setD({ ...d, ref: e.target.value })} />
+          </select></Named>
+          <Named label="Title"><input className="input" style={{ flex: '1 1 200px' }} aria-label="Title" value={d.title} onChange={(e) => setD({ ...d, title: e.target.value })} /></Named>
+          <Named label="Date on the document"><input className="input" style={{ width: 'auto' }} type="date" aria-label="Date on the document" value={d.docDate} onChange={(e) => setD({ ...d, docDate: e.target.value })} /></Named>
+          <Named label="Reference"><input className="input" style={{ width: 150 }} aria-label="Reference" placeholder="Ref" value={d.ref} onChange={(e) => setD({ ...d, ref: e.target.value })} /></Named>
           <button
             className="btn btn-sm btn-primary"
             disabled={act.busy || !d.title.trim()}
@@ -435,14 +483,120 @@ function FileRow({ f, t, folderName, onChanged }: { f: ArchiveFileView; t: Tr; f
           </button>
         </div>
       )}
+      {mode === 'sort' && <SortPanel f={f} t={t} folderName={folderName} onDone={() => (setMode(null), onChanged())} />}
+      {mode === 'fill' && <FillPanel id={f.id} />}
       {mode === 'aside' && (
         <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
-          <input className="input" style={{ flex: '1 1 240px' }} aria-label="Reason to set aside" placeholder="Why (needed). The file stays on record." value={reason} onChange={(e) => setReason(e.target.value)} />
+          <Named label="Reason to set aside"><input className="input" style={{ flex: '1 1 240px' }} aria-label="Reason to set aside" placeholder="Why (needed). The file stays on record." value={reason} onChange={(e) => setReason(e.target.value)} /></Named>
           <button className="btn btn-sm" disabled={act.busy || reason.trim().length < 5} onClick={() => act.run(() => api.archiveSetAside(f.id, reason), 'Set aside.').then((x) => x && (setMode(null), onChanged()))}>
             {t('setAside')}
           </button>
         </div>
       )}
+    </div>
+  );
+}
+
+type AboutHit = { kind: ArchiveAboutKind; id: string; label: string; companyId: string | null; detail?: string };
+
+/** Find a person, company, site, vehicle, policy or licence by name or number. */
+function AboutPicker({ label, onPick }: { label: string; onPick: (a: AboutHit) => void }) {
+  const { lang } = useLang();
+  const [q, setQ] = useState('');
+  const [hits, setHits] = useState<AboutHit[] | null>(null);
+  const act = useAction();
+  const find = () => act.run(async () => setHits(await api.archiveAboutSearch(q.trim())));
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }} data-about-picker>
+      <form className="row" style={{ gap: 6, flexWrap: 'wrap' }} onSubmit={(e) => (e.preventDefault(), void find())}>
+        <input className="input" style={{ flex: '1 1 240px' }} aria-label={label} placeholder={label} value={q} onChange={(e) => setQ(e.target.value)} />
+        <button className="btn btn-sm" type="submit" disabled={q.trim().length < 2 || act.busy}>
+          {lang === 'en' ? 'Look up' : 'Cari'}
+        </button>
+      </form>
+      <ErrorNotice error={act.error} />
+      {hits && hits.length === 0 && <span className="muted small">{lang === 'en' ? 'Nothing found.' : 'Tiada.'}</span>}
+      {hits && hits.length > 0 && (
+        <div className="row" style={{ gap: 4, flexWrap: 'wrap' }}>
+          {hits.map((h) => (
+            <button key={`${h.kind}:${h.id}`} className="btn btn-sm btn-ghost" onClick={() => (onPick(h), setHits(null), setQ(''))}>
+              {ARCHIVE_ABOUT_LABELS[h.kind][lang === 'en' ? 'en' : 'bm']}: {h.label}
+              {h.detail ? ` (${h.detail})` : ''}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** Sort one paper: confirm Prima's tags, take wrong ones off, add who or what it is about, and pick the folder. */
+function SortPanel({ f, t, folderName, onDone }: { f: ArchiveFileView; t: Tr; folderName: (f: ArchiveFolder) => string; onDone: () => void }) {
+  const { lang } = useLang();
+  const act = useAction();
+  const [tags, setTags] = useState<{ kind: ArchiveAboutKind; id: string; label: string }[]>((f.about ?? []).map((a) => ({ kind: a.kind, id: a.id, label: a.label })));
+  const [folder, setFolder] = useState<ArchiveFolder>(f.folder);
+  const save = () =>
+    act
+      .run(async () => {
+        if (folder !== f.folder) await api.archiveDetails(f.id, { folder });
+        await api.archiveSetAbout(f.id, tags.map((x) => ({ kind: x.kind, id: x.id })));
+        return true;
+      }, lang === 'en' ? 'Sorted.' : 'Disusun.')
+      .then((x) => x && onDone());
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }} data-sort-panel>
+      <Named label="Folder">
+        <select className="input" style={{ width: 'auto' }} aria-label="Folder to sort into" value={folder} onChange={(e) => setFolder(e.target.value as ArchiveFolder)}>
+          {ARCHIVE_FOLDERS.map((x) => (
+            <option key={x} value={x}>
+              {folderName(x)}
+            </option>
+          ))}
+        </select>
+      </Named>
+      <div className="row" style={{ gap: 4, flexWrap: 'wrap' }}>
+        {tags.length === 0 && <span className="muted small">{lang === 'en' ? 'Not tagged to anyone yet.' : 'Belum ditanda kepada sesiapa.'}</span>}
+        {tags.map((x) => (
+          <Chip key={`${x.kind}:${x.id}`} tone="neutral">
+            {ARCHIVE_ABOUT_LABELS[x.kind][lang === 'en' ? 'en' : 'bm']}: {x.label}{' '}
+            <button className="btn btn-sm btn-ghost" aria-label={`Take off ${x.label}`} onClick={() => setTags(tags.filter((y) => !(y.kind === x.kind && y.id === x.id)))}>
+              ✕
+            </button>
+          </Chip>
+        ))}
+      </div>
+      <AboutPicker label={lang === 'en' ? 'Add who or what the paper is about' : 'Tambah siapa atau apa kertas ini'} onPick={(h) => setTags(tags.some((y) => y.kind === h.kind && y.id === h.id) ? tags : [...tags, { kind: h.kind, id: h.id, label: h.label }])} />
+      <ErrorNotice error={act.error} />
+      <div className="row" style={{ gap: 6 }}>
+        <button className="btn btn-sm btn-primary" disabled={act.busy || folder === 'other'} onClick={() => void save()}>
+          ✓ {t('sort')}
+        </button>
+        {folder === 'other' && <span className="muted small">{lang === 'en' ? 'Choose a folder first.' : 'Pilih folder dahulu.'}</span>}
+      </div>
+    </div>
+  );
+}
+
+/** The record a paper's data belongs in, by fixed rules: the record's own form opens filled in, and the person saves. */
+function FillPanel({ id }: { id: string }) {
+  const { lang } = useLang();
+  const { data, error } = useLoad(() => api.archiveProposals(id), [id]);
+  if (error) return <ErrorNotice error={error} />;
+  if (!data) return <Loading what="…" />;
+  if (!data.length)
+    return (
+      <p className="muted small" data-fill-none>
+        {lang === 'en'
+          ? 'Prima found no record this paper fills (licences, insurance policies and vehicle dates are read). Tag it to the record first, or key in by hand.'
+          : 'Prima tidak menjumpai rekod untuk kertas ini (lesen, polisi insurans dan tarikh kenderaan dibaca). Tandakan rekodnya dahulu, atau isi sendiri.'}
+      </p>
+    );
+  return (
+    <div className="row" style={{ gap: 6, flexWrap: 'wrap' }} data-fill>
+      {data.map((p, i) => (
+        <RecordButton key={i} kind={p.kind as RecordKind} id={p.id} companyId={p.companyId} prefill={p.values} label={lang === 'en' ? p.what.en : p.what.bm} primary />
+      ))}
     </div>
   );
 }

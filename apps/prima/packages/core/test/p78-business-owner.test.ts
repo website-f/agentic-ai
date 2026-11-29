@@ -54,7 +54,8 @@ describe('P78 business: the owner adds and starts, others approve', () => {
     expect(lead.stage).toBe('new');
     const q = await svc.createQuotation(owner, 'co-sasa', { client: 'Synthetic mall', siteName: 'Main gate', tenderId: null, guards: 4, hoursPerDay: 12, ratePerGuard: 3200, validDays: 30 });
     await svc.quotationAction(owner, q.id, 'submit');
-    await expect(svc.quotationAction(owner, q.id, 'approve', 'Rate checked')).rejects.toBeInstanceOf(AccessDenied);
+    // P150: upstream (3fbe78ee) refuses the preparer's own approval first, with its own message.
+    await expect(svc.quotationAction(owner, q.id, 'approve', 'Rate checked')).rejects.toThrow(/You prepared this quotation/);
     expect((await svc.quotationAction(await svc.user('u-cm-sasa'), q.id, 'approve', 'Rate checked')).status).toBe('approved');
   });
 

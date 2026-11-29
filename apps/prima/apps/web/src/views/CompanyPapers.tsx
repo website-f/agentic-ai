@@ -1,3 +1,5 @@
+import { Help } from '../help';
+import { Named } from '../named';
 import { useState } from 'react';
 import type { ProofInput } from '@prima/core';
 import { api, type CompanyPapers } from '../api';
@@ -51,16 +53,16 @@ export function CompanyPapersPanel({ companyId }: { companyId: string }) {
       <div className="panel-head">
         <h3>Company papers for tenders</h3>
         <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
-          <select className="select" aria-label="Kind of bid" value={channel} onChange={(e) => setChannel(e.target.value as 'GOVERNMENT' | 'PRIVATE')}>
+          <Named label="Kind of bid"><select className="select" aria-label="Kind of bid" value={channel} onChange={(e) => setChannel(e.target.value as 'GOVERNMENT' | 'PRIVATE')}>
             <option value="GOVERNMENT">Government bid</option>
             <option value="PRIVATE">Private bid</option>
-          </select>
+          </select></Named>
           <Chip tone={notReady ? 'warn' : 'ok'}>{notReady ? `${notReady} not ready` : 'All ready'}</Chip>
         </div>
       </div>
-      <p className="muted small" style={{ margin: '0 0 8px' }}>
+      <Help className="muted small" style={{ margin: '0 0 8px' }}>
         What a bid usually needs. The tender papers decide; licences are kept in the licence register and only shown here.
-      </p>
+      </Help>
       <div className="list">
         {needs.map((n) => (
           <div key={n.key} className="list-item">

@@ -12,6 +12,7 @@
   },
   "dependencies": {
     "@azure/msal-browser": "~4.29.1",
+    "@capacitor/core": "8.6.2",
     "@phosphor-icons/react": "2.1.10",
     "@prima/core": "0.1.0",
     "@tesseract.js-data/eng": "1.0.0",

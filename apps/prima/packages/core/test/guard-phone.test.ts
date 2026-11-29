@@ -8,7 +8,9 @@ import {
   PrimaService,
   RULES,
   generateDataset,
+  distanceM,
   guardPhoneState,
+  whereOnSite,
   myt,
   toMs,
   type FaceFrame,
@@ -250,6 +252,11 @@ describe('Guard phone: heartbeat and on-duty location', () => {
     const row = live.phones.find((x) => x.personId === f.person.id)!;
     expect(row).toMatchObject({ state: 'live', onDuty: true });
     expect(row.location).toMatchObject({ lat: 3.1, lng: 101.6 });
+    // The map: the rostered site with its area, and how far the reading is from the site's centre.
+    const site = f.ds.sites.find((x) => x.id === shift.siteId)!;
+    expect(row.site).toMatchObject({ id: site.id, name: site.name, lat: site.lat, lng: site.lng, geofenceM: site.geofenceM });
+    expect(row.distanceM).toBe(Math.round(distanceM(3.1, 101.6, site.lat, site.lng)));
+    expect(row.outsideSite).toBe(row.distanceM! > site.geofenceM);
     f.later(3);
     expect((await f.svc.guardPhone.board(cms)).phones.find((x) => x.personId === f.person.id)!.state).toBe('late');
     f.later(RULES.guardPhone.value.offlineAfterMin);
@@ -321,5 +328,23 @@ describe('Guard phone: SOS', () => {
     const r = await f.svc.guardPhone.sos(f.g, { device: f.device }, {});
     expect(r.alarm.siteUnknown).toBe(true);
     expect(r.alarm.lat).toBeNull();
+  });
+});
+
+describe('whereOnSite (CMS map)', () => {
+  const site = { id: 's1', name: 'Site 1', lat: 3.15, lng: 101.7, geofenceM: 150 };
+  it('measures from the site centre and allows for the phone accuracy', () => {
+    const near = whereOnSite({ lat: 3.1505, lng: 101.7, accuracyM: 5 }, site);
+    expect(near.distanceM).toBeGreaterThan(50);
+    expect(near.distanceM).toBeLessThan(60);
+    expect(near.outsideSite).toBe(false);
+    // About 200 m away: outside a 150 m area with a good fix, inside it when the phone says it is only good to 80 m.
+    expect(whereOnSite({ lat: 3.1518, lng: 101.7, accuracyM: 10 }, site).outsideSite).toBe(true);
+    expect(whereOnSite({ lat: 3.1518, lng: 101.7, accuracyM: 80 }, site).outsideSite).toBe(false);
+  });
+  it('draws nothing it cannot place', () => {
+    expect(whereOnSite(null, site)).toEqual({ site, distanceM: null, outsideSite: false });
+    expect(whereOnSite({ lat: 3.1, lng: 101.6, accuracyM: null }, undefined)).toEqual({ site: null, distanceM: null, outsideSite: false });
+    expect(whereOnSite({ lat: 3.1, lng: 101.6, accuracyM: null }, { ...site, lat: 0, lng: 0 }).site).toBeNull();
   });
 });

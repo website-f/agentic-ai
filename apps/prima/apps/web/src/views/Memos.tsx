@@ -1,4 +1,5 @@
 import { Select } from '../SearchSelect';
+import { Named } from '../named';
 import { useState } from 'react';
 import { PlusIcon } from '@phosphor-icons/react';
 import { api, type Memos } from '../api';
@@ -393,13 +394,13 @@ function MemoBody({ m }: { m: Memo }) {
       )}
       {withdraw && (
         <div className="ss-actions">
-          <input
+          <Named label="Reason for withdrawing"><input
             className="input"
             aria-label="Reason for withdrawing"
             placeholder="Why it is withdrawn"
             value={why}
             onChange={(e) => setWhy(e.target.value)}
-          />
+          /></Named>
           <button
             className="btn btn-sm btn-primary"
             disabled={act.busy || why.trim().length < 5}

@@ -87,6 +87,14 @@ function fresh(): { ds: Dataset; svc: PrimaService; store: MemoryStore } {
 }
 
 /** The demo data without the ACT Manager: an Auditor's check then closes a medium or low finding on its own (C6). */
+/** The demo data with no mileage rate ever published, so no earlier rate can carry forward (rule CLAIM-RATE-CARRY). */
+function freshNoRates(): { ds: Dataset; svc: PrimaService; store: MemoryStore } {
+  const ds = generateDataset({ today: TODAY, now: NOW });
+  ds.claimRates = [];
+  const store = new MemoryStore(ds);
+  return { ds, store, svc: new PrimaService(store, () => NOW) };
+}
+
 function freshNoActManager(): { ds: Dataset; svc: PrimaService; store: MemoryStore } {
   const ds = generateDataset({ today: TODAY, now: NOW });
   ds.users = ds.users.filter((u) => u.actRole !== 'manager');
@@ -2320,7 +2328,7 @@ describe('Staff claims (Fauzan, 26 Oct 2026)', () => {
   });
 
   it('pays travel by the published rate, checks km against the location pings, and sends gaps to the Chief of Staff', async () => {
-    const { store } = fresh();
+    const { store } = freshNoRates();
     let clock = NOW;
     const svc = new PrimaService(store, () => clock);
     const cm = await svc.user('u-cm-inas');
@@ -2376,7 +2384,7 @@ describe('Staff claims (Fauzan, 26 Oct 2026)', () => {
 
 describe('Chief of Staff reminders (Fauzan, 26 Oct 2026)', () => {
   it('reminds the Chief of Staff to publish the month mileage rates and shows trips to approve', async () => {
-    const { svc } = fresh();
+    const { svc } = freshNoRates();
     const cos = await svc.user('u-cos');
     const home = await svc.home(cos);
     expect(home.todo[0].tag).toBe('Mileage rates');

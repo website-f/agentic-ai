@@ -1,4 +1,5 @@
 import { AccessDenied, tenantCompanyIds } from './access';
+import { CASH_NOT_DEDUCTIBLE } from './finance-daily-cash';
 import { FinanceDeskService, finActor } from './finance';
 import { BadRequest, NotFound, siteStateOf } from './service';
 import { onOpsSide } from './ops-access';
@@ -9,6 +10,8 @@ import type { EvidenceDoc, FinSign, User } from './types';
 import { GROUP_EMPLOYER_ID } from './access';
 import { isFinanceDirector, standInCover } from './cash-stand-in';
 import { recordStandInUse } from './arrival-cash';
+/** The 2028 cash salary rule is shown from this date (three months ahead). */
+const CASH_WARNING_FROM = '2027-10-01';
 
 export interface ExceptionalGuardCash {
   id: string; batchId: string; workbookRef: string; companyId: string;
@@ -88,6 +91,9 @@ export class ExceptionalGuardCashService {
         return assignments.length || !u.siteIds.length ? [{ personId: p.id, staffNo: p.staffNo, name: p.name, companyId, assignments: assignments.map(s => ({ siteId: s.siteId, siteName: sites.find(site => site.id === s.siteId)!.name, date: s.date })) }] : [];
       }),
       rows: (f.exceptionalGuardCash ?? []).filter(r => !u.siteIds.length || u.siteIds.includes(r.siteId)),
+      // Budget 2027 Appendix 14 (study round 4, 29 Nov 2026): from YA 2028 cash salary is not deductible unless the
+      // company is an SME. Shown from 1 Oct 2027 so Finance can move people to bank or e-wallet in time.
+      taxWarning: dateOf(this.now()) >= CASH_WARNING_FROM && f.taxProfile?.sme !== true ? CASH_NOT_DEDUCTIBLE : null,
       accountingGate: 'Additional payroll support · budget: Miscellaneous payroll expenses. Ordinary wages remain payable in full. Finance manually records the external journal against the named site. Treatment may remain pending during accounting; Finance/adviser review and required records are needed before completion or live use.'
     };
   }

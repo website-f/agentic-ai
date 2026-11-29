@@ -1,4 +1,5 @@
 import { Select } from '../SearchSelect';
+import { Help } from '../help';
 import { JointTenders } from './JointTenders';
 import { TenderCounterPanel } from './TenderCounter';
 import { TenderOpportunitiesPanel } from './TenderOpportunities';
@@ -577,9 +578,9 @@ function QuoteDrawer({ q, can, tenderTitle, onClose }: { q: Quotation; can: Comm
           {q.note}
         </div>
       )}
-      <div className="notice" data-tone="info">
+      <Help className="notice" data-tone="info">
         Price check is manual for now. Automatic cost checks (minimum wage, overtime, EPF, SOCSO, EIS) start once the costing rules are approved.
-      </div>
+      </Help>
       {(can.prepare || can.approve) && ['draft', 'returned', 'awaiting_approval', 'approved', 'sent'].includes(q.status) && (
         <div className="field">
           <label className="label" htmlFor="q-note">
@@ -643,10 +644,10 @@ function QuoteDrawer({ q, can, tenderTitle, onClose }: { q: Quotation; can: Comm
         )}
         {can.approve && q.status === 'awaiting_approval' && (
           <>
-            <button className="btn btn-primary" disabled={act.busy || ownQuote || !note.trim()} onClick={() => run('approve')}>
+            <button className="btn btn-primary btn-decide-yes" disabled={act.busy || ownQuote || !note.trim()} onClick={() => run('approve')}>
               Approve
             </button>
-            <button className="btn" disabled={act.busy} onClick={() => run('return')}>
+            <button className="btn btn-decide-no" disabled={act.busy} onClick={() => run('return')}>
               Return for changes
             </button>
           </>

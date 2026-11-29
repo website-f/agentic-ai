@@ -1,6 +1,9 @@
+import { Help } from '../help';
+import { Named } from '../named';
 import { useEffect, useState } from 'react';
-import { api, type GuardPhoneCode } from '../api';
+import { api, type GuardPhoneBoard, type GuardPhoneCode } from '../api';
 import { Chip, ErrorNotice, Kpi, Loading, dateLabel, hhmm, useAction, useLoad, type Tone } from '../ui';
+import { Kpis } from '../kpis';
 
 const STATE: Record<'live' | 'late' | 'offline', { label: string; tone: Tone }> = {
   live: { label: 'Live', tone: 'ok' },
@@ -77,7 +80,7 @@ export function GuardPhoneCard({ personId, companyId }: { personId: string; comp
       </div>
       {active && retiring === active.phoneId && (
         <div className="row" style={{ gap: 8 }}>
-          <input className="input" aria-label="Reason" placeholder="Reason, e.g. phone lost, changed phone, left" value={reason} onChange={(e) => setReason(e.target.value)} />
+          <Named label="Reason"><input className="input" aria-label="Reason" placeholder="Reason, e.g. phone lost, changed phone, left" value={reason} onChange={(e) => setReason(e.target.value)} /></Named>
           <button
             className="btn btn-primary btn-sm"
             disabled={act.busy || reason.trim().length < 3}
@@ -121,12 +124,12 @@ export function GuardPhonesBoard() {
   const c = data.counts;
   return (
     <>
-      <div className="kpis">
+      <Kpis>
         <Kpi label="Signed in" value={c.signedIn} note={`${c.onDuty} on duty`} />
         <Kpi label="Live" value={c.live} tone="ok" />
         <Kpi label="Late or offline" value={c.late + c.offline} tone={c.offline ? 'crit' : c.late ? 'warn' : 'ok'} note={`offline after ${data.rule.offlineAfterMin} min`} />
         <Kpi label="SOS open" value={c.sos} tone={c.sos ? 'crit' : 'ok'} />
-      </div>
+      </Kpis>
       {data.sos.length > 0 && (
         <section className="panel">
           <div className="panel-head">
@@ -151,6 +154,7 @@ export function GuardPhonesBoard() {
           </div>
         </section>
       )}
+      <GuardPhoneMap data={data} />
       <section className="panel">
         <div className="panel-head">
           <h2>Guards on their own phones</h2>
@@ -171,10 +175,12 @@ export function GuardPhonesBoard() {
                   {p.siteName ? ` · ${p.siteName}` : ' · off duty'} · last heartbeat {hhmm(p.lastSeenAt)}
                   {p.battery != null ? ` · battery ${p.battery}%` : ''}
                   {p.location ? ` · ${p.location.lat.toFixed(5)}, ${p.location.lng.toFixed(5)}` : ''}
+                  {p.distanceM != null ? ` · ${p.distanceM} m from the site centre` : ''}
                 </div>
               </div>
               <div className="row" style={{ gap: 4, flexShrink: 0, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
                 {p.sos && <Chip tone="crit">SOS</Chip>}
+                {p.outsideSite && <Chip tone="warn">Outside the site area</Chip>}
                 <Chip tone={STATE[p.state].tone}>{STATE[p.state].label}</Chip>
               </div>
             </div>
@@ -185,6 +191,120 @@ export function GuardPhonesBoard() {
   );
 }
 
+type BoardPhone = GuardPhoneBoard['phones'][number];
+type BoardSos = GuardPhoneBoard['sos'][number];
+type MapSite = NonNullable<BoardPhone['site']>;
+const DOT: Record<'live' | 'late' | 'offline', string> = { live: 'var(--ok)', late: 'var(--warn)', offline: 'var(--crit)' };
+
+/** Metres east and north of the site centre (flat-earth is exact enough inside a site's few hundred metres). */
+export function offsetM(site: { lat: number; lng: number }, at: { lat: number; lng: number }): { x: number; y: number } {
+  return { x: (at.lng - site.lng) * 111_320 * Math.cos((site.lat * Math.PI) / 180), y: (at.lat - site.lat) * 110_540 };
+}
+
+/**
+ * CMS map (Fauzan, 28 Nov 2026: "Ok"): one small map per site, drawn by Prima from the board's numbers, with the
+ * site's clock-in area as a circle, each on-duty phone as a dot (green live, amber late, red offline) and SOS as a
+ * red ring. No outside map service is called, so no guard's location leaves Prima. Guards off duty have no location
+ * and are not drawn.
+ */
+export function GuardPhoneMap({ data }: { data: GuardPhoneBoard }) {
+  const bySite = new Map<string, { site: MapSite; phones: BoardPhone[]; sos: BoardSos[] }>();
+  for (const p of data.phones)
+    if (p.site && p.location) {
+      const g = bySite.get(p.site.id) ?? { site: p.site, phones: [], sos: [] };
+      g.phones.push(p);
+      bySite.set(p.site.id, g);
+    }
+  for (const a of data.sos)
+    if (a.site && a.location) {
+      const g = bySite.get(a.site.id) ?? { site: a.site, phones: [], sos: [] };
+      g.sos.push(a);
+      bySite.set(a.site.id, g);
+    }
+  const [all, setAll] = useState(false);
+  const needs = (g: { phones: BoardPhone[]; sos: BoardSos[] }) => g.sos.length > 0 || g.phones.some((p) => p.outsideSite || p.state !== 'live');
+  const sorted = [...bySite.values()].sort((a, b) => b.sos.length - a.sos.length || Number(needs(b)) - Number(needs(a)) || a.site.name.localeCompare(b.site.name));
+  // At group scale (about 2,000 sites) only the sites needing attention are drawn first; the rest on request, 60 at a time.
+  const attention = sorted.filter(needs);
+  const groups = all ? sorted.slice(0, Math.max(60, attention.length)) : attention;
+  const quiet = sorted.length - attention.length;
+  const unplaced = data.phones.filter((p) => p.location && !p.site).length + data.sos.filter((a) => a.location && !a.site).length;
+  return (
+    <section className="panel">
+      <div className="panel-head">
+        <h2>Map by site</h2>
+        <span className="muted small">Drawn by Prima from on-duty readings; no outside map service. Circle: the site's clock-in area. Dots: green live, amber late, red offline; dashed dark edge outside the area (a reading beyond the drawing sits on its edge). Red ring: SOS.</span>
+      </div>
+      {sorted.length === 0 && <div className="empty">No on-duty phone has sent a location yet.</div>}
+      {sorted.length > 0 && (
+        <div className="row small" style={{ gap: 8, padding: '8px 12px 0', flexWrap: 'wrap' }}>
+          <span>
+            {attention.length} site(s) need attention (SOS, outside the area, late or offline){quiet ? `; ${quiet} site(s) all live and inside` : ''}.
+          </span>
+          {quiet > 0 && (
+            <button className="btn btn-sm" onClick={() => setAll(!all)}>
+              {all ? 'Show only sites needing attention' : 'Show all sites'}
+            </button>
+          )}
+          {all && sorted.length > groups.length && <span className="muted">Showing the first {groups.length} of {sorted.length}.</span>}
+        </div>
+      )}
+      {unplaced > 0 && <div className="notice small">{unplaced} reading(s) have no site with a set location, so they are listed below but not drawn.</div>}
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))', gap: 12, padding: 12 }}>
+        {groups.map((g) => (
+          <SiteMap key={g.site.id} {...g} />
+        ))}
+      </div>
+    </section>
+  );
+}
+
+function SiteMap({ site, phones, sos }: { site: MapSite; phones: BoardPhone[]; sos: BoardSos[] }) {
+  const R = 110; // drawing radius in the 240 x 240 box
+  const pts = [...phones.map((p) => offsetM(site, p.location!)), ...sos.map((a) => offsetM(site, a.location!))];
+  // The scale reaches at most 6 times the site's area, so the area stays visible; a reading further out is drawn on
+  // the edge in its direction (its real distance is in the list and on hover).
+  const far = Math.max(site.geofenceM * 1.4, 100, Math.min(site.geofenceM * 6, Math.max(0, ...pts.map((q) => Math.hypot(q.x, q.y) * 1.15))));
+  const k = R / far;
+  const at = (q: { x: number; y: number }) => {
+    const d = Math.hypot(q.x, q.y) * k;
+    const f = d > R ? R / d : 1;
+    return { cx: 120 + q.x * k * f, cy: 120 - q.y * k * f };
+  };
+  const outside = phones.filter((p) => p.outsideSite).length;
+  return (
+    <figure style={{ margin: 0, border: '1px solid var(--line)', borderRadius: 8, padding: 8 }}>
+      <svg viewBox="0 0 240 240" width="100%" role="img" aria-label={`Map of ${site.name}: ${phones.length} phone(s), ${sos.length} SOS`}>
+        <line x1="120" y1="8" x2="120" y2="232" stroke="var(--line)" strokeDasharray="2 4" />
+        <line x1="8" y1="120" x2="232" y2="120" stroke="var(--line)" strokeDasharray="2 4" />
+        <text x="120" y="18" textAnchor="middle" fontSize="10" fill="var(--muted)">N</text>
+        <circle cx="120" cy="120" r={Math.max(2, site.geofenceM * k)} fill="var(--ok-soft)" stroke="var(--ok)" strokeOpacity="0.6" />
+        <circle cx="120" cy="120" r="3" fill="var(--muted)" />
+        {sos.map((a, i) => {
+          const c = at(offsetM(site, a.location!));
+          return <circle key={`s${i}`} {...c} r="10" fill="none" stroke="var(--crit)" strokeWidth="3"><title>SOS {hhmm(a.at)}</title></circle>;
+        })}
+        {phones.map((p) => {
+          const c = at(offsetM(site, p.location!));
+          return (
+            <circle key={p.sessionId} {...c} r="6" fill={DOT[p.state]} stroke={p.outsideSite ? 'var(--ink)' : 'var(--bg)'} strokeWidth={p.outsideSite ? 2.5 : 1.5} strokeDasharray={p.outsideSite ? '3 2' : undefined}>
+              <title>{`${p.name} ${p.staffNo} · ${STATE[p.state].label} · ${p.distanceM ?? '?'} m from centre`}</title>
+            </circle>
+          );
+        })}
+        <text x="232" y="232" textAnchor="end" fontSize="9" fill="var(--muted)">{Math.round(far)} m to edge</text>
+      </svg>
+      <figcaption className="small">
+        <strong>{site.name}</strong>
+        <div className="muted">
+          {phones.length} phone(s) · area {site.geofenceM} m{outside ? ` · ${outside} outside` : ''}
+          {sos.length ? ` · ${sos.length} SOS` : ''}
+        </div>
+      </figcaption>
+    </figure>
+  );
+}
+
 /** A12: codes for every guard of the company with no phone yet, for a printed enrolment sheet. Shown once. */
 export function GuardPhoneBulkCodes({ companyId }: { companyId: string }) {
   const [out, setOut] = useState<Awaited<ReturnType<typeof api.guardPhoneCodes>> | null>(null);
@@ -192,7 +312,7 @@ export function GuardPhoneBulkCodes({ companyId }: { companyId: string }) {
   return (
     <details className="panel">
       <summary>Phone codes for all guards without a phone</summary>
-      <p className="muted small">Each code works once, for {24} hours, and is shown only here. Print or copy the sheet, then hand each guard their own code.</p>
+      <Help className="muted small">Each code works once, for {24} hours, and is shown only here. Print or copy the sheet, then hand each guard their own code.</Help>
       <button className="btn btn-sm" disabled={act.busy} onClick={() => act.run(() => api.guardPhoneCodes(companyId), 'Codes made.').then((r) => r && setOut(r))}>
         Make codes
       </button>

@@ -442,6 +442,24 @@ export const RULES = {
     'Policy',
     'Shahirah, 25 Oct 2026: alert the PIC when a guard is absent or an attendance check fails, and repeat the alert every 5 minutes until action is taken. An absence stays open until a replacement or buffer guard is sent, the guard is on post, or it is excused with a reason. Disciplinary action is recorded by the company, never issued by the app.',
   ),
+  attendanceEscalateCm: rule(
+    'ATT-ESCALATE-CM',
+    30,
+    'Policy',
+    "Staff ease recheck, 29 Nov 2026 (Fauzan confirmed 29 Nov 2026: Proceed comfirm): a guard attendance alert goes to the PIC first; the Company Manager's Home lists it by name only when nobody has acted for 30 minutes. Younger alerts show there as one count line.",
+  ),
+  claimRateCarry: rule(
+    'CLAIM-RATE-CARRY',
+    { on: true },
+    'Policy',
+    "Staff ease recheck, 29 Nov 2026 (Fauzan confirmed 29 Nov 2026: Proceed comfirm): a month the Chief of Staff has not set uses the last published mileage rate per vehicle, so staff can claim travel from the 1st. The Chief of Staff changes a rate only when it changes (Fauzan, 26 Oct 2026: the Chief of Staff publishes the rates).",
+  ),
+  paperRemind: rule(
+    'PAPER-REMIND',
+    { steps: [60, 30, 14], weeklyDay: 1, weeklyAheadDays: 14 },
+    'Policy',
+    "Staff ease recheck, 29 Nov 2026 (Fauzan confirmed 29 Nov 2026: Proceed comfirm): a guard's paper (KDN card, CSG, permit, passport) shows on the patrolling or site officer's Home once it is 60 days from expiry, stronger at 30 and urgent at 14, so the officer reminds the guard on post. Every Monday the Admin Executive and Company Manager see one renewal list for the next 14 days.",
+  ),
   opsStepIn: rule(
     'OPS-STEP-IN',
     15,
@@ -539,6 +557,12 @@ export const RULES = {
     { needsCeo: true, headSigns: true },
     'Policy',
     "Fauzan, 2 Nov 2026: a vacancy is approved by the CEO, and the company head signs the approval (the company is the employer). HR or the company manager raises it; for PWVSB central posts the CEO signs (Fauzan, 11 Nov 2026, C2: changed from the HR Director); his approval is the signature. Every step carries a comment; nobody approves their own request.",
+  ),
+  perkesoVacancy: rule(
+    'HR-PERKESO-VACANCY',
+    { from: '2027-01-02', filledNoticeDays: 7 },
+    'Law',
+    "Fauzan, 29 Nov 2026 (gap review round 2: 'Yes do'). Employment Insurance System Act 2017 s.45F, inserted by the Employment Insurance System (Amendment) Act 2025 (Act A1796), in force 2 January 2027 (P.U.(B) 391/2026): an employer tells PERKESO in writing of every vacancy before it is filled, and tells PERKESO again within 7 days after the vacancy is filled. PERKESO has said notices are made through MYFutureJobs and that it will not fine during a transition period. HR or the company records the PERKESO reference for each notice; from 2 January 2027 Prima holds offers and hires on a vacancy until the first notice is recorded, and shows the second as due 7 days after the post is filled. Prima never files with PERKESO itself.",
   ),
   jobAdvert: rule(
     'HR-JOB-ADVERT',
@@ -1176,6 +1200,24 @@ export const RULES = {
     'Policy',
     'V6 amendment (24 Oct 2026) and the consolidated plan: a signed contract or letter of award opens mobilisation against 12 workstreams (W12 CMS activation, checked by Prima, masterplan §191) due from 10 days before to 30 days after the start. Critical items block go-live and cannot be risk-accepted; others may be risk-accepted by the company manager for up to 30 days (proposed, decision M-1). Go-live needs the Site Ready-to-Operate Certificate, then reviews at day 1, 7, 14 and 30; day 30 checks the first invoice against the contract. Billing Method 1 is hours a day x 30.5 x posts, 2 is the contracted hours, 3 is hours a day x days in the month, or a fixed monthly fee; the method never changes without a signed variation (Fauzan, 23 Oct 2026). Real use (5 Nov 2026): the signed paper is recorded with its copy; every item is done with proof or checked by the system (first-week roster, guard clearance, client contacts); a signed variation that adds a site or guards opens its own mobilisation and Ready-to-Operate; a renewal signed in Clients moves the contract end date. The company controls; PWVSB monitors.',
   ),
+  flowHandoffs: rule(
+    'FLOW-HANDOFFS',
+    { contractChaseDays: 14, belowQuotePct: 1, seriousCaseDays: 30 },
+    'Policy',
+    'Fauzan, 28 Nov 2026 (decision card "All 9 gaps", batch 2): a contract is started from the won tender or the accepted quotation and carries its price over; a contract below the approved monthly price (by more than 1%) needs the company manager\'s reason and the COO\'s confirmation before it goes live. A win or accepted quotation with no contract after 14 days is listed for the company manager and the COO. A serious incident (P1 or P2) in the last 30 days with no insurance decision is listed for the company desk: open the claim from the case, or say why there is none. Fauzan, 29 Nov 2026 (review finding): a serious case that is still unresolved stays listed after day 30 until that decision is recorded; only a resolved or closed case drops off after the 30 days. A client\'s loss claim is agreed, paid or credited, then recovered from the insurer or from the guard only with the guard\'s signed consent. Goods returned to a supplier hold the purchase from posting for payment until the replacement arrives or the credit note is recorded.',
+  ),
+  webSessions: rule(
+    'WEB-IDLE-LOCK',
+    { moneyHrIdleMinutes: 15, otherIdleMinutes: 60 },
+    'Policy',
+    'Fauzan, 29 Nov 2026 (gap review round 3, item 3 "Yes"; decision card "Remote sign-out and lock"): a Prima tab left with no use locks and needs a new Microsoft sign-in, after 15 minutes for money and HR jobs (group leaders, Finance, HR, company heads) and 60 minutes for everyone else. Each person sees the computers they are signed in on and can sign any out from another device; the CEO or the IT Manager can sign out anyone\'s with a reason (only the CEO a group leader\'s). Full remote control of company PCs is done with Microsoft Intune (Fauzan, 29 Nov 2026: "Yes intune"), not in Prima.',
+  ),
+  fiveGaps: rule(
+    'FIVE-GAPS',
+    { actingMaxDays: 30, actingAheadDays: 60, splitWindowDays: 14, keyOutWarnDays: 30, lostHoldDays: 90, mandatoryMinDays: 3, mandatoryMaxDays: 15 },
+    'Policy',
+    'Fauzan, 29 Nov 2026 (the five gaps left after the flow gaps): 1. "Yes do that head can delegate his acting": a company head or a department head names who acts for them while away, for up to 30 days at a time; for those dates the acting person holds the head\'s approvals (never their own work, and every step names who took it). Group leaders keep using the delegation register. 2. "All purchases need approval. Then we set limit along the way": every purchase keeps its approvers; within the CEO\'s purchase limit the COO approves alone, and purchases split to stay under that limit (same company and same supplier or item within 14 days) go to the full chain. 3. "Let cos set it": the Chief of Staff sets which staff in money posts take mandatory leave each year and how many days in a row. 4. "Yes": a keys register (who holds each site or office key; keys out over 30 days are listed). 5. "Yes": lost and found, logged with a photo and handed back against a signature; items held over 90 days are listed.',
+  ),
   finance: rule(
     'FIN-WATCH',
     { staleHours: 48, reconcileByDay: 10, closeByDay: 15, packWarnDays: 30 },
@@ -1184,9 +1226,9 @@ export const RULES = {
   ),
   financeSqlPosting: rule(
     'FIN-SQLPOST',
-    { senderEveryMinutes: 5, retryMinutes: [5, 15, 60, 240, 1440], checkAt: '06:00', stuckWorkingDays: 1, exceptionCheckWorkingDays: 3 },
+    { senderEveryMinutes: 5, retryMinutes: [5, 15, 60, 240, 1440], checkAt: '06:00', stuckWorkingDays: 1, exceptionCheckWorkingDays: 3, connectorAnswerMinutes: 10 },
     'Policy',
-    'Fauzan, 13 Nov 2026 (Build 1): SQL Account stays the books; Prima posts approved, finished records into the right company\'s own SQL Account book through the vendor API only, never its tables. One installation, a separate book per company. A posting job is written in the same transaction that finishes the record; it waits, with its reason, until posting is switched on (SQL_POSTING_ENABLED, then the company, then the document type, each by the Finance Director or the CEO with a reason), the company\'s SQL Account set-up is confirmed with API = yes and every code it needs is entered and checked by a second person. Sender every 5 minutes, oldest first, one company at a time; a network error is retried after 5, 15, 60 and 240 minutes and the next day, then a person looks; a timeout after sending is looked up by our reference, never sent again. Daily check at 06:00: each posted document is read back and compared; jobs not posted after 1 working day, finished records with no job and records changed after posting are listed. Each exception is explained by Finance and checked by someone else; unchecked after 3 working days it shows on the Finance Director\'s home and holds the month-end close. Not posted in Build 1: client invoices (raised in SQL Account), guard and staff payroll, intercompany and other journals. Keys live only in Azure Key Vault.',
+    'Fauzan, 13 Nov 2026 (Build 1): SQL Account stays the books; Prima posts approved, finished records into the right company\'s own SQL Account book through the vendor API only, never its tables. One installation, a separate book per company. A posting job is written in the same transaction that finishes the record; it waits, with its reason, until posting is switched on (SQL_POSTING_ENABLED, then the company, then the document type, each by the Finance Director or the CEO with a reason), the company\'s SQL Account set-up is confirmed with API = yes and every code it needs is entered and checked by a second person. Sender every 5 minutes, oldest first, one company at a time; a network error is retried after 5, 15, 60 and 240 minutes and the next day, then a person looks; a timeout after sending is looked up by our reference, never sent again. Daily check at 06:00: each posted document is read back and compared; jobs not posted after 1 working day, finished records with no job and records changed after posting are listed. Each exception is explained by Finance and checked by someone else; unchecked after 3 working days it shows on the Finance Director\'s home and holds the month-end close. Not posted in Build 1: client invoices (raised in SQL Account), guard and staff payroll, intercompany and other journals. Keys live only in Azure Key Vault. Fauzan, 29 Nov 2026 ("Can we tunnel to on premise server that host the sql?"): SQL Account\'s API runs on the office PC, so a Prima connector on that PC collects the work over an outbound link (no port opened on the office router); a job it does not answer within 10 minutes is looked up, never posted again (the 10 minutes is a proposal).',
   ),
   jaGroupApp: rule(
     'SYS-JA-OWNS',
@@ -1394,6 +1436,24 @@ export const RULES = {
     },
     'Policy',
     'The discipline steps (each step, when, decided by and kept for) are set by the HR Administrator in the app (Fauzan, 14 Nov 2026), versioned by date. These principles follow the Employment Act 1955 s.14 and the Code of Conduct for Industrial Harmony (approved by Fauzan, 11 Nov 2026, round 3, G6).',
+  ),
+  orgSector: rule(
+    'ORG-SECTOR',
+    { maxCompanies: 5 },
+    'Policy',
+    'Fauzan, 28 Nov 2026 (structure comparison, point 1): "We create sector head direct to ceo. Sector head cover 5 companies head. Sector head is also companies head." A sector groups at most 5 licensed companies; its head is the Company Manager of one of them and reports to the CEO; the other company heads report to the sector head. The CEO or the HR Director sets the sectors in the app.',
+  ),
+  teamTraining: rule(
+    'TEAM-TRAINING',
+    { trackDays: 90, stuckDays: 30, teamReadyShare: 0.5 },
+    'Policy',
+    'Fauzan, 28 Nov 2026 ("The biggest problem now is staff that climb the ladder. Dont know how to train staff under him to do the things needed"); decision card 28 Nov 2026: "Build all five parts" (skill lists per post, three-step coaching sign-offs, handover, a 90-day new manager track, progress for their manager, HR and the CEO). Coaching in three signed steps (shown how, did it with the manager, does it alone with proof); track items due at days 30, 60 and 90. The stuck flag (30 days with no new sign while lines remain) and the track asking that the team does at least half its skill lines alone are the built defaults in that plan; Prima only flags, people decide.',
+  ),
+  orgLayers: rule(
+    'ORG-LAYERS',
+    { maxManagerLayers: 7, siteOfficerOverGuards: 30 },
+    'Policy',
+    'Fauzan, 28 Nov 2026 (structure comparison, point 6: "Yes"): no more than 7 manager layers from the CEO to the guard (a new post goes beside a level, not below it), and a site officer wherever a patrolling officer has more than 30 guards rostered at their sites. Prima shows both as checks; it never moves anyone itself.',
   ),
   patrolSpan: rule(
     'OPS-PATROL-SPAN',
@@ -1618,6 +1678,12 @@ export const RULES = {
     'Policy',
     "Finance Phase 2 (Fauzan, 31 Oct 2026: Phase 2 is Finance, after the IT pilot). Policy (Fauzan): every approval gives at least a comment; the CEO has full authority alongside the Finance Director; SQL Account stays the books. Phase 2 gate (CEO roadmap, 28 Oct 2026): one user may not both authorise and pay a transaction. In Prima a payment is prepared with its SQL Account document and evidence, reviewed by someone else in the team (deputy or leader), approved by someone who neither prepared nor reviewed it, and released in the bank portal by someone who did not approve it, who records the bank's reference. A month-end close is approved by the Finance Director or the CEO only when SQL Account is closed, every bank account is reconciled with its report attached, FS-01, FS-02 and FS-06 are RM0.00 and every other exception is explained (V6). DECIDED (Fauzan, 1 Nov 2026): approval is by subject matter and only the Finance Director, the CEO and the COO approve anything; Finance payments are approved by the Finance Director or the CEO at any amount (team leaders and deputies review, never approve); payments for the departments the COO directly monitors (Operations, IT, Foreign Worker Management, Procurement & Inventory, Transport, Goodwill Empire; Fauzan 27 and 31 Oct 2026) are approved by the COO or the CEO, not the Finance Director; Finance still prepares, reviews and releases them; the CEO is also reminded of payments of RM500,000 or more. DECIDED (Fauzan, 1 Nov 2026): an approved payment not released within 30 days goes back for a fresh approval; the Finance Director sets this and the other Finance timings and thresholds in Prima. PROPOSED: the bank pack is due by the 10th and the payment pack by the 15th. Fauzan, 11 Nov 2026: the CEO is told of payments from RM200,000 (was RM500,000); the rest as is; the Finance Director can change the figure in the Finance settings.",
   ),
+  financeRequestKinds: rule(
+    'FIN-REQUEST-KINDS',
+    { ceoOnlyKinds: ['jv_expense', 'loan_disbursement', 'hostel_transit'] as string[], odKinds: ['hostel_transit'] as string[], maxDetails: 6 },
+    'Unverified',
+    "Fauzan, 28 Nov 2026 (\"Settle the gap\"): the payment approvals HR runs today in Microsoft Teams Approvals (Nurshahirah's notebook \"APPROVAL APP TEMPLATE\", sections Finance, FWM, Goodwill, HR Admin, HR related finance, JV or Loan, Logistic and Sasa Teams, memos dated 31 Jul to 27 Nov 2026) become request types on Prima's Payment requests. Each type fixes which department it belongs to (so the existing chain applies: department head, Finance checks the calculation, then the COO or the CEO, or the Finance Director or the CEO for Finance) and asks its own fields. Types: guard pay (emolumen pengawal keselamatan, Goodwill for government or Operations for private sites), cleaner pay (emolumen pekerja pembersihan, Goodwill), operations fuel (tuntutan perbelanjaan bahan api operasi), state or private operations claims (tuntutan operasi negeri, private sector operational claim), company vehicle servicing (Logistic / Transport), asset maintenance, insurance and bond (HQ, Finance), hostel transit refunds (FWM; template titled \"APPROVER FWM, EN AZRI, EN FAUZAN\"), and joint venture project expenses and loan disbursements, which the CEO alone approves (templates titled \"SOLELY FAUZAN AS APPROVER\"). UNVERIFIED: built from the template titles only; the notebook pages (form fields and exact approver steps) could not be opened yet. Confirm each type's fields and approvers against HR's pages before switching any of them on. Prima does not work out guard or cleaner pay (guard pay stays in JA and trial-only); the request carries the amount and its working for Finance to check. DECIDED (Fauzan, 28 Nov 2026): HQ payments are submitted by the company head (\"Company head\"), as Prima does for every payment request; Fauzan, 29 Nov 2026 (\"Company leader or the person needed\"): the company head may also name the people a payment needs to submit for that company, each with a reason, and remove them; hostel transit refunds go to the FWM Manager, then the Operations Director (\"Azri is the operation director\"), then Finance checks the calculation, and only the CEO gives the final approval (the template's FWM, En Azri, En Fauzan).",
+  ),
   financeSst: rule(
     'FIN-SST',
     { rate: 0.08, threshold: 500_000, periodMonths: 2, toleranceRm: 1, penaltyTiers: [0.1, 0.15, 0.15] as number[], claimMinDocs: 3 },
@@ -1664,6 +1730,131 @@ export const RULES = {
     },
     'Policy',
     "Fauzan, 31 Oct 2026: approvals run in Microsoft Teams and SharePoint and every approver comments whatever the decision, so Prima links each payment to its Teams or SharePoint approval; payments must reach the right person; bank statements are reconciled; ageing is done every month so nothing is Unknown; staff prepare what the auditor needs every month so the audit is not late; proper budgeting and forecasting even though actuals never follow the plan to the dot. Paid to the right person: a payee is entered by one person and verified by another by calling back on a number from an independent source (never the number in the request), a bank detail change holds every unreleased payment to that payee until re-verified, and whoever releases a payment confirms the account's last 4 digits and name in the bank portal match. Companies Act 2016: a private company circulates audited financial statements within 6 months of its year end (s.258) and lodges them with SSM within 30 days of circulation (s.259). PROPOSED, to confirm with the Finance Director: statement lines matched to payments within 3 days of release, a released payment not seen on the statement after 5 days is flagged, ageing recorded by the 10th, the monthly audit file by the 20th, a quarterly forecast by the 20th of the month after each quarter (Fauzan, 1 Nov 2026: forecasts are quarterly and yearly), and a month off the budget by more than 10% and RM5,000 explained. Fauzan, 11 Nov 2026: confirmed as is.",
+  ),
+  teamCommission: rule(
+    'TEAM-COMMISSION',
+    {
+      /** Gross margin must be strictly above this (share of earned revenue). */
+      grossHurdle: 0.2,
+      /** Net margin before the award must be strictly above this. */
+      netHurdle: 0.1,
+      /** Pool rate tiers by net margin before the award: from this margin (inclusive), this share of net site profit. */
+      tiers: [
+        { from: 0.1, rate: 0.02 },
+        { from: 0.12, rate: 0.04 },
+        { from: 0.14, rate: 0.06 },
+        { from: 0.16, rate: 0.08 },
+        { from: 0.18, rate: 0.1 },
+      ],
+      /** Split of the pool with a valid marketing credit, and without one. */
+      splitWithCredit: { marketing: 0.2, om: 0.4, supervisor: 0.24, patrol: 0.16 },
+      splitNoCredit: { marketing: 0, om: 0.5, supervisor: 0.3, patrol: 0.2 },
+      /**
+       * Government sites (Fauzan, 28 Nov 2026): the pool rate is this share of the private tier rate, and the marketing
+       * credit runs this many service months. On a site won through a Marketing desk tender the marketing share goes to
+       * the whole Marketing department, equally.
+       */
+      government: { rateFactor: 0.5, creditMonths: 3 },
+    },
+    'Policy',
+    'Fauzan, 25 Nov 2026 CEO direction (gross profit >20%, net profit >10%, 2%-10% of net site profit) and Model 4B selected (20/40/24/16; without credit 0/50/30/20), Team Commission Masterplan 4B v2.0; sent as the OM allowance rule 27 Nov 2026 ("Percent of net site profit"). Employee OMs, supervisors and patrol officers; guards and branch-partner profit sharing excluded. Government sites added by Fauzan, 28 Nov 2026 ("Ready the system for gov operations also. With marketing department also get a cut of it"; decision card "Shared by the whole department"; "Gov marketing get 3 month of it only. And operation get half percent from what private sector get"): half the private rate (1%-5%), a 3 service-month marketing credit, and on a site won through a Marketing desk tender the marketing share shared equally by the Marketing department.',
+  ),
+  profitControls: rule(
+    'PROFIT-CONTROLS',
+    {
+      days: 26,
+      contractFloorPct: 20,
+      renewalWindowDays: 180,
+      fixExitMonths: 3,
+      fixReviewMonths: 3,
+      netTargetPct: 10,
+      /** Build 6 (Fauzan, 28 Nov 2026): a quotation whose margin over the guards' cost is under the net target plus the FD's overhead rates needs the CEO. */
+      bidFloorNetPct: 10,
+      creditTermDays: 30,
+      reminderDays: [7, 30, 60] as [number, number, number],
+      stopServiceDays: 90,
+    },
+    'Policy',
+    'Fauzan, 28 Nov 2026, on the study "Making Prima secure group profit": "1. Ok 2. Ok 3. Ok 4. Ok but add also make sure staff dont put extra hours than what client wanted to be billed", "5. Yes". Live contracts are checked against cost every month on the quotation basis (26 days) with a 20% floor over the guards\' cost, the same as the award\'s gross hurdle; renewals priced from 180 days; a site under its net target (the FD\'s target, else 10%) for 3 closed months needs a fix-or-exit plan, read again 3 months on; invoices due 30 days after the invoice date, reminder at 7, statement at 30, final letter at 60 and the CEO at 90 days overdue. Extra hours need the client\'s signed order; a roster above the contract and the orders is not published.',
+  ),
+  teamCommissionProposed: rule(
+    'TEAM-COMMISSION-PROPOSED',
+    {
+      /** Retained net margin after the award and employer costs must stay strictly above this. */
+      retainedFloor: 0.1,
+      /** Planning reserve for employer EPF/SOCSO/EIS on the award until payroll works the exact amount. */
+      employerReserve: 0.15,
+      /** Marketing credit runs for this many service months after mobilisation. */
+      creditMonths: 12,
+      /** Minimum site KPI score out of 100. */
+      kpiMin: 80,
+      /** KPI proposal, collection support: full marks when the client is at most this many days overdue... */
+      kpiCollectionFullDays: 30,
+      /** ...and none from this many days overdue (straight line between). */
+      kpiCollectionZeroDays: 90,
+      /** KPI proposal, retention: due when the contract ends within this many days of the month end. */
+      kpiRetentionWindowDays: 90,
+      /**
+       * Controls against cost bloating (Fauzan, 28 Nov 2026: "some om will bloated the cost earlier to make sure profit
+       * stay in range and they take bloated cost for them"; chose "Build all six"). Proposals to confirm.
+       */
+      controls: {
+        /** A cost line more than this % above the site's own last closed months, or above similar sites per guard-hour... */
+        spikePct: 20,
+        /** ...and more than this many RM above, holds the award until the COO or the head of the side clears it. */
+        spikeMinRm: 500,
+        /** Up to this many earlier closed months of the site are its own baseline. */
+        historyMonths: 3,
+        /** Peers: at least this many other sites of the same side in the month, with clocked hours. */
+        peerMin: 3,
+        /** A one-off Finance entry for equipment, repairs, supplies or other cost over this RM is spread... */
+        spreadOverRm: 2000,
+        /** ...evenly over this many months from its month. */
+        spreadMonths: 12,
+        /** An OM's own fuel per site-day more than this % above the other OMs of the same side... */
+        omCostPct: 20,
+        /** ...and more than this many RM above in the month, flags every site the OM covered. */
+        omCostMinRm: 300,
+        /** ACT checks every flagged site at the close, plus this % of the others, picked at random by Prima. */
+        actSamplePct: 5,
+        /** An OM ACT finds bloated costs on loses the award on that site for this many months from the finding. */
+        banMonths: 3,
+      },
+      /**
+       * Award gates and measures against gaming (Fauzan, 28 Nov 2026: "Find any way anyone can try to fools the system";
+       * chose "All 7 incl. improvement" on the review). Proposals to confirm.
+       */
+      guards: {
+        /** No award when face-verified clocked hours are under this % of the contracted hours. */
+        coverageMinPct: 95,
+        /** The award is held when more than this % of the hours clocked here have no roster shift at this site. */
+        offRosterMaxPct: 10,
+        /** KPI cost control: full marks when hours clocked over the contract are at most this % of contracted hours... */
+        unbilledFullPct: 2,
+        /** ...and none from this % (straight line between). */
+        unbilledZeroPct: 10,
+        /** The pool's gates and rate use this month and the site's closed months before it, this many months in all. */
+        rollingMonths: 3,
+        /** The site's own baseline margin is its net margin over up to this many earlier closed months... */
+        baselineMonths: 12,
+        /** ...when it has at least this many; with fewer the net margin gate is the baseline. */
+        baselineMinMonths: 3,
+        /** Finance closes a month only from this day of the next month, when late claims and JA pay are in. */
+        closeFromDay: 10,
+        /** Live net profit of a closed month more than this RM under the close holds the award (late costs or credits). */
+        lateChangeRm: 1,
+        /** Profit-lever board: a contract ending within this many days is a renewal to reprice. */
+        renewalWindowDays: 180,
+        /**
+         * Register G2 (28 Nov 2026): at the close this share of the company's sites (at least one) is picked at random
+         * for an ACT attendance spot check; the award on a picked site waits for it, and fewer guards seen than rostered
+         * means no award that month.
+         */
+        spotCheckPct: 10,
+      },
+    },
+    'Unverified',
+    "Model 4B v2.0 (25 Nov 2026) lists these as proposed policy settings for the CEO to confirm before live launch: retained-margin floor, 15% employer reserve (planning only), 12 service-month marketing credit, KPI 80/100. Fauzan, 28 Nov 2026 (\"Make sure the system automatically calculate all the amount\"; chose \"Fix 1-5, rounding, automate\"): Prima proposes the site KPI from its own records (coverage from clocked against contracted hours, client service from the share of the month's complaints resolved, retention from whether a renewal is open when the contract ends within 90 days, collection support from the client's overdue days, full at 30 days or less and none from 90, cost control from net margin against the FD's target); patrols come from the JA Group app, so the COO enters that part. The COO confirms or changes the proposal with a reason. The 30, 90 and 90 days are proposals to confirm. Cost-bloating controls (Fauzan, 28 Nov 2026, decision card \"Build all six\"): cost spikes against the site's own months and similar sites hold the award until cleared with a reason, one-off costs over RM2,000 spread over 12 months, OM fuel against other OMs, a purchase order for site purchases, ACT checks every flagged site and 5% of the rest, and an award resting on bloated cost is recovered from the OM's later awards (never salary) with no award on that site for 3 months; the 20%, RM500, RM2,000, 12, RM300, 5% and 3 months are proposals, and recovery wording needs counsel before any payout. Fauzan, 28 Nov 2026: \"Sst is 8% from billing in Malaysia\": an SST-registered company's invoice is taken as including 8% SST. Fauzan, 28 Nov 2026 (\"So what flaw of our plan?. Do research is this the best way to improve profitability. Find any way anyone can try to fools the system\"; chose \"All 7 incl. improvement\"): no award under 95% face-verified coverage; held while more than 10% of hours are off the roster, guard pay is still estimated, cash payroll awaits evidence, a guard is past the first-year CSG deadline, required insurance is not in force, or the client's monthly slip is missing; a shared contract or invoice is split by each site's contracted posts; a closed month whose live net profit falls by more than RM1 is held and worked on the lower figure; close from the 10th of the next month; KPI cost control = hours clocked over the contract (full at 2% or less, none from 10%); a patrol score needs the JA patrol report reference; a duty weights change holds the award until someone else clears it; gates and rate over a rolling 3 months, the rate on a straight line between the tiers; the pool is the rate on net profit above the site's own baseline margin (its last 12 closed months, at least 3, never under the 10% gate). The 95%, 10%, 2%, 10%, 3, 12, 3, 10th, RM1 and 180 days are proposals. Fauzan, 28 Nov 2026 (register F3/G11): \"Minimum is csg. Arm handling and csg for arm guard\": every guard needs CSG; on an armed site each guard also needs a firearm permit in force and arms handling (range practice) not yet due, or the award is held.",
   ),
   financeMoneyIn: rule(
     'FIN-MONEYIN',
@@ -2313,6 +2504,19 @@ export const RULES = {
     'Policy',
     'Fauzan, 23 Nov 2026: "Let system automaticly create every month report needed". Fauzan, 23 Nov 2026 (decision card): the owner checks; Prima sends on the due day if the owner has not, marked Not checked; client reports always wait for the owner. Fauzan, 23 Nov 2026: "Yes proceed" to the make day (the 1st), the client report due on the 10th and the group report due on the 7th; "Let they customize follow thier preference. At director office adminstrator can set what must have and what need added in each report". The note length, the 5-day warning and the part limits are proposals.',
   ),
+  autoReportsWeekly: rule(
+    'RPT-AUTO-WEEKLY',
+    {
+      /** A weekly report covers the 7 days before its due day; Prima makes it on the due day. */
+      days: 7,
+      /** Prima sends an unsent company or department weekly report this many days after its due day, marked Not checked. */
+      sendAfterDays: 1,
+      /** The weekly group report for the CEO from the Director Office is due on this weekday (1 is Monday). */
+      groupDueWeekday: 1,
+    },
+    'Unverified',
+    'Fauzan, 29 Nov 2026: "Can we build known gap" (the weekly reports were the open gap in docs/AUTO_MONTHLY_REPORTS.md). The rest follows RPT-AUTO (the owner checks, Prima sends if the owner has not, the Director Office sets the parts). The 7 days before the due day, Prima\'s own send the day after, and Monday for the weekly group report are proposals.',
+  ),
   workRebalance: rule(
     'WORK-REBALANCE',
     {
@@ -2414,7 +2618,7 @@ export const RULES = {
     'HR-TIME-SLIP',
     { maxHours: 4, makeUpDays: 30, halfDayHours: 4, aheadDays: 30 },
     'Policy',
-    'Fauzan, 4 Nov 2026: staff may ask for a time slip to leave the office for a few hours on their own matters, at most 4 hours a slip. The company head (company staff) or the department head (central staff) approves with a comment and HR is told; HR may change who approves. The hours are worked back within 30 days, counted from the staff clock after 5.30 pm. Hours not worked back by then are taken from annual leave in half days (4 hours each), and HR is told; when no annual leave is left the rest is unpaid leave for HR to see.',
+    'Fauzan, 4 Nov 2026: staff may ask for a time slip to leave the office for a few hours on their own matters, at most 4 hours a slip. Fauzan, 28 Nov 2026 ("Settle the gap", from HR Admin\'s Teams templates "Kebenaran urusan rasmi keluar pejabat" and "Kebenaran keluar pejabat dalam waktu pejabat"): a slip can also be official, out of the office on company work; it says where, is approved the same way with HR told, may run the whole office day, and nothing is worked back or taken from leave (UNVERIFIED until checked against HR\'s pages). The company head (company staff) or the department head (central staff) approves with a comment and HR is told; HR may change who approves. The hours are worked back within 30 days, counted from the staff clock after 5.30 pm. Hours not worked back by then are taken from annual leave in half days (4 hours each), and HR is told; when no annual leave is left the rest is unpaid leave for HR to see.',
   ),
   cleaningRates: rule(
     'CLEAN-RATES',
@@ -2888,6 +3092,33 @@ export const RULES = {
     { staffRate: 300, staffRateBasis: 'PER_PERSON_NIGHT', depositPct: 50, freeCancelDays: 7, lateCancelKeepPct: 50, fullPayDaysBefore: 3, airbnbAnswerHours: 20, payoutWorkingDays: 5, claimDeadlineDays: 14, goodwillCapRm: 300 },
     'Policy',
     'Fauzan, 14 Nov 2026 03:12Z answers 30-35 and 37-51, 03:26Z SOP-1..4 (Fitri package Part P19-P39; papers PRWM-UPA 2026/015, 017, 018): staff houses are the homestay houses, one calendar per house for direct, Airbnb and staff stays; staff stays RM300 a person a night billed to the department; staff damage recovered automatically once the staff member acknowledges it with written consent; direct guests pay a 50% deposit and full payment 3 days before check-in, Finance alone confirms money and issues receipts; Airbnb guests pay only through Airbnb, Finance matches payouts; complaints, cleaning and inventory follow the three draft SOPs. Every number is an Asset Director setting in the app.',
+  ),
+  integrityChecks: rule(
+    'INTEGRITY-CHECKS',
+    {
+      firstPayFrom: '2026-12-01',
+      exitFrom: '2026-12-01',
+      headcountPct: 5,
+      headcountMin: 3,
+      callbackPct: 10,
+      callbackMin: 2,
+      faceSpotPct: 2,
+      faceSpotMin: 2,
+      gpsTooExactM: 1,
+      accessReviewDays: 90,
+      siteHoursFlag: 200,
+      siteHoursRepeat: 3,
+      repeatWinner: 3,
+      pairMin: 5,
+      fastAmount: 5000,
+      fastMinutes: 2,
+      nightFrom: 23,
+      nightTo: 6,
+      roundFrom: 1000,
+      discountDirectorPct: 10,
+    },
+    'Policy',
+    'Fauzan, 28 Nov 2026 (recheck doc "Prima recheck: missed workflows and ways to cheat", decision card "All three batches"; 11:21Z: the company manager confirms client slips, extra site hours stay with the OD or OGM on their own lines and ACT only gets a flag list; 12:52Z "Yes": the sample sizes, limits, 10% discount line and the 1 December 2026 start dates confirmed).',
   )
 } as const;
 

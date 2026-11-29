@@ -1,3 +1,4 @@
+import { Help } from '../help';
 import { useState } from 'react';
 import { api, type FinControls, type FinDesk } from '../api';
 import { ErrorNotice, dateLabel, useAction, useLoad } from '../ui';
@@ -38,10 +39,10 @@ function ReceiptUploads({ receipts, reload }: { receipts: ReceiptDue[]; reload: 
       <div className="panel-head">
         <div>
           <h3>Signed cash receipts to upload</h3>
-          <div className="muted small">
+          <Help className="muted small">
             The COO or CEO paid these people in cash. Collect each signed receipt and upload a scan or photo (PDF, JPEG or PNG). Finance cannot settle the list
             until every receipt is in.
-          </div>
+          </Help>
         </div>
         <span className="muted small">{receipts.length}</span>
       </div>

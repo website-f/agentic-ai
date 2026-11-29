@@ -32,6 +32,135 @@ Prima makes every monthly report on the 1st from its own records (company report
 
 One central Marketing department (Manager, Deputy, Tender Executives, under the COO) prepares and lodges every tender in each company's name; the company manager approves once; quotations stay with the company. Part 1 is in code and described in `docs/MARKETING_TENDER_DESK.md`. It is off until the CEO or the COO starts the desk in the app, and Marketing accounts need the add-on module `db/modules/marketing-accounts-v1.sql` (not on the release list). The company paper library (AH7) needs `db/modules/company-papers-v1.sql` (not on the release list). An executive's companies are their company access lines; do not add a second assignment list. The tender watcher (AH11) reads only public pages of sites a Marketing lead allowed, follows the robots file, never logs in, and is off until `TENDER_WATCHER_ENABLED=true`. Marketing gets `tender.work` only, never `commercial.prepare` or `commercial.approve`.
 
+## Staff posts (Fauzan, 28 Nov 2026)
+
+Screen Staff posts: one table of every post (jawatan) in hierarchy order, who fills it, who it reports to, who is under each holder, and what it must do and approve (`docs/STAFF_POSTS.md`). A post is the account's job fields; the settable posts are the Accounts and Access kinds, so there is one role model. The Chief of Staff, the Deputy or the CEO sets a post directly with a reason (decision card, 28 Nov 2026: "HR Director or CEO sets directly"); never their own, a leader's or the CEO's. Needs module `db/modules/staff-posts-v1.sql` after accounts-access-v1 (not on the release list). Structure answers (Fauzan, 28 Nov 2026): sector heads (a Company Manager leading up to 5 companies' heads, reporting to the CEO; rule ORG-SECTOR), ACT reports to the Chairman and the CEO, dotted lines per post, a Deputy FD who also leads a Finance team (named deputy of Finance in the Org chart), at most 7 manager layers and a site officer over 30 guards (rule ORG-LAYERS, checks only), planned numbers set in the app, PDPA under the Operations Director, and an automatic RACI table (`packages/core/src/raci.ts`). No legal chart ("No need").
+
+## Train my team (Fauzan, 28 Nov 2026)
+
+"The biggest problem now is staff that climb the ladder. Dont know how to train staff under him to do the things needed." Screen Train my team (`docs/TEAM_TRAINING.md`), source only: each person's skill list is their post's lines from Staff posts; the line manager (or that manager's manager) coaches each line in three signed steps (shown how, did it with the manager, does it alone with proof), never their own; the person leaving a post writes a handover the new holder confirms; a 90-day new manager track is started and signed by the person's own manager, the HR Director or the CEO; progress shows to the coach, their manager and the HR Director, central HR and leaders. Rule TEAM-TRAINING is Policy (decision card 28 Nov 2026: "Build all five parts"). Needs module `db/modules/team-training-v1.sql` (not on the release list).
+
+## The guide knows the whole system (Fauzan, 28 Nov 2026)
+
+"Make sure the ai guide also knows about all of this. And all of the system." Every department's guide cards are registered in `packages/core/src/guide-registry.ts`, and every menu screen has a screen card (`packages/core/src/screen-guide.ts`, kept in step with `apps/web/src/App.tsx` by a test). Arisha reads a short index first, then one card. Register any new card set there (`docs/GUIDE_FOR_THE_WHOLE_SYSTEM.md`). No new permission and no module.
+
+## Integrity checks (Fauzan, 28 Nov 2026)
+
+The recheck "ways to fool Prima" (decision card "All three batches") is in code, source only (`docs/INTEGRITY_CHECKS.md`). It covers:
+- the bank result file matched against the approved pay;
+- no two people on one salary account;
+- the HR Director's real-person check before a first salary;
+- the client slip callbacks by the company manager (the COO when the manager uploaded the slip);
+- money posts that wait for a second of the CoS, DCoS or CEO;
+- the weekly "done as the CEO" list;
+- the proof-of-life sample, clock photo spot checks and the office code for the day;
+- exit clearance before final pay;
+- overpayment recovery, client price revisions and the 90-day access review;
+- discounts over 10% entered only by the Asset Director;
+- signed supplier COI/ABC forms;
+- flag-only ACT lists.
+
+Extra site hours stay with the OD or OGM on their own lines, with no second approval; ACT gets a flag list only. Numbers are in rule INTEGRITY-CHECKS (Policy, confirmed by Fauzan 28 Nov 2026). Every hook is skipped until module `db/modules/integrity-v1.sql` runs (not on the release list). T16, W7, W8 and W9 were built later (flow gaps batch 5).
+
+## Flow gaps: the way back and the hand-offs (Fauzan, 28 Nov 2026)
+
+"Find all the gap in system wide app. What flow should have"; decision card "All 9 gaps". Source only, described in
+`docs/FLOW_GAPS.md`: withdraw, cancel or cut short leave; arrears and bank-rejected pay after payday (paid in the next
+run, not an off-cycle run); send back, withdraw and cancel on claims, purchases, IT access and flexible hours; won tender
+or accepted quotation becomes the contract (COO confirms a price more than 1% below; rule FLOW-HANDOFFS); serious cases
+to insurance and client loss claims (guard recovery only with signed consent, Prima never changes pay); supplier returns
+(no payment while a return is open); the yearly pay review (HR, HR Director, Vice Chairman consent, increments to basic
+pay, bonus in the month's payroll; module `db/modules/pay-review-v1.sql`, not on the release list); company status set
+by the CEO (paused, closing or closed takes no new work; closing checklist); cancelling an armed job before it starts.
+Batch 4 (29 Nov 2026, no module): withdraw or cancel a trip, withdraw an office request or an arms request before
+approval, reopen a client complaint the client says is not fixed, shifts after a contract's last day come off the roster
+when it ends, and a hired applicant is linked to the staff record HR added.
+Batch 5 (29 Nov 2026, module `db/modules/five-gaps-v1.sql`, not on the release list; rule FIVE-GAPS): a company or
+department head names who acts for them for up to 30 days (the acting person holds the head's job for those dates,
+never their own work); purchases split to stay under the CEO's limit go to the full chain; the CoS sets mandatory leave
+for money posts; a keys register; lost and found with a photo and the owner's signed slip.
+
+## Signed-in computers and Microsoft Intune (Fauzan, 29 Nov 2026)
+
+Gap review round 3 item 3 "Yes"; decision card "Remote sign-out and lock"; "Yes intune"; "To laptop". A Prima tab left
+alone locks (rule WEB-IDLE-LOCK: 15 minutes for money and HR jobs, 60 for others) and needs a new Microsoft sign-in with
+the password. IT > Signed-in computers lists each person's tabs; anyone signs out their own from another device, the CEO
+or the IT Manager signs out anyone's with a reason (only the CEO a group leader's). Only the browser label and times are
+kept. Needs module `db/modules/web-sessions-v1.sql` (not on the release list); `WEB_SESSION_REQUIRED=true` once every
+browser runs the current Prima. Remote control of company PCs and laptops is Microsoft Intune and Remote Help, set up by
+IT, not Prima: `docs/IT_MICROSOFT_AND_PRIMA.md` and the IT guide cards in `packages/core/src/it-microsoft-guide.ts`.
+Fauzan, 29 Nov 2026: unused annual leave still lapses on 31 December; daily cash workers' statutory cover "no need for now".
+
+## Known gaps built (Fauzan, 29 Nov 2026)
+
+"Can we build known gap"; "Proceed. Automate this"; "Can we tunnel to on premise server that host the sql?"; "Ok".
+Source only:
+- Weekly reports made by Prima (rule RPT-AUTO-WEEKLY, Unverified proposals): every weekly report on the Director
+  Office's list plus a weekly group report for the CEO, covering the 7 days before the due day, under the ISO week the
+  report list counts; Prima sends unsent company and department ones the day after the due day. `docs/AUTO_MONTHLY_REPORTS.md`.
+- SQL Account office connector (`apps/sql-connector`, `docs/SQL_ACCOUNT_CONNECTOR.md`): runs on the office PC, calls
+  Prima outbound only (no port forwarding), posts through SQL's API Service; an unanswered job is looked up, never
+  posted twice. SQL field names and paths are TO CHECK against a SQL sandbox. Off unless `SQL_POSTING_ENABLED=true`.
+- CMS ONVIF camera alarms and access-control door alarms (`apps/cms/src/adaptors/onvif.ts`, `doors.ts`).
+
+## Staff ease recheck (Fauzan, 29 Nov 2026)
+
+"Check also ui/ux of the system. Make my staff life easier. Let system do more work." Batches 1 and 2 are built, source only, no
+module: `docs/STAFF_EASE.md`.
+- Home to-do lines of one kind fold into one line with a count, and every line can be reached.
+- The Company Manager gets a guard clock alert by name only after 30 minutes with no action (rule ATT-ESCALATE-CM,
+  Policy).
+- Menu screens with nothing for the person are hidden (`apps/web/src/quiet-screens.ts`).
+- Home and alert lines are in Malay.
+- Batch 2 is built too (decision card "Build both batches"; numbers confirmed 29 Nov 2026, "Proceed comfirm"): Prima picks a replacement for a guard who cannot work and the
+  roster editor confirms; mileage rates carry forward (rule CLAIM-RATE-CARRY, Policy); guard paper lines for the
+  officer at 60/30/14 days and a Monday 14-day renewal list (rule PAPER-REMIND, Policy); FWM Acknowledge all and
+  the JA date suggestion; tables over 25 rows open with 20 and wide tables are cards on a phone
+  (`apps/web/src/long-tables.ts`).
+
+## Remove and How to use on every screen (Fauzan, 29 Nov 2026)
+
+"Make sure staff can understand and use the system. Must be a way to key in or delete upload or download." The screen
+toolbar is ? How to use, Upload, Key in, Remove, Download (`docs/SCREEN_TOOLS.md`). Remove takes out a plain record keyed
+in by mistake (decision card "Take out of lists, keep on record"): its keepers only, with a reason, kept on record
+(`entryRemoved`, audit `record.removed`), left out of lists by both stores, can be put back; refused while another table
+points to it; never companies, office staff or tenancies. Only fresh mistakes (Fauzan, 29 Nov 2026: "not active
+records"): keyed in through the form in the last 7 days and still at the first step (a claim not yet notified to the
+insurer, a work order still open). No module.
+
+## Budget 2027 tax changes (Fauzan, 29 Nov 2026)
+
+Study round 4, decision card "Build both". The PCB estimate on staff and guard pay uses the bands and individual relief
+of the wage month's year of assessment (`taxYear` in `packages/core/src/payroll.ts`; from YA 2027: 18% for
+70,001-100,000, 24% for 100,001-150,000, 30% above RM1 million, relief RM12,000). The real PCB still comes from LHDN's
+e-PCB. Cash pay for a company whose SME tax profile is not SME warns that cash salary is not tax-deductible from YA 2028
+(`finCashNotDeductible`; exceptional guard cash shows it from 1 Oct 2027). Warning only, nothing is blocked.
+
+## Pay checks (Fauzan, 29 Nov 2026)
+
+"So they can upload ja payroll data to make our payroll run to check": the guard pay run is checked guard by guard
+against JA's uploaded salary file (JA uploads > Salary file, also under Upload on every screen), falling back to JA's
+company totals from the feed. EPF is never charged on overtime or on pay for work on rest days and public holidays
+("Yes no need for public or rest day"; SOCSO, EIS and LINDUNG count it), and never on a board payment to a director
+(director allowance, director management allowance; `isBoardPayment` in `packages/core/src/payroll.ts`). No module.
+Group board pay ("group board like ceo, coo, chairman, vc, act director, fd, aset director, operation director. Dont
+have deduction of epf, epf born by company"): for the posts in `BOARD_PAY_POSTS` the company pays the EPF employee
+share (still the member's share at KWSP, not deducted from pay). "No need to pay or op out as directors no need socso":
+no SOCSO, EIS or LINDUNG for these posts, and no choice for HR to record. The PCB check on the employer-paid share
+shows only to the CEO ("Just put the flag on my view only"; `ceoChecks` on the staff pay run). No module.
+
+## Document desk (Fauzan, 29 Nov 2026)
+
+"Who sort and put all document uploaded in the right place. Read the document and determine what supposedly data from
+document sit in"; decision card "Build all four parts"; "they can just upload all files they have, then prima can
+automaticly put in places". Old files and data: Prima tags each paper to the unit's own person, company, site, vehicle,
+policy or licence (`packages/core/src/archive-desk.ts`); a number on the paper (staff number with IC, SSM, plate,
+policy or licence number) files it surely, a name alone waits in the unit's To sort list for any of its people
+(restricted staff and pay papers for HR). The person and company file is the confirmed tags. Fill a record from this
+paper opens the record's own form filled in (licence, insurance policy, vehicle dates); only its keepers save.
+Another central department's papers are never matched to the group's staff. `docs/DATA_FILE_MANAGER.md`. No new
+module (archive-v1).
+
 ## Engineering rules
 
 1. Inspect the exact base, working diff, applicable instructions and test setup before editing. Keep unrelated work separate.

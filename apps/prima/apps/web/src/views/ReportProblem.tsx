@@ -1,3 +1,4 @@
+import { Named } from '../named';
 import { useState } from 'react';
 import { api } from '../api';
 import { Chip, Drawer, ErrorNotice, useAction, useLoad } from '../ui';
@@ -11,9 +12,11 @@ export function ReportProblemButton({ screen }: { screen: string }) {
   const [open, setOpen] = useState(false);
   return (
     <>
-      {/* P105: one language at a time (BM: "Lapor masalah"), so the header fits a phone. */}
-      <button className="btn btn-sm" onClick={() => setOpen((o) => !o)} aria-expanded={open} aria-label="Report a problem" title="Report a problem">
-        Report a problem
+      {/* P105: one language at a time (BM: "Lapor masalah"), so the header fits a phone.
+          Upstream phone review (28 Nov 2026): a small round "!" on phones so the top bar stays light; the words show on wider screens. */}
+      <button className="btn btn-sm report-btn" onClick={() => setOpen((o) => !o)} aria-expanded={open} aria-label="Report a problem" title="Report a problem">
+        <span className="show-sm" aria-hidden="true">!</span>
+        <span className="hide-sm">Report a problem</span>
       </button>
       {open && (
         <div className="panel" style={{ position: 'fixed', right: 16, top: 64, zIndex: 50, width: 'min(420px, calc(100vw - 32px))', maxHeight: '75vh', overflow: 'auto' }}>
@@ -146,7 +149,7 @@ export function ProblemReportsSection() {
               </div>
             ))}
             <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
-              <input className="input" aria-label="Reply" value={reply[r.id] ?? ''} onChange={(e) => setReply((m) => ({ ...m, [r.id]: e.target.value }))} placeholder="Reply to the person" />
+              <Named label="Reply"><input className="input" aria-label="Reply" value={reply[r.id] ?? ''} onChange={(e) => setReply((m) => ({ ...m, [r.id]: e.target.value }))} placeholder="Reply to the person" /></Named>
               <button className="btn btn-sm" disabled={act.busy} onClick={() => act.run(() => api.replyProblem(r.id, reply[r.id] ?? ''), 'Reply sent.').then((x) => x && (setReply((m) => ({ ...m, [r.id]: '' })), v.reload()))}>
                 Reply
               </button>

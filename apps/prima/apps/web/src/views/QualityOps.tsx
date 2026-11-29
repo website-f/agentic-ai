@@ -1,4 +1,6 @@
 import { Select } from '../SearchSelect';
+import { Help } from '../help';
+import { Named } from '../named';
 import { useState, type ReactNode } from "react";
 import { DataTable, type DtColumn, type DtFilter } from "../DataTable";
 import {
@@ -10,6 +12,7 @@ import {
 } from "@prima/core";
 import { api, type QmsOpsBoard } from "../api";
 import { Chip, Drawer, ErrorNotice, Kpi, dateLabel, useAction } from "../ui";
+import { Kpis } from '../kpis';
 
 /**
  * Quality operations (Fauzan, 5 Nov 2026 "Build any not build"): service faults, supplier ratings, quality objectives,
@@ -181,7 +184,7 @@ export function Faults({ data }: { data: QmsOpsBoard }) {
     data.role === "company" || data.role === "ops" || data.role === "act";
   return (
     <>
-      <div className="kpis">
+      <Kpis>
         <Kpi
           label="Open"
           value={data.kpis.faultsOpen}
@@ -192,12 +195,12 @@ export function Faults({ data }: { data: QmsOpsBoard }) {
           value={data.kpis.needRootCause}
           tone={data.kpis.needRootCause ? "warn" : "ok"}
         />
-      </div>
-      <p className="muted small">
+      </Kpis>
+      <Help className="muted small">
         When the service was not what was agreed: record what happened and what
         was done at once. Serious faults, and a second fault at the same site
         within {data.rule.repeatDays} days, go to ACT to find the root cause.
-      </p>
+      </Help>
       <section className="panel">
         <div className="panel-head">
           <h3>Service faults</h3>
@@ -247,7 +250,7 @@ function FaultForm({
   });
   return (
     <div style={col}>
-      <Select
+      <Named label="Site"><Select
         className="select"
         aria-label="Site"
         value={f.siteId}
@@ -263,8 +266,8 @@ function FaultForm({
             {s.name}
           </option>
         ))}
-      </Select>
-      <Select
+      </Select></Named>
+      <Named label="Where it came from"><Select
         className="select"
         aria-label="Where it came from"
         value={f.source}
@@ -275,29 +278,29 @@ function FaultForm({
             {NC_SOURCE_LABEL[k]}
           </option>
         ))}
-      </Select>
-      <input
+      </Select></Named>
+      <Named label="Reference"><input
         className="input"
         aria-label="Reference"
         placeholder="Case or complaint reference (optional)"
         value={f.sourceRef}
         onChange={(e) => setF({ ...f, sourceRef: e.target.value })}
-      />
-      <textarea
+      /></Named>
+      <Named label="What happened"><textarea
         className="input"
         aria-label="What happened"
         rows={2}
-        placeholder="What happened"
+
         value={f.what}
         onChange={(e) => setF({ ...f, what: e.target.value })}
-      />
-      <input
+      /></Named>
+      <Named label="Done at once"><input
         className="input"
         aria-label="Done at once"
         placeholder="What was done at once"
         value={f.correction}
         onChange={(e) => setF({ ...f, correction: e.target.value })}
-      />
+      /></Named>
       <label className="small">
         Date found
         <input
@@ -324,13 +327,13 @@ function FaultForm({
         The client was told or answered
       </label>
       {f.clientTold && (
-        <input
+        <Named label="How the client was told"><input
           className="input"
           aria-label="How the client was told"
           placeholder="How and when"
           value={f.clientNote}
           onChange={(e) => setF({ ...f, clientNote: e.target.value })}
-        />
+        /></Named>
       )}
       <button
         className="btn btn-primary btn-sm"
@@ -435,7 +438,7 @@ function FaultLine({ row, data }: { row: FaultRow; data: QmsOpsBoard }) {
       </div>
       {mode === "close" && (
         <div style={col}>
-          <Select
+          <Named label="How it ended"><Select
             className="select"
             aria-label="How it ended"
             value={outcome}
@@ -446,23 +449,23 @@ function FaultLine({ row, data }: { row: FaultRow; data: QmsOpsBoard }) {
                 {NC_OUTCOME_LABEL[k]}
               </option>
             ))}
-          </Select>
+          </Select></Named>
           {outcome === "client_accepted" && (
-            <input
+            <Named label="Client person"><input
               className="input"
               aria-label="Client person"
               placeholder="Client person who accepted it"
               value={clientName}
               onChange={(e) => setClientName(e.target.value)}
-            />
+            /></Named>
           )}
-          <input
+          <Named label="What was done"><input
             className="input"
             aria-label="What was done"
             placeholder="What was done (needed)"
             value={note}
             onChange={(e) => setNote(e.target.value)}
-          />
+          /></Named>
           <button
             className="btn btn-primary btn-sm"
             disabled={act.busy || note.trim().length < 3}
@@ -487,7 +490,7 @@ function FaultLine({ row, data }: { row: FaultRow; data: QmsOpsBoard }) {
       )}
       {mode === "root" && (
         <div style={col}>
-          <Select
+          <Named label="Owner"><Select
             className="select"
             aria-label="Owner"
             value={owner}
@@ -498,8 +501,8 @@ function FaultLine({ row, data }: { row: FaultRow; data: QmsOpsBoard }) {
                 {o.name}
               </option>
             ))}
-          </Select>
-          <Select
+          </Select></Named>
+          <Named label="Workflow"><Select
             className="select"
             aria-label="Workflow"
             value={area}
@@ -510,7 +513,7 @@ function FaultLine({ row, data }: { row: FaultRow; data: QmsOpsBoard }) {
                 {a.name}
               </option>
             ))}
-          </Select>
+          </Select></Named>
           <button
             className="btn btn-primary btn-sm"
             disabled={act.busy || !owner}
@@ -542,7 +545,7 @@ function FaultLine({ row, data }: { row: FaultRow; data: QmsOpsBoard }) {
 export function Suppliers({ data }: { data: QmsOpsBoard }) {
   return (
     <>
-      <div className="kpis">
+      <Kpis>
         <Kpi
           label="To rate"
           value={data.kpis.suppliersDue}
@@ -553,12 +556,12 @@ export function Suppliers({ data }: { data: QmsOpsBoard }) {
           value={data.kpis.suppliersWatch}
           tone={data.kpis.suppliersWatch ? "warn" : "ok"}
         />
-      </div>
-      <p className="muted small">
+      </Kpis>
+      <Help className="muted small">
         Rate each supplier on quality, time and paperwork from 1 (poor) to 5
         (very good), at least once a year. Stop blocks the supplier; only
         Finance can unblock it.
-      </p>
+      </Help>
       <section className="panel">
         <OpenTable
           label="Supplier ratings"
@@ -646,7 +649,7 @@ function SupplierLine({ row }: { row: SupplierRow }) {
               </Select>
             </label>
           ))}
-          <Select
+          <Named label="Result"><Select
             className="select"
             aria-label="Result"
             value={g.result}
@@ -663,14 +666,14 @@ function SupplierLine({ row }: { row: SupplierRow }) {
                 {SUPPLIER_RESULT_LABEL[k]}
               </option>
             ))}
-          </Select>
-          <input
+          </Select></Named>
+          <Named label="What went wrong"><input
             className="input"
             aria-label="What went wrong"
             placeholder="What went wrong (needed for watch, stop or a score of 2 or less)"
             value={g.issues}
             onChange={(e) => setG({ ...g, issues: e.target.value })}
-          />
+          /></Named>
           {g.result === "stop" && (
             <div className="notice" data-tone="warn">
               Stop blocks this supplier now. Only Finance can unblock it.
@@ -885,22 +888,22 @@ function ItemLine({ row }: { row: ItemRow }) {
         </div>
       </div>
       {row.canProgress && (
-        <input
+        <Named label="Figure now"><input
           className="input"
           aria-label="Figure now"
-          placeholder="Figure now"
+
           value={value}
           onChange={(e) => setValue(e.target.value)}
-        />
+        /></Named>
       )}
       {(row.canDecide || row.canReview || row.canRetire || row.canProgress) && (
-        <input
+        <Named label="Reason"><input
           className="input"
           aria-label="Reason"
           placeholder={row.canProgress ? "Note" : "Reason (needed)"}
           value={note}
           onChange={(e) => setNote(e.target.value)}
-        />
+        /></Named>
       )}
       <div className="row" style={{ gap: 6, flexWrap: "wrap" }}>
         {row.canDecide && (
@@ -923,7 +926,7 @@ function ItemLine({ row }: { row: ItemRow }) {
               {i.kind === "review" ? "Agree the record" : "Approve"}
             </button>
             <button
-              className="btn btn-sm"
+              className="btn btn-sm btn-decide-no"
               disabled={act.busy || note.trim().length < 3}
               onClick={() =>
                 act.run(
@@ -1061,24 +1064,24 @@ function ItemForm({
   return (
     <div style={col}>
       {kind === "document" && (
-        <input
+        <Named label="Code"><input
           className="input"
           aria-label="Code"
           placeholder="Code, for example SOP-OPS-01"
           value={g.code}
           disabled={!!item}
           onChange={set("code")}
-        />
+        /></Named>
       )}
-      <input
+      <Named label="Title"><input
         className="input"
         aria-label="Title"
-        placeholder="Title"
+
         value={g.title}
         onChange={set("title")}
-      />
+      /></Named>
       {kind !== "review" && (
-        <textarea
+        <Named label="Notes"><textarea
           className="input"
           aria-label="Notes"
           rows={2}
@@ -1089,31 +1092,31 @@ function ItemForm({
           }
           value={g.body}
           onChange={set("body")}
-        />
+        /></Named>
       )}
       {kind === "objective" && (
         <>
-          <input
+          <Named label="Measure"><input
             className="input"
             aria-label="Measure"
             placeholder="How it is measured"
             value={g.measure}
             onChange={set("measure")}
-          />
-          <input
+          /></Named>
+          <Named label="Target"><input
             className="input"
             aria-label="Target"
-            placeholder="Target"
+
             value={g.target}
             onChange={set("target")}
-          />
-          <input
+          /></Named>
+          <Named label="Owner"><input
             className="input"
             aria-label="Owner"
             placeholder="Owner by job title"
             value={g.ownerTitle}
             onChange={set("ownerTitle")}
-          />
+          /></Named>
           <label className="small">
             Reach by
             <input
@@ -1127,27 +1130,27 @@ function ItemForm({
       )}
       {kind === "document" && (
         <>
-          <input
+          <Named label="Owner"><input
             className="input"
             aria-label="Owner"
             placeholder="Owner by job title"
             value={g.ownerTitle}
             onChange={set("ownerTitle")}
-          />
-          <input
+          /></Named>
+          <Named label="Link"><input
             className="input"
             aria-label="Link"
             placeholder="SharePoint link (https://...)"
             value={g.link}
             onChange={set("link")}
-          />
-          <input
+          /></Named>
+          <Named label="Who uses it"><input
             className="input"
             aria-label="Who uses it"
-            placeholder="Who uses it"
+
             value={g.audience}
             onChange={set("audience")}
-          />
+          /></Named>
           <label className="small">
             Review every (months)
             <input
@@ -1172,19 +1175,19 @@ function ItemForm({
               onChange={set("heldOn")}
             />
           </label>
-          <input
+          <Named label="Who attended"><input
             className="input"
             aria-label="Who attended"
-            placeholder="Who attended"
+
             value={g.attendees}
             onChange={set("attendees")}
-          />
+          /></Named>
           <div className="small" style={{ fontWeight: 600 }}>
             Decisions and actions
           </div>
           {decisions.map((d, n) => (
             <div key={n} style={{ display: "grid", gap: 4 }}>
-              <input
+              <Named label={`Decision ${n + 1}`}><input
                 className="input"
                 aria-label={`Decision ${n + 1}`}
                 placeholder="Decision or action"
@@ -1196,8 +1199,8 @@ function ItemForm({
                     ),
                   )
                 }
-              />
-              <input
+              /></Named>
+              <Named label={`Owner ${n + 1}`}><input
                 className="input"
                 aria-label={`Owner ${n + 1}`}
                 placeholder="Owner by job title"
@@ -1209,8 +1212,8 @@ function ItemForm({
                     ),
                   )
                 }
-              />
-              <input
+              /></Named>
+              <Named label={`Date ${n + 1}`}><input
                 className="input"
                 type="date"
                 aria-label={`Date ${n + 1}`}
@@ -1222,7 +1225,7 @@ function ItemForm({
                     ),
                   )
                 }
-              />
+              /></Named>
             </div>
           ))}
           <button
@@ -1243,13 +1246,13 @@ function ItemForm({
         </>
       )}
       {item && (
-        <input
+        <Named label="What changed"><input
           className="input"
           aria-label="What changed"
-          placeholder="What changed"
+
           value={g.note}
           onChange={set("note")}
-        />
+        /></Named>
       )}
       <button
         className="btn btn-primary btn-sm"

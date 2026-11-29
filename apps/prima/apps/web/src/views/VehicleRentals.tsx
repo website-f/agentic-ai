@@ -1,7 +1,10 @@
 import { Select } from '../SearchSelect';
+import { Help } from '../help';
+import { Named } from '../named';
 import { useState } from 'react';
 import { api, type VehicleRentals } from '../api';
 import { Chip, ErrorNotice, Kpi, Loading, dateLabel, useAction, useLoad } from '../ui';
+import { Kpis } from '../kpis';
 
 /** Today in Malaysia, whatever the device's clock zone (the app keeps Malaysian dates). */
 const mytNow = () => new Date(Date.now() + 8 * 3_600_000).toISOString();
@@ -40,11 +43,11 @@ export function VehicleRentalsPanel() {
           </Select>
         </div>
         <div className="panel-body">
-        <p className="muted small">
+        <Help className="muted small">
           Perfect Global Logistics manages the group&apos;s vehicles and rents them to each company. A vehicle owned by one company can be used by another:
           the Transport department records which vehicles are rented, from when, and which company uses each one; the rent goes to the company using it on
           the month&apos;s last day. The Finance Director or the CEO sets each rent from the agreement. Every change needs a reason and is kept.
-        </p>
+        </Help>
         {data.canRecord && <StartRental data={data} />}
         <div className="list">
           {data.vehicles.length === 0 && <div className="empty">No rented vehicles recorded.</div>}
@@ -58,9 +61,9 @@ export function VehicleRentalsPanel() {
         <div className="panel-head">
           <h3>Vehicle rent bills {data.month} (draft)</h3>
         </div>
-        <div className="kpis">
+        <Kpis>
           <Kpi label="Known rent" value={rm(data.total.known)} tone={data.total.unknownBills ? 'warn' : 'ok'} note={data.total.unknownBills ? `plus ${data.total.unknownBills} bill(s) Unknown` : 'all known'} />
-        </div>
+        </Kpis>
         <div className="table-wrap">
           <table className="table">
             <thead>
@@ -116,24 +119,24 @@ function StartRental({ data }: { data: VehicleRentals }) {
   return (
     <div style={{ display: 'grid', gap: 6, marginBottom: 8 }}>
       <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
-        <Select className="input" aria-label="Vehicle" value={vehicleId} onChange={(e) => setVehicleId(e.target.value)} style={{ width: 'auto' }}>
+        <Named label="Vehicle"><Select className="input" aria-label="Vehicle" value={vehicleId} onChange={(e) => setVehicleId(e.target.value)} style={{ width: 'auto' }}>
           <option value="">Vehicle…</option>
           {data.notRented.map((v) => (
             <option key={v.vehicleId} value={v.vehicleId}>
               {v.plate} · {v.companyName}
             </option>
           ))}
-        </Select>
-        <Select className="input" aria-label="Rented from" value={ownerId} onChange={(e) => setOwnerId(e.target.value)} style={{ width: 'auto' }}>
+        </Select></Named>
+        <Named label="Rented from"><Select className="input" aria-label="Rented from" value={ownerId} onChange={(e) => setOwnerId(e.target.value)} style={{ width: 'auto' }}>
           {data.owners.map((o) => (
             <option key={o.id} value={o.id}>
               {o.name}
             </option>
           ))}
-        </Select>
-        <input className="input" type="date" aria-label="Rented from date" value={since} onChange={(e) => setSince(e.target.value)} style={{ width: 'auto' }} />
+        </Select></Named>
+        <Named label="Rented from date"><input className="input" type="date" aria-label="Rented from date" value={since} onChange={(e) => setSince(e.target.value)} style={{ width: 'auto' }} /></Named>
       </div>
-      <input className="input" aria-label="Reason" placeholder="Reason (required)" value={reason} onChange={(e) => setReason(e.target.value)} />
+      <Named label="Reason"><input className="input" aria-label="Reason" placeholder="Reason (required)" value={reason} onChange={(e) => setReason(e.target.value)} /></Named>
       <div>
         <button
           className="btn btn-sm btn-primary"
@@ -224,16 +227,16 @@ function RentalLine({ v, data }: { v: Row; data: VehicleRentals }) {
       )}
       {open === 'rent' && (
         <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
-          <input className="input" aria-label="Monthly rent" inputMode="decimal" placeholder="RM a month" value={monthly} onChange={(e) => setMonthly(e.target.value)} style={{ width: 120 }} />
-          <input className="input" aria-label="Agreement reference" placeholder="Agreement reference" value={ref} onChange={(e) => setRef(e.target.value)} />
-          <Select className="input" aria-label="Applies from" value={from} onChange={(e) => setFrom(e.target.value)} style={{ width: 'auto' }}>
+          <Named label="Monthly rent"><input className="input" aria-label="Monthly rent" inputMode="decimal" placeholder="RM a month" value={monthly} onChange={(e) => setMonthly(e.target.value)} style={{ width: 120 }} /></Named>
+          <Named label="Agreement reference"><input className="input" aria-label="Agreement reference" value={ref} onChange={(e) => setRef(e.target.value)} /></Named>
+          <Named label="Applies from"><Select className="input" aria-label="Applies from" value={from} onChange={(e) => setFrom(e.target.value)} style={{ width: 'auto' }}>
             {monthsAround(mytNow().slice(0, 7), 1, 11).map((m) => (
               <option key={m} value={m}>
                 From {m}
               </option>
             ))}
-          </Select>
-          <input className="input" aria-label="Reason" placeholder="Reason (required)" value={reason} onChange={(e) => setReason(e.target.value)} />
+          </Select></Named>
+          <Named label="Reason"><input className="input" aria-label="Reason" placeholder="Reason (required)" value={reason} onChange={(e) => setReason(e.target.value)} /></Named>
           <button
             className="btn btn-sm btn-primary"
             disabled={act.busy || !monthly || !ref.trim() || reason.trim().length < 3}
@@ -245,7 +248,7 @@ function RentalLine({ v, data }: { v: Row; data: VehicleRentals }) {
       )}
       {open === 'move' && (
         <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
-          <Select className="input" aria-label="Company that will use it" value={moveTo} onChange={(e) => setMoveTo(e.target.value)} style={{ width: 'auto' }}>
+          <Named label="Company that will use it"><Select className="input" aria-label="Company that will use it" value={moveTo} onChange={(e) => setMoveTo(e.target.value)} style={{ width: 'auto' }}>
             <option value="">Used by…</option>
             {data.companies
               .filter((c) => c.id !== v.companyId)
@@ -254,9 +257,9 @@ function RentalLine({ v, data }: { v: Row; data: VehicleRentals }) {
                   {c.name}
                 </option>
               ))}
-          </Select>
-          <input className="input" type="date" aria-label="From date" value={on} onChange={(e) => setOn(e.target.value)} style={{ width: 'auto' }} />
-          <input className="input" aria-label="Reason" placeholder="Reason (required)" value={reason} onChange={(e) => setReason(e.target.value)} />
+          </Select></Named>
+          <Named label="From date"><input className="input" type="date" aria-label="From date" value={on} onChange={(e) => setOn(e.target.value)} style={{ width: 'auto' }} /></Named>
+          <Named label="Reason"><input className="input" aria-label="Reason" placeholder="Reason (required)" value={reason} onChange={(e) => setReason(e.target.value)} /></Named>
           <button
             className="btn btn-sm btn-primary"
             disabled={act.busy || !moveTo || !on || reason.trim().length < 3}
@@ -268,8 +271,8 @@ function RentalLine({ v, data }: { v: Row; data: VehicleRentals }) {
       )}
       {open === 'end' && (
         <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
-          <input className="input" type="date" aria-label="Last rented day" value={on} onChange={(e) => setOn(e.target.value)} style={{ width: 'auto' }} />
-          <input className="input" aria-label="Reason" placeholder="Reason (required)" value={reason} onChange={(e) => setReason(e.target.value)} />
+          <Named label="Last rented day"><input className="input" type="date" aria-label="Last rented day" value={on} onChange={(e) => setOn(e.target.value)} style={{ width: 'auto' }} /></Named>
+          <Named label="Reason"><input className="input" aria-label="Reason" placeholder="Reason (required)" value={reason} onChange={(e) => setReason(e.target.value)} /></Named>
           <button
             className="btn btn-sm btn-primary"
             disabled={act.busy || !on || reason.trim().length < 3}

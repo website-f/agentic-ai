@@ -1,4 +1,6 @@
 import { Select } from '../SearchSelect';
+import { Help } from '../help';
+import { Named } from '../named';
 import { useState } from 'react';
 import type { ProofInput } from '@prima/core';
 import { api, type VehicleUsage } from '../api';
@@ -6,6 +8,7 @@ import { Chip, ErrorNotice, Kpi, Loading, dateLabel, dateTimeLabel, useAction, u
 import { ProofPicker } from './Proof';
 import { ImportButton } from './ImportDrawer';
 import { KeyIn } from '../KeyIn';
+import { Kpis } from '../kpis';
 
 /** Today in Malaysia, whatever the device's clock zone (the app keeps Malaysian dates). */
 const mytNow = () => new Date(Date.now() + 8 * 3_600_000).toISOString();
@@ -72,11 +75,11 @@ export function FuelUsagePanel() {
           {transport && <ImportButton kind="fuelCard" label="Import fuel cards" />}
         </div>
         {data.total && (
-          <div className="kpis">
+          <Kpis>
             <Kpi label="Fuel this month" value={rm(data.total.rm)} note={`${data.total.litres.toLocaleString('en-MY')} litres`} />
             <Kpi label="To review" value={data.total.openFlags} tone={data.total.openFlags ? 'warn' : 'ok'} />
             <Kpi label="Trackers not live" value={data.total.trackerUnknown} tone={data.total.trackerUnknown ? 'unknown' : 'ok'} note="Not fitted, not connected or silent" />
-          </div>
+          </Kpis>
         )}
         <div className="panel-body">
           {data.notes.map((n) => (
@@ -266,18 +269,18 @@ function FillLine({ f, showPlate, onDone }: { f: Fill; showPlate?: boolean; onDo
       {open && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
           <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
-            <Select className="input" aria-label="Outcome" value={outcome} onChange={(e) => setOutcome(e.target.value as typeof outcome)} style={{ width: 'auto' }}>
+            <Named label="Outcome"><Select className="input" aria-label="Outcome" value={outcome} onChange={(e) => setOutcome(e.target.value as typeof outcome)} style={{ width: 'auto' }}>
               {Object.entries(OUTCOME).map(([k, l]) => (
                 <option key={k} value={k}>
                   {l}
                 </option>
               ))}
-            </Select>
+            </Select></Named>
             {outcome === 'RECOVER' && (
-              <input className="input" inputMode="decimal" aria-label="Amount to recover (RM)" placeholder="RM to recover" value={recover} onChange={(e) => setRecover(e.target.value)} style={{ width: 140 }} />
+              <Named label="Amount to recover (RM)"><input className="input" inputMode="decimal" aria-label="Amount to recover (RM)" placeholder="RM to recover" value={recover} onChange={(e) => setRecover(e.target.value)} style={{ width: 140 }} /></Named>
             )}
           </div>
-          <input className="input" aria-label="Reason" placeholder="Reason (required)" value={reason} onChange={(e) => setReason(e.target.value)} />
+          <Named label="Reason"><input className="input" aria-label="Reason" placeholder="Reason (required)" value={reason} onChange={(e) => setReason(e.target.value)} /></Named>
           <div>
             <button
               className="btn btn-sm btn-primary"
@@ -334,36 +337,36 @@ function FillForm({
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
       <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
-        <input className="input" type="datetime-local" aria-label="Date and time on the receipt (Malaysia time)" value={at} onChange={(e) => setAt(e.target.value)} style={{ width: 'auto' }} />
-        <Select className="input" aria-label="Paid with" value={paidWith} onChange={(e) => setPaidWith(e.target.value as Paid)} style={{ width: 'auto' }}>
+        <Named label="Date and time on the receipt (Malaysia time)"><input className="input" type="datetime-local" aria-label="Date and time on the receipt (Malaysia time)" value={at} onChange={(e) => setAt(e.target.value)} style={{ width: 'auto' }} /></Named>
+        <Named label="Paid with"><Select className="input" aria-label="Paid with" value={paidWith} onChange={(e) => setPaidWith(e.target.value as Paid)} style={{ width: 'auto' }}>
           {PAID.map(([k, l]) => (
             <option key={k} value={k}>
               {l}
             </option>
           ))}
-        </Select>
+        </Select></Named>
         {byCard && (
-          <Select className="input" aria-label="Card" value={card?.id ?? ''} onChange={(e) => setCardId(e.target.value)} style={{ width: 'auto' }}>
+          <Named label="Card"><Select className="input" aria-label="Card" value={card?.id ?? ''} onChange={(e) => setCardId(e.target.value)} style={{ width: 'auto' }}>
             {usable.length === 0 && <option value="">No card kept for this vehicle</option>}
             {usable.map((c) => (
               <option key={c.id} value={c.id}>
                 {c.label}
               </option>
             ))}
-          </Select>
+          </Select></Named>
         )}
-        <Select className="input" aria-label="Fuel" value={fuel} onChange={(e) => setFuel(e.target.value as FuelType)} style={{ width: 'auto' }}>
+        <Named label="Fuel"><Select className="input" aria-label="Fuel" value={fuel} onChange={(e) => setFuel(e.target.value as FuelType)} style={{ width: 'auto' }}>
           {FUELS.map(([k, l]) => (
             <option key={k} value={k}>
               {l}
             </option>
           ))}
-        </Select>
+        </Select></Named>
       </div>
       <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
-        <input className="input" inputMode="decimal" aria-label="Litres" placeholder="Litres" value={litres} onChange={(e) => setLitres(e.target.value)} style={{ width: 110 }} />
-        <input className="input" inputMode="decimal" aria-label="Amount (RM)" placeholder="RM" value={amount} onChange={(e) => setAmount(e.target.value)} style={{ width: 110 }} />
-        <input className="input" inputMode="numeric" aria-label="Odometer (km)" placeholder="Odometer km" value={odo} onChange={(e) => setOdo(e.target.value)} style={{ width: 140 }} />
+        <Named label="Litres"><input className="input" inputMode="decimal" aria-label="Litres" value={litres} onChange={(e) => setLitres(e.target.value)} style={{ width: 110 }} /></Named>
+        <Named label="Amount (RM)"><input className="input" inputMode="decimal" aria-label="Amount (RM)" placeholder="RM" value={amount} onChange={(e) => setAmount(e.target.value)} style={{ width: 110 }} /></Named>
+        <Named label="Odometer (km)"><input className="input" inputMode="numeric" aria-label="Odometer (km)" placeholder="Odometer km" value={odo} onChange={(e) => setOdo(e.target.value)} style={{ width: 140 }} /></Named>
       </div>
       <KeyIn
         paper="fuel"
@@ -376,8 +379,8 @@ function FillForm({
           }
         }}
       />
-      <input className="input" aria-label="Station" placeholder="Station (name and place)" value={station} onChange={(e) => setStation(e.target.value)} />
-      {askDriver && <input className="input" aria-label="Driver" placeholder="Driver" value={driver} onChange={(e) => setDriver(e.target.value)} />}
+      <Named label="Station"><input className="input" aria-label="Station" placeholder="Station (name and place)" value={station} onChange={(e) => setStation(e.target.value)} /></Named>
+      {askDriver && <Named label="Driver"><input className="input" aria-label="Driver" value={driver} onChange={(e) => setDriver(e.target.value)} /></Named>}
       <ProofPicker site={null} refText="fuel receipt" items={proof} onChange={setProof} documentsOnly />
       {!proof.length && <div className="muted small">Attach the receipt. A fill-up without one is flagged for review.</div>}
       <div>
@@ -428,41 +431,41 @@ function CardForm({ vehicleId, defaultFuel, onDone }: { vehicleId: string; defau
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
       <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
-        <select className="input" aria-label="Card type" value={kind} onChange={(e) => {
+        <Named label="Card type"><select className="input" aria-label="Card type" value={kind} onChange={(e) => {
             const k = e.target.value as 'FUEL' | 'SUBSIDY';
             setKind(k);
             if (k === 'SUBSIDY' && fuel !== 'DIESEL' && fuel !== 'RON95') setFuel('DIESEL');
           }} style={{ width: 'auto' }}>
           <option value="FUEL">Fuel (petrol) card</option>
           <option value="SUBSIDY">Fleet subsidy card (diesel or petrol)</option>
-        </select>
-        <Select className="input" aria-label="Fuel the card buys" value={fuel} onChange={(e) => setFuel(e.target.value as FuelType)} style={{ width: 'auto' }}>
+        </select></Named>
+        <Named label="Fuel the card buys"><Select className="input" aria-label="Fuel the card buys" value={fuel} onChange={(e) => setFuel(e.target.value as FuelType)} style={{ width: 'auto' }}>
           {(kind === 'SUBSIDY' ? FUELS.filter(([k]) => k === 'DIESEL' || k === 'RON95') : FUELS).map(([k, l]) => (
             <option key={k} value={k}>
               {l}
             </option>
           ))}
-        </Select>
-        <input
+        </Select></Named>
+        <Named label="Last 4 digits"><input
           className="input"
           inputMode="numeric"
           maxLength={4}
           aria-label="Last 4 digits"
-          placeholder="Last 4 digits"
+
           value={last4}
           onChange={(e) => setLast4(e.target.value.replace(/\D/g, '').slice(0, 4))}
           style={{ width: 120 }}
-        />
+        /></Named>
       </div>
-      <input
+      <Named label={kind === 'SUBSIDY' ? 'Subsidy scheme' : 'Card company'}><input
         className="input"
         aria-label={kind === 'SUBSIDY' ? 'Subsidy scheme' : 'Card company'}
         placeholder={kind === 'SUBSIDY' ? 'Fleet subsidy scheme, as on the card' : 'Card company'}
         value={issuer}
         onChange={(e) => setIssuer(e.target.value)}
-      />
+      /></Named>
       <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
-        <input
+        <Named label={kind === 'SUBSIDY' ? 'Monthly quota (litres)' : 'Monthly limit (RM)'}><input
           className="input"
           inputMode="decimal"
           aria-label={kind === 'SUBSIDY' ? 'Monthly quota (litres)' : 'Monthly limit (RM)'}
@@ -470,11 +473,11 @@ function CardForm({ vehicleId, defaultFuel, onDone }: { vehicleId: string; defau
           value={cap}
           onChange={(e) => setCap(e.target.value)}
           style={{ width: 220 }}
-        />
-        <input className="input" type="date" aria-label="Kept for this vehicle from" value={since} onChange={(e) => setSince(e.target.value)} style={{ width: 'auto' }} />
+        /></Named>
+        <Named label="Kept for this vehicle from"><input className="input" type="date" aria-label="Kept for this vehicle from" value={since} onChange={(e) => setSince(e.target.value)} style={{ width: 'auto' }} /></Named>
       </div>
-      <input className="input" aria-label="Kept by" placeholder="Who keeps the card" value={holder} onChange={(e) => setHolder(e.target.value)} />
-      <input className="input" aria-label="Reason" placeholder="Reason (required)" value={reason} onChange={(e) => setReason(e.target.value)} />
+      <Named label="Kept by"><input className="input" aria-label="Kept by" placeholder="Who keeps the card" value={holder} onChange={(e) => setHolder(e.target.value)} /></Named>
+      <Named label="Reason"><input className="input" aria-label="Reason" placeholder="Reason (required)" value={reason} onChange={(e) => setReason(e.target.value)} /></Named>
       <label className="small" style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
         <input type="checkbox" checked={share} onChange={(e) => setShare(e.target.checked)} />
         This card is also kept for another vehicle. As Transport head, I consent to it being used for both.
@@ -485,7 +488,7 @@ function CardForm({ vehicleId, defaultFuel, onDone }: { vehicleId: string; defau
         </div>
       )}
       {share && (
-        <input className="input" aria-label="Reason for consent" placeholder="Reason for using one card for both (required)" value={shareReason} onChange={(e) => setShareReason(e.target.value)} />
+        <Named label="Reason for consent"><input className="input" aria-label="Reason for consent" placeholder="Reason for using one card for both (required)" value={shareReason} onChange={(e) => setShareReason(e.target.value)} /></Named>
       )}
       <div className="muted small">Only the last 4 digits. Never enter the full card number or the PIN. A shared card has one limit or quota for all its vehicles.</div>
       <div>
@@ -532,8 +535,8 @@ function EndCard({ vehicleId, cardId, onDone }: { vehicleId: string; cardId: str
     );
   return (
     <div className="row" style={{ gap: 6, flexWrap: 'wrap', marginTop: 4 }}>
-      <input className="input" type="date" aria-label="Last day" value={on} onChange={(e) => setOn(e.target.value)} style={{ width: 'auto' }} />
-      <input className="input" aria-label="Reason for ending" placeholder="Reason (required)" value={reason} onChange={(e) => setReason(e.target.value)} style={{ width: 220 }} />
+      <Named label="Last day"><input className="input" type="date" aria-label="Last day" value={on} onChange={(e) => setOn(e.target.value)} style={{ width: 'auto' }} /></Named>
+      <Named label="Reason for ending"><input className="input" aria-label="Reason for ending" placeholder="Reason (required)" value={reason} onChange={(e) => setReason(e.target.value)} style={{ width: 220 }} /></Named>
       <button
         className="btn btn-sm"
         disabled={act.busy || reason.trim().length < 3}
@@ -559,16 +562,16 @@ function FuelForm({ v, onDone }: { v: Row; onDone: () => void }) {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
       <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
-        <Select className="input" aria-label="Vehicle fuel" value={fuelType} onChange={(e) => setFuelType(e.target.value as FuelType)} style={{ width: 'auto' }}>
+        <Named label="Vehicle fuel"><Select className="input" aria-label="Vehicle fuel" value={fuelType} onChange={(e) => setFuelType(e.target.value as FuelType)} style={{ width: 'auto' }}>
           {FUELS.map(([k, l]) => (
             <option key={k} value={k}>
               {l}
             </option>
           ))}
-        </Select>
-        <input className="input" inputMode="decimal" aria-label="Tank size (litres)" placeholder="Tank litres (if known)" value={tank} onChange={(e) => setTank(e.target.value)} style={{ width: 180 }} />
+        </Select></Named>
+        <Named label="Tank size (litres)"><input className="input" inputMode="decimal" aria-label="Tank size (litres)" placeholder="Tank litres (if known)" value={tank} onChange={(e) => setTank(e.target.value)} style={{ width: 180 }} /></Named>
       </div>
-      <input className="input" aria-label="Reason" placeholder="Reason, e.g. from the vehicle papers" value={reason} onChange={(e) => setReason(e.target.value)} />
+      <Named label="Reason"><input className="input" aria-label="Reason" placeholder="Reason, e.g. from the vehicle papers" value={reason} onChange={(e) => setReason(e.target.value)} /></Named>
       <div>
         <button
           className="btn btn-sm btn-primary"
@@ -615,9 +618,9 @@ function MyVehicle({ m, onDone }: { m: Mine; onDone: () => void }) {
         </button>
       </div>
       <div className="panel-body">
-        <p className="muted small">
+        <Help className="muted small">
           Out with you since {dateTimeLabel(m.outAt)}. Record each fill-up with the receipt photo. Use the vehicle&apos;s card only for this vehicle.
-        </p>
+        </Help>
         {open && (
           <FillForm
             vehicleId={m.id}

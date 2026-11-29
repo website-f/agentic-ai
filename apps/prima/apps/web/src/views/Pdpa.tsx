@@ -1,4 +1,5 @@
 import { Select } from '../SearchSelect';
+import { Named } from '../named';
 import { useEffect, useState } from 'react';
 import { ChatCircleDotsIcon, ClockCountdownIcon, HandshakeIcon, PlusIcon, ShieldWarningIcon } from '@phosphor-icons/react';
 import type { ProofInput } from '@prima/core';
@@ -457,7 +458,7 @@ function SettingsPanel({ s }: { s: PdpaBoard['settings'] }) {
             )}
             {s.canSetKeep && (
               <>
-                <input
+                <Named label="Years to keep the breach register"><input
                   className="input"
                   style={{ width: 90 }}
                   type="number"
@@ -466,7 +467,7 @@ function SettingsPanel({ s }: { s: PdpaBoard['settings'] }) {
                   aria-label="Years to keep the breach register"
                   value={years}
                   onChange={(e) => setYears(e.target.value)}
-                />
+                /></Named>
                 <button
                   className="btn btn-sm"
                   disabled={act.busy || !yearsOk || reason.trim().length < 3}

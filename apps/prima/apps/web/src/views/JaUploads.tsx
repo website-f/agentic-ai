@@ -1,3 +1,4 @@
+import { Help } from '../help';
 import { useState } from 'react';
 import { fromJaSalaryType2, isJaSalaryType2 } from '@prima/core';
 import { api } from '../api';
@@ -64,10 +65,10 @@ export function JaUploadsPanel() {
   return (
     <section className="panel" style={{ padding: 12, marginBottom: 12 }}>
       <h2 style={{ marginTop: 0 }}>Upload from the JA app</h2>
-      <p className="muted small">
+      <Help className="muted small">
         Build the roster and work out the salary in the JA Group app, save its export as CSV (Excel: Save As, CSV) and upload it here. The OM covering the site or
         the company office uploads, whichever is easier. Lines Prima cannot read are listed with the reason and nothing is guessed.
-      </p>
+      </Help>
 
       {o.rosterSites.length > 0 && (
         <div style={{ marginBottom: 12 }}>
@@ -111,7 +112,7 @@ export function JaUploadsPanel() {
         <div style={{ marginBottom: 12 }}>
           <strong>Guard salary</strong>
           <div className="muted small">
-            Upload JA's Monthly Salary Type 2 report saved as CSV as it is, or a file with these columns: {PAY_COLUMNS.join(', ')} (amounts in RM; net must be gross less the deductions). Prima keeps it as JA's pay for the month and does not pay from
+            Upload JA's Monthly Salary Type 2 report saved as CSV as it is, or a file with these columns: {PAY_COLUMNS.join(', ')} (amounts in RM; net must be gross less the deductions). Prima keeps it as JA's pay for the month, checks the guard pay run against it guard by guard, and does not pay from
             it. <a href={templateHref(PAY_COLUMNS)} download="ja-salary-template.csv">Template</a>
           </div>
           <div className="row" style={{ flexWrap: 'wrap', gap: 8, marginTop: 6 }}>

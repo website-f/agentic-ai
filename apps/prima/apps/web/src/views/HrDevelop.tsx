@@ -1,4 +1,5 @@
 import { Select } from '../SearchSelect';
+import { Named } from '../named';
 import { useState } from "react";
 import { api } from "../api";
 import type { StaffLangId } from "../api/types";
@@ -267,7 +268,7 @@ export function AppraisalsPanel({ mine = false }: { mine?: boolean }) {
                   )}
                   {r.canComment && (
                     <div className="hp-inline">
-                      <input className="input" placeholder="Your comment (optional)" aria-label="Your comment on the appraisal" value={v(`${r.id}:c`)} onChange={(e) => set(`${r.id}:c`, e.target.value)} />
+                      <Named label="Your comment on the appraisal"><input className="input" placeholder="Your comment (optional)" aria-label="Your comment on the appraisal" value={v(`${r.id}:c`)} onChange={(e) => set(`${r.id}:c`, e.target.value)} /></Named>
                       <button className="btn btn-sm btn-primary" disabled={act.busy} onClick={() => void act.run(() => api.commentAppraisal(r.id, v(`${r.id}:c`)), "Thank you.").then(() => b.reload())}>
                         I have read it
                       </button>
@@ -275,7 +276,7 @@ export function AppraisalsPanel({ mine = false }: { mine?: boolean }) {
                   )}
                   {r.canClose && (
                     <div className="hp-inline">
-                      <input className="input" placeholder="Comment (needed)" aria-label={`Closing comment for ${r.name}`} value={v(`${r.id}:n`)} onChange={(e) => set(`${r.id}:n`, e.target.value)} />
+                      <Named label={`Closing comment for ${r.name}`}><input className="input" placeholder="Comment (needed)" aria-label={`Closing comment for ${r.name}`} value={v(`${r.id}:n`)} onChange={(e) => set(`${r.id}:n`, e.target.value)} /></Named>
                       <button className="btn btn-sm" disabled={act.busy || !v(`${r.id}:n`).trim()} onClick={() => void act.run(() => api.closeAppraisal(r.id, v(`${r.id}:n`)), "Closed.").then(() => b.reload())}>
                         Close
                       </button>
@@ -439,13 +440,15 @@ export function PoliciesPanel({ mine = false, briefing = false }: { mine?: boole
                     </div>
                   )}
                   <div className="hx-row-actions">
-                    <Select className="select" aria-label="Language" value={lang} onChange={(e) => setReadLang({ ...readLang, [r.id]: e.target.value as Lang })}>
-                      {r.copies.map((c) => (
-                        <option key={c.lang} value={c.lang}>
-                          {c.label}
-                        </option>
-                      ))}
-                    </Select>
+                    <Named label="Language">
+                      <Select className="select" aria-label="Language" value={lang} onChange={(e) => setReadLang({ ...readLang, [r.id]: e.target.value as Lang })}>
+                        {r.copies.map((c) => (
+                          <option key={c.lang} value={c.lang}>
+                            {c.label}
+                          </option>
+                        ))}
+                      </Select>
+                    </Named>
                     <button className="btn btn-sm" aria-expanded={open === r.id} onClick={() => setOpen(open === r.id ? null : r.id)}>
                       {open === r.id ? "Hide" : "Read"}
                     </button>

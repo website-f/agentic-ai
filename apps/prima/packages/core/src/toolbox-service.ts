@@ -329,7 +329,7 @@ export class ToolboxService {
       const users = (await this.store.list('users')).filter((u) => u.role === 'pwvsb_officer' && u.department === dept && !u.integration);
       L('2', `Kakitangan: ${users.length}`, 'HR');
       const ids = new Set(users.map((u) => u.id));
-      const leave = (await this.store.list('leaveRequests', {}).catch(() => [])).filter((l) => users.some((u) => u.personId === l.personId) && l.status !== 'rejected' && l.to >= on && l.from <= addDays(on, 14));
+      const leave = (await this.store.list('leaveRequests', {}).catch(() => [])).filter((l) => users.some((u) => u.personId === l.personId) && l.status !== 'rejected' && l.status !== 'cancelled' && l.to >= on && l.from <= addDays(on, 14));
       L('2', `Cuti dalam 2 minggu: ${leave.length}`, 'HR');
       const tasks = (await this.store.list('workTasks', {}).catch(() => [])).filter((t) => ids.has(t.userId) && t.status === 'open');
       const late = tasks.filter((t) => dateOf(t.dueAt) < on);
@@ -936,7 +936,7 @@ export class ToolboxService {
     const go = { view: 'meetings' as const };
     if (b) {
       const late = b.rows.filter((r) => r.late);
-      if (late.length && (this.wide(user) || b.rows.length === 1)) items.push({ tone: 'warn', tag: 'Toolbox', title: `${late.length} mesyuarat toolbox belum disahkan dalam 2 minggu`, detail: late.slice(0, 4).map((r) => r.name).join(', '), go });
+      if (late.length && (this.wide(user) || b.rows.length === 1)) items.push({ tone: 'warn', tag: 'Toolbox', title: `${late.length} toolbox ${late.length === 1 ? 'meeting' : 'meetings'} not confirmed within 2 weeks`, detail: late.slice(0, 4).map((r) => r.name).join(', '), go });
       const dir = b.rows.filter((r) => r.directorMissed);
       if (dir.length && (this.doa(user) || user.opsTier === 'ceo')) items.push({ tone: 'warn', tag: 'Toolbox', title: `Lawatan pengarah pusat: tiada (${dir.length})`, detail: dir.slice(0, 4).map((r) => r.name).join(', '), go });
     }

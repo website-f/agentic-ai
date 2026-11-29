@@ -1,4 +1,6 @@
 import { Select } from '../SearchSelect';
+import { Help } from '../help';
+import { Named } from '../named';
 import { useState } from 'react';
 import { BuildingsIcon, CoinsIcon, FileTextIcon, ScalesIcon, ShieldWarningIcon, UmbrellaIcon } from '@phosphor-icons/react';
 import { RecordButton } from './RecordForm';
@@ -11,6 +13,8 @@ import { SopHelp } from '../sop/SopHelp';
 import { Chip, Drawer, ErrorNotice, ExpiryChip, Loading, dateLabel, dateTimeLabel, useAction, useLoad, type Tone } from '../ui';
 import { DataTable, useTableState, type DtColumn, type DtFilter } from '../DataTable';
 import '../styles/biz.css';
+import { ProofPicker } from './Proof';
+import type { ProofInput } from '@prima/core';
 
 type Tab = 'alerts' | 'policies' | 'premiums' | 'claims' | 'guarantees' | 'companies' | 'history';
 
@@ -158,7 +162,13 @@ export function InsuranceView() {
       {tab === 'alerts' && <Alerts data={data} />}
       {tab === 'policies' && <Policies data={data} />}
       {tab === 'premiums' && <Premiums data={data} />}
-      {tab === 'claims' && <Claims data={data} />}
+      {tab === 'claims' && (
+        <>
+          <CasesToCheck data={data} />
+          <Claims data={data} />
+          <ClientClaims data={data} />
+        </>
+      )}
       {tab === 'guarantees' && <Guarantees data={data} />}
       {tab === 'companies' && <Companies data={data} />}
       {tab === 'history' && <History data={data} />}
@@ -458,6 +468,7 @@ const CLAIM_COLUMNS: DtColumn<ClaimRow>[] = [
         <strong>{r.claim.what}</strong>
         <span className="bz-sub" style={{ display: 'block' }}>
           <span className="mono">{r.claim.ref}</span> · {r.policyLabel}
+          {r.caseId ? ' · opened from the case' : ''}
         </span>
       </>
     ),
@@ -596,7 +607,7 @@ function ClaimDrawer({ row: r, onClose }: { row: ClaimRow; onClose: () => void }
         <Chip tone={s.tone}>{s.label}</Chip>
       </div>
       <Steps steps={claimSteps(c)} />
-      <p className="bz-note">Staff record each step with its reference. Prima does not contact the insurer, accept offers by itself or receive money.</p>
+      <Help className="bz-note">Staff record each step with its reference. Prima does not contact the insurer, accept offers by itself or receive money.</Help>
       {!r.covered && (
         <div className="notice" data-tone="warn">
           The incident date is outside the policy period. Check cover with the insurer or broker.
@@ -685,7 +696,7 @@ function ClaimDrawer({ row: r, onClose }: { row: ClaimRow; onClose: () => void }
         <div className="bz-act">
           {input('note', 'Comment (why the company accepts)')}
           <div className="bz-actions">
-            <button className="btn btn-primary btn-sm" disabled={act.busy} onClick={() => step('accept', { note: f.note }, 'Offer accepted. Finance records the money when it arrives.')}>
+            <button className="btn btn-primary btn-sm btn-decide-yes" disabled={act.busy} onClick={() => step('accept', { note: f.note }, 'Offer accepted. Finance records the money when it arrives.')}>
               Accept offer for the company
             </button>
           </div>
@@ -1233,5 +1244,199 @@ function History({ data }: { data: Insurance }) {
         empty={<Empty title="No past policies yet." />}
       />
     </Card>
+  );
+}
+
+/** Flow gap 4 (Fauzan, 28 Nov 2026): serious cases with no insurance decision, with the days left to tell the insurer. */
+function CasesToCheck({ data }: { data: Insurance }) {
+  if (!data.casesToCheck.length) return null;
+  return (
+    <section className="panel">
+      <div className="panel-head">
+        <h2>Serious cases to check for insurance</h2>
+        <span className="muted small">Open the claim from the case (its report and photos go with it), or say why there is none</span>
+      </div>
+      <div className="list">
+        {data.casesToCheck.map((r) => (
+          <CaseToCheck key={r.caseId} r={r} />
+        ))}
+      </div>
+    </section>
+  );
+}
+
+function CaseToCheck({ r }: { r: Insurance['casesToCheck'][number] }) {
+  const act = useAction();
+  const [mode, setMode] = useState<null | 'claim' | 'no_claim'>(null);
+  const [policyId, setPolicyId] = useState(r.policies[0]?.id ?? '');
+  const [amount, setAmount] = useState('');
+  const [note, setNote] = useState('');
+  return (
+    <div className="list-item" style={{ flexDirection: 'column', alignItems: 'stretch', gap: 6 }}>
+      <div className="row" style={{ justifyContent: 'space-between', gap: 6, flexWrap: 'wrap' }}>
+        <div>
+          <div style={{ fontWeight: 600 }}>{r.title}</div>
+          <div className="muted small">
+            {r.ref} · {r.severity} · {r.companyName} · incident {dateLabel(r.incidentOn)}
+          </div>
+        </div>
+        <Chip tone={r.noticeLeft < 7 ? 'crit' : 'warn'}>{r.noticeLeft >= 0 ? `${r.noticeLeft} days to tell the insurer` : `Notice ${-r.noticeLeft} days late`}</Chip>
+      </div>
+      {r.can && (
+        <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
+          <button className="btn btn-sm" aria-pressed={mode === 'claim'} disabled={!r.policies.length} onClick={() => setMode(mode === 'claim' ? null : 'claim')}>
+            Open claim
+          </button>
+          <button className="btn btn-sm" aria-pressed={mode === 'no_claim'} onClick={() => setMode(mode === 'no_claim' ? null : 'no_claim')}>
+            No claim
+          </button>
+          {!r.policies.length && <span className="muted small">No policy covers the incident date.</span>}
+        </div>
+      )}
+      {mode === 'claim' && (
+        <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
+          <Named label="Policy">
+            <select className="input" aria-label="Policy" value={policyId} onChange={(e) => setPolicyId(e.target.value)}>
+              {r.policies.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.label}
+                </option>
+              ))}
+            </select>
+          </Named>
+          <Named label="Amount to claim"><input className="input" inputMode="decimal" aria-label="Amount to claim" placeholder="RM, an estimate is fine" value={amount} onChange={(e) => setAmount(e.target.value)} /></Named>
+          <button className="btn btn-primary btn-sm" disabled={act.busy || !policyId || !(Number(amount) > 0)} onClick={() => act.run(() => api.caseInsurance(r.caseId, { action: 'claim', policyId, amountClaimed: Number(amount), note }), 'Claim opened. Tell the insurer next.')}>
+            Open the claim
+          </button>
+        </div>
+      )}
+      {mode === 'no_claim' && (
+        <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
+          <Named label="Why no claim"><input className="input" aria-label="Why no claim" placeholder="For example: nothing lost, below the excess" value={note} onChange={(e) => setNote(e.target.value)} /></Named>
+          <button className="btn btn-primary btn-sm" disabled={act.busy || note.trim().length < 5} onClick={() => act.run(() => api.caseInsurance(r.caseId, { action: 'no_claim', note }), 'Saved: no claim.')}>
+            Save
+          </button>
+        </div>
+      )}
+      <ErrorNotice error={act.error} />
+    </div>
+  );
+}
+
+const CLIENT_CLAIM_STATUS: Record<Insurance['clientClaims'][number]['claim']['status'], { tone: Tone; label: string }> = {
+  received: { tone: 'warn', label: 'To decide' },
+  agreed: { tone: 'warn', label: 'Agreed, to pay' },
+  disputed: { tone: 'info', label: 'Disputed' },
+  settled: { tone: 'info', label: 'Paid, to recover' },
+  closed: { tone: 'ok', label: 'Closed' },
+};
+
+/** Flow gap 4: a client's loss claim on a case, from agreed to paid and recovered. Recorded from the case itself. */
+function ClientClaims({ data }: { data: Insurance }) {
+  if (!data.clientClaims.length) return null;
+  return (
+    <section className="panel">
+      <div className="panel-head">
+        <h2>Client loss claims</h2>
+        <span className="muted small">Agreed by the company manager, paid or credited by Finance, then recovered from the insurer or, only with signed consent, the guard</span>
+      </div>
+      <div className="list">
+        {data.clientClaims.map((r) => (
+          <ClientClaimLine key={r.caseId} r={r} />
+        ))}
+      </div>
+    </section>
+  );
+}
+
+function ClientClaimLine({ r }: { r: Insurance['clientClaims'][number] }) {
+  const act = useAction();
+  const cc = r.claim;
+  const [note, setNote] = useState('');
+  const [amount, setAmount] = useState('');
+  const [ref, setRef] = useState('');
+  const [on, setOn] = useState('');
+  const [how, setHow] = useState<'paid' | 'credit_note'>('credit_note');
+  const [from, setFrom] = useState<'insurer' | 'guard' | 'none'>(r.insuranceClaimRef ? 'insurer' : 'none');
+  const [proof, setProof] = useState<ProofInput[]>([]);
+  const s = CLIENT_CLAIM_STATUS[cc.status];
+  const step = (action: Parameters<typeof api.caseClientClaim>[1], body: Record<string, unknown>, done: string) => act.run(() => api.caseClientClaim(r.caseId, action, body), done);
+  return (
+    <div className="list-item" style={{ flexDirection: 'column', alignItems: 'stretch', gap: 6 }}>
+      <div className="row" style={{ justifyContent: 'space-between', gap: 6, flexWrap: 'wrap' }}>
+        <div>
+          <div style={{ fontWeight: 600 }}>{cc.what}</div>
+          <div className="muted small">
+            {r.ref} · {r.companyName} · client asks {rm(cc.amount)} ({cc.clientRef})
+            {cc.decided ? ` · ${cc.status === 'disputed' ? 'disputed' : `agreed ${rm(cc.decided.amount)}`} by ${cc.decided.by}` : ''}
+            {cc.settled ? ` · ${cc.settled.how === 'paid' ? 'paid' : 'credited'} ${dateLabel(cc.settled.on)} (${cc.settled.ref})` : ''}
+            {cc.recovery ? ` · ${cc.recovery.from === 'none' ? `not recovered: ${cc.recovery.note}` : `recovered ${rm(cc.recovery.amount)} from the ${cc.recovery.from}`}` : ''}
+          </div>
+        </div>
+        <Chip tone={s.tone}>{s.label}</Chip>
+      </div>
+      {r.can.decide && (
+        <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
+          <Named label="Comment"><input className="input" aria-label="Comment" placeholder="What you checked" value={note} onChange={(e) => setNote(e.target.value)} /></Named>
+          <Named label="Amount agreed"><input className="input" inputMode="decimal" aria-label="Amount agreed" placeholder={`Up to ${rm(cc.amount)}`} value={amount} onChange={(e) => setAmount(e.target.value)} /></Named>
+          <button className="btn btn-primary btn-sm" disabled={act.busy || !note.trim()} onClick={() => step('agree', { note, amount: amount ? Number(amount) : undefined }, 'Claim agreed.')}>
+            Agree
+          </button>
+          {cc.status === 'received' && (
+            <button className="btn btn-sm" disabled={act.busy || !note.trim()} onClick={() => step('dispute', { note }, 'Claim disputed.')}>
+              Dispute
+            </button>
+          )}
+          {cc.status === 'disputed' && (
+            <button className="btn btn-sm" disabled={act.busy || !note.trim()} onClick={() => step('drop', { note }, 'Closed with nothing paid.')}>
+              Close, nothing paid
+            </button>
+          )}
+        </div>
+      )}
+      {r.can.settle && (
+        <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
+          <Named label="How">
+            <select className="input" aria-label="How" value={how} onChange={(e) => setHow(e.target.value === 'paid' ? 'paid' : 'credit_note')}>
+              <option value="credit_note">Credit note on the invoice</option>
+              <option value="paid">Paid to the client</option>
+            </select>
+          </Named>
+          <Named label="Reference"><input className="input" aria-label="Reference" placeholder={how === 'paid' ? 'Bank reference' : 'Credit note number'} value={ref} onChange={(e) => setRef(e.target.value)} /></Named>
+          <Named label="Date"><input className="input" type="date" aria-label="Date" value={on} onChange={(e) => setOn(e.target.value)} /></Named>
+          <button className="btn btn-primary btn-sm" disabled={act.busy || !ref.trim() || !on} onClick={() => step('settle', { how, ref, on }, 'Payment recorded.')}>
+            Record
+          </button>
+        </div>
+      )}
+      {r.can.recover && (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+          <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
+            <Named label="Recover from">
+              <select className="input" aria-label="Recover from" value={from} onChange={(e) => setFrom(e.target.value as typeof from)}>
+                <option value="insurer" disabled={!r.insuranceClaimRef}>
+                  The insurer{r.insuranceClaimRef ? ` (${r.insuranceClaimRef})` : ' (open the claim from the case first)'}
+                </option>
+                <option value="guard">The guard, with signed consent</option>
+                <option value="none">Not recovered</option>
+              </select>
+            </Named>
+            {from === 'guard' && (
+              <>
+                <Named label="Guard"><input className="input" aria-label="Guard" placeholder="Guard's name or staff number" value={ref} onChange={(e) => setRef(e.target.value)} /></Named>
+                <Named label="Amount the guard repays"><input className="input" inputMode="decimal" aria-label="Amount the guard repays" value={amount} onChange={(e) => setAmount(e.target.value)} /></Named>
+              </>
+            )}
+            <Named label="Note"><input className="input" aria-label="Note" placeholder={from === 'none' ? 'Why it is not recovered' : 'Short note'} value={note} onChange={(e) => setNote(e.target.value)} /></Named>
+          </div>
+          {from === 'guard' && <ProofPicker site={null} refText={`${r.ref} guard consent`} items={proof} onChange={setProof} documentsOnly required />}
+          <button className="btn btn-primary btn-sm" style={{ alignSelf: 'flex-start' }} disabled={act.busy || !note.trim()} onClick={() => step('recover', { from, note, ref, amount: amount ? Number(amount) : undefined, proof }, 'Recovery recorded.')}>
+            Record recovery
+          </button>
+          <Help className="muted small">Prima keeps the guard's consent and the amount. It never changes pay by itself; HR deducts only as the consent allows.</Help>
+        </div>
+      )}
+      <ErrorNotice error={act.error} />
+    </div>
   );
 }

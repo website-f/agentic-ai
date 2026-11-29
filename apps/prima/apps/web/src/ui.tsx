@@ -42,8 +42,11 @@ export function ToastHost({ children }: { children: ReactNode }) {
   }, []);
   useEffect(() => {
     if (!msg) return;
-    const t = setTimeout(() => setMsg(null), 3800);
-    return () => clearTimeout(t);
+    // Count the 3.8 seconds from when the message is painted: the screen refresh that follows a change can keep a slow
+    // phone busy for a few seconds, and the message must not run out before anyone could see it.
+    let t: ReturnType<typeof setTimeout> | undefined;
+    const f = requestAnimationFrame(() => { t = setTimeout(() => setMsg(null), 3800); });
+    return () => { cancelAnimationFrame(f); if (t) clearTimeout(t); };
   }, [msg]);
   return (
     <ToastContext.Provider value={setMsg}>

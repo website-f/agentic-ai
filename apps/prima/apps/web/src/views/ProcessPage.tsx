@@ -1,3 +1,4 @@
+import { Help } from '../help';
 import { useState } from 'react';
 import { api } from '../api';
 import { ErrorNotice, Loading, useLoad } from '../ui';
@@ -42,7 +43,7 @@ export function ProcessPanel() {
           {open ? 'Tutup' : `Lihat ${data.rows.length} proses`}
         </button>
       </div>
-      <p className="muted small">Pemilik, pelulus, sasaran masa dan tempoh simpanan rekod bagi setiap proses, daripada peraturan dalam Prima. Baca sahaja.</p>
+      <Help className="muted small">Pemilik, pelulus, sasaran masa dan tempoh simpanan rekod bagi setiap proses, daripada peraturan dalam Prima. Baca sahaja.</Help>
       {open && (
         <>
           <DataTable

@@ -29,6 +29,23 @@ function isPoolBusy(err: unknown): boolean {
   }
 }
 
+/**
+ * A request the body reader refused before Prima saw it (penetration test, 29 Nov 2026): too large, or not readable as
+ * JSON. Read through the property descriptor so no accessor on an untrusted object runs.
+ */
+function bodyRefusal(err: unknown): 413 | 400 | 415 | null {
+  try {
+    if (!(err instanceof Error)) return null;
+    const type = Object.getOwnPropertyDescriptor(err, 'type')?.value;
+    if (type === 'entity.too.large') return 413;
+    if (type === 'entity.parse.failed' || type === 'entity.verify.failed' || type === 'request.size.invalid') return 400;
+    if (type === 'charset.unsupported' || type === 'encoding.unsupported') return 415;
+  } catch {
+    /* fall through to the generic answer */
+  }
+  return null;
+}
+
 /** Maps domain errors to HTTP. Rule blocks return the findings so the screen can show why. */
 @Catch()
 export class DomainErrors implements ExceptionFilter {
@@ -37,7 +54,10 @@ export class DomainErrors implements ExceptionFilter {
   catch(err: unknown, host: ArgumentsHost): void {
     const res = host.switchToHttp().getResponse<Response>();
     if (err instanceof HttpException) {
-      res.status(err.getStatus()).json({ message: err.message });
+      // A locked or remotely signed-out tab (rule WEB-IDLE-LOCK) tells the screen so with a fixed code.
+      const body = err.getResponse();
+      const code = body && typeof body === 'object' && (body as { code?: unknown }).code === 'session_locked' ? 'session_locked' : undefined;
+      res.status(err.getStatus()).json(code ? { message: err.message, code } : { message: err.message });
     } else if (err instanceof RuleBlocked) {
       res.status(422).json({ message: err.message, findings: err.findings });
     } else if (err instanceof AccessDenied) {
@@ -55,6 +75,16 @@ export class DomainErrors implements ExceptionFilter {
       res.status(503).json({ message: err.message });
     } else if (err instanceof UnknownUser) {
       res.status(401).json({ message: 'Sign in again.' });
+    } else if (bodyRefusal(err)) {
+      const status = bodyRefusal(err)!;
+      res.status(status).json({
+        message:
+          status === 413
+            ? 'This is too large to send. Make the photo or file smaller (each photo up to 700 KB) and try again.'
+            : status === 415
+              ? 'Prima could not read what was sent. Send it as plain JSON.'
+              : 'Prima could not read what was sent. Reload the page and try again.',
+      });
     } else if (isPoolBusy(err)) {
       this.log.error(`server_busy reference=${randomUUID()} category=database_busy`);
       res.setHeader?.('Retry-After', '5');

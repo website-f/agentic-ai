@@ -1,8 +1,11 @@
+import { Help } from '../help';
+import { Named } from '../named';
 import { useState } from 'react';
 import type { RemoteStep } from '@prima/core';
 import { api, type MyRemote, type RemoteBoard } from '../api';
 import { Chip, Drawer, ErrorNotice, Kpi, Loading, dateLabel, hhmm, useAction, useLoad, type Tone } from '../ui';
 import { gps } from './Camera';
+import { Kpis } from '../kpis';
 
 const WEEKDAY = ['', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 const STEP: Record<RemoteStep, { label: string; tone: Tone }> = {
@@ -56,10 +59,10 @@ export function MyRemoteSection() {
       <div className="panel-head">
         <div>
           <h3>Working from home</h3>
-          <div className="muted small">
+          <Help className="muted small">
             On a home day you post a plan, check in at {data.rules.checkIns.times.join(' and ')} and report what you finished. Your work is checked, not your
             screen.
-          </div>
+          </Help>
         </div>
         {cur?.status === 'approved' && (
           <Chip tone={data.homeToday ? 'info' : 'neutral'}>{data.homeToday ? 'Home day today' : `Home on ${days(cur.days)}`}</Chip>
@@ -145,10 +148,10 @@ function ApplyForm({ data }: { data: MyRemote }) {
   };
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-      <p className="small">
+      <Help className="small">
         This is a written application for a flexible working arrangement (Employment Act 1955 s.60P). Your manager must answer in writing within{' '}
         {data.rules.answerDays} days and give the reason if they refuse.
-      </p>
+      </Help>
       <div className="field">
         <span className="label">Days at home</span>
         <div className="seg" style={{ alignSelf: 'flex-start', flexWrap: 'wrap' }}>
@@ -258,14 +261,14 @@ function TodayAtHome({ v, suggested }: { v: DayView; suggested: string[] }) {
                 <div style={{ fontWeight: 600 }}>{t.text}</div>
                 {t.output && <div className="muted small">{t.output}</div>}
                 {t.status === 'planned' && !reported && (
-                  <input
+                  <Named label={`Output for ${t.text}`}><input
                     className="input"
                     style={{ marginTop: 4 }}
                     placeholder="What came out of it (file, record number, one sentence)"
                     aria-label={`Output for ${t.text}`}
                     value={outputs[t.id] ?? ''}
                     onChange={(e) => setOutputs((o) => ({ ...o, [t.id]: e.target.value }))}
-                  />
+                  /></Named>
                 )}
               </div>
               {t.status === 'planned' && !reported ? (
@@ -280,14 +283,14 @@ function TodayAtHome({ v, suggested }: { v: DayView; suggested: string[] }) {
         </div>
         {!reported && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 6, marginTop: 6 }}>
-            <textarea
+            <Named label="Tasks"><textarea
               className="textarea"
               rows={3}
               placeholder={d?.plan ? 'Add tasks, one per line' : 'Your tasks for today, one per line'}
               aria-label="Tasks"
               value={newTasks}
               onChange={(e) => setNewTasks(e.target.value)}
-            />
+            /></Named>
             {suggested.length > 0 && !newTasks && (
               <button className="btn btn-sm" style={{ alignSelf: 'flex-start' }} onClick={() => setNewTasks(suggested.join('\n'))}>
                 Fill from my open tasks ({suggested.length})
@@ -312,13 +315,13 @@ function TodayAtHome({ v, suggested }: { v: DayView; suggested: string[] }) {
         <div className="small muted">{s.checkIns.map((c) => `${c.due}${c.at ? ` answered ${hhmm(c.at)}${c.note ? `: ${c.note}` : ''}` : ''}`).join(' · ')}</div>
         {due && !reported && (
           <div className="row" style={{ gap: 6, marginTop: 6 }}>
-            <input
+            <Named label="Check-in note"><input
               className="input"
               placeholder="One line: what you are working on"
               aria-label="Check-in note"
               value={note}
               onChange={(e) => setNote(e.target.value)}
-            />
+            /></Named>
             <button
               className="btn btn-sm btn-primary"
               disabled={act.busy || note.trim().length < 3}
@@ -349,21 +352,21 @@ function TodayAtHome({ v, suggested }: { v: DayView; suggested: string[] }) {
           </div>
         ) : (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-            <textarea
+            <Named label="Report"><textarea
               className="textarea"
               rows={3}
               placeholder="What you finished today"
               aria-label="Report"
               value={summary}
               onChange={(e) => setSummary(e.target.value)}
-            />
-            <input
+            /></Named>
+            <Named label="Blockers"><input
               className="input"
               placeholder="Anything blocking you (optional)"
               aria-label="Blockers"
               value={blockers}
               onChange={(e) => setBlockers(e.target.value)}
-            />
+            /></Named>
             <button
               className="btn btn-sm btn-primary"
               style={{ alignSelf: 'flex-start' }}
@@ -394,12 +397,12 @@ export function RemoteBoardView() {
   const missesToday = home.reduce((n, p) => n + (p.today?.status.misses ?? 0), 0);
   return (
     <>
-      <p className="muted small">
+      <Help className="muted small">
         Staff working from home post a plan within {data.rules.planMin} minutes of signing in, check in at {data.rules.checkIns.times.join(' and ')} and report
         at the end of the day. You review the work. {data.rules.pattern.misses} or more misses in their last {data.rules.pattern.days} home days asks you to
         talk to them; nothing is decided automatically.
-      </p>
-      <div className="kpis">
+      </Help>
+      <Kpis>
         <Kpi label="Home today" value={home.length} />
         <Kpi label="Signed in" value={signedIn.length} />
         <Kpi label="Misses today" value={missesToday} tone={missesToday ? 'warn' : 'ok'} />
@@ -409,7 +412,7 @@ export function RemoteBoardView() {
           value={data.applications.filter((a) => a.canDecide).length}
           tone={data.applications.some((a) => a.canDecide) ? 'warn' : 'ok'}
         />
-      </div>
+      </Kpis>
       <section className="panel">
         <h3>Working from home</h3>
         <div className="list">
@@ -462,10 +465,10 @@ export function RemoteBoardView() {
           </div>
         </section>
       )}
-      <p className="muted small">
+      <Help className="muted small">
         No screenshots, keystrokes, camera or following the location at home: the location is checked once at the start of a home day and only the distance is
         kept. Staff are told this in writing before they apply.
-      </p>
+      </Help>
       {open && <PersonDrawer p={open} onClose={() => setOpen(null)} />}
     </>
   );
@@ -494,9 +497,9 @@ function ReviewRow({ r }: { r: RemoteBoard['toReview'][number] }) {
       {d.report!.blockers && <div className="small muted">Blockers: {d.report!.blockers}</div>}
       {r.canDecide ? (
         <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
-          <input className="input" placeholder="Comment (needed to accept or query)" aria-label="Review note" value={note} onChange={(e) => setNote(e.target.value)} />
+          <Named label="Review note"><input className="input" placeholder="Comment (needed to accept or query)" aria-label="Review note" value={note} onChange={(e) => setNote(e.target.value)} /></Named>
           <button
-            className="btn btn-sm btn-primary"
+            className="btn btn-sm btn-primary btn-decide-yes"
             disabled={act.busy || !note.trim()}
             onClick={() => act.run(() => api.remoteReview(d.id, 'accepted', note), 'Day accepted.')}
           >
@@ -552,18 +555,18 @@ function ApplicationRow({ a }: { a: RemoteBoard['applications'][number] }) {
       <Readiness r={a.readiness} />
       {a.canDecide ? (
         <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
-          <input
+          <Named label="Answer"><input
             className="input"
             placeholder={a.readiness.ready ? 'Written answer (a short reason to approve; grounds to refuse)' : 'Written answer (a reason is needed to approve an exception, or to refuse)'}
             aria-label="Answer"
             value={note}
             onChange={(e) => setNote(e.target.value)}
-          />
-          <button className="btn btn-sm btn-primary" disabled={act.busy || !note.trim()} onClick={() => act.run(() => api.remoteDecide(x.id, true, note), 'Approved.')}>
+          /></Named>
+          <button className="btn btn-sm btn-primary btn-decide-yes" disabled={act.busy || !note.trim()} onClick={() => act.run(() => api.remoteDecide(x.id, true, note), 'Approved.')}>
             Approve
           </button>
           <button
-            className="btn btn-sm"
+            className="btn btn-sm btn-decide-no"
             disabled={act.busy || note.trim().length < 10}
             onClick={() => act.run(() => api.remoteDecide(x.id, false, note), 'Refused in writing.')}
           >

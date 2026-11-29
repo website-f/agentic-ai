@@ -989,6 +989,9 @@ export class AmExtrasService {
     if (!(rate > 0)) throw new BadRequest('Give the price per night.');
     if (rate > listRate) throw new BadRequest(`The price list says RM${listRate}. Ask the Asset Director to change the list instead of charging more.`);
     if (rate < listRate && discountReason.length < 5) throw new BadRequest(`RM${rate} is under the price list (RM${listRate}). Say why.`);
+    // Recheck T17 (28 Nov 2026): more than the set share under the price list is the Asset Director's call.
+    if (rate < listRate * (1 - RULES.integrityChecks.value.discountDirectorPct / 100) && !(this.role(user) === 'team' && user.assetRole === 'director'))
+      throw new BadRequest(`RM${rate} is more than ${RULES.integrityChecks.value.discountDirectorPct}% under the price list (RM${listRate}). The Asset Director enters a discount this big.`);
     return this.store.transaction(async (tx) => {
       // One booking at a time per resort, so two people cannot sell the last room twice.
       await tx.lock?.('amProperties', p.id);

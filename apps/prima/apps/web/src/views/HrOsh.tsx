@@ -1,4 +1,5 @@
 import { Select } from '../SearchSelect';
+import { Named } from '../named';
 import { useState } from "react";
 import { api } from "../api";
 import { Card, Empty } from "../kit";
@@ -81,15 +82,15 @@ export function OfficeOshPanel({ coordinatorOnly = false }: { coordinatorOnly?: 
                   })()}
                   {r.canAppoint && staff.length > 0 && (
                     <div className="hp-inline">
-                      <Select className="select" aria-label={`OSH coordinator for ${r.companyName}`} value={f(k("coord"))} onChange={(e) => set(k("coord"), e.target.value)}>
+                      <Named label="OSH coordinator"><Select className="select" aria-label={`OSH coordinator for ${r.companyName}`} value={f(k("coord"))} onChange={(e) => set(k("coord"), e.target.value)}>
                         <option value="">Choose staff</option>
                         {staff.map((s) => (
                           <option key={s.personId} value={s.personId}>
                             {s.name}
                           </option>
                         ))}
-                      </Select>
-                      <input className="input" placeholder="Training ref (optional)" aria-label={`Training reference for ${r.companyName}`} value={f(k("train"))} onChange={(e) => set(k("train"), e.target.value)} />
+                      </Select></Named>
+                      <Named label="Training reference"><input className="input" placeholder="Training ref (optional)" aria-label={`Training reference for ${r.companyName}`} value={f(k("train"))} onChange={(e) => set(k("train"), e.target.value)} /></Named>
                       <button
                         className="btn btn-sm"
                         disabled={act.busy || !f(k("coord"))}
@@ -193,7 +194,7 @@ export function OfficeOshPanel({ coordinatorOnly = false }: { coordinatorOnly?: 
                             </span>
                             {!i.reported && r.canKeep && (
                               <span className="hp-inline hp-item-act">
-                                <input className="input" placeholder="DOSH reference" aria-label={`DOSH reference for ${d.labels[i.incident]} ${i.occurredOn}`} value={ref[i.id] ?? ""} onChange={(e) => setRef((x) => ({ ...x, [i.id]: e.target.value }))} />
+                                <Named label="DOSH reference"><input className="input" placeholder="DOSH reference" aria-label={`DOSH reference for ${d.labels[i.incident]} ${i.occurredOn}`} value={ref[i.id] ?? ""} onChange={(e) => setRef((x) => ({ ...x, [i.id]: e.target.value }))} /></Named>
                                 <button
                                   className="btn btn-sm"
                                   disabled={act.busy || (ref[i.id] ?? "").trim().length < 3}

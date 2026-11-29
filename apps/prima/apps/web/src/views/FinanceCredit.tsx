@@ -1,3 +1,4 @@
+import { Help } from '../help';
 import { useState } from 'react';
 import { api, type FinControls } from '../api';
 import { Chip, ErrorNotice, dateLabel, dateTimeLabel, useAction, type Tone } from '../ui';
@@ -36,10 +37,10 @@ export function ClientCredit({ v }: { v: FinControls }) {
       <div className="panel-head">
         <h3>Client credit limits</h3>
       </div>
-      <p className="muted small fin-intro">
+      <Help className="muted small fin-intro">
         For private clients. Operations is warned before adding a post for a client over its limit or with an invoice unpaid over {cr.overdueDays} days; they
         may still add it with a reason, which shows here.
-      </p>
+      </Help>
       <ErrorNotice error={act.error} />
       {open.map((o) => (
         <div key={o.id} className="notice fin-inset" data-tone="warn">
@@ -180,10 +181,10 @@ export function SupplierStatements({ v }: { v: FinControls }) {
         </h3>
         <Chip tone={done === s.rows.length ? 'ok' : s.late ? 'crit' : 'warn'}>{`${done} of ${s.rows.length} agreed`}</Chip>
       </div>
-      <p className="muted small fin-intro">
+      <Help className="muted small fin-intro">
         The {s.rows.length} biggest suppliers by money paid in the last 12 months. Compare each supplier&apos;s statement with its balance in SQL Account by{' '}
         {dateLabel(s.dueOn)}; after that the close stays open.
-      </p>
+      </Help>
       <ErrorNotice error={act.error} />
       <DataTable
         label="Supplier statements"

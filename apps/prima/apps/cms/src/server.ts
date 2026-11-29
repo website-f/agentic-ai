@@ -12,6 +12,8 @@ import { Hub, HubError } from './hub';
 import { assess } from './assistant';
 import { localModelConfig, shiftBriefing, type Briefing, type LocalModelConfig } from './local-model';
 import { GateLists, PROFILES, plateEvent, readFromJson, type Vehicle, type Visitor } from './adaptors/anpr';
+import { onvifEvents } from './adaptors/onvif';
+import { DOOR_PROFILES, doorEvent, readDoor } from './adaptors/doors';
 import { fixEvents, type Fix, type Route } from './adaptors/tracker';
 import { handleFrame } from './adaptors/sia-dc09';
 import { CSS, PAGE, SCRIPT } from './dashboard';
@@ -336,6 +338,16 @@ export function handler(cfg: ServerConfig, state: AppState, clock: () => number 
             for (const e of out) hub.ingest(e);
             return saved(res, { events: out.length });
           }
+          case '/ingest/onvif': {
+            const out = onvifEvents(String(data.cameraId ?? ''), String(data.xml ?? ''), hub.directory, new Date(clock()).toISOString());
+            if ('refused' in out) {
+              hub.refuse('onvif', out.refused);
+              throw new HttpError(400, out.refused);
+            }
+            hub.heartbeat(String(data.cameraId), new Date(clock()));
+            for (const e of out.events) hub.ingest(e);
+            return saved(res, { events: out.events.length, ignored: out.ignored });
+          }
           case '/ingest/ja/clock-in':
             if (!hub.clockIn(String(data.shiftId), String(data.at))) throw new HttpError(400, 'Shift not in the directory, or time not valid.');
             return saved(res, { ok: true });
@@ -343,6 +355,24 @@ export function handler(cfg: ServerConfig, state: AppState, clock: () => number 
             if (!hub.checkpoint(String(data.roundId), String(data.at))) throw new HttpError(400, 'Patrol round not in the directory, or time not valid.');
             return saved(res, { ok: true });
           default: {
+            const door = /^\/ingest\/doors\/([a-z0-9-]+)$/.exec(path);
+            if (door) {
+              const profile = DOOR_PROFILES[door[1]];
+              if (!profile) throw new HttpError(404, `No door profile ${door[1]}.`);
+              const read = readDoor(data, profile);
+              if ('refused' in read) {
+                hub.refuse(`door-${door[1]}`, read.refused);
+                throw new HttpError(400, read.refused);
+              }
+              const e = doorEvent(read, hub.directory, new Date(clock()).toISOString());
+              if (e && 'refused' in e) {
+                hub.refuse(`door-${door[1]}`, e.refused);
+                throw new HttpError(400, e.refused);
+              }
+              hub.heartbeat(read.doorId, new Date(clock()));
+              if (e) hub.ingest(e);
+              return saved(res, { kind: e ? e.kind : null });
+            }
             const anpr = /^\/ingest\/anpr\/([a-z0-9-]+)$/.exec(path);
             if (anpr) {
               const profile = PROFILES[anpr[1]];

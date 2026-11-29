@@ -1,4 +1,6 @@
 import { Select } from '../SearchSelect';
+import { Help } from '../help';
+import { Named } from '../named';
 import { useState } from 'react';
 import { api, type SiteHoursBoard } from '../api';
 import { Chip, Drawer, ErrorNotice, Loading, dateTimeLabel, useAction, useLoad } from '../ui';
@@ -6,6 +8,7 @@ import { DataTable, useTableState } from '../DataTable';
 import { PublicHolidaysPanel } from './PublicHolidays';
 import { useRouteTab } from '../App';
 import { SopHelp } from '../sop/SopHelp';
+import { Kpis } from '../kpis';
 
 /**
  * Site man-hours (Fauzan, 6 Nov 2026): each site's allowed man-hours for the month (guards per shift x hours covered a
@@ -70,23 +73,23 @@ function SiteHoursBoardView({ companyId, setCompanyId, tabs }: { companyId: stri
     <div className="page">
       <div className="page-head">
         <h1>Site man-hours</h1>
-        <p className="muted">
+        <Help className="muted">
           Each site may use up to its total man-hours a month: guards per shift x hours covered a day x days in the month, for every post. For
           example 2 guards on 12-hour shifts round the clock for 30 days is 4 people and 1,440 hours. Any site over its total is flagged. The
           Operations Director (private sites) or the OGM (government sites) approves the extra hours with a reason before salary.
-        </p>
-        <p className="small">
+        </Help>
+        <Help className="small">
           {data.approverTier === 'ops_director'
             ? 'You approve extra hours at private sites.'
             : data.approverTier === 'ogm'
               ? 'You approve extra hours at government sites.'
               : 'You can see the hours. The Operations Director or the OGM approves extra hours.'}
-        </p>
-        <p className="notice" data-tone="info">
+        </Help>
+        <Help className="notice" data-tone="info">
           {/* P121: "Test data." only in the test version; on the live app these are real hours. */}
           {api.mode === 'demo' ? 'Test data. ' : ''}Hours worked are clock-in to clock-out inside the rostered shift; hours with no shift (for example a new guard on on-the-job
           training) count in full. A night shift counts in the month it starts.
-        </p>
+        </Help>
         {!data.ready && (
           <p className="notice" data-tone="warn">
             Approvals are not switched on in this database yet. The hours are still counted; nothing can be approved until the pay formulas
@@ -97,24 +100,24 @@ function SiteHoursBoardView({ companyId, setCompanyId, tabs }: { companyId: stri
 
       {tabs}
       <div className="row" style={{ gap: 8, flexWrap: 'wrap', marginBottom: 12 }}>
-        <Select className="input" aria-label="Company" value={data.companyId} onChange={(e) => setCompanyId(e.target.value)}>
+        <Named label="Company"><Select className="input" aria-label="Company" value={data.companyId} onChange={(e) => setCompanyId(e.target.value)}>
           {data.companies.map((c) => (
             <option key={c.id} value={c.id}>
               {c.name}
             </option>
           ))}
-        </Select>
-        <input className="input" type="month" aria-label="Month" value={data.month} onChange={(e) => e.target.value && setMonth(e.target.value)} />
+        </Select></Named>
+        <Named label="Month"><input className="input" type="month" aria-label="Month" value={data.month} onChange={(e) => e.target.value && setMonth(e.target.value)} /></Named>
       </div>
 
-      <div className="kpis" style={{ display: 'grid', gap: 8, gridTemplateColumns: 'repeat(auto-fill, minmax(150px, 1fr))', marginBottom: 12 }}>
+      <Kpis style={{ display: 'grid', gap: 8, gridTemplateColumns: 'repeat(auto-fill, minmax(150px, 1fr))', marginBottom: 12 }}>
         <Kpi label="Sites" value={String(data.totals.sites)} />
         <Kpi label="People needed" value={String(data.totals.people)} />
         <Kpi label="Allowed this month" value={h(data.totals.allowedHours)} />
         <Kpi label="Worked so far" value={h(data.totals.workedHours)} />
         <Kpi label="Over the total" value={String(data.totals.over + data.totals.rosterOver)} tone={data.totals.over + data.totals.rosterOver ? 'crit' : undefined} />
         <Kpi label="Heading over" value={String(data.totals.pace)} tone={data.totals.pace ? 'warn' : undefined} />
-      </div>
+      </Kpis>
 
       {/* P107: the sites as a data table. "Sites to look at" is the Show filter's first choice (flagged), "All sites"
           the other; a site opens its old card (hours, approvals, posts, approval form) in a drawer. */}
@@ -261,18 +264,18 @@ function SiteRow({ r, month, causes }: { r: Row; month: string; causes: SiteHour
       )}
       {r.canApprove && (c.needsApproval > 0 || open) && (
         <div style={{ display: 'grid', gap: 6, gridTemplateColumns: 'repeat(auto-fill, minmax(180px, 1fr))', marginTop: 4 }}>
-          <input className="input" type="number" min={1} step={0.5} aria-label="Extra hours" placeholder="Extra hours" value={extra} onChange={(e) => setExtra(e.target.value)} />
-          <Select className="input" aria-label="Why" value={cause} onChange={(e) => setCause(e.target.value as Cause)}>
+          <Named label="Extra hours"><input className="input" type="number" min={1} step={0.5} aria-label="Extra hours" value={extra} onChange={(e) => setExtra(e.target.value)} /></Named>
+          <Named label="Why"><Select className="input" aria-label="Why" value={cause} onChange={(e) => setCause(e.target.value as Cause)}>
             {causes.map((x) => (
               <option key={x.id} value={x.id}>
                 {x.label}
               </option>
             ))}
-          </Select>
-          <input className="input" aria-label="Reason" placeholder="Reason (kept with the approval)" value={reason} onChange={(e) => setReason(e.target.value)} />
+          </Select></Named>
+          <Named label="Reason"><input className="input" aria-label="Reason" placeholder="Reason (kept with the approval)" value={reason} onChange={(e) => setReason(e.target.value)} /></Named>
           <ErrorNotice error={act.error} />
           <button
-            className="btn btn-primary btn-sm"
+            className="btn btn-primary btn-sm btn-decide-yes"
             disabled={act.busy}
             onClick={() =>
               act.run(() => api.approveSiteHours({ siteId: r.siteId, month, extraHours: Number(extra), cause, reason }), 'Extra hours approved.').then((x) => {

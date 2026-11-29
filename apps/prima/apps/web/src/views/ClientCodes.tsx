@@ -1,3 +1,4 @@
+import { Named } from '../named';
 import { useState } from 'react';
 import { roomProblems, type ProofInput } from '@prima/core';
 import { api, type ClientCodeBoard } from '../api';
@@ -553,10 +554,10 @@ function InspectionForm({ site, code, kind, onDone }: { site: ClientCodeBoard['s
             </div>
             {rooms.map((r, i) => (
               <div key={i} className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
-                <input className="input" style={{ width: 110 }} value={r.name} aria-label="Room name" onChange={(e) => setRooms(rooms.map((x, k) => (k === i ? { ...x, name: e.target.value } : x)))} />
-                <input className="input" style={{ width: 90 }} type="number" step="0.1" aria-label="Floor area m2" placeholder="m2" value={r.areaM2 || ''} onChange={(e) => setRooms(rooms.map((x, k) => (k === i ? { ...x, areaM2: Number(e.target.value) } : x)))} />
-                <input className="input" style={{ width: 90 }} type="number" step="0.1" aria-label="Ceiling m" placeholder="ceiling m" value={r.ceilingM || ''} onChange={(e) => setRooms(rooms.map((x, k) => (k === i ? { ...x, ceilingM: Number(e.target.value) } : x)))} />
-                <input className="input" style={{ width: 90 }} type="number" aria-label="Residents" placeholder="residents" value={r.residents || ''} onChange={(e) => setRooms(rooms.map((x, k) => (k === i ? { ...x, residents: Number(e.target.value) } : x)))} />
+                <Named label="Room name"><input className="input" style={{ width: 110 }} value={r.name} aria-label="Room name" onChange={(e) => setRooms(rooms.map((x, k) => (k === i ? { ...x, name: e.target.value } : x)))} /></Named>
+                <Named label="Floor area m2"><input className="input" style={{ width: 90 }} type="number" step="0.1" aria-label="Floor area m2" placeholder="m2" value={r.areaM2 || ''} onChange={(e) => setRooms(rooms.map((x, k) => (k === i ? { ...x, areaM2: Number(e.target.value) } : x)))} /></Named>
+                <Named label="Ceiling m"><input className="input" style={{ width: 90 }} type="number" step="0.1" aria-label="Ceiling m" value={r.ceilingM || ''} onChange={(e) => setRooms(rooms.map((x, k) => (k === i ? { ...x, ceilingM: Number(e.target.value) } : x)))} /></Named>
+                <Named label="Residents"><input className="input" style={{ width: 90 }} type="number" aria-label="Residents" value={r.residents || ''} onChange={(e) => setRooms(rooms.map((x, k) => (k === i ? { ...x, residents: Number(e.target.value) } : x)))} /></Named>
               </div>
             ))}
             <button className="btn btn-sm" style={{ alignSelf: 'flex-start' }} onClick={() => setRooms([...rooms, { name: `Room ${rooms.length + 1}`, areaM2: 0, ceilingM: 0, residents: 0 }])}>

@@ -1,4 +1,5 @@
 import { Select } from '../SearchSelect';
+import { Help } from '../help';
 import { useState } from "react";
 import { api } from "../api";
 import type { DirectorOfficeCounter } from "../api/types";
@@ -13,6 +14,7 @@ import {
   dateTimeLabel,
   useLoad,
 } from "../ui";
+import { Kpis } from '../kpis';
 
 const MONTH = [
   "Jan",
@@ -112,11 +114,11 @@ export function DirectorOfficeCounterPanel() {
           ))}
         </Select>
       </div>
-      <p className="muted small" style={{ margin: "0 0 8px" }}>
+      <Help className="muted small" style={{ margin: "0 0 8px" }}>
         A weekly report counts in the month its week starts; a monthly report in
         its own month. A meeting counts in the month it was held.
-      </p>
-      <div className="kpis">
+      </Help>
+      <Kpis>
         <Kpi
           label="Reports sent"
           value={`${sent} of ${rt.expected - rt.unknown}`}
@@ -139,7 +141,7 @@ export function DirectorOfficeCounterPanel() {
           value={mt.noMinutes}
           tone={mt.noMinutes ? "crit" : "ok"}
         />
-      </div>
+      </Kpis>
 
       <h4 style={{ margin: "12px 0 4px" }}>Reports, {monthLabel(month)}</h4>
       <DataTable

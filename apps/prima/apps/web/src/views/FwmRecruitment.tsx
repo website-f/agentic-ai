@@ -1,9 +1,11 @@
 import { Select } from '../SearchSelect';
+import { Named } from '../named';
 import { useState } from 'react';
 import { FW_CONTRACT_LANGUAGE_LABEL, FW_RECRUIT_STEP_LABEL, type FwContractLanguage, type FwRecruitStep, type ProofInput } from '@prima/core';
 import { api, type FwmRecruitment } from '../api';
 import { Chip, ErrorNotice, Kpi, Loading, dateLabel, useAction, useLoad, type Tone } from '../ui';
 import { DocList, ProofPicker } from './Proof';
+import { Kpis } from '../kpis';
 
 /**
  * Foreign worker recruitment steps (Fauzan, 6 Nov 2026, IWAY answer 7). FWM records, for each worker being recruited,
@@ -45,21 +47,21 @@ export function FwmRecruitmentPanel() {
   const rows = show === 'active' ? data.files.filter((r) => r.file.status === 'open' || r.file.status === 'cleared' || (r.file.status === 'arrived' && !r.complete)) : data.files;
   return (
     <>
-      <div className="kpis">
+      <Kpis>
         <Kpi label="In progress" value={data.counts.inProgress} note={`${data.counts.readyToClear} ready to clear`} />
         <Kpi label="Cleared to travel" value={data.counts.cleared} />
         <Kpi label="Arrived, fee not asked" value={data.counts.waitingFeeCheck} tone={data.counts.waitingFeeCheck ? 'unknown' : 'ok'} note="Unknown, not green" />
         {data.counts.feesFound !== null && <Kpi label="Fees found" value={data.counts.feesFound} tone={data.counts.feesFound ? 'crit' : 'ok'} />}
         <Kpi label="All steps done" value={data.counts.complete} tone="ok" />
-      </div>
+      </Kpis>
       <section className="panel">
         <div className="panel-head">
           <h2>Recruitment steps</h2>
           <div className="row" style={{ gap: 6 }}>
-            <select className="select" aria-label="Show files" value={show} onChange={(e) => setShow(e.target.value as 'active' | 'all')}>
+            <Named label="Show files"><select className="select" aria-label="Show files" value={show} onChange={(e) => setShow(e.target.value as 'active' | 'all')}>
               <option value="active">Files still in progress</option>
               <option value="all">All files</option>
-            </select>
+            </select></Named>
             {data.canOpen && !opening && (
               <button className="btn btn-primary btn-sm" onClick={() => setOpening(true)}>
                 New recruitment file
@@ -98,20 +100,20 @@ function OpenForm({ companies, onDone }: { companies: { id: string; name: string
   const ready = !!companyId && candidateName.trim().length >= 3 && passportLast4.replace(/[^A-Za-z0-9]/g, '').length === 4 && /^[A-Za-z]{2}$/.test(country) && agency.trim().length >= 2;
   return (
     <div className="panel" style={{ margin: 12, padding: 10, display: 'flex', flexDirection: 'column', gap: 8 }}>
-      <Select className="select" aria-label="Permit company" value={companyId} onChange={(e) => setCompanyId(e.target.value)}>
+      <Named label="Permit company"><Select className="select" aria-label="Permit company" value={companyId} onChange={(e) => setCompanyId(e.target.value)}>
         <option value="">Company that will hold the permit</option>
         {companies.map((c) => (
           <option key={c.id} value={c.id}>
             {c.name}
           </option>
         ))}
-      </Select>
-      <input className="input" aria-label="Worker's name" placeholder="Worker's name as on the passport" value={candidateName} onChange={(e) => setName(e.target.value)} />
+      </Select></Named>
+      <Named label="Worker's name"><input className="input" aria-label="Worker's name" placeholder="Worker's name as on the passport" value={candidateName} onChange={(e) => setName(e.target.value)} /></Named>
       <div className="grid-2">
-        <input className="input" aria-label="Passport last 4" placeholder="Passport: last 4 characters only" maxLength={4} value={passportLast4} onChange={(e) => setLast4(e.target.value)} />
-        <input className="input" aria-label="Country" placeholder="Country code (NP = Nepal)" maxLength={2} value={country} onChange={(e) => setCountry(e.target.value.toUpperCase())} />
+        <Named label="Passport last 4"><input className="input" aria-label="Passport last 4" placeholder="Passport: last 4 characters only" maxLength={4} value={passportLast4} onChange={(e) => setLast4(e.target.value)} /></Named>
+        <Named label="Country"><input className="input" aria-label="Country" placeholder="Country code (NP = Nepal)" maxLength={2} value={country} onChange={(e) => setCountry(e.target.value.toUpperCase())} /></Named>
       </div>
-      <input className="input" aria-label="Recruiting agency" placeholder="Recruiting agency" value={agency} onChange={(e) => setAgency(e.target.value)} />
+      <Named label="Recruiting agency"><input className="input" aria-label="Recruiting agency" value={agency} onChange={(e) => setAgency(e.target.value)} /></Named>
       <label className="field">
         <span className="label">Planned travel date (can be set later)</span>
         <input className="input" type="date" aria-label="Planned travel date" value={plannedTravelOn} onChange={(e) => setTravel(e.target.value)} />
@@ -277,22 +279,22 @@ function StepForm({ r, step, onDone }: { r: Row; step: FwRecruitStep; onDone: ()
       </label>
       {step === 'AGENCY_LICENCE' && (
         <div className="grid-2">
-          <input className="input" aria-label="Licence number" placeholder="Licence number" value={licenceNo} onChange={(e) => setLicenceNo(e.target.value)} />
+          <Named label="Licence number"><input className="input" aria-label="Licence number" value={licenceNo} onChange={(e) => setLicenceNo(e.target.value)} /></Named>
           <label className="field">
             <span className="label">Licence valid until</span>
             <input className="input" type="date" aria-label="Licence valid until" value={licenceExpiresOn} onChange={(e) => setExpiry(e.target.value)} />
           </label>
         </div>
       )}
-      {step === 'EMBASSY' && <input className="input" aria-label="Embassy reference" placeholder="Reference on the embassy's confirmation" value={reference} onChange={(e) => setReference(e.target.value)} />}
+      {step === 'EMBASSY' && <Named label="Embassy reference"><input className="input" aria-label="Embassy reference" placeholder="Reference on the embassy's confirmation" value={reference} onChange={(e) => setReference(e.target.value)} /></Named>}
       {step === 'INTERVIEW' && (
         <div className="grid-2">
-          <input className="input" aria-label="Interviewer" placeholder="Interviewed by" value={interviewer} onChange={(e) => setInterviewer(e.target.value)} />
-          <select className="select" aria-label="Interview result" value={passed} onChange={(e) => setPassed(e.target.value as '' | 'yes' | 'no')}>
+          <Named label="Interviewer"><input className="input" aria-label="Interviewer" placeholder="Interviewed by" value={interviewer} onChange={(e) => setInterviewer(e.target.value)} /></Named>
+          <Named label="Interview result"><select className="select" aria-label="Interview result" value={passed} onChange={(e) => setPassed(e.target.value as '' | 'yes' | 'no')}>
             <option value="">Result</option>
             <option value="yes">Passed</option>
             <option value="no">Not passed</option>
-          </select>
+          </select></Named>
         </div>
       )}
       {step === 'AGE' && (
@@ -311,8 +313,8 @@ function StepForm({ r, step, onDone }: { r: Row; step: FwRecruitStep; onDone: ()
           ))}
         </div>
       )}
-      <input className="input" aria-label="Step note" placeholder={step === 'INTERVIEW' && passed === 'no' ? 'Why the worker did not pass (needed)' : 'Note'} value={note} onChange={(e) => setNote(e.target.value)} />
-      {again && <input className="input" aria-label="Why recorded again" placeholder="Why this step is recorded again (needed)" value={reason} onChange={(e) => setReason(e.target.value)} />}
+      <Named label="Step note"><input className="input" aria-label="Step note" placeholder={step === 'INTERVIEW' && passed === 'no' ? 'Why the worker did not pass (needed)' : 'Note'} value={note} onChange={(e) => setNote(e.target.value)} /></Named>
+      {again && <Named label="Why recorded again"><input className="input" aria-label="Why recorded again" placeholder="Why this step is recorded again (needed)" value={reason} onChange={(e) => setReason(e.target.value)} /></Named>}
       <ProofPicker site={null} refText="FWM" items={proof} onChange={setProof} documentsOnly required={paper} />
       <ErrorNotice error={act.error} />
       <div className="row" style={{ gap: 6 }}>
@@ -369,14 +371,14 @@ function FileAction({ r, kind, onDone }: { r: Row; kind: 'clear' | 'arrive' | 's
           <input className="input" type="date" aria-label={kind === 'arrive' ? 'Arrival date' : 'Planned travel date'} value={date} onChange={(e) => setDate(e.target.value)} />
         </label>
       )}
-      {kind === 'arrive' && <input className="input" aria-label="Staff number" placeholder="Worker's staff number in the permit company" value={staffNo} onChange={(e) => setStaffNo(e.target.value)} />}
-      <input
+      {kind === 'arrive' && <Named label="Staff number"><input className="input" aria-label="Staff number" placeholder="Worker's staff number in the permit company" value={staffNo} onChange={(e) => setStaffNo(e.target.value)} /></Named>}
+      <Named label={kind === 'stop' ? 'Why it stops' : 'Note'}><input
         className="input"
         aria-label={kind === 'stop' ? 'Why it stops' : 'Note'}
         placeholder={kind === 'stop' ? 'Why the recruitment is not going ahead (needed)' : kind === 'travel' && r.file.plannedTravelOn ? 'Why the date changed (needed)' : 'Note'}
         value={text}
         onChange={(e) => setText(e.target.value)}
-      />
+      /></Named>
       <ErrorNotice error={act.error} />
       <div className="row" style={{ gap: 6 }}>
         <button

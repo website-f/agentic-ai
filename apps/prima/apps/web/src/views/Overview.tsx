@@ -7,6 +7,8 @@ import { Chip, ExpiryChip, Loading, ErrorNotice, n, useAction, useLoad, type Ton
 import { Empty, PageHead, Stat, Stats } from '../kit';
 import { DataTable, type DtColumn, type DtFilter } from '../DataTable';
 import '../styles/leadership.css';
+import { isGroupLeader } from '@prima/core';
+import { CompanyStatusPanel } from './CompanyStatus';
 
 type Num = number | 'UNKNOWN';
 const some = (v: Num) => v !== 'UNKNOWN' && v > 0;
@@ -216,6 +218,7 @@ export function Overview() {
           empty={<Empty title="No company matches." />}
         />
       </section>
+      {isGroupLeader(me.user) && <CompanyStatusPanel />}
       {me.user.opsTier === 'ceo' && <AddCompany onAdded={reload} />}
     </div>
   );

@@ -1,3 +1,4 @@
+import { Named } from '../named';
 import { useState } from 'react';
 import { api, type PayChangesData } from '../api';
 import { Chip, ErrorNotice, Loading, dateLabel, dateTimeLabel, useAction, useLoad } from '../ui';
@@ -151,31 +152,31 @@ function PayRow({
       )}
       {canVerify && r.mine && !open && (
         <div>
-          <button className="btn btn-sm" onClick={() => setOpen(true)}>
+          <button className="btn btn-sm btn-decide-yes" onClick={() => setOpen(true)}>
             {consent ? "Consent" : "Verify"}
           </button>
         </div>
       )}
       {canVerify && r.mine && open && (
         <>
-          <input
+          <Named label="Verification note"><input
             className="input"
             aria-label="Verification note"
             placeholder="Comment (needed to verify or reject; a short one is fine to verify)"
             value={note}
             onChange={(e) => setNote(e.target.value)}
-          />
+          /></Named>
           <ErrorNotice error={act.error} />
           <div className="row">
             <button
-              className="btn btn-primary btn-sm"
+              className="btn btn-primary btn-sm btn-decide-yes"
               disabled={act.busy || !note.trim()}
               onClick={() => decide(true)}
             >
               {consent ? "Consent" : "Verify"}
             </button>
             <button
-              className="btn btn-sm"
+              className="btn btn-sm btn-decide-no"
               disabled={act.busy}
               onClick={() => decide(false)}
             >
