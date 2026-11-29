@@ -10,8 +10,8 @@
   "display": "standalone",
   "display_override": ["standalone", "minimal-ui"],
   "orientation": "any",
-  "background_color": "#f6f8f7",
-  "theme_color": "#13895f",
+  "background_color": "#f2f2f7",
+  "theme_color": "#f2f2f7",
   "categories": ["business", "productivity"],
   "icons": [
     { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" },

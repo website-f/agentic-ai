@@ -1,0 +1,493 @@
+/* =====================================================================================================================
+   P151b: Apple-style look. Taken from Fauzan's upstream commit f070747d ("Apple-style, minimalist look across the app",
+   28 Nov 2026: "Review the whole system. Minimalist it" and "Make it more apple style"); Fitri said yes on 30 Nov 2026.
+   His layer, adapted to the office kit (PageHead, Stats, Card, DataTable, Select, route tabs) and loaded last
+   (main.tsx), so it settles styles.css, ux.css and mobile.css:
+   - the phone's own system font, large bold titles, white rounded cards on light grey with no heavy borders or shadows;
+   - a frosted top bar and phone tab bar, segmented page tabs, soft grey buttons with blue words, one blue action colour;
+   - status colours keep their meaning, and UNKNOWN keeps its own violet; dark mode follows the same rules.
+   Kept from P130 on purpose: the open menu item is a soft wash (no solid pill, no bar on the left), and number tiles
+   stay one panel split by hairlines (not a row of separate cards). The 4-on-a-phone / 6-on-a-computer fold is in the
+   kit's Stats (kit.tsx), so every screen gets it at once.
+   ===================================================================================================================== */
+
+/* ---------- Tokens: light, then dark (system choice and the office's saved choice) ---------- */
+:root {
+  --bg: #f2f2f7;
+  --surface: #ffffff;
+  --surface-2: #f2f2f7;
+  --ink: #1d1d1f;
+  --muted: #6e6e73;
+  --line: #e5e5ea;
+  --primary: #0071e3;
+  --on-primary: #ffffff;
+  --accent: #0066cc;
+  --accent-soft: #e8f1fd;
+  --ok: #248a3d;
+  --ok-soft: #e7f6eb;
+  --warn: #b25000;
+  --warn-soft: #fff2e0;
+  --crit: #d70015;
+  --crit-soft: #ffe9eb;
+  --unknown: #5e50c8;
+  --unknown-soft: #efedfb;
+  --focus: #0071e3;
+  --fill: rgba(118, 118, 128, 0.12);
+  --fill-strong: rgba(118, 118, 128, 0.2);
+  --glass: rgba(242, 242, 247, 0.78);
+  --field-line: #d1d1d6;
+  /* No shadow, written as a real (empty) shadow: several popovers list var(--shadow) before their own lift. */
+  --shadow: 0 0 0 0 transparent;
+  --font-display: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe UI Variable Display', 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --font-body: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI Variable Text', 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --font-mono: ui-monospace, 'SF Mono', 'Cascadia Mono', Menlo, Consolas, monospace;
+  --r: 10px;
+  --r-sm: 10px;
+  --r-md: 14px;
+  --r-card: 14px;
+  --chev: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 256 256'%3E%3Cpath fill='none' stroke='%236e6e73' stroke-linecap='round' stroke-linejoin='round' stroke-width='20' d='M208 96l-80 80-80-80'/%3E%3C/svg%3E");
+  /* White on blue in both themes (the dark green theme drew a dark tick). */
+  --tick-dark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath fill='none' stroke='white' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round' d='M3.5 8.5l3 3 6-6.5'/%3E%3C/svg%3E");
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) {
+    --bg: #000000;
+    --surface: #1c1c1e;
+    --surface-2: #2c2c2e;
+    --ink: #f5f5f7;
+    --muted: #98989d;
+    --line: #38383a;
+    --primary: #0a84ff;
+    --on-primary: #ffffff;
+    --accent: #409cff;
+    --accent-soft: #0a2a4d;
+    --ok: #30d158;
+    --ok-soft: #10301b;
+    --warn: #ff9f0a;
+    --warn-soft: #3a2606;
+    --crit: #ff453a;
+    --crit-soft: #3d1210;
+    --unknown: #8e86f0;
+    --unknown-soft: #24203f;
+    --focus: #0a84ff;
+    --fill: rgba(118, 118, 128, 0.24);
+    --fill-strong: rgba(118, 118, 128, 0.34);
+    --glass: rgba(22, 22, 24, 0.78);
+    --field-line: #38383a;
+    --chev: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 256 256'%3E%3Cpath fill='none' stroke='%2398989d' stroke-linecap='round' stroke-linejoin='round' stroke-width='20' d='M208 96l-80 80-80-80'/%3E%3C/svg%3E");
+  }
+}
+:root[data-theme='dark'] {
+  --bg: #000000;
+  --surface: #1c1c1e;
+  --surface-2: #2c2c2e;
+  --ink: #f5f5f7;
+  --muted: #98989d;
+  --line: #38383a;
+  --primary: #0a84ff;
+  --on-primary: #ffffff;
+  --accent: #409cff;
+  --accent-soft: #0a2a4d;
+  --ok: #30d158;
+  --ok-soft: #10301b;
+  --warn: #ff9f0a;
+  --warn-soft: #3a2606;
+  --crit: #ff453a;
+  --crit-soft: #3d1210;
+  --unknown: #8e86f0;
+  --unknown-soft: #24203f;
+  --focus: #0a84ff;
+  --fill: rgba(118, 118, 128, 0.24);
+  --fill-strong: rgba(118, 118, 128, 0.34);
+  --glass: rgba(22, 22, 24, 0.78);
+  --field-line: #38383a;
+  --chev: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 256 256'%3E%3Cpath fill='none' stroke='%2398989d' stroke-linecap='round' stroke-linejoin='round' stroke-width='20' d='M208 96l-80 80-80-80'/%3E%3C/svg%3E");
+}
+
+/* ---------- Type ---------- */
+body {
+  font-size: 15px;
+  line-height: 1.47;
+  letter-spacing: -0.01em;
+}
+h1,
+h2,
+h3 {
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+h1 {
+  font-size: 2.1rem;
+  line-height: 1.1;
+}
+h2 {
+  font-size: 1.3rem;
+}
+h3 {
+  font-size: 1.05rem;
+  font-weight: 600;
+}
+.label {
+  text-transform: none;
+  letter-spacing: 0;
+  font-size: 0.8rem;
+  font-weight: 500;
+}
+a {
+  color: var(--accent);
+}
+:focus-visible {
+  outline: 3px solid color-mix(in srgb, var(--focus) 45%, transparent);
+  outline-offset: 1px;
+}
+
+/* ---------- Page heads (PageHead and the older .page-head): a large bold title ---------- */
+.k-head h1,
+.page-head h1 {
+  font-size: 2.1rem;
+  font-weight: 700;
+  letter-spacing: -0.025em;
+  line-height: 1.1;
+}
+.page-head p,
+.k-head-sub {
+  font-size: 0.95rem;
+}
+
+/* ---------- Shell: a quiet grey sidebar and a frosted top bar the page scrolls under ---------- */
+.rail {
+  background: var(--bg);
+  border-right: 1px solid var(--line);
+}
+@media (min-width: 900px) {
+  .rail .navm-rail .navm-search {
+    background: var(--bg);
+  }
+}
+.brand-mark {
+  border-radius: 9px;
+  background: var(--ink);
+  color: var(--surface);
+  box-shadow: none;
+}
+.nav button {
+  color: var(--ink);
+}
+.nav button svg {
+  color: var(--accent);
+  opacity: 1;
+}
+.nav button:hover {
+  background: var(--fill);
+}
+/* P130 stays: the open screen is a soft wash with ink words, here in the blue tint on the grey sidebar. */
+.nav button[aria-current='page'][aria-current] {
+  background: color-mix(in oklab, var(--accent) 12%, var(--bg));
+  color: var(--ink);
+  box-shadow: none;
+}
+.nav button[aria-current='page'][aria-current]:hover {
+  background: color-mix(in oklab, var(--accent) 16%, var(--bg));
+}
+/* On the black dark sidebar a light tint vanishes; the wash is stronger there. */
+:root[data-theme='dark'] .nav button[aria-current='page'][aria-current] {
+  background: color-mix(in oklab, var(--accent) 30%, var(--bg));
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) .nav button[aria-current='page'][aria-current] {
+    background: color-mix(in oklab, var(--accent) 30%, var(--bg));
+  }
+}
+.topbar {
+  background: var(--glass);
+  -webkit-backdrop-filter: saturate(180%) blur(20px);
+  backdrop-filter: saturate(180%) blur(20px);
+  border-bottom: 1px solid var(--line);
+}
+.demo-band {
+  background: var(--surface-2);
+  color: var(--muted);
+  border-bottom: 1px solid var(--line);
+}
+/* A status pill at the end of a row keeps its whole word; the row's text wraps instead. */
+.list-item > :last-child:not(:first-child) {
+  flex-shrink: 0;
+  max-width: 50%;
+}
+
+/* ---------- Cards (Card, .panel): white, rounded, no border or shadow on the grey page ---------- */
+.panel,
+.k-card {
+  border-color: transparent;
+  border-radius: var(--r-card);
+  box-shadow: none;
+}
+/* A card inside a card keeps a hairline, so white on white still shows its edge. */
+:is(.panel, .k-card, .drawer, .sheet) :is(.panel, .k-card) {
+  border-color: var(--line);
+}
+.panel-head {
+  border-bottom-color: var(--line);
+}
+.table-wrap {
+  border-color: transparent;
+  border-radius: var(--r-card);
+}
+.notice,
+.notice[data-tone],
+.notice:not([data-tone]) {
+  border-color: transparent;
+  border-radius: 12px;
+}
+.today-strip {
+  border: 1px solid color-mix(in srgb, var(--crit) 35%, transparent);
+  border-radius: var(--r-card);
+  padding: 14px 18px;
+}
+
+/* ---------- Number tiles (Stats and the older Kpi rows): P130's one panel, now a white rounded card ---------- */
+.k-stats,
+.kpis {
+  border-color: transparent;
+  border-radius: var(--r-card);
+  box-shadow: none;
+}
+.k-stat-value,
+.kpi-value {
+  font-weight: 700;
+  letter-spacing: -0.03em;
+}
+/* "Show N more" / "Show fewer": the panel's last row (kit.tsx Stats), blue words like a link. */
+.k-stats > .k-stats-more {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 10px 18px;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+.k-stats > .k-stats-more:hover {
+  background: var(--fill);
+}
+.k-stats > .k-stats-more:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
+}
+/* The older Kpis row (kpis.tsx) puts its button under the row. */
+.kpis-more {
+  color: var(--accent);
+}
+
+/* ---------- Buttons: soft grey with blue words; the main choice is solid blue; all rounded ---------- */
+.btn {
+  border-color: transparent;
+  background: var(--fill);
+  color: var(--accent);
+  border-radius: var(--r);
+  font-weight: 600;
+  box-shadow: none;
+}
+.btn:not(.btn-primary):not(.btn-danger):not(.btn-decide-yes):hover:not(:disabled) {
+  background: var(--fill-strong);
+  border-color: transparent;
+  color: var(--accent);
+}
+.btn-primary,
+.btn.btn-decide-yes:not(.btn-danger) {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: var(--on-primary);
+  box-shadow: none;
+}
+.btn-primary:hover:not(:disabled),
+.btn.btn-decide-yes:not(.btn-danger):hover:not(:disabled) {
+  background: color-mix(in srgb, var(--primary) 88%, #000);
+  border-color: transparent;
+  color: var(--on-primary);
+}
+.btn-danger {
+  background: var(--crit);
+  border-color: var(--crit);
+  color: #fff;
+}
+.btn.btn-decide-no {
+  background: var(--fill);
+  color: var(--ink);
+}
+.btn-ghost {
+  background: none;
+}
+.help-q {
+  border-color: transparent;
+  background: var(--fill);
+  color: var(--accent);
+}
+.help-q[aria-expanded='true'] {
+  background: var(--primary);
+  color: var(--on-primary);
+}
+/* Upload, Key in, Remove, Download on every screen: one grouped control, blue words. */
+.screen-tools {
+  gap: 2px;
+}
+.screen-tools > .btn {
+  margin-left: 0;
+  background: var(--fill);
+  color: var(--accent);
+}
+.screen-tools > .btn:hover:not(:disabled) {
+  background: var(--fill-strong);
+  color: var(--accent);
+}
+
+/* ---------- Boxes (fields and the kit's Select): hairline, rounded, a soft blue ring while typing ---------- */
+.input,
+.select,
+.textarea,
+input:not([type]),
+input[type='text'],
+input[type='email'],
+input[type='number'],
+input[type='password'],
+input[type='search'],
+input[type='tel'],
+input[type='url'],
+input[type='date'],
+input[type='time'],
+input[type='datetime-local'],
+input[type='month'],
+input[type='week'],
+select,
+textarea {
+  border-color: var(--field-line);
+  background-color: var(--surface);
+  box-shadow: none;
+}
+.named-label {
+  font-weight: 500;
+}
+
+/* ---------- Page tabs (route tabs): one segmented control, a grey track with the chosen piece in white ---------- */
+.tabbar {
+  gap: 2px;
+  padding: 2px;
+  border: 0;
+  background: var(--fill);
+  border-radius: 9px;
+}
+.tabbar button {
+  border: 0;
+  background: none;
+  color: var(--ink);
+  border-radius: 7px;
+  font-weight: 500;
+}
+.tabbar button:hover {
+  background: color-mix(in srgb, var(--surface) 50%, transparent);
+}
+.tabbar button[aria-selected='true'] {
+  background: var(--surface);
+  color: var(--ink);
+  border: 0;
+  font-weight: 600;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12), 0 1px 1px rgba(0, 0, 0, 0.04);
+}
+.seg {
+  border: 0;
+  background: var(--fill);
+  border-radius: 9px;
+  padding: 2px;
+}
+.seg button {
+  background: none;
+  border-radius: 7px;
+  color: var(--ink);
+}
+.seg button[aria-pressed='true'] {
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
+}
+/* Finance's area bar (finance.css, loaded with the screen, so the selector is one step stronger) is the same control. */
+.fin-nav > .fin-areas {
+  background: var(--fill);
+  border-color: transparent;
+  border-radius: 12px;
+  padding: 3px;
+}
+.fin-nav > .fin-areas button[aria-pressed='true'] {
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12), 0 1px 1px rgba(0, 0, 0, 0.04);
+}
+/* Dark: the chosen piece is the raised grey, as on the phone. */
+:root[data-theme='dark'] :is(.tabbar:not(.fin-subtabs) button[aria-selected='true'], .seg button[aria-pressed='true'], .fin-nav > .fin-areas button[aria-pressed='true']) {
+  background: #636366;
+  box-shadow: none;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) :is(.tabbar:not(.fin-subtabs) button[aria-selected='true'], .seg button[aria-pressed='true'], .fin-nav > .fin-areas button[aria-pressed='true']) {
+    background: #636366;
+    box-shadow: none;
+  }
+}
+
+/* ---------- Tables: plain names over the columns, hairlines between rows ---------- */
+th {
+  text-transform: none;
+  letter-spacing: 0;
+  font-size: 0.8rem;
+  font-weight: 600;
+  background: var(--surface);
+}
+
+/* ---------- Status chips: a soft pill, no dot (the colour still carries the meaning) ---------- */
+.chip {
+  padding: 2px 9px;
+  font-weight: 600;
+}
+.chip::before {
+  display: none;
+}
+
+/* ---------- Sheets and drawers: rounder, like the phone's own panels ---------- */
+.sheet {
+  border-radius: 16px 16px 0 0;
+}
+.sheet-item {
+  border-radius: 10px;
+}
+
+/* ---------- Small fixes found in the screenshots ---------- */
+/* Regional ops: the region pick-list in the page head grew 200px tall (a flex basis meant for a row, in a column). */
+.k-head-actions .named > .op-filter {
+  flex: none;
+  min-width: 160px;
+}
+
+/* ---------- Phones ---------- */
+@media (max-width: 860px) {
+  .k-head h1,
+  .page-head h1 {
+    font-size: 1.75rem;
+  }
+  .tabs {
+    background: var(--glass);
+    -webkit-backdrop-filter: saturate(180%) blur(20px);
+    backdrop-filter: saturate(180%) blur(20px);
+  }
+  .tabs button[aria-current='page'] {
+    color: var(--primary);
+  }
+  .tabbar {
+    border-radius: 9px;
+  }
+  .k-stats > .k-stats-more {
+    padding-inline: 14px;
+  }
+}

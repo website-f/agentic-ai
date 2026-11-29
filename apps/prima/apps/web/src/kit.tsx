@@ -10,7 +10,7 @@
  *   Empty        nothing to show, with what to do next
  *   Split        a list on the left, the chosen item on the right (stacks on phones)
  */
-import type { ReactNode } from 'react';
+import { Children, useEffect, useState, type CSSProperties, type ReactNode } from 'react';
 
 export function PageHead({ title, sub, actions, children }: { title: ReactNode; sub?: ReactNode; actions?: ReactNode; children?: ReactNode }) {
   return (
@@ -25,8 +25,49 @@ export function PageHead({ title, sub, actions, children }: { title: ReactNode; 
   );
 }
 
+/**
+ * P151b (Fauzan's f070747d, kpis.tsx, in the kit's one place): a phone shows 4 tiles and a computer 6; the rest wait
+ * behind "Show N more" so a page opens calm. The screen's own order decides which are always seen, and nothing is
+ * removed: one tap shows them all. Folding away a single tile saves nothing, so only two or more ever wait.
+ * The button is the panel's last row, so the tiles stay one hairline panel (P130).
+ */
+const PHONE = '(max-width: 860px)';
+
+function usePhone(): boolean {
+  const q = typeof window !== 'undefined' && window.matchMedia ? window.matchMedia(PHONE) : null;
+  const [phone, setPhone] = useState(() => !!q?.matches);
+  useEffect(() => {
+    if (!q) return;
+    const on = () => setPhone(q.matches);
+    q.addEventListener?.('change', on);
+    return () => q.removeEventListener?.('change', on);
+  }, [q]);
+  return phone;
+}
+
+/** Tiles per line for a count, as P130's even split (7 -> 4 + 3, 9 -> 5 + 4); set here once a button joins the row. */
+function perLine(count: number): number {
+  if (count <= 3) return Math.max(count, 1);
+  if (count === 4 || count === 7 || count === 8) return 4;
+  if (count === 5 || count === 9 || count === 10) return 5;
+  return 6;
+}
+
 export function Stats({ children }: { children: ReactNode }) {
-  return <div className="k-stats">{children}</div>;
+  const items = Children.toArray(children);
+  const limit = usePhone() ? 4 : 6;
+  const [open, setOpen] = useState(false);
+  const foldable = items.length > limit + 1;
+  if (!foldable) return <div className="k-stats">{children}</div>;
+  const shown = open ? items : items.slice(0, limit);
+  return (
+    <div className="k-stats" data-fold={open ? 'open' : 'folded'} style={{ '--per': perLine(shown.length) } as CSSProperties}>
+      {shown}
+      <button type="button" className="k-stats-more" aria-expanded={open} onClick={() => setOpen(!open)}>
+        {open ? 'Show fewer' : `Show ${items.length - limit} more`}
+      </button>
+    </div>
+  );
 }
 
 export function Stat({ label, value, note, tone, icon, onClick }: {

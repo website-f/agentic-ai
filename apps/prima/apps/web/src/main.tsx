@@ -6,6 +6,8 @@ import './styles.css';
 import './styles/ux.css';
 // P96: phone first and ready for the Android and iOS app wrapper; loaded after the spacing pass.
 import './styles/mobile.css';
+// P151b: Fauzan's Apple-style look (upstream f070747d), last so it settles the layers above.
+import './styles/apple.css';
 import { startMobile } from './mobile';
 
 declare const __DEMO__: boolean;
