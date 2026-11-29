@@ -737,7 +737,13 @@ async def process_file(
     # row locked for the whole call and any wait for a free model: on the live server a person
     # attaching that file to a task, moving it or filing it waited up to two and a half minutes.
     await db.commit()
-    info = await understand(db, f, model_text, hint)
+    from ..prima import contributions as pay
+
+    if f.source in ("upload", "download") and pay.looks_like_pay_sheet(f.name, out.text):
+        # P150e: a salary sheet's rows never go to a model; Prima works its figures out.
+        info = pay.pay_sheet_understanding(f.name)
+    else:
+        info = await understand(db, f, model_text, hint)
     # What someone else may have changed while the model read (filed it, attached it to a task).
     await db.refresh(
         f,

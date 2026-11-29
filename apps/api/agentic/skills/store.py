@@ -33,7 +33,7 @@ from ..models import (
     Workspace,
 )
 from ..services import audit, events
-from . import eperolehan
+from . import eperolehan, payroll_contributions
 from . import format as fmt
 from .office_pack import OFFICE_SKILLS
 from .scan import blocked, scan
@@ -291,6 +291,14 @@ for a vehicle, machine, property or working capital and asks which is cheaper.
 BUILTIN += OFFICE_SKILLS
 # P92: the ePerolehan tender procedure, which tender tasks follow and lessons improve.
 BUILTIN += [(eperolehan.NAME, eperolehan.DESCRIPTION, eperolehan.BODY)]
+# P150e: EPF, SOCSO, EIS and PCB from a salary file, worked by Prima.
+BUILTIN += [
+    (
+        payroll_contributions.NAME,
+        payroll_contributions.DESCRIPTION,
+        payroll_contributions.BODY,
+    )
+]
 
 BUILTIN_CASES: dict[str, list[dict[str, Any]]] = {
     "cash-flow-forecast": [

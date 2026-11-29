@@ -2154,3 +2154,8 @@ MS.update({k: v for k, v in MS_P150D.items() if k not in MS})
 from .ms_p150b import MS_P150B  # noqa: E402
 
 MS.update({k: v for k, v in MS_P150B.items() if k not in MS})
+
+# P150e: EPF, SOCSO, EIS and PCB from a salary file, through Prima.
+from .ms_p150e import MS_P150E  # noqa: E402
+
+MS.update({k: v for k, v in MS_P150E.items() if k not in MS})

@@ -123,6 +123,8 @@ import { staffPayRole } from "./hr";
 import { staffPayStepper } from "./hr";
 import { CONTRIB_RULE, contribPersonOf, contribRow, contribTotals, employerCodeProblem, trimContribRecords } from "./contribution-files";
 import type { ContribFileRecord, ContribPerson } from "./contribution-files";
+import { contribPreview, readContribSheet } from "./contrib-read";
+import type { ColumnOverrides, ContribSheetRead } from "./contrib-read";
 import { vcConsents } from "./hr";
 import { FILING_LABEL } from "./hr-joining";
 import { eaFigures } from "./hr-joining";
@@ -44181,6 +44183,30 @@ export class PrimaService {
       .flatMap((f) => (f.contributionFiles ?? []).map(({ rows, ...r }) => ({ ...r, companyName: employers.find((e) => e.companyId === f.companyId)?.companyName ?? f.companyId, rowsKept: rows != null })))
       .sort((a, b) => b.at.localeCompare(a.at));
     return { employers, records, period: this.today().slice(0, 7), rule: CONTRIB_RULE };
+  }
+
+  /**
+   * Office P150e: a salary sheet read here (contrib-read.ts) the way the Contribution files screen reads it on the device,
+   * for the Agentic Office's AI working as this person: the column meanings, the wage month and employer found, and every
+   * share for the month with the statutory settings in force, plus the PCB estimate. Nothing is kept: the person's draft
+   * is kept by saveContributionFile, which counts every share again. Same people as the screen: HR, the Chief of Staff,
+   * the COO, Finance and the owner, for the employers they make files for.
+   */
+  async contributionFileRead(user: User, input: { grids: string[][][]; fileName: string; period?: string | null; companyId?: string | null; overrides?: ColumnOverrides }) {
+    if (!this.contribMaker(user)) throw new AccessDenied('hr.pay', '(HR, the Chief of Staff, the COO or Finance make contribution files)');
+    const board = await this.contributionFiles(user);
+    const employers = board.employers.map((e) => ({ id: e.companyId, name: e.companyName }));
+    if (input.companyId && !employers.some((e) => e.id === input.companyId)) throw new NotFound('Employer');
+    if (input.period && !/^\d{4}-(0[1-9]|1[0-2])$/.test(input.period)) throw new BadRequest('Give the wage month as YYYY-MM.');
+    let read: ContribSheetRead;
+    try {
+      read = readContribSheet(input.grids, { fileName: input.fileName, period: input.period, companyId: input.companyId, employers, overrides: input.overrides });
+    } catch (e) {
+      throw new BadRequest((e as Error).message);
+    }
+    if (read.people.length > CONTRIB_RULE.maxRows) throw new BadRequest(`At most ${CONTRIB_RULE.maxRows} people in one file.`);
+    const preview = read.period ? contribPreview(read, read.period, await this.statutorySettingsFor(read.period)) : null;
+    return { ...read, employers: board.employers, preview, rule: { maxRows: CONTRIB_RULE.maxRows } };
   }
 
   /**

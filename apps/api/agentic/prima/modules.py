@@ -58,6 +58,9 @@ _FIRST_PARTS = {
     "websites-powerbi": ["websites"],
     "offline": ["surveys"],
 }
+# P150e: Prima actions only the office's AI calls, placed with the screen whose work they do
+# (the Contribution files screen reads a salary sheet on the device; the AI asks Prima to).
+_OFFICE_CALLS = {"contribfiles": ["POST staff-pay/contribution-files/read"]}
 
 # ---------------------------------------------------------------- building (from Prima's source)
 
@@ -249,6 +252,9 @@ def build(src: Path) -> dict[str, object]:
             ]
             groups.append({"title": words(gt), "modules": mods})
         apps.append({"id": sid, "title": words(title), "blurb": words(blurb), "groups": groups})
+    for v, extra in _OFFICE_CALLS.items():
+        if v in screens:
+            screens[v] = sorted({*screens[v], *extra})
     return {
         "always": list(ALWAYS),
         "common": sorted(common),

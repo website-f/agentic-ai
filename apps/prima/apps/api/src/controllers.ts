@@ -35,6 +35,8 @@ import { arishaProvider, officeModel, type ArishaProvider } from './arisha-offic
 import { AuthGuard, WebSessionId, DoorFeedGuard, pilotAdmits, FeedGuard, OfficeSystemGuard, PlannerFeedGuard, UserId, devLoginOn, entraSetup, issueToken, pilotSignInOnly, type AuthedRequest, AnalyticsFeedGuard, InhouseFeedGuard } from './auth';
 import { officeSecret } from './office';
 import { ItemPdfError, readItemReportPdf } from './item-report-pdf';
+import { ContribFileError, contribFileGrids } from './contrib-file-read';
+import type { PayKey } from '@prima/core';
 import { Db, schemaState } from './db';
 import { FaceEngine, faceEngineConfig, issueFaceChallenge, openFaceChallenge } from './face-engine';
 import { BadRequest as CoreBadRequest } from '@prima/core';
@@ -3907,6 +3909,35 @@ export class AppController {
     return this.db.asUser(uid, (svc, u) =>
       svc.saveContributionFile(u, { companyId: str(b.companyId, 'companyId', 120), period: str(b.period, 'period', 7), fileName: opt(b.fileName, 'fileName', 160), employerCode: opt(b.employerCode, 'employerCode', 20), mycoid: opt(b.mycoid, 'mycoid', 20), rows: b.rows }),
     );
+  }
+
+  /**
+   * Office P150e: a salary sheet sent by the Agentic Office's AI for the person it works for (as them, signed), read here
+   * the way the screen reads it on the device: column meanings, wage month, employer, each share and the PCB estimate.
+   * Nothing is kept; the draft is kept with POST staff-pay/contribution-files, which counts every share again.
+   */
+  @Post('staff-pay/contribution-files/read')
+  async contributionFileRead(@UserId() uid: string, @Body() b: Record<string, unknown>) {
+    if (!b || typeof b !== 'object') throw new BadRequestException('Send the file as an object');
+    const fileName = str(b.fileName ?? 'salary.xlsx', 'fileName', 160);
+    const data = str(b.data ?? '', 'data', 3_000_000).replace(/^data:[^,]*,/, '');
+    if (!data || !/^[A-Za-z0-9+/=\s]*$/.test(data)) throw new BadRequestException('data must be the file in base64');
+    const opt = (x: unknown, k: string, n: number) => (x == null || x === '' ? null : str(x, k, n));
+    let overrides: Record<string, PayKey | null> | undefined;
+    if (b.columns != null) {
+      if (typeof b.columns !== 'object' || Array.isArray(b.columns) || Object.keys(b.columns).length > 60) throw new BadRequestException('columns must be an object of heading to meaning');
+      overrides = Object.fromEntries(Object.entries(b.columns as Record<string, unknown>).map(([h, k]) => [h.slice(0, 120), k == null || k === '' ? null : (str(k, 'columns', 30) as PayKey)]));
+    }
+    // The person's rights first: nothing of the file is read for someone who may not make contribution files.
+    await this.db.asUser(uid, (svc, u) => svc.contributionFiles(u));
+    let grids: string[][][];
+    try {
+      grids = await contribFileGrids(new Uint8Array(Buffer.from(data, 'base64')), fileName);
+    } catch (e) {
+      if (e instanceof ContribFileError) throw new BadRequestException(e.message);
+      throw e;
+    }
+    return this.db.asUser(uid, (svc, u) => svc.contributionFileRead(u, { grids, fileName, period: opt(b.period, 'period', 7), companyId: opt(b.companyId, 'companyId', 120), overrides }));
   }
 
   @Get('staff-pay/contribution-files/:companyId/:id')

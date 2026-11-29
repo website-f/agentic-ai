@@ -2116,7 +2116,8 @@
    "GET staff-pay/contribution-files",
    "GET staff-pay/contribution-files/:/:",
    "POST staff-pay/contribution-files",
-   "POST staff-pay/contribution-files/:/:/downloaded"
+   "POST staff-pay/contribution-files/:/:/downloaded",
+   "POST staff-pay/contribution-files/read"
   ],
   "corporate": [
    "GET corporate",

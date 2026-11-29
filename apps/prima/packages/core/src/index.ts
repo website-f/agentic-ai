@@ -88,6 +88,7 @@ export * from './salary-calc';
 export * from './guard-pay';
 export * from './guard-pay-import';
 export * from './contribution-files';
+export * from './contrib-read';
 export * from './contracts';
 export * from './branches';
 export * from './assets';

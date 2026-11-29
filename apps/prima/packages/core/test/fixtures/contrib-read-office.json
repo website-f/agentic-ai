@@ -1,0 +1,812 @@
+{
+ "csv": "PWVSB (CENTRAL STAFF) - SYNTHETIC\r\nGAJI BULAN NOVEMBER 2026\r\nBIL,NAMA,NO. K/P,WARGANEGARA,GAJI POKOK,ELAUN,KERJA LEBIH MASA,ELAUN PERJALANAN,KWSP (PEKERJA),PERKESO (PEKERJA),PCB,CATATAN\r\n1,ALI BIN ABU,900101-01-5555,MALAYSIA,3000.00,200.00,150.00,100.00,352.00,15.75,40.00,\r\n2,SITI BINTI AHMAD,650305-10-5432,MALAYSIA,2500.00,0,0,0,0,0,0,\r\n3,RAJ KUMAR A/L MUTHU,A1234567,NEPAL,1800.00,0,300.00,0,36.00,0,0,\r\n4,TAN MEI LING,,MALAYSIA,7000.00,500.00,0,0,825.00,29.75,300.00,baru\r\nJUMLAH,,,,14300.00,700.00,450.00,100.00,1213.00,45.50,340.00,",
+ "fileName": "gaji.csv",
+ "read": {
+  "fileName": "gaji.csv",
+  "columns": [
+   {
+    "index": 0,
+    "header": "BIL",
+    "key": "bil",
+    "label": "Row number",
+    "score": 1,
+    "epf": false,
+    "socso": false
+   },
+   {
+    "index": 1,
+    "header": "NAMA",
+    "key": "name",
+    "label": "Name",
+    "score": 1,
+    "epf": false,
+    "socso": false
+   },
+   {
+    "index": 2,
+    "header": "NO. K/P",
+    "key": "id",
+    "label": "IC or passport number",
+    "score": 1,
+    "epf": false,
+    "socso": false
+   },
+   {
+    "index": 3,
+    "header": "WARGANEGARA",
+    "key": "nationality",
+    "label": "Nationality",
+    "score": 0.9,
+    "epf": false,
+    "socso": false
+   },
+   {
+    "index": 4,
+    "header": "GAJI POKOK",
+    "key": "basic",
+    "label": "Basic pay",
+    "score": 1,
+    "epf": true,
+    "socso": true
+   },
+   {
+    "index": 5,
+    "header": "ELAUN",
+    "key": "allowance",
+    "label": "Allowance",
+    "score": 0.9,
+    "epf": true,
+    "socso": true
+   },
+   {
+    "index": 6,
+    "header": "KERJA LEBIH MASA",
+    "key": "ot",
+    "label": "Overtime",
+    "score": 1,
+    "epf": false,
+    "socso": true
+   },
+   {
+    "index": 7,
+    "header": "ELAUN PERJALANAN",
+    "key": "travel",
+    "label": "Travel allowance (not wages)",
+    "score": 0.9,
+    "epf": false,
+    "socso": false
+   },
+   {
+    "index": 8,
+    "header": "KWSP (PEKERJA)",
+    "key": "epfEe",
+    "label": "EPF employee (in the file)",
+    "score": 1,
+    "epf": false,
+    "socso": false
+   },
+   {
+    "index": 9,
+    "header": "PERKESO (PEKERJA)",
+    "key": "socsoEe",
+    "label": "SOCSO employee (in the file)",
+    "score": 1,
+    "epf": false,
+    "socso": false
+   },
+   {
+    "index": 10,
+    "header": "PCB",
+    "key": "pcb",
+    "label": "PCB",
+    "score": 1,
+    "epf": false,
+    "socso": false
+   },
+   {
+    "index": 11,
+    "header": "CATATAN",
+    "key": null,
+    "label": null,
+    "score": 0,
+    "epf": false,
+    "socso": false
+   }
+  ],
+  "unmatched": [
+   "CATATAN"
+  ],
+  "unsure": [],
+  "lines": 5,
+  "period": "2026-11",
+  "periodFrom": "sheet",
+  "companyId": "pwvsb",
+  "companyFrom": "given",
+  "people": [
+   {
+    "row": 4,
+    "name": "ALI BIN ABU",
+    "id": "900101015555",
+    "nationality": "MY",
+    "age": 36,
+    "ageFrom": "ic",
+    "socsoWage": 3350,
+    "epfWage": 3200,
+    "skbbkOptOut": false,
+    "include": true,
+    "file": {
+     "epfEe": 352,
+     "socsoEe": 15.75
+    }
+   },
+   {
+    "row": 5,
+    "name": "SITI BINTI AHMAD",
+    "id": "650305105432",
+    "nationality": "MY",
+    "age": 61,
+    "ageFrom": "ic",
+    "socsoWage": 2500,
+    "epfWage": 2500,
+    "skbbkOptOut": false,
+    "include": true,
+    "file": {
+     "epfEe": 0,
+     "socsoEe": 0
+    }
+   },
+   {
+    "row": 6,
+    "name": "RAJ KUMAR A/L MUTHU",
+    "id": "A1234567",
+    "nationality": "FOREIGN",
+    "age": null,
+    "ageFrom": "none",
+    "socsoWage": 2100,
+    "epfWage": 1800,
+    "skbbkOptOut": false,
+    "include": true,
+    "file": {
+     "epfEe": 36,
+     "socsoEe": 0
+    }
+   },
+   {
+    "row": 7,
+    "name": "TAN MEI LING",
+    "id": "",
+    "nationality": "MY",
+    "age": null,
+    "ageFrom": "none",
+    "socsoWage": 7500,
+    "epfWage": 7500,
+    "skbbkOptOut": false,
+    "include": true,
+    "file": {
+     "epfEe": 825,
+     "socsoEe": 29.75
+    }
+   }
+  ],
+  "taxable": [
+   3350,
+   2500,
+   2100,
+   7500
+  ],
+  "pcbFile": [
+   40,
+   0,
+   0,
+   300
+  ],
+  "problems": [],
+  "fileTotals": [],
+  "employers": [
+   {
+    "companyId": "pwvsb",
+    "companyName": "PWVSB (central staff)",
+    "socso": null,
+    "epf": null
+   },
+   {
+    "companyId": "co-arsh",
+    "companyName": "Arrow Shield Security Sdn Bhd",
+    "socso": null,
+    "epf": null
+   },
+   {
+    "companyId": "co-07",
+    "companyName": "Group Company 07 (mock)",
+    "socso": null,
+    "epf": null
+   },
+   {
+    "companyId": "co-08",
+    "companyName": "Group Company 08 (mock)",
+    "socso": null,
+    "epf": null
+   },
+   {
+    "companyId": "co-09",
+    "companyName": "Group Company 09 (mock)",
+    "socso": null,
+    "epf": null
+   },
+   {
+    "companyId": "co-10",
+    "companyName": "Group Company 10 (mock)",
+    "socso": null,
+    "epf": null
+   },
+   {
+    "companyId": "co-11",
+    "companyName": "Group Company 11 (mock)",
+    "socso": null,
+    "epf": null
+   },
+   {
+    "companyId": "co-12",
+    "companyName": "Group Company 12 (mock)",
+    "socso": null,
+    "epf": null
+   },
+   {
+    "companyId": "co-13",
+    "companyName": "Group Company 13 (mock)",
+    "socso": null,
+    "epf": null
+   },
+   {
+    "companyId": "co-14",
+    "companyName": "Group Company 14 (mock)",
+    "socso": null,
+    "epf": null
+   },
+   {
+    "companyId": "co-15",
+    "companyName": "Group Company 15 (mock)",
+    "socso": null,
+    "epf": null
+   },
+   {
+    "companyId": "co-16",
+    "companyName": "Group Company 16 (mock)",
+    "socso": null,
+    "epf": null
+   },
+   {
+    "companyId": "co-17",
+    "companyName": "Group Company 17 (mock)",
+    "socso": null,
+    "epf": null
+   },
+   {
+    "companyId": "co-18",
+    "companyName": "Group Company 18 (mock)",
+    "socso": null,
+    "epf": null
+   },
+   {
+    "companyId": "co-19",
+    "companyName": "Group Company 19 (mock)",
+    "socso": null,
+    "epf": null
+   },
+   {
+    "companyId": "co-20",
+    "companyName": "Group Company 20 (mock)",
+    "socso": null,
+    "epf": null
+   },
+   {
+    "companyId": "co-21",
+    "companyName": "Group Company 21 (mock)",
+    "socso": null,
+    "epf": null
+   },
+   {
+    "companyId": "co-22",
+    "companyName": "Group Company 22 (mock)",
+    "socso": null,
+    "epf": null
+   },
+   {
+    "companyId": "co-23",
+    "companyName": "Group Company 23 (mock)",
+    "socso": null,
+    "epf": null
+   },
+   {
+    "companyId": "co-24",
+    "companyName": "Group Company 24 (mock)",
+    "socso": null,
+    "epf": null
+   },
+   {
+    "companyId": "co-25",
+    "companyName": "Group Company 25 (mock)",
+    "socso": null,
+    "epf": null
+   },
+   {
+    "companyId": "co-26",
+    "companyName": "Group Company 26 (mock)",
+    "socso": null,
+    "epf": null
+   },
+   {
+    "companyId": "co-27",
+    "companyName": "Group Company 27 (mock)",
+    "socso": null,
+    "epf": null
+   },
+   {
+    "companyId": "co-28",
+    "companyName": "Group Company 28 (mock)",
+    "socso": null,
+    "epf": null
+   },
+   {
+    "companyId": "co-29",
+    "companyName": "Group Company 29 (mock)",
+    "socso": null,
+    "epf": null
+   },
+   {
+    "companyId": "co-30",
+    "companyName": "Group Company 30 (mock)",
+    "socso": null,
+    "epf": null
+   },
+   {
+    "companyId": "co-31",
+    "companyName": "Group Company 31 (mock)",
+    "socso": null,
+    "epf": null
+   },
+   {
+    "companyId": "co-32",
+    "companyName": "Group Company 32 (mock)",
+    "socso": null,
+    "epf": null
+   },
+   {
+    "companyId": "co-33",
+    "companyName": "Group Company 33 (mock)",
+    "socso": null,
+    "epf": null
+   },
+   {
+    "companyId": "co-34",
+    "companyName": "Group Company 34 (mock)",
+    "socso": null,
+    "epf": null
+   },
+   {
+    "companyId": "co-35",
+    "companyName": "Group Company 35 (mock)",
+    "socso": null,
+    "epf": null
+   },
+   {
+    "companyId": "co-36",
+    "companyName": "Group Company 36 (mock)",
+    "socso": null,
+    "epf": null
+   },
+   {
+    "companyId": "co-37",
+    "companyName": "Group Company 37 (mock)",
+    "socso": null,
+    "epf": null
+   },
+   {
+    "companyId": "co-38",
+    "companyName": "Group Company 38 (mock)",
+    "socso": null,
+    "epf": null
+   },
+   {
+    "companyId": "co-inas",
+    "companyName": "Inas Security and Consultancy Sdn Bhd",
+    "socso": null,
+    "epf": null
+   },
+   {
+    "companyId": "co-06",
+    "companyName": "Jaguar Force Sdn Bhd",
+    "socso": null,
+    "epf": null
+   },
+   {
+    "companyId": "co-sasa",
+    "companyName": "Sasa Security Services Sdn Bhd",
+    "socso": null,
+    "epf": null
+   },
+   {
+    "companyId": "co-04",
+    "companyName": "Splendid Tactic Sdn Bhd",
+    "socso": null,
+    "epf": null
+   },
+   {
+    "companyId": "co-05",
+    "companyName": "Tiara Force Security Services Sdn Bhd",
+    "socso": null,
+    "epf": null
+   }
+  ],
+  "preview": {
+   "rows": [
+    {
+     "row": 4,
+     "name": "ALI BIN ABU",
+     "id": "900101015555",
+     "nationality": "MY",
+     "age": 36,
+     "ageFrom": "ic",
+     "socsoWage": 3350,
+     "epfWage": 3200,
+     "skbbkOptOut": false,
+     "include": true,
+     "file": {
+      "epfEe": 352,
+      "socsoEe": 15.75
+     },
+     "socsoEr": 58.65,
+     "socsoEe": 16.75,
+     "eisEr": 6.7,
+     "eisEe": 6.7,
+     "skbbk": 25.15,
+     "epfEr": 416,
+     "epfEe": 352,
+     "category": 1,
+     "inPerkeso": true,
+     "rules": [
+      "SOCSO First Category (under 60)",
+      "EIS 0.2% each",
+      "SKBBK (LINDUNG 24 Jam), employee only",
+      "EPF Part A: employer 13%, employee 11%"
+     ],
+     "problems": [],
+     "diffs": [
+      {
+       "key": "socsoEe",
+       "file": 15.75,
+       "prima": 16.75
+      }
+     ],
+     "pcb": 0,
+     "taxable": 3350,
+     "pcbFile": 40
+    },
+    {
+     "row": 5,
+     "name": "SITI BINTI AHMAD",
+     "id": "650305105432",
+     "nationality": "MY",
+     "age": 61,
+     "ageFrom": "ic",
+     "socsoWage": 2500,
+     "epfWage": 2500,
+     "skbbkOptOut": false,
+     "include": true,
+     "file": {
+      "epfEe": 0,
+      "socsoEe": 0
+     },
+     "socsoEr": 30.6,
+     "socsoEe": 0,
+     "eisEr": 0,
+     "eisEe": 0,
+     "skbbk": 18.35,
+     "epfEr": 100,
+     "epfEe": 0,
+     "category": 2,
+     "inPerkeso": true,
+     "rules": [
+      "SOCSO Second Category (60 and over): employer only",
+      "No EIS: 60 and over",
+      "SKBBK (LINDUNG 24 Jam), employee only",
+      "EPF 60 and over: employer 4%"
+     ],
+     "problems": [],
+     "diffs": [],
+     "pcb": 0,
+     "taxable": 2500,
+     "pcbFile": 0
+    },
+    {
+     "row": 6,
+     "name": "RAJ KUMAR A/L MUTHU",
+     "id": "A1234567",
+     "nationality": "FOREIGN",
+     "age": null,
+     "ageFrom": "none",
+     "socsoWage": 2100,
+     "epfWage": 1800,
+     "skbbkOptOut": false,
+     "include": true,
+     "file": {
+      "epfEe": 36,
+      "socsoEe": 0
+     },
+     "socsoEr": 35.85,
+     "socsoEe": 10.25,
+     "eisEr": 0,
+     "eisEe": 0,
+     "skbbk": 15.35,
+     "epfEr": 36,
+     "epfEe": 36,
+     "category": 1,
+     "inPerkeso": true,
+     "rules": [
+      "SOCSO First Category (under 60)",
+      "No EIS: foreign worker",
+      "SKBBK (LINDUNG 24 Jam), employee only",
+      "EPF Part F (non-citizen): 2% each",
+      "Age not known: under 60 taken",
+      "Foreign worker: the PERKESO file takes the SOCSO foreign worker number (SSFW No.), not the passport"
+     ],
+     "problems": [],
+     "diffs": [
+      {
+       "key": "socsoEe",
+       "file": 0,
+       "prima": 10.25
+      }
+     ],
+     "pcb": 0,
+     "taxable": 2100,
+     "pcbFile": 0
+    },
+    {
+     "row": 7,
+     "name": "TAN MEI LING",
+     "id": "",
+     "nationality": "MY",
+     "age": null,
+     "ageFrom": "none",
+     "socsoWage": 7500,
+     "epfWage": 7500,
+     "skbbkOptOut": false,
+     "include": true,
+     "file": {
+      "epfEe": 825,
+      "socsoEe": 29.75
+     },
+     "socsoEr": 104.15,
+     "socsoEe": 29.75,
+     "eisEr": 11.9,
+     "eisEe": 11.9,
+     "skbbk": 44.65,
+     "epfEr": 900,
+     "epfEe": 825,
+     "category": 1,
+     "inPerkeso": false,
+     "rules": [
+      "SOCSO First Category (under 60)",
+      "SOCSO, EIS and SKBBK on the RM6,000 ceiling",
+      "EIS 0.2% each",
+      "SKBBK (LINDUNG 24 Jam), employee only",
+      "EPF Part A: employer 12%, employee 11%",
+      "Age not known: under 60 taken"
+     ],
+     "problems": [
+      "No IC or SOCSO number"
+     ],
+     "diffs": [],
+     "pcb": 413.63,
+     "taxable": 7500,
+     "pcbFile": 300
+    }
+   ],
+   "totals": {
+    "people": 4,
+    "inPerkeso": 3,
+    "problems": 1,
+    "differences": 2,
+    "socsoWage": 15450,
+    "epfWage": 15000,
+    "socsoEr": 229.25,
+    "socsoEe": 56.75,
+    "eisEr": 18.6,
+    "eisEe": 18.6,
+    "skbbk": 103.5,
+    "epfEr": 1452,
+    "epfEe": 1213,
+    "pcb": 413.63,
+    "pcbFile": 340,
+    "age60": 1,
+    "foreign": 1,
+    "ageUnknown": 2,
+    "noId": 1
+   }
+  },
+  "rule": {
+   "maxRows": 3000
+  }
+ },
+ "saved": {
+  "id": "cf-fixture",
+  "companyId": "pwvsb",
+  "period": "2026-11",
+  "fileName": "AI draft: gaji.csv",
+  "employerCode": "E12345678901",
+  "mycoid": "",
+  "by": "PWVSB HR",
+  "byId": "u-pwvsb-hr",
+  "at": "2026-11-24T10:00:00+08:00",
+  "totals": {
+   "people": 4,
+   "inPerkeso": 3,
+   "problems": 1,
+   "differences": 2,
+   "socsoWage": 15450,
+   "epfWage": 15000,
+   "socsoEr": 229.25,
+   "socsoEe": 56.75,
+   "eisEr": 18.6,
+   "eisEe": 18.6,
+   "skbbk": 103.5,
+   "epfEr": 1452,
+   "epfEe": 1213
+  },
+  "status": "checked",
+  "downloads": [],
+  "rows": [
+   {
+    "row": 4,
+    "name": "ALI BIN ABU",
+    "id": "900101015555",
+    "nationality": "MY",
+    "age": 36,
+    "ageFrom": "ic",
+    "socsoWage": 3350,
+    "epfWage": 3200,
+    "skbbkOptOut": false,
+    "include": true,
+    "file": {
+     "socsoEe": 15.75,
+     "epfEe": 352
+    },
+    "socsoEr": 58.65,
+    "socsoEe": 16.75,
+    "eisEr": 6.7,
+    "eisEe": 6.7,
+    "skbbk": 25.15,
+    "epfEr": 416,
+    "epfEe": 352,
+    "category": 1,
+    "inPerkeso": true,
+    "rules": [
+     "SOCSO First Category (under 60)",
+     "EIS 0.2% each",
+     "SKBBK (LINDUNG 24 Jam), employee only",
+     "EPF Part A: employer 13%, employee 11%"
+    ],
+    "problems": [],
+    "diffs": [
+     {
+      "key": "socsoEe",
+      "file": 15.75,
+      "prima": 16.75
+     }
+    ]
+   },
+   {
+    "row": 5,
+    "name": "SITI BINTI AHMAD",
+    "id": "650305105432",
+    "nationality": "MY",
+    "age": 61,
+    "ageFrom": "ic",
+    "socsoWage": 2500,
+    "epfWage": 2500,
+    "skbbkOptOut": false,
+    "include": true,
+    "file": {
+     "socsoEe": 0,
+     "epfEe": 0
+    },
+    "socsoEr": 30.6,
+    "socsoEe": 0,
+    "eisEr": 0,
+    "eisEe": 0,
+    "skbbk": 18.35,
+    "epfEr": 100,
+    "epfEe": 0,
+    "category": 2,
+    "inPerkeso": true,
+    "rules": [
+     "SOCSO Second Category (60 and over): employer only",
+     "No EIS: 60 and over",
+     "SKBBK (LINDUNG 24 Jam), employee only",
+     "EPF 60 and over: employer 4%"
+    ],
+    "problems": [],
+    "diffs": []
+   },
+   {
+    "row": 6,
+    "name": "RAJ KUMAR A/L MUTHU",
+    "id": "A1234567",
+    "nationality": "FOREIGN",
+    "age": null,
+    "ageFrom": "none",
+    "socsoWage": 2100,
+    "epfWage": 1800,
+    "skbbkOptOut": false,
+    "include": true,
+    "file": {
+     "socsoEe": 0,
+     "epfEe": 36
+    },
+    "socsoEr": 35.85,
+    "socsoEe": 10.25,
+    "eisEr": 0,
+    "eisEe": 0,
+    "skbbk": 15.35,
+    "epfEr": 36,
+    "epfEe": 36,
+    "category": 1,
+    "inPerkeso": true,
+    "rules": [
+     "SOCSO First Category (under 60)",
+     "No EIS: foreign worker",
+     "SKBBK (LINDUNG 24 Jam), employee only",
+     "EPF Part F (non-citizen): 2% each",
+     "Age not known: under 60 taken",
+     "Foreign worker: the PERKESO file takes the SOCSO foreign worker number (SSFW No.), not the passport"
+    ],
+    "problems": [],
+    "diffs": [
+     {
+      "key": "socsoEe",
+      "file": 0,
+      "prima": 10.25
+     }
+    ]
+   },
+   {
+    "row": 7,
+    "name": "TAN MEI LING",
+    "id": "",
+    "nationality": "MY",
+    "age": null,
+    "ageFrom": "none",
+    "socsoWage": 7500,
+    "epfWage": 7500,
+    "skbbkOptOut": false,
+    "include": true,
+    "file": {
+     "socsoEe": 29.75,
+     "epfEe": 825
+    },
+    "socsoEr": 104.15,
+    "socsoEe": 29.75,
+    "eisEr": 11.9,
+    "eisEe": 11.9,
+    "skbbk": 44.65,
+    "epfEr": 900,
+    "epfEe": 825,
+    "category": 1,
+    "inPerkeso": false,
+    "rules": [
+     "SOCSO First Category (under 60)",
+     "SOCSO, EIS and SKBBK on the RM6,000 ceiling",
+     "EIS 0.2% each",
+     "SKBBK (LINDUNG 24 Jam), employee only",
+     "EPF Part A: employer 12%, employee 11%",
+     "Age not known: under 60 taken"
+    ],
+    "problems": [
+     "No IC or SOCSO number"
+    ],
+    "diffs": []
+   }
+  ]
+ }
+}

@@ -147,6 +147,14 @@ async def _read_file(ctx: ToolContext, args: dict[str, Any]) -> str:
         return "Error: no such file for you. Use list_files to see the ids."
     if f.quarantined:
         return HELD_BACK.format(name="This file")
+    from ..prima.contributions import PRIVATE_KINDS
+
+    if f.kind in PRIVATE_KINDS:  # P150e: pay rows stay out of the model
+        return (
+            f"{f.name} is pay data ({f.kind}): its rows are not shown to the AI. For EPF, SOCSO, "
+            "EIS or PCB use prima_contributions_check, then prima_contributions (Prima works "
+            "every figure out). People open the file themselves."
+        )
     if f.status == "reading":
         return f"{f.name} is still being read. Try again in a minute."
     text = await ctx.db.scalar(select(DocFile.text).where(DocFile.id == f.id)) or ""

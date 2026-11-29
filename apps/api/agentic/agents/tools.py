@@ -1598,6 +1598,11 @@ from .prima_tools import PRIMA_TOOLS  # noqa: E402
 
 TOOLS.update({t.name: t for t in PRIMA_TOOLS})
 
+# P150e: EPF, SOCSO, EIS and PCB from a salary file, worked and kept as a draft by Prima.
+from .contribution_tools import CONTRIBUTION_TOOLS  # noqa: E402
+
+TOOLS.update({t.name: t for t in CONTRIBUTION_TOOLS})
+
 # P41: the Recruiter drafts agent blueprints from its research.
 from .recruiter import DRAFT_BLUEPRINT  # noqa: E402
 

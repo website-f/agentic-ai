@@ -30,6 +30,7 @@ from sqlalchemy.orm import undefer
 from ..core.valkey import valkey
 from ..knowledge.chunker import chunk_text
 from ..models import SOP, BrainPage, DocFile, DocTemplate, Document
+from ..prima.contributions import PRIVATE_KINDS
 from . import text as words
 from .models import SearchHeading, SearchPassage, SearchSource
 from .viewer import WIKI_KINDS
@@ -110,7 +111,9 @@ def _eligible(kind: str, workspace_id: str) -> Any:
     m = MODELS[kind]
     cond = m.workspace_id == workspace_id
     if kind == "file":
-        return and_(cond, DocFile.status == "ready", DocFile.quarantined.is_(False))
+        # P150e: pay data (a salary sheet, its results) is never searchable passages.
+        private = DocFile.kind.in_(sorted(PRIVATE_KINDS))
+        return and_(cond, DocFile.status == "ready", DocFile.quarantined.is_(False), ~private)
     if kind == "page":
         return and_(cond, BrainPage.kind.in_(WIKI_KINDS))
     return cond
@@ -273,7 +276,7 @@ async def index_source(db: AsyncSession, kind: str, source_id: str) -> int:
         return 0
     src, version = row[0], row[1]
     ws = src.workspace_id
-    if kind == "file" and (src.status != "ready" or src.quarantined):
+    if kind == "file" and (src.status != "ready" or src.quarantined or src.kind in PRIVATE_KINDS):
         await _drop(db, kind, source_id)
         await db.commit()
         await _bump(ws)

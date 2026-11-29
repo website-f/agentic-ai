@@ -45,7 +45,9 @@ ALWAYS_ASK = frozenset({"browser_submit", "browser_upload", "pc_save_to_pc"})
 # requests asks for it directly in chat ("every Monday 9am send me the report"), that request
 # is the approval. Anywhere else (a task, an email the agent read) a person approves it,
 # even on autonomy "auto". An explicit "allow" or "deny" on the agent still wins.
-PERSON_APPROVES = frozenset({"schedule_task"})
+# P150e: prima_contributions keeps a draft in Prima as the person (Prima's helper rule: it
+# sends only when the person presses Send): asking for it in chat is that, a task waits for them.
+PERSON_APPROVES = frozenset({"schedule_task", "prima_contributions"})
 # Tools whose results carry text written by someone else (mail, pages, files, outside tools).
 # After one of these runs in a chat turn, "the person asked for it" can no longer be told
 # apart from "the text the agent just read asked for it", so PERSON_APPROVES tools wait for
