@@ -105,76 +105,106 @@ def clean_folder(raw: str | None) -> str:
 
 
 async def file_out(db: AsyncSession, f: DocFile, *, text: bool = False) -> FileOut:
+    return (await files_out(db, [f], text=text))[0]
+
+
+async def files_out(db: AsyncSession, files: list[DocFile], *, text: bool = False) -> list[FileOut]:
+    """P150g (speed): a page of files with their company, agent, task, run and review names in
+    five queries, not five per file. (The session keeps loaded rows only while something holds
+    them, so a db.get per file asked the database again for every file, and each company row
+    loaded its departments too: 404 queries for the Files page's 200 files.)"""
     from ...documents.provenance import review_status
 
-    b = await db.get(Branch, f.branch_id) if f.branch_id else None
-    body = None
+    if not files:
+        return []
+
+    def ids(attr: str) -> set[str]:
+        return {v for f in files if (v := getattr(f, attr))}
+
+    async def pairs(stmt: Any, wanted: set[str]) -> dict[str, Any]:
+        return {r[0]: r[1:] for r in (await db.execute(stmt)).all()} if wanted else {}
+
+    b_ids, a_ids, t_ids, r_ids, d_ids = (
+        ids("branch_id"),
+        ids("agent_id"),
+        ids("task_id"),
+        ids("workflow_run_id"),
+        ids("document_id"),
+    )
+    branches = await pairs(select(Branch.id, Branch.name).where(Branch.id.in_(b_ids)), b_ids)
+    agents = await pairs(
+        select(Agent.id, Agent.name, Agent.color).where(Agent.id.in_(a_ids)), a_ids
+    )
+    tasks = await pairs(select(Task.id, Task.title).where(Task.id.in_(t_ids)), t_ids)
+    runs = await pairs(
+        select(WorkflowRun.id, WorkflowRun.title).where(WorkflowRun.id.in_(r_ids)), r_ids
+    )
+    docs = await pairs(
+        select(Document.id, Document.status, Document.review).where(Document.id.in_(d_ids)), d_ids
+    )
+    bodies: dict[str, Any] = {}
     if text:
-        body = await db.scalar(select(DocFile.text).where(DocFile.id == f.id)) or ""
-    a = await db.get(Agent, f.agent_id) if f.agent_id else None
-    task_title = (
-        await db.scalar(select(Task.title).where(Task.id == f.task_id)) if f.task_id else None
-    )
-    run_title = (
-        await db.scalar(select(WorkflowRun.title).where(WorkflowRun.id == f.workflow_run_id))
-        if f.workflow_run_id
-        else None
-    )
-    review = None
-    if f.document_id:
-        row = (
-            await db.execute(
-                select(Document.status, Document.review).where(Document.id == f.document_id)
+        f_ids = {f.id for f in files}
+        bodies = await pairs(select(DocFile.id, DocFile.text).where(DocFile.id.in_(f_ids)), f_ids)
+    today = date.today()
+    out: list[FileOut] = []
+    for f in files:
+        b = branches.get(f.branch_id or "")
+        a = agents.get(f.agent_id or "")
+        t = tasks.get(f.task_id or "")
+        run = runs.get(f.workflow_run_id or "")
+        d = docs.get(f.document_id or "")
+        body = ((bodies.get(f.id) or ("",))[0] or "") if text else None
+        out.append(
+            FileOut(
+                id=f.id,
+                name=f.name,
+                mime=f.mime,
+                size=f.size,
+                status=f.status,
+                pages=f.pages,
+                ocr=f.ocr,
+                kind=f.kind,
+                title=f.title,
+                summary=f.summary,
+                fields=f.fields or {},
+                expires_on=f.expires_on,
+                expired=bool(f.expires_on and f.expires_on < today),
+                error=f.error,
+                source=f.source,
+                branch_id=f.branch_id,
+                branch_name=b[0] if b else None,
+                task_id=f.task_id,
+                agent_id=f.agent_id,
+                created_by=f.created_by,
+                created_at=f.created_at,
+                text=body[:60_000] if body is not None else None,
+                text_length=len(body) if body is not None else None,
+                library=f.library,
+                department_id=f.department_id,
+                restricted=f.restricted,
+                indexed_at=f.indexed_at,
+                folder=f.folder or "",
+                source_path=f.source_path or "",
+                batch_id=f.batch_id,
+                sensitive=f.sensitive or {},
+                quarantined=f.quarantined,
+                origin=f.origin or "uploaded",
+                agent_name=a[0] if a else None,
+                agent_color=a[1] if a else None,
+                task_title=t[0] if t else None,
+                workflow_run_id=f.workflow_run_id,
+                workflow_run_title=run[0] if run else None,
+                document_id=f.document_id,
+                report_id=f.report_id,
+                review_status=review_status(d[0], d[1]) if d else None,
+                labels=list(f.labels or []),
+                original_size=original_size(f),
+                keywords=list(f.keywords or []),
+                folder_by=f.folder_by or "",
             )
-        ).first()
-        review = review_status(row[0], row[1]) if row else None
-    return FileOut(
-        id=f.id,
-        name=f.name,
-        mime=f.mime,
-        size=f.size,
-        status=f.status,
-        pages=f.pages,
-        ocr=f.ocr,
-        kind=f.kind,
-        title=f.title,
-        summary=f.summary,
-        fields=f.fields or {},
-        expires_on=f.expires_on,
-        expired=bool(f.expires_on and f.expires_on < date.today()),
-        error=f.error,
-        source=f.source,
-        branch_id=f.branch_id,
-        branch_name=b.name if b else None,
-        task_id=f.task_id,
-        agent_id=f.agent_id,
-        created_by=f.created_by,
-        created_at=f.created_at,
-        text=body[:60_000] if body is not None else None,
-        text_length=len(body) if body is not None else None,
-        library=f.library,
-        department_id=f.department_id,
-        restricted=f.restricted,
-        indexed_at=f.indexed_at,
-        folder=f.folder or "",
-        source_path=f.source_path or "",
-        batch_id=f.batch_id,
-        sensitive=f.sensitive or {},
-        quarantined=f.quarantined,
-        origin=f.origin or "uploaded",
-        agent_name=a.name if a else None,
-        agent_color=a.color if a else None,
-        task_title=task_title,
-        workflow_run_id=f.workflow_run_id,
-        workflow_run_title=run_title,
-        document_id=f.document_id,
-        report_id=f.report_id,
-        review_status=review,
-        labels=list(f.labels or []),
-        original_size=original_size(f),
-        keywords=list(f.keywords or []),
-        folder_by=f.folder_by or "",
-    )
+        )
+    return out
 
 
 def original_size(f: DocFile) -> int | None:
@@ -489,7 +519,7 @@ async def files_by_task(
                 branch_name=b.name if b else None,
                 latest=files[0].created_at,
                 count=len(files),
-                files=[await file_out(db, f) for f in shown],
+                files=await files_out(db, shown),
             )
         )
     return out
@@ -576,7 +606,7 @@ async def list_files(
         cursor=cursor,
         response=response,
     )
-    return [await file_out(db, f) for f in rows]
+    return await files_out(db, list(rows))
 
 
 # ---------------------------------------------------------------- P61 labels

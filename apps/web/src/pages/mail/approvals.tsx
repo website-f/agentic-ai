@@ -134,6 +134,11 @@ export function TeamsApprovals() {
           {t("{n} connected Microsoft accounts could not be read just now; their approvals may be missing. Refresh in a moment.", { n: data.failed })}
         </p>
       ) : null}
+      {data && (data.loading ?? 0) > 0 ? (
+        <p className="text-[12.5px] text-muted" role="status">
+          {t("Still reading {n} connected Microsoft accounts; their approvals appear here as they arrive.", { n: data.loading ?? 0 })}
+        </p>
+      ) : null}
       {dialog}
 
       {waiting.length ? (

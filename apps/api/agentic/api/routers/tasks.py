@@ -46,7 +46,7 @@ from ..agent_schemas import (
 )
 from ..deps import Principal, api_error, ensure_work_scope, require
 from ..table import TableParams, like, sql_page
-from .files import FileOut, file_out
+from .files import FileOut, files_out
 
 router = APIRouter(prefix="/api", tags=["tasks"])
 
@@ -391,10 +391,14 @@ async def fill_accountable(db: AsyncSession, rows: list[Task], outs: list[TaskOu
 
 
 async def approval_out(
-    db: AsyncSession, a: Approval, names: dict[str, str] | None = None
+    db: AsyncSession,
+    a: Approval,
+    names: dict[str, str] | None = None,
+    loaded: tuple[dict[str, Task], dict[str, Agent]] | None = None,
 ) -> ApprovalOut:
-    task = await db.get(Task, a.task_id)
-    agent = await db.get(Agent, a.agent_id)
+    # P150g: a list hands its page's tasks and agents in (`loaded`), so no row asks again.
+    task = loaded[0].get(a.task_id) if loaded else await db.get(Task, a.task_id)
+    agent = loaded[1].get(a.agent_id) if loaded else await db.get(Agent, a.agent_id)
     names = names or (await _names(db, {a.decided_by}) if a.decided_by else {})
     return ApprovalOut(
         id=a.id,
@@ -1269,7 +1273,7 @@ async def attach_files(
     await runtime.task_event(
         db, t, "files", principal.actor, f"attached {names}"[:500], {"file_ids": ids}
     )
-    return [await file_out(db, f) for f in files]
+    return await files_out(db, list(files))
 
 
 class RetryFailedIn(BaseModel):
@@ -1633,12 +1637,25 @@ async def list_approvals(
             response=response,
         )
     names = await _names(db, {a.decided_by for a in rows if a.decided_by})
-    # P122 (speed): the page's tasks and agents in two queries; approval_out's db.get then finds
-    # them in the session instead of asking the database twice per row.
+    # P122 (speed): the page's tasks and agents in two queries. P150g: held here and handed to
+    # approval_out (the session keeps a loaded row only while something holds it, so the
+    # db.get per row asked the database again: 274 queries for 134 approvals).
+    tasks: dict[str, Task] = {}
+    agents: dict[str, Agent] = {}
     if rows:
-        (await db.scalars(select(Task).where(Task.id.in_({a.task_id for a in rows})))).all()
-        (await db.scalars(select(Agent).where(Agent.id.in_({a.agent_id for a in rows})))).all()
-    return [await approval_out(db, a, names) for a in rows]
+        tasks = {
+            t.id: t
+            for t in (
+                await db.scalars(select(Task).where(Task.id.in_({a.task_id for a in rows})))
+            ).all()
+        }
+        agents = {
+            g.id: g
+            for g in (
+                await db.scalars(select(Agent).where(Agent.id.in_({a.agent_id for a in rows})))
+            ).all()
+        }
+    return [await approval_out(db, a, names, (tasks, agents)) for a in rows]
 
 
 @router.post("/approvals/{approval_id}")

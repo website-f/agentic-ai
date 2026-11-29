@@ -33,7 +33,7 @@ from ...teams import people, task_parts
 from ...teams.task_models import TaskAttachment, TaskChecklistItem
 from ..agent_schemas import SubtaskIn, TaskOut
 from ..deps import Principal, api_error, require
-from .files import FileOut, file_out
+from .files import FileOut, files_out
 from .tasks import (
     _add_checklist,
     _task,
@@ -340,7 +340,7 @@ async def attachments(
             .limit(200)
         )
     ).all()
-    return [await file_out(db, f) for f in files]
+    return await files_out(db, list(files))
 
 
 @router.delete("/tasks/{task_id}/attachments/{file_id}")

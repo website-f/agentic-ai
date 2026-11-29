@@ -26,7 +26,7 @@ from ...models import Department, DocFile, IntakeBatch
 from ...services import audit
 from .. import paging
 from ..deps import Principal, api_error, require
-from .files import FileOut, check_branch, clean_folder, file_out, place_refused
+from .files import FileOut, check_branch, clean_folder, files_out, place_refused
 
 router = APIRouter(prefix="/api/intake", tags=["intake"])
 log = logging.getLogger("agentic.api.intake")
@@ -275,4 +275,4 @@ async def read_batch(
         )
     ).all()
     out = batch_out(b)
-    return IntakeBatchDetail(**out.model_dump(), files=[await file_out(db, f) for f in files])
+    return IntakeBatchDetail(**out.model_dump(), files=await files_out(db, list(files)))

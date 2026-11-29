@@ -191,7 +191,7 @@ async def overview(
     _owner(principal)
     ws = await db.get(Workspace, principal.workspace_id)
     assert ws is not None
-    counts = await inventory.counts(db, ws.id)
+    counts = await inventory.counts(db, ws.id, await inventory.schema_cached(db))
     only = await inventory.users_only_here(db, ws.id)
     tf = _two_factor()
     return {

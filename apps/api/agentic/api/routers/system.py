@@ -122,13 +122,16 @@ def _cond(c) -> tuple:
 # everyone: asked at most every 30 s by this process and shared, not once per person and tab.
 _CHECKS: tuple[float, list[Any]] | None = None
 _CHECKS_TTL = 30.0
+# P150g (speed): once the shared checks are older than _CHECKS_TTL, the card gets the last ones
+# at once and they are asked again behind it (one refresh at a time). Every 30 s one person's
+# card used to wait for the worker's ping workflow (p95 1.07 s live, p50 0.27 s); only the
+# first call after a start waits now. Older than _CHECKS_STALE_MAX, the card waits for fresh.
+_CHECKS_STALE_MAX = 300.0
+_REFRESH: "asyncio.Task[list[Any]] | None" = None
 
 
-async def _shared_checks() -> list[Any]:
+async def _run_checks() -> list[Any]:
     global _CHECKS
-    now = asyncio.get_running_loop().time()
-    if _CHECKS is not None and now - _CHECKS[0] < _CHECKS_TTL:
-        return _CHECKS[1]
     got = list(
         await asyncio.gather(
             _timed("Valkey", _valkey_check()),
@@ -136,8 +139,20 @@ async def _shared_checks() -> list[Any]:
             _timed("Worker", _worker_check()),
         )
     )
-    _CHECKS = (now, got)
+    _CHECKS = (asyncio.get_running_loop().time(), got)
     return got
+
+
+async def _shared_checks() -> list[Any]:
+    global _REFRESH
+    now = asyncio.get_running_loop().time()
+    if _CHECKS is not None and now - _CHECKS[0] < _CHECKS_TTL:
+        return _CHECKS[1]
+    if _REFRESH is None or _REFRESH.done():
+        _REFRESH = asyncio.create_task(_run_checks())
+    if _CHECKS is not None and now - _CHECKS[0] < _CHECKS_STALE_MAX:
+        return _CHECKS[1]
+    return await asyncio.shield(_REFRESH)
 
 
 @router.get("/api/system/status")

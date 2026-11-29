@@ -13,6 +13,7 @@ Temporal workflows and schedules, and the export ZIPs on this server's disk.
 """
 
 import re
+import time
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -186,23 +187,47 @@ async def users_only_here(db: AsyncSession, ws_id: str) -> list[str]:
     return list((await db.scalars(text(ONLY_HERE_SQL), {"ws": ws_id})).all())
 
 
+COUNTS_PER_QUERY = 60  # P150g: table counts asked in one statement (was one statement each)
+
+
 async def counts(db: AsyncSession, ws_id: str, sch: Schema | None = None) -> dict[str, int]:
-    """Rows per table (only tables with rows), plus users and the workspace itself."""
+    """Rows per table (only tables with rows), plus users and the workspace itself.
+    P150g (speed): the counts ride in a few statements of scalar subqueries, not one round trip
+    per table (some 150 of them on the Your data page)."""
     sch = sch or await schema(db)
-    out: dict[str, int] = {}
-    for name, t in sorted(sch.tables.items()):
-        n = int(
-            await db.scalar(text(f"SELECT count(*) FROM {name} WHERE {t.owned_sql}"), {"ws": ws_id})  # noqa: S608 - names from the live schema
-            or 0
-        )
-        if n:
-            out[name] = n
-    out["users"] = int(
-        await db.scalar(text(f"SELECT count(*) FROM users WHERE {MEMBERS_SQL}"), {"ws": ws_id})  # noqa: S608
-        or 0
-    )
+    asked = [
+        (name, f"SELECT count(*) FROM {name} WHERE {t.owned_sql}")  # noqa: S608 - names from the live schema
+        for name, t in sorted(sch.tables.items())
+    ]
+    asked.append(("users", f"SELECT count(*) FROM users WHERE {MEMBERS_SQL}"))  # noqa: S608
+    got: dict[str, int] = {}
+    for i in range(0, len(asked), COUNTS_PER_QUERY):
+        part = asked[i : i + COUNTS_PER_QUERY]
+        sql = "SELECT " + ", ".join(f"({q})" for _, q in part)
+        row = (await db.execute(text(sql), {"ws": ws_id})).one()
+        got.update({name: int(n or 0) for (name, _), n in zip(part, row, strict=True)})
+    out = {name: n for name, n in got.items() if n and name != "users"}
+    out["users"] = got.get("users", 0)
     out["workspaces"] = 1
     return out
+
+
+# P150g: the Your data page's schema read (information_schema, ~0.3 s on the live server),
+# kept per process until the database's migration changes or SCHEMA_TTL passes. Erasing and
+# exporting always read the live schema (schema()).
+SCHEMA_TTL = 600.0
+_SCHEMA: tuple[float, str, Schema] | None = None
+
+
+async def schema_cached(db: AsyncSession) -> Schema:
+    global _SCHEMA
+    version = str(await db.scalar(text("SELECT string_agg(version_num, ',') FROM alembic_version")))
+    now = time.monotonic()
+    if _SCHEMA is not None and _SCHEMA[1] == version and now - _SCHEMA[0] < SCHEMA_TTL:
+        return _SCHEMA[2]
+    sch = await schema(db)
+    _SCHEMA = (now, version, sch)
+    return sch
 
 
 # Categories for the certificate: which tables make up what people would call "their data".

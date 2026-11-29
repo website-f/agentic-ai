@@ -24,30 +24,61 @@ router = APIRouter(prefix="/api/sops", tags=["sops"])
 log = logging.getLogger("agentic.api.sops")
 
 
-async def _label(db: AsyncSession, s: SOP) -> str:
+# P150g (speed): the company and department names an SOP list needs, read once for the page:
+# {branch id: name} and {department id: (name, its company's id)}. A db.get per SOP asked the
+# database again for every row (the session keeps a loaded row only while something holds it)
+# and each company row loaded its departments too: 293 queries for 233 SOPs.
+Places = tuple[dict[str, str], dict[str, tuple[str, str]]]
+
+
+async def _places(db: AsyncSession, sops: list[SOP]) -> Places:
+    b_ids = {s.scope_id for s in sops if s.scope == "branch" and s.scope_id}
+    d_ids = {s.scope_id for s in sops if s.scope == "department" and s.scope_id}
+    depts: dict[str, tuple[str, str]] = {}
+    if d_ids:
+        rows = await db.execute(
+            select(Department.id, Department.name, Department.branch_id).where(
+                Department.id.in_(d_ids)
+            )
+        )
+        depts = {i: (n, b) for i, n, b in rows.all()}
+        b_ids |= {b for _, b in depts.values()}
+    branches: dict[str, str] = {}
+    if b_ids:
+        rows = await db.execute(select(Branch.id, Branch.name).where(Branch.id.in_(b_ids)))
+        branches = {i: n for i, n in rows.all()}
+    return branches, depts
+
+
+def _label(s: SOP, places: Places) -> str:
+    branches, depts = places
     if s.scope == "workspace":
         return "Every company"
     if s.scope == "library":
         return "Library (attach to agents)"
     if s.scope == "branch" and s.scope_id:
-        b = await db.get(Branch, s.scope_id)
-        return f"{b.name}" if b else "Removed branch"
+        name = branches.get(s.scope_id)
+        return f"{name}" if name is not None else "Removed branch"
     if s.scope == "department" and s.scope_id:
-        d = await db.get(Department, s.scope_id)
-        b = await db.get(Branch, d.branch_id) if d else None
-        return f"{d.name}, {b.name}" if d and b else "Removed department"
+        d = depts.get(s.scope_id)
+        b = branches.get(d[1]) if d else None
+        return f"{d[0]}, {b}" if d and b is not None else "Removed department"
     return s.scope
 
 
-async def _out(db: AsyncSession, s: SOP, names: dict[str, str] | None = None) -> SOPOut:
+async def _out(
+    db: AsyncSession, s: SOP, names: dict[str, str] | None = None, places: Places | None = None
+) -> SOPOut:
     ids = list(s.source_file_ids or [])
     if names is None:
         names = await file_names(db, s.workspace_id, ids)
+    if places is None:
+        places = await _places(db, [s])
     return SOPOut(
         id=s.id,
         scope=s.scope,
         scope_id=s.scope_id,
-        scope_label=await _label(db, s),
+        scope_label=_label(s, places),
         title=s.title,
         body=s.body,
         version=s.version,
@@ -104,7 +135,8 @@ async def list_sops(
     names = await file_names(
         db, principal.workspace_id, [i for s in rows for i in (s.source_file_ids or [])]
     )
-    return [await _out(db, s, names) for s in rows]
+    places = await _places(db, list(rows))
+    return [await _out(db, s, names, places) for s in rows]
 
 
 @router.post("", status_code=status.HTTP_201_CREATED)

@@ -390,6 +390,8 @@ export interface OrgApprovals {
   /** Connected Microsoft accounts read, and how many of them could not be read just now. */
   accounts: number;
   failed: number;
+  /** P150g: accounts still being read behind this answer (the list fills in on the next ask). */
+  loading?: number;
   connected: boolean;
   at: string;
 }
@@ -434,7 +436,8 @@ export const orgApprovalsQuery = queryOptions({
   queryFn: () => api<OrgApprovals>("/api/m365/approvals/all"),
   retry: false,
   staleTime: 30_000,
-  refetchInterval: 60_000,
+  // P150g: while accounts are still being read behind the answer, ask again soon.
+  refetchInterval: (q) => ((q.state.data?.loading ?? 0) > 0 ? 5_000 : 60_000),
 });
 
 export const approvalDetailQuery = (id: string) =>

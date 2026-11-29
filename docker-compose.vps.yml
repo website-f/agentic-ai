@@ -52,11 +52,13 @@ services:
       -c max_wal_size=4GB
       -c idle_in_transaction_session_timeout=5min
       -c log_min_duration_statement=500ms
+      -c log_parameter_max_length=0
       -c track_io_timing=on
       -c shared_preload_libraries=pg_stat_statements
       -c pg_stat_statements.track=top
       -c pg_stat_statements.max=5000
       -c max_connections=${PG_MAX_CONNECTIONS:-200}
+    # P150g: a slow statement is logged without its values (they can be people's mail subjects).
     # P148 (Fitri, 28 Nov 2026: "make everything fast"): the database (~3 GB, files' bytes included)
     # gets room to stay in memory; slow statements (500 ms+) are logged; a transaction left idle
     # for 5 minutes is ended so it can never hold rows for long.
@@ -161,6 +163,17 @@ services:
     environment:
       POSTGRES_PASSWORD: ${PRIMA_DB_SUPER_PASSWORD:?set PRIMA_DB_SUPER_PASSWORD in .env}
       PRIMA_OWNER_PASSWORD: ${PRIMA_OWNER_PASSWORD:?set PRIMA_OWNER_PASSWORD in .env}
+    # P150g (Fitri, 29 Nov 2026: "queries fast"): Prima's database ran on PostgreSQL's defaults.
+    # JIT off (it compiles a query plan to machine code for the bigger scans, which costs more
+    # than it saves on short app queries; the office's database has it off since P103), random
+    # reads priced as the SSD they are, and statements of 300 ms or more logged so a slow Prima
+    # screen shows up in `docker logs agentic-prima-db-1` (statement text only, no values).
+    command: >
+      postgres
+      -c jit=off
+      -c random_page_cost=1.1
+      -c log_min_duration_statement=300ms
+      -c log_parameter_max_length=0
 
   prima-setup:
     environment:

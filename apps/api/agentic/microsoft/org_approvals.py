@@ -70,6 +70,11 @@ TEAMS_APPROVALS_APP = "https://teams.microsoft.com/l/app/7c316234-ded0-4f95-8a83
 FRESH_FOR = 60  # seconds an account's list is fresh
 KEEP_FOR = 24 * 3600  # a stale list is still shown (and refreshed behind) this long
 PARALLEL = 6  # accounts read at once
+# P150g: the Approvals list waits at most this long for accounts not kept here yet (a first
+# open, or Refresh). The rest keep reading behind it and are kept; the list says how many are
+# still loading and the page asks again shortly. (Live: an owner's first open read ~100
+# accounts six at a time and met the 60 s gateway timeout.)
+LIST_WAIT = 8.0
 TOP = 300  # approvals per account, newest first
 MIN_REASON = 3  # characters
 DESCRIPTION_MAX = 8000
@@ -305,6 +310,7 @@ class Gathered:
     accounts: int
     failed: int
     oids: dict[str, str]
+    loading: int = 0  # P150g: accounts still being read behind the answer (LIST_WAIT)
 
 
 def _rank(a: dict[str, Any]) -> int:
@@ -334,12 +340,41 @@ def _approver_oids(a: dict[str, Any]) -> list[str]:
     return out
 
 
-async def gather(db: AsyncSession, v: Viewer, *, fresh: bool = False) -> Gathered:
+async def _within(
+    accts: list[MicrosoftAccount], fresh: bool, gate: asyncio.Semaphore, wait: float
+) -> tuple[list[tuple[list[dict[str, Any]], bool]], int]:
+    """P150g: each account's items, waiting at most `wait` seconds. An account not read by
+    then keeps reading behind (and is kept for the next ask); its last kept list, if any,
+    stands in now. (results in account order, how many are still loading)"""
+    runs = [asyncio.create_task(_account_items(a.id, fresh, gate)) for a in accts]
+    if not runs:
+        return [], 0
+    _, pending = await asyncio.wait(runs, timeout=wait)
+    for t in pending:
+        _tasks.add(t)
+        t.add_done_callback(_tasks.discard)
+    results: list[tuple[list[dict[str, Any]], bool]] = []
+    for a, t in zip(accts, runs, strict=True):
+        if t in pending:
+            got = await _cached(a.id)
+            results.append((got[1] if got else [], False))
+        else:
+            results.append(t.result())
+    return results, len(pending)
+
+
+async def gather(
+    db: AsyncSession, v: Viewer, *, fresh: bool = False, wait: float | None = None
+) -> Gathered:
     people = await people_in_view(db, v)
     accts = await _accounts(db, v.workspace_id, people)
     oids = await _oids(db, v.workspace_id)
     gate = asyncio.Semaphore(PARALLEL)
-    results = await asyncio.gather(*(_account_items(a.id, fresh, gate) for a in accts))
+    loading = 0
+    if wait is not None and BACKGROUND:
+        results, loading = await _within(accts, fresh, gate, wait)
+    else:
+        results = list(await asyncio.gather(*(_account_items(a.id, fresh, gate) for a in accts)))
     entries: dict[str, Entry] = {}
     failed = 0
     for acct, (items, bad) in zip(accts, results, strict=True):
@@ -364,7 +399,7 @@ async def gather(db: AsyncSession, v: Viewer, *, fresh: bool = False) -> Gathere
                 e.parties.add(oids[oid])
     if people is not None:  # never more than the viewer may see
         entries = {k: e for k, e in entries.items() if e.parties & people}
-    return Gathered(entries, len(accts), failed, oids)
+    return Gathered(entries, len(accts), failed, oids, loading)
 
 
 # ---------------------------------------------------------------- rows
@@ -415,7 +450,7 @@ async def _names(db: AsyncSession, ids: set[str]) -> dict[str, str]:
 
 async def visible(db: AsyncSession, v: Viewer, *, fresh: bool = False) -> dict[str, Any]:
     """Every approval this viewer may see, newest first."""
-    g = await gather(db, v, fresh=fresh)
+    g = await gather(db, v, fresh=fresh, wait=LIST_WAIT)
     names = await _names(db, set(g.oids.values()))
     rows = [row(e, v, g.oids, names) for e in g.entries.values()]
     rows.sort(key=lambda r: str(r.get("created_at") or ""), reverse=True)
@@ -425,6 +460,7 @@ async def visible(db: AsyncSession, v: Viewer, *, fresh: bool = False) -> dict[s
         "view": v.view,
         "accounts": g.accounts,
         "failed": g.failed,
+        "loading": g.loading,
         "connected": bool(mine),
         "at": datetime.now(UTC).isoformat(),
     }

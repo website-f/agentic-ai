@@ -94,6 +94,19 @@ PUBLIC_HOOK_PATHS = {"/api/integrations/microsoft/notify"}
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
+    # P150g: name the code that holds this process's event loop (obs/loop_watch.py).
+    from ..obs import loop_watch
+
+    loop_watch.start()
+    try:
+        async with _lifespan_parts():
+            yield
+    finally:
+        await loop_watch.stop()
+
+
+@asynccontextmanager
+async def _lifespan_parts():
     if settings.api_role == "prima":
         # P138 (Fitri, 26 Nov 2026: "the live site is slow and sometimes 503"): the one api
         # process was at a full core; Prima's calls (most of the traffic) get a process of their
