@@ -1,3 +1,4 @@
+import { useQuietScreens } from './quiet-screens';
 import { Select } from './SearchSelect';
 import { installScrollStrips } from './scroll-strip';
 import { CleanupReceiptRecovery } from './views/ItCleanup';
@@ -654,7 +655,8 @@ const NAV: { view: ViewName; label: string; icon: string; roles: User['role'][];
   // Staff directory (Fauzan, 4 Nov 2026): HR, the HR Director, the CEO and IT only; never a sign-in.
   { view: 'staff-directory', label: 'Staff directory', icon: 'audit', roles: ['director', 'pwvsb_officer'] },
   // Org chart (Fauzan, 23 Nov 2026): every head puts staff under them; group leaders and HR see the whole chart.
-  { view: 'orgchart', label: 'Org chart', icon: 'people', roles: ['director', 'pwvsb_officer', 'company_manager', 'admin_exec'] },
+  // P151 (Fitri, 30 Nov 2026): officers (supervisors) see their own place too: who they report to, and who is under them.
+  { view: 'orgchart', label: 'Org chart', icon: 'people', roles: ['director', 'pwvsb_officer', 'company_manager', 'admin_exec', 'supervisor'] },
   // Staff posts (Fauzan, 28 Nov 2026): the post map table; the CoS, DCoS or CEO sets a person's post.
   { view: 'posts', label: 'Staff posts', icon: 'people', roles: ['director', 'pwvsb_officer', 'company_manager', 'admin_exec'] },
   // Train my team (Fauzan, 28 Nov 2026): coaching signs on each post's lines, handovers, the new manager track.
@@ -1397,11 +1399,16 @@ function Shell({ me, onSignOut, onReset, onSwitch }: { me: Me; onSignOut: () => 
     if (!menuProbe) rememberView(me.user.id, route.view);
   }, [me.user.id, route.view]);
   const contentRef = useRef<HTMLDivElement>(null);
+  // P151 (Fitri, 30 Nov 2026: adopt Fauzan's quiet screens, 6015797f): a screen that refuses this person or has nothing
+  // for them leaves the menu (Prima's side menu, the phone tabs, More and the office sidebar alike). It stays reachable by
+  // its link (canOpen keeps the whole menu) and the server still checks every call; the open screen is never hidden.
+  const quiet = useQuietScreens(me.user.id, nav.map((n) => n.view));
+  const shownNav = quiet.size ? nav.filter((n) => !quiet.has(n.view) || n.view === route.view) : nav;
   // Phones show four tabs; the rest and Switch person live under More.
-  const tabNav = nav.length > 5 ? nav.slice(0, 4) : nav;
-  const moreNav = nav.length > 5 ? nav.slice(4) : [];
+  const tabNav = shownNav.length > 5 ? shownNav.slice(0, 4) : shownNav;
+  const moreNav = shownNav.length > 5 ? shownNav.slice(4) : [];
   // P129: the person's own first screens head the menu as "Main screens" (as in Prima).
-  const mainCount = nav.filter((n) => rank(n.view) < first.length).length;
+  const mainCount = shownNav.filter((n) => rank(n.view) < first.length).length;
   const pilots = me.companies.filter((c) => c.isPilot);
   const [companyId, setCompanyId] = useState<string>((pilots[0] ?? me.companies[0])?.id ?? '');
   const company = me.companies.find((c) => c.id === companyId);
@@ -1479,10 +1486,10 @@ function Shell({ me, onSignOut, onReset, onSwitch }: { me: Me; onSignOut: () => 
   // P122: opened ahead by the office, the menu's screens are fetched once Prima is first shown, not while the person works
   // in the office.
   useEffect(() => (menuProbe || !shown ? undefined : prefetchMenuScreens(navKey.split(',') as ViewName[])), [navKey, shown]);
-  const menuKey = nav.map((n) => `${n.view}:${n.label}`).join(',');
+  const menuKey = shownNav.map((n) => `${n.view}:${n.label}`).join(',');
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const menu = useMemo(() => {
-    const m = nav.map((n) => ({ view: n.view, label: n.label, icon: n.icon }));
+    const m = shownNav.map((n) => ({ view: n.view, label: n.label, icon: n.icon }));
     // P91: with apps everyone has a home screen to come back to. Without Home in their menu it is the app cards only
     // (no dashboard numbers), so nobody sees more than before.
     return apps && !m.some((n) => n.view === 'home') ? [{ view: 'home' as ViewName, label: 'Home', icon: 'company' }, ...m] : m;

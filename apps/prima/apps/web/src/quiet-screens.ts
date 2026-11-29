@@ -27,11 +27,17 @@ export function useQuietScreens(userId: string, inMenu: readonly string[]): Read
     let live = true;
     setQuiet(new Set());
     const views = key ? (key.split(',') as QuietView[]) : [];
-    void Promise.all(views.map((v) => QUIET_PROBES[v](userId).catch(() => false).then((q) => (q ? v : null)))).then((r) => {
-      if (live) setQuiet(new Set(r.filter((x): x is QuietView => !!x)));
-    });
+    // Agentic Office (P151): asked a moment after the first screen is up, so the probes never hold up what the person opened.
+    const t = views.length
+      ? window.setTimeout(() => {
+          void Promise.all(views.map((v) => QUIET_PROBES[v](userId).catch(() => false).then((q) => (q ? v : null)))).then((r) => {
+            if (live) setQuiet(new Set(r.filter((x): x is QuietView => !!x)));
+          });
+        }, 1500)
+      : 0;
     return () => {
       live = false;
+      window.clearTimeout(t);
     };
   }, [userId, key]);
   return quiet;

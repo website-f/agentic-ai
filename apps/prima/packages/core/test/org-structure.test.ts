@@ -37,6 +37,22 @@ describe('org chart: who sees what', () => {
     expect(mgr.people.map((p) => p.id)).toEqual(expect.arrayContaining(['u-it-lead', 'u-it-ex1', 'u-it-ex2', 'u-it-ex3', 'u-it-ex4']));
   });
 
+  it('P151: an officer (supervisor) reads their own line only, with nothing to move', async () => {
+    const { ds, svc } = setup();
+    const sv = ds.users.find((u) => u.role === 'supervisor' && !u.integration && !u.accessClosedFrom)!;
+    const c = await svc.org.chart(await svc.user(sv.id));
+    expect(c.whole).toBe(false);
+    expect(c.canNameHeads).toBe(false);
+    expect(c.canEditUnits).toBe(false);
+    expect(c.canBring).toEqual([]);
+    expect(c.people.some((p) => p.id === sv.id)).toBe(true);
+    expect(c.people.every((p) => !p.canMove)).toBe(true);
+    expect(c.people.some((p) => p.id === 'u-fin-t1-lead')).toBe(false);
+    // Changing a line stays with heads, HR and the CEO.
+    const other = c.people.find((p) => p.id !== sv.id);
+    if (other) await expect(svc.org.setLine(await svc.user(sv.id), { userId: other.id, managerId: null, reason: 'Try' })).rejects.toThrow();
+  });
+
   it('the CEO sees the gaps: units with staff but no head, and assumed lines', async () => {
     const { ds, svc } = setup();
     // As on main before any head is named (the sample may mark some heads already).

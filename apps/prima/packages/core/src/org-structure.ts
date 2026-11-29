@@ -433,7 +433,9 @@ export class OrgStructureService {
 
   /** The chart the person may see, with what they may change. */
   async chart(user: User) {
-    if (!onOrgChart(user, this.today()) || user.role === 'supervisor') throw new AccessDenied('view', '(office staff only)');
+    // Agentic Office (P151, Fitri 30 Nov 2026): officers (supervisors) are on the chart, so they may read their own line
+    // too (who they report to and who is under them); only the CEO, the HR Director and heads may change it, as before.
+    if (!onOrgChart(user, this.today())) throw new AccessDenied('view', '(office staff and officers only)');
     const installed = await this.installed();
     const users = await this.people();
     const me = users.find((u) => u.id === user.id) ?? user;
@@ -466,7 +468,7 @@ export class OrgStructureService {
         setBy: line && line.managerId ? { by: line.by, at: line.at, reason: line.reason, until: line.until ?? null } : null,
         heads: chartHeadsOf(u),
         deputyOf: u.deputyOf ?? [],
-        canMove: installed && this.reaches(me, u, users),
+        canMove: installed && me.role !== 'supervisor' && this.reaches(me, u, users),
         above: above.some((a) => a.id === u.id),
       };
     });
@@ -529,7 +531,7 @@ export class OrgStructureService {
       gaps,
       managerChoices: choices.map((u) => ({ id: u.id, name: u.name, title: u.title })),
       // People the actor may bring under themselves, who are not already directly under them.
-      canBring: installed ? users.filter((u) => this.reaches(me, u, users) && lineManagerOf(u, users).manager?.id !== me.id).map((u) => ({ id: u.id, name: u.name, title: u.title })) : [],
+      canBring: installed && me.role !== 'supervisor' ? users.filter((u) => this.reaches(me, u, users) && lineManagerOf(u, users).manager?.id !== me.id).map((u) => ({ id: u.id, name: u.name, title: u.title })) : [],
       officeUnits: whole ? null : myHeads,
     };
   }
