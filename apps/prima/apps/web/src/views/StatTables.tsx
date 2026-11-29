@@ -1,4 +1,5 @@
 import { Select } from '../SearchSelect';
+import { Help } from '../help';
 import { useState } from "react";
 import type { StatTable } from "@prima/core";
 import { api } from "../api";
@@ -30,12 +31,12 @@ export function StatTablesView() {
   if (!data) return <Loading what="contribution tables" />;
   return (
     <>
-      <p className="muted small">
+      <Help className="muted small">
         These published EPF, SOCSO and EIS tables are a review-only reference registry. HR or Finance loads a table,
         and a second authorised person checks it against the published document. Checking does not activate it for payroll.
         Payroll continues to use the CEO&apos;s month-effective statutory settings. Table activation needs a separately
         reviewed authority and calculation change. Every loaded version is kept.
-      </p>
+      </Help>
       {data.waiting.length > 0 && (
         <section className="panel">
           <div className="panel-head">

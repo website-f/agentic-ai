@@ -1,4 +1,5 @@
 import { Select } from '../SearchSelect';
+import { Help } from '../help';
 import { useState } from 'react';
 import type { FinCloseAction, FinPackItem, FinPackKind, FinPackStatus, FinPaymentAction, FinPlanLine, FinSubject } from '@prima/core';
 import { LINE_LABEL } from './FinanceChecks';
@@ -803,9 +804,9 @@ export function NewPayment({ desk, onClose }: { desk: FinDesk; onClose: () => vo
             ))}
         </Select>
       </Field>
-      <p className="muted small">
+      <Help className="muted small">
         A new payee, or a change of bank account, is added under Checks and verified by a call-back before any payment to it is approved.
-      </p>
+      </Help>
       <Field label="What it is for (decides who approves)">
         <Select className="select" value={f.subject} onChange={(e) => set('subject')(e.target.value)}>
           {(Object.keys(SUBJECT) as FinSubject[]).map((k) => (
@@ -955,9 +956,9 @@ function LinkApproval({ c, p }: { c: Co; p: Pay }) {
           {p.external ? 'Update link' : 'Link approval'}
         </button>
       </div>
-      <p className="muted small">
+      <Help className="muted small">
         A rejection in Teams stops the approval in Prima. An approver with no comment is refused: ask them to add one in Teams first.
-      </p>
+      </Help>
     </div>
   );
 }
@@ -1189,7 +1190,7 @@ function CloseDrawer({ c, period, onClose }: { c: Co; period: string; onClose: (
             )}
             {may.includes('approve') && (
               <button
-                className="btn btn-sm btn-primary"
+                className="btn btn-sm btn-primary btn-decide-yes"
                 disabled={act.busy || !comment.trim()}
                 onClick={() => run('approve', { comment }, 'Financials approved.')}
               >
@@ -1198,7 +1199,7 @@ function CloseDrawer({ c, period, onClose }: { c: Co; period: string; onClose: (
             )}
             {may.includes('return') && (
               <button
-                className="btn btn-sm"
+                className="btn btn-sm btn-decide-no"
                 disabled={act.busy || comment.trim().length < 10}
                 onClick={() => run('return', { comment }, 'Returned to the team.')}
               >

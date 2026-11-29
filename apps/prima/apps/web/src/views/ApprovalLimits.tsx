@@ -1,3 +1,5 @@
+import { Help } from '../help';
+import { Named } from '../named';
 import { useState } from 'react';
 import { api } from '../api';
 import { Chip, ErrorNotice, Loading, useAction, useLoad } from '../ui';
@@ -51,10 +53,10 @@ export function ApprovalLimitsPanel() {
         </div>
       </div>
       <div className="k-card-body gv-stack-sm">
-        <p className="gv-intro">
+        <Help className="gv-intro">
           Small amounts you choose skip a leader's step. Empty means no limit: the COO approves every staff claim, and the COO and the CEO approve
           every purchase. HR's check, the company head's verification and Procurement's three quotes always stay.
-        </p>
+        </Help>
         <div className="gv-limits">
           <div className="gv-limit">
             <span className="gv-limit-label">Staff claims final without the COO, up to</span>
@@ -134,11 +136,11 @@ export function StaffLeaveVcPanel() {
         <h2 id="leave-vc-title">Office staff leave: Vice Chairman's consent</h2>
         <Chip tone={data.on ? 'ok' : 'info'}>{data.on ? 'On' : 'Off'}</Chip>
       </div>
-      <p className="muted small">
+      <Help className="muted small">
         {data.on
           ? 'HR approves office staff leave, then the Vice Chairman consents.'
           : "HR's approval is final. Leave already waiting for the Vice Chairman still waits."}
-      </p>
+      </Help>
       {last && (
         <div className="muted small">
           Last change: {last.by}, {last.at.slice(0, 16).replace('T', ' ')}: {last.reason}
@@ -146,7 +148,7 @@ export function StaffLeaveVcPanel() {
       )}
       {data.canSet && (
         <div className="row" style={{ marginTop: 8, gap: 6 }}>
-          <input className="input" aria-label="Why" placeholder="Why (needed)" value={reason} onChange={(e) => setReason(e.target.value)} />
+          <Named label="Why"><input className="input" aria-label="Why" placeholder="Why (needed)" value={reason} onChange={(e) => setReason(e.target.value)} /></Named>
           <button className="btn btn-sm" disabled={act.busy || reason.trim().length < 5} onClick={flip}>
             {data.on ? 'Switch off' : 'Switch on'}
           </button>

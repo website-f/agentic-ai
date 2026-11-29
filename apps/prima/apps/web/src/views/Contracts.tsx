@@ -1,4 +1,5 @@
 import { Select } from '../SearchSelect';
+import { Named } from '../named';
 import { useEffect, useRef, useState } from 'react';
 import { CalendarCheckIcon, HandshakeIcon, LinkBreakIcon, PlusIcon, ReceiptIcon, RocketLaunchIcon } from '@phosphor-icons/react';
 import {
@@ -158,6 +159,29 @@ export function ContractsView() {
         />
         <Stat label="Not tied to a client" value={loose.length} tone={loose.length ? 'warn' : 'ok'} note="Tie it to the client in Clients" icon={<LinkBreakIcon size={16} />} />
       </Stats>
+      {data.noContract.length > 0 && (
+        <Card
+          title={`Wins with no contract after ${data.chaseDays} days`}
+          sub="Each won tender or accepted quotation becomes a contract. Start it with New contract and choose the win, so its price is carried over."
+          flush
+        >
+          <ul className="bz-rows">
+            {data.noContract.slice(0, 30).map((w) => (
+              <li key={`${w.kind}-${w.id}`} className="bz-row">
+                <span className="bz-row-main">
+                  <span className="bz-row-title">{w.title}</span>
+                  <span className="bz-row-meta">
+                    {multi ? `${w.companyName} · ` : ''}
+                    {w.kind === 'tender' ? 'Tender' : 'Quotation'} {w.ref} · won {dateLabel(w.wonOn)}
+                    {w.monthly ? ` · ${rm(w.monthly)} a month` : ''}
+                  </span>
+                </span>
+                <Chip tone={w.days > data.chaseDays * 2 ? 'crit' : 'warn'}>{w.days} days</Chip>
+              </li>
+            ))}
+          </ul>
+        </Card>
+      )}
 
       <Toolbar
         end={
@@ -250,7 +274,7 @@ function ContractLine({ r, multi, onOpen }: { r: Row; multi: boolean; onOpen: ()
             </span>
           </span>
         )}
-        {(r.reviewsDue.length > 0 || r.lastInvoice?.mismatch || !r.client) && (
+        {(r.reviewsDue.length > 0 || r.lastInvoice?.mismatch || !r.client || r.priceWaiting) && (
           <span className="bz-chips">
             {r.reviewsDue.length > 0 && <Chip tone="warn">Day {r.reviewsDue.map((x) => x.day).join(', ')} review due</Chip>}
             {r.lastInvoice?.mismatch && (
@@ -259,6 +283,7 @@ function ContractLine({ r, multi, onOpen }: { r: Row; multi: boolean; onOpen: ()
               </Chip>
             )}
             {!r.client && <Chip tone="warn">Not tied to a client</Chip>}
+            {r.priceWaiting && <Chip tone="crit">Below the approved price, waits for the COO</Chip>}
           </span>
         )}
       </span>
@@ -305,6 +330,9 @@ function ContractDrawer({ row: r, options, onClose }: { row: Row; options: AddOp
           <Chip tone={r.daysToStart < 0 ? 'crit' : 'warn'}>{r.daysToStart < 0 ? `Start ${-r.daysToStart} days late` : `Starts in ${r.daysToStart} days`}</Chip>
         )}
         {!r.client && <Chip tone="warn">Not tied to a client</Chip>}
+        {c.source && <Chip tone="neutral">From {c.source.kind === 'tender' ? 'tender' : 'quotation'} {c.source.ref}</Chip>}
+        {r.priceWaiting && <Chip tone="crit">Below the approved price: waits for the COO</Chip>}
+        {c.source?.coo && <Chip tone="ok">Price confirmed by the COO</Chip>}
       </div>
       <div className="bz-facts">
         <Facts
@@ -319,6 +347,16 @@ function ContractDrawer({ row: r, options, onClose }: { row: Row; options: AddOp
         />
       </div>
       <ErrorNotice error={act.error} />
+      {c.source?.belowQuote && (
+        <section className="bz-sec">
+          <h3>Price against the approved {c.source.kind}</h3>
+          <div className="small">
+            {c.source.ref} approved {rm(c.source.quoted ?? 0)} a month; the contract bills {rm(c.source.contracted)}. Company manager: {c.source.reason}
+            {c.source.coo ? ` COO (${c.source.coo.by}): ${c.source.coo.note}` : ''}
+          </div>
+          {r.canConfirmPrice && <ConfirmPrice id={c.id} />}
+        </section>
+      )}
       {manager && c.state !== 'terminated' && (
         <section className="bz-sec">
           <h3>Company manager</h3>
@@ -584,6 +622,13 @@ function ContractDrawer({ row: r, options, onClose }: { row: Row; options: AddOp
       <InstructionsSection siteIds={[...new Set([...c.siteIds, ...r.rounds.flatMap((x) => x.siteIds)])]} />
       <section className="bz-sec">
         <h3>History</h3>
+        {c.rosterCleared && (
+          <p className="bz-note">
+            When it ended, {c.rosterCleared.count} published shift{c.rosterCleared.count === 1 ? '' : 's'} after {c.rosterCleared.after}
+            {c.rosterCleared.dates ? ` (${c.rosterCleared.dates.from} to ${c.rosterCleared.dates.to})` : ''} came off the roster (back to draft). Operations moves those guards to other posts.
+            {c.rosterCleared.kept ? ` ${c.rosterCleared.kept} shift${c.rosterCleared.kept === 1 ? '' : 's'} on dates another contract covers stayed published.` : ''}
+          </p>
+        )}
         <ul className="bz-ct-tl">
           {c.history.map((h, k) => (
             <li key={`${h.at}-${k}`}>
@@ -604,6 +649,21 @@ function ContractDrawer({ row: r, options, onClose }: { row: Row; options: AddOp
 }
 
 /** The copies kept with the contract: the signed paper, item proof, variations and renewals. Loaded when asked. */
+/** Flow gap 3: the COO confirms a contract priced below the approved quotation or tender. */
+function ConfirmPrice({ id }: { id: string }) {
+  const act = useAction();
+  const [note, setNote] = useState('');
+  return (
+    <div className="row" style={{ gap: 6, flexWrap: 'wrap', marginTop: 8 }}>
+      <Named label="COO comment"><input className="input" aria-label="COO comment" placeholder="Why this price is accepted" value={note} onChange={(e) => setNote(e.target.value)} /></Named>
+      <button className="btn btn-primary btn-sm" disabled={act.busy || !note.trim()} onClick={() => act.run(() => api.confirmContractPrice(id, note), 'Price confirmed.')}>
+        Confirm price
+      </button>
+      <ErrorNotice error={act.error} />
+    </div>
+  );
+}
+
 function ProofSection({ id }: { id: string }) {
   const [show, setShow] = useState(false);
   return (
@@ -707,7 +767,7 @@ function MobLine({ row: r, item: i, works, manager }: { row: Row; item: Item; wo
             </button>
           )}
           {manager && !i.critical && i.status === 'open' && (
-            <button className="btn btn-ghost btn-sm" onClick={() => setMode('accept')}>
+            <button className="btn btn-ghost btn-sm btn-decide-yes" onClick={() => setMode('accept')}>
               Accept risk
             </button>
           )}
@@ -774,7 +834,7 @@ function MobLine({ row: r, item: i, works, manager }: { row: Row; item: Item; wo
           </div>
           <div className="bz-actions">
             <button
-              className="btn btn-sm"
+              className="btn btn-sm btn-decide-yes"
               disabled={act.busy || !why.trim() || !until}
               onClick={async () => {
                 const ok = await act.run(() => api.setMobItem(r.contract.id, i.id, 'risk_accepted', why, until), 'Risk accepted.');
@@ -1398,6 +1458,10 @@ export function NewContractForm({ options, onDone, clientId: initialClient }: { 
   const [noticeDays, setNoticeDays] = useState('30');
   const [bond, setBond] = useState({ amount: '', ref: '', expiresOn: '' });
   const [proof, setProof] = useState<ProofInput[]>([]);
+  // Flow gap 3: the won tender or accepted quotation this contract comes from, and why its price is lower.
+  const [win, setWin] = useState('');
+  const [belowReason, setBelowReason] = useState('');
+  const winRow = co?.wins.find((w) => `${w.kind}:${w.id}` === win) ?? null;
   const client = co?.clients.find((c) => c.id === clientId);
   const chosen = siteIds ?? client?.siteIds ?? [];
   // The posts start from the chosen sites' posts, at the rate given; each can be changed as in the contract.
@@ -1619,6 +1683,34 @@ export function NewContractForm({ options, onDone, clientId: initialClient }: { 
           <span className="label">Bond expires</span>
           <input className="input" type="date" aria-label="Bond expires" value={bond.expiresOn} onChange={(e) => setBond({ ...bond, expiresOn: e.target.value })} />
         </label>
+        {(co?.wins.length ?? 0) > 0 && (
+          <>
+            <label className="field bz-span">
+              <span className="label">Started from</span>
+              <Select className="select" aria-label="Started from" value={win} onChange={(e) => setWin(e.target.value)}>
+                <option value="">Not from a tender or quotation in Prima</option>
+                {co!.wins.map((w) => (
+                  <option key={`${w.kind}:${w.id}`} value={`${w.kind}:${w.id}`}>
+                    {w.kind === 'tender' ? 'Tender' : 'Quotation'} {w.ref}: {w.title}
+                    {w.monthly ? ` (${rm(w.monthly)} a month)` : ''}
+                  </option>
+                ))}
+              </Select>
+            </label>
+            {winRow?.monthly ? (
+              <label className="field bz-span">
+                <span className="label">Reason if below the approved price</span>
+                <input
+                  className="input"
+                  aria-label="Reason if below the approved price"
+                  placeholder={`Approved ${rm(winRow.monthly)} a month. If the contract is lower, say why (the COO confirms it)`}
+                  value={belowReason}
+                  onChange={(e) => setBelowReason(e.target.value)}
+                />
+              </label>
+            ) : null}
+          </>
+        )}
         <label className="field">
           <span className="label">Client's purchase order number (if any)</span>
           <input className="input" aria-label="Client PO number" value={po} onChange={(e) => setPo(e.target.value)} />
@@ -1663,6 +1755,8 @@ export function NewContractForm({ options, onDone, clientId: initialClient }: { 
                   noticeDays: Number(noticeDays),
                   bond: hasBond ? { amount: Number(bond.amount), ref: bond.ref, expiresOn: bond.expiresOn } : null,
                   proof,
+                  from: winRow ? { kind: winRow.kind, id: winRow.id } : null,
+                  belowReason: belowReason.trim() || null,
                 }),
               'Contract recorded. Mobilisation is open.',
             );

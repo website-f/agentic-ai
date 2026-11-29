@@ -771,7 +771,8 @@ export function finDailyCashView(f: FinStatus, today: IsoDate) {
       cashTotal: finDailyCashCashTotal(l),
       held: finDailyCashHeld(l),
       state: finDailyCashState(l, today),
-      checks: Object.fromEntries(l.people.map((p) => [p.id, finDailyCashPersonCheck(p)])) as Record<Id, { problem: string | null; flags: string[] }>,
+      checks: Object.fromEntries(l.people.map((p) => [p.id, finDailyCashPersonCheck(p, { to: l.to, sme: f.taxProfile?.sme ?? null })])) as Record<Id, { problem: string | null; flags: string[] }>,
+      cashDeductibleWarning: finCashNotDeductible(l.to, f.taxProfile?.sme ?? null) && finDailyCashCashTotal(l) > 0,
     }));
 }
 
@@ -826,12 +827,22 @@ export const finDailyCashNoReceipt = (l: FinDailyCashList) => l.payouts.filter((
 /** True when this person is paid in cash: listed by the Director Office and given by the COO or CEO. */
 export const finDailyCashGiven = (p: FinDailyCashPerson) => p.pay === 'cash' && !!p.cash?.decision?.give;
 
+/** Budget 2027, Appendix 14 (study round 4, 29 Nov 2026): from YA 2028 salary is deductible only when paid through a bank or another cashless way; MSMEs are exempt. */
+export const CASH_PAY_NOT_DEDUCTIBLE_FROM = '2028-01-01';
+export const CASH_NOT_DEDUCTIBLE =
+  'From 2028 salary paid in cash is not tax-deductible for a company that is not an SME (Budget 2027): pay into a bank account or e-wallet where possible; the Finance Director confirms';
+/** True when cash pay on a list ending on `to` falls under the 2028 rule: the company is not an SME, or its SME tax profile is not set yet. */
+export function finCashNotDeductible(to: IsoDate, sme: boolean | null): boolean {
+  return to >= CASH_PAY_NOT_DEDUCTIBLE_FROM && sme !== true;
+}
+
 /**
  * Why a person cannot be paid yet (Fauzan, 6 Nov 2026), or null when they can; and what the approver should know.
  * Mirrors the guard pay run's account check (PR #120) for people who are not on the staff records.
  */
-export function finDailyCashPersonCheck(p: FinDailyCashPerson): { problem: string | null; flags: string[] } {
+export function finDailyCashPersonCheck(p: FinDailyCashPerson, ctx?: { to: IsoDate; sme: boolean | null }): { problem: string | null; flags: string[] } {
   const flags: string[] = [];
+  if (p.pay === 'cash' && ctx && finCashNotDeductible(ctx.to, ctx.sme)) flags.push(CASH_NOT_DEDUCTIBLE);
   if (!p.pay) return { problem: 'No payment method: give a bank account or e-wallet (cash only when the Director Office lists them)', flags };
   if (p.pay === 'cash') {
     if (!p.cash) return { problem: 'Cash asked for: waiting for the Director Office to list them with the reason', flags };

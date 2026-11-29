@@ -1,4 +1,5 @@
 import { Select } from '../SearchSelect';
+import { Help } from '../help';
 import { useState } from "react";
 import { api } from "../api";
 import type {
@@ -17,6 +18,7 @@ import {
   useAction,
   useLoad,
 } from "../ui";
+import { Kpis } from '../kpis';
 
 type Opp = TenderOpportunities["rows"][number];
 
@@ -46,13 +48,13 @@ export function TenderOpportunitiesPanel({
           </button>
         )}
       </div>
-      <p className="muted small" style={{ margin: "0 0 8px" }}>
+      <Help className="muted small" style={{ margin: "0 0 8px" }}>
         {doa
           ? "Record each tender or quotation found and set which companies enter it. Companies can also enter one themselves or tell you about one they found; that only informs you."
           : "The Director Office lists what it found and may set your company to enter. You can also enter one yourself, or tell the Director Office about a tender or quotation you found or entered. No approval needed."}
-      </p>
+      </Help>
       {doa && (
-        <div className="kpis">
+        <Kpis>
           <Kpi label="Open" value={open.length} />
           <Kpi
             label="Open, no company yet"
@@ -63,7 +65,7 @@ export function TenderOpportunitiesPanel({
             label="Companies told you"
             value={data.rows.reduce((a, r) => a + r.informedByCompany, 0)}
           />
-        </div>
+        </Kpis>
       )}
       {adding && (
         <RecordForm
@@ -451,7 +453,7 @@ export function TenderSourcesPanel() {
         prove every tender or vendor invitation was seen; a failed or partly
         read page is checked again on the next sweep.
       </p>
-      <div className="kpis">
+      <Kpis>
         <Kpi label="Sites watched" value={data.summary.watched} />
         <Kpi label="Read by the watcher" value={data.summary.byWatcher} />
         <Kpi
@@ -478,7 +480,7 @@ export function TenderSourcesPanel() {
           value={data.summary.error}
           tone={data.summary.error ? "crit" : undefined}
         />
-      </div>
+      </Kpis>
       <ErrorNotice error={act.error} />
       {adding && <AddSource onDone={() => setAdding(false)} />}
       <div className="list">

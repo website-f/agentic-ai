@@ -217,7 +217,8 @@ export function finDefaults(): FinSettingsValues {
     variancePct: ctl.variancePct,
     sstThreshold: RULES.financeSst.value.threshold,
     writeOffMinEvidence: RULES.financeReceivables.value.writeOffMinEvidence,
-    selfBilledBy: 'Not decided yet (Finance Director to set)',
+    // Fauzan, 29 Nov 2026: "Let team leader do self billed e invoice". The Finance Director can still change it in Settings.
+    selfBilledBy: 'Finance team leader of the team that handles the payment',
     approvalMethod: 'prima',
     escalateAfterDays: 3,
     closeApproveByDay: 15,

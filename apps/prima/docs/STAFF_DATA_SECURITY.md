@@ -53,6 +53,23 @@ shared with every requester; speak-up reports (`whistle_reports`), because repor
 being a handler; fleet, memos, products, websites. Each needs per-row rules (requester, handler, audience) and is the
 next slice. Their application rules and tests are unchanged.
 
+### More walls after the penetration test (29 Nov 2026, module `db/modules/more-walls-v1.sql`)
+
+Fauzan, 29 Nov 2026: "Do fix". Our own penetration test found 37 tables with no database wall. The module adds walls
+to the ones that hold personal or access data. It is not on the release list; Fauzan runs it in the single staging
+pass after merge.
+
+| Table | Read | Write |
+| --- | --- | --- |
+| `door_events` | the companies the person works for; group staff (and the door feed's group account) | same |
+| `confidentiality_acks` | the person's own acceptance; group staff (HR) | same |
+| `it_access_requests` | group staff only (IT, the COO, the CEO, ACT, HR, Finance) | same |
+| `hr_policies`, `allowance_types`, `claim_rates`, `public_holidays`, `staff_overtime` | everyone | group staff only (HR, the Chief of Staff, the CEO) |
+
+Still unwalled, on purpose: `memos` (no company), `it_tickets` (anyone raises one; rows name people, not accounts),
+`ja_syncs` (feed counts, no personal data), and group settings and lists (website, IT, CMS, tender and report
+settings). The application checks stay. Test: `apps/api/test/more-walls-pg.test.ts`.
+
 ## 3. Offboarding (R3)
 
 - `User.accessClosedFrom` is the first day an account is refused, with who closed it, when and why.

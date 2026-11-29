@@ -1,4 +1,5 @@
 import { Select } from '../SearchSelect';
+import { Named } from '../named';
 import { createContext, useContext, useState } from 'react';
 import { api } from '../api';
 import { saveFile } from '../save';
@@ -301,8 +302,8 @@ function OpenCount({ c, canCount, canMgmt }: { c: NonNullable<Board['openCount']
           >
             Simpan kiraan
           </button>
-          <input className="input" style={{ width: 110 }} placeholder="No. staf saksi" aria-label="No. staf saksi" value={w.staffNo} onChange={(e) => setW({ ...w, staffNo: e.target.value })} />
-          <input className="input" style={{ width: 80 }} type="password" placeholder="PIN" aria-label="PIN saksi" value={w.pin} onChange={(e) => setW({ ...w, pin: e.target.value })} />
+          <Named label="No. staf saksi"><input className="input" style={{ width: 110 }} aria-label="No. staf saksi" value={w.staffNo} onChange={(e) => setW({ ...w, staffNo: e.target.value })} /></Named>
+          <Named label="PIN saksi"><input className="input" style={{ width: 80 }} type="password" placeholder="PIN" aria-label="PIN saksi" value={w.pin} onChange={(e) => setW({ ...w, pin: e.target.value })} /></Named>
           <button className="btn btn-sm btn-primary" disabled={act.busy} onClick={() => act.run(() => api.inventoryAct('countFinish', { id: c.id, witness: w }), 'Kiraan selesai.')}>
             Selesai dengan saksi
           </button>

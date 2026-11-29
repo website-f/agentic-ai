@@ -1,4 +1,5 @@
 import { Select } from '../SearchSelect';
+import { Help } from '../help';
 import { useMemo, useState } from 'react';
 import { api, type FinControls, type FinDesk } from '../api';
 import { Chip, ErrorNotice, dateLabel, useAction } from '../ui';
@@ -93,10 +94,10 @@ function WithholdingTax({ v, co }: { v: FinControls; co: Co }) {
           {adding ? 'Close' : 'Add'}
         </button>
       </div>
-      <p className="muted small fin-intro">
+      <Help className="muted small fin-intro">
         When the company pays a non-resident for services, royalty, interest or a contract, tax is withheld and paid to LHDN within one month. Prima works out
         the tax and the due day; late payment adds 10%.
-      </p>
+      </Help>
       <ErrorNotice error={act.error} />
       {adding && (
         <div className="fin-pad">
@@ -290,10 +291,10 @@ function Schedules({ v }: { v: FinControls }) {
           {adding ? 'Close' : 'Add'}
         </button>
       </div>
-      <p className="muted small fin-intro">
+      <Help className="muted small fin-intro">
         A cost paid for many months (insurance, licence, rent ahead) or a cost not yet billed. Prima spreads it month by month; post each month&apos;s journal
         in SQL Account and type its number here. A month not posted keeps the close open.
-      </p>
+      </Help>
       <ErrorNotice error={act.error} />
       {adding && (
         <div className="fin-pad">
@@ -636,10 +637,10 @@ function AuditorRequests({ v }: { v: FinControls }) {
           {adding ? 'Close' : 'Add'}
         </button>
       </div>
-      <p className="muted small fin-intro">
+      <Help className="muted small fin-intro">
         Paste the auditor&apos;s list, one item per line, and choose who prepares it. Each item shows on that person&apos;s home until it is sent. {open.length}{' '}
         open, {ye.audit.length - open.length} sent.
-      </p>
+      </Help>
       <ErrorNotice error={act.error} />
       {adding && (
         <div className="fin-pad">

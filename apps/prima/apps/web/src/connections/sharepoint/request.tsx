@@ -1,3 +1,4 @@
+import { Help } from '../../help';
 import { useEffect, useMemo, useSyncExternalStore } from 'react';
 import type { ConnectionsClient } from '../../api/connections';
 import { SharePointSetupSession, setupMarker } from './request-state';
@@ -15,7 +16,7 @@ export function SharePointRequest({client,userId}:{client:ConnectionsClient;user
  {!!s.requests.length&&<ul className="ix-rows ix-rows-boxed">{s.requests.map(r=><li key={r.id} className="ix-row">{r.reference}: {r.status} (IT workflow only)</li>)}</ul>}
  {s.uncertain&&s.pending&&<p>Request identity: <code>{s.pending}</code>. Preserve this when contacting IT.</p>}
  {s.busy&&<p role="status">Working on the setup request…</p>}{s.message&&<p role="status">{s.message}</p>}
- <p className="ix-meta">Use a direct /sites/ or /teams/ link. Sharing links and URLs containing tokens are refused. Only your pending request identity is retained locally for recovery, not the pasted URL. No new administrator notification or grant is added beyond the existing IT request workflow.</p>
+ <Help className="ix-meta">Use a direct /sites/ or /teams/ link. Sharing links and URLs containing tokens are refused. Only your pending request identity is retained locally for recovery, not the pasted URL. No new administrator notification or grant is added beyond the existing IT request workflow.</Help>
  </div><div className="ix-conn-foot"><button className="btn btn-sm" disabled={s.busy} onClick={()=>void session.refresh()}>Check my requests</button>{s.receipt&&<button className="btn btn-sm" disabled={s.busy} onClick={()=>session.another()}>Start another request</button>}</div>
  </section>;
 }

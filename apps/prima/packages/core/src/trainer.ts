@@ -23,7 +23,8 @@ export function trainerAnswer(cards: GuideCardView[], question: string): Trainer
       const text = new Set(words([c.title.bm, c.title.en, c.purpose.bm, c.purpose.en, c.screen.name, c.screen.action.bm, c.screen.action.en].join(' ')));
       let n = 0;
       for (const w of q) if (text.has(w) || [...text].some((t) => t.length > 4 && (t.startsWith(w) || w.startsWith(t)))) n++;
-      return { c, n };
+      // A task card beats a screen card on the same words: the screen card only says where to go (screen-guide.ts).
+      return { c, n: n && c.id.startsWith('screen.') ? n - 0.5 : n };
     })
     .filter((x) => x.n > 0)
     .sort((a, b) => b.n - a.n)
@@ -48,6 +49,7 @@ export function trainerAnswer(cards: GuideCardView[], question: string): Trainer
 export function trainerWalkThrough(cards: GuideCardView[], max = 5) {
   const order = { ready: 0, partial: 1, off: 2, not_built: 3 } as const;
   return [...cards]
+    .filter((c) => !c.id.startsWith('screen.'))
     .sort((a, b) => order[a.status] - order[b.status])
     .slice(0, max)
     .map((c, i) => ({ step: i + 1, cardId: c.id, title: c.title, screen: c.screen.name, action: c.screen.action, status: c.status }));

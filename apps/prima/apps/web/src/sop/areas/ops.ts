@@ -145,9 +145,13 @@ export const SOPS_OPS: Sop[] = [
     rules: [
       { en: 'Not answered in 12 hours: the request moves up a level.', ms: 'Tidak dijawab dalam 12 jam: permohonan naik satu peringkat.' },
       { en: 'Nobody decides their own request.', ms: 'Tiada sesiapa memutuskan permohonan sendiri.' },
+      {
+        en: 'The company office or a JV branch manager may withdraw a waiting request, cancel approved leave before it starts, or record the guard back early, always with a reason (see “Withdraw, cancel or cut short leave”). Guard leave days are calendar days.',
+        ms: 'Pejabat syarikat atau pengurus cawangan JV boleh menarik balik permohonan yang menunggu, membatalkan cuti yang diluluskan sebelum bermula, atau merekod pengawal kembali awal, sentiasa dengan sebab (lihat “Tarik balik, batal atau pendekkan cuti”). Hari cuti pengawal ialah hari kalendar.',
+      },
     ],
     status: 'in_force',
-    source: { doc: 'docs/system/04-workflows.md', decided: 'W4' },
+    source: { doc: 'docs/system/04-workflows.md', decided: 'W4; Fauzan, 28 Nov 2026 (docs/FLOW_GAPS.md gap 1)' },
     words: 'leave cuti mc sakit absence tidak hadir sebab reason guard pengawal officer pegawai',
   },
   {
@@ -314,9 +318,17 @@ export const SOPS_OPS: Sop[] = [
       { en: 'Example: 2 guards on 12-hour shifts round the clock for 30 days = 4 people and 1,440 hours.', ms: 'Contoh: 2 pengawal syif 12 jam sepanjang hari selama 30 hari = 4 orang dan 1,440 jam.' },
       { en: 'Only the OD or OGM approves (not the COO or CEO); approvals add up, are add-only and audited.', ms: 'Hanya OD atau OGM meluluskan (bukan COO atau CEO); kelulusan bertambah, hanya boleh ditambah dan diaudit.' },
       { en: 'Worked hours count clock-in to clock-out inside the rostered shift; a night shift counts in the month it starts.', ms: 'Jam bekerja dikira dari daftar masuk ke daftar keluar dalam syif yang dirosterkan; syif malam dikira dalam bulan ia bermula.' },
+      {
+        en: 'Extra hours stay with the OD or OGM on their own lines, with no second approval. ACT gets a flag list only of big or repeated extra hours.',
+        ms: 'Jam tambahan kekal dengan OD atau OGM mengikut barisan masing-masing, tanpa kelulusan kedua. ACT hanya menerima senarai tanda bagi jam tambahan yang besar atau berulang.',
+      },
+      {
+        en: 'Hours above the contract are billed to the client only on the client’s signed extra work order (see “Extra hours the client ordered”).',
+        ms: 'Jam melebihi kontrak hanya dibilkan kepada klien berdasarkan pesanan kerja tambahan yang ditandatangani klien (lihat “Jam tambahan yang dipesan klien”).',
+      },
     ],
     status: 'in_force',
-    source: { doc: 'docs/PAY_FORMULAS.md', decided: 'Fauzan, 6 Nov 2026 (rule SITE-HOURS)' },
+    source: { doc: 'docs/PAY_FORMULAS.md', decided: 'Fauzan, 6 Nov 2026 (rule SITE-HOURS); 28 Nov 2026 (OD or OGM on their own lines, docs/INTEGRITY_CHECKS.md)' },
     words: 'man-hours jam kerja manhours site hours over lebih approval kelulusan od ogm training latihan',
   },
   {
@@ -926,9 +938,13 @@ export const SOPS_OPS: Sop[] = [
     rules: [
       { en: 'Every decision takes a reason; nobody decides their own request.', ms: 'Setiap keputusan perlu sebab; tiada sesiapa memutuskan permohonan sendiri.' },
       { en: 'Buying and servicing only through licensed dealers.', ms: 'Pembelian dan servis hanya melalui peniaga berlesen.' },
+      {
+        en: 'The requester or the company manager may withdraw the request, with a reason, before the company authorises it (draft, with Arms Control, or at the company’s authorisation). The request closes and nothing on the register moves.',
+        ms: 'Pemohon atau pengurus syarikat boleh menarik balik permohonan, dengan sebab, sebelum syarikat memberi kuasa (draf, di Kawalan Senjata, atau di peringkat kebenaran syarikat). Permohonan ditutup dan tiada apa-apa dalam daftar berubah.',
+      },
     ],
     status: 'in_force',
-    source: { doc: 'docs/SPECIAL_OPS_PHASE4.md', decided: 'W18; Fauzan, 2 Nov 2026 (slice 4C)' },
+    source: { doc: 'docs/SPECIAL_OPS_PHASE4.md', decided: 'W18; Fauzan, 2 Nov 2026 (slice 4C); 29 Nov 2026 (withdraw, docs/FLOW_GAPS.md batch 4)' },
     words: 'arms request permohonan senjata buy beli service servis dispose lupus loss hilang authorise legal pdrm kdn',
   },
   {
@@ -958,6 +974,14 @@ export const SOPS_OPS: Sop[] = [
         where: { view: 'arms', label: { en: 'Arms control › your company › Armed jobs', ms: 'Kawalan senjata › syarikat anda › Tugas bersenjata' } },
       },
       {
+        who: { en: 'Whoever plans armed jobs', ms: 'Sesiapa yang merancang tugas bersenjata' },
+        does: {
+          en: 'May press “Cancel job” while it is booked or delayed and has not started, with the reason (for example, the client called it off). The crew and firearms are free again and the job leaves the legal flags.',
+          ms: 'Boleh menekan “Cancel job” semasa tugas ditempah atau tertangguh dan belum bermula, dengan sebab (contohnya, klien membatalkannya). Krew dan senjata bebas semula dan tugas itu keluar daripada tanda undang-undang.',
+        },
+        where: { view: 'arms', label: { en: 'Arms control › your company › Armed jobs', ms: 'Kawalan senjata › syarikat anda › Tugas bersenjata' } },
+      },
+      {
         who: { en: 'Arms Control and CMS', ms: 'Kawalan Senjata dan CMS' },
         does: { en: 'Watch the jobs today and in the next 24 hours.', ms: 'Memantau tugas hari ini dan 24 jam akan datang.' },
         where: { view: 'arms', tab: 'jobs', label: { en: 'Arms control › Armed jobs', ms: 'Kawalan senjata › Tugas bersenjata' } },
@@ -967,9 +991,13 @@ export const SOPS_OPS: Sop[] = [
       { en: 'The job details carry no cash amounts.', ms: 'Butiran tugas tidak mengandungi jumlah wang tunai.' },
       { en: 'A crew member cannot be on two armed jobs at once.', ms: 'Ahli krew tidak boleh berada dalam dua tugas bersenjata serentak.' },
       { en: 'No valid cover for CIT, CDM or vault jobs shows “No cover” on the Arms Control board.', ms: 'Tiada perlindungan sah bagi tugas CIT, CDM atau bilik kebal dipaparkan “Tiada perlindungan” di papan Kawalan Senjata.' },
+      {
+        en: 'A job whose firearm is out of the vault is not cancelled: the firearm is returned first. A cancelled job cannot be updated again.',
+        ms: 'Tugas yang senjatanya berada di luar bilik kebal tidak dibatalkan: senjata dipulangkan dahulu. Tugas yang dibatalkan tidak boleh dikemas kini lagi.',
+      },
     ],
     status: 'in_force',
-    source: { doc: 'docs/SPECIAL_OPS_PHASE4.md', decided: 'Fauzan, 1-2 Nov 2026 (slice 4D)' },
+    source: { doc: 'docs/SPECIAL_OPS_PHASE4.md', decided: 'Fauzan, 1-2 Nov 2026 (slice 4D); 28 Nov 2026 (cancel a job, docs/FLOW_GAPS.md gap 9)' },
     words: 'armed job tugas bersenjata cit cdm cash tunai bodyguard pengawal peribadi crew krew vehicle kenderaan no-go',
   },
   {
@@ -1556,10 +1584,227 @@ export const SOPS_OPS: Sop[] = [
     rules: [
       { en: 'Never the PIN alone; five wrong tries lock the phone for 30 minutes. One active phone per guard.', ms: 'Tidak sekali-kali PIN sahaja; lima cubaan salah mengunci telefon selama 30 minit. Satu telefon aktif bagi setiap pengawal.' },
       { en: 'Location only on duty (30 minutes either side of the shift). SOS needs only the enrolled phone.', ms: 'Lokasi hanya semasa bertugas (30 minit sebelum dan selepas syif). SOS hanya memerlukan telefon yang didaftarkan.' },
+      {
+        en: 'CMS sees one small map per site, drawn by Prima with no outside map service: the clock-in area, each on-duty phone as a dot (green live, amber late, red offline, an amber edge when outside the area) and an open SOS as a red ring.',
+        ms: 'CMS melihat satu peta kecil bagi setiap tapak, dilukis oleh Prima tanpa perkhidmatan peta luar: kawasan daftar masuk, setiap telefon yang bertugas sebagai titik (hijau aktif, jingga lewat, merah luar talian, bingkai jingga apabila di luar kawasan) dan SOS terbuka sebagai cincin merah.',
+      },
+      {
+        en: 'Location readings older than the keep days are deleted by a daily clean-up that needs the PDPA officer’s weekly OK.',
+        ms: 'Bacaan lokasi yang lebih lama daripada tempoh simpanan dipadam oleh pembersihan harian yang memerlukan kebenaran mingguan pegawai PDPA.',
+      },
     ],
     status: 'off',
     statusNote: { en: 'Off until the owner turns GUARD_PHONE on; guards stay on the JA app for now. Most numbers are proposals.', ms: 'Ditutup sehingga pemilik menghidupkan GUARD_PHONE; pengawal kekal menggunakan aplikasi JA buat masa ini. Kebanyakan angka masih cadangan.' },
-    source: { doc: 'docs/GUARD_PHONE.md', decided: 'Fauzan, 3 and 5 Nov 2026' },
+    source: { doc: 'docs/GUARD_PHONE.md', decided: 'Fauzan, 3 and 5 Nov 2026; 28 Nov 2026 (CMS map: “Ok”)' },
     words: 'guard phone telefon pengawal enrol daftar pin face muka sos heartbeat location lokasi',
+  },
+
+  // ---------------------------------------------------------------- P150: Fauzan's flows of 28-29 Nov 2026
+  {
+    id: 'ops-replacement-guard',
+    app: 'ops',
+    title: { en: 'Replacing a rostered guard who cannot work', ms: 'Mengganti pengawal dirosterkan yang tidak dapat bekerja' },
+    purpose: {
+      en: 'Prima picks replacement guards for the coming shifts of a guard who cannot work, and the person who keeps the roster confirms the swaps.',
+      ms: 'Prima memilih pengawal pengganti bagi syif akan datang seorang pengawal yang tidak dapat bekerja, dan orang yang menjaga roster mengesahkan pertukaran itu.',
+    },
+    start: { view: 'company', label: { en: 'Company today › Find a replacement', ms: 'Syarikat hari ini › Cari pengganti' } },
+    starter: { en: 'Whoever may change that site’s roster (site officer, OM and above for their sites)', ms: 'Sesiapa yang boleh mengubah roster tapak itu (pegawai tapak, OM dan ke atas bagi tapak mereka)' },
+    steps: [
+      {
+        who: { en: 'Roster editor', ms: 'Penyunting roster' },
+        does: {
+          en: 'On a guard rostered who cannot work, presses “Find a replacement for N shifts”.',
+          ms: 'Pada pengawal dirosterkan yang tidak dapat bekerja, menekan “Find a replacement for N shifts”.',
+        },
+        where: { view: 'company', label: { en: 'Company today', ms: 'Syarikat hari ini' } },
+      },
+      {
+        who: { en: 'Prima', ms: 'Prima' },
+        does: {
+          en: 'Picks from the roster’s own candidate list for each coming shift: allowed to work, spread over different guards, normal rate before overtime.',
+          ms: 'Memilih daripada senarai calon roster sendiri bagi setiap syif akan datang: dibenarkan bekerja, diagihkan kepada pengawal berlainan, kadar biasa sebelum lebih masa.',
+        },
+      },
+      {
+        who: { en: 'Roster editor', ms: 'Penyunting roster' },
+        does: {
+          en: 'Checks the picks and presses “Confirm N swaps”. Each swap is the ordinary roster change, checked again by the server. A shift with nobody suitable stays to be filled by hand.',
+          ms: 'Menyemak pilihan dan menekan “Confirm N swaps”. Setiap pertukaran ialah perubahan roster biasa, disemak semula oleh pelayan. Syif yang tiada calon sesuai kekal untuk diisi secara manual.',
+        },
+        where: { view: 'company', label: { en: 'Company today', ms: 'Syarikat hari ini' } },
+        decision: true,
+      },
+    ],
+    rules: [
+      { en: 'Only someone who may change that site’s roster gets the button; the Company Manager sees who does it.', ms: 'Hanya orang yang boleh mengubah roster tapak itu mendapat butang tersebut; Pengurus Syarikat melihat siapa yang melakukannya.' },
+      {
+        en: 'When a shift is filled, guards whose week (Monday to Sunday) would pass 45 normal hours are shown with the overtime hours and their cost at 1.5 times the hourly basic rate (basic pay / 26 / 8); guards at normal rate come first.',
+        ms: 'Apabila syif diisi, pengawal yang minggunya (Isnin hingga Ahad) akan melebihi 45 jam biasa ditunjukkan bersama jam lebih masa dan kosnya pada 1.5 kali kadar asas sejam (gaji pokok / 26 / 8); pengawal pada kadar biasa didahulukan.',
+      },
+    ],
+    status: 'in_force',
+    source: { doc: 'docs/STAFF_EASE.md', decided: 'Fauzan, 29 Nov 2026 (batch 2, “Build both batches”); 28 Nov 2026 (docs/PROFIT_CONTROLS.md build 7)' },
+    words: 'replacement pengganti guard pengawal cannot work tidak dapat bekerja roster swap tukar overtime lebih masa normal rate',
+  },
+  {
+    id: 'ops-guard-paper-reminders',
+    app: 'ops',
+    title: { en: 'Reminding guards of papers running out', ms: 'Mengingatkan pengawal tentang dokumen yang hampir tamat' },
+    purpose: {
+      en: 'The officer on site sees guards’ papers (KDN card, CSG, permit, passport) running out and reminds the guard on post; the company office gets a weekly list.',
+      ms: 'Pegawai di tapak melihat dokumen pengawal (kad KDN, CSG, permit, pasport) yang hampir tamat dan mengingatkan pengawal di pos; pejabat syarikat menerima senarai mingguan.',
+    },
+    start: { view: 'home', label: { en: 'Home', ms: 'Laman Utama' } },
+    starter: { en: 'Prima', ms: 'Prima' },
+    steps: [
+      {
+        who: { en: 'Prima', ms: 'Prima' },
+        does: {
+          en: 'Lists on the site or patrolling officer’s Home the papers of guards rostered at their sites that expire within 60 days, stronger at 30 and urgent at 14.',
+          ms: 'Menyenaraikan di Laman Utama pegawai tapak atau peronda dokumen pengawal yang dirosterkan di tapak mereka yang tamat dalam 60 hari, lebih kuat pada 30 dan segera pada 14.',
+        },
+        where: { view: 'home', label: { en: 'Home', ms: 'Laman Utama' } },
+      },
+      {
+        who: { en: 'Site or patrolling officer', ms: 'Pegawai tapak atau peronda' },
+        does: { en: 'Reminds the guard on post to renew.', ms: 'Mengingatkan pengawal di pos untuk memperbaharui.' },
+        outside: true,
+      },
+      {
+        who: { en: 'Company Manager and Admin Executive', ms: 'Pengurus Syarikat dan Eksekutif Admin' },
+        does: {
+          en: 'Every Monday get one line, “N guard papers run out in the next 14 days”, naming them, and follow up.',
+          ms: 'Setiap Isnin menerima satu baris, “N guard papers run out in the next 14 days”, dengan nama mereka, dan membuat susulan.',
+        },
+        where: { view: 'home', label: { en: 'Home', ms: 'Laman Utama' } },
+      },
+    ],
+    rules: [{ en: 'The guard phone app is not changed.', ms: 'Aplikasi telefon pengawal tidak diubah.' }],
+    status: 'in_force',
+    source: { doc: 'docs/STAFF_EASE.md', decided: 'Fauzan, 29 Nov 2026 (rule PAPER-REMIND, “Proceed comfirm”)' },
+    words: 'paper dokumen expiry tamat kdn card kad csg permit pasport passport reminder peringatan renew perbaharui',
+  },
+  {
+    id: 'ops-extra-work-order',
+    app: 'ops',
+    title: { en: 'Extra hours the client ordered', ms: 'Jam tambahan yang dipesan klien' },
+    purpose: {
+      en: 'Hours above the contract are worked and billed only on the client’s signed extra work order, set by the OD or OGM, so staff do not put in hours the client will not pay for.',
+      ms: 'Jam melebihi kontrak hanya dikerjakan dan dibilkan berdasarkan pesanan kerja tambahan yang ditandatangani klien, ditetapkan oleh OD atau OGM, supaya staf tidak memasukkan jam yang klien tidak akan bayar.',
+    },
+    start: { view: 'company', label: { en: 'Company today › Profit controls › Record a client’s extra work order', ms: 'Syarikat hari ini › Kawalan untung › Rekod pesanan kerja tambahan klien' } },
+    starter: { en: 'The company manager, who deals with all client relations', ms: 'Pengurus syarikat, yang mengendalikan semua hubungan klien' },
+    steps: [
+      {
+        who: { en: 'Company manager', ms: 'Pengurus syarikat' },
+        does: {
+          en: 'Records the client’s signed extra work order: site, month, hours, RM an hour, who signed, and the signed paper.',
+          ms: 'Merekod pesanan kerja tambahan klien yang ditandatangani: tapak, bulan, jam, RM sejam, siapa yang menandatangani, dan kertas bertandatangan.',
+        },
+        where: { view: 'company', label: { en: 'Company today › Profit controls', ms: 'Syarikat hari ini › Kawalan untung' } },
+      },
+      {
+        who: { en: 'Operations Director (private sites; the deputy or the COO covering) or OGM (government sites)', ms: 'Pengarah Operasi (tapak swasta; timbalan atau COO sebagai ganti) atau OGM (tapak kerajaan)' },
+        does: {
+          en: 'Sets the extra hours, up to what the client signed, with a reason. Until then the order counts for nothing.',
+          ms: 'Menetapkan jam tambahan, tidak melebihi yang ditandatangani klien, dengan sebab. Sehingga itu pesanan tidak dikira.',
+        },
+        where: { view: 'ops', label: { en: 'Regional ops › Profit controls', ms: 'Operasi wilayah › Kawalan untung' } },
+        decision: true,
+      },
+      {
+        who: { en: 'Finance', ms: 'Kewangan' },
+        does: { en: 'Records the invoice for the set hours worked.', ms: 'Merekod invois bagi jam yang ditetapkan dan dikerjakan.' },
+        where: { view: 'finance', tab: 'sites', label: { en: 'Finance › Sites › Profit controls', ms: 'Kewangan › Tapak › Kawalan untung' } },
+      },
+    ],
+    rules: [
+      {
+        en: 'A roster whose hours for a month pass the contract plus the set hours is not published. Hours worked above both show as “not ordered”.',
+        ms: 'Roster yang jam sebulannya melebihi kontrak ditambah jam yang ditetapkan tidak diterbitkan. Jam dikerjakan melebihi kedua-duanya dipaparkan sebagai “not ordered”.',
+      },
+      {
+        en: 'Rosters that come from the JA Group app are not refused; their “not ordered” hours still show.',
+        ms: 'Roster yang datang daripada aplikasi JA Group tidak ditolak; jam “not ordered” tetap dipaparkan.',
+      },
+    ],
+    status: 'in_force',
+    source: { doc: 'docs/PROFIT_CONTROLS.md', decided: 'Fauzan, 28 Nov 2026 (control 4; client confirmation by the company manager; hours set by the OD or OGM)' },
+    words: 'extra hours jam tambahan work order pesanan kerja client klien signed bertandatangan od ogm invoice invois roster not ordered',
+  },
+  {
+    id: 'ops-keys-register',
+    app: 'ops',
+    title: { en: 'Keys register', ms: 'Daftar kunci' },
+    purpose: {
+      en: 'Each site or office key and its copies, who holds it, and what happened when one was lost.',
+      ms: 'Setiap kunci tapak atau pejabat dan salinannya, siapa yang memegangnya, dan apa yang berlaku apabila satu hilang.',
+    },
+    start: { view: 'office', label: { en: 'Company office › Keys register', ms: 'Pejabat syarikat › Daftar kunci' } },
+    starter: { en: 'The company office and its operations line', ms: 'Pejabat syarikat dan barisan operasinya' },
+    steps: [
+      {
+        who: { en: 'Company office or operations line', ms: 'Pejabat syarikat atau barisan operasi' },
+        does: { en: 'Adds each key with its copies.', ms: 'Menambah setiap kunci bersama salinannya.' },
+        where: { view: 'office', label: { en: 'Company office › Keys register', ms: 'Pejabat syarikat › Daftar kunci' } },
+      },
+      {
+        who: { en: 'Company office or operations line', ms: 'Pejabat syarikat atau barisan operasi' },
+        does: {
+          en: 'Records each step: handed over (to whom), returned, reported lost (with what was done, such as the padlock changed), found, or taken off the register.',
+          ms: 'Merekod setiap langkah: diserahkan (kepada siapa), dipulangkan, dilaporkan hilang (dengan tindakan yang diambil, seperti mangga ditukar), dijumpai, atau dikeluarkan daripada daftar.',
+        },
+        where: { view: 'office', label: { en: 'Company office › Keys register', ms: 'Pejabat syarikat › Daftar kunci' } },
+      },
+    ],
+    rules: [
+      { en: 'Keys out over 30 days are marked.', ms: 'Kunci yang berada di luar lebih 30 hari ditanda.' },
+      { en: 'Group leaders see the register.', ms: 'Pemimpin kumpulan melihat daftar ini.' },
+    ],
+    status: 'draft',
+    statusNote: { en: 'Its database module (five-gaps-v1) is not installed on the live system yet.', ms: 'Modul pangkalan datanya (five-gaps-v1) belum dipasang pada sistem langsung.' },
+    source: { doc: 'docs/FLOW_GAPS.md', decided: 'Fauzan, 29 Nov 2026 (batch 5, rule FIVE-GAPS)' },
+    words: 'key kunci register daftar copy salinan padlock mangga lost hilang handed over serah',
+  },
+  {
+    id: 'ops-lost-found',
+    app: 'ops',
+    title: { en: 'Lost and found', ms: 'Barang hilang dan dijumpai' },
+    purpose: {
+      en: 'A found item is logged with a photo and handed back only against the owner’s proof and signed slip, or handed to the police.',
+      ms: 'Barang yang dijumpai dilog bersama gambar dan dipulangkan hanya dengan bukti pemilik dan slip bertandatangan, atau diserahkan kepada polis.',
+    },
+    start: { view: 'office', label: { en: 'Company office › Lost and found', ms: 'Pejabat syarikat › Barang hilang dan dijumpai' } },
+    starter: { en: 'The company office and its operations line', ms: 'Pejabat syarikat dan barisan operasinya' },
+    steps: [
+      {
+        who: { en: 'Company office or operations line', ms: 'Pejabat syarikat atau barisan operasi' },
+        does: {
+          en: 'Logs the item with a photo: what, where, when, who found it, and where it is kept.',
+          ms: 'Melog barang bersama gambar: apa, di mana, bila, siapa yang menjumpainya, dan di mana ia disimpan.',
+        },
+        where: { view: 'office', label: { en: 'Company office › Lost and found', ms: 'Pejabat syarikat › Barang hilang dan dijumpai' } },
+      },
+      {
+        who: { en: 'Company office or operations line', ms: 'Pejabat syarikat atau barisan operasi' },
+        does: {
+          en: 'Hands it back, recording how the owner proved it is theirs and a photo of the slip they signed; or hands it to the police with the receipt.',
+          ms: 'Memulangkannya, merekod cara pemilik membuktikan ia miliknya dan gambar slip yang ditandatanganinya; atau menyerahkannya kepada polis bersama resit.',
+        },
+        where: { view: 'office', label: { en: 'Company office › Lost and found', ms: 'Pejabat syarikat › Barang hilang dan dijumpai' } },
+      },
+      {
+        who: { en: 'Company head', ms: 'Ketua syarikat' },
+        does: { en: 'May dispose of an item held over 90 days, saying how.', ms: 'Boleh melupuskan barang yang disimpan lebih 90 hari, dengan menyatakan caranya.' },
+        where: { view: 'office', label: { en: 'Company office › Lost and found', ms: 'Pejabat syarikat › Barang hilang dan dijumpai' } },
+        decision: true,
+      },
+    ],
+    rules: [{ en: 'Nothing is handed back without the owner’s signed slip or a police receipt.', ms: 'Tiada barang dipulangkan tanpa slip bertandatangan pemilik atau resit polis.' }],
+    status: 'draft',
+    statusNote: { en: 'Its database module (five-gaps-v1) is not installed on the live system yet.', ms: 'Modul pangkalan datanya (five-gaps-v1) belum dipasang pada sistem langsung.' },
+    source: { doc: 'docs/FLOW_GAPS.md', decided: 'Fauzan, 29 Nov 2026 (batch 5, rule FIVE-GAPS)' },
+    words: 'lost and found barang hilang dijumpai found item photo gambar owner pemilik police polis dispose lupus',
   },
 ];

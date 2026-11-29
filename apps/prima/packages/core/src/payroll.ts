@@ -103,7 +103,7 @@ export function otherShares(st: StatutorySettings, wages: number, otPay: number,
 }
 
 /** Resident individual tax bands (Income Tax Act 1967, Schedule 1, from YA 2023). */
-const TAX_BANDS: [number, number][] = [
+const TAX_BANDS_2023: [number, number][] = [
   [5000, 0],
   [20000, 0.01],
   [35000, 0.03],
@@ -116,10 +116,33 @@ const TAX_BANDS: [number, number][] = [
   [Infinity, 0.3],
 ];
 
-export function residentTax(chargeable: number): number {
+/**
+ * Budget 2027 (MOF tax measures, Appendix 1, "from the year of assessment 2027"; found in study round 4, 29 Nov 2026):
+ * 70,001-100,000 at 18%, a new 100,001-150,000 band at 24%, and 30% above RM1 million.
+ */
+const TAX_BANDS_2027: [number, number][] = [
+  [5000, 0],
+  [20000, 0.01],
+  [35000, 0.03],
+  [50000, 0.06],
+  [70000, 0.11],
+  [100000, 0.18],
+  [150000, 0.24],
+  [400000, 0.25],
+  [600000, 0.26],
+  [1000000, 0.28],
+  [Infinity, 0.3],
+];
+
+/** The bands and the individual relief for a year of assessment (Budget 2027 Appendix 2: relief RM9,000 to RM12,000 from YA 2027). */
+export function taxYear(ya: number): { bands: [number, number][]; relief: number } {
+  return ya >= 2027 ? { bands: TAX_BANDS_2027, relief: 12000 } : { bands: TAX_BANDS_2023, relief: 9000 };
+}
+
+export function residentTax(chargeable: number, ya = 2026): number {
   let tax = 0;
   let from = 0;
-  for (const [to, rate] of TAX_BANDS) {
+  for (const [to, rate] of taxYear(ya).bands) {
     if (chargeable <= from) break;
     tax += (Math.min(chargeable, to) - from) * rate;
     from = to;
@@ -128,17 +151,39 @@ export function residentTax(chargeable: number): number {
 }
 
 /**
- * A rough monthly PCB: a full year at this month's pay, less the individual relief (RM9,000), EPF (up to RM4,000) and
- * SOCSO plus EIS (up to RM350), taxed at resident rates with the RM400 rebate up to RM35,000 chargeable. PCB under RM10
- * is not deducted. Only the single, no-children case: the real figure comes from LHDN's e-PCB with the TP1 and TP3 forms.
+ * A rough monthly PCB: a full year at this month's pay, less the individual relief (RM9,000; RM12,000 from YA 2027),
+ * EPF (up to RM4,000) and SOCSO plus EIS (up to RM350), taxed at that year's resident rates with the RM400 rebate up to
+ * RM35,000 chargeable. PCB under RM10 is not deducted. Only the single, no-children case: the real figure comes from
+ * LHDN's e-PCB with the TP1 and TP3 forms. `period` is the wage month (YYYY-MM); without it, YA 2026 rules.
  */
-export function pcbEstimate(monthlyTaxable: number, epfEe: number, socsoEisEe: number): number {
+export function pcbEstimate(monthlyTaxable: number, epfEe: number, socsoEisEe: number, period?: string): number {
+  const ya = period && /^\d{4}-/.test(period) ? Number(period.slice(0, 4)) : 2026;
+  const { relief } = taxYear(ya);
   const annual = monthlyTaxable * 12;
-  const chargeable = Math.max(0, annual - 9000 - Math.min(epfEe * 12, 4000) - Math.min(socsoEisEe * 12, 350));
-  const tax = Math.max(0, residentTax(chargeable) - (chargeable <= 35000 ? 400 : 0));
+  const chargeable = Math.max(0, annual - relief - Math.min(epfEe * 12, 4000) - Math.min(socsoEisEe * 12, 350));
+  const tax = Math.max(0, residentTax(chargeable, ya) - (chargeable <= 35000 ? 400 : 0));
   const pcb = r2(tax / 12);
   return pcb < 10 ? 0 : pcb;
 }
+
+/**
+ * A board payment to a director (director allowance, director management allowance, directors' fee, board allowance):
+ * never EPF wages (Fauzan, 29 Nov 2026: "Make sure director allowance and director management allowance also not
+ * subject to epf. As this is board payment"). Matched on the allowance's name, so a post allowance such as "HR
+ * Director allowance" is not caught.
+ */
+export function isBoardPayment(name: string): boolean {
+  const n = name.trim().toLowerCase().replace(/\s+/g, ' ');
+  return /^(elaun (pengurusan )?)?(pengarah|directors?'?|board|lembaga)(\b|$)/.test(n) || /^(elaun|yuran) lembaga pengarah\b/.test(n);
+}
+
+/**
+ * The group board and top leaders (Fauzan, 29 Nov 2026: "group board like ceo, coo, chairman, vc, act director, fd,
+ * aset director, operation director. Dont have deduction of epf, epf born by company"). Their EPF employee share is
+ * paid by the company, not taken from their pay. "No need to pay or op out as directors no need socso": no SOCSO, EIS
+ * or LINDUNG is worked out for them, and there is no choice to record.
+ */
+export const BOARD_PAY_POSTS = ['chairman', 'vice_chairman', 'ceo', 'coo', 'act_director', 'finance_director', 'asset_director', 'ops_director'] as const;
 
 export interface StaffPayInput {
   basic: number;
@@ -166,6 +211,10 @@ export interface StaffPayInput {
   tables?: StatTable[];
   /** Part P24 (answer 32): staff stay damage the staff member acknowledged with written consent, deducted once. */
   recoveries?: number;
+  /** Group board pay (BOARD_PAY_POSTS): the company pays the EPF employee share instead of deducting it. */
+  epfBorne?: boolean;
+  /** Group board pay (Fauzan, 29 Nov 2026: "directors no need socso"): no SOCSO, EIS or LINDUNG is worked out. */
+  socsoOff?: boolean;
 }
 
 
@@ -177,20 +226,23 @@ export function staffPaySums(i: StaffPayInput) {
   const fixed = r2(i.allowances.filter((a) => (a.fixed ? a.hrd !== false : a.hrd === true)).reduce((n, a) => n + a.amount, 0));
   const unpaidDeduction = r2((i.basic / i.unpaidDivisor) * i.unpaidDays);
   const gross = r2(i.basic + allowances - unpaidDeduction);
-  const outside = (k: 'epf' | 'socso' | 'pcb') => r2(i.allowances.filter((a) => a[k] === false).reduce((n, a) => n + a.amount, 0));
+  // A board payment to a director is never EPF wages (Fauzan, 29 Nov 2026), even on an older line ticked for EPF.
+  const outside = (k: 'epf' | 'socso' | 'pcb') => r2(i.allowances.filter((a) => a[k] === false || (k === 'epf' && isBoardPayment(a.label))).reduce((n, a) => n + a.amount, 0));
   const epfWage = r2(gross - outside('epf'));
   const socsoWage = r2(gross - outside('socso'));
   const taxable = r2(gross - outside('pcb'));
   const epf = epfShare(epfWage, i.age, i.nationality, st);
-  const socso = socsoShare(socsoWage, i.age, st);
-  const eis = eisShare(socsoWage, i.age, i.nationality, st);
-  const lindung = lindungShare(socsoWage, i.period, i.nationality, i.lindungOptedOut, st);
+  const socso = i.socsoOff ? { ee: 0, er: 0 } : socsoShare(socsoWage, i.age, st);
+  const eis = i.socsoOff ? { ee: 0, er: 0 } : eisShare(socsoWage, i.age, i.nationality, st);
+  const lindung = i.socsoOff ? { ee: 0, rate: 0, status: 'opted_out' as const } : lindungShare(socsoWage, i.period, i.nationality, i.lindungOptedOut, st);
   const others = otherShares(st, gross, 0, i.age, i.nationality);
   const othersEe = r2(others.reduce((n, o) => n + o.ee, 0));
-  const pcbBeforeZakat = i.pcbEntered ?? pcbEstimate(taxable, epf.ee, socso.ee + eis.ee);
+  // Board pay: the EPF employee share is still the member's share at KWSP, but the company pays it.
+  const epfEeBorne = i.epfBorne ? epf.ee : 0;
+  const pcbBeforeZakat = i.pcbEntered ?? pcbEstimate(taxable, epf.ee, socso.ee + eis.ee, i.period);
   const zakat = r2(Math.max(0, gross) * Math.max(0, i.zakatPercent ?? 0) / 100);
   const pcb = r2(Math.max(0, pcbBeforeZakat - zakat));
-  const deductions = r2(epf.ee + socso.ee + lindung.ee + eis.ee + pcb + zakat + othersEe + Math.max(0, i.recoveries ?? 0));
+  const deductions = r2(epf.ee - epfEeBorne + socso.ee + lindung.ee + eis.ee + pcb + zakat + othersEe + Math.max(0, i.recoveries ?? 0));
   return {
     allowances,
     unpaidDeduction,
@@ -200,6 +252,8 @@ export function staffPaySums(i: StaffPayInput) {
     taxable,
     epfEe: epf.ee,
     epfEr: epf.er,
+    epfEeBorne,
+    socsoOff: !!i.socsoOff,
     socsoEe: socso.ee,
     socsoEr: socso.er,
     lindungEe: lindung.ee,
@@ -289,6 +343,11 @@ export function staffPartMonthPay(basic: number, fixed: number, from: IsoDate, t
   };
 }
 
+/** The allowance line type of arrears approved after payday (flow gap 2). */
+export const STAFF_PAY_ARREARS = 'pay-arrears';
+/** The allowance line type of a yearly bonus from the pay review (flow gap 7). */
+export const STAFF_PAY_BONUS = 'pay-bonus';
+
 export function buildStaffPayLine(args: {
   person: Person;
   period: string;
@@ -312,6 +371,12 @@ export function buildStaffPayLine(args: {
   overtime?: { label: string; amount: number }[];
   /** Part P24: consented staff stay damage recoveries due (answer 32). */
   recoveries?: { id: string; label: string; amount: number }[];
+  /** Flow gap 2: approved arrears from earlier months, paid as their own lines (wages for EPF, SOCSO, EIS and PCB). */
+  arrears?: { id: string; label: string; amount: number }[];
+  /** Flow gap 7: the yearly bonus from a consented pay review, paid in its month (EPF and PCB; not SOCSO, EIS or HRD). */
+  bonus?: { id: string; label: string; amount: number }[];
+  /** Group board pay (BOARD_PAY_POSTS, Fauzan 29 Nov 2026): the person's post, when it is a board post. */
+  boardPost?: string | null;
 }): StaffPayLine {
   const { person: p, period } = args;
   const zakatChoice = staffZakatPreview(p, period);
@@ -332,7 +397,9 @@ export function buildStaffPayLine(args: {
   const partPay = partMonth ? (kp && !kp.auto ? kp : staffPartMonthPay(p.basicPay ?? 0, fullFixed, partMonth.from, partMonth.to, monthDays, args.holidays)) : null;
   const typed = (a: { label: string; amount: number; typeId?: string }, fixed: boolean) => {
     const t = a.typeId ? args.types?.find((x) => x.id === a.typeId) : undefined;
-    return { ...a, fixed, ...(t ? { epf: t.epf, socso: t.socso, pcb: t.pcb, hrd: t.hrd } : {}) };
+    const ticks = t ? { epf: t.epf, socso: t.socso, pcb: t.pcb, hrd: t.hrd } : {};
+    // A board payment to a director is never EPF wages, whatever the list or an older entry says (Fauzan, 29 Nov 2026).
+    return { ...a, fixed, ...ticks, ...(isBoardPayment(t?.name ?? a.label) ? { epf: false } : {}) };
   };
   // The part-month figure scales the fixed allowances together, keeping each one's EPF, SOCSO, PCB and HRD ticks.
   const factor = partPay && fullFixed > 0 ? partPay.allowances / fullFixed : 1;
@@ -343,7 +410,11 @@ export function buildStaffPayLine(args: {
   }
   const allowanceLines = [
     ...fixedLines,
-    ...extra.filter((a) => a.typeId !== 'cms-ot').map((a) => typed(a, false)),
+    ...extra.filter((a) => a.typeId !== 'cms-ot' && a.typeId !== STAFF_PAY_ARREARS && a.typeId !== STAFF_PAY_BONUS).map((a) => typed(a, false)),
+    // Arrears of wages are wages for EPF and SOCSO, and taxable; HRD levy counts basic and fixed allowances only.
+    ...(args.arrears ?? []).map((a) => ({ label: a.label, amount: a.amount, fixed: false, typeId: STAFF_PAY_ARREARS, epf: true, socso: true, pcb: true, hrd: false })),
+    // A bonus is EPF wages and taxable (additional remuneration); SOCSO and EIS wages exclude it, and so does HRD levy.
+    ...(args.bonus ?? []).map((a) => ({ label: a.label, amount: a.amount, fixed: false, typeId: STAFF_PAY_BONUS, epf: true, socso: false, pcb: true, hrd: false })),
     // Overtime pay is not EPF wages (EPF Act s.2, "wages" excludes overtime); SOCSO and EIS count it.
     ...(args.overtime ?? []).map((o) => ({ label: o.label, amount: o.amount, fixed: false, typeId: 'cms-ot', epf: false, socso: true, pcb: true, hrd: false })),
   ];
@@ -366,6 +437,8 @@ export function buildStaffPayLine(args: {
     lindungOptedOut: p.lindungOptOut === true,
     statutory: args.statutory,
     zakatPercent: zakatChoice.percent,
+    epfBorne: !!args.boardPost,
+    socsoOff: !!args.boardPost,
   };
   // Review B2 (Fauzan, 11 Nov 2026 round 3 Q3): employer recoveries (stay damage, item damage or loss) together never
   // take more than half of gross pay; EPF, SOCSO, EIS, PCB and zakat are outside that limit. Recoveries are taken in
@@ -401,9 +474,13 @@ export function buildStaffPayLine(args: {
   if (p.bank && args.lastBank && args.lastBank !== p.bank.accountMasked) flags.push(`Salary account changed since last month (was ${args.lastBank})`);
   else if (p.bank && p.bankChangedOn?.slice(0, 7) === period)
     flags.push(`Salary account changed on ${p.bankChangedOn}`);
+  for (const a of args.arrears ?? [])
+    flags.push(`${a.label}: RM${a.amount.toFixed(2)} paid as arrears (approved after payday); check the PCB in e-PCB as additional remuneration`);
+  for (const a of args.bonus ?? [])
+    flags.push(`${a.label}: RM${a.amount.toFixed(2)} from the yearly pay review; check the PCB in e-PCB as additional remuneration`);
   const big = args.allowanceFlagAbove ?? Infinity;
   for (const a of extra.filter((x) => x.amount > big)) flags.push(`One-off allowance above RM${big}: ${a.label} RM${a.amount.toFixed(2)}`);
-  for (const a of allowanceLines.filter((x) => args.types && x.typeId && !args.types.some((t) => t.id === x.typeId)))
+  for (const a of allowanceLines.filter((x) => args.types && x.typeId && x.typeId !== STAFF_PAY_ARREARS && x.typeId !== STAFF_PAY_BONUS && !args.types.some((t) => t.id === x.typeId)))
     flags.push(`Allowance "${a.label}" is not on HR's allowance list: counted for EPF, SOCSO, PCB and HRD`);
   const off = allowanceLines.filter((a) => a.epf === false || a.socso === false || a.pcb === false || a.hrd === false);
   if (off.length)
@@ -429,6 +506,8 @@ export function buildStaffPayLine(args: {
   if (sums.gross > 0 && statutoryAndZakat > sums.gross / 2)
     flags.push(`Statutory deductions and zakat RM${statutoryAndZakat.toFixed(2)} are more than half of gross pay: check the zakat choice`);
   if (unpaidDays) flags.push(`${unpaidDays} day${unpaidDays === 1 ? '' : 's'} unpaid leave deducted`);
+  // Group board pay: the PCB note on the employer-paid EPF share is for the CEO only (Fauzan, 29 Nov 2026: "Just put
+  // the flag on my view only"); staffPayRun shows it as ceoChecks, never on the line's flags.
   return {
     personId: p.id,
     staffNo: p.staffNo,

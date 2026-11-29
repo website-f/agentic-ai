@@ -1,4 +1,6 @@
 import { Select } from '../SearchSelect';
+import { Help } from '../help';
+import { Named } from '../named';
 import { useState } from 'react';
 import {
   CalendarBlankIcon,
@@ -536,7 +538,7 @@ function HelpPanel({ data }: { data: MyWork }) {
     <Card title="Stuck, need help" sub={`Goes to ${data.manager?.name ?? 'your manager'}. Not answered in 30 minutes, it shows to their manager too.`} flush>
       <div className="ss-pad ss-form">
         <div className="ss-inline">
-          <input className="input" placeholder="What you are stuck on" aria-label="Ask for help" value={text} onChange={(e) => setText(e.target.value)} />
+          <Named label="Ask for help"><input className="input" placeholder="What you are stuck on" aria-label="Ask for help" value={text} onChange={(e) => setText(e.target.value)} /></Named>
           <button
             className="btn btn-sm"
             disabled={act.busy || text.trim().length < 10}
@@ -619,10 +621,10 @@ function Results({ m }: { m: MyWork['measures'] }) {
           </tbody>
         </table>
       </div>
-      <p className="ss-note ss-foot">
+      <Help className="ss-note ss-foot">
         Counted from Prima’s own records: tasks finished by their due time, and the work recorded for each measure. The standard is {m.standardPct}% on time and
         each measure at its weekly standard (proposed, for approval). This week is still running.
-      </p>
+      </Help>
     </Card>
   );
 }
@@ -670,10 +672,10 @@ function PlannerSync() {
       }
     >
       <div className="ss-form">
-        <p className="ss-note">
+        <Help className="ss-note">
           Tasks are kept in both Prima and Planner, Planner preferred. New and changed tasks wait here until they are sent; at go-live this runs on a timer once
           Entra sign-in is approved. Until then the connection is a test one.
-        </p>
+        </Help>
         <ErrorNotice error={act.error} />
       </div>
     </Card>
@@ -833,7 +835,7 @@ function HelpAnswerRow({ h }: { h: TeamWork['help'][number] }) {
       </div>
       <div>{h.text}</div>
       <div className="ss-inline">
-        <input className="input" placeholder="Answer or next step" aria-label="Answer" value={text} onChange={(e) => setText(e.target.value)} />
+        <Named label="Answer"><input className="input" placeholder="Answer or next step" aria-label="Answer" value={text} onChange={(e) => setText(e.target.value)} /></Named>
         <button className="btn btn-sm btn-primary" disabled={act.busy || text.trim().length < 5} onClick={() => act.run(() => api.helpAnswer(h.id, text), 'Answered.')}>
           Answer
         </button>
@@ -920,16 +922,16 @@ function ReviewTaskRow({ t, cooCheck }: { t: Task; cooCheck: PersonWork['cooChec
       {(t.state === 'open' || t.state === 'overdue' || t.state === 'returned') && <MoveOrAdjust t={t} />}
       {t.state === 'waiting_review' && cooCheck !== 'not_monitored' && (
         <div className="ss-sub-form">
-          <input
+          <Named label="Review note"><input
             className="input"
             placeholder={cooCheck === 'reason' || cooCheck === 'own' ? 'Reason (needed to accept or return it)' : 'Comment (needed to accept or return it)'}
             aria-label="Review note"
             value={note}
             onChange={(e) => setNote(e.target.value)}
-          />
+          /></Named>
           <div className="ss-actions">
             <button
-              className="btn btn-sm btn-primary"
+              className="btn btn-sm btn-primary btn-decide-yes"
               disabled={act.busy || !note.trim()}
               onClick={() => act.run(() => api.workTaskReview(t.id, true, note), 'Accepted.')}
             >
@@ -1332,9 +1334,9 @@ function Summary({ s }: { s: WorkSummary }) {
   const red = s.branches.filter((b) => b.overall === 'red').length;
   return (
     <>
-      <p className="ss-lead">
+      <Help className="ss-lead">
         Last week (from {dateLabel(s.week)}). At go-live this is sent every Monday at 08:00 (next: {dateTimeLabel(s.sendsAt)}) to the CEO and group leadership.
-      </p>
+      </Help>
       <Stats>
         <Stat
           label="Help answered in 30 min"
@@ -1619,13 +1621,13 @@ function ChecklistForm({ b, kind, items }: { b: BranchRow; kind: 'daily' | 'week
               {i.label}
             </label>
             {!state[i.key].ok && (
-              <input
+              <Named label={`Note for ${i.label}`}><input
                 className="input"
                 placeholder="What is wrong, and what you did"
                 aria-label={`Note for ${i.label}`}
                 value={state[i.key].note}
                 onChange={(e) => setState((s) => ({ ...s, [i.key]: { ...s[i.key], note: e.target.value } }))}
-              />
+              /></Named>
             )}
           </div>
         ))}

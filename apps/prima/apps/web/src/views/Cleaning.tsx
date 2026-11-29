@@ -1,3 +1,5 @@
+import { Help } from '../help';
+import { Named } from '../named';
 // Cleaning planner (Fauzan, 4 Nov 2026). The OM who covers a site sets up its scope (areas and sizes from the client's
 // contract), uploads the site map, makes and publishes each day's minute-by-minute plan for every cleaner and supervisor,
 // and records what the supervisor reports with time-marked photos. Gov Ops (OGM) monitors every site; the company manager
@@ -146,7 +148,7 @@ export function CleaningView() {
               <PlusIcon size={16} weight="bold" aria-hidden="true" /> Set up cleaning at a site
             </button>
           )}
-          <input className="input" type="date" aria-label="Date" value={date} onChange={(e) => e.target.value && setDate(e.target.value)} style={{ maxWidth: 170 }} />
+          <Named label="Date"><input className="input" type="date" aria-label="Date" value={date} onChange={(e) => e.target.value && setDate(e.target.value)} style={{ maxWidth: 170 }} /></Named>
         </div>
       </div>
       <ErrorNotice error={board.error} />
@@ -293,7 +295,7 @@ function StartCleaning({ sites, today, onStarted }: { sites: { siteId: string; s
         <h2>Start cleaning on a site</h2>
       </div>
       <div className="panel-body" style={{ display: 'grid', gap: 10 }}>
-        <p className="small muted">Starts from the KPM school template (Jadual 1A scope, Lampiran A1 hours). You can change every area, size and time afterwards.</p>
+        <Help className="small muted">Starts from the KPM school template (Jadual 1A scope, Lampiran A1 hours). You can change every area, size and time afterwards.</Help>
         <div className="grid-2">
           <label className="field">
             <span className="label">Site</span>
@@ -381,7 +383,7 @@ function CleaningSite({ siteId, date, setDate, onBack }: { siteId: string; date:
           <button className="btn btn-sm" onClick={() => setDate(addDays(date, -1))} aria-label="Previous day">
             ‹
           </button>
-          <input className="input" type="date" aria-label="Date" value={date} onChange={(e) => e.target.value && setDate(e.target.value)} style={{ maxWidth: 170 }} />
+          <Named label="Date"><input className="input" type="date" aria-label="Date" value={date} onChange={(e) => e.target.value && setDate(e.target.value)} style={{ maxWidth: 170 }} /></Named>
           <button className="btn btn-sm" onClick={() => setDate(addDays(date, 1))} aria-label="Next day">
             ›
           </button>
@@ -852,7 +854,7 @@ function SetupEditor({ d }: { d: CleaningSiteView }) {
         <div className="list">
           {draft.crew.map((c, i) => (
             <div key={c.id} className="list-item">
-              <input className="input" disabled={!manage} value={c.name} onChange={(e) => setCrew(i, { name: e.target.value })} aria-label="Crew name" />
+              <Named label="Crew name"><input className="input" disabled={!manage} value={c.name} onChange={(e) => setCrew(i, { name: e.target.value })} aria-label="Crew name" /></Named>
               <select className="select" disabled={!manage} value={c.role} onChange={(e) => setCrew(i, { role: e.target.value as CleaningCrewMember['role'] })} style={{ maxWidth: 140 }}>
                 <option value="cleaner">Cleaner</option>
                 <option value="supervisor">Supervisor</option>
@@ -919,7 +921,7 @@ function SetupEditor({ d }: { d: CleaningSiteView }) {
             <div key={s.id} className="list-item">
               <div>{s.name}</div>
               <div className="row" style={{ flexWrap: 'nowrap' }}>
-                <input
+                <Named label={`${s.name} per day`}><input
                   className="input"
                   type="number"
                   min={0}
@@ -929,7 +931,7 @@ function SetupEditor({ d }: { d: CleaningSiteView }) {
                   onChange={(e) => setDraft({ ...draft, supplies: draft.supplies.map((x, j) => (j === i ? { ...x, perDay: Number(e.target.value) } : x)) })}
                   style={{ width: 90 }}
                   aria-label={`${s.name} per day`}
-                />
+                /></Named>
                 <span className="small">{s.unit} a day</span>
               </div>
             </div>
@@ -1303,7 +1305,7 @@ function Monthly({ siteId, date }: { siteId: string; date: string }) {
   return (
     <>
       <div className="row">
-        <input className="input" type="month" aria-label="Month" value={month} onChange={(e) => e.target.value && setMonth(e.target.value)} style={{ maxWidth: 180 }} />
+        <Named label="Month"><input className="input" type="month" aria-label="Month" value={month} onChange={(e) => e.target.value && setMonth(e.target.value)} style={{ maxWidth: 180 }} /></Named>
       </div>
       <ErrorNotice error={m.error} />
       {!r && !m.error && <Loading what="monthly report" />}

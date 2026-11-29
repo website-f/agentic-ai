@@ -3,7 +3,8 @@
 Decided by Fauzan (CEO), 13 Nov 2026: SQL Account stays the group's books. Prima does the approvals, payments, claims
 and checks, and **posts** the results into SQL Account. Rule `FIN-SQLPOST` (Policy).
 
-**Status (14 Nov 2026): not connected for any company.** The code is built and tested against a fake SQL Account in
+**Status (14 Nov 2026, connector added 29 Nov 2026): not connected for any company.** The office connector that reaches SQL
+Account without opening a port is described in `docs/SQL_ACCOUNT_CONNECTOR.md`. The code is built and tested against a fake SQL Account in
 the test folder only. No adapter that calls SQL Account exists in this repository. The database module
 `db/modules/sql-posting-v1.sql` is proposed, not on the release list and not installed. Nothing has been posted to a
 real or copy book. This page says "connected" for a company only after a real post has been read back and checked.

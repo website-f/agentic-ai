@@ -464,6 +464,23 @@ export const RECORD_KINDS: Record<RecordKind, RecordKindSpec> = {
       date('noticeOn', 'Notice given on'),
       date('lastDayOn', 'Last working day'),
       text('leavingReason', 'Reason for leaving'),
+      // Build 8 (Fauzan, 28 Nov 2026): the main cause, so exits can be counted by site and OM.
+      pick(
+        'leavingCause',
+        'Main cause of leaving',
+        [
+          ['pay', 'Pay'],
+          ['better_offer', 'Better offer elsewhere'],
+          ['hours', 'Hours or shifts'],
+          ['site', 'Site conditions'],
+          ['supervisor', 'Supervisor or OM'],
+          ['personal', 'Personal or family'],
+          ['health', 'Health'],
+          ['discipline', 'Discipline'],
+          ['other', 'Other'],
+        ],
+        false,
+      ),
     ],
   },
   vault: {

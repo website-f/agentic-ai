@@ -1,4 +1,5 @@
 import { Select } from '../SearchSelect';
+import { Named } from '../named';
 import { useCallback, useEffect, useState } from 'react';
 import { RULES, SURVEY_RISKS, SURVEY_RISK_LABEL, SURVEY_SITE_TYPES, SURVEY_SITE_TYPE_LABEL, SURVEY_STATUS_LABEL, SURVEY_UNIT_LABEL, fromMs, guardsPerDay } from '@prima/core';
 import { api, type SiteSurveyBoard, type SiteSurveySetup } from '../api';
@@ -416,10 +417,10 @@ function SurveyDrawer({ id, onClose, onRedo }: { id: string; onClose: () => void
           )}
           {data.canReview && (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-              <textarea className="textarea" aria-label="Your reason" placeholder="Your reason (needed for accept or return)" value={reason} onChange={(e) => setReason(e.target.value)} />
+              <Named label="Your reason"><textarea className="textarea" aria-label="Your reason" placeholder="Your reason (needed for accept or return)" value={reason} onChange={(e) => setReason(e.target.value)} /></Named>
               <ErrorNotice error={act.error} />
               <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
-                <button className="btn btn-primary btn-lg" disabled={act.busy} onClick={() => act.run(() => api.siteSurveyReview(s.id, 'accepted', reason), 'Survey accepted').then((r) => r !== undefined && onClose())}>
+                <button className="btn btn-primary btn-lg btn-decide-yes" disabled={act.busy} onClick={() => act.run(() => api.siteSurveyReview(s.id, 'accepted', reason), 'Survey accepted').then((r) => r !== undefined && onClose())}>
                   Accept survey
                 </button>
                 <button className="btn btn-lg" disabled={act.busy} onClick={() => act.run(() => api.siteSurveyReview(s.id, 'returned', reason), 'Survey returned to the surveyor').then((r) => r !== undefined && onClose())}>
@@ -656,15 +657,15 @@ function SurveyEditor({ initial, setup, onClose }: { initial: LocalSurvey; setup
         <span className="label">Other measurements</span>
         {f.measures.map((m, i) => (
           <div key={i} className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
-            <input className="input" style={{ flex: '2 1 140px' }} aria-label="What you measured" placeholder="What you measured" value={m.label} onChange={(e) => set({ measures: f.measures.map((x, k) => (k === i ? { ...x, label: e.target.value.slice(0, 80) } : x)) })} />
-            <input className="input" style={{ flex: '1 1 80px' }} aria-label="Value" inputMode="decimal" value={m.value} onChange={(e) => set({ measures: f.measures.map((x, k) => (k === i ? { ...x, value: e.target.value.replace(/[^0-9.,]/g, '').slice(0, 12) } : x)) })} />
-            <Select className="input" style={{ flex: '0 1 90px' }} aria-label="Unit" value={m.unit} onChange={(e) => set({ measures: f.measures.map((x, k) => (k === i ? { ...x, unit: e.target.value as typeof m.unit } : x)) })}>
+            <Named label="What you measured"><input className="input" style={{ flex: '2 1 140px' }} aria-label="What you measured" value={m.label} onChange={(e) => set({ measures: f.measures.map((x, k) => (k === i ? { ...x, label: e.target.value.slice(0, 80) } : x)) })} /></Named>
+            <Named label="Value"><input className="input" style={{ flex: '1 1 80px' }} aria-label="Value" inputMode="decimal" value={m.value} onChange={(e) => set({ measures: f.measures.map((x, k) => (k === i ? { ...x, value: e.target.value.replace(/[^0-9.,]/g, '').slice(0, 12) } : x)) })} /></Named>
+            <Named label="Unit"><Select className="input" style={{ flex: '0 1 90px' }} aria-label="Unit" value={m.unit} onChange={(e) => set({ measures: f.measures.map((x, k) => (k === i ? { ...x, unit: e.target.value as typeof m.unit } : x)) })}>
               {Object.entries(SURVEY_UNIT_LABEL).map(([u, l]) => (
                 <option key={u} value={u}>
                   {l}
                 </option>
               ))}
-            </Select>
+            </Select></Named>
             <button className="btn btn-ghost" onClick={() => set({ measures: f.measures.filter((_, k) => k !== i) })}>
               Remove
             </button>
@@ -692,14 +693,14 @@ function SurveyEditor({ initial, setup, onClose }: { initial: LocalSurvey; setup
             );
           })}
         </div>
-        <textarea className="textarea" aria-label="Risk notes" placeholder="Anything else about the risks" value={f.riskNote} onChange={(e) => set({ riskNote: e.target.value.slice(0, 500) })} />
+        <Named label="Risk notes"><textarea className="textarea" aria-label="Risk notes" placeholder="Anything else about the risks" value={f.riskNote} onChange={(e) => set({ riskNote: e.target.value.slice(0, 500) })} /></Named>
       </section>
 
       <section className="panel" style={{ padding: 12, display: 'flex', flexDirection: 'column', gap: 10 }}>
         <h2 style={{ margin: 0 }}>4. Guard posts: {perDay} guard{perDay === 1 ? '' : 's'} a day</h2>
         {f.posts.map((p, i) => (
           <div key={i} className="list-item" style={{ flexDirection: 'column', alignItems: 'stretch', gap: 8 }}>
-            <input className="input" aria-label="Post name" value={p.name} onChange={(e) => setPost(i, { name: e.target.value.slice(0, 80) })} />
+            <Named label="Post name"><input className="input" aria-label="Post name" value={p.name} onChange={(e) => setPost(i, { name: e.target.value.slice(0, 80) })} /></Named>
             <Seg label="Hours a day" value={p.coverHours} onChange={(coverHours) => setPost(i, { coverHours })} options={[[8, '8 h'], [12, '12 h'], [24, '24 h']]} />
             <Seg label="Shift length" value={p.shiftHours} onChange={(shiftHours) => setPost(i, { shiftHours })} options={[[8, '8 h'], [12, '12 h']]} />
             <div className="row" style={{ gap: 8, alignItems: 'center' }}>
@@ -742,7 +743,7 @@ function SurveyEditor({ initial, setup, onClose }: { initial: LocalSurvey; setup
           <div key={p.key} className="row" style={{ gap: 8, alignItems: 'flex-start' }}>
             {thumbs[p.key] && <img src={thumbs[p.key]} alt={p.caption || `Photo ${i + 1}`} style={{ width: 96, borderRadius: 6 }} />}
             <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 4 }}>
-              <input className="input" aria-label="Photo caption" placeholder="What the photo shows" value={p.caption} onChange={(e) => save({ ...s, updatedAt: Date.now(), photos: s.photos.map((x) => (x.key === p.key ? { ...x, caption: e.target.value.slice(0, 200) } : x)) })} />
+              <Named label="Photo caption"><input className="input" aria-label="Photo caption" placeholder="What the photo shows" value={p.caption} onChange={(e) => save({ ...s, updatedAt: Date.now(), photos: s.photos.map((x) => (x.key === p.key ? { ...x, caption: e.target.value.slice(0, 200) } : x)) })} /></Named>
               <span className="small muted">
                 {dateTimeLabel(p.capturedAt)} · {p.lat == null ? 'no GPS' : `±${p.accuracyM ?? '?'} m`}
               </span>
@@ -794,7 +795,7 @@ function SurveyEditor({ initial, setup, onClose }: { initial: LocalSurvey; setup
 
       <section className="panel" style={{ padding: 12, display: 'flex', flexDirection: 'column', gap: 10 }}>
         <h2 style={{ margin: 0 }}>6. Findings</h2>
-        <textarea className="textarea" aria-label="Findings" rows={4} placeholder="What you found and what the client asked for" value={f.findings} onChange={(e) => set({ findings: e.target.value.slice(0, 2000) })} />
+        <Named label="Findings"><textarea className="textarea" aria-label="Findings" rows={4} placeholder="What you found and what the client asked for" value={f.findings} onChange={(e) => set({ findings: e.target.value.slice(0, 2000) })} /></Named>
       </section>
 
       {problems.length > 0 && (

@@ -1,4 +1,5 @@
 import { Select } from '../SearchSelect';
+import { Named } from '../named';
 import { useState } from 'react';
 import { ClockCountdownIcon, FootprintsIcon, SirenIcon, UserCheckIcon, UserMinusIcon } from '@phosphor-icons/react';
 import { api, type RegionalOps } from '../api';
@@ -6,6 +7,8 @@ import { useApp } from '../App';
 import { SopHelp } from '../sop/SopHelp';
 import { LeavePanel } from './Leave';
 import { GovOpsMonitorPanel } from './GovOps';
+import { SitePnlPanel } from './SitePnl';
+import { ProfitControlsPanel } from './ProfitControls';
 import { ManagementFeeBillsPanel } from './ManagementFees';
 import { Card, Empty, PageHead, Stat, Stats } from '../kit';
 import { RecordButton } from './RecordForm';
@@ -82,13 +85,13 @@ export function OpsView() {
         actions={
           <>
             {data.regions.length > 1 && (
-              <Select className="select op-filter" aria-label="Region" value={data.region.id} onChange={(e) => setRegion(e.target.value)}>
+              <Named label="Region"><Select className="select op-filter" aria-label="Region" value={data.region.id} onChange={(e) => setRegion(e.target.value)}>
                 {data.regions.map((r) => (
                   <option key={r.id} value={r.id}>
                     {r.name}
                   </option>
                 ))}
-              </Select>
+              </Select></Named>
             )}
             {/* P91: sites are added here too, for those who may add them (the form and the server check it). */}
             <SopHelp id="ops" />
@@ -232,6 +235,8 @@ export function OpsView() {
 
       {data.sector !== 'private' && <GovOpsMonitorPanel sector="government" />}
       {data.sector !== 'government' && <GovOpsMonitorPanel sector="private" />}
+      <SitePnlPanel />
+      <ProfitControlsPanel />
       {(me.user.opsTier === 'ogm' || me.user.opsTier === 'ops_director' || me.user.opsTier === 'coo' || (me.user.deputyOf ?? []).some((k) => k === 'c_goodwill' || k === 'c_sasateam')) && <ManagementFeeBillsPanel />}
     </div>
   );

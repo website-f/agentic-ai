@@ -41,7 +41,7 @@ export function ItImportReview({ session, onBack }: { session: ImportReviewSessi
     <div className="ix-actions ix-review-actions">
       <button className="btn" disabled={locked || !s.rows.length || !session.ready()} onClick={() => void session.preview()}>Validate exact batch</button>
       {s.phase === 'review' && !!s.snapshot?.errors.length && <button className="btn" onClick={() => void session.refresh()}>Refresh saved preview</button>}
-      <button className="btn btn-primary" disabled={!session.canApprove()} onClick={() => void session.approve()}>Approve this batch once (CEO)</button>
+      <button className="btn btn-primary btn-decide-yes" disabled={!session.canApprove()} onClick={() => void session.approve()}>Approve this batch once (CEO)</button>
       <button className="btn" disabled={['previewing', 'approving', 'uncertain', 'done', 'closed'].includes(s.phase)} onClick={() => { if (session.cancel()) onBack(); }}>Back / clear local review</button>
     </div>
     {s.phase === 'uncertain' && <p role="alert" className="notice" data-tone="crit">Do not re-extract or approve another copy. Resolve the saved review's outcome first. Closing this screen cannot undo a request.</p>}

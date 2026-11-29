@@ -1,3 +1,4 @@
+import { Named } from '../named';
 import { useState } from 'react';
 import { EVIDENCE_PLACE_LABEL } from '@prima/core';
 import { api, type SiteVisits } from '../api';
@@ -45,13 +46,13 @@ export function SiteVisitsSection({ siteId }: { siteId: string }) {
       {data.mine && <MyVisit v={data.visits.find((x) => x.visit.id === data.mine!.id)!} site={site} />}
       {data.canVisit && !data.mine && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-          <input
+          <Named label="Visit purpose"><input
             className="input"
             aria-label="Visit purpose"
             placeholder="Why you are visiting: routine check, client meeting…"
             value={purpose}
             onChange={(e) => setPurpose(e.target.value)}
-          />
+          /></Named>
           {api.mode === 'demo' && (
             <div className="seg" style={{ flexWrap: 'wrap', alignSelf: 'flex-start' }} aria-label="Test only: where you are">
               <button aria-pressed={where === 'site'} onClick={() => setWhere('site')}>
@@ -140,7 +141,7 @@ function MyVisit({ v, site }: { v: SiteVisits['visits'][number]; site: SiteVisit
           </button>
         </div>
       )}
-      <textarea className="textarea" aria-label="Visit findings" placeholder="What you found" value={findings} onChange={(e) => setFindings(e.target.value)} />
+      <Named label="Visit findings"><textarea className="textarea" aria-label="Visit findings" placeholder="What you found" value={findings} onChange={(e) => setFindings(e.target.value)} /></Named>
       <ErrorNotice error={act.error} />
       <div>
         <button

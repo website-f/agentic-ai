@@ -1,4 +1,5 @@
 import { Select } from '../SearchSelect';
+import { Named } from '../named';
 import { useState } from 'react';
 import { CheckCircleIcon, HourglassIcon, PlusIcon, TrayIcon, ArrowUUpLeftIcon } from '@phosphor-icons/react';
 import { FinGuide } from './FinGuide';
@@ -14,12 +15,36 @@ import '../styles/biz.css';
  * Payment requests (Fauzan, 1 Nov 2026): the company head creates the request and says what it is for; the head of that
  * department approves; Finance checks the calculation; the COO (or the Finance Director for Finance) approves; then
  * Finance prepares and pays it. The request's final approval is the payment's approval, never given twice.
+ * Fauzan, 28 Nov 2026 ("Settle the gap"): HR's Teams Approvals templates become request types (rule FIN-REQUEST-KINDS);
+ * each fixes the department and asks its own fields; JV expenses and loan disbursements are approved by the CEO alone.
  */
 
 type Req = FinRequestList['requests'][number];
+type Kind = FinRequestList['kinds'][number];
+
+/** The type's own fields (pay month, vehicle, hostel and dates...). */
+function KindFields({ kind, values, onChange }: { kind: Kind | undefined; values: Record<string, string>; onChange: (key: string, value: string) => void }) {
+  if (!kind || kind.fields.length === 0) return null;
+  return (
+    <>
+      {kind.fields.map((fd) => (
+        <Field key={fd.key} label={fd.label}>
+          <input
+            className="input"
+            type={fd.type === 'month' ? 'month' : fd.type === 'date' ? 'date' : 'text'}
+            inputMode={fd.type === 'count' ? 'numeric' : undefined}
+            value={values[fd.key] ?? ''}
+            onChange={(e) => onChange(fd.key, e.target.value)}
+          />
+        </Field>
+      ))}
+    </>
+  );
+}
 const rm = (n: number) => `RM${n.toLocaleString('en-MY', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 const STATUS: Record<Req['status'], [Tone, string]> = {
   head_review: ['warn', 'With the department head'],
+  od_review: ['warn', 'With the Operations Director'],
   finance_verify: ['warn', 'Finance checking the calculation'],
   final_approval: ['warn', 'Waiting for final approval'],
   approved: ['ok', 'Approved'],
@@ -28,13 +53,14 @@ const STATUS: Record<Req['status'], [Tone, string]> = {
 };
 const ACT: Record<FinRequestAction, string> = {
   head: 'Approve as department head',
+  od: 'Approve as Operations Director',
   verify: 'Calculation is correct',
   approve: 'Approve',
   return: 'Return',
   resubmit: 'Resubmit',
   cancel: 'Cancel',
 };
-const IN_PROGRESS: Req['status'][] = ['head_review', 'finance_verify', 'final_approval'];
+const IN_PROGRESS: Req['status'][] = ['head_review', 'od_review', 'finance_verify', 'final_approval'];
 
 function Field({ label, children, span }: { label: string; children: React.ReactNode; span?: boolean }) {
   return (
@@ -45,18 +71,27 @@ function Field({ label, children, span }: { label: string; children: React.React
   );
 }
 
-/** Where a request is in its chain: created, department head (when there is one), Finance check, final approval, Finance pays. */
+/** Where a request is in its chain: created, department head (when there is one), Operations Director (when there is one), Finance check, final approval, Finance pays. */
 function chainSteps(r: Req): { label: string; state: StepState; note?: string }[] {
-  const keys: ('created' | 'head' | 'verify' | 'final' | 'pay')[] = ['created', ...(r.headName ? (['head'] as const) : []), 'verify', 'final', 'pay'];
+  const keys: ('created' | 'head' | 'od' | 'verify' | 'final' | 'pay')[] = [
+    'created',
+    ...(r.headName ? (['head'] as const) : []),
+    ...(r.odName ? (['od'] as const) : []),
+    'verify',
+    'final',
+    'pay',
+  ];
   const label = {
     created: 'Created by the company head',
     head: `Approved by the ${r.headName}`,
+    od: `Approved by the ${r.odName}`,
     verify: 'Calculation checked by Finance',
     final: `Approved by the ${r.finalName}`,
     pay: 'Finance pays',
   };
   const at: Record<Req['status'], number> = {
     head_review: keys.indexOf('head'),
+    od_review: keys.indexOf('od'),
     finance_verify: keys.indexOf('verify'),
     final_approval: keys.indexOf('final'),
     approved: keys.indexOf('pay'),
@@ -96,7 +131,7 @@ function Track({ r }: { r: Req }) {
 const OTHER_COLUMNS: DtColumn<Req>[] = [
   { id: 'title', label: 'Request', value: (r) => r.title, render: (r) => <strong>{r.title}</strong>, phone: 'title' },
   { id: 'company', label: 'Company', value: (r) => r.companyName, phone: 'sub' },
-  { id: 'for', label: 'For', value: (r) => `${r.subjectLabel}${r.sector ? ` (${r.sector})` : ''}`, hideBelow: 1200 },
+  { id: 'for', label: 'For', value: (r) => `${r.kind && r.kind !== 'general' ? `${r.kindLabel} · ` : ''}${r.subjectLabel}${r.sector ? ` (${r.sector})` : ''}`, hideBelow: 1200 },
   { id: 'due', label: 'Needed by', value: (r) => r.dueOn, sort: 'date' },
   { id: 'payment', label: 'Payment', value: (r) => r.paymentId ?? '', render: (r) => (r.paymentId ? <span className="mono">{r.paymentId}</span> : '–'), hideBelow: 1400, phone: 'hidden' },
   {
@@ -116,6 +151,7 @@ const OTHER_COLUMNS: DtColumn<Req>[] = [
 const OTHER_FILTERS: DtFilter<Req>[] = [
   { id: 'status', label: 'Status', value: (r) => r.status, options: (Object.keys(STATUS) as Req['status'][]).map((k) => ({ value: k, label: STATUS[k][1] })) },
   { id: 'company', label: 'Company', value: (r) => r.companyName },
+  { id: 'kind', label: 'Type', value: (r) => r.kindLabel },
   { id: 'for', label: 'For', value: (r) => r.subjectLabel },
   {
     id: 'sector',
@@ -161,7 +197,7 @@ export function PaymentRequestsView() {
     <div className="page bz-pr-page">
       <PageHead
         title="Payment requests"
-        sub="The company head creates the request and chooses what it is for. The head of that department approves, Finance checks the calculation, and the COO (or the Finance Director, for Finance) approves. Finance then pays it; that final approval is the payment's approval. Nobody acts twice on a request, and a return sends it back to the company head for the whole chain again."
+        sub="The company head, or a person the company head named, creates the request and chooses what it is for. The head of that department approves, Finance checks the calculation, and the COO (or the Finance Director, for Finance) approves. Finance then pays it; that final approval is the payment's approval. Nobody acts twice on a request, and a return sends it back to the company head for the whole chain again."
         actions={
           <>
             <SopHelp id="finance-payment-request" />
@@ -174,6 +210,8 @@ export function PaymentRequestsView() {
           </>
         }
       />
+      <TypesSwitch data={data} onDone={done} />
+      <Submitters data={data} onDone={done} />
       <Stats>
         <Stat label="Waiting for you" value={mine.length} note={mine.length ? sum(mine) : 'Nothing to act on'} tone={mine.length ? 'warn' : undefined} icon={<TrayIcon size={16} />} />
         <Stat label="In the chain" value={moving.length} note={moving.length ? sum(moving) : 'None moving'} tone="info" icon={<HourglassIcon size={16} />} />
@@ -229,7 +267,8 @@ export function PaymentRequestsView() {
                     <span className="bz-row-main">
                       <span className="bz-row-title">{r.title}</span>
                       <span className="bz-row-meta">
-                        {r.companyName} · {r.subjectLabel}
+                        {r.companyName} · {r.kind && r.kind !== 'general' ? `${r.kindLabel} · ` : ''}
+                        {r.subjectLabel}
                         {r.sector ? ` (${r.sector})` : ''} · needed by {dateLabel(r.dueOn)}
                         {r.paymentId ? ` · payment ${r.paymentId}` : ''}
                       </span>
@@ -253,15 +292,120 @@ export function PaymentRequestsView() {
           )}
         </Card>
       ))}
-      {sel && <RequestDrawer r={sel} onClose={() => setOpen(null)} onDone={done} />}
+      {sel && <RequestDrawer r={sel} kinds={data.kinds} onClose={() => setOpen(null)} onDone={done} />}
       {adding && <NewRequest data={data} onClose={() => setAdding(false)} onDone={done} />}
     </div>
   );
 }
 
-function RequestDrawer({ r, onClose, onDone }: { r: Req; onClose: () => void; onDone: () => void }) {
+/**
+ * Who submits payment requests (Fauzan, 29 Nov 2026: "Company leader or the person needed"): the company head, and the
+ * people the company head names here for that company. Each name or removal needs a reason and is in the audit log.
+ */
+function Submitters({ data, onDone }: { data: FinRequestList; onDone: () => void }) {
+  const act = useAction();
+  const [pick, setPick] = useState<Record<string, string>>({});
+  const [reason, setReason] = useState<Record<string, string>>({});
+  if (!data.submitters.length) return null;
+  const go = async (companyId: string, userId: string, on: boolean) => {
+    const ok = await act.run(() => api.finSetRequestSubmitter(companyId, userId, on, reason[companyId] ?? ''), on ? 'Named to submit payment requests.' : 'Removed.');
+    if (ok) {
+      setPick({ ...pick, [companyId]: '' });
+      setReason({ ...reason, [companyId]: '' });
+      onDone();
+    }
+  };
+  return (
+    <Card title="Who else submits payment requests" sub="You submit for your company. You can also name the person a payment needs, for example the one who keeps the HQ insurance or the hostel bills.">
+      {data.submitters.map((c) => (
+        <div key={c.companyId} className="stack" style={{ gap: 6, marginTop: 6 }}>
+          {data.submitters.length > 1 && <div className="small" style={{ fontWeight: 600 }}>{c.companyName}</div>}
+          {c.list.length === 0 && <div className="muted small">Nobody else yet.</div>}
+          {c.list.map((x) => (
+            <div key={x.userId} className="row" style={{ justifyContent: 'space-between', gap: 6, flexWrap: 'wrap' }}>
+              <span className="small">
+                {x.name} · named by {x.by} {dateLabel(x.at.slice(0, 10))}: {x.reason}
+              </span>
+              <button className="btn btn-sm" disabled={act.busy || (reason[c.companyId] ?? '').trim().length < 10} onClick={() => go(c.companyId, x.userId, false)}>
+                Remove
+              </button>
+            </div>
+          ))}
+          <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
+            <Named label="Person">
+              <Select className="select" aria-label="Person" value={pick[c.companyId] ?? ''} onChange={(e) => setPick({ ...pick, [c.companyId]: e.target.value })} searchable>
+                <option value="">Choose a person</option>
+                {c.candidates.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.name}
+                  </option>
+                ))}
+              </Select>
+            </Named>
+            <Named label="Reason">
+              <input className="input" aria-label="Reason" placeholder="Reason (at least 10 letters)" value={reason[c.companyId] ?? ''} onChange={(e) => setReason({ ...reason, [c.companyId]: e.target.value })} />
+            </Named>
+            <button className="btn btn-sm btn-primary" disabled={act.busy || !pick[c.companyId] || (reason[c.companyId] ?? '').trim().length < 10} onClick={() => go(c.companyId, pick[c.companyId]!, true)}>
+              Name
+            </button>
+          </div>
+        </div>
+      ))}
+      <ErrorNotice error={act.error} />
+    </Card>
+  );
+}
+
+/**
+ * HR's request types (guard pay, cleaner pay, hostel transit, JV, loans...) are off until the ACT Director checks them
+ * against the real Teams forms and turns them on (Fauzan, 28 Nov 2026: "Let the button turn on by act director").
+ */
+function TypesSwitch({ data, onDone }: { data: FinRequestList; onDone: () => void }) {
+  const act = useAction();
+  const [reason, setReason] = useState('');
+  const s = data.typesSwitch;
+  if (!s.canSet && s.on) return null;
+  const last = s.history[s.history.length - 1];
+  return (
+    <Card title="Request types from the Teams forms" actions={<Chip tone={s.on ? 'ok' : 'warn'}>{s.on ? 'On' : 'Off'}</Chip>}>
+      <p className="muted small">
+        {!s.installed
+          ? 'Not installed in this database yet (module request-types-v1). Until then only "Other payment" can be used.'
+          : s.on
+            ? 'Guard pay, cleaner pay, operations fuel and claims, vehicle servicing, asset cover, hostel transit, JV expenses and loan disbursements can be requested.'
+            : 'Off until the ACT Director checks the types against the real Teams forms and turns them on. Until then only "Other payment" can be used.'}
+        {last ? ` Last: ${last.on ? 'on' : 'off'} by ${last.by}, ${dateTimeLabel(last.at)}: ${last.reason}` : ''}
+      </p>
+      {s.canSet && s.installed && (
+        <>
+          <Field label={s.on ? 'Why turn them off' : 'What you checked against the Teams forms'}>
+            <textarea className="textarea" rows={2} value={reason} onChange={(e) => setReason(e.target.value)} />
+          </Field>
+          <button
+            className={`btn btn-sm ${s.on ? '' : 'btn-primary'}`}
+            disabled={act.busy || reason.trim().length < 10}
+            onClick={async () => {
+              const ok = await act.run(() => api.finSetRequestTypes(!s.on, reason), s.on ? 'Request types turned off.' : 'Request types turned on.');
+              if (ok) {
+                setReason('');
+                onDone();
+              }
+            }}
+          >
+            {s.on ? 'Turn off' : 'Turn on'}
+          </button>
+          <ErrorNotice error={act.error} />
+        </>
+      )}
+    </Card>
+  );
+}
+
+function RequestDrawer({ r, kinds, onClose, onDone }: { r: Req; kinds: Kind[]; onClose: () => void; onDone: () => void }) {
   const act = useAction();
   const [comment, setComment] = useState('');
+  const kind = kinds.find((k) => k.id === (r.kind ?? 'general'));
+  const [details, setDetails] = useState<Record<string, string>>(Object.fromEntries((r.details ?? []).map((d) => [d.key, d.value])));
   const [e, setE] = useState({ title: r.title, purpose: r.purpose, amount: String(r.amount), payee: r.payee, dueOn: r.dueOn, calc: r.calc, docs: '' });
   const setF = (k: keyof typeof e) => (x: { target: { value: string } }) => setE((v) => ({ ...v, [k]: x.target.value }));
   const lastReturn = [...r.steps].reverse().find((s) => s.step === 'returned');
@@ -271,6 +415,8 @@ function RequestDrawer({ r, onClose, onDone }: { r: Req; onClose: () => void; on
         api.finRequestStep(r.companyId, r.id, 'resubmit', {
           subject: r.subject,
           sector: r.sector,
+          kind: r.kind ?? 'general',
+          details,
           title: e.title,
           purpose: e.purpose,
           amount: Number(e.amount),
@@ -308,7 +454,9 @@ function RequestDrawer({ r, onClose, onDone }: { r: Req; onClose: () => void; on
       <div className="bz-facts">
         <Facts
           items={[
+            ['Type', r.kindLabel],
             ['For', `${r.subjectLabel}${r.sector ? ` (${r.sector} sites)` : ''}`],
+            ...(r.details ?? []).map((d) => [d.label, d.value] as [string, string]),
             ['Pay to', r.payee],
             ['Needed by', dateLabel(r.dueOn)],
             ['Payment', r.paymentId ?? 'Not prepared yet'],
@@ -345,7 +493,7 @@ function RequestDrawer({ r, onClose, onDone }: { r: Req; onClose: () => void; on
           {r.steps.map((s, i) => (
             <li key={i}>
               <span>
-                {s.step.replace('_', ' ')} by {s.by}
+                {s.step === 'od_approved' ? 'Operations Director approved' : s.step.replace('_', ' ')} by {s.by}
                 {s.comment ? `: ${s.comment}` : ''}
               </span>
               <time>{dateTimeLabel(s.at)}</time>
@@ -369,6 +517,7 @@ function RequestDrawer({ r, onClose, onDone }: { r: Req; onClose: () => void; on
             <Field label="Why it is needed" span>
               <textarea className="textarea" rows={2} value={e.purpose} onChange={setF('purpose')} />
             </Field>
+            <KindFields kind={kind} values={details} onChange={(k, v) => setDetails((x) => ({ ...x, [k]: v }))} />
             <Field label="Amount (RM)">
               <input className="input" inputMode="decimal" value={e.amount} onChange={setF('amount')} />
             </Field>
@@ -427,6 +576,7 @@ function NewRequest({ data, onClose, onDone }: { data: FinRequestList; onClose: 
   const act = useAction();
   const [f, setF] = useState({
     companyId: data.canCreate[0] ?? '',
+    kind: 'general',
     subject: 'operations',
     sector: 'government',
     title: '',
@@ -438,12 +588,21 @@ function NewRequest({ data, onClose, onDone }: { data: FinRequestList; onClose: 
     evidence: '',
   });
   const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF((x) => ({ ...x, [k]: e.target.value }));
+  const [details, setDetails] = useState<Record<string, string>>({});
+  const kind = data.kinds.find((k) => k.id === f.kind);
+  const subjects = data.subjects.filter((s) => !kind || kind.subjects.includes(s.id));
   const subj = data.subjects.find((s) => s.id === f.subject);
+  const pickKind = (id: string) => {
+    const k = data.kinds.find((x) => x.id === id);
+    setDetails({});
+    setF((x) => ({ ...x, kind: id, subject: k && !k.subjects.includes(x.subject as Kind['subjects'][number]) ? k.subjects[0] : x.subject }));
+  };
   const submit = async () => {
     const ok = await act.run(
       () =>
         api.finCreateRequest(f.companyId, {
           ...f,
+          details,
           sector: f.subject === 'operations' ? f.sector : null,
           amount: Number(f.amount),
           evidence: f.evidence
@@ -471,9 +630,21 @@ function NewRequest({ data, onClose, onDone }: { data: FinRequestList; onClose: 
             </Select>
           </Field>
         )}
+        {data.kinds.length > 1 && (
+          <Field label="Request type" span>
+            <Select className="select" value={f.kind} onChange={(e) => pickKind(e.target.value)}>
+              {data.kinds.map((k) => (
+                <option key={k.id} value={k.id}>
+                  {k.label}
+                </option>
+              ))}
+            </Select>
+          </Field>
+        )}
+        {kind && kind.id !== 'general' && <p className="bz-span muted small">{kind.hint}</p>}
         <Field label="What it is for" span={f.subject !== 'operations'}>
           <Select className="select" value={f.subject} onChange={set('subject')}>
-            {data.subjects.map((s) => (
+            {subjects.map((s) => (
               <option key={s.id} value={s.id}>
                 {s.label}
               </option>
@@ -491,8 +662,9 @@ function NewRequest({ data, onClose, onDone }: { data: FinRequestList; onClose: 
         <p className="bz-span bz-pr-chain">
           Chain:{' '}
           {subj?.id === 'operations' ? (f.sector === 'government' ? 'Operations General Manager' : 'Operations Director') : (subj?.head ?? 'no department head')}{' '}
-          → Finance checks the calculation → {subj?.final} → Finance pays.
+          → Finance checks the calculation → {kind?.ceoOnly ? 'CEO' : subj?.final} → Finance pays.
         </p>
+        <KindFields kind={kind} values={details} onChange={(k, v) => setDetails((x) => ({ ...x, [k]: v }))} />
         <Field label="What the payment is" span>
           <input className="input" value={f.title} onChange={set('title')} />
         </Field>

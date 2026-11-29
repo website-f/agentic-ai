@@ -1,4 +1,5 @@
 import { Select } from '../SearchSelect';
+import { Help } from '../help';
 import { useState } from 'react';
 import {
   ATTENDANCE_ISSUE_LABEL,
@@ -119,12 +120,12 @@ export function FollowUpDrawer({
             PIC: {i.pic.name} ({i.pic.title})
           </Chip>
         </div>
-        <p className="muted small">
+        <Help className="muted small">
           {absence
             ? 'The alert repeats until a replacement or buffer guard is sent, the guard clocks in, or the absence is excused with a reason.'
             : 'The alert repeats until someone records an action.'}{' '}
           Disciplinary action is the company's decision; the app only records it.
-        </p>
+        </Help>
 
         {i.actions.length > 0 && (
           <div className="list">

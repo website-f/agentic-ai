@@ -43,8 +43,9 @@ export class MicrosoftSignIn {
   }
 
   /** Goes to the Microsoft sign-in page (with MFA as the tenant requires) and comes back to Prima. */
-  signIn(): Promise<void> {
-    return this.app.loginRedirect({ scopes: [this.scope], prompt: 'select_account' });
+  signIn(askPassword = false): Promise<void> {
+    // After Prima locked a tab left alone, Microsoft asks for the password again instead of reusing its session.
+    return this.app.loginRedirect({ scopes: [this.scope], prompt: askPassword ? 'login' : 'select_account' });
   }
 
   /** A current access token for the Prima API, or null when the person must sign in again. */

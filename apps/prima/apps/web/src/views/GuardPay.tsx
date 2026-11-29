@@ -1,4 +1,6 @@
 import { Select } from '../SearchSelect';
+import { Help } from '../help';
+import { Named } from '../named';
 import { useState } from "react";
 import type { ProofInput } from "@prima/core";
 import { ProofPicker } from "./Proof";
@@ -27,6 +29,7 @@ import { Empty } from "../kit";
 import { SopHelp } from "../sop/SopHelp";
 import { DataTable } from "../DataTable";
 import { GuardPayAddImport } from "./GuardPayImport";
+import { Kpis } from '../kpis';
 
 /**
  * Guard pay run (Fauzan, 5 Nov 2026). Guards, stationed officers and patrolling officers are paid from locked
@@ -66,10 +69,10 @@ export function GuardPayView() {
     <div className="page">
       <div className="page-head">
         <h1>Guard pay</h1>
-        <p className="muted">
+        <Help className="muted">
           {/* P105: plainer order of who does what (B1: the Company Manager names who prepares). */}
           Monthly pay for guards and officers, from locked attendance and the ACT pay formula used at each site. A company executive named by the Company Manager prepares it, the COO approves with a reason, and Finance pays through the bank. Prima only drafts the files.
-        </p>
+        </Help>
         <div className="row" style={{ marginTop: 8, gap: 8, flexWrap: "wrap" }}>
           {/* Fitri, 23 Nov 2026: Add and Import, for the person named to prepare a company's run (the server's rule). */}
           <GuardPayAddImport data={data} />
@@ -181,7 +184,7 @@ function Runs({
     );
   return (
     <>
-      <div className="kpis">
+      <Kpis>
         <Kpi
           label="Waiting for you"
           value={mine.length}
@@ -203,7 +206,7 @@ function Runs({
           tone={late.length ? "crit" : "ok"}
           note="Employment Act s.19"
         />
-      </div>
+      </Kpis>
       <ErrorNotice error={act.error} />
       <section className="panel">
         <div className="panel-head">
@@ -418,17 +421,21 @@ function RunBody({
           {data.laterRuns.map((r) => `${r.staffNos.join(", ") || "nobody"} (${r.stage})`).join("; ")}
         </div>
       )}
-      <div className="kpis">
+      <Kpis>
         <Kpi label="Guards and officers" value={totals.headcount} />
         <Kpi label="Net pay" value={rm(totals.net)} />
         <Kpi label="Employer cost" value={rm(totals.cost)} note="Gross, EPF, SOCSO, EIS, HRD" />
         <Kpi label="Overtime hours" value={totals.otHours.toLocaleString("en-MY")} />
-      </div>
+      </Kpis>
       {data.ja ? (
         <section className="panel">
           <div className="panel-head">
             <h3>Beside the JA Group app</h3>
-            <span className="muted small">JA sent {dateTimeLabel(data.ja.receivedAt)} · {data.ja.status}</span>
+            <span className="muted small">
+              {data.ja.source === "file"
+                ? `JA salary file uploaded ${dateTimeLabel(data.ja.receivedAt)} · checked guard by guard`
+                : `JA sent ${dateTimeLabel(data.ja.receivedAt)} · ${data.ja.status} · company totals only (upload JA's salary file to check each guard)`}
+            </span>
           </div>
           <div className="table-wrap">
             <table>
@@ -462,12 +469,14 @@ function RunBody({
               </tbody>
             </table>
           </div>
+          {data.ja.guards && <JaGuardCheck g={data.ja.guards} />}
         </section>
       ) : (
         run.trial && (
           <div className="notice" data-tone="unknown">
             JA has not sent its payroll for this company and month, so there
-            is nothing to compare yet.
+            is nothing to compare yet. Upload JA's salary file (Operasi &gt; JA
+            uploads &gt; Salary file) to check each guard.
           </div>
         )
       )}
@@ -520,13 +529,13 @@ function RunBody({
             )}
             {can.pay && (
               <>
-                <input
+                <Named label="Bank reference"><input
                   className="input"
                   aria-label="Bank reference"
                   placeholder="Bank payment reference"
                   value={bankRef}
                   onChange={(e) => setBankRef(e.target.value)}
-                />
+                /></Named>
                 <label className="row small" style={{ gap: 6 }}>
                   <input type="checkbox" checked={pcbChecked} onChange={(e) => setPcbChecked(e.target.checked)} />
                   PCB checked against LHDN e-PCB for every line
@@ -534,13 +543,13 @@ function RunBody({
               </>
             )}
             {(can.approve || can.return) && (
-              <input
+              <Named label="Reason"><input
                 className="input"
                 aria-label="Reason"
                 placeholder={can.approve ? "Reason or comment (needed to approve or return)" : "What needs to change (to return)"}
                 value={note}
                 onChange={(e) => setNote(e.target.value)}
-              />
+              /></Named>
             )}
             <div className="row" style={{ gap: 6, flexWrap: "wrap" }}>
               {can.prepare && (
@@ -577,7 +586,7 @@ function RunBody({
               )}
               {can.approve && (
                 <button
-                  className="btn btn-primary btn-sm"
+                  className="btn btn-primary btn-sm btn-decide-yes"
                   disabled={act.busy || note.trim().length < 3}
                   onClick={() => step(() => api.guardPayStep(run.id, "approve", { note }), run.trial ? "Approved as a trial." : "Approved, Finance can pay.")}
                 >
@@ -755,10 +764,10 @@ function Holidays({ data, onChanged }: { data: GuardPayRunView; onChanged: () =>
         <div className="panel-head">
           <h3>Public holidays in {monthLabel(run.period)}</h3>
         </div>
-        <p className="muted small">
+        <Help className="muted small">
           From the guard public holiday lists the Operations Director or the OGM set for the year (each site's state, else
           the whole company). Staff holidays are separate. Change the list under Site man-hours, Public holidays, then recalculate.
-        </p>
+        </Help>
         {dates.length ? (
           <div className="list">
             {dates.map((d) => (
@@ -818,7 +827,7 @@ function Holidays({ data, onChanged }: { data: GuardPayRunView; onChanged: () =>
       </div>
       {can.prepare && (
         <div className="row" style={{ gap: 6, flexWrap: "wrap", marginTop: 6 }}>
-          <input
+          <Named label="Holiday date"><input
             className="input"
             type="date"
             aria-label="Holiday date"
@@ -827,15 +836,15 @@ function Holidays({ data, onChanged }: { data: GuardPayRunView; onChanged: () =>
             value={date}
             onChange={(e) => setDate(e.target.value)}
             style={{ maxWidth: 170 }}
-          />
-          <input
+          /></Named>
+          <Named label="Holiday name"><input
             className="input"
             aria-label="Holiday name"
             placeholder="Name as gazetted"
             value={label}
             onChange={(e) => setLabel(e.target.value)}
             style={{ maxWidth: 220 }}
-          />
+          /></Named>
           <button
             className="btn btn-sm"
             disabled={act.busy || !date || !label.trim()}
@@ -864,7 +873,7 @@ function LineEdit({ runId, line, onChanged }: { runId: string; line: GuardPayLin
     <details>
       <summary className="small">PCB or one-off item</summary>
       <div className="row" style={{ gap: 6, flexWrap: "wrap", marginTop: 4 }}>
-        <input
+        <Named label={`PCB for ${line.name}`}><input
           className="input"
           style={{ maxWidth: 150 }}
           aria-label={`PCB for ${line.name}`}
@@ -872,7 +881,7 @@ function LineEdit({ runId, line, onChanged }: { runId: string; line: GuardPayLin
           placeholder="PCB from e-PCB"
           value={pcb}
           onChange={(e) => setPcb(e.target.value)}
-        />
+        /></Named>
         <button
           className="btn btn-sm"
           disabled={act.busy}
@@ -882,15 +891,15 @@ function LineEdit({ runId, line, onChanged }: { runId: string; line: GuardPayLin
         </button>
       </div>
       <div className="row" style={{ gap: 6, flexWrap: "wrap", marginTop: 4 }}>
-        <input
+        <Named label="One-off item and reason"><input
           className="input"
           style={{ maxWidth: 220 }}
           aria-label="One-off item and reason"
           placeholder="Item and reason"
           value={label}
           onChange={(e) => setLabel(e.target.value)}
-        />
-        <input
+        /></Named>
+        <Named label="Amount"><input
           className="input"
           style={{ maxWidth: 120 }}
           aria-label="Amount"
@@ -898,12 +907,12 @@ function LineEdit({ runId, line, onChanged }: { runId: string; line: GuardPayLin
           placeholder="RM (minus to deduct)"
           value={amount}
           onChange={(e) => setAmount(e.target.value)}
-        />
-        <select className="input" style={{ maxWidth: 190 }} aria-label="Uniform" value={uniformNo} onChange={(e) => setUniformNo(e.target.value)}>
+        /></Named>
+        <Named label="Uniform"><select className="input" style={{ maxWidth: 190 }} aria-label="Uniform" value={uniformNo} onChange={(e) => setUniformNo(e.target.value)}>
           <option value="">Not a uniform</option>
           <option value="4">4th uniform (guard pays)</option>
           <option value="5">5th uniform (guard pays)</option>
-        </select>
+        </select></Named>
         <button
           className="btn btn-sm"
           disabled={act.busy || !label.trim() || !amount.trim()}
@@ -1067,14 +1076,14 @@ function PayOut({ data, onChanged }: { data: GuardPayRunView; onChanged: () => v
     }
   };
   const field = (personId: string, placeholder: string) => (
-    <input
+    <Named label={placeholder}><input
       className="input"
       style={{ maxWidth: 260 }}
       aria-label={placeholder}
       placeholder={placeholder}
       value={reason[personId] ?? ""}
       onChange={(e) => setReason((r) => ({ ...r, [personId]: e.target.value }))}
-    />
+    /></Named>
   );
   return (
     <section className="panel">
@@ -1217,7 +1226,7 @@ function PayOut({ data, onChanged }: { data: GuardPayRunView; onChanged: () => v
                       <button className="btn btn-primary btn-sm" disabled={act.busy || (reason[c.personId] ?? "").trim().length < 3} onClick={() => go(c.personId, "decide", true)}>
                         Give cash
                       </button>
-                      <button className="btn btn-sm" disabled={act.busy || (reason[c.personId] ?? "").trim().length < 3} onClick={() => go(c.personId, "decide", false)}>
+                      <button className="btn btn-sm btn-decide-no" disabled={act.busy || (reason[c.personId] ?? "").trim().length < 3} onClick={() => go(c.personId, "decide", false)}>
                         Refuse
                       </button>
                     </div>
@@ -1282,7 +1291,7 @@ function CashHandOut({
         </div>
       ) : canHandOut ? (
         <div className="row" style={{ gap: 6, flexWrap: "wrap" }}>
-          <input className="input" type="date" style={{ maxWidth: 170 }} aria-label="Date handed out" value={on} onChange={(e) => setOn(e.target.value)} />
+          <Named label="Date handed out"><input className="input" type="date" style={{ maxWidth: 170 }} aria-label="Date handed out" value={on} onChange={(e) => setOn(e.target.value)} /></Named>
           <button
             className="btn btn-primary btn-sm"
             disabled={act.busy}
@@ -1338,31 +1347,31 @@ function ConsentEdit({ line, onChanged }: { line: GuardPayLine; onChanged: () =>
   const [commissioner, setCommissioner] = useState(b?.consent?.oaths?.commissioner ?? "");
   const [stampRef, setStampRef] = useState(b?.consent?.oaths?.stampRef ?? "");
   const [stampedOn, setStampedOn] = useState(b?.consent?.oaths?.stampedOn ?? "");
-  if (!b) return <div className="muted small">No account on record: add a verified payment account or ask Director Office to list the named wage amount for CEO cash approval.</div>;
+  if (!b) return <Help className="muted small">No account on record: add a verified payment account or ask Director Office to list the named wage amount for CEO cash approval.</Help>;
   const other = holder === "relative" || holder === "friend";
   return (
     <details>
       <summary className="small">Whose account, and written consent</summary>
       <div className="row" style={{ gap: 6, flexWrap: "wrap", marginTop: 4 }}>
-        <select className="input" style={{ maxWidth: 170 }} aria-label="Account type" value={kind} onChange={(e) => setKind(e.target.value)}>
+        <Named label="Account type"><select className="input" style={{ maxWidth: 170 }} aria-label="Account type" value={kind} onChange={(e) => setKind(e.target.value)}>
           <option value="bank">Bank account</option>
           <option value="ewallet">E-wallet</option>
-        </select>
-        <select className="input" style={{ maxWidth: 200 }} aria-label="Whose account" value={holder} onChange={(e) => setHolder(e.target.value)}>
+        </select></Named>
+        <Named label="Whose account"><select className="input" style={{ maxWidth: 200 }} aria-label="Whose account" value={holder} onChange={(e) => setHolder(e.target.value)}>
           <option value="own">The guard's own</option>
           <option value="joint">Joint with the guard</option>
           <option value="relative">Immediate relative's</option>
           <option value="friend">Close friend's</option>
-        </select>
+        </select></Named>
         {other && (
           <>
-            <input className="input" style={{ maxWidth: 180 }} aria-label="Account holder" placeholder="Account holder's name" value={holderName} onChange={(e) => setHolderName(e.target.value)} />
-            <input className="input" style={{ maxWidth: 140 }} aria-label="Relationship" placeholder="Relationship" value={relationship} onChange={(e) => setRelationship(e.target.value)} />
-            <input className="input" style={{ maxWidth: 160 }} aria-label="Consent form reference" placeholder="Consent form ref" value={docRef} onChange={(e) => setDocRef(e.target.value)} />
-            <input className="input" type="date" style={{ maxWidth: 170 }} aria-label="Date signed" value={signedOn} onChange={(e) => setSignedOn(e.target.value)} />
-            <input className="input" style={{ maxWidth: 200 }} aria-label="Commissioner for Oaths" placeholder="Commissioner for Oaths (name)" value={commissioner} onChange={(e) => setCommissioner(e.target.value)} />
-            <input className="input" style={{ maxWidth: 140 }} aria-label="Stamp number" placeholder="Stamp number" value={stampRef} onChange={(e) => setStampRef(e.target.value)} />
-            <input className="input" type="date" style={{ maxWidth: 170 }} aria-label="Date stamped" value={stampedOn} onChange={(e) => setStampedOn(e.target.value)} />
+            <Named label="Account holder"><input className="input" style={{ maxWidth: 180 }} aria-label="Account holder" placeholder="Account holder's name" value={holderName} onChange={(e) => setHolderName(e.target.value)} /></Named>
+            <Named label="Relationship"><input className="input" style={{ maxWidth: 140 }} aria-label="Relationship" value={relationship} onChange={(e) => setRelationship(e.target.value)} /></Named>
+            <Named label="Consent form reference"><input className="input" style={{ maxWidth: 160 }} aria-label="Consent form reference" placeholder="Consent form ref" value={docRef} onChange={(e) => setDocRef(e.target.value)} /></Named>
+            <Named label="Date signed"><input className="input" type="date" style={{ maxWidth: 170 }} aria-label="Date signed" value={signedOn} onChange={(e) => setSignedOn(e.target.value)} /></Named>
+            <Named label="Commissioner for Oaths"><input className="input" style={{ maxWidth: 200 }} aria-label="Commissioner for Oaths" placeholder="Commissioner for Oaths (name)" value={commissioner} onChange={(e) => setCommissioner(e.target.value)} /></Named>
+            <Named label="Stamp number"><input className="input" style={{ maxWidth: 140 }} aria-label="Stamp number" value={stampRef} onChange={(e) => setStampRef(e.target.value)} /></Named>
+            <Named label="Date stamped"><input className="input" type="date" style={{ maxWidth: 170 }} aria-label="Date stamped" value={stampedOn} onChange={(e) => setStampedOn(e.target.value)} /></Named>
           </>
         )}
         <button
@@ -1410,11 +1419,11 @@ export function GuardAdvancesView() {
     <div className="page">
       <div className="page-head">
         <h1>Wage advances</h1>
-        <p className="muted">
+        <Help className="muted">
           Usually paid on the 20th to the guard's bank account or e-wallet. The OM sets the amount and date for one guard or for a site, zone or
           region; the Operations Director (private sites) or the OGM (government sites) approves once, and any change needs one more approval. The
           month's pay takes it back. An advance may not be more than last month's wages (EA s.22).
-        </p>
+        </Help>
         <div className="row" style={{ marginTop: 8 }}>
           <SopHelp id="pay-wage-advance" />
         </div>
@@ -1431,21 +1440,21 @@ export function GuardAdvancesView() {
         </div>
       )}
       <div className="row" style={{ gap: 6, flexWrap: "wrap", marginBottom: 8 }}>
-        <Select className="input" style={{ maxWidth: 260 }} aria-label="Company" value={data.companyId} onChange={(e) => setCompanyId(e.target.value)}>
+        <Named label="Company"><Select className="input" style={{ maxWidth: 260 }} aria-label="Company" value={data.companyId} onChange={(e) => setCompanyId(e.target.value)}>
           {data.companies.map((c) => (
             <option key={c.id} value={c.id}>
               {c.name}
             </option>
           ))}
-        </Select>
-        <input className="input" type="month" style={{ maxWidth: 170 }} aria-label="Month" value={thisMonth} onChange={(e) => setPeriod(e.target.value || null)} />
+        </Select></Named>
+        <Named label="Month"><input className="input" type="month" style={{ maxWidth: 170 }} aria-label="Month" value={thisMonth} onChange={(e) => setPeriod(e.target.value || null)} /></Named>
       </div>
-      <div className="kpis">
+      <Kpis>
         <Kpi label="Waiting for approval" value={data.totals.pending} tone={data.totals.pending ? "warn" : "ok"} />
         <Kpi label="Approved" value={data.totals.approved} />
         <Kpi label="Paid" value={data.totals.paid} />
         <Kpi label="Total" value={rm(data.totals.amount)} />
-      </div>
+      </Kpis>
       {data.role === "om" && data.on && <AdvanceForm data={data} onDone={() => setTick((n) => n + 1)} />}
       <AdvanceList data={data} onChanged={() => setTick((n) => n + 1)} />
     </div>
@@ -1466,23 +1475,23 @@ function AdvanceForm({ data, onDone }: { data: GuardAdvanceBoard; onDone: () => 
         <h3>Set advances</h3>
       </div>
       <div className="row" style={{ gap: 6, flexWrap: "wrap" }}>
-        <select className="input" style={{ maxWidth: 140 }} aria-label="For" value={basis} onChange={(e) => { setBasis(e.target.value as typeof basis); setRef(""); }}>
+        <Named label="For"><select className="input" style={{ maxWidth: 140 }} aria-label="For" value={basis} onChange={(e) => { setBasis(e.target.value as typeof basis); setRef(""); }}>
           <option value="guard">One guard</option>
           <option value="site">A site</option>
           <option value="zone">A zone (branch)</option>
           <option value="region">A region</option>
-        </select>
-        <Select className="input" style={{ maxWidth: 240 }} aria-label="Which" value={ref} onChange={(e) => setRef(e.target.value)}>
+        </select></Named>
+        <Named label="Which"><Select className="input" style={{ maxWidth: 240 }} aria-label="Which" value={ref} onChange={(e) => setRef(e.target.value)}>
           <option value="">Pick…</option>
           {choices.map((c) => (
             <option key={c.id} value={c.id}>
               {c.name}
             </option>
           ))}
-        </Select>
-        <input className="input" style={{ maxWidth: 120 }} aria-label="Amount each" inputMode="decimal" placeholder="RM each" value={amount} onChange={(e) => setAmount(e.target.value)} />
-        <input className="input" type="date" style={{ maxWidth: 170 }} aria-label="Pay date" value={payOn} onChange={(e) => setPayOn(e.target.value)} />
-        <input className="input" style={{ maxWidth: 240 }} aria-label="Reason" placeholder="Reason (optional)" value={reason} onChange={(e) => setReason(e.target.value)} />
+        </Select></Named>
+        <Named label="Amount each"><input className="input" style={{ maxWidth: 120 }} aria-label="Amount each" inputMode="decimal" placeholder="RM each" value={amount} onChange={(e) => setAmount(e.target.value)} /></Named>
+        <Named label="Pay date"><input className="input" type="date" style={{ maxWidth: 170 }} aria-label="Pay date" value={payOn} onChange={(e) => setPayOn(e.target.value)} /></Named>
+        <Named label="Reason"><input className="input" style={{ maxWidth: 240 }} aria-label="Reason" placeholder="Reason (optional)" value={reason} onChange={(e) => setReason(e.target.value)} /></Named>
         <button
           className="btn btn-primary btn-sm"
           disabled={act.busy || !ref || !Number(amount)}
@@ -1500,7 +1509,7 @@ function AdvanceForm({ data, onDone }: { data: GuardAdvanceBoard; onDone: () => 
           Set advances
         </button>
       </div>
-      <p className="muted small">Guards with no bank account or e-wallet they can be paid into, or with an advance already this month, are skipped.</p>
+      <Help className="muted small">Guards with no bank account or e-wallet they can be paid into, or with an advance already this month, are skipped.</Help>
       <ErrorNotice error={act.error} />
     </section>
   );
@@ -1529,9 +1538,9 @@ function AdvanceList({ data, onChanged }: { data: GuardAdvanceBoard; onChanged: 
           <button className="btn btn-ghost btn-sm" onClick={() => setPicked(new Set(approvable.map((a) => a.id)))}>
             Pick all {approvable.length} I can approve
           </button>
-          <input className="input" style={{ maxWidth: 260 }} aria-label="Approval reason" placeholder="Reason or comment" value={note} onChange={(e) => setNote(e.target.value)} />
+          <Named label="Approval reason"><input className="input" style={{ maxWidth: 260 }} aria-label="Approval reason" placeholder="Reason or comment" value={note} onChange={(e) => setNote(e.target.value)} /></Named>
           <button
-            className="btn btn-primary btn-sm"
+            className="btn btn-primary btn-sm btn-decide-yes"
             disabled={act.busy || !picked.size || note.trim().length < 3}
             onClick={() => done(() => api.approveGuardAdvances([...picked], note), `${picked.size} approved.`)}
           >
@@ -1607,9 +1616,9 @@ function AdvanceList({ data, onChanged }: { data: GuardAdvanceBoard; onChanged: 
                 ))}
                 {a.can.change && e && (
                   <div className="row" style={{ gap: 6, flexWrap: "wrap" }}>
-                    <input className="input" style={{ maxWidth: 110 }} aria-label="New amount" inputMode="decimal" value={e.amount} onChange={(ev) => setEdit((x) => ({ ...x, [a.id]: { ...e, amount: ev.target.value } }))} />
-                    <input className="input" type="date" style={{ maxWidth: 170 }} aria-label="New pay date" value={e.payOn} onChange={(ev) => setEdit((x) => ({ ...x, [a.id]: { ...e, payOn: ev.target.value } }))} />
-                    <input className="input" style={{ maxWidth: 220 }} aria-label="Why it changes" placeholder="Why it changes" value={e.reason} onChange={(ev) => setEdit((x) => ({ ...x, [a.id]: { ...e, reason: ev.target.value } }))} />
+                    <Named label="New amount"><input className="input" style={{ maxWidth: 110 }} aria-label="New amount" inputMode="decimal" value={e.amount} onChange={(ev) => setEdit((x) => ({ ...x, [a.id]: { ...e, amount: ev.target.value } }))} /></Named>
+                    <Named label="New pay date"><input className="input" type="date" style={{ maxWidth: 170 }} aria-label="New pay date" value={e.payOn} onChange={(ev) => setEdit((x) => ({ ...x, [a.id]: { ...e, payOn: ev.target.value } }))} /></Named>
+                    <Named label="Why it changes"><input className="input" style={{ maxWidth: 220 }} aria-label="Why it changes" placeholder="Why it changes" value={e.reason} onChange={(ev) => setEdit((x) => ({ ...x, [a.id]: { ...e, reason: ev.target.value } }))} /></Named>
                     <button
                       className="btn btn-sm"
                       disabled={act.busy || e.reason.trim().length < 3}
@@ -1643,10 +1652,10 @@ function ConsentLetters() {
       <div className="panel-head">
         <h3>Consent letters waiting for the COO</h3>
       </div>
-      <p className="muted small">
+      <Help className="muted small">
         A guard paid into an immediate relative's or close friend's account needs a written consent letter stamped by a Commissioner for Oaths
         (Pesuruhjaya Sumpah), approved by the COO. Until then the guard cannot be paid into that account.
-      </p>
+      </Help>
       <div className="list">
         {data.map((c) => (
           <div key={c.personId} className="list-item" style={{ flexWrap: "wrap", gap: 6 }}>
@@ -1662,16 +1671,16 @@ function ConsentLetters() {
             </div>
             {c.canApprove ? (
               <div className="row" style={{ gap: 6, flexWrap: "wrap" }}>
-                <input
+                <Named label="Reason"><input
                   className="input"
                   style={{ maxWidth: 240 }}
                   aria-label="Reason"
                   placeholder="Reason or comment"
                   value={note[c.personId] ?? ""}
                   onChange={(e) => setNote((n) => ({ ...n, [c.personId]: e.target.value }))}
-                />
+                /></Named>
                 <button
-                  className="btn btn-primary btn-sm"
+                  className="btn btn-primary btn-sm btn-decide-yes"
                   disabled={act.busy || (note[c.personId] ?? "").trim().length < 3}
                   onClick={async () => {
                     if (await act.run(() => api.approvePayConsent(c.personId, note[c.personId] ?? ""), "Approved. Recalculate the month to use the account.")) setTick((n) => n + 1);
@@ -1745,20 +1754,20 @@ export function GuardLoansView() {
         </div>
       )}
       <div className="row" style={{ gap: 6, flexWrap: "wrap", marginBottom: 8 }}>
-        <Select className="input" style={{ maxWidth: 260 }} aria-label="Company" value={data.companyId} onChange={(e) => setCompanyId(e.target.value)}>
+        <Named label="Company"><Select className="input" style={{ maxWidth: 260 }} aria-label="Company" value={data.companyId} onChange={(e) => setCompanyId(e.target.value)}>
           {data.companies.map((c) => (
             <option key={c.id} value={c.id}>
               {c.name}
             </option>
           ))}
-        </Select>
+        </Select></Named>
       </div>
-      <div className="kpis">
+      <Kpis>
         <Kpi label="Waiting for approval" value={data.totals.waiting} tone={data.totals.waiting ? "warn" : "ok"} />
         <Kpi label="Being repaid" value={data.totals.open} />
         <Kpi label="Lent (open)" value={rm(data.totals.lent)} />
         <Kpi label="Still owed" value={rm(data.totals.owed)} />
-      </div>
+      </Kpis>
       {data.role === "hr" && data.on && <LoanForm data={data} onDone={() => setTick((n) => n + 1)} />}
       <LoanList data={data} onChanged={() => setTick((n) => n + 1)} />
     </div>
@@ -1856,7 +1865,7 @@ function LoanForm({ data, onDone }: { data: GuardLoanBoard; onDone: () => void }
           Record
         </button>
       </div>
-      <p className="muted small">Paid into the guard's own bank account or e-wallet only. Keep the signed agreement on file under the reference given.</p>
+      <Help className="muted small">Paid into the guard's own bank account or e-wallet only. Keep the signed agreement on file under the reference given.</Help>
       <ErrorNotice error={act.error} />
     </section>
   );
@@ -1957,18 +1966,18 @@ function LoanList({ data, onChanged }: { data: GuardLoanBoard; onChanged: () => 
                   )}
                   {(l.can.cos || l.can.ceo) && (
                     <div className="row" style={{ gap: 6, flexWrap: "wrap" }}>
-                      <input className="input" style={{ maxWidth: 260 }} aria-label="Reason or comment" placeholder="Reason or comment" value={n} onChange={(e) => setNote((x) => ({ ...x, [l.id]: e.target.value }))} />
-                      <button className="btn btn-primary btn-sm" disabled={act.busy || n.trim().length < 3} onClick={() => done(l.id, () => api.guardLoanStep(l.id, "decide", { decision: "approve", note: n }), "Approved. Finance has been told.")}>
+                      <Named label="Reason or comment"><input className="input" style={{ maxWidth: 260 }} aria-label="Reason or comment" placeholder="Reason or comment" value={n} onChange={(e) => setNote((x) => ({ ...x, [l.id]: e.target.value }))} /></Named>
+                      <button className="btn btn-primary btn-sm btn-decide-yes" disabled={act.busy || n.trim().length < 3} onClick={() => done(l.id, () => api.guardLoanStep(l.id, "decide", { decision: "approve", note: n }), "Approved. Finance has been told.")}>
                         Approve
                       </button>
-                      <button className="btn btn-sm" disabled={act.busy || n.trim().length < 3} onClick={() => done(l.id, () => api.guardLoanStep(l.id, "decide", { decision: "reject", note: n }), "Rejected.")}>
+                      <button className="btn btn-sm btn-decide-no" disabled={act.busy || n.trim().length < 3} onClick={() => done(l.id, () => api.guardLoanStep(l.id, "decide", { decision: "reject", note: n }), "Rejected.")}>
                         Reject
                       </button>
                     </div>
                   )}
                   {l.can.payOut && (
                     <div className="row" style={{ gap: 6, flexWrap: "wrap" }}>
-                      <input className="input" style={{ maxWidth: 220 }} aria-label="Bank reference" placeholder="Bank reference" value={bankRef[l.id] ?? ""} onChange={(e) => setBankRef((x) => ({ ...x, [l.id]: e.target.value }))} />
+                      <Named label="Bank reference"><input className="input" style={{ maxWidth: 220 }} aria-label="Bank reference" placeholder="Bank reference" value={bankRef[l.id] ?? ""} onChange={(e) => setBankRef((x) => ({ ...x, [l.id]: e.target.value }))} /></Named>
                       <button className="btn btn-primary btn-sm" disabled={act.busy || !(bankRef[l.id] ?? "").trim()} onClick={() => done(l.id, () => api.guardLoanStep(l.id, "payout", { bankRef: bankRef[l.id] }), "Paid out.")}>
                         Paid out
                       </button>
@@ -1976,7 +1985,7 @@ function LoanList({ data, onChanged }: { data: GuardLoanBoard; onChanged: () => 
                   )}
                   {l.can.cancel && (
                     <div className="row" style={{ gap: 6, flexWrap: "wrap" }}>
-                      <input className="input" style={{ maxWidth: 260 }} aria-label="Why cancel" placeholder="Why cancel" value={n} onChange={(e) => setNote((x) => ({ ...x, [l.id]: e.target.value }))} />
+                      <Named label="Why cancel"><input className="input" style={{ maxWidth: 260 }} aria-label="Why cancel" placeholder="Why cancel" value={n} onChange={(e) => setNote((x) => ({ ...x, [l.id]: e.target.value }))} /></Named>
                       <button className="btn btn-ghost btn-sm" disabled={act.busy || n.trim().length < 3} onClick={() => done(l.id, () => api.guardLoanStep(l.id, "cancel", { note: n }), "Cancelled.")}>
                         Cancel record
                       </button>
@@ -1989,5 +1998,55 @@ function LoanList({ data, onChanged }: { data: GuardLoanBoard; onChanged: () => 
         </div>
       )}
     </section>
+  );
+}
+
+type JaGuards = NonNullable<NonNullable<GuardPayRunView["ja"]>["guards"]>;
+
+/** Each guard's Prima pay beside the JA salary file (Fauzan, 29 Nov 2026). */
+function JaGuardCheck({ g }: { g: JaGuards }) {
+  const all = g.differCount + g.onlyPrimaCount + g.onlyJaCount;
+  return (
+    <div data-ja-guards>
+      <div className="notice" data-tone={all ? "warn" : "ok"}>
+        {all
+          ? `${g.same} guard(s) match JA. ${g.differCount} differ by more than RM1, ${g.onlyPrimaCount} are only in Prima and ${g.onlyJaCount} only in JA's file.`
+          : `All ${g.same} guard(s) match JA's salary file within RM1.`}
+      </div>
+      {g.differ.length > 0 && (
+        <div className="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Guard</th>
+                <th className="num">Prima gross</th>
+                <th className="num">JA gross</th>
+                <th className="num">Prima net</th>
+                <th className="num">JA net</th>
+                <th className="num">Difference</th>
+              </tr>
+            </thead>
+            <tbody>
+              {g.differ.map((d) => (
+                <tr key={d.personId}>
+                  <td>{d.name} <span className="muted small">{d.staffNo}</span></td>
+                  <td className="num">{rm(d.primaGross)}</td>
+                  <td className="num">{rm(d.jaGross)}</td>
+                  <td className="num">{rm(d.primaNet)}</td>
+                  <td className="num">{rm(d.jaNet)}</td>
+                  <td className="num">{rm(d.diffNet)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      {g.onlyPrima.length > 0 && (
+        <div className="muted small">Only in Prima: {g.onlyPrima.map((x) => `${x.name} (${x.staffNo})`).join(", ")}</div>
+      )}
+      {g.onlyJa.length > 0 && (
+        <div className="muted small">Only in JA's file: {g.onlyJa.map((x) => `${x.staffNo} (${rm(x.net)})`).join(", ")}</div>
+      )}
+    </div>
   );
 }

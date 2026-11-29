@@ -1,9 +1,12 @@
+import { Help } from '../help';
+import { Named } from '../named';
 import { useState } from 'react';
 import type { FwBulkCheck, FwGapsService, ProofInput } from '@prima/core';
 import { api } from '../api';
 import { Chip, ErrorNotice, Kpi, Loading, dateLabel, dateTimeLabel, useAction, useLoad, type Tone } from '../ui';
 import { ProofPicker } from './Proof';
 import { parseCsv } from './JaSwitch';
+import { Kpis } from '../kpis';
 
 /**
  * FWM department check gaps (Fauzan, 23 Nov 2026: "Do the gap"): loading the paper dates FWM keeps in Excel, the levy on
@@ -89,10 +92,10 @@ export function FwBulkLoadPanel() {
         <h2>Load paper dates from FWM&apos;s list</h2>
       </div>
       <div style={{ padding: '0 12px 12px', display: 'flex', flexDirection: 'column', gap: 8 }}>
-        <p className="muted small">
+        <Help className="muted small">
           Choose a CSV file (in Excel: File, Save As, CSV), or copy the cells in Excel and paste them below with the header row. Columns: company (code or name), staff no, paper (PLKS,
           passport, FOMEMA, insurance, SPIKPA, KDN letter), number, issued on, expires on. Dates as 31/03/2027 or 2027-03-31. Nothing is saved until you check the preview and press Load.
-        </p>
+        </Help>
         <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
           <label className="btn btn-sm">
             Choose CSV file
@@ -115,14 +118,14 @@ export function FwBulkLoadPanel() {
           </a>
           {name && <span className="muted small">{name}</span>}
         </div>
-        <textarea
+        <Named label="Paste the rows from Excel"><textarea
           className="input"
           rows={5}
           aria-label="Paste the rows from Excel"
           placeholder="Or paste the cells from Excel here, with the header row"
           value={text}
           onChange={(e) => (setText(e.target.value), setPreview(null))}
-        />
+        /></Named>
         <div className="muted small">{rows.length} row{rows.length === 1 ? '' : 's'} read.</div>
         <ErrorNotice error={act.error} />
         <div className="row" style={{ gap: 6 }}>
@@ -145,11 +148,11 @@ export function FwBulkLoadPanel() {
         </div>
         {preview && (
           <>
-            <div className="kpis">
+            <Kpis>
               <Kpi label="To load" value={preview.counts.load} tone="ok" />
               <Kpi label="Already on record" value={preview.counts.skip} />
               <Kpi label="Need fixing" value={preview.counts.error} tone={preview.counts.error ? 'crit' : 'ok'} />
-            </div>
+            </Kpis>
             <div className="list">
               {preview.rows.map((r) => (
                 <div key={r.line} className="list-item" style={{ justifyContent: 'space-between', gap: 6 }}>
@@ -371,8 +374,8 @@ function AbscondRow({ x }: { x: Board['absconds'][number] }) {
       <ErrorNotice error={act.error} />
       {mode === 'found' && (
         <div className="panel" style={{ padding: 10, display: 'flex', flexDirection: 'column', gap: 8 }}>
-          <input className="input" type="date" aria-label="Found on" value={foundOn} onChange={(e) => setFoundOn(e.target.value)} />
-          <input className="input" aria-label="Where found" placeholder="Where the worker was found" value={note} onChange={(e) => setNote(e.target.value)} />
+          <Named label="Found on"><input className="input" type="date" aria-label="Found on" value={foundOn} onChange={(e) => setFoundOn(e.target.value)} /></Named>
+          <Named label="Where found"><input className="input" aria-label="Where found" placeholder="Where the worker was found" value={note} onChange={(e) => setNote(e.target.value)} /></Named>
           <div className="row" style={{ gap: 6 }}>
             <button className="btn btn-sm btn-primary" disabled={act.busy} onClick={async () => (await act.run(() => api.fwGapsAct('abscondStep', { id: x.id, step: 'found', foundOn, note }), 'Case closed: found.')) && setMode(null)}>
               Save
@@ -386,13 +389,13 @@ function AbscondRow({ x }: { x: Board['absconds'][number] }) {
       {mode === 'report' && (
         <div className="panel" style={{ padding: 10, display: 'flex', flexDirection: 'column', gap: 8 }}>
           <div className="grid-2">
-            <input className="input" aria-label="Police report number" placeholder="Police report number" value={p.policeRef} onChange={(e) => setP({ ...p, policeRef: e.target.value })} />
-            <input className="input" type="date" aria-label="Police report date" value={p.policeOn} onChange={(e) => setP({ ...p, policeOn: e.target.value })} />
+            <Named label="Police report number"><input className="input" aria-label="Police report number" value={p.policeRef} onChange={(e) => setP({ ...p, policeRef: e.target.value })} /></Named>
+            <Named label="Police report date"><input className="input" type="date" aria-label="Police report date" value={p.policeOn} onChange={(e) => setP({ ...p, policeOn: e.target.value })} /></Named>
           </div>
           <ProofPicker site={null} refText="Police report" items={pp} onChange={setPp} documentsOnly required />
           <div className="grid-2">
-            <input className="input" aria-label="Immigration notice reference" placeholder="Immigration notice reference" value={p.immigrationRef} onChange={(e) => setP({ ...p, immigrationRef: e.target.value })} />
-            <input className="input" type="date" aria-label="Immigration notice date" value={p.immigrationOn} onChange={(e) => setP({ ...p, immigrationOn: e.target.value })} />
+            <Named label="Immigration notice reference"><input className="input" aria-label="Immigration notice reference" value={p.immigrationRef} onChange={(e) => setP({ ...p, immigrationRef: e.target.value })} /></Named>
+            <Named label="Immigration notice date"><input className="input" type="date" aria-label="Immigration notice date" value={p.immigrationOn} onChange={(e) => setP({ ...p, immigrationOn: e.target.value })} /></Named>
           </div>
           <ProofPicker site={null} refText="Immigration notice" items={ip} onChange={setIp} documentsOnly required />
           <div className="row" style={{ gap: 6 }}>
@@ -422,14 +425,14 @@ export function FwExitsPanel() {
   if (!data) return <Loading what="leavers and missing workers" />;
   const board = data.role === 'staff' || data.role === 'escalation';
   const workerPick = (
-    <select className="select" aria-label="Worker" value={f.personId} onChange={(e) => setF({ ...f, personId: e.target.value })}>
+    <Named label="Worker"><select className="select" aria-label="Worker" value={f.personId} onChange={(e) => setF({ ...f, personId: e.target.value })}>
       <option value="">Choose the worker</option>
       {data.workers.map((w) => (
         <option key={w.id} value={w.id}>
           {w.staffNo} · {w.name} · {w.companyName}
         </option>
       ))}
-    </select>
+    </select></Named>
   );
   return (
     <>
@@ -453,7 +456,7 @@ export function FwExitsPanel() {
               <span className="label">Last seen on</span>
               <input className="input" type="date" aria-label="Last seen on" value={f.lastSeenOn} onChange={(e) => setF({ ...f, lastSeenOn: e.target.value })} />
             </label>
-            <input className="input" aria-label="How you tried to reach the worker" placeholder="How you tried to reach the worker (phone, hostel, friends)" value={f.contactTried} onChange={(e) => setF({ ...f, contactTried: e.target.value })} />
+            <Named label="How you tried to reach the worker"><input className="input" aria-label="How you tried to reach the worker" placeholder="How you tried to reach the worker (phone, hostel, friends)" value={f.contactTried} onChange={(e) => setF({ ...f, contactTried: e.target.value })} /></Named>
             <ErrorNotice error={act.error} />
             <div className="row" style={{ gap: 6 }}>
               <button
@@ -493,7 +496,7 @@ export function FwExitsPanel() {
             <div className="panel" style={{ margin: 12, padding: 10, display: 'flex', flexDirection: 'column', gap: 8 }}>
               {workerPick}
               <div className="grid-2">
-                <select className="select" aria-label="Why leaving" value={f.reason} onChange={(e) => setF({ ...f, reason: e.target.value })}>
+                <Named label="Why leaving"><select className="select" aria-label="Why leaving" value={f.reason} onChange={(e) => setF({ ...f, reason: e.target.value })}>
                   {data.reasons
                     .filter((r) => r.value !== 'ABSCONDED')
                     .map((r) => (
@@ -501,10 +504,10 @@ export function FwExitsPanel() {
                         {r.label}
                       </option>
                     ))}
-                </select>
-                <input className="input" type="date" aria-label="Last day" value={f.lastDay} onChange={(e) => setF({ ...f, lastDay: e.target.value })} />
+                </select></Named>
+                <Named label="Last day"><input className="input" type="date" aria-label="Last day" value={f.lastDay} onChange={(e) => setF({ ...f, lastDay: e.target.value })} /></Named>
               </div>
-              <input className="input" aria-label="Exit note" placeholder="Note (optional)" value={f.note} onChange={(e) => setF({ ...f, note: e.target.value })} />
+              <Named label="Exit note"><input className="input" aria-label="Exit note" placeholder="Note (optional)" value={f.note} onChange={(e) => setF({ ...f, note: e.target.value })} /></Named>
               <ErrorNotice error={act.error} />
               <div className="row" style={{ gap: 6 }}>
                 <button
@@ -579,9 +582,9 @@ function QuotaRow({ q, canWork }: { q: Board['quotas'][number]; canWork: boolean
       {mode === 'approve' && (
         <div className="panel" style={{ padding: 10, display: 'flex', flexDirection: 'column', gap: 8 }}>
           <div className="grid-2">
-            <input className="input" type="date" aria-label="Approved on" value={v.approvedOn} onChange={(e) => setV({ ...v, approvedOn: e.target.value })} />
-            <input className="input" inputMode="numeric" aria-label="Places approved" value={v.places} onChange={(e) => setV({ ...v, places: e.target.value })} />
-            <input className="input" type="date" aria-label="Valid to (blank for 12 months)" title="Leave blank for 12 months from approval" value={v.validTo} onChange={(e) => setV({ ...v, validTo: e.target.value })} />
+            <Named label="Approved on"><input className="input" type="date" aria-label="Approved on" value={v.approvedOn} onChange={(e) => setV({ ...v, approvedOn: e.target.value })} /></Named>
+            <Named label="Places approved"><input className="input" inputMode="numeric" aria-label="Places approved" value={v.places} onChange={(e) => setV({ ...v, places: e.target.value })} /></Named>
+            <Named label="Valid to (blank for 12 months)"><input className="input" type="date" aria-label="Valid to (blank for 12 months)" title="Leave blank for 12 months from approval" value={v.validTo} onChange={(e) => setV({ ...v, validTo: e.target.value })} /></Named>
           </div>
           <ProofPicker site={null} refText="Quota letter" items={proof} onChange={setProof} documentsOnly required />
           <button className="btn btn-sm btn-primary" disabled={act.busy || !proof.length} onClick={() => go('approve', { approvedOn: v.approvedOn, places: Number(v.places), validTo: v.validTo || undefined, proof })}>
@@ -591,7 +594,7 @@ function QuotaRow({ q, canWork }: { q: Board['quotas'][number]; canWork: boolean
       )}
       {mode === 'reject' && (
         <div className="row" style={{ gap: 6 }}>
-          <input className="input" aria-label="Answer received" placeholder="What the answer said" value={v.note} onChange={(e) => setV({ ...v, note: e.target.value })} />
+          <Named label="Answer received"><input className="input" aria-label="Answer received" placeholder="What the answer said" value={v.note} onChange={(e) => setV({ ...v, note: e.target.value })} /></Named>
           <button className="btn btn-sm btn-primary" disabled={act.busy} onClick={() => go('reject', { note: v.note })}>
             Save
           </button>
@@ -599,7 +602,7 @@ function QuotaRow({ q, canWork }: { q: Board['quotas'][number]; canWork: boolean
       )}
       {mode === 'used' && (
         <div className="row" style={{ gap: 6 }}>
-          <input className="input" inputMode="numeric" aria-label="Places used" value={v.used} onChange={(e) => setV({ ...v, used: e.target.value })} />
+          <Named label="Places used"><input className="input" inputMode="numeric" aria-label="Places used" value={v.used} onChange={(e) => setV({ ...v, used: e.target.value })} /></Named>
           <button className="btn btn-sm btn-primary" disabled={act.busy} onClick={() => go('used', { used: Number(v.used) })}>
             Save
           </button>
@@ -633,18 +636,18 @@ export function FwQuotaPanel() {
         </p>
         {adding && (
           <div className="panel" style={{ margin: 12, padding: 10, display: 'flex', flexDirection: 'column', gap: 8 }}>
-            <select className="select" aria-label="Company" value={f.companyId} onChange={(e) => setF({ ...f, companyId: e.target.value })}>
+            <Named label="Company"><select className="select" aria-label="Company" value={f.companyId} onChange={(e) => setF({ ...f, companyId: e.target.value })}>
               <option value="">Choose the company</option>
               {data.companies.map((c) => (
                 <option key={c.id} value={c.id}>
                   {c.name}
                 </option>
               ))}
-            </select>
+            </select></Named>
             <div className="grid-2">
-              <input className="input" aria-label="Application reference" placeholder="KESUMA or FWCMS reference" value={f.ref} onChange={(e) => setF({ ...f, ref: e.target.value })} />
-              <input className="input" type="date" aria-label="Applied on" value={f.appliedOn} onChange={(e) => setF({ ...f, appliedOn: e.target.value })} />
-              <input className="input" inputMode="numeric" aria-label="Places applied for" placeholder="Places applied for" value={f.placesAsked} onChange={(e) => setF({ ...f, placesAsked: e.target.value })} />
+              <Named label="Application reference"><input className="input" aria-label="Application reference" placeholder="KESUMA or FWCMS reference" value={f.ref} onChange={(e) => setF({ ...f, ref: e.target.value })} /></Named>
+              <Named label="Applied on"><input className="input" type="date" aria-label="Applied on" value={f.appliedOn} onChange={(e) => setF({ ...f, appliedOn: e.target.value })} /></Named>
+              <Named label="Places applied for"><input className="input" inputMode="numeric" aria-label="Places applied for" value={f.placesAsked} onChange={(e) => setF({ ...f, placesAsked: e.target.value })} /></Named>
             </div>
             <ErrorNotice error={act.error} />
             <button
@@ -719,12 +722,12 @@ export function FwCaseloadPanel() {
         <p className="muted small" style={{ padding: '0 12px' }}>
           {data.rules.caseload.source}
         </p>
-        <div className="kpis">
+        <Kpis>
           {[...perExec.entries()].map(([n, w]) => (
             <Kpi key={n} label={n} value={w} note="workers" />
           ))}
           <Kpi label="No owner yet" value={unowned.reduce((t, c) => t + c.workers, 0)} tone={unowned.length ? 'warn' : 'ok'} note={`${unowned.length} companies`} />
-        </div>
+        </Kpis>
         <ErrorNotice error={act.error} />
         <div className="list">
           {data.caseload.length === 0 && <div className="empty">No company with foreign workers.</div>}
@@ -735,7 +738,7 @@ export function FwCaseloadPanel() {
                 <div className="muted small">{c.workers} foreign workers</div>
               </div>
               {data.canSetCaseload && data.installed ? (
-                <select
+                <Named label={`Owner for ${c.companyName}`}><select
                   className="select"
                   aria-label={`Owner for ${c.companyName}`}
                   value={c.execId ?? ''}
@@ -749,7 +752,7 @@ export function FwCaseloadPanel() {
                       {u.fwmRole ? ` (${u.fwmRole})` : ''}
                     </option>
                   ))}
-                </select>
+                </select></Named>
               ) : (
                 <Chip tone={c.execName ? 'info' : 'warn'}>{c.execName ?? 'No owner'}</Chip>
               )}

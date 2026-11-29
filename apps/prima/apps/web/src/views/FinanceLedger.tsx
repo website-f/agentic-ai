@@ -1,4 +1,5 @@
 import { Select } from '../SearchSelect';
+import { Named } from '../named';
 import { useState } from 'react';
 import { api, type FinControls, type FinDesk } from '../api';
 import { Chip, ErrorNotice, dateTimeLabel, useAction, type Tone } from '../ui';
@@ -161,7 +162,7 @@ function StatementTests({ l, co, me, reviewer }: { l: L; co: Co; me: string; rev
           ) : (
             <span className="row fin-inline">
               <Chip tone="warn">Waiting for review</Chip>
-              <input className="input" aria-label="Review comment" placeholder="Review comment" value={comment} onChange={(e) => setComment(e.target.value)} />
+              <Named label="Review comment"><input className="input" aria-label="Review comment" value={comment} onChange={(e) => setComment(e.target.value)} /></Named>
               <button
                 className="btn"
                 disabled={act.busy}
@@ -242,7 +243,7 @@ function StatementTests({ l, co, me, reviewer }: { l: L; co: Co; me: string; rev
           <strong className="small">Schedules (FS-12)</strong>
           {sch.map((s, i) => (
             <div className="row" key={i}>
-              <Select
+              <Named label={`Schedule ${i + 1} kind`}><Select
                 className="select"
                 aria-label={`Schedule ${i + 1} kind`}
                 value={s.kind}
@@ -253,28 +254,28 @@ function StatementTests({ l, co, me, reviewer }: { l: L; co: Co; me: string; rev
                     {SCHEDULE[k] ?? k}
                   </option>
                 ))}
-              </Select>
-              <input
+              </Select></Named>
+              <Named label={`Schedule ${i + 1} ledger balance`}><input
                 className="input"
                 aria-label={`Schedule ${i + 1} ledger balance`}
                 placeholder="Ledger balance"
                 value={s.gl}
                 onChange={(e) => setSch(sch.map((x, j) => (j === i ? { ...x, gl: e.target.value } : x)))}
-              />
-              <input
+              /></Named>
+              <Named label={`Schedule ${i + 1} schedule total`}><input
                 className="input"
                 aria-label={`Schedule ${i + 1} schedule total`}
                 placeholder="Schedule total"
                 value={s.schedule}
                 onChange={(e) => setSch(sch.map((x, j) => (j === i ? { ...x, schedule: e.target.value } : x)))}
-              />
-              <input
+              /></Named>
+              <Named label={`Schedule ${i + 1} document`}><input
                 className="input"
                 aria-label={`Schedule ${i + 1} document`}
                 placeholder="Schedule filed"
                 value={s.doc}
                 onChange={(e) => setSch(sch.map((x, j) => (j === i ? { ...x, doc: e.target.value } : x)))}
-              />
+              /></Named>
               <button className="btn ghost" onClick={() => setSch(sch.filter((_, j) => j !== i))}>
                 Remove
               </button>
@@ -342,22 +343,22 @@ function ChartOfAccounts({ l, co, lead }: { l: L; co: Co; lead: boolean }) {
           )}
           {lead && (
             <div className="row fin-mt">
-              <input
+              <Named label="Mapping comment"><input
                 className="input"
                 aria-label="Mapping comment"
                 placeholder="Comment (a reason to return)"
                 value={comment}
                 onChange={(e) => setComment(e.target.value)}
-              />
+              /></Named>
               <button
-                className="btn primary"
+                className="btn primary btn-decide-yes"
                 disabled={act.busy || p.gaps.length > 0}
                 onClick={() => act.run(() => api.finControlAction(co.companyId, 'coa', 'approve', { version: p.version, comment }), 'Mapping approved.')}
               >
                 Approve mapping
               </button>
               <button
-                className="btn"
+                className="btn btn-decide-no"
                 disabled={act.busy}
                 onClick={() => act.run(() => api.finControlAction(co.companyId, 'coa', 'return', { version: p.version, comment }), 'Mapping returned.')}
               >
@@ -480,7 +481,7 @@ function SqlConnector({ l, co, lead }: { l: L; co: Co; lead: boolean }) {
             <Chip tone="ok">Confirmed by {d.confirmed.by}</Chip>
           ) : lead ? (
             <span className="row fin-inline">
-              <input className="input" aria-label="Set-up comment" placeholder="Comment" value={comment} onChange={(e) => setComment(e.target.value)} />
+              <Named label="Set-up comment"><input className="input" aria-label="Set-up comment" placeholder="Comment" value={comment} onChange={(e) => setComment(e.target.value)} /></Named>
               <button
                 className="btn"
                 disabled={act.busy}

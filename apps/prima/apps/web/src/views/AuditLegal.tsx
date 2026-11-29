@@ -1,4 +1,5 @@
 import { Select } from '../SearchSelect';
+import { Help } from '../help';
 import { useState } from 'react';
 import { CalendarDotsIcon, FileXIcon, PlusIcon, ScalesIcon, SignatureIcon } from '@phosphor-icons/react';
 import { api, type CorpAuditLegal, type LegalMatterInput } from '../api';
@@ -100,11 +101,13 @@ export function AuditPanel({ data }: { data: CorpAuditLegal }) {
           <NewAudit data={data} onDone={() => setForm(false)} />
         </Drawer>
       )}
-      <p className="gv-card-intro">
-        The audited accounts are signed within {data.rule.auditSignMonths} months of the year end so they can be circulated and lodged in time (Companies Act
-        2016 s.258 and s.259). The company hands over each document, the manager agrees each adjustment, then the auditor signs. A qualified, adverse or
-        disclaimer opinion is red.
-      </p>
+      <div className="gv-card-intro">
+        <Help>
+          The audited accounts are signed within {data.rule.auditSignMonths} months of the year end so they can be circulated and lodged in time (Companies Act
+          2016 s.258 and s.259). The company hands over each document, the manager agrees each adjustment, then the auditor signs. A qualified, adverse or
+          disclaimer opinion is red.
+        </Help>
+      </div>
       <DataTable
         label="Statutory audit"
         stateKey="board.corporate.audits"
@@ -211,7 +214,7 @@ function AuditLine({ r }: { r: AuditRow }) {
                 </span>
                 {!x.agreedBy && r.role === 'manager' && !a.signed && (
                   <button
-                    className="btn btn-sm"
+                    className="btn btn-sm btn-decide-yes"
                     disabled={act.busy}
                     onClick={() => act.run(() => api.corpAuditStep(a.id, 'agree_adjustment', { index: i }), 'Adjustment agreed.')}
                   >
@@ -361,10 +364,10 @@ export function LegalPanel({ data }: { data: CorpAuditLegal }) {
       }
     >
       <div className="gv-card-intro">
-        <p>
+        <Help>
           Each company keeps its own lawyers. A missed date is red; a date within {data.rule.legalSoonDays} days, or no update for {data.rule.legalStaleDays}{' '}
           days, needs attention. Fees so far {rm(data.kpis.fees)}.
-        </p>
+        </Help>
       </div>
       {form && (
         <Drawer title="Open a legal matter" sub="A claim, demand, labour case, regulator matter or contract dispute." onClose={() => setForm(false)}>

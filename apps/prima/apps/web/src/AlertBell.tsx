@@ -1,3 +1,4 @@
+import { Help } from './help';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useBackClose } from './back-close';
 import type { AlertItem } from '@prima/core';
@@ -117,9 +118,9 @@ export function AlertBell({ userId, canOpen, onOpen }: { userId: string; canOpen
             ))}
           </ul>
           {items.length > 30 && <p className="muted small">And {items.length - 30} more on your home screen.</p>}
-          <p className="muted small">
+          <Help className="muted small">
             {data?.email || data?.teamsChannel ? 'These alerts are also sent to your email and Teams.' : 'Email and Teams alerts are not switched on yet.'}
-          </p>
+          </Help>
           <AlertChoices />
         </div>
       )}

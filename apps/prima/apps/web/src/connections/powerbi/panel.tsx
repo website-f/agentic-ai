@@ -1,3 +1,4 @@
+import { Help } from '../../help';
 import { useEffect, useState } from 'react';
 import type { Adapter, ProviderPanelProps } from '../contract';
 import { powerBiAdapterCore, type PowerBiClient, type PowerBiView } from './adapter';
@@ -23,7 +24,7 @@ function makePowerBiPanel(client: PowerBiClient) {
       <p className="small muted">Reports open under your own Microsoft account, so Power BI's own permissions and row-level security decide what you see. Prima never publishes reports to the web.</p>
       <button className="btn" disabled={busy} onClick={() => void prepare()}>Prepare this report</button>
       {busy && <> <span role="status">Checking this report for you… </span><button className="btn btn-sm" onClick={cancel}>Cancel request</button></>}
-      <p className="notice" data-tone="info">Limitation: the report is not shown inside Prima yet. This opens it in the Power BI service in a new tab, signed in as you.</p>
+      <Help className="notice" data-tone="info">Limitation: the report is not shown inside Prima yet. This opens it in the Power BI service in a new tab, signed in as you.</Help>
       {view && <p className="small">
         Checked for you at <time dateTime={view.checkedAt}>{view.checkedAt}</time>.{' '}
         <a href={view.openInService.url} target="_blank" rel="noopener noreferrer">{view.openInService.label}</a>

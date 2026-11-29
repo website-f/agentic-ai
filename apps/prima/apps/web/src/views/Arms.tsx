@@ -1,4 +1,6 @@
 import { Select } from '../SearchSelect';
+import { Help } from '../help';
+import { Named } from '../named';
 import { useState } from 'react';
 import { ClockCountdownIcon, CrosshairIcon, ScanIcon, ShieldCheckIcon, WarningIcon } from '@phosphor-icons/react';
 import { ArmsPolicyPanel } from './ArmsPolicyPanel';
@@ -448,10 +450,10 @@ function IssueDrawer({
         <input id="ai-r" className="input num" inputMode="numeric" value={rounds} onChange={(e) => setRounds(e.target.value)} />
       </div>
       <WitnessField id="ai-w" companyId={shift.companyId} value={witness} onChange={setWitness} />
-      <p className="muted small">
+      <Help className="muted small">
         The app checks the guard's firearm permit, the roster, the firearm licence, the vault approval and that this firearm belongs to this company. Any
         failure stops the issue.
-      </p>
+      </Help>
       <ErrorNotice error={act.error} />
       <button
         className="btn btn-primary"
@@ -493,7 +495,7 @@ function ReturnDrawer({ row, onClose }: { row: OpenRow; onClose: () => void }) {
         <input id="ar-r" className="input num" inputMode="numeric" value={rounds} onChange={(e) => setRounds(e.target.value)} />
       </div>
       <WitnessField id="ar-w" companyId={row.movement.companyId} value={witness} onChange={setWitness} />
-      <p className="muted small">Count every round. If the number differs, a P1 case opens at once and the firearm is marked unverified until it is checked.</p>
+      <Help className="muted small">Count every round. If the number differs, a P1 case opens at once and the firearm is marked unverified until it is checked.</Help>
       <ErrorNotice error={act.error} />
       <button
         className="btn btn-primary"
@@ -592,6 +594,7 @@ const JOB_STATUS: Record<ArmedJobStatus, { label: string; tone: Tone }> = {
   delayed: { label: 'Delayed', tone: 'warn' },
   incident: { label: 'Incident', tone: 'crit' },
   completed: { label: 'Completed', tone: 'ok' },
+  cancelled: { label: 'Cancelled', tone: 'neutral' },
 };
 const ALL_STATES = REGIONS.flatMap((r) => r.states);
 
@@ -813,7 +816,7 @@ function JobLine({ row, canUpdate }: { row: ArmsDetail['jobs'][number]; canUpdat
         </div>
         <div className="op-chips">
           <Chip tone={JOB_STATUS[j.status].tone}>{JOB_STATUS[j.status].label}</Chip>
-          {canUpdate && j.status !== 'completed' && (
+          {canUpdate && j.status !== 'completed' && j.status !== 'cancelled' && (
             <button className="btn btn-sm" onClick={() => setOpen(!open)}>
               Update
             </button>
@@ -822,7 +825,7 @@ function JobLine({ row, canUpdate }: { row: ArmsDetail['jobs'][number]; canUpdat
       </div>
       {open && (
         <>
-          <input className="input" aria-label="What happened" placeholder="What happened" value={note} onChange={(e) => setNote(e.target.value)} />
+          <Named label="What happened"><input className="input" aria-label="What happened" value={note} onChange={(e) => setNote(e.target.value)} /></Named>
           <div className="op-act">
             {j.status === 'scheduled' && (
               <button className="btn btn-sm" disabled={act.busy || note.trim().length < 3} onClick={() => update('in_progress', 'Job started.')}>
@@ -842,6 +845,25 @@ function JobLine({ row, canUpdate }: { row: ArmsDetail['jobs'][number]; canUpdat
             <button className="btn btn-primary btn-sm" disabled={act.busy || note.trim().length < 3} onClick={() => update('completed', 'Job completed.')}>
               Completed
             </button>
+            {(j.status === 'scheduled' || j.status === 'delayed') && (
+              <button
+                className="btn btn-sm"
+                disabled={act.busy || note.trim().length < 5}
+                title="Call the job off before it starts. Write why in the box (for example, the client cancelled). The crew and firearms are free again."
+                onClick={() =>
+                  act
+                    .run(() => api.cancelArmedJob(j.id, note), 'Job cancelled. The crew and firearms are free again.')
+                    .then((r) => {
+                      if (r) {
+                        setNote('');
+                        setOpen(false);
+                      }
+                    })
+                }
+              >
+                Cancel job
+              </button>
+            )}
           </div>
           <ErrorNotice error={act.error} />
         </>
@@ -940,14 +962,14 @@ function PlanJobDrawer({ data, onClose }: { data: ArmsDetail; onClose: () => voi
             <div className="notice" data-tone="info">
               Arms leave {data.homeState} for {away.join(', ')}. Record the police approval reference here when you have it.
             </div>
-            <input
+            <Named label="Police approval reference"><input
               className="input"
               aria-label="Police approval reference"
-              placeholder="Police approval reference"
+
               value={policeRef}
               onChange={(e) => setPoliceRef(e.target.value)}
-            />
-            <input className="input" type="date" aria-label="Police approval date" value={policeOn} onChange={(e) => setPoliceOn(e.target.value)} />
+            /></Named>
+            <Named label="Police approval date"><input className="input" type="date" aria-label="Police approval date" value={policeOn} onChange={(e) => setPoliceOn(e.target.value)} /></Named>
           </>
         )}
         <ErrorNotice error={act.error} />
@@ -992,7 +1014,7 @@ function RfidSwitch({ on, canSet }: { on: boolean; canSet: boolean }) {
       <span>RFID scan at the vault: {on ? 'compulsory' : 'optional'}</span>
       {canSet && (
         <>
-          <input className="input" aria-label="Why" placeholder="Why (needed)" value={why} onChange={(e) => setWhy(e.target.value)} />
+          <Named label="Why"><input className="input" aria-label="Why" placeholder="Why (needed)" value={why} onChange={(e) => setWhy(e.target.value)} /></Named>
           <button className="btn btn-sm" disabled={act.busy || why.trim().length < 5} onClick={() => act.run(() => api.setArmsRfidRequired({ on: !on, reason: why }), 'Saved. Reload to see it.')}>
             {on ? 'Make optional' : 'Make compulsory'}
           </button>

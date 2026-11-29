@@ -1,4 +1,5 @@
 import { Select } from '../SearchSelect';
+import { Named } from '../named';
 import { useState } from 'react';
 import { CalendarXIcon, HourglassIcon, KeyIcon, PlusIcon, ScalesIcon, SealCheckIcon, WarningIcon } from '@phosphor-icons/react';
 import type { GovArea } from '@prima/core';
@@ -268,13 +269,13 @@ function MandateLine({ r, data }: { r: Row; data: GovBoard }) {
             <div className="gv-box">
               <div className="gv-box-title">Record the board's confirmation</div>
               <div className="gv-inline">
-                <input
+                <Named label="Board resolution"><input
                   className="input"
                   aria-label="Board resolution"
                   placeholder="Board resolution reference"
                   value={text}
                   onChange={(e) => setText(e.target.value)}
-                />
+                /></Named>
                 <button
                   className="btn btn-sm btn-primary"
                   disabled={act.busy || !text.trim()}
@@ -289,7 +290,7 @@ function MandateLine({ r, data }: { r: Row; data: GovBoard }) {
             <div className="gv-box">
               <div className="gv-box-title">Verify the signed copy</div>
               <div className="gv-inline">
-                <input className="input" aria-label="Verification note" placeholder="What you checked" value={text} onChange={(e) => setText(e.target.value)} />
+                <Named label="Verification note"><input className="input" aria-label="Verification note" placeholder="What you checked" value={text} onChange={(e) => setText(e.target.value)} /></Named>
                 <button
                   className="btn btn-sm btn-primary"
                   disabled={act.busy || !text.trim()}
@@ -304,7 +305,7 @@ function MandateLine({ r, data }: { r: Row; data: GovBoard }) {
             <div className="gv-box">
               <div className="gv-box-title">End this mandate</div>
               <div className="gv-inline">
-                <input className="input" aria-label="Reason it ended" placeholder="Reason it ended" value={text} onChange={(e) => setText(e.target.value)} />
+                <Named label="Reason it ended"><input className="input" aria-label="Reason it ended" placeholder="Reason it ended" value={text} onChange={(e) => setText(e.target.value)} /></Named>
                 <button
                   className="btn btn-sm"
                   disabled={act.busy || !text.trim()}

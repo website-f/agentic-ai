@@ -1,4 +1,5 @@
 import { Select } from '../SearchSelect';
+import { Help } from '../help';
 import { useState } from 'react';
 import { api, type FinControls, type FinDesk } from '../api';
 import { Chip, ErrorNotice, dateLabel, useAction, type Tone } from '../ui';
@@ -184,11 +185,11 @@ export function RegularPayments({ v, co }: { v: FinControls; co: Co }) {
           )}
         </div>
       </div>
-      <p className="muted small fin-intro">
+      <Help className="muted small fin-intro">
         Hire purchase, loans, bills, rent, insurance, EPF, PERKESO, HRD, PCB, CP204 and zakat. A second person checks each entry against the agreement or letter.
         Transfers are paid from here for exactly the amount due; direct debits are found on the bank statement by Prima. Statutory, zakat, tax and levy are approved by the
         Finance Director or the CEO.
-      </p>
+      </Help>
       <ErrorNotice error={act.error} />
       {prep && (
         <div className="notice" data-tone={prep.skipped.length ? 'warn' : 'ok'}>
@@ -465,9 +466,9 @@ export function Guarantees({ v, co }: { v: FinControls; co: Co }) {
           </button>
         )}
       </div>
-      <p className="muted small fin-intro">
+      <Help className="muted small fin-intro">
         When the client releases a guarantee or it expires, claim the cash collateral back from the insurer or bank. Prima finds the refund on the bank statement.
-      </p>
+      </Help>
       <ErrorNotice error={act.error} />
       {adding && (
         <div className="fin-pad">
@@ -650,10 +651,10 @@ export function HostelWatch({ v }: { v: FinControls }) {
       <div className="panel-head">
         <h3>Hostel bills</h3>
       </div>
-      <p className="muted small fin-intro">
+      <Help className="muted small fin-intro">
         Once FWM and the COO approve, record the payment here: the account, the day and the bank reference. FWM and the company see it as paid straight
         away, with the record, and Prima looks for it on the bank statement. No slip is needed.
-      </p>
+      </Help>
       {/* P107: hostel bills as a table; "Record payment" opens the same small form under the row. */}
       <DataTable
         label="Hostel bills"
@@ -781,7 +782,7 @@ function BatchApprove({ co, companyId }: { co: Co; companyId: string }) {
             <input className="input" value={comment} onChange={(e) => setComment(e.target.value)} placeholder="Instalments and contributions agreed to the list" />
           </Field>
           <button
-            className="btn btn-primary btn-sm"
+            className="btn btn-primary btn-sm btn-decide-yes"
             disabled={act.busy}
             onClick={async () => {
               const r = await act.run(() => api.finControlAction(companyId, 'regular', 'approveBatch', { paymentIds: ready.map((p) => p.id), comment }), 'Approved.');

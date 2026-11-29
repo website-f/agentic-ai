@@ -40,6 +40,8 @@ CMS watches and tells; the company decides and acts (masterplan V13). The app ha
 | Event hub | `src/hub.ts` | Opens alarms and joins repeats to an open alarm. It watches device heartbeats, shifts (no-shows) and patrol rounds (missed checkpoints). It sends reminders until someone acts. It keeps every operator action on record. |
 | Alarm panels | `src/adaptors/sia-dc09.ts` | SIA DC-09 over TCP, with Contact ID. Checks CRC-16/ARC, replies ACK or NAK, reads the event codes and treats link tests as heartbeats. |
 | Barrier gates | `src/adaptors/anpr.ts` | Checks each ANPR plate read against the vehicle system (registered or blocked) and the visitor system (expected plate inside its visit window). A blocked plate is flagged even when the read is unclear. Brand JSON is mapped through a profile. |
+| Cameras (ONVIF) | `src/adaptors/onvif.ts` | The open ONVIF standard most CCTV brands speak (29 Nov 2026). The site gateway forwards each camera's event notification. A crossed line or someone in a watched area is INTRUSION; a moved, covered, dark, glared, blurred or lost picture is TAMPER, and ALARM_RESTORED when it is back. Plain motion is not an alarm, only a sign of life. |
+| Access-control doors | `src/adaptors/doors.ts` | A forced door is DOOR_FORCED (a forced vault door is VAULT_DOOR_UNMATCHED), a door held open is DOOR_HELD_OPEN, closed again restores. Card reads are not alarms and no card or person detail is kept. Brand words are mapped through a profile; only the generic one exists until the brand list is in. |
 | Vehicles and CIT | `src/adaptors/tracker.ts` | Tracker panic, speeding and off-route. JPJ driver hours: at most 8 hours a day, and a 30 minute break after 4 hours. |
 | Prima link | `src/prima-link.ts` | Sends events and closed alarms to Prima, signed. Anything that fails stays queued. Every 5 minutes (decided, Fauzan 3 Nov 07:42Z; each up report counts for 15 minutes) it also sends a device status snapshot (`hub.statusForPrima()`: online only while heard within the device's silent window), so Prima can count covered contract minutes from evidence; when snapshots stop, Prima counts the time as Unknown. |
 | Server | `src/server.ts` | Signed feed routes, operator routes, the TCP receiver for DC-09 and the dashboard. |
@@ -89,6 +91,8 @@ How alerts stop and escalate:
   - `POST /ingest/events`: events already in the common format.
   - `POST /ingest/heartbeat`: `{deviceIds: []}`.
   - `POST /ingest/anpr/{profile}`: the brand's ANPR JSON push. Only the `generic` profile exists until the brand list is in.
+  - `POST /ingest/onvif`: `{ "cameraId": "<directory id>", "xml": "<the ONVIF notification as received>" }`.
+  - `POST /ingest/doors/{profile}`: the door controller's JSON push (`generic`: `doorId`, `event`, `time`, `eventId`).
   - `POST /ingest/lists/vehicles` and `POST /ingest/lists/visitors`: lists from the vehicle and visitor management systems.
   - `POST /ingest/tracker` and `POST /ingest/routes`.
   - `POST /ingest/ja/clock-in` and `POST /ingest/ja/checkpoint`: the JA app's live attendance and patrol push.
@@ -112,7 +116,7 @@ How alerts stop and escalate:
 ## Run
 
 ```
-npm test -w @prima/cms                  # 82 tests, sample data, no network
+npm test -w @prima/cms                  # 98 tests, sample data, no network
 npm run build -w @prima/cms
 CMS_DEMO=true PORT=8099 node apps/cms/dist/src/main.js   # sample data; prints a one-time operator key
 CMS_DEMO=true CMS_STATE_DIR=<state-folder> PORT=8099 node apps/cms/dist/src/main.js   # same, saved and restarted from <state-folder>
@@ -122,7 +126,7 @@ Without `CMS_DEMO`, the app refuses to start unless `CMS_OPERATOR_KEYS`, the gat
 
 ## Not done yet (needs Fauzan or vendors)
 
-- **Brand adaptors:** ONVIF and recorder events, access-control doors, BACnet and Modbus, LLRP RFID, JT/T 808 and 1078, the PBX phone desk, and the real ANPR brand profiles. These need the brand list and vendor answers (plan section 5).
+- **Brand adaptors:** brand-only camera and recorder features beyond ONVIF, brand profiles for access-control doors, BACnet and Modbus, LLRP RFID, JT/T 808 and 1078, the PBX phone desk, and the real ANPR brand profiles. These need the brand list and vendor answers (plan section 5).
 - **Video:** live and recorded video comes from the chosen video platform. It is not built here (plan section 8, hybrid).
 - **Operator sign-in:** Microsoft (Entra) sign-in with MFA, and restricting access to staff on the CMS roster, before the pilot. Personal operator keys are a stop-gap.
 - **Storage:** built as a saved state folder on the app's own disk (3 Nov 2026). A database store for more than one process, and the retention periods, are still plan only: `docs/CMS_DURABILITY_AND_OPERATOR_SIGN_IN_PLAN.md` section 2B. Hosting needs a persistent volume for `CMS_STATE_DIR`.

@@ -1,4 +1,6 @@
 import { Select } from '../SearchSelect';
+import { Help } from '../help';
+import { Named } from '../named';
 import { useState } from 'react';
 import { api, type PublicHolidayBoard } from '../api';
 import { Chip, ErrorNotice, Loading, dateTimeLabel, useAction, useLoad } from '../ui';
@@ -27,13 +29,13 @@ export function PublicHolidaysPanel({ companyId, onCompany }: { companyId: strin
   const places: Place[] = [data.company, ...data.states];
   return (
     <div>
-      <p className="muted">
+      <Help className="muted">
         Each company has 11 paid public holidays a year (Employment Act s.60D), five of them Labour Day, the Agong&apos;s birthday, the Ruler&apos;s
         birthday or Federal Territory Day, National Day and Malaysia Day. The Operations Director or the OGM sets next year&apos;s list
         by 10 December. A guard not working on a holiday is still paid one normal day (7.5 hours). A holiday on the guard&apos;s rest day moves to
         the next working day; a holiday during leave is not a leave day; a guard absent without leave on the working day just before or after
         loses that holiday&apos;s pay.
-      </p>
+      </Help>
       {!data.ready && (
         <p className="notice" data-tone="warn">
           Public holiday lists are not switched on in this database yet. Nothing can be set until the pay formulas module is installed with
@@ -41,20 +43,20 @@ export function PublicHolidaysPanel({ companyId, onCompany }: { companyId: strin
         </p>
       )}
       <div className="row" style={{ gap: 8, flexWrap: 'wrap', margin: '8px 0 12px' }}>
-        <Select className="input" aria-label="Company" value={data.companyId} onChange={(e) => onCompany(e.target.value)}>
+        <Named label="Company"><Select className="input" aria-label="Company" value={data.companyId} onChange={(e) => onCompany(e.target.value)}>
           {data.companies.map((c) => (
             <option key={c.id} value={c.id}>
               {c.name}
             </option>
           ))}
-        </Select>
-        <Select className="input" aria-label="Year" value={data.year} onChange={(e) => setYear(Number(e.target.value))}>
+        </Select></Named>
+        <Named label="Year"><Select className="input" aria-label="Year" value={data.year} onChange={(e) => setYear(Number(e.target.value))}>
           {data.years.map((y) => (
             <option key={y} value={y}>
               {y}
             </option>
           ))}
-        </Select>
+        </Select></Named>
         <Chip tone={data.missing.length ? (data.due.late ? 'crit' : 'warn') : 'ok'}>
           {data.missing.length ? `Missing for ${data.missing.join(', ')} · due ${data.due.dueOn}` : `Set for every state · due ${data.due.dueOn}`}
         </Chip>
@@ -145,8 +147,8 @@ function HolidayForm({ p, board, onDone }: { p: Place; board: PublicHolidayBoard
       <div className="muted small">Enter the {board.year} dates from the gazette for {p.state ?? 'the company'}.</div>
       {days.map((d, i) => (
         <div key={i} style={{ display: 'grid', gap: 6, gridTemplateColumns: 'minmax(140px, 180px) 1fr auto', marginTop: 6 }}>
-          <input className="input" type="date" aria-label={`Date ${i + 1}`} min={`${board.year}-01-01`} max={`${board.year}-12-31`} value={d.date} onChange={(e) => set(i, 'date', e.target.value)} />
-          <input className="input" aria-label={`Holiday ${i + 1}`} placeholder="Holiday name" value={d.label} onChange={(e) => set(i, 'label', e.target.value)} />
+          <Named label={`Date ${i + 1}`}><input className="input" type="date" aria-label={`Date ${i + 1}`} min={`${board.year}-01-01`} max={`${board.year}-12-31`} value={d.date} onChange={(e) => set(i, 'date', e.target.value)} /></Named>
+          <Named label={`Holiday ${i + 1}`}><input className="input" aria-label={`Holiday ${i + 1}`} placeholder="Holiday name" value={d.label} onChange={(e) => set(i, 'label', e.target.value)} /></Named>
           <button className="btn btn-sm btn-ghost" aria-label={`Remove ${i + 1}`} onClick={() => setDays(days.filter((_, j) => j !== i))}>
             ×
           </button>

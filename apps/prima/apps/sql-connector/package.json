@@ -1,0 +1,17 @@
+{
+  "name": "@prima/sql-connector",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Prima connector for SQL Account: runs on the office PC, collects posting jobs from Prima over an outbound link (no port opened), posts them to SQL Account's API Service and reports back",
+  "main": "dist/src/main.js",
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "start": "node dist/src/main.js connector.json",
+    "test": "npm run build && node --test dist/test/*.test.js"
+  },
+  "devDependencies": {
+    "@types/node": "~22.15.30",
+    "typescript": "~5.8.3"
+  }
+}

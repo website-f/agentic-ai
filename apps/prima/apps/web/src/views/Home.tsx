@@ -4,6 +4,7 @@ import { isGroupLeader, type HomeItem, type HomeLink } from '@prima/core';
 import { GrowthPanel, iconFor } from './Growth';
 import { ApprovalLimitsPanel, StaffLeaveVcPanel } from './ApprovalLimits';
 import { CashStandInPanel } from './CashStandIn';
+import { ActingPanel, MandatoryLeavePanel } from './FiveGaps';
 import { setFinTarget } from '../finTarget';
 import { api } from '../api';
 import { forMe, myName } from '../office-access';
@@ -15,7 +16,7 @@ import '../styles/home.css';
 import { AllScreens } from './AllScreens';
 import { HomeLaunchpad, HomeShortcuts, waitingBySpace } from '../Spaces';
 
-const RANK: Record<string, number> = { crit: 0, warn: 1, info: 2, neutral: 3, ok: 4 };
+const RANK: Record<string, number> = { crit: 0, warn: 1, info: 2, neutral: 3, unknown: 3, ok: 4 };
 const worst = (items: HomeItem[]): Tone => items.reduce<Tone>((w, t) => ((RANK[t.tone] ?? 5) < (RANK[w] ?? 5) ? t.tone : w), 'ok');
 
 /** P128: a section's count beside its folding heading. */
@@ -27,7 +28,7 @@ function CountChip({ items }: { items: HomeItem[] }) {
 /** P128: what a folded section holds, area by area ("Foreign workers 6 · Finance 1"); each name its own text for the translator. */
 function TagSummary({ items }: { items: HomeItem[] }) {
   const by = new Map<string, number>();
-  for (const t of items) by.set(t.tag, (by.get(t.tag) ?? 0) + 1);
+  for (const t of items) by.set(homeKind(t), (by.get(homeKind(t)) ?? 0) + 1);
   return (
     <>
       {[...by].map(([tag, k], i) => (
@@ -57,10 +58,13 @@ function NumbersSummary({ tiles }: { tiles: { label: string; tone: string }[] })
 }
 
 const FIRST = 6;
-/** The decisions waiting for this person: one card each, the tag on top and where it opens at the bottom. P128: the first 6, then Show all. */
+/**
+ * The decisions waiting for this person: one card each, the tag on top and where it opens at the bottom. P128: the first 6, then Show all.
+ * Staff ease recheck (Fauzan, 29 Nov 2026): every line can be reached (no cut at 40).
+ */
 function ActionCards({ title, items, empty, open }: { title: string; items: HomeItem[]; empty: string; open: (l: HomeLink) => void }) {
   const [all, setAll] = useState(false);
-  const shown = items.slice(0, all ? 40 : FIRST);
+  const shown = all ? items : items.slice(0, FIRST);
   return (
     <FoldSection id="home.today" className="home-section" title={title} badge={<CountChip items={items} />} summary={items.length ? <TagSummary items={items} /> : empty}>
       {items.length === 0 ? (
@@ -93,7 +97,6 @@ function ActionCards({ title, items, empty, open }: { title: string; items: Home
           <CaretDownIcon size={14} aria-hidden="true" data-open={all} />
         </button>
       )}
-      {all && items.length > 40 && <p className="muted small">and {items.length - 40} more</p>}
     </FoldSection>
   );
 }
@@ -102,6 +105,8 @@ const FOLD = 4;
 /**
  * A long list grouped by its tag: one card per area with its count. P128: each area folds to its heading and one line
  * (its first item); what the person opened or closed is remembered on this device. Long areas still show 4 until opened.
+ * Staff ease recheck (Fauzan, 29 Nov 2026): lines of one kind share an area even when their tags carry a running count
+ * ("Alert ×22" and "Alert ×3"), and the areas that come in numbers carry a plain name ("Guard alerts nobody has acted on").
  */
 function GroupedList({
   id,
@@ -121,7 +126,7 @@ function GroupedList({
   const [unfolded, setUnfolded] = useState<Record<string, boolean>>({});
   const folds = useFoldMap(`${id}.areas`, groupsOpen);
   const groups = new Map<string, HomeItem[]>();
-  for (const t of items) groups.set(t.tag, [...(groups.get(t.tag) ?? []), t]);
+  for (const t of items) groups.set(homeKind(t), [...(groups.get(homeKind(t)) ?? []), t]);
   const tags = [...groups.keys()];
   const anyOpen = tags.some((t) => folds.isOpen(t));
   return (
@@ -157,7 +162,7 @@ function GroupedList({
                     {iconFor(tag)}
                   </span>
                   <span className="home-group-name">
-                    <span className="home-group-title">{tag}</span>
+                    <span className="home-group-title">{GROUP_TITLE[tag] ?? tag}</span>
                     {!isOpen && <span className="home-group-peek">{list[0].title}</span>}
                   </span>
                   <Chip tone={tone}>{list.length}</Chip>
@@ -246,6 +251,8 @@ export function HomeView() {
     else if (l.companyId) setCompanyId(l.companyId);
     go({ view: l.view, siteId: l.siteId, personId: l.personId, caseId: l.caseId, tenderId: l.tenderId });
   };
+  // When the to-do list already comes first (leaders' homes), the box would only repeat it.
+  const urgent = data.watch ? [] : data.todo.filter((t) => t.tone === 'crit').slice(0, 3);
   return (
     <div className="page home">
       {/* P91 (Fitri, 9 Nov 2026): a long menu becomes apps: a greeting, one search, the app cards and the person's own
@@ -257,6 +264,18 @@ export function HomeView() {
         <HomeShortcuts name={myName(me)} intro={forMe(me, data.intro)} menu={menu ?? []} main={mainMenu ?? []} userId={me.user.id} onView={(v) => go({ view: v })} />
       ) : (
         <PageHead title={data.title} sub={forMe(me, data.intro)} />
+      )}
+      {/* Phone review fix (Fauzan, 28 Nov 2026): the few red items that need this person today come first, one tap to the job. */}
+      {urgent.length > 0 && (
+        <section className="today-strip" aria-label="Needs you today">
+          <h2>Needs you today</h2>
+          {urgent.map((t, i) => (
+            <button key={i} type="button" className="today-item" onClick={() => open(t.go)}>
+              <span>{t.title}</span>
+              <Chip tone="crit">{t.tag}</Chip>
+            </button>
+          ))}
+        </section>
       )}
       {data.watch && <ActionCards title={data.todoTitle ?? 'To do now'} items={data.todo} empty="Nothing needs your decision today." open={open} />}
       <FoldSection
@@ -311,6 +330,9 @@ export function HomeView() {
           <CashStandInPanel />
         </FoldSection>
       )}
+      {/* Flow gaps batch 5 (Fauzan): acting head and mandatory leave; each hides itself when it has nothing for this person. */}
+      <ActingPanel />
+      <MandatoryLeavePanel />
       {data.watch ? (
         <GroupedList id="home.watch" title={data.watchTitle ?? 'Monitor'} items={data.watch} empty="Nothing to watch right now." open={open} groupsOpen={false} />
       ) : (
@@ -318,4 +340,56 @@ export function HomeView() {
       )}
     </div>
   );
+}
+
+type HomeRow = { kind: 'one'; item: HomeItem } | { kind: 'group'; key: string; tone: HomeItem['tone']; items: HomeItem[] };
+
+/** The kind of a line: its tag without a running count ("Alert ×22" and "Alert ×3" are one kind). */
+export function homeKind(t: HomeItem): string {
+  return t.tag.replace(/\s*×\s*\d+$/, '').trim();
+}
+
+/** Plain names for the kinds that come in numbers. */
+const GROUP_TITLE: Record<string, string> = {
+  Rostered: 'Guards rostered who cannot work',
+  Alert: 'Guard alerts nobody has acted on',
+  'Guard papers': 'Guard papers to chase',
+  'No-show': 'Guards not clocked in',
+  Licence: 'Licences and registrations',
+  Insurance: 'Insurance to sort out',
+  Audit: 'Audits to follow up',
+  Branch: 'Branch actions to review',
+  P2: 'P2 cases open',
+  P1: 'P1 cases open',
+};
+
+export function groupTitle(key: string, n: number): string {
+  return `${GROUP_TITLE[key] ?? key} (${n})`;
+}
+
+/**
+ * Three or more lines of one kind become one line with a count, where the first of them stood (Fauzan's folding, kept
+ * for his test; the office Home shows the same folding as the per-area cards of GroupedList above).
+ */
+export function groupHome(items: HomeItem[], min = 3): HomeRow[] {
+  const byKind = new Map<string, HomeItem[]>();
+  for (const t of items) {
+    const k = homeKind(t);
+    byKind.set(k, [...(byKind.get(k) ?? []), t]);
+  }
+  const out: HomeRow[] = [];
+  const done = new Set<string>();
+  for (const t of items) {
+    const k = homeKind(t);
+    const all = byKind.get(k)!;
+    if (all.length < min) {
+      out.push({ kind: 'one', item: t });
+      continue;
+    }
+    if (done.has(k)) continue;
+    done.add(k);
+    const tone = all.reduce((a, b) => ((RANK[b.tone] ?? 9) < (RANK[a] ?? 9) ? b.tone : a), all[0].tone);
+    out.push({ kind: 'group', key: k, tone, items: all });
+  }
+  return out;
 }

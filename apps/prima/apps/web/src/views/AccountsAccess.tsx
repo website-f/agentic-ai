@@ -241,10 +241,10 @@ function Requests({ b, company }: { b: Board; company: (id: string) => string })
                   />
                 </label>
                 <div className="hx-form-actions">
-                  <button className="btn btn-primary" disabled={act.busy} onClick={() => decide(r.id, true)}>
+                  <button className="btn btn-primary btn-decide-yes" disabled={act.busy} onClick={() => decide(r.id, true)}>
                     Approve
                   </button>
-                  <button className="btn" disabled={act.busy} onClick={() => decide(r.id, false)}>
+                  <button className="btn btn-decide-no" disabled={act.busy} onClick={() => decide(r.id, false)}>
                     Return
                   </button>
                 </div>

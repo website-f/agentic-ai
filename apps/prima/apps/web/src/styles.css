@@ -470,6 +470,42 @@ textarea {
   flex-direction: column;
   gap: 4px;
 }
+/* Phone review fix 1 (28 Nov 2026): the box's short name sits above the box, so it stays readable after typing. */
+.named {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+.named-label {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--muted);
+  line-height: 1.3;
+}
+.named > .input,
+.named > .select,
+.named > .textarea,
+.named > input,
+.named > select,
+.named > textarea {
+  width: 100%;
+}
+.row > .named {
+  flex: 1 1 160px;
+}
+/* Phone review fix 2 (28 Nov 2026): the yes-choice (Approve, Accept, Consent...) is the solid main button; the
+   no-choice (Return, Reject, Refuse...) is a plain button. On a phone both run full width, one under the other, with
+   a gap, so the wrong one is hard to tap. */
+.btn.btn-decide-yes:not(.btn-danger) {
+  background: var(--primary);
+  color: var(--on-primary);
+  border-color: var(--primary);
+}
+.btn.btn-decide-no {
+  background: var(--surface);
+  color: var(--ink);
+}
 .row {
   display: flex;
   gap: 10px;
@@ -3950,4 +3986,261 @@ button.k-stat:focus-visible {
   font-size: 0.72rem;
   color: var(--muted);
   margin-right: 4px;
+}
+@media (max-width: 860px) {
+  :has(> .btn-decide-yes),
+  :has(> .btn-decide-no) {
+    flex-wrap: wrap;
+  }
+  .btn.btn-decide-yes,
+  .btn.btn-decide-no {
+    flex: 1 1 100%;
+    width: 100%;
+    min-height: 48px;
+    font-size: 1.05rem;
+  }
+  .btn.btn-decide-no {
+    margin-top: 8px;
+  }
+  /* The reason box beside the buttons gets the whole line too. */
+  :has(> .btn-decide-yes) > .named,
+  :has(> .btn-decide-yes) > .input {
+    flex: 1 1 100%;
+  }
+}
+
+/* Fewer words (28 Nov 2026): a long explanation sits behind a small ? the person taps to read. */
+.help-wrap {
+  margin: 2px 0 6px;
+}
+.help-q {
+  width: 30px;
+  height: 30px;
+  min-height: 30px !important;
+  padding: 0 !important;
+  border-radius: 50%;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--muted);
+  font-weight: 700;
+  font-size: 0.85rem !important;
+  line-height: 1;
+  cursor: pointer;
+  position: relative;
+}
+/* A small circle, but the tap area is still a finger's width. */
+.help-q::after {
+  content: '';
+  position: absolute;
+  inset: -9px;
+}
+.help-q[aria-expanded='true'] {
+  background: var(--primary);
+  color: var(--on-primary);
+  border-color: var(--primary);
+}
+.help-wrap > p {
+  margin: 6px 0 0;
+}
+
+/* Home (phone review, 28 Nov 2026): "Needs you today" first; tile names in plain sentence case, easier to read in BM. */
+.today-strip {
+  border: 1px solid var(--crit);
+  border-radius: var(--r);
+  background: var(--surface);
+  padding: 10px 12px;
+  margin-bottom: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.today-strip h2 {
+  margin: 0 0 2px;
+  font-size: 1rem;
+  color: var(--crit);
+}
+.today-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  text-align: left;
+  background: none;
+  border: 0;
+  border-top: 1px solid var(--line);
+  padding: 10px 0 4px;
+  min-height: 44px;
+  color: var(--ink);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.today-item > span:first-child {
+  flex: 1;
+  min-width: 0;
+}
+.today-item > :last-child {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+.today-item:first-of-type {
+  border-top: 0;
+}
+.kpi .label {
+  text-transform: none;
+  letter-spacing: 0;
+  font-size: 0.82rem;
+}
+
+/* Lighter phone top bar (28 Nov 2026): Report a problem is a small round "!"; the Arisha bubble is smaller and see-through
+   while the page scrolls under it. */
+.show-sm {
+  display: none;
+}
+@media (max-width: 860px) {
+  .show-sm {
+    display: inline;
+  }
+  .report-btn {
+    width: 44px;
+    padding: 0 !important;
+    border-radius: 50%;
+    font-weight: 800;
+    font-size: 1.1rem !important;
+  }
+  .arisha-avatar {
+    width: 44px;
+    height: 44px;
+    opacity: 0.85;
+    overflow: hidden;
+  }
+  .arisha-avatar > * {
+    width: 100% !important;
+    height: 100% !important;
+  }
+}
+/* A ? right after a page title sits beside the title, not on a line of its own. */
+.page-head h1:has(+ .help-wrap) {
+  display: inline;
+}
+.page-head h1 + .help-wrap {
+  display: inline-block;
+  vertical-align: middle;
+  margin: 0 0 0 8px;
+}
+.page-head h1 + .help-wrap:has([aria-expanded='true']) {
+  display: block;
+  margin: 6px 0 0;
+}
+
+/* A ? right after a heading sits beside it, not on its own line (staff review, 28 Nov 2026). */
+:is(h2, h3, h4):has(+ .help-wrap) {
+  display: inline-block;
+  margin-right: 8px;
+}
+:is(h2, h3, h4) + .help-wrap {
+  display: inline-block;
+  vertical-align: middle;
+  margin: 0;
+}
+:is(h2, h3, h4) + .help-wrap:has([aria-expanded='true']) {
+  display: block;
+  margin: 6px 0;
+}
+
+/* Forms placed straight in a card get the card's inner margin too. */
+.panel > .row,
+.panel > form {
+  padding: 12px 18px;
+}
+@media (max-width: 860px) {
+  h1 {
+    font-size: 1.6rem;
+  }
+  .report-btn {
+    border-radius: 50%;
+  }
+  .panel > .row,
+  .panel > form {
+    padding: 12px 16px;
+  }
+}
+/* "Show N more" under a row of tiles (kpis.tsx). */
+.kpis-more {
+  align-self: flex-start;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  font-weight: 600;
+  padding: 8px 2px;
+  min-height: 40px;
+  margin-top: -12px;
+  cursor: pointer;
+}
+
+/* Staff ease recheck (29 Nov 2026): a folded group of same-kind Home lines opens in place. */
+.home-group-items { padding-left: 14px; border-left: 3px solid var(--line, #e5e5ea); margin: 0 0 6px 10px; }
+
+/* Staff ease recheck (29 Nov 2026), U5: a table over 25 rows opens with its first 20 (long-tables.ts). */
+table[data-clip='on'] > tbody > tr:nth-child(n + 21) {
+  display: none;
+}
+.long-more {
+  margin: 8px 12px;
+}
+
+/* U6: on a phone a table of four or more columns shows each row as a card, each value under its column name. */
+@media (max-width: 640px) {
+  .main table[data-cards='1'] > thead {
+    display: none;
+  }
+  .main table[data-cards='1'],
+  .main table[data-cards='1'] > tbody,
+  .main table[data-cards='1'] > tbody > tr {
+    display: block;
+    width: 100%;
+  }
+  .main table[data-cards='1'] > tbody > tr {
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    margin: 0 0 10px;
+    padding: 6px 0;
+    background: var(--surface);
+  }
+  .main table[data-cards='1'][data-clip='on'] > tbody > tr:nth-child(n + 21) {
+    display: none;
+  }
+  .main table[data-cards='1'] > tbody > tr > td {
+    display: flex;
+    gap: 12px;
+    justify-content: space-between;
+    border-bottom: 0;
+    padding: 4px 12px;
+    text-align: right;
+  }
+  .main table[data-cards='1'] > tbody > tr > td[data-label]::before {
+    content: attr(data-label);
+    flex: 0 0 40%;
+    text-align: left;
+    font-size: 0.72rem;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--muted);
+    font-weight: 600;
+  }
+  .main table[data-cards='1'] > tbody > tr > td[data-label=''] {
+    justify-content: flex-end;
+  }
+  .main table[data-cards='1'] > tbody > tr > td[data-label='']::before {
+    content: none;
+  }
+}
+@media print {
+  table[data-clip='on'] > tbody > tr:nth-child(n + 21) {
+    display: table-row;
+  }
+  .long-more {
+    display: none;
+  }
 }

@@ -260,8 +260,8 @@ export const SOPS_EQUIP: Sop[] = [
       {
         who: { en: 'COO, then CEO', ms: 'COO, kemudian CEO' },
         does: {
-          en: 'Approve or reject with a note. Within the CEO’s purchase limit the COO approves alone; above it, or with no limit set, the CEO approves after the COO.',
-          ms: 'Meluluskan atau menolak dengan catatan. Dalam had pembelian CEO, COO meluluskan seorang; melebihi had atau jika had belum ditetapkan, CEO meluluskan selepas COO.',
+          en: 'Approve or reject with a note. Within the CEO’s purchase limit the COO approves alone; above it, or with no limit set, the CEO approves after the COO. If other purchases of the same company from the same supplier or for the same item in the last 14 days take the total over the limit, it goes to the full chain and the approvers see the other requests (“Possible split”).',
+          ms: 'Meluluskan atau menolak dengan catatan. Dalam had pembelian CEO, COO meluluskan seorang; melebihi had atau jika had belum ditetapkan, CEO meluluskan selepas COO. Jika pembelian lain syarikat yang sama daripada pembekal yang sama atau bagi barang yang sama dalam 14 hari lepas menjadikan jumlahnya melebihi had, ia pergi ke rantaian penuh dan pelulus melihat permohonan lain itu (“Possible split”).',
         },
         where: { view: 'purchasing', tab: 'requests', label: { en: 'Waiting for your approval', ms: 'Menunggu kelulusan anda' } },
         decision: true,
@@ -293,10 +293,59 @@ export const SOPS_EQUIP: Sop[] = [
       { en: 'Nobody approves their own request, and an approver never receives the goods.', ms: 'Tiada sesiapa meluluskan permohonan sendiri, dan pelulus tidak menerima barang.' },
       { en: 'A rejected purchase is corrected and sent again with fresh quotes and a fresh approval round.', ms: 'Pembelian yang ditolak dibetulkan dan dihantar semula dengan sebut harga baharu dan pusingan kelulusan baharu.' },
       { en: 'No goods are received while a major stock count is open.', ms: 'Tiada barang diterima semasa kiraan stok besar dibuka.' },
+      {
+        en: 'A purchase can be cancelled, with a reason, before the goods arrive (quoting, waiting, approved or ordered), but not once paid online. Who: the person who asked, Procurement, the company manager, the COO or the CEO. After an order, the reason says the supplier was told.',
+        ms: 'Pembelian boleh dibatalkan, dengan sebab, sebelum barang tiba (sebut harga, menunggu, diluluskan atau dipesan), tetapi tidak selepas dibayar dalam talian. Siapa: orang yang memohon, Perolehan, pengurus syarikat, COO atau CEO. Selepas pesanan, sebab itu menyatakan pembekal telah dimaklumkan.',
+      },
+      {
+        en: 'Damaged or wrong pieces are sent back to the supplier through a return; while a return is open the purchase cannot be posted for payment (see “Returning goods to a supplier”).',
+        ms: 'Barang rosak atau salah dihantar balik kepada pembekal melalui pemulangan; selagi pemulangan terbuka pembelian tidak boleh dipos untuk bayaran (lihat “Memulangkan barang kepada pembekal”).',
+      },
     ],
     status: 'in_force',
-    source: { doc: 'docs/system/screens/finance.md', decided: 'Fauzan, 27 Oct 2026 (PUR-DOA); 3 Nov 2026 (CEO limit); 14 Nov 2026 (U16 DO, U-X14)' },
+    source: { doc: 'docs/system/screens/finance.md', decided: 'Fauzan, 27 Oct 2026 (PUR-DOA); 3 Nov 2026 (CEO limit); 14 Nov 2026 (U16 DO, U-X14); 28-29 Nov 2026 (cancel, returns, split purchases: docs/FLOW_GAPS.md)' },
     words: 'buy beli purchase pembelian quote sebut harga quotation po order pesanan grn goods received terima barang do invoice invois e-invoice sql account',
+  },
+  {
+    id: 'equip-supplier-return',
+    app: 'finance',
+    title: { en: 'Returning goods to a supplier', ms: 'Memulangkan barang kepada pembekal' },
+    purpose: {
+      en: 'Damaged or wrong pieces found at receiving go back to the supplier; the purchase is not paid until the replacement arrives or the credit note is recorded.',
+      ms: 'Barang rosak atau salah yang dijumpai semasa penerimaan dihantar balik kepada pembekal; pembelian tidak dibayar sehingga gantian tiba atau nota kredit direkod.',
+    },
+    start: { view: 'purchasing', tab: 'requests', label: { en: 'Procurement › Purchases › Return to supplier', ms: 'Perolehan › Pembelian › Pulang kepada pembekal' } },
+    starter: { en: 'The store or Procurement, after receiving', ms: 'Stor atau Perolehan, selepas penerimaan' },
+    steps: [
+      {
+        who: { en: 'Store or Procurement', ms: 'Stor atau Perolehan' },
+        does: {
+          en: 'Opens a return for the damaged or wrong pieces, with the supplier’s return reference.',
+          ms: 'Membuka pemulangan bagi barang rosak atau salah, dengan rujukan pemulangan pembekal.',
+        },
+        where: { view: 'purchasing', tab: 'requests', label: { en: 'Procurement › Purchases', ms: 'Perolehan › Pembelian' } },
+      },
+      {
+        who: { en: 'Storekeeper', ms: 'Penjaga stor' },
+        does: { en: 'Receives the replacement; it goes into stock and closes the return.', ms: 'Menerima gantian; ia masuk ke stok dan menutup pemulangan.' },
+        where: { view: 'purchasing', tab: 'requests', label: { en: 'Procurement › Purchases', ms: 'Perolehan › Pembelian' } },
+      },
+      {
+        who: { en: 'Finance', ms: 'Kewangan' },
+        does: {
+          en: 'Or records the supplier’s credit note, which closes the return; then matches the invoice again, against the order less any credit.',
+          ms: 'Atau merekod nota kredit pembekal, yang menutup pemulangan; kemudian memadankan invois semula, berbanding pesanan tolak sebarang kredit.',
+        },
+        where: { view: 'purchasing', tab: 'requests', label: { en: 'Procurement › Purchases', ms: 'Perolehan › Pembelian' } },
+      },
+    ],
+    rules: [
+      { en: 'Never more pieces are returned than were noted at receiving.', ms: 'Bilangan barang yang dipulangkan tidak melebihi yang dicatat semasa penerimaan.' },
+      { en: 'While a return is open the purchase cannot be posted for payment.', ms: 'Selagi pemulangan terbuka pembelian tidak boleh dipos untuk bayaran.' },
+    ],
+    status: 'in_force',
+    source: { doc: 'docs/FLOW_GAPS.md', decided: 'Fauzan, 28 Nov 2026 (gap 6, rule FLOW-HANDOFFS)' },
+    words: 'return pulang supplier pembekal damaged rosak wrong salah replacement gantian credit note nota kredit',
   },
   {
     id: 'equip-supplier',
@@ -338,9 +387,13 @@ export const SOPS_EQUIP: Sop[] = [
     rules: [
       { en: 'A supplier with a check missing, a review overdue (365 days) or a block cannot be chosen for a quote.', ms: 'Pembekal yang kurang semakan, semakan tahunan lewat (365 hari) atau disekat tidak boleh dipilih untuk sebut harga.' },
       { en: 'One registration per SSM number per company.', ms: 'Satu pendaftaran bagi setiap nombor SSM bagi setiap syarikat.' },
+      {
+        en: 'Once the integrity checks are installed (module integrity-v1), the conflict-of-interest and anti-bribery dates are set only with the supplier’s signed form attached, and supplier bank checks compare digits only, so spaces and dashes do not hide a staff account.',
+        ms: 'Setelah semakan integriti dipasang (modul integrity-v1), tarikh konflik kepentingan dan anti-rasuah hanya ditetapkan dengan borang bertandatangan pembekal dilampirkan, dan semakan bank pembekal membandingkan digit sahaja, jadi ruang dan sengkang tidak menyembunyikan akaun staf.',
+      },
     ],
     status: 'in_force',
-    source: { doc: 'docs/system/screens/finance.md', decided: 'Fauzan, 27 Oct 2026 (PUR-DOA)' },
+    source: { doc: 'docs/system/screens/finance.md', decided: 'Fauzan, 27 Oct 2026 (PUR-DOA); 28 Nov 2026 (T2, T20, docs/INTEGRITY_CHECKS.md)' },
     words: 'supplier pembekal vendor ssm bank anti-bribery rasuah sprm coi',
   },
   {
@@ -1329,6 +1382,10 @@ export const SOPS_EQUIP: Sop[] = [
       { en: 'Overlapping nights are refused whatever the channel.', ms: 'Malam yang bertindih ditolak walau apa pun salurannya.' },
       { en: 'Full payment 3 days before check-in; Airbnb damage is claimed through Airbnb only.', ms: 'Bayaran penuh 3 hari sebelum daftar masuk; tuntutan kerosakan Airbnb hanya melalui Airbnb.' },
       { en: 'No WhatsApp sending, Airbnb login or calendar link from Prima.', ms: 'Tiada penghantaran WhatsApp, log masuk Airbnb atau pautan kalendar dari Prima.' },
+      {
+        en: 'Once the integrity checks are installed (module integrity-v1), a discount of more than 10% under the price list, on a homestay or a resort, is entered only by the Asset Director.',
+        ms: 'Setelah semakan integriti dipasang (modul integrity-v1), diskaun lebih 10% di bawah senarai harga, bagi homestay atau resort, hanya dimasukkan oleh Pengarah Aset.',
+      },
     ],
     status: 'in_force',
     source: { doc: 'docs/SHORT_STAYS_HOMESTAY_AIRBNB_STAFF.md', decided: 'Fauzan, 14 Nov 2026 (P26-P39)' },
@@ -1405,9 +1462,13 @@ export const SOPS_EQUIP: Sop[] = [
     rules: [
       { en: 'IT items go to IT and assets (furniture, renovation) to Asset Management, not here.', ms: 'Barang IT dihantar kepada IT dan aset (perabot, pengubahsuaian) kepada Pengurusan Aset, bukan di sini.' },
       { en: 'Every decision needs a reason; nobody approves their own request.', ms: 'Setiap keputusan perlu sebab; tiada sesiapa meluluskan permohonan sendiri.' },
+      {
+        en: 'The person who prepared an office request or operation claim may withdraw it, with the reason, before the final approval.',
+        ms: 'Orang yang menyediakan permohonan pejabat atau tuntutan operasi boleh menariknya balik, dengan sebab, sebelum kelulusan akhir.',
+      },
     ],
     status: 'in_force',
-    source: { doc: 'docs/system/screens/operations.md', decided: 'Fauzan, 26 Oct 2026' },
+    source: { doc: 'docs/system/screens/operations.md', decided: 'Fauzan, 26 Oct 2026; 29 Nov 2026 (withdraw, docs/FLOW_GAPS.md batch 4)' },
     words: 'office request permohonan pejabat supplies bekalan utilities utiliti rent sewa operation claim tuntutan operasi chief of staff ketua staf coo',
   },
 ];

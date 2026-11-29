@@ -1,0 +1,38 @@
+// Staff ease recheck (Fauzan, 29 Nov 2026: "Make my staff life easier"): a screen that has nothing for this person, or
+// refuses them, leaves their menu. Each screen is asked once after sign-in; only a clear answer hides it (a refusal, or an
+// empty answer the screen itself shows as "nothing for you"). A network fault keeps the screen. The server still checks
+// every call, so this changes no permission: it only tidies the menu, and the screen stays reachable by its link.
+import { useEffect, useState } from 'react';
+import { api } from './api';
+import { ApiError } from './api/types';
+
+export type QuietView = 'act' | 'integrity' | 'it-procurement' | 'requests' | 'websites';
+
+const refused = (e: unknown) => e instanceof ApiError && (e.status === 403 || e.status === 401);
+
+/** One probe per screen: true = nothing here for this person. */
+export const QUIET_PROBES: Record<QuietView, (userId: string) => Promise<boolean>> = {
+  act: () => api.actBoard().then(() => false, (e) => refused(e)),
+  integrity: () => api.integrityAct('board', {}).then((b) => Array.isArray((b as { roles?: unknown }).roles) && (b as { roles: unknown[] }).roles.length === 0, () => false),
+  'it-procurement': (userId) => api.itProcurementAct(userId, 'procurementBoard', {}).then(() => false, (e) => refused(e)),
+  requests: () => api.expenseBoard().then(() => false, (e) => refused(e)),
+  websites: () => api.websiteBoard().then((b) => (b as { allowed?: boolean }).allowed === false, (e) => refused(e)),
+};
+
+/** The screens to leave out of this person's menu; empty until the answers come back. */
+export function useQuietScreens(userId: string, inMenu: readonly string[]): ReadonlySet<string> {
+  const [quiet, setQuiet] = useState<ReadonlySet<string>>(new Set());
+  const key = inMenu.filter((v) => v in QUIET_PROBES).sort().join(',');
+  useEffect(() => {
+    let live = true;
+    setQuiet(new Set());
+    const views = key ? (key.split(',') as QuietView[]) : [];
+    void Promise.all(views.map((v) => QUIET_PROBES[v](userId).catch(() => false).then((q) => (q ? v : null)))).then((r) => {
+      if (live) setQuiet(new Set(r.filter((x): x is QuietView => !!x)));
+    });
+    return () => {
+      live = false;
+    };
+  }, [userId, key]);
+  return quiet;
+}

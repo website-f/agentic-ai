@@ -1,4 +1,5 @@
 import { Select } from '../SearchSelect';
+import { Named } from '../named';
 import { useMemo, useState } from 'react';
 import { BULK_FILING_LABEL, RECORD_KINDS, applyImportMapping, parseCsv, suggestFiling, suggestImportMapping, type FilingKind, type RecordKind } from '@prima/core';
 import { api } from '../api';
@@ -130,21 +131,21 @@ export function FileHelper({ people }: { people: { id: string; name: string; sta
       {rows.map((r, i) => (
         <div key={i} className="row" style={{ gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
           <span>{r.file}</span>
-          <Select aria-label="Person" value={r.personId ?? ''} onChange={(e) => set(i, { personId: e.target.value || null, personName: people.find((p) => p.id === e.target.value)?.name ?? null })}>
+          <Named label="Person"><Select aria-label="Person" value={r.personId ?? ''} onChange={(e) => set(i, { personId: e.target.value || null, personName: people.find((p) => p.id === e.target.value)?.name ?? null })}>
             <option value="">Choose the person</option>
             {people.map((p) => (
               <option key={p.id} value={p.id}>
                 {p.staffNo} {p.name}
               </option>
             ))}
-          </Select>
-          <Select aria-label="Paper" value={r.kind} onChange={(e) => { const k = e.target.value as FilingKind; set(i, { kind: k, direct: BULK_FILING_LABEL[k].direct, place: BULK_FILING_LABEL[k].place, kindLabel: BULK_FILING_LABEL[k].label }); }}>
+          </Select></Named>
+          <Named label="Paper"><Select aria-label="Paper" value={r.kind} onChange={(e) => { const k = e.target.value as FilingKind; set(i, { kind: k, direct: BULK_FILING_LABEL[k].direct, place: BULK_FILING_LABEL[k].place, kindLabel: BULK_FILING_LABEL[k].label }); }}>
             {(Object.keys(BULK_FILING_LABEL) as FilingKind[]).map((k) => (
               <option key={k} value={k}>
                 {BULK_FILING_LABEL[k].label}
               </option>
             ))}
-          </Select>
+          </Select></Named>
           {done[i] ? (
             <Chip tone="ok">{done[i]}</Chip>
           ) : r.direct ? (

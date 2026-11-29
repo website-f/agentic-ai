@@ -1,4 +1,6 @@
 import { Select } from '../SearchSelect';
+import { Help } from '../help';
+import { Named } from '../named';
 import { useState } from 'react';
 import { ClockCountdownIcon, FilesIcon, FirstAidKitIcon, PhoneIcon, PlusIcon } from '@phosphor-icons/react';
 import {
@@ -379,6 +381,80 @@ export function SocsoSop() {
   );
 }
 
+/**
+ * LINDUNG 24 Jam choice for a Malaysian worker (Fauzan, 29 Nov 2026: "Yes put"). HR records an opt-out with the signed
+ * TIDAK MENYERTAI form, or that the worker joins. Payroll deducts LINDUNG unless the opt-out form is on file.
+ */
+function LindungChoice({ personId, s }: { personId: string; s: GuardProfile['socso'] }) {
+  const act = useAction();
+  const [editing, setEditing] = useState(false);
+  const [optOut, setOptOut] = useState(true);
+  const [signedOn, setSignedOn] = useState('');
+  const [note, setNote] = useState('');
+  const [proof, setProof] = useState<ProofInput[]>([]);
+  const [saved, setSaved] = useState<{ optOut: boolean; signedOn: string } | null>(null);
+  const shown = saved ?? s.lindungChoice;
+  return (
+    <div className="stack" style={{ gap: 6 }}>
+      {shown ? (
+        <div className="muted small">
+          {shown.optOut ? 'Opted out of LINDUNG 24 Jam' : 'Joins LINDUNG 24 Jam'}: form signed {dateLabel(shown.signedOn)}
+          {s.lindungChoice && !saved ? ` · recorded by ${s.lindungChoice.by}` : ''}
+          {s.lindungChoice && !saved && s.lindungChoice.optOut && !s.lindungChoice.hasForm ? ' · no form on file' : ''}
+        </div>
+      ) : (
+        <div className="muted small">No LINDUNG 24 Jam choice recorded: payroll deducts it.</div>
+      )}
+      {s.canSetLindung && !editing && (
+        <div>
+          <button className="btn btn-sm" onClick={() => setEditing(true)}>
+            Record LINDUNG choice
+          </button>
+        </div>
+      )}
+      {editing && (
+        <div className="stack" style={{ gap: 6 }}>
+          <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
+            <Named label="LINDUNG 24 Jam choice">
+              <select className="input" aria-label="LINDUNG 24 Jam choice" value={optOut ? 'out' : 'in'} onChange={(e) => setOptOut(e.target.value === 'out')}>
+                <option value="out">Opted out (TIDAK MENYERTAI form)</option>
+                <option value="in">Joins (LINDUNG deducted)</option>
+              </select>
+            </Named>
+            <Named label="Day the form was signed">
+              <input className="input" type="date" aria-label="Day the form was signed" value={signedOn} onChange={(e) => setSignedOn(e.target.value)} />
+            </Named>
+            <Named label="Note on the LINDUNG choice">
+              <input className="input" placeholder="Note (optional)" aria-label="Note on the LINDUNG choice" value={note} onChange={(e) => setNote(e.target.value)} />
+            </Named>
+          </div>
+          <ProofPicker site={null} refText="LINDUNG form" items={proof} onChange={setProof} documentsOnly required={optOut} />
+          <div className="row" style={{ gap: 6 }}>
+            <button
+              className="btn btn-primary btn-sm"
+              disabled={act.busy || !signedOn || (optOut && !proof.length)}
+              onClick={() =>
+                void act.run(() => api.setLindungChoice(personId, { optOut, signedOn, note, proof }), 'LINDUNG choice recorded.').then((r) => {
+                  if (r === undefined) return;
+                  setSaved({ optOut, signedOn });
+                  setEditing(false);
+                  setProof([]);
+                })
+              }
+            >
+              Save
+            </button>
+            <button className="btn btn-sm" onClick={() => setEditing(false)}>
+              Cancel
+            </button>
+          </div>
+          <ErrorNotice error={act.error} />
+        </div>
+      )}
+    </div>
+  );
+}
+
 /** The SOCSO tab on a staff profile: the Start button for the OM and HR, and the person's claims. */
 export function SocsoTab({ d, personId }: { d: GuardProfile; personId: string }) {
   const s = d.socso;
@@ -410,6 +486,8 @@ export function SocsoTab({ d, personId }: { d: GuardProfile; personId: string })
           </button>
         )}
       </div>
+      {d.person.nationality === 'MY' && (s.lindungChoice || s.canSetLindung) && <LindungChoice personId={personId} s={s} />}
+      {s.board && <BoardSocso />}
       {starting && (
         <StartSocsoForm
           personId={personId}
@@ -1250,20 +1328,20 @@ function RehabPanel({ d }: { d: SocsoClaimDetail }) {
         )}
         {manage && (
           <div className="sx-inline">
-            <input
+            <Named label="Appointment time"><input
               className="input"
               type="datetime-local"
               aria-label="Appointment time"
               value={appt.at}
               onChange={(e) => setAppt({ ...appt, at: e.target.value })}
-            />
-            <input
+            /></Named>
+            <Named label="Appointment for"><input
               className="input"
               aria-label="Appointment for"
               placeholder="Clinic review, physiotherapy…"
               value={appt.what}
               onChange={(e) => setAppt({ ...appt, what: e.target.value })}
-            />
+            /></Named>
             <button
               className="btn btn-sm"
               disabled={act.busy || !appt.at || appt.what.trim().length < 3}
@@ -1280,10 +1358,10 @@ function RehabPanel({ d }: { d: SocsoClaimDetail }) {
 
       <section className="sx-sec">
         <h3>Weekly check-ins</h3>
-        <p className="muted small">
+        <Help className="muted small">
           The officer calls every week while the person is off, and for the first month back.
           {d.checkIn ? ` Next one ${d.checkIn.overdue ? 'is overdue since' : 'due'} ${dateLabel(d.checkIn.due)}.` : ''}
-        </p>
+        </Help>
         {r.checkIns.length === 0 ? (
           <p className="muted small">No check-in yet.</p>
         ) : (
@@ -1300,13 +1378,13 @@ function RehabPanel({ d }: { d: SocsoClaimDetail }) {
         )}
         {d.can.addIncident && (
           <div className="sx-inline">
-            <input
+            <Named label="Check-in note"><input
               className="input"
               aria-label="Check-in note"
               placeholder="How the person is doing"
               value={checkIn}
               onChange={(e) => setCheckIn(e.target.value)}
-            />
+            /></Named>
             <button
               className="btn btn-sm"
               disabled={act.busy || checkIn.trim().length < 5}
@@ -1321,6 +1399,15 @@ function RehabPanel({ d }: { d: SocsoClaimDetail }) {
         )}
       </section>
       <ErrorNotice error={!edit && !clearing ? act.error : null} />
+    </div>
+  );
+}
+
+/** Group board pay (Fauzan, 29 Nov 2026): EPF paid by the company; "directors no need socso". */
+function BoardSocso() {
+  return (
+    <div className="muted small" data-board-socso>
+      Group board pay: EPF is paid by the company, nothing is deducted. Directors need no SOCSO, so no SOCSO, EIS or LINDUNG is worked out.
     </div>
   );
 }

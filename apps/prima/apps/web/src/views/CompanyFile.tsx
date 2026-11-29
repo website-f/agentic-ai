@@ -1,4 +1,6 @@
 import { Select } from '../SearchSelect';
+import { Help } from '../help';
+import { Named } from '../named';
 import { useState } from 'react';
 import { PlusIcon } from '@phosphor-icons/react';
 import { api, type CompanyFileInput, type CompanyFiles } from '../api';
@@ -128,10 +130,10 @@ export function CompanyFilePanel() {
           {canStart ? 'Start one with the SSM basics and the directors; the Deputy Chief of Staff then checks it against SSM.' : undefined}
         </Empty>
       )}
-      <p className="muted small">
+      <Help className="muted small">
         The company secretary lodges with SSM; this file keeps the record. A file sent back by the Deputy Chief of Staff shows the differences: fix them and
         resubmit for the check.
-      </p>
+      </Help>
       <DataTable
         label="Company files"
         stateKey="board.corporate.files"
@@ -274,16 +276,16 @@ function FileDetail({ f, onDone }: { f: File; onDone: () => void }) {
     );
   return (
     <div className="panel">
-      <p className="muted small">
+      <Help className="muted small">
         Secretary: {p.secretaryFirm || 'not keyed in'} ({p.secretaryLicence || 'no licence number'}) · Auditor: {p.auditor || 'not keyed in'} · Incorporated{' '}
         {p.incorporatedOn ? dateLabel(p.incorporatedOn) : 'date not keyed in'} · Year end month {p.fyeMonth}
         {f.companyVerified ? ' · company record checked' : ' · company record still a draft'}
-      </p>
+      </Help>
       {edit && (
         <div className="row" style={{ flexWrap: 'wrap', gap: 6 }}>
-          <input aria-label="Company secretary firm" placeholder="Company secretary firm" value={firm} onChange={(e) => setFirm(e.target.value)} />
-          <input aria-label="Secretary licence number" placeholder="Secretary licence number" value={licence} onChange={(e) => setLicence(e.target.value)} />
-          <input aria-label="Auditor" placeholder="Auditor (from Panel firms)" value={auditor} onChange={(e) => setAuditor(e.target.value)} />
+          <Named label="Company secretary firm"><input aria-label="Company secretary firm" value={firm} onChange={(e) => setFirm(e.target.value)} /></Named>
+          <Named label="Secretary licence number"><input aria-label="Secretary licence number" value={licence} onChange={(e) => setLicence(e.target.value)} /></Named>
+          <Named label="Auditor"><input aria-label="Auditor" placeholder="Auditor (from Panel firms)" value={auditor} onChange={(e) => setAuditor(e.target.value)} /></Named>
           <label className="small">
             Incorporated on
             <input aria-label="Incorporated on" type="date" value={incorporatedOn} onChange={(e) => setIncorporatedOn(e.target.value)} />
@@ -337,13 +339,13 @@ function FileDetail({ f, onDone }: { f: File; onDone: () => void }) {
       <h4>Constitution</h4>
       {edit ? (
         <div className="row">
-          <input
+          <Named label="Constitution reference"><input
             aria-label="Constitution reference"
             placeholder="Constitution reference (blank if none)"
             value={constRef}
             onChange={(e) => setConstRef(e.target.value)}
-          />
-          <input aria-label="Adopted on" type="date" value={constOn} onChange={(e) => setConstOn(e.target.value)} />
+          /></Named>
+          <Named label="Adopted on"><input aria-label="Adopted on" type="date" value={constOn} onChange={(e) => setConstOn(e.target.value)} /></Named>
         </div>
       ) : (
         <p className="small">
@@ -371,20 +373,20 @@ function FileDetail({ f, onDone }: { f: File; onDone: () => void }) {
         <div>
           <h4>Check against SSM</h4>
           <div className="row">
-            <input
+            <Named label="SSM extract reference"><input
               aria-label="SSM extract reference"
               placeholder="SSM extract or profile reference"
               value={ssmRef}
               onChange={(e) => setSsmRef(e.target.value)}
-            />
-            <input aria-label="Reason" placeholder="Reason (needed to confirm)" value={note} onChange={(e) => setNote(e.target.value)} />
+            /></Named>
+            <Named label="Reason"><input aria-label="Reason" placeholder="Reason (needed to confirm)" value={note} onChange={(e) => setNote(e.target.value)} /></Named>
           </div>
-          <textarea aria-label="Differences" placeholder="Differences from SSM, one per line" value={diffs} onChange={(e) => setDiffs(e.target.value)} />
+          <Named label="Differences"><textarea aria-label="Differences" placeholder="Differences from SSM, one per line" value={diffs} onChange={(e) => setDiffs(e.target.value)} /></Named>
           <div className="row">
             <button className="btn btn-sm" disabled={act.busy} onClick={() => check(true)}>
               Matches SSM
             </button>
-            <button className="btn btn-sm" disabled={act.busy} onClick={() => check(false)}>
+            <button className="btn btn-sm btn-decide-no" disabled={act.busy} onClick={() => check(false)}>
               Send back with differences
             </button>
           </div>

@@ -724,9 +724,9 @@ export function buildGuardPayLine(i: GuardPayInput): GuardPayLine {
   const gross = r2(items.filter((x) => !isDeduction(x)).reduce((n, x) => n + x.amount, 0));
   const otherDeductions = r2(-items.filter((x) => isDeduction(x) && x.kind === 'extra').reduce((n, x) => n + x.amount, 0));
   const advance = r2(Math.max(0, -items.filter((x) => x.kind === 'advance').reduce((n, x) => n + x.amount, 0)));
-  // EPF is never charged on overtime (KWSP). Whether rest-day and holiday day pay is EPF wages is the ACT Director's
-  // setting on the formula (default yes).
-  const noEpf = new Set<GuardPayItem['kind']>(f?.amounts.epfOnRestHolidayPay === false ? ['ot', 'rest_day', 'holiday'] : ['ot']);
+  // EPF is never charged on overtime, including pay for work on rest days and public holidays (KWSP; Fauzan,
+  // 29 Nov 2026: "Yes no need for public or rest day"). SOCSO, EIS and LINDUNG still count all of it.
+  const noEpf = new Set<GuardPayItem['kind']>(['ot', 'rest_day', 'holiday']);
   const ot = r2(items.filter((x) => noEpf.has(x.kind) && !isDeduction(x)).reduce((n, x) => n + x.amount, 0));
   const epfWages = r2(gross - ot);
   const epf = epfShare(epfWages, age, p.nationality, st);
@@ -737,7 +737,7 @@ export function buildGuardPayLine(i: GuardPayInput): GuardPayLine {
   const others = otherShares(st, gross, otPay, age, p.nationality);
   const othersEe = r2(others.reduce((n, o) => n + o.ee, 0));
   const fixed = items.filter((x) => x.kind === 'basic' || x.kind === 'allowance' || x.kind === 'unpaid').reduce((n, x) => n + x.amount, 0);
-  const pcb = i.kept?.pcb ?? pcbEstimate(gross, epf.ee, socso.ee + eis.ee);
+  const pcb = i.kept?.pcb ?? pcbEstimate(gross, epf.ee, socso.ee + eis.ee, i.period);
   const utilityRows = i.utility.filter((c) => c.personId === p.id && c.decision === 'DEDUCTION' && c.payrollMonth === i.period);
   const utility = r2(utilityRows.reduce((n, c) => n + c.share, 0));
   // Advance and loan scheme repayments (Fauzan, 6 Nov 2026): taken only against an approved record, and all the

@@ -39,7 +39,7 @@ const step = (name, ok) => { if (!ok) failed++; console.log(`${ok ? 'PASS' : 'FA
     // The Director Office sets what the first company report must have and adds a part (Fauzan, 23 Nov 2026).
     await as('Nurul Huda');
     await nav('Reports');
-    const dpanel = p.locator('section.panel', { hasText: 'Monthly reports made by Prima' });
+    const dpanel = p.locator('section.panel', { hasText: 'Monthly and weekly reports made by Prima' });
     await dpanel.getByRole('button', { name: 'What each report must have' }).click(); await p.waitForTimeout(1500);
     await dpanel.locator('.list-button', { hasText: /management accounts/i }).first().click(); await p.waitForTimeout(800);
     await dpanel.locator('select').first().selectOption('must');
@@ -54,9 +54,9 @@ const step = (name, ok) => { if (!ok) failed++; console.log(`${ok ? 'PASS' : 'FA
     // The Home and bell line is checked in packages/core/test/auto-reports.test.ts (the demo's long to-do list hides it here).
     await nav('Reports');
     const body = await p.innerText('body');
-    step(`${w}: Reports shows the panel`, /Monthly reports made by Prima/.test(body));
+    step(`${w}: Reports shows the panel`, /Monthly and weekly reports made by Prima/.test(body));
     step(`${w}: November reports were made`, /November 2026/.test(body));
-    const panel = p.locator('section.panel', { hasText: 'Monthly reports made by Prima' });
+    const panel = p.locator('section.panel', { hasText: 'Monthly and weekly reports made by Prima' });
     await panel.scrollIntoViewIfNeeded();
     await p.screenshot({ path: `${S}/${w}-01-made-by-prima.png`, fullPage: false });
     await panel.locator('.list-button', { hasText: /management accounts/i }).first().click(); await p.waitForTimeout(1200);

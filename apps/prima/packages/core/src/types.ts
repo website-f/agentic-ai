@@ -111,7 +111,19 @@ export interface Company {
   groupRole?: 'licensed' | 'asset';
   /** P81: other names the staff list uses for the company, so the office's branches match it (api/office/companies). */
   aliases?: string[];
+  /** Flow gap 8 (Fauzan, 28 Nov 2026): where the company stands in the group. Missing reads as live. */
+  status?: CompanyStatus;
+  /** Every status change, with the reason, newest last. */
+  statusLog?: { from: CompanyStatus; to: CompanyStatus; reason: string; by: string; byId: Id; at: IsoDateTime }[];
+  /** Closing: the steps a person confirms with a reference (the rest are checked from Prima's own records). */
+  closing?: Partial<Record<CompanyCloseTick, { ref: string; by: string; byId: Id; at: IsoDateTime }>>;
 }
+
+/** live: working; not_live: set up but not yet trading in Prima; paused: no new work; closing: winding down; closed. */
+export type CompanyStatus = 'live' | 'not_live' | 'paused' | 'closing' | 'closed';
+/** The closing steps a person confirms: KDN licence surrendered, bank accounts closed, SSM strike-off or winding-up lodged. */
+export type CompanyCloseTick = 'licence' | 'bank' | 'ssm';
+export const COMPANY_STATUS_LABEL: Record<CompanyStatus, string> = { live: 'Live', not_live: 'Not yet live', paused: 'Paused', closing: 'Closing', closed: 'Closed' };
 
 export interface Branch {
   id: Id;
@@ -268,6 +280,8 @@ export interface Site {
   gateLog?: { on: boolean; by: string; at: IsoDateTime; reason: string } | null;
   /** Government sites escalate to the Operations General Manager, private sites to the Operations Director. Missing means private. */
   sector?: 'government' | 'private';
+  /** Fix-or-exit plans after months below the margin target (profit controls, Fauzan 28 Nov 2026), newest last. */
+  profitPlans?: import('./profit-controls').SitePlan[];
   /**
    * The Malaysian state the site is in. Used when the site has no branch (or its branch is not set up), so the OM and
    * Regional OM who cover that state see it (go-live readiness, 2 Nov 2026).
@@ -401,6 +415,11 @@ export interface Person {
    * out. Undefined means not recorded.
    */
   lindungOptOut?: boolean;
+  /**
+   * How lindungOptOut was set (Fauzan, 29 Nov 2026: "Yes put"): HR records the worker's choice with the signed
+   * "TIDAK MENYERTAI" form for an opt-out. Payroll deducts LINDUNG unless an opt-out form is on file (rule PAY-LINDUNG).
+   */
+  lindungChoice?: { optOut: boolean; signedOn: IsoDate; docId: Id | null; by: string; byId: Id; at: IsoDateTime; note: string } | null;
   /** Driver's written consent to dashcam and health monitoring while driving, filed by the PDPA officer. */
   monitoringConsent?: { docId: Id; by: string; at: IsoDateTime } | null;
   /** Salary account or e-wallet (masked here; full numbers stay behind the HR database wall).
@@ -484,6 +503,8 @@ export interface Person {
     noticeOn: IsoDate | null;
     lastDayOn: IsoDate;
     reason: string;
+    /** Build 8 (Fauzan, 28 Nov 2026): the main cause, chosen by HR, so exits are counted by site and OM. */
+    cause?: LeavingCause | null;
     by: string;
     at: IsoDateTime;
   } | null;
@@ -592,7 +613,8 @@ export interface LeaveRequest {
   requestedAt: IsoDateTime;
   requestedBy: string;
   via: 'site_device' | 'company';
-  status: 'pending' | 'approved' | 'rejected';
+  /** cancelled: withdrawn while waiting, or approved leave called off before it started (flow gaps, 28 Nov 2026). */
+  status: 'pending' | 'approved' | 'rejected' | 'cancelled';
   decidedBy: string | null;
   decidedAt: IsoDateTime | null;
   decisionNote: string | null;
@@ -620,6 +642,24 @@ export interface LeaveRequest {
   managerAuthorised?: { by: string; byId: Id; at: IsoDateTime; note: string } | null;
   /** Set when Prima took this leave for time slip hours not worked back within the make-up period (HR-TIME-SLIP). */
   timeSlipId?: Id;
+  /**
+   * Changes after the request was sent (Fauzan, 28 Nov 2026, flow gap 1): withdrawn while waiting, cancelled before it
+   * started, or cut short when the person came back early. The days go back to the balance; the first dates are kept.
+   */
+  changes?: LeaveChange[];
+}
+
+export type LeaveChangeKind = 'withdrawn' | 'cancelled' | 'cut_short';
+export interface LeaveChange {
+  kind: LeaveChangeKind;
+  by: string;
+  byId: Id;
+  at: IsoDateTime;
+  note: string;
+  /** The dates and days before this change. */
+  before: { to: IsoDate; days: number; status: LeaveRequest['status'] };
+  /** Cut short: the new last day of leave and the days now counted. */
+  after?: { to: IsoDate; days: number };
 }
 
 export type HiringDocKind = 'AGREEMENT' | 'AGREEMENT_STAMPED' | 'VETTING_CERT';
@@ -1044,6 +1084,26 @@ export interface Case {
   reporter?: CaseReporter | null;
   /** A company's request for Arms Control help with a police call or visit (see police-help.ts). Always type ARMS, no site. */
   policeHelp?: PoliceHelp;
+  /** Flow gap 4 (Fauzan, 28 Nov 2026): the insurance claim opened from this case, or why there is none. */
+  insurance?: { decision: 'claim' | 'no_claim'; claimId: Id | null; note: string; by: string; byId: Id; at: IsoDateTime } | null;
+  /** Flow gap 4: the client's claim for a loss on site (theft, damage), from agreed to paid and recovered. */
+  clientClaim?: CaseClientClaim | null;
+}
+
+/**
+ * Flow gap 4: a client's loss claim on a case. The company desk records it; the company manager agrees or disputes it
+ * (never the person who recorded it); Finance records the payment or credit note; then the company recovers it from the
+ * insurer (the linked claim) or from the guard, only with the guard's signed consent, or writes it off with a reason.
+ */
+export interface CaseClientClaim {
+  amount: number;
+  clientRef: string;
+  what: string;
+  status: 'received' | 'agreed' | 'disputed' | 'settled' | 'closed';
+  received: { by: string; byId: Id; at: IsoDateTime; docIds: Id[] };
+  decided: { by: string; byId: Id; at: IsoDateTime; note: string; amount: number } | null;
+  settled: { how: 'paid' | 'credit_note'; ref: string; on: IsoDate; by: string; byId: Id; at: IsoDateTime } | null;
+  recovery: { from: 'insurer' | 'guard' | 'none'; ref: string; amount: number; note: string; consentDocIds: Id[]; by: string; byId: Id; at: IsoDateTime } | null;
 }
 
 export interface PatrolCheckpoint {
@@ -1476,7 +1536,13 @@ export type StaffClockFlag =
   /** P81: checked in or out outside the allowed area, with a reason, for the manager or HR to review (checkin.ts). */
   | 'OUT_OF_AREA'
   /** P123: checked in or out on a reading rougher than 100 m (up to 300 m); its accuracy is on the check-in (checkin.ts). */
-  | 'ROUGH_GPS';
+  | 'ROUGH_GPS'
+  /** Recheck T12 (28 Nov 2026): the office showed a code for the day and none was typed. */
+  | 'NO_PLACE_CODE'
+  /** Recheck T12: the code typed is not today's office code. */
+  | 'PLACE_CODE_WRONG'
+  /** Recheck T12: the phone reported a location more exact than a real phone gives (often a fake-location app). */
+  | 'GPS_TOO_EXACT';
 
 /**
  * One office door reading from the access-control system, monitored by CMS (Fauzan, 27 Oct 2026). Used to check the
@@ -1536,6 +1602,8 @@ export interface StaffClock {
   faceCheck?: StaffClockShot | null;
   /** P97: what the phone said about following the location (background, permission off, no signal), newest kept. */
   trackNotes?: import('./movement').TrackerNote[];
+  /** Recheck T12 (28 Nov 2026): when the office code for the day was typed, and whether it was right. */
+  placeCode?: { at: IsoDateTime; ok: boolean } | null;
 }
 
 /** One location reading while a staff member is clocked in. None is accepted outside working hours. */
@@ -2232,7 +2300,8 @@ export interface TenderStepDone {
 // ---------- Armed operations (Arms Control monitors, Fauzan 25 Oct 2026) ----------
 
 export type ArmedJobKind = 'BODYGUARD' | 'CIT' | 'CDM' | 'CASH_VAULT';
-export type ArmedJobStatus = 'scheduled' | 'in_progress' | 'completed' | 'delayed' | 'incident';
+/** cancelled: called off before it started (flow gap 9, Fauzan 28 Nov 2026); its firearms are released. */
+export type ArmedJobStatus = 'scheduled' | 'in_progress' | 'completed' | 'delayed' | 'incident' | 'cancelled';
 
 /** One armed job run by a licensed company: close protection, cash-in-transit, cash deposit machine service or cash vaulting. */
 export interface ArmedJob {
@@ -2255,6 +2324,8 @@ export interface ArmedJob {
   states?: string[];
   /** Police approval when the job takes arms out of the home state (Fauzan, 25 Oct 2026). */
   policeApproval?: PoliceRef | null;
+  /** Flow gap 9: who called the job off and why, and the firearms that were booked for it and are now free. */
+  cancelled?: { by: string; byId: Id; at: IsoDateTime; reason: string; releasedFirearmIds: Id[] } | null;
 }
 
 /** A police notice or approval: its reference and date. */
@@ -3067,6 +3138,8 @@ export interface Quotation {
   nepaliGuards?: number;
   /** C10: the cost check worked out when it was drafted and again when it was submitted. */
   costCheck?: import('./quotation-cost').QuotationCostCheck;
+  /** Build 6 (Fauzan, 28 Nov 2026): the margin floor at submit or approval; under it the CEO approved. */
+  marginFloor?: { floorPct: number; overheadPct: number; marginPct: number | null; needsCeo: boolean; text: string; ceo?: { by: string; at: IsoDateTime; reason: string } };
 }
 
 /**
@@ -3074,6 +3147,9 @@ export interface Quotation {
  * current provider, risks) and surveys the site before it proposes a price. A lead also open at another group company
  * is shown as a conflict, so two of our companies do not chase the same client unknowingly.
  */
+export type LeavingCause = 'pay' | 'better_offer' | 'hours' | 'site' | 'supervisor' | 'personal' | 'health' | 'discipline' | 'other';
+export const LEAVING_CAUSE_LABEL: Record<LeavingCause, string> = { pay: 'Pay', better_offer: 'Better offer elsewhere', hours: 'Hours or shifts', site: 'Site conditions', supervisor: 'Supervisor or OM', personal: 'Personal or family', health: 'Health', discipline: 'Discipline', other: 'Other' };
+
 export interface SalesLead {
   id: Id;
   companyId: Id;
@@ -3201,6 +3277,8 @@ export interface User {
   assetRole?: 'director';
   /** D8 (23 Nov 2026): set on the signed-in user only, while an approved delegation line makes them acting Asset Director. Never stored. */
   actingAssetDirector?: { holderName: string; to: IsoDate | null } | null;
+  /** Acting head (Fauzan, 29 Nov 2026): set on the signed-in user only, while a head has named them to act. Never stored. */
+  acting?: { lineId: Id; holderId: Id; holderName: string; post: string; to: IsoDate } | null;
   /**
    * Foreign Worker Management (Fauzan, 26 Oct 2026): FWM Manager, Deputy Manager, 3 FWM Executives and a driver cum
    * despatch. The despatch carries papers and runs errands; he does not open worker records or payslips.
@@ -3241,7 +3319,7 @@ export interface User {
    */
   monthlySalary?: number;
   /** A system sign-in for a connected app (the JA Group app feed), never a person; it cannot sign in to screens. */
-  integration?: 'ja' | 'door' | 'planner' | 'analytics' | 'inhouse' | 'cms' | 'tracker' | 'am' | 'whatsapp' | 'tender_watcher' | 'teams_approvals' | 'report_maker';
+  integration?: 'ja' | 'door' | 'planner' | 'analytics' | 'inhouse' | 'cms' | 'tracker' | 'am' | 'whatsapp' | 'tender_watcher' | 'teams_approvals' | 'report_maker' | 'sql_connector';
 
   /** For a far-branch manager (Fauzan, 27 Oct 2026): the branch they run. */
   branchId?: Id;
@@ -3273,6 +3351,11 @@ export interface User {
   deputyOf?: string[];
   /** Org chart: the manager this person was put under by a head, the HR Director or the CEO (from prima.org_lines). */
   reportsToId?: Id;
+  /**
+   * Sector head (Fauzan, 28 Nov 2026): the licensed companies this company head also leads as a sector head (at most 5,
+   * their own among them). Filled from prima.post_sectors when users are read (staff-posts.ts); never from the browser.
+   */
+  sectorOf?: Id[];
 }
 
 /**
@@ -3353,6 +3436,8 @@ export interface InsuranceClaim {
   id: Id;
   companyId: Id;
   policyId: Id;
+  /** Flow gap 4: the case it was opened from, with its photos and report. Older claims have none. */
+  caseId?: Id | null;
   ref: string;
   what: string;
   incidentOn: IsoDate;
@@ -3421,6 +3506,7 @@ export interface Dataset {
   dutyRegisterRecs: import('./duty-registers').RegRec[];
   /** FWM check gaps (Fauzan, 23 Nov 2026): exit files, absconding cases, quotas and caseload (module fw-gaps-v1). */
   fwGapRecs: import('./fw-gaps').FwGapRec[];
+  integrityRecs: import('./integrity').IntegrityRec[];
   /** Part U: stock counts, variance, week closes, adjustments, disposal cases, damage charges, monthly reports. */
   inventoryRecs: import('./inventory-control').InvRec[];
   amRentalRecs: import('./am-rental').RentRec[];
@@ -3482,6 +3568,12 @@ export interface Dataset {
   sqlPostings: import('./sql-posting').SqlPostingJob[];
   /** B1 (Fauzan, 11 Nov 2026): who prepares each company's guard pay run, named by the Company Manager. Append only. */
   guardPayPreparers: GuardPayPreparerEntry[];
+  /** Site P&L (Fauzan, 27 Nov 2026): client deductions and site expenses Finance records per site and month. Append only. */
+  sitePnlEntries: import('./site-pnl').SitePnlEntry[];
+  /** Site P&L month close per company, with the frozen statements. Append only; the newest is in force. */
+  sitePnlCloses: import('./site-pnl').SitePnlClose[];
+  /** Team award checks per site (marketing credit, KPI score, collection). Append only; the newest is in force. */
+  siteTeamMarks: import('./team-commission').SiteTeamMark[];
   sqlPostingExceptions: import('./sql-posting').SqlPostingException[];
   rbaTraceReviews: RbaTraceReview[];
   ethicsDeclarations: EthicsDeclaration[];
@@ -3679,11 +3771,22 @@ export interface Dataset {
   orgLines: import('./org-structure').OrgLine[];
   orgUnits: import('./org-structure').OrgUnit[];
   accountRequests: import('./accounts-access').AccountRequest[];
+  /** Staff posts (Fauzan, 28 Nov 2026; module staff-posts-v1): each post change, and HR's job description lines per post. */
+  postChanges: import('./staff-posts').PostChange[];
+  postNotes: import('./staff-posts').PostNote[];
+  postSectors: import('./sectors').PostSector[];
+  postPlans: import('./staff-posts').PostPlan[];
+  /** Train my team (Fauzan, 28 Nov 2026; module team-training-v1): coaching signs, new manager tracks, handovers. */
+  coachSigns: import('./team-training').CoachSign[];
+  leadTracks: import('./team-training').LeadTrack[];
+  postHandovers: import('./team-training').PostHandover[];
   archiveFiles: import('./archive').ArchiveFile[];
   /** Prima agent (23 Nov 2026): team and personal skills, and each person's own style. Module assistant-v1. */
   assistantMemory: import('./assistant').AssistantMemoryRow[];
   sharedLogins: import('./shared-logins').SharedLogin[];
   sharedLoginKinds: import('./shared-logins').SharedLoginKindRow[];
+  /** HR's payment request types on or off, set by the ACT Director (Fauzan, 28 Nov 2026). Module request-types-v1. */
+  requestTypeSwitches: import('./finance-requests').RequestTypeSwitch[];
   hrLists: import('./hr-lists').HrList[];
   /** D1 (Fauzan, 23 Nov 2026): what the Chief of Staff hands to the Deputy or the HR Administrator (module cos-cover-v1). */
   cosCover: import('./hr').CosCoverRow[];
@@ -3718,6 +3821,15 @@ export interface Dataset {
   timeSlipSettings: TimeSlipSetting[];
   /** A9 (Fitri package): office staff overtime claims, paid in the staff payroll run only when HR switches overtime on. */
   staffOtClaims: StaffOtClaim[];
+  /** Flow gap 7: the yearly pay review per employer and year (module pay-review-v1). */
+  payReviews: PayReview[];
+  /** The last five gaps (Fauzan, 29 Nov 2026; module five-gaps-v1): acting heads, keys, lost and found, mandatory leave. */
+  actingHeads: ActingHead[];
+  siteKeys: SiteKey[];
+  /** Signed-in computers (Fauzan, 29 Nov 2026; module web-sessions-v1): one line per signed-in browser tab. */
+  webSessions: import('./web-sessions').WebSession[];
+  lostItems: LostItem[];
+  mandatoryLeave: MandatoryLeaveSetting[];
   warrantyClaims: import('./warranty-claims').WarrantyClaim[];
   /** Company paper library for tenders (Marketing item AH7, 23 Nov 2026; module company-papers-v1, not installed until Fauzan says). */
   companyPapers: import('./company-papers').CompanyPaper[];
@@ -4162,7 +4274,9 @@ export interface ExpenseRequest {
   requestedBy: string;
   createdAt: IsoDateTime;
   /** head_check: an admin executive prepared it; the company head checks and sends it (company admin D1, 23 Nov 2026). */
-  status: 'draft' | 'head_check' | 'submitted' | 'cos_approved' | 'approved' | 'returned' | 'rejected';
+  /** withdrawn: the requester took it back before the final approval (flow gaps batch 4, 29 Nov 2026). */
+  status: 'draft' | 'head_check' | 'submitted' | 'cos_approved' | 'approved' | 'returned' | 'rejected' | 'withdrawn';
+  withdrawn?: { by: string; byId: Id; at: IsoDateTime; reason: string } | null;
   submittedAt: IsoDateTime | null;
   /** The company head's check of an executive's office request, with the comment. */
   headCheck?: HostelBillStep | null;
@@ -4207,6 +4321,11 @@ export interface ClientComplaint {
   resolvedBy: string | null;
   resolution: string | null;
   docIds: Id[];
+  /**
+   * Flow gaps batch 4 (29 Nov 2026): the client said it is not fixed. Each reopening keeps the earlier resolution here
+   * and clears resolvedAt, so the complaint is open again.
+   */
+  reopened?: { at: IsoDateTime; by: string; byId: Id; via: ClientFeedbackVia; reason: string; earlier: { at: IsoDateTime; by: string | null; resolution: string | null } }[];
 }
 
 export interface ClientAccount {
@@ -4297,6 +4416,12 @@ export interface ClientAccount {
   }[];
   /** When offboarding started (Client CRM), to count clients lost in a period. */
   offboardedAt?: IsoDateTime | null;
+  /** The client's signed orders for hours above the contract (profit controls, Fauzan 28 Nov 2026). */
+  extraOrders?: import('./profit-controls').ExtraWorkOrder[];
+  /** Collection steps Finance took on overdue invoices (profit controls). */
+  collections?: import('./profit-controls').ClientCollectionLog[];
+  /** The CEO's decision on a client 90 days overdue (profit controls). */
+  overdueDecision?: import('./profit-controls').ClientOverdueDecision | null;
   /** Client due diligence before taking the client on, reviewed yearly or at renewal (PIKM/ISO review, 5 Nov 2026). */
   diligence?: import('./client-quality').ClientDiligence | null;
 }
@@ -4348,7 +4473,18 @@ export interface ClientRenewal {
   endsOn: IsoDate;
   openedAt: IsoDateTime;
   /** The company manager decides whether to renew, on what price, or let it go. */
-  decision: { choice: ClientRenewalDecision; pricePct: number; reason: string; by: string; at: IsoDateTime } | null;
+  decision: {
+    choice: ClientRenewalDecision;
+    pricePct: number;
+    reason: string;
+    by: string;
+    at: IsoDateTime;
+    /** The price change the cost check suggested when it was decided (profit controls, 28 Nov 2026). */
+    suggestedPct?: number | null;
+    /** Renewing below the suggested price needs the CEO before the offer goes. */
+    needsCeo?: boolean;
+    ceo?: { approve: boolean; reason: string; by: string; byId: Id; at: IsoDateTime } | null;
+  } | null;
   /** The renewal offer sent to the client, with proof. */
   proposal: { at: IsoDateTime; by: string; docId: Id } | null;
   /** The client's answer. Accepted needs the signed renewal and the new end date. */
@@ -4475,7 +4611,13 @@ export interface StaffClaim {
     cosReasons: string[];
   } | null;
   /** HR checks every claim, then the COO approves it (Fauzan, 26 Oct 2026: all claims approved by the COO). */
-  status: 'submitted' | 'cos_approved' | 'hr_checked' | 'approved' | 'rejected';
+  /**
+   * returned: sent back to the staff member to fix, with the reason; withdrawn: taken back by the staff member before
+   * it was approved (flow gap 5, Fauzan 28 Nov 2026). Either way the receipts go back to the staff member's wallet.
+   */
+  status: 'submitted' | 'cos_approved' | 'hr_checked' | 'approved' | 'rejected' | 'returned' | 'withdrawn';
+  /** Flow gap 5: who sent it back or took it back, when and why. */
+  changed?: HostelBillStep | null;
   cosApproval: HostelBillStep | null;
   hrDecision: HostelBillStep | null;
   cooDecision?: HostelBillStep | null;
@@ -4509,11 +4651,14 @@ export interface TripApproval {
   date: IsoDate;
   destination: string;
   purpose: string;
-  status: 'pending' | 'approved' | 'rejected';
+  /** withdrawn: called off while waiting; cancelled: an approved trip that will not be made (flow gaps batch 4, 29 Nov 2026). */
+  status: 'pending' | 'approved' | 'rejected' | 'withdrawn' | 'cancelled';
   decision: HostelBillStep | null;
   /** The travel claim that used it; a trip is claimed once. */
   claimId: Id | null;
   createdAt: IsoDateTime;
+  /** Who withdrew or cancelled it, and why. */
+  called?: { by: string; byId: Id; at: IsoDateTime; reason: string } | null;
 }
 
 // ---------- Staff payroll (Fauzan, 27 Oct 2026) ----------
@@ -4550,6 +4695,10 @@ export interface StaffPayLine {
   taxable?: number;
   epfEe: number;
   epfEr: number;
+  /** Group board pay: the EPF employee share the company pays instead of deducting it (part of epfEe at KWSP). */
+  epfEeBorne?: number;
+  /** Group board pay: directors need no SOCSO, so no SOCSO, EIS or LINDUNG (Fauzan, 29 Nov 2026). */
+  socsoOff?: boolean;
   socsoEe: number;
   socsoEr: number;
   /** LINDUNG 24 Jam, employee only, kept apart from normal SOCSO (Fauzan, 27 Oct 2026). */
@@ -4620,6 +4769,41 @@ export interface StaffPayRun {
   returns: (StaffPayStep & { from: StaffPayStage })[];
   /** The EPF and PERKESO tables the run used (id and version), so a later check knows which schedule applied. */
   tables?: { id: string; version: string; status: string }[];
+  /** Flow gap 2 (Fauzan, 28 Nov 2026): fixes after payday, arrears owed and salaries the bank did not pay. */
+  afterPay?: StaffPayFix[];
+  /** Flow gap 2: arrears from earlier months paid in this run (their ids), marked paid when this run is paid. */
+  arrearsIds?: Id[];
+}
+
+/**
+ * A fix after payday (flow gap 2, Fauzan 28 Nov 2026 "All 9 gaps").
+ * - arrears: the person was paid too little, or a joiner was left out. HR records it with a reason; the Chief of Staff
+ *   (or Deputy) approves it, never the person who raised it; it is then paid in the next month's run as its own line,
+ *   so EPF, SOCSO, EIS and PCB are worked out with that month's pay, and the COO sees it there.
+ * - repay: the bank did not pay a salary (rejected, closed account). Finance records it; HR confirms the account on
+ *   record is now right; another Finance person pays it again and records the bank reference.
+ */
+export interface StaffPayFix {
+  id: Id;
+  kind: 'arrears' | 'repay';
+  personId: Id;
+  staffNo: string;
+  name: string;
+  amount: number;
+  reason: string;
+  raised: StaffPayStep;
+  /** arrears: the Chief of Staff's approval; repay: HR's confirmation that the account is right. */
+  approved: StaffPayStep | null;
+  refused: StaffPayStep | null;
+  status: 'waiting' | 'approved' | 'in_run' | 'paid' | 'refused';
+  /** arrears: the run that pays it. */
+  inRunId?: Id | null;
+  paid?: (StaffPayStep & { bankRef: string; paidOn: IsoDate }) | null;
+  /**
+   * arrears only (review fix, 29 Nov 2026): paid by Finance on its own because no payroll month will pay that person
+   * any more (they left, or moved employer). HR declares EPF, SOCSO, EIS and PCB on the payment by hand.
+   */
+  outsideRun?: boolean;
 }
 
 // ---------- Contracts and site mobilisation (V3, V6 amendment; consolidated plan W-contracts) ----------
@@ -4714,6 +4898,17 @@ export interface Contract {
   endOn: IsoDate;
   /** The day it was terminated early (Fauzan, 2 Nov 2026: billing stops there and the end follow-ups open). */
   endedOn?: IsoDate | null;
+  /** Flow gaps batch 4 (29 Nov 2026): published shifts after the last day taken off the roster when the contract ended. */
+  rosterCleared?: {
+    count: number;
+    siteIds: Id[];
+    after: IsoDate;
+    at: IsoDateTime;
+    /** Review fix (29 Nov 2026): published shifts kept because another standing contract covers their date. */
+    kept?: number;
+    /** The first and last shift date taken off, or null when none was. */
+    dates?: { from: IsoDate; to: IsoDate } | null;
+  } | null;
   versions: ContractVersion[];
   mobilisation: MobItem[];
   /** Site Ready-to-Operate Certificate: the company manager signs once every critical item is done. */
@@ -4722,6 +4917,8 @@ export interface Contract {
   history: { at: IsoDateTime; by: string; from: ContractState | null; to: ContractState; note: string }[];
   /** The signed CMS service for this contract (masterplan §191, 3 Nov 2026). Null until the company records it. */
   cmsService?: CmsService | null;
+  /** Reprices proposed after the monthly cost check (profit controls, Fauzan 28 Nov 2026), newest last. */
+  reprices?: import('./profit-controls').ContractReprice[];
   // ----- Real use (5 Nov 2026). All optional, so older records stay valid. -----
   /** The paper that opened the contract: a signed contract or a letter of award, with its copy and the client's PO. */
   paper?: { kind: 'contract' | 'loa'; docId: Id | null; poRef: string | null } | null;
@@ -4733,6 +4930,26 @@ export interface Contract {
   renewals?: ContractRenewal[];
   /** Copy of each signed variation, by version number. */
   variationDocs?: { version: number; docId: Id }[];
+  /** Flow gap 3 (Fauzan, 28 Nov 2026): the won tender or accepted quotation the contract was started from, and its price. */
+  source?: ContractSource | null;
+}
+
+/**
+ * Flow gap 3: where a contract came from. The approved monthly price is carried over; a contract below it needs the
+ * company manager's reason and the COO's confirmation before it goes live.
+ */
+export interface ContractSource {
+  kind: 'tender' | 'quotation';
+  id: Id;
+  ref: string;
+  /** The approved monthly price (the accepted quotation, or the tender's estimated monthly value); null when not known. */
+  quoted: number | null;
+  /** What the contract bills in its first month. */
+  contracted: number;
+  belowQuote: boolean;
+  /** The company manager's reason for a price below the approved one. */
+  reason: string | null;
+  coo: { by: string; byId: Id; at: IsoDateTime; note: string } | null;
 }
 
 // ---------- IT department (Fauzan, 27 Oct 2026) ----------
@@ -5183,7 +5400,8 @@ export interface ItAccessRequest {
   askedById: Id;
   askedBy: string;
   at: IsoDateTime;
-  status: 'waiting' | 'approved' | 'rejected';
+  /** withdrawn: taken back by IT before the CEO decided (flow gap 5, 28 Nov 2026); decidedBy then names who took it back. */
+  status: 'waiting' | 'approved' | 'rejected' | 'withdrawn';
   decidedBy: string | null;
   decidedAt: IsoDateTime | null;
   decisionNote: string;
@@ -5275,6 +5493,8 @@ export interface FinStatus {
   payments?: FinPayment[];
   /** Payment requests from the company head (Fauzan, 1 Nov 2026). */
   requests?: FinRequest[];
+  /** People the company head named to submit payment requests too (Fauzan, 29 Nov 2026: "Company leader or the person needed"). */
+  requestSubmitters?: { userId: Id; name: string; by: string; byId: Id; at: IsoDateTime; reason: string }[];
   closes?: FinClose[];
   /** Part 2 (31 Oct 2026): verified payees, loaded bank statements, monthly ageing, SST and the financial plan. */
   monthly?: FinPackItem[];
@@ -5370,6 +5590,12 @@ export interface FinStatus {
   siteTargets?: import('./finance-site-checks').FinSiteTargets;
   /** F2, on PWVSB's row: shared monthly costs per guard (transport for foreign guards, uniform, equipment). */
   siteCostRates?: import('./finance-site-checks').FinSiteCostRates;
+  /**
+   * Site overhead rates (Model 4B site P&L, Fauzan 28 Nov 2026): HQ administration, bad debt provision and financing as
+   * percent of a site's income before SST, each set from the start of a quarter by the FD or the CEO; locked once the
+   * quarter starts. Group settings only (on the group Finance row).
+   */
+  siteOverheadRates?: { history: { from: string; rates: { hqAdminPct: number | null; badDebtPct: number | null; financingPct: number | null }; set: FinSign }[] };
   /** Claims submitted to government clients and their follow-up until paid (Fauzan, 2 Nov 2026). */
   govtClaims?: import('./finance-billing').FinGovtClaim[];
   /** Agreements to stamp, their STAMPS certificates, and refunds of duty on cancelled agreements (Fauzan, 2 Nov 2026). */
@@ -6200,6 +6426,9 @@ export interface PurSupplier {
   /** Conflict-of-interest declaration and anti-bribery acknowledgement (MACC Act s.17A, TRUST). */
   coiDeclaredOn: IsoDate | null;
   abcAckOn: IsoDate | null;
+  /** Recheck T20 (28 Nov 2026): the signed forms behind the two dates. */
+  coiFormIds?: Id[];
+  abcFormIds?: Id[];
   /** Last yearly due-diligence review. */
   reviewedOn: IsoDate | null;
   blocked: { by: string; at: IsoDateTime; note: string } | null;
@@ -6246,6 +6475,12 @@ export interface PurRequest {
   tiers: PurTier[];
   approvals: (PurStep & { tier: PurTier })[];
   /**
+   * Split purchase check (Fauzan, 29 Nov 2026, rule FIVE-GAPS): within the CEO's purchase limit, but with other purchases
+   * of the same company from the same supplier or for the same item in the last 14 days, together over the limit. It
+   * goes to the full chain, and the approvers see the other requests.
+   */
+  splitWith?: { refs: string[]; together: number; limit: number } | null;
+  /**
    * D3 (Fauzan, 23 Nov 2026): the online listing (index in online) chosen as the source instead of a supplier quote.
    * Allowed up to the CEO's online buying limit; Finance approves the payment before it is ordered, and the platform's
    * receipt stands in for the e-Invoice. Null or missing: a supplier quote was chosen.
@@ -6260,8 +6495,11 @@ export interface PurRequest {
    * follow within 3 working days (quotesDue); the CEO sees it afterwards and marks it seen.
    */
   urgent?: { reason: string; by: string; byId: Id; at: IsoDateTime; quotesDue: IsoDate; ceoSeen: PurStep | null } | null;
-  status: 'quoting' | 'awaiting_approval' | 'approved' | 'rejected' | 'ordered' | 'received' | 'posted';
+  /** cancelled: no longer wanted, or the supplier cannot supply, before the goods arrive (flow gap 5, 28 Nov 2026). */
+  status: 'quoting' | 'awaiting_approval' | 'approved' | 'rejected' | 'ordered' | 'received' | 'posted' | 'cancelled';
   rejected: PurStep | null;
+  /** Flow gap 5: who cancelled it and why; after an order, the supplier was told. */
+  cancelled?: PurStep | null;
   /** expectedOn: the delivery date the supplier promised (23 Nov 2026); older orders have none (Unknown). */
   po: { ref: string; by: string; at: IsoDateTime; amount: number; expectedOn?: IsoDate | null } | null;
   /** When Procurement sent it for approval (23 Nov 2026, for the Work KPIs); older requests have none. */
@@ -6274,6 +6512,11 @@ export interface PurRequest {
   siteRequestIds?: Id[];
   invoice: { eInvoiceUuid: string; number: string; amount: number; by: string; at: IsoDateTime } | null;
   match: { ok: boolean; notes: string[]; by: string; at: IsoDateTime } | null;
+  /**
+   * Flow gap 6 (Fauzan, 28 Nov 2026): goods sent back to the supplier. Each return stays open until the replacement is
+   * received or the credit note is recorded, and while one is open the purchase is not posted for payment.
+   */
+  returns?: PurReturn[];
   posted: { sqlRef: string; by: string; at: IsoDateTime } | null;
   /**
    * Earlier rounds that were rejected, kept as they were when the request was corrected and sent again (Arisha main
@@ -6292,6 +6535,22 @@ export interface PurRequest {
     rejected: PurStep;
     reopened: PurStep;
   }[];
+}
+
+/** Flow gap 6: one return to the supplier, per line. */
+export interface PurReturn {
+  id: Id;
+  /** Pieces sent back, per line of the request. */
+  qty: number[];
+  why: string;
+  /** The supplier's return or RMA reference, or the delivery note the goods went back on. */
+  ref: string;
+  opened: PurStep & { docIds: Id[] };
+  status: 'open' | 'replaced' | 'credited';
+  /** The replacement pieces received into the store (good only). */
+  replaced: (PurStep & { qty: number[]; doNo: string }) | null;
+  /** The supplier's credit note. */
+  credited: (PurStep & { number: string; amount: number }) | null;
 }
 
 export interface StockItem {
@@ -6646,7 +6905,8 @@ export interface FlexRequest {
   to: IsoDate | null;
   requestedAt: IsoDateTime;
   answerBy: IsoDate;
-  status: 'pending' | 'approved' | 'refused';
+  /** withdrawn: taken back by the staff member before HR answered (flow gap 5, 28 Nov 2026). */
+  status: 'pending' | 'approved' | 'refused' | 'withdrawn';
   decidedBy: string | null;
   decidedById: Id | null;
   decidedAt: IsoDateTime | null;
@@ -6684,6 +6944,21 @@ export interface Vacancy {
   state?: string | null;
   /** The job advert for social media, once the vacancy is open (rule HR-JOB-ADVERT). */
   advert?: VacancyAdvert | null;
+  /**
+   * PERKESO vacancy notices (EIS Act s.45F, from 2 January 2027; rule HR-PERKESO-VACANCY): before the post is filled,
+   * and within 7 days after. Recorded by HR or the company with PERKESO's reference; Prima never files itself.
+   */
+  perkeso?: { vacancy: VacancyPerkesoNotice | null; filled: VacancyPerkesoNotice | null } | null;
+}
+
+export interface VacancyPerkesoNotice {
+  by: string;
+  byId: Id;
+  at: IsoDateTime;
+  /** The reference or vacancy number PERKESO (MYFutureJobs) gave. */
+  ref: string;
+  /** The day the notice was made, if not today. */
+  on: IsoDate;
 }
 
 /**
@@ -6702,6 +6977,8 @@ export interface Applicant {
   source: 'facebook' | 'instagram' | 'linkedin' | 'tiktok' | 'jobstreet' | 'walk_in' | 'referral' | 'other';
   appliedOn: IsoDate;
   status: 'new' | 'shortlisted' | 'interview' | 'offered' | 'hired' | 'rejected' | 'withdrawn';
+  /** Flow gaps batch 4 (29 Nov 2026): the staff record HR added for a hired applicant, and the start day. */
+  joined?: { personId: Id; staffNo: string; startOn: IsoDate; by: string; byId: Id; at: IsoDateTime } | null;
   interviewAt: IsoDateTime | null;
   addedBy: string;
   addedById: Id;
@@ -7805,7 +8082,7 @@ export interface FinArCase {
 
 /** One step on a payment request (Fauzan, 1 Nov 2026). */
 export interface FinRequestStep {
-  step: 'head_approved' | 'verified' | 'approved' | 'returned' | 'resubmitted' | 'cancelled' | 'payment_linked';
+  step: 'head_approved' | 'od_approved' | 'verified' | 'approved' | 'returned' | 'resubmitted' | 'cancelled' | 'payment_linked';
   by: string;
   byId: Id;
   at: IsoDateTime;
@@ -7816,6 +8093,18 @@ export interface FinRequestStep {
  * A payment request created by the company head (Fauzan, 1 Nov 2026): department head, then Finance checks the
  * calculation, then the COO (or the FD for Finance) approves, then Finance pays it. See finance-requests.ts.
  */
+export type FinRequestKind =
+  | 'general'
+  | 'guard_pay'
+  | 'cleaner_pay'
+  | 'ops_fuel'
+  | 'ops_claim'
+  | 'vehicle_service'
+  | 'asset_cover'
+  | 'hostel_transit'
+  | 'jv_expense'
+  | 'loan_disbursement';
+
 export interface FinRequest {
   id: Id;
   companyId: Id;
@@ -7830,7 +8119,14 @@ export interface FinRequest {
   /** How the amount was worked out; Finance checks it. */
   calc: string;
   evidence: string[];
-  status: 'head_review' | 'finance_verify' | 'final_approval' | 'approved' | 'returned' | 'cancelled';
+  /**
+   * The request type (rule FIN-REQUEST-KINDS, from HR's Teams Approvals templates, 28 Nov 2026). Older requests have none
+   * and read as 'general'.
+   */
+  kind?: FinRequestKind;
+  /** The type's own fields (pay month, vehicle number, hostel and dates...), in the order the form asks them. */
+  details?: { key: string; label: string; value: string }[];
+  status: 'head_review' | 'od_review' | 'finance_verify' | 'final_approval' | 'approved' | 'returned' | 'cancelled';
   created: { by: string; byId: Id; at: IsoDateTime; comment: string };
   steps: FinRequestStep[];
   /** The Finance payment prepared from it, once approved. */
@@ -8915,6 +9211,14 @@ export interface TimeSlip {
   to: string;
   minutes: number;
   reason: string;
+  /**
+   * 'personal' (the default; the hours are worked back) or 'official': out of the office on the company's work, such as
+   * a bank, a client or a government office (HR Admin's "kebenaran urusan rasmi keluar pejabat", 28 Nov 2026). An
+   * official slip is approved the same way and HR is told, but nothing is worked back or taken from leave.
+   */
+  purpose?: 'personal' | 'official';
+  /** Official slips: where the person goes. */
+  place?: string;
   requestedAt: IsoDateTime;
   status: 'pending' | 'approved' | 'refused' | 'cancelled';
   decidedBy: string | null;
@@ -9989,4 +10293,135 @@ export interface GuardPayPreparerEntry {
   by: string;
   byId: Id;
   at: IsoDateTime;
+}
+
+/**
+ * Flow gap 7 (Fauzan, 28 Nov 2026 "All 9 gaps"): one yearly pay review per employer. HR proposes each office staff
+ * member's increment and bonus against the appraisal score and the budget; the Chief of Staff or Deputy approves it
+ * (never the person who prepared it); the Vice Chairman consents (recorded for him by the CoS, the Deputy or the HR
+ * Administrator); from the effective month HR applies the increments to basic pay and that month's payroll pays the bonus.
+ */
+export interface PayReview {
+  /** prv-<employer>-<year> */
+  id: Id;
+  companyId: Id;
+  year: string;
+  /** The month the increments start and the bonus is paid, YYYY-MM. */
+  effectivePeriod: string;
+  /** Budget: the increments' total a month, and the bonus total, RM. */
+  budgetIncrement: number;
+  budgetBonus: number;
+  status: 'draft' | 'submitted' | 'approved' | 'consented' | 'applied';
+  lines: PayReviewLine[];
+  prepared: { by: string; byId: Id; at: IsoDateTime };
+  /** Over the budget: why (needed to submit). */
+  overBudgetReason: string | null;
+  submitted: { by: string; byId: Id; at: IsoDateTime } | null;
+  approved: { by: string; byId: Id; at: IsoDateTime; note: string } | null;
+  /** Sent back to HR to change, newest last. */
+  returns: { by: string; byId: Id; at: IsoDateTime; note: string }[];
+  vc: { how: 'app' | 'call' | 'meeting' | 'letter'; givenOn: IsoDate; note: string; by: string; byId: Id; at: IsoDateTime } | null;
+  applied: { by: string; byId: Id; at: IsoDateTime; payChangeIds: Id[] } | null;
+}
+
+export interface PayReviewLine {
+  personId: Id;
+  staffNo: string;
+  name: string;
+  /** The closed appraisal rating for the year, if any. */
+  score: number | null;
+  basic: number;
+  /** RM a month added to basic pay. */
+  increment: number;
+  /** RM, paid once in the effective month. */
+  bonus: number;
+  note: string;
+}
+
+// ---------- The last five gaps (Fauzan, 29 Nov 2026) ----------
+
+/** The head's job fields the acting person holds for the dates (copied when the head names them). */
+export interface ActingGrant {
+  role?: 'company_manager';
+  headOf?: string[];
+  itRole?: 'manager';
+  procRole?: 'manager';
+  fwmRole?: 'manager';
+  marketingRole?: 'manager';
+  actRole?: 'lead';
+  assetRole?: 'director';
+}
+
+/** A head names who acts for them while away ("head can delegate his acting", Fauzan 29 Nov 2026). */
+export interface ActingHead {
+  id: Id;
+  /** The company of the post, or the group employer for a central department. */
+  companyId: Id;
+  holderId: Id;
+  holderName: string;
+  /** The post in words, e.g. "Company Manager" or "IT Manager". */
+  post: string;
+  actingId: Id;
+  actingName: string;
+  grant: ActingGrant;
+  from: IsoDate;
+  to: IsoDate;
+  reason: string;
+  by: string;
+  byId: Id;
+  at: IsoDateTime;
+  ended: { by: string; byId: Id; at: IsoDateTime; note: string } | null;
+}
+
+export type SiteKeyEvent = 'add' | 'hand_over' | 'return' | 'lost' | 'found' | 'retire';
+
+/** Site and office keys register (W8): who holds each key, handed over and returned. */
+export interface SiteKey {
+  id: Id;
+  companyId: Id;
+  /** null: a key of the company office. */
+  siteId: Id | null;
+  label: string;
+  copies: number;
+  status: 'in_office' | 'out' | 'lost' | 'retired';
+  holder: { name: string; personId: Id | null; since: IsoDateTime } | null;
+  log: { action: SiteKeyEvent; at: IsoDateTime; by: string; byId: Id; to?: string; note: string }[];
+  by: string;
+  byId: Id;
+  at: IsoDateTime;
+}
+
+/** Lost and found at a site or office (W9): logged with a photo, kept, handed back against a signature. */
+export interface LostItem {
+  id: Id;
+  ref: string;
+  companyId: Id;
+  siteId: Id | null;
+  what: string;
+  where: string;
+  foundOn: IsoDate;
+  foundBy: string;
+  keptAt: string;
+  docIds: Id[];
+  status: 'held' | 'returned' | 'to_police' | 'disposed';
+  closed: { action: 'returned' | 'to_police' | 'disposed'; to: string; note: string; docIds: Id[]; by: string; byId: Id; at: IsoDateTime } | null;
+  by: string;
+  byId: Id;
+  at: IsoDateTime;
+}
+
+/** Mandatory leave for staff in money posts (W7), set by the Chief of Staff. One row per year. */
+export interface MandatoryLeaveSetting {
+  id: Id;
+  /** Always the group employer: the CoS keeps one list. */
+  companyId: Id;
+  year: string;
+  /** Days in a row of approved annual leave each listed person takes in the year. */
+  days: number;
+  staff: { userId: Id; name: string; post: string }[];
+  reason: string;
+  by: string;
+  byId: Id;
+  at: IsoDateTime;
+  history: { at: IsoDateTime; by: string; days: number; count: number; reason: string }[];
 }

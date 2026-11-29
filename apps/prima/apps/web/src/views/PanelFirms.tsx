@@ -1,4 +1,5 @@
 import { Select } from '../SearchSelect';
+import { Named } from '../named';
 import { useState } from 'react';
 import { api } from '../api';
 import { Chip, Drawer, ErrorNotice, Loading, dateLabel, useAction, useLoad } from '../ui';
@@ -66,18 +67,18 @@ export function PanelFirmsPanel() {
       )}
       {data.installed && kinds.length > 0 && (
         <div className="row">
-          <Select aria-label="Kind of firm" value={kinds.includes(kind) ? kind : kinds[0]} onChange={(e) => setKind(e.target.value as Kind)}>
+          <Named label="Kind of firm"><Select aria-label="Kind of firm" value={kinds.includes(kind) ? kind : kinds[0]} onChange={(e) => setKind(e.target.value as Kind)}>
             {kinds.map((k) => (
               <option key={k} value={k}>
                 {KIND[k]}
               </option>
             ))}
-          </Select>
-          <input aria-label="Firm name" placeholder="Firm name" value={name} onChange={(e) => setName(e.target.value)} />
-          <input aria-label="Registration" placeholder="AF number or licence" value={regNo} onChange={(e) => setRegNo(e.target.value)} />
-          <input aria-label="Contact" placeholder="Contact person" value={contact} onChange={(e) => setContact(e.target.value)} />
-          <input aria-label="Fee basis" placeholder="How they charge" value={feeBasis} onChange={(e) => setFeeBasis(e.target.value)} />
-          <input aria-label="Appointed on" type="date" value={on} onChange={(e) => setOn(e.target.value)} />
+          </Select></Named>
+          <Named label="Firm name"><input aria-label="Firm name" value={name} onChange={(e) => setName(e.target.value)} /></Named>
+          <Named label="Registration"><input aria-label="Registration" placeholder="AF number or licence" value={regNo} onChange={(e) => setRegNo(e.target.value)} /></Named>
+          <Named label="Contact"><input aria-label="Contact" placeholder="Contact person" value={contact} onChange={(e) => setContact(e.target.value)} /></Named>
+          <Named label="Fee basis"><input aria-label="Fee basis" placeholder="How they charge" value={feeBasis} onChange={(e) => setFeeBasis(e.target.value)} /></Named>
+          <Named label="Appointed on"><input aria-label="Appointed on" type="date" value={on} onChange={(e) => setOn(e.target.value)} /></Named>
           <button
             className="btn btn-sm"
             disabled={act.busy}
@@ -149,7 +150,7 @@ export function PanelFirmsPanel() {
             <AdviserMoney r={r} year={data.year} canAgree={data.canAgreeBudget} reload={reload} />
             {r.canKeep && r.firm.status === 'active' && (
               <div className="row">
-                <input aria-label="Note" placeholder="Review note or reason" value={note} onChange={(e) => setNote(e.target.value)} />
+                <Named label="Note"><input aria-label="Note" placeholder="Review note or reason" value={note} onChange={(e) => setNote(e.target.value)} /></Named>
                 <button
                   className="btn btn-sm"
                   disabled={act.busy}
@@ -200,14 +201,14 @@ function AdviserMoney({ r, year, canAgree, reload }: { r: FirmRow; year: string;
       </div>
       {r.canKeep && active && (
         <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
-          <input
+          <Named label="Budget amount"><input
             aria-label="Budget amount"
             placeholder={`Budget ${year} (RM)`}
             inputMode="decimal"
             value={b.amount}
             onChange={(e) => setB({ ...b, amount: e.target.value })}
-          />
-          <input aria-label="Budget basis" placeholder="What it is based on" value={b.reason} onChange={(e) => setB({ ...b, reason: e.target.value })} />
+          /></Named>
+          <Named label="Budget basis"><input aria-label="Budget basis" placeholder="What it is based on" value={b.reason} onChange={(e) => setB({ ...b, reason: e.target.value })} /></Named>
           <button
             className="btn btn-sm"
             disabled={act.busy || !b.amount || b.reason.trim().length < 5}
@@ -221,9 +222,9 @@ function AdviserMoney({ r, year, canAgree, reload }: { r: FirmRow; year: string;
       )}
       {canAgree && r.canAgree && (
         <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
-          <input aria-label="Budget agreement note" placeholder="Reason for agreeing" value={b.note} onChange={(e) => setB({ ...b, note: e.target.value })} />
+          <Named label="Budget agreement note"><input aria-label="Budget agreement note" placeholder="Reason for agreeing" value={b.note} onChange={(e) => setB({ ...b, note: e.target.value })} /></Named>
           <button
-            className="btn btn-sm"
+            className="btn btn-sm btn-decide-yes"
             disabled={act.busy || !b.note.trim()}
             onClick={() => act.run(() => api.adviserMoneyStep(f.id, 'agree', { year, note: b.note }).then(reload), 'Budget agreed.')}
           >
@@ -233,16 +234,16 @@ function AdviserMoney({ r, year, canAgree, reload }: { r: FirmRow; year: string;
       )}
       {f.kind !== 'LAW' && r.canKeep && active && (
         <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
-          <input aria-label="Invoice number" placeholder="Invoice number" value={inv.no} onChange={(e) => setInv({ ...inv, no: e.target.value })} />
-          <input aria-label="Invoice date" type="date" value={inv.on} onChange={(e) => setInv({ ...inv, on: e.target.value })} />
-          <input
+          <Named label="Invoice number"><input aria-label="Invoice number" value={inv.no} onChange={(e) => setInv({ ...inv, no: e.target.value })} /></Named>
+          <Named label="Invoice date"><input aria-label="Invoice date" type="date" value={inv.on} onChange={(e) => setInv({ ...inv, on: e.target.value })} /></Named>
+          <Named label="Invoice amount"><input
             aria-label="Invoice amount"
             placeholder="Amount (RM)"
             inputMode="decimal"
             value={inv.amount}
             onChange={(e) => setInv({ ...inv, amount: e.target.value })}
-          />
-          <input aria-label="Invoice for" placeholder="What it is for" value={inv.forWhat} onChange={(e) => setInv({ ...inv, forWhat: e.target.value })} />
+          /></Named>
+          <Named label="Invoice for"><input aria-label="Invoice for" placeholder="What it is for" value={inv.forWhat} onChange={(e) => setInv({ ...inv, forWhat: e.target.value })} /></Named>
           <button
             className="btn btn-sm"
             disabled={act.busy || !inv.no.trim() || !inv.on || !inv.amount || inv.forWhat.trim().length < 3}
@@ -301,18 +302,18 @@ function AdviserMoney({ r, year, canAgree, reload }: { r: FirmRow; year: string;
                 : ''}
               {canAccept && (
                 <span className="row" style={{ gap: 6, display: 'inline-flex' }}>
-                  <input
+                  <Named label={`Service evidence ${i.no}`}><input
                     aria-label={`Service evidence ${i.no}`}
                     placeholder="Evidence, e.g. signed report ref"
                     value={accept[i.id]?.ref ?? ''}
                     onChange={(e) => setAccept({ ...accept, [i.id]: { note: accept[i.id]?.note ?? '', ref: e.target.value } })}
-                  />
-                  <input
+                  /></Named>
+                  <Named label={`What was delivered ${i.no}`}><input
                     aria-label={`What was delivered ${i.no}`}
                     placeholder="What was delivered"
                     value={accept[i.id]?.note ?? ''}
                     onChange={(e) => setAccept({ ...accept, [i.id]: { ref: accept[i.id]?.ref ?? '', note: e.target.value } })}
-                  />
+                  /></Named>
                   <button
                     className="btn btn-sm"
                     disabled={act.busy || !(accept[i.id]?.ref ?? '').trim() || (accept[i.id]?.note ?? '').trim().length < 5}
@@ -329,18 +330,18 @@ function AdviserMoney({ r, year, canAgree, reload }: { r: FirmRow; year: string;
               )}
               {canPostAp && (
                 <span className="row" style={{ gap: 6, display: 'inline-flex' }}>
-                  <input
+                  <Named label={`SQL Account document ${i.no}`}><input
                     aria-label={`SQL Account document ${i.no}`}
                     placeholder={`SQL Account payables no. (${entityId === 'pwvsb' ? 'PWVSB' : entityId} books)`}
                     value={ap[i.id]?.apRef ?? ''}
                     onChange={(e) => setAp({ ...ap, [i.id]: { postedOn: ap[i.id]?.postedOn ?? '', apRef: e.target.value } })}
-                  />
-                  <input
+                  /></Named>
+                  <Named label={`Posted on ${i.no}`}><input
                     aria-label={`Posted on ${i.no}`}
                     type="date"
                     value={ap[i.id]?.postedOn ?? ''}
                     onChange={(e) => setAp({ ...ap, [i.id]: { apRef: ap[i.id]?.apRef ?? '', postedOn: e.target.value } })}
-                  />
+                  /></Named>
                   <button
                     className="btn btn-sm btn-ghost"
                     disabled={act.busy || !(ap[i.id]?.apRef ?? '').trim() || !ap[i.id]?.postedOn}
@@ -357,12 +358,12 @@ function AdviserMoney({ r, year, canAgree, reload }: { r: FirmRow; year: string;
               )}
               {canCheck && (
                 <span className="row" style={{ gap: 6, display: 'inline-flex' }}>
-                  <input
+                  <Named label={`Check note ${i.no}`}><input
                     aria-label={`Check note ${i.no}`}
                     placeholder="Note (required)"
                     value={check[i.id] ?? ''}
                     onChange={(e) => setCheck({ ...check, [i.id]: e.target.value })}
-                  />
+                  /></Named>
                   <button
                     className="btn btn-sm"
                     disabled={act.busy || !(check[i.id] ?? '').trim()}

@@ -1,3 +1,5 @@
+import { Help } from '../help';
+import { Named } from '../named';
 import { useState } from 'react';
 import { api } from '../api';
 import { Chip, ErrorNotice, Loading, dateLabel, useAction, useLoad } from '../ui';
@@ -36,9 +38,9 @@ export function KitsPanel({ storeId = 'goodwill' }: { storeId?: string }) {
           </button>
         )}
       </div>
-      <p className="muted small">
+      <Help className="muted small">
         A set (for example a guard uniform) lists its parts. Each part is its own store item with its own stock, so a guard who needs only trousers is asked for the trousers alone. Asking for one set asks for every part. A set holds no stock of its own. To add a new set, first add it as a store item with no opening stock, then make it a set here.
-      </p>
+      </Help>
       {making && <MakeSet data={data} onDone={() => setMaking(false)} />}
       {data.kits.length === 0 && <p className="muted small">No sets yet.</p>}
       <div className="list">
@@ -112,16 +114,16 @@ function AddPart({ kit, onDone }: { kit: Kit; onDone: () => void }) {
       <strong>New part for {kit.name}</strong>
       <span className="muted small">The part starts with no stock. Stock comes in through goods received, or a storekeeper's witnessed opening count.</span>
       <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
-        <input className="input" aria-label="Part name" placeholder="Part (for example Epaulette, Badge, Trousers)" value={f.name} onChange={(e) => set({ name: e.target.value })} />
-        <input className="input" style={{ width: 120 }} aria-label="Item code" placeholder="Item code" value={f.sku} onChange={(e) => set({ sku: e.target.value })} />
-        <input className="input" style={{ width: 80 }} aria-label="Size" placeholder="Size" value={f.size} onChange={(e) => set({ size: e.target.value })} />
-        <select className="select" aria-label="Kind" value={f.kind} onChange={(e) => set({ kind: e.target.value })}>
+        <Named label="Part name"><input className="input" aria-label="Part name" placeholder="Part (for example Epaulette, Badge, Trousers)" value={f.name} onChange={(e) => set({ name: e.target.value })} /></Named>
+        <Named label="Item code"><input className="input" style={{ width: 120 }} aria-label="Item code" value={f.sku} onChange={(e) => set({ sku: e.target.value })} /></Named>
+        <Named label="Size"><input className="input" style={{ width: 80 }} aria-label="Size" value={f.size} onChange={(e) => set({ size: e.target.value })} /></Named>
+        <Named label="Kind"><select className="select" aria-label="Kind" value={f.kind} onChange={(e) => set({ kind: e.target.value })}>
           {KINDS.map(([v, l]) => (
             <option key={v} value={v}>
               {l}
             </option>
           ))}
-        </select>
+        </select></Named>
         <label className="small">
           In one set <input className="input" style={{ width: 60 }} aria-label="In one set" value={f.qty} onChange={(e) => set({ qty: e.target.value })} />
         </label>
@@ -158,15 +160,15 @@ function EditParts({ kitId, start, data, onDone }: { kitId: string; start: { sto
       <strong>Parts</strong>
       {parts.map((p, k) => (
         <div key={k} className="row small" style={{ gap: 6, flexWrap: 'wrap' }}>
-          <select className="select" aria-label={`Part ${k + 1}`} value={p.stockItemId} onChange={(e) => upd(k, { stockItemId: e.target.value })}>
+          <Named label={`Part ${k + 1}`}><select className="select" aria-label={`Part ${k + 1}`} value={p.stockItemId} onChange={(e) => upd(k, { stockItemId: e.target.value })}>
             <option value="">Choose a store item</option>
             {choices.map((it) => (
               <option key={it.id} value={it.id}>
                 {it.name} · in store {it.onHand}
               </option>
             ))}
-          </select>
-          <input className="input" style={{ width: 60 }} aria-label={`Part ${k + 1} in one set`} value={p.qty} onChange={(e) => upd(k, { qty: e.target.value })} />
+          </select></Named>
+          <Named label={`Part ${k + 1} in one set`}><input className="input" style={{ width: 60 }} aria-label={`Part ${k + 1} in one set`} value={p.qty} onChange={(e) => upd(k, { qty: e.target.value })} /></Named>
           <button className="btn btn-sm" onClick={() => setParts(parts.filter((_, i) => i !== k))}>
             Remove
           </button>
@@ -175,7 +177,7 @@ function EditParts({ kitId, start, data, onDone }: { kitId: string; start: { sto
       <button className="btn btn-sm" onClick={() => setParts([...parts, { stockItemId: '', qty: '1' }])}>
         Add a line
       </button>
-      <input className="input" aria-label="Reason" placeholder="Why the set changes" value={reason} onChange={(e) => setReason(e.target.value)} />
+      <Named label="Reason"><input className="input" aria-label="Reason" placeholder="Why the set changes" value={reason} onChange={(e) => setReason(e.target.value)} /></Named>
       <ErrorNotice error={act.error} />
       <div className="row" style={{ gap: 6 }}>
         <button

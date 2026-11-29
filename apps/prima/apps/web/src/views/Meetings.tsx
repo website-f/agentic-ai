@@ -1,4 +1,6 @@
 import { Select } from '../SearchSelect';
+import { Help } from '../help';
+import { Named } from '../named';
 import { useMemo, useState } from 'react';
 import { CalendarBlankIcon, ChecksIcon, ClipboardTextIcon, ClockCountdownIcon, EnvelopeSimpleIcon, ListChecksIcon, NotePencilIcon, PlusIcon } from '@phosphor-icons/react';
 import { myt } from '@prima/core';
@@ -345,10 +347,10 @@ function Calendar({ data }: { data: Meetings }) {
         </button>
       }
       footer={
-        <p className="muted small ld-foot-text">
+        <Help className="muted small ld-foot-text">
           Opens as a calendar file in Outlook, with a reminder the day before. Prima does not send Outlook invitations or emails yet; invited staff see the
           meeting and their reminders here.
-        </p>
+        </Help>
       }
       flush
     >
@@ -835,13 +837,13 @@ function MyAnswer({ r }: { r: Row }) {
       </div>
       {no && (
         <div className="ld-inline-add">
-          <input
+          <Named label="Reason for not attending"><input
             className="input"
             aria-label="Reason for not attending"
             placeholder="Why you cannot attend"
             value={why}
             onChange={(e) => setWhy(e.target.value)}
-          />
+          /></Named>
           <button
             className="btn btn-sm"
             disabled={act.busy || why.trim().length < 3}
@@ -946,13 +948,13 @@ function Summary({ r, people }: { r: Row; people: StaffPick[] }) {
                       </span>
                     </span>
                     {(r.canRun || mine) && !a.done && (
-                      <input
+                      <Named label={`What was done: ${a.text}`}><input
                         className="input"
                         aria-label={`What was done: ${a.text}`}
                         placeholder="What was done (optional)"
                         value={note[i] ?? ''}
                         onChange={(e) => setNote({ ...note, [i]: e.target.value })}
-                      />
+                      /></Named>
                     )}
                   </span>
                   <span className="ld-row-aside">
@@ -1172,10 +1174,10 @@ function AddMinutes({ r }: { r: Row }) {
           onChange={(e) => setMinutes(e.target.value)}
         />
       </label>
-      <p className="muted small">
+      <Help className="muted small">
         A draft summary and the action items are made from the "Action:" lines. Owners who are invited staff are linked so they can mark their items done. The
         Director Office checks the summary.
-      </p>
+      </Help>
       <ErrorNotice error={act.error} />
       <div>
         <button
@@ -1260,7 +1262,7 @@ function PrepChecklist({ r }: { r: Row }) {
       </ul>
       {r.canRun && (
         <div className="ld-inline-add">
-          <input className="input" aria-label="Add a checklist item" placeholder="Add your own item" value={add} onChange={(e) => setAdd(e.target.value)} />
+          <Named label="Add a checklist item"><input className="input" aria-label="Add a checklist item" placeholder="Add your own item" value={add} onChange={(e) => setAdd(e.target.value)} /></Named>
           <button
             className="btn btn-sm"
             disabled={act.busy || !add.trim()}

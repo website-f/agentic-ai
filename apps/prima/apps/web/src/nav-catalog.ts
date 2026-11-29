@@ -77,7 +77,7 @@ export const NAV_SECTIONS: NavSection[] = [
     title: 'HR',
     blurb: 'Staff, attendance, leave and claims.',
     groups: [
-      { title: 'Staff', views: ['members', 'hr', 'staff-directory', 'orgchart', 'work-kpi', 'handovers'] },
+      { title: 'Staff', views: ['members', 'hr', 'staff-directory', 'orgchart', 'posts', 'training', 'work-kpi', 'handovers'] },
       // P111 (Fitri, 17 Nov 2026: "the attendance should be in HR not operation"): the attendance screens sit under HR.
       // Only their place in the menu moved: the screen names (#attendance, #staffclock), who may open them and the data
       // are as before, so old links and bookmarks still open them.
@@ -123,7 +123,7 @@ export const NAV_SECTIONS: NavSection[] = [
     blurb: 'Licences, renewals, audits and quality.',
     groups: [
       { title: 'Licences and readiness', views: ['compliance', 'renewals', 'rba', 'selfaudit'] },
-      { title: 'Audit and quality', views: ['act', 'audit', 'quality', 'grc'] },
+      { title: 'Audit and quality', views: ['act', 'integrity', 'audit', 'quality', 'grc'] },
     ],
   },
   {
@@ -197,6 +197,10 @@ export const NAV_INFO: Record<ViewName, { blurb: string; words: string }> = {
   hr: { blurb: 'HR across the group: staff, leave and cases.', words: 'hr human resources sumber manusia staff kakitangan leave cuti hiring pengambilan' },
   members: { blurb: 'Everyone who signs in, their role and company, companies and departments, and what each role may do.', words: 'members ahli kakitangan staff roles peranan organization organisasi syarikat company jabatan department add tambah access akses' },
   orgchart: { blurb: 'Who reports to whom; heads put their staff under them.', words: 'org chart carta organisasi hierarchy hierarki line manager pengurus ketua head' },
+  // P150 (upstream 28 Nov 2026): staff posts, train my team, integrity checks.
+  posts: { blurb: 'Each staff post: its duties, who holds it and who is under it.', words: 'staff posts jawatan post map duties tugas holder pemegang sector sektor raci plan' },
+  training: { blurb: 'Coach your team on each post, handovers and the new manager track.', words: 'train training latihan coaching bimbingan handover serahan tugas skill kemahiran new manager pengurus baharu' },
+  integrity: { blurb: 'Checks against ways to fool Prima: bank results, first pay, samples, office codes.', words: 'integrity integriti checks semakan fraud penipuan bank first pay gaji pertama sample sampel office code kod pejabat exit' },
   marketing: { blurb: 'The central Marketing desk: tenders, papers and bids.', words: 'marketing pemasaran tender bid bida company papers kertas syarikat' },
   'shared-logins': { blurb: 'Which shared logins exist and who keeps them (no passwords).', words: 'shared login log masuk kongsi account akaun system sistem vault' },
   archive: { blurb: 'Upload and find old files and scanned records for your unit.', words: 'old files fail lama archive arkib scan imbas upload muat naik record rekod' },
@@ -448,13 +452,13 @@ export const PRIMA_SIDEBAR: { id: string; title: string; views: ViewName[] }[] =
   {
     id: 'people',
     title: 'People and HR',
-    views: ['members', 'hr', 'staffclock', 'socso', 'fwm', 'fwcost', 'fwstat', 'hostels', 'staff-directory', 'orgchart', 'hr-it-intake', 'staffpay', 'contribfiles', 'guardpay', 'advances', 'arrivalcash', 'loans', 'statutory', 'payformulas'],
+    views: ['members', 'hr', 'staffclock', 'socso', 'fwm', 'fwcost', 'fwstat', 'hostels', 'staff-directory', 'orgchart', 'posts', 'training', 'hr-it-intake', 'staffpay', 'contribfiles', 'guardpay', 'advances', 'arrivalcash', 'loans', 'statutory', 'payformulas'],
   },
   { id: 'money', title: 'Money and buying', views: ['finance', 'payreq', 'credit', 'purchasing', 'items', 'assets', 'equiprequests'] },
   {
     id: 'company',
     title: 'Company and governance',
-    views: ['compliance', 'selfaudit', 'rba', 'commercial', 'marketing', 'doa', 'corporate', 'renewals', 'governance', 'registers', 'insurance', 'pdpa', 'grc', 'act', 'audit', 'reports'],
+    views: ['compliance', 'selfaudit', 'rba', 'commercial', 'marketing', 'doa', 'corporate', 'renewals', 'governance', 'registers', 'insurance', 'pdpa', 'grc', 'act', 'integrity', 'audit', 'reports'],
   },
   {
     id: 'tools',

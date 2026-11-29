@@ -1,4 +1,5 @@
 import { Select } from '../SearchSelect';
+import { Help } from '../help';
 import { useState } from 'react';
 import { FileTextIcon, WarningIcon } from '@phosphor-icons/react';
 import type { ProofInput } from '@prima/core';
@@ -95,7 +96,7 @@ export function ReportsView() {
           <Empty title="No report is due from you." />
         </Card>
       )}
-      <p className="muted small">The starting list is a proposal; the Director Office Administrator changes it with Change the report list.</p>
+      <Help className="muted small">The starting list is a proposal; the Director Office Administrator changes it with Change the report list.</Help>
     </div>
   );
 }

@@ -1,8 +1,9 @@
 import { ArrowRightIcon, CalendarCheckIcon, CheckCircleIcon, ClockIcon, UserCheckIcon, UserMinusIcon, WarningIcon } from '@phosphor-icons/react';
 import { api } from '../api';
 import { useApp } from '../App';
-import { Chip, ErrorNotice, ExpiryChip, Loading, Sev, dateLabel, hhmm, useLoad } from '../ui';
+import { Chip, ErrorNotice, ExpiryChip, Loading, Sev, dateLabel, hhmm, useAction, useLoad } from '../ui';
 import { Card, Empty, PageHead, Person, Stat, Stats } from '../kit';
+import { useState } from 'react';
 import { VacanciesPanel } from './HrJoinLeave';
 import { StaffMovementPanel } from './HrMovement';
 import { RecordButton, useRecordKinds } from './RecordForm';
@@ -10,6 +11,7 @@ import { ImportButton } from './ImportDrawer';
 import '../styles/leadership.css';
 import { UnbilledSitesPanel } from './FinanceMonitor';
 import { StandardsDutiesPanel } from './StandardsDuties';
+import { ProfitControlsPanel } from './ProfitControls';
 
 export function CompanyView() {
   const { companyId, go, me } = useApp();
@@ -68,6 +70,7 @@ export function CompanyView() {
       </PageHead>
 
       {(me.user.role === 'company_manager' || me.user.role === 'admin_exec') && <StandardsDutiesPanel />}
+      {me.user.role === 'company_manager' && <ProfitControlsPanel />}
 
       <Stats>
         <Stat label="Shifts today" value={today.total} icon={<CalendarCheckIcon />} tone="info" />
@@ -137,7 +140,7 @@ export function CompanyView() {
               <Empty title="Every rostered guard has valid papers for the next 7 days." />
             ) : (
               <ul className="ld-rows ld-scroll">
-                {attention.blockedRostered.slice(0, 12).map((b) => (
+                {attention.blockedRostered.map((b) => (
                   <li key={b.personId}>
                     <button type="button" className="ld-row" data-tone="crit" onClick={() => go({ view: 'people', personId: b.personId })}>
                       <span className="ld-row-main">
@@ -151,6 +154,12 @@ export function CompanyView() {
                       </span>
                       <ArrowRightIcon className="ld-row-go" size={14} aria-hidden="true" />
                     </button>
+                    {b.shiftIds.length > 0 &&
+                      (b.canReplace ? (
+                        <ReplaceBlocked shiftIds={b.shiftIds} name={b.name} />
+                      ) : (
+                        <div className="small muted">The site officer or the Operations Manager puts a replacement in on Roster.</div>
+                      ))}
                   </li>
                 ))}
               </ul>
@@ -289,5 +298,94 @@ function Licences({
         ))}
       </ul>
     </Card>
+  );
+}
+
+type ReplacePick = { shiftId: string; start: string; siteName: string; personId: string | null; personName: string | null; note: string };
+
+/**
+ * Staff ease recheck (Fauzan, 29 Nov 2026: "Let system do more work"): for a guard who cannot work, Prima picks a
+ * replacement for each coming shift from the roster's own candidate list (allowed to work first, normal rate before
+ * overtime, same branch first) and the manager confirms once. Each swap is the ordinary roster change, checked again by
+ * the server; a shift with nobody suitable stays for the manager to fill by hand.
+ */
+function ReplaceBlocked({ shiftIds, name }: { shiftIds: string[]; name: string }) {
+  const [picks, setPicks] = useState<ReplacePick[] | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  const act = useAction();
+  const find = async () => {
+    setBusy(true);
+    setErr(null);
+    try {
+      const out: ReplacePick[] = [];
+      const taken = new Map<string, string[]>(); // personId -> dates already given here
+      for (const id of shiftIds) {
+        const c = await api.candidates(id);
+        // Spread the shifts: someone not yet picked in this batch first, then normal rate before overtime.
+        const ok = c.candidates
+          .filter((x) => !x.blocked && !(taken.get(x.person.id) ?? []).includes(c.shift.date))
+          .map((x, i) => ({ x, i, n: (taken.get(x.person.id) ?? []).length }))
+          .sort((a, b) => a.n - b.n || Number(a.x.extraOt > 0) - Number(b.x.extraOt > 0) || a.i - b.i)
+          .map((r) => r.x);
+        const best = ok[0] ?? null;
+        if (best) taken.set(best.person.id, [...(taken.get(best.person.id) ?? []), c.shift.date]);
+        out.push({
+          shiftId: id,
+          start: c.shift.start,
+          siteName: c.site.name,
+          personId: best?.person.id ?? null,
+          personName: best?.person.name ?? null,
+          note: !best ? 'Nobody suitable: fill it by hand on Roster' : best.extraOt > 0 ? `overtime ${best.extraOt} h` : 'normal rate',
+        });
+      }
+      setPicks(out);
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : 'Prima could not pick replacements. Try again or fill it on Roster.');
+    } finally {
+      setBusy(false);
+    }
+  };
+  if (!picks)
+    return (
+      <div>
+        <button className="btn btn-sm" disabled={busy} onClick={() => void find()}>
+          {busy ? 'Prima is picking…' : `Find a replacement for ${shiftIds.length} shift${shiftIds.length === 1 ? '' : 's'}`}
+        </button>
+        <ErrorNotice error={err} />
+      </div>
+    );
+  const ready = picks.filter((p) => p.personId);
+  return (
+    <div className="panel" style={{ padding: 10, display: 'flex', flexDirection: 'column', gap: 6 }}>
+      <div className="small" style={{ fontWeight: 600 }}>
+        {`Prima's picks to replace ${name}`}
+      </div>
+      {picks.map((p) => (
+        <div key={p.shiftId} className="small">
+          {`${dateLabel(p.start)} ${hhmm(p.start)} · ${p.siteName} · ${p.personName ?? '—'}`} <span className="muted">{`(${p.note})`}</span>
+        </div>
+      ))}
+      <ErrorNotice error={act.error} />
+      <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
+        {ready.length > 0 && (
+          <button
+            className="btn btn-primary btn-sm"
+            disabled={act.busy}
+            onClick={() =>
+              act.run(async () => {
+                for (const p of ready) await api.assign(p.shiftId, p.personId);
+                return ready.length;
+              }, `${ready.length} shift${ready.length === 1 ? '' : 's'} given to the replacement.`)
+            }
+          >
+            {`Confirm ${ready.length} swap${ready.length === 1 ? '' : 's'}`}
+          </button>
+        )}
+        <button className="btn btn-sm" onClick={() => setPicks(null)}>
+          Cancel
+        </button>
+      </div>
+    </div>
   );
 }

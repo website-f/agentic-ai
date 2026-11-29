@@ -1,4 +1,5 @@
 import { Select } from '../SearchSelect';
+import { Named } from '../named';
 import { useState } from 'react';
 import { CLIENT_NEEDS, NEED_TOPICS, SITE_TASK_FOR_LABEL, type NeedConcern, type NeedTopic, type SiteTaskFor } from '@prima/core';
 import { api, type SiteTaskBoard } from '../api';
@@ -181,7 +182,7 @@ function NeedsForm({ siteId, onDone, onIdea }: { siteId: string; onDone: () => v
                     ))}
                   </ul>
                 </div>
-                <textarea className="textarea" aria-label={`Client answer: ${t.title}`} value={answers[t.key]?.answer ?? ''} maxLength={600} onChange={(e) => set(t.key, { answer: e.target.value })} placeholder="What the client said" />
+                <Named label={`Client answer: ${t.title}`}><textarea className="textarea" aria-label={`Client answer: ${t.title}`} value={answers[t.key]?.answer ?? ''} maxLength={600} onChange={(e) => set(t.key, { answer: e.target.value })} placeholder="What the client said" /></Named>
                 <div className="seg" style={{ alignSelf: 'flex-start', flexWrap: 'wrap' }} aria-label={`Concern: ${t.title}`}>
                   {(['none', 'low', 'medium', 'high'] as const).map((c) => (
                     <button key={c} aria-pressed={(answers[t.key]?.concern ?? 'none') === c} onClick={() => set(t.key, { concern: c })}>

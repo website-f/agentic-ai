@@ -1,3 +1,4 @@
+import { Named } from '../named';
 import { useState } from "react";
 import { api } from "../api";
 import { Chip, ErrorNotice, dateLabel, useAction, useLoad } from "../ui";
@@ -44,13 +45,13 @@ export function LoginHandoverPanel() {
             </div>
             {r.canConfirm && (
               <div className="row" style={{ gap: 6, flexWrap: "wrap" }}>
-                <input
+                <Named label={`Handover note for ${r.personName}`}><input
                   className="input"
                   placeholder="What was changed (needed)"
                   aria-label={`Handover note for ${r.personName}`}
                   value={note[r.id] ?? ""}
                   onChange={(e) => setNote((x) => ({ ...x, [r.id]: e.target.value }))}
-                />
+                /></Named>
                 <button
                   className="btn btn-sm btn-primary"
                   disabled={act.busy || !(note[r.id] ?? "").trim()}

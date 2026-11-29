@@ -1,4 +1,6 @@
 import { Select } from '../SearchSelect';
+import { Help } from '../help';
+import { Named } from '../named';
 import { openProofItem } from '../save';
 import { useState } from 'react';
 import { TENDER_BID_PART_LABEL, TENDER_PAPER_LABEL, type ProofInput, type TenderBidPart, type TenderDecisionChoice, type TenderPaperKind, type TenderQuery, type TenderRecord } from '@prima/core';
@@ -58,13 +60,13 @@ export function TenderPapers({ row, canUpload }: { row: Row; canUpload: boolean 
       )}
       {open && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 8 }}>
-          <Select className="select" aria-label="Kind of paper" value={kind} onChange={(e) => setKind(e.target.value as TenderPaperKind)}>
+          <Named label="Kind of paper"><Select className="select" aria-label="Kind of paper" value={kind} onChange={(e) => setKind(e.target.value as TenderPaperKind)}>
             {KINDS.map((k) => (
               <option key={k} value={k}>
                 {TENDER_PAPER_LABEL[k]}
               </option>
             ))}
-          </Select>
+          </Select></Named>
           <ProofPicker site={null} refText="Tender" items={proof} onChange={setProof} documentsOnly required />
           <ErrorNotice error={act.error} />
           <div className="row">
@@ -211,7 +213,7 @@ export function TenderBidFiles({ row, canPrepare, doa }: { row: Row; canPrepare:
         <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
           {list.map((f, i) => (
             <div key={i} className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
-              <Select
+              <Named label="Part of the bid"><Select
                 className="select"
                 aria-label="Part of the bid"
                 value={f.part}
@@ -222,15 +224,15 @@ export function TenderBidFiles({ row, canPrepare, doa }: { row: Row; canPrepare:
                     {TENDER_BID_PART_LABEL[p]}
                   </option>
                 ))}
-              </Select>
-              <input
+              </Select></Named>
+              <Named label="File name the tender asks for"><input
                 className="input"
                 style={{ flex: 1, minWidth: 160 }}
                 aria-label="File name the tender asks for"
                 placeholder="File name the tender asks for, e.g. Dokumen Teknikal.pdf"
                 value={f.required}
                 onChange={(e) => setList(list.map((x, j) => (j === i ? { ...x, required: e.target.value } : x)))}
-              />
+              /></Named>
               <button className="btn btn-sm btn-ghost" aria-label="Remove" onClick={() => setList(list.filter((_, j) => j !== i))}>
                 ✕
               </button>
@@ -373,19 +375,19 @@ export function TenderChecklist({ row, canPrepare, doa, reader }: { row: Row; ca
       {reviewing && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 8 }}>
           <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
-            <input
+            <Named label="Add an item"><input
               className="input"
               style={{ flex: 1, minWidth: 180 }}
               aria-label="Add an item"
               placeholder="Add an item the agent missed"
               value={add}
               onChange={(e) => setAdd(e.target.value)}
-            />
+            /></Named>
             <label className="small row" style={{ gap: 4 }}>
               <input type="checkbox" checked={addDoc} onChange={(e) => setAddDoc(e.target.checked)} /> Needs a document
             </label>
           </div>
-          <input className="input" aria-label="Review note" placeholder="Note on your check" value={note} onChange={(e) => setNote(e.target.value)} />
+          <Named label="Review note"><input className="input" aria-label="Review note" placeholder="Note on your check" value={note} onChange={(e) => setNote(e.target.value)} /></Named>
           <div>
             <button
               className="btn btn-primary btn-sm"
@@ -460,7 +462,7 @@ function TenderHours({ row, canPrepare }: { row: Row; canPrepare: boolean }) {
       </div>
       {canPrepare && working && (
         <div className="row" style={{ gap: 8, marginTop: 4, flexWrap: 'wrap' }}>
-          <input
+          <Named label="Hours worked"><input
             className="input"
             type="number"
             min={0.25}
@@ -471,7 +473,7 @@ function TenderHours({ row, canPrepare }: { row: Row; canPrepare: boolean }) {
             value={hours}
             onChange={(e) => setHours(e.target.value)}
             style={{ maxWidth: 220 }}
-          />
+          /></Named>
           <button
             className="btn btn-sm"
             disabled={act.busy || !(h >= 0.25)}
@@ -529,30 +531,30 @@ export function TenderChecks({ row, canPrepare, missing }: { row: Row; canPrepar
       {row.myCheck && t.status === 'preparing' && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 8 }}>
           {missing.length > 0 && <p className="muted small">Finish these before signing: {missing.join(', ')}.</p>}
-          <p className="small">
+          <Help className="small">
             {row.myCheck === 'PREPARER'
               ? 'I prepared this bid and every item is done by the guide.'
               : row.myCheck === 'CHECK'
                 ? 'I checked this bid against the tender papers: nothing compulsory is missing.'
                 : 'I have verified that all is done by the guidelines.'}
-          </p>
+          </Help>
           {row.myCheck === 'CHECK' && t.desk === 'MARKETING' ? (
-            <textarea
+            <Named label="Check note"><textarea
               className="input"
               aria-label="Check note"
               rows={3}
               placeholder="Comment to sign. To send back, write what the check found, one item per line."
               value={note}
               onChange={(e) => setNote(e.target.value)}
-            />
+            /></Named>
           ) : (
-            <input
+            <Named label="Check note"><input
               className="input"
               aria-label="Check note"
               placeholder={row.myCheck !== 'PREPARER' ? 'Comment (needed to sign or send back; a short one is fine to sign)' : 'Note (optional)'}
               value={note}
               onChange={(e) => setNote(e.target.value)}
-            />
+            /></Named>
           )}
           <ErrorNotice error={act.error} />
           <div className="row">
@@ -565,7 +567,7 @@ export function TenderChecks({ row, canPrepare, missing }: { row: Row; canPrepar
             </button>
             {row.myCheck !== 'PREPARER' && (
               <button
-                className="btn btn-sm"
+                className="btn btn-sm btn-decide-no"
                 disabled={act.busy || note.trim().length < 3}
                 onClick={() => act.run(() => api.verifyTender(t.id, false, note), t.desk === 'MARKETING' ? 'Sent back to Marketing.' : 'Sent back to the admin team.')}
               >
@@ -580,17 +582,17 @@ export function TenderChecks({ row, canPrepare, missing }: { row: Row; canPrepar
       {t.desk === 'MARKETING' && !t.proposal && t.status === 'preparing' && <TenderPortalLogins tenderId={t.id} />}
       {t.status === 'preparing' && !row.nextCheck && canPrepare && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 8 }}>
-          <p className="small">
+          <Help className="small">
             {t.proposal ? 'The proposal is signed. Send it to the client, then upload a copy of what was sent.' : 'The bid is signed. Lodge it, then upload the tender submission slip here.'}
-          </p>
+          </Help>
           <ProofPicker site={null} refText="Slip" items={slip} onChange={setSlip} documentsOnly required />
-          <input
+          <Named label="Submission note"><input
             className="input"
             aria-label="Submission note"
             placeholder={t.proposal ? 'How and to whom it was sent' : 'Where and how it was lodged'}
             value={note}
             onChange={(e) => setNote(e.target.value)}
-          />
+          /></Named>
           <ErrorNotice error={act.error} />
           <div>
             <button
@@ -897,7 +899,7 @@ function AttendanceRow({ tenderId, a, canEdit }: { tenderId: string; a: NonNulla
       </div>
       {canEdit && (a.state === 'NAME' || a.state === 'NAMED') && (
         <div className="row" style={{ gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
-          <input className="input" aria-label={`Who attends the ${a.label.toLowerCase()}`} placeholder={a.entry ? 'Change the person' : 'Who will attend'} value={name} onChange={(e) => setName(e.target.value)} style={{ maxWidth: 240 }} />
+          <Named label={`Who attends the ${a.label.toLowerCase()}`}><input className="input" aria-label={`Who attends the ${a.label.toLowerCase()}`} placeholder={a.entry ? 'Change the person' : 'Who will attend'} value={name} onChange={(e) => setName(e.target.value)} style={{ maxWidth: 240 }} /></Named>
           <label className="small" style={{ display: 'flex', gap: 4, alignItems: 'center' }}>
             <input type="checkbox" checked={mof} onChange={(e) => setMof(e.target.checked)} /> Named on our MOF certificate
           </label>
@@ -916,7 +918,7 @@ function AttendanceRow({ tenderId, a, canEdit }: { tenderId: string; a: NonNulla
             <input type="checkbox" checked={missed} onChange={(e) => setMissed(e.target.checked)} /> Nobody attended
           </label>
           {missed ? (
-            <input className="input" aria-label="Why nobody attended" placeholder="Why nobody attended" value={note} onChange={(e) => setNote(e.target.value)} />
+            <Named label="Why nobody attended"><input className="input" aria-label="Why nobody attended" value={note} onChange={(e) => setNote(e.target.value)} /></Named>
           ) : (
             <ProofPicker site={null} refText="Attendance slip" items={proof} onChange={setProof} documentsOnly required />
           )}
@@ -1047,7 +1049,7 @@ function PriceCheck({ row }: { row: Row }) {
               ))}
             </tbody>
           </table>
-          <p className="muted small">This is not a wage rate and not an approved bid. Management approves the company's own price (guide 04.09).</p>
+          <Help className="muted small">This is not a wage rate and not an approved bid. Management approves the company's own price (guide 04.09).</Help>
         </>
       )}
       {lines.length > 0 && (
@@ -1117,21 +1119,21 @@ export function TenderDecisionPanel({ row }: { row: Row }) {
       {row.canDecide && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
           <div className="row" style={{ flexWrap: 'wrap', gap: 6 }}>
-            <Select className="select" aria-label="Decision" value={choice} onChange={(e) => setChoice(e.target.value as TenderDecisionChoice)}>
+            <Named label="Decision"><Select className="select" aria-label="Decision" value={choice} onChange={(e) => setChoice(e.target.value as TenderDecisionChoice)}>
               {(Object.keys(DECISION) as TenderDecisionChoice[]).map((k) => (
                 <option key={k} value={k}>
                   {DECISION[k].label}
                 </option>
               ))}
-            </Select>
-            <input
+            </Select></Named>
+            <Named label="Reason"><input
               className="input"
               style={{ flex: 1, minWidth: 160 }}
               aria-label="Reason"
               placeholder={choice === 'TERUSKAN' ? 'Reason or key issue (needed; a short one is fine)' : 'Reason (required)'}
               value={reason}
               onChange={(e) => setReason(e.target.value)}
-            />
+            /></Named>
           </div>
           <ErrorNotice error={act.error} />
           <div>
@@ -1181,22 +1183,22 @@ export function TenderQueries({ row, canEdit }: { row: Row; canEdit: boolean }) 
       </div>
       {canEdit && working && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 6, marginTop: 8 }}>
-          <input
+          <Named label="New question"><input
             className="input"
             aria-label="New question"
             placeholder="New question or conflict for the buyer"
             value={text}
             onChange={(e) => setText(e.target.value)}
-          />
+          /></Named>
           <div className="row" style={{ gap: 6 }}>
-            <input
+            <Named label="Question reference"><input
               className="input"
               style={{ flex: 1 }}
               aria-label="Question reference"
               placeholder="Page or clause"
               value={ref}
               onChange={(e) => setRef(e.target.value)}
-            />
+            /></Named>
             <button
               className="btn btn-sm"
               disabled={act.busy || text.trim().length < 5}
@@ -1246,13 +1248,13 @@ function QueryRow({ t, q, canEdit }: { t: string; q: TenderQuery; canEdit: boole
       )}
       {open && (
         <>
-          <input
+          <Named label="Buyer's answer"><input
             className="input"
             aria-label="Buyer's answer"
             placeholder="The buyer's written answer"
             value={answer}
             onChange={(e) => setAnswer(e.target.value)}
-          />
+          /></Named>
           <div className="row">
             <button
               className="btn btn-primary btn-sm"
@@ -1322,7 +1324,7 @@ function AiFlagRow({ tenderId, flag, canAnswer }: { tenderId: string; flag: NonN
         </div>
       ) : canAnswer ? (
         <div className="row" style={{ flexWrap: 'wrap', gap: 6 }}>
-          <input className="input" aria-label="Answer" placeholder="What was fixed, or why it is not needed" value={note} onChange={(e) => setNote(e.target.value)} style={{ flex: 1, minWidth: 180 }} />
+          <Named label="Answer"><input className="input" aria-label="Answer" placeholder="What was fixed, or why it is not needed" value={note} onChange={(e) => setNote(e.target.value)} style={{ flex: 1, minWidth: 180 }} /></Named>
           <button className="btn btn-sm" disabled={act.busy || note.trim().length < 3} onClick={() => act.run(() => api.answerTenderAiFlag(tenderId, flag.id, 'FIXED', note), 'Answered.')}>
             Fixed
           </button>

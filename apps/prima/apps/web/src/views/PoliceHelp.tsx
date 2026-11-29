@@ -1,4 +1,5 @@
 import { Select } from '../SearchSelect';
+import { Help } from '../help';
 import { useState } from "react";
 import {
   POLICE_HELP_GUIDE,
@@ -204,12 +205,12 @@ export function PoliceHelpPanel({ title = true }: { title?: boolean }) {
           ]}
         />
       </div>
-      <p className="muted small panel-body" style={{ margin: 0 }}>
+      <Help className="muted small panel-body" style={{ margin: 0 }}>
         Rule {data.rule.id} ({data.rule.label}): a helper within{" "}
         {data.rule.value.visitNowMin} minutes for a visit now,{" "}
         {data.rule.value.phoneCallMin} minutes for a call,{" "}
         {data.rule.value.bookedHoursBefore} hours before a booked visit.
-      </p>
+      </Help>
       {asking && (
         <AskDrawer
           companies={data.companies}
@@ -670,10 +671,10 @@ function OutcomeDrawer({ row, onClose }: { row: Row; onClose: () => void }) {
         documentsOnly
         required
       />
-      <p className="muted small">
+      <Help className="muted small">
         Proof: the register book page the police signed, a police note or
         receipt, or a short written report.
-      </p>
+      </Help>
       <ErrorNotice error={act.error} />
       <div className="row">
         <button
@@ -746,7 +747,7 @@ function AnswerDrawer({ row, onClose }: { row: Row; onClose: () => void }) {
           Confirm help received
         </button>
         <button
-          className="btn"
+          className="btn btn-decide-no"
           disabled={act.busy || !note.trim()}
           onClick={() => send("return")}
         >

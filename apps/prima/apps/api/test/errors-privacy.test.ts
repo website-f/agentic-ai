@@ -35,3 +35,13 @@ test('a busy connection pool answers 503 "try again", logs a fixed category and 
   assert.equal(run(new Error('timeout exceeded when trying to connect PRIVATE')).status, 500);
   assert.equal(run({ message: 'timeout exceeded when trying to connect' }).status, 500);
 });
+test('a body the reader refused answers 413 or 400, never a server error (penetration test, 29 Nov 2026)', () => {
+  const big = run(Object.assign(new Error('request entity too large PRIVATE'), { type: 'entity.too.large', status: 413 }));
+  assert.equal(big.status, 413);
+  assert.match(String((big.body as { message: string }).message), /too large/);
+  assert.equal(big.logged.length, 0);
+  assert.equal(run(Object.assign(new Error('Unexpected token PRIVATE'), { type: 'entity.parse.failed', status: 400 })).status, 400);
+  // A plain object with the same field is not the body reader's error.
+  assert.equal(run({ type: 'entity.too.large' }).status, 500);
+  assert.ok(!JSON.stringify(big).includes('PRIVATE'));
+});

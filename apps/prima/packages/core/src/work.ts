@@ -5,6 +5,7 @@
 
 import { isOgm } from './ops-access';
 import { regionOfState } from './regions';
+import { sectorHeadOf } from './sectors';
 import { addDays, dateOf, myt } from './time';
 import type { IsoDate, IsoDateTime, User } from './types';
 
@@ -435,14 +436,22 @@ export function lineManagerOf(u: User, users: User[]): { manager: User | null; a
   if (u.role === 'admin_exec')
     return pick(() => find((x) => x.role === 'company_manager' && !x.title.startsWith('General') && x.companyIds.includes(u.companyIds[0])));
   if (u.role === 'company_manager') {
-    if (u.title.startsWith('General')) return pick(coo);
-    return pick(() => find((x) => x.role === 'company_manager' && x.title.startsWith('General') && x.companyIds.includes(u.companyIds[0])), coo);
+    // Sector heads (Fauzan, 28 Nov 2026: "We create sector head direct to ceo. Sector head cover 5 companies head"): a
+    // sector head reports to the CEO; another company head in the sector reports to the sector head, else the COO.
+    if (u.sectorOf?.length) return pick(ceo);
+    const sector = () => sectorHeadOf(u, users);
+    if (u.title.startsWith('General')) return pick(sector, coo);
+    return pick(() => find((x) => x.role === 'company_manager' && x.title.startsWith('General') && x.companyIds.includes(u.companyIds[0])), sector, coo);
   }
   if (u.itRole === 'executive') return pick(() => find((x) => x.itRole === 'lead'));
   if (u.itRole === 'lead') return pick(() => find((x) => x.itRole === 'manager'));
   if (u.itRole === 'manager') return pick(coo);
   if (u.financeRole === 'data_entry' || u.financeRole === 'deputy')
     return pick(() => find((x) => x.financeRole === 'leader' && x.financeTeam === u.financeTeam));
+  // The Deputy Finance Director (Fauzan, 28 Nov 2026: "Yes and he also one of finance team") is the Finance team leader
+  // named deputy of Finance in the org chart; the other team leaders report to them, they report to the FD.
+  if (u.financeRole === 'leader' && !(u.deputyOf ?? []).includes('d_finance'))
+    return pick(() => find((x) => x.financeRole === 'leader' && !x.accessClosedFrom && (x.deputyOf ?? []).includes('d_finance')), () => find((x) => x.leadership === 'finance_director'));
   if (u.financeRole === 'leader' || u.department === 'finance') return pick(() => find((x) => x.leadership === 'finance_director'));
   if (u.fwmRole === 'executive' || u.fwmRole === 'despatch')
     return pick(

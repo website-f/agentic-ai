@@ -1789,7 +1789,7 @@ function ApproveForm({ id, act, noChange }: { id: string; act: Act; noChange: bo
     <Panel title="Approve" note={noChange ? 'Stage 5: approve the no-change confirmation' : 'Stage 5: check the preview first'}>
       <Text label="Comment (always needed: what you checked, or what must change)" value={note} onChange={setNote} area />
       <div className="ws-actions">
-        <button className="btn btn-sm btn-primary" disabled={act.busy} onClick={() => call(act, 'approve', { reviewId: id, decision: 'approve', note }, 'Approved.')}>
+        <button className="btn btn-sm btn-primary btn-decide-yes" disabled={act.busy} onClick={() => call(act, 'approve', { reviewId: id, decision: 'approve', note }, 'Approved.')}>
           Approve
         </button>
         {!noChange && (
@@ -1797,7 +1797,7 @@ function ApproveForm({ id, act, noChange }: { id: string; act: Act; noChange: bo
             Ask for amendments
           </button>
         )}
-        <button className="btn btn-sm" disabled={act.busy} onClick={() => call(act, 'approve', { reviewId: id, decision: 'reject', note }, 'Rejected.')}>
+        <button className="btn btn-sm btn-decide-no" disabled={act.busy} onClick={() => call(act, 'approve', { reviewId: id, decision: 'reject', note }, 'Rejected.')}>
           Reject
         </button>
       </div>
@@ -2230,7 +2230,7 @@ function IssueDrawer({ data, id, go, onClose }: { data: B; id: string; go: (k: N
         <Panel title="Approve an urgent change" note="Remove or fix unsafe or wrong information now">
           <Text label="Why it cannot wait" value={reason} onChange={setReason} />
           <Text label="What will be changed or removed" value={changed} onChange={setChanged} area />
-          <button className="btn btn-sm btn-primary" disabled={act.busy} onClick={() => call(act, 'urgentChange', { issueId: id, reason, changed }, 'Urgent change approved.')}>
+          <button className="btn btn-sm btn-primary btn-decide-yes" disabled={act.busy} onClick={() => call(act, 'urgentChange', { issueId: id, reason, changed }, 'Urgent change approved.')}>
             Approve urgent change
           </button>
         </Panel>
@@ -2421,7 +2421,7 @@ function DnsDrawer({ data, id, onClose }: { data: B; id: string; onClose: () => 
         {row.canApprove && (
           <>
             <Text label="Approval comment (needed: what you checked)" value={notes.approve ?? ''} onChange={(x) => setNotes((n) => ({ ...n, approve: x }))} />
-            <button className="btn btn-sm btn-primary" disabled={act.busy} onClick={() => step('approve', { note: notes.approve ?? '' }, 'Approved.')}>
+            <button className="btn btn-sm btn-primary btn-decide-yes" disabled={act.busy} onClick={() => step('approve', { note: notes.approve ?? '' }, 'Approved.')}>
               Approve (IT Lead)
             </button>
           </>
@@ -2797,10 +2797,10 @@ function SpInbox({ data }: { data: B }) {
             </label>
             <Text label="Comment (needed)" value={notes[x.id] ?? ''} onChange={(v) => setNotes((n) => ({ ...n, [x.id]: v }))} />
             <div className="ws-actions">
-              <button className="btn btn-sm btn-primary" disabled={act.busy} onClick={() => call(act, 'spDecide', { id: x.id, accept: true, note: notes[x.id] ?? '', companyId: company[x.id] || undefined }, 'Accepted: website issue opened.')}>
+              <button className="btn btn-sm btn-primary btn-decide-yes" disabled={act.busy} onClick={() => call(act, 'spDecide', { id: x.id, accept: true, note: notes[x.id] ?? '', companyId: company[x.id] || undefined }, 'Accepted: website issue opened.')}>
                 Accept
               </button>
-              <button className="btn btn-sm" disabled={act.busy} onClick={() => call(act, 'spDecide', { id: x.id, accept: false, note: notes[x.id] ?? '' }, 'Declined.')}>
+              <button className="btn btn-sm btn-decide-no" disabled={act.busy} onClick={() => call(act, 'spDecide', { id: x.id, accept: false, note: notes[x.id] ?? '' }, 'Declined.')}>
                 Decline
               </button>
             </div>
@@ -2819,7 +2819,7 @@ function AcceptDns({ data, domainId }: { data: B; domainId: string }) {
     <Panel title="DNS changed outside an approved change" note="IT Lead: compare with the last export first">
       <ErrorNotice error={act.error} />
       <Text label="Comment (needed: what you compared and why it is right)" value={note} onChange={setNote} area />
-      <button className="btn btn-sm btn-primary" disabled={act.busy} onClick={() => call(act, 'acceptDns', { domainId, note }, 'New DNS records accepted.')}>
+      <button className="btn btn-sm btn-primary btn-decide-yes" disabled={act.busy} onClick={() => call(act, 'acceptDns', { domainId, note }, 'New DNS records accepted.')}>
         Accept current records as correct
       </button>
     </Panel>

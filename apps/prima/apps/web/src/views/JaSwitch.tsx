@@ -1,10 +1,12 @@
 import { Select } from '../SearchSelect';
+import { Help } from '../help';
 import { useState } from 'react';
 import { useRouteTab } from '../App';
 import { SopHelp } from '../sop/SopHelp';
 import { api, type JaSwitchBoard, type JaSwitchReport, type JaGuardHistory } from '../api';
 import { Chip, Drawer, ErrorNotice, Kpi, Loading, dateLabel, dateTimeLabel, useAction, useLoad, type Tone } from '../ui';
 import { DataTable } from '../DataTable';
+import { Kpis } from '../kpis';
 
 /**
  * Switch-over from the JA Group app (Fauzan, 5 Nov 2026). One company and one area at a time: 30 days side by side, a
@@ -48,21 +50,21 @@ export function JaSwitchView() {
           <h1>Switch from JA</h1>
           <SopHelp id="it-ja-switch" />
         </div>
-        <p className="muted">
+        <Help className="muted">
           One company and one area at a time. Prima and JA run the same {data.settingsShown ? `${data.settings.sideBySideDays} days` : 'days'} side by side, every difference is explained or fixed,
           ACT checks the report, then the CEO switches. A switch can be undone.
-        </p>
-        <p className="notice" data-tone="info">
+        </Help>
+        <Help className="notice" data-tone="info">
           Test data. JA stays the real system for guards. Switching here records the decision; it does not yet turn JA or Prima screens on or off, and Prima
           cannot make JA read-only. That needs the JA developer.
-        </p>
+        </Help>
       </div>
-      <div className="kpis">
+      <Kpis>
         <Kpi label="Running side by side" value={running.length} tone={running.length ? 'info' : 'neutral'} note="Company and area" />
         <Kpi label="Differences not explained" value={unexplained} tone={unexplained ? 'warn' : 'ok'} />
         <Kpi label="Switched to Prima" value={switched.length} tone={switched.length ? 'ok' : 'neutral'} />
         <Kpi label="JA files waiting" value={waiting.length} tone={waiting.length ? 'warn' : 'ok'} note="Need a second person" />
-      </div>
+      </Kpis>
       <div className="tabbar" role="tablist" aria-label="Switch-over">
         {(['areas', 'files', 'history', 'numbers'] as Tab[]).map((t) => (
           <button key={t} role="tab" aria-selected={tab === t} onClick={() => setTab(t)}>
@@ -193,9 +195,9 @@ function StartDrawer({ row, label, days, today, onClose }: { row: Row; label: st
   const [note, setNote] = useState('');
   return (
     <Drawer title={`Start side by side: ${label}`} sub={row.companyName} onClose={onClose}>
-      <p className="muted">
+      <Help className="muted">
         Prima and JA both record {label.toLowerCase()} for {days} days from the first day. JA stays the real system until the CEO switches.
-      </p>
+      </Help>
       <label className="field">
         <span className="label">First day</span>
         <input className="input" type="date" value={from} onChange={(e) => setFrom(e.target.value)} />
@@ -260,11 +262,11 @@ function ReportDrawer({ companyId, area, onClose }: { companyId: string; area: A
         </p>
       )}
       {c && c.primaReady && (
-        <div className="kpis">
+        <Kpis>
           <Kpi label="Matching" value={c.matched} tone="ok" />
           <Kpi label="Differences" value={c.total} tone={c.total ? 'warn' : 'ok'} />
           <Kpi label="Explained or fixed" value={r.explanations.length} tone={r.explanations.length === c.total ? 'ok' : 'warn'} />
-        </div>
+        </Kpis>
       )}
       {c && c.differences.length > 0 && (
         <div style={{ marginBottom: 12 }}>
@@ -458,10 +460,10 @@ function FilesPanel({ data }: { data: JaSwitchBoard }) {
       {data.canStage && (
         <section className="panel" style={{ padding: 12, marginBottom: 12 }}>
           <h3>Stage a JA export</h3>
-          <p className="muted small">
+          <Help className="muted small">
             A CSV file from JA for one company. Columns used: {cols.join(', ')}. Other columns are ignored; full IC numbers are refused. Nothing is written until
             the ACT Director approves it.
-          </p>
+          </Help>
           <div className="row">
             <label className="field">
               <span className="label">Company</span>
@@ -555,10 +557,10 @@ function FilesPanel({ data }: { data: JaSwitchBoard }) {
           {b.canDecide && (
             <div className="row" style={{ marginTop: 8 }}>
               <input className="input" placeholder="Note" value={notes[b.id] ?? ''} onChange={(e) => setNotes({ ...notes, [b.id]: e.target.value })} />
-              <button className="btn btn-primary btn-sm" disabled={busy} onClick={() => run(() => api.jaImportDecide(b.id, { decision: 'approve', fileHash: b.fileHash, note: notes[b.id] || 'Checked' }), 'Approved')}>
+              <button className="btn btn-primary btn-sm btn-decide-yes" disabled={busy} onClick={() => run(() => api.jaImportDecide(b.id, { decision: 'approve', fileHash: b.fileHash, note: notes[b.id] || 'Checked' }), 'Approved')}>
                 Approve
               </button>
-              <button className="btn btn-sm" disabled={busy} onClick={() => run(() => api.jaImportDecide(b.id, { decision: 'reject', fileHash: b.fileHash, note: notes[b.id] ?? '' }), 'Rejected')}>
+              <button className="btn btn-sm btn-decide-no" disabled={busy} onClick={() => run(() => api.jaImportDecide(b.id, { decision: 'reject', fileHash: b.fileHash, note: notes[b.id] ?? '' }), 'Rejected')}>
                 Reject
               </button>
             </div>
@@ -576,10 +578,10 @@ function HistoryPanel({ data }: { data: JaSwitchBoard }) {
   const { run, busy, error } = useAction();
   return (
     <>
-      <p className="muted">
+      <Help className="muted">
         Brought across from approved JA files: {data.history.guards} guard records, {data.history.payslips} payslips, {data.history.attendance} attendance days,{' '}
         {data.history.incidents} incidents, {data.history.patrol} patrol days, {data.history.hostels} hostel months.
-      </p>
+      </Help>
       <div className="row">
         <Select className="select" value={companyId} onChange={(e) => setCompanyId(e.target.value)}>
           {data.companies.map((c) => (
@@ -646,17 +648,17 @@ function NumbersPanel({ data }: { data: JaSwitchBoard }) {
     return (
       <section className="card">
         <h2>Switch-over numbers</h2>
-        <p className="muted">Set by the ACT Director for the whole group. Each difference report shows the numbers its run uses.</p>
+        <Help className="muted">Set by the ACT Director for the whole group. Each difference report shows the numbers its run uses.</Help>
       </section>
     );
   return (
     <section className="card">
       <h2>Switch-over numbers</h2>
-      <p className="muted">
+      <Help className="muted">
         {data.canSetSettings
           ? 'You set these as ACT Director. A change applies to side-by-side runs started after it; a run already started keeps the numbers it began with.'
           : 'Set by the ACT Director. A run already started keeps the numbers it began with.'}
-      </p>
+      </Help>
       <div className="grid-2">
         {keys.map((k) => {
           const lim = data.settingsLimits[k];

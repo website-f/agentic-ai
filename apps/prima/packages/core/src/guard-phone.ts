@@ -690,11 +690,12 @@ export class GuardPhoneService {
     const people = new Map((await this.store.list('people', { id: [...new Set(sessions.map((s) => s.personId))] })).map((p) => [p.id, p]));
     const sites = new Map((await this.store.list('sites', { id: [...new Set(sessions.map((s) => s.siteId).filter((x): x is Id => !!x))] })).map((x) => [x.id, x]));
     const sos = (await this.store.list('siteAlarms', { companyId: ids, kind: 'GUARD_SOS' })).filter((a) => a.status !== 'closed' && !!a.personId);
+    const sosSites = new Map((await this.store.list('sites', { id: [...new Set(sos.filter((a) => !a.siteUnknown).map((a) => a.siteId))] })).map((x) => [x.id, x]));
     const rows = sessions
       .map((s) => {
         const p = people.get(s.personId);
         const state = guardPhoneState(s.lastSeenAt, nowMs);
-        return {
+        const row = {
           sessionId: s.id,
           personId: s.personId,
           name: p?.name ?? s.personId,
@@ -710,6 +711,7 @@ export class GuardPhoneService {
           location: s.shiftId && s.lastLat !== null && s.lastLng !== null ? { lat: s.lastLat, lng: s.lastLng, accuracyM: s.lastAccuracyM, at: s.lastPingAt } : null,
           sos: sos.some((a) => a.personId === s.personId),
         };
+        return { ...row, ...whereOnSite(row.location, s.siteId ? sites.get(s.siteId) : undefined) };
       })
       .sort((a, b) => Number(b.sos) - Number(a.sos) || ['offline', 'late', 'live'].indexOf(a.state) - ['offline', 'late', 'live'].indexOf(b.state) || a.name.localeCompare(b.name));
     return {
@@ -731,9 +733,27 @@ export class GuardPhoneService {
         source: a.source,
         siteUnknown: !!a.siteUnknown,
         location: a.lat != null && a.lng != null ? { lat: a.lat, lng: a.lng, accuracyM: a.accuracyM ?? null } : null,
+        ...whereOnSite(a.lat != null && a.lng != null ? { lat: a.lat, lng: a.lng, accuracyM: a.accuracyM ?? null } : null, a.siteUnknown ? undefined : sosSites.get(a.siteId)),
       })),
     };
   }
+}
+
+/**
+ * For the CMS map (Fauzan, 28 Nov 2026: "Ok" to the map view): the site the guard is rostered at, with its clock-in
+ * area, and how far the last on-duty reading is from the site's centre. Outside means farther than the area plus the
+ * phone's own accuracy, so a weak GPS fix alone does not flag a guard. Prima draws the map itself from these numbers;
+ * no outside map service is called.
+ */
+export function whereOnSite(
+  location: { lat: number; lng: number; accuracyM: number | null } | null,
+  site: { id: Id; name: string; lat: number; lng: number; geofenceM: number } | undefined,
+): { site: { id: Id; name: string; lat: number; lng: number; geofenceM: number } | null; distanceM: number | null; outsideSite: boolean } {
+  const placed = !!site && Number.isFinite(site.lat) && Number.isFinite(site.lng) && !(site.lat === 0 && site.lng === 0);
+  const s = placed ? { id: site!.id, name: site!.name, lat: site!.lat, lng: site!.lng, geofenceM: Math.max(0, site!.geofenceM || 0) } : null;
+  if (!s || !location) return { site: s, distanceM: null, outsideSite: false };
+  const d = Math.round(distanceM(location.lat, location.lng, s.lat, s.lng));
+  return { site: s, distanceM: d, outsideSite: d > s.geofenceM + Math.max(0, location.accuracyM ?? 0) };
 }
 
 /** The phone engine's comparison, as for the staff clock: a score from the server, never from the phone. */

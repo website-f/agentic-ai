@@ -1,4 +1,5 @@
 import { Select } from '../SearchSelect';
+import { Help } from '../help';
 import { Plan3 } from './FinancePlan3';
 import { Payouts } from './FinancePayouts';
 import { Fragment, useState } from 'react';
@@ -112,9 +113,9 @@ export function ChecksTab({ desk, target }: { desk: FinDesk; target?: { section?
           ))}
         </div>
       </div>
-      <p className="muted small fin-section-note">
+      <Help className="muted small fin-section-note">
         {SECTIONS.find((x) => x[0] === sec)![2]}. Test data: SQL Account and the banks are not connected; figures are typed or loaded from files.
-      </p>
+      </Help>
       {error && <ErrorNotice error={error} />}
       {!data && !error && <Loading what="checks" />}
       {data && co && data.companyId === co.companyId && (
@@ -409,11 +410,11 @@ function BankRecs({ v, co }: { v: FinControls; co: Co }) {
       <div className="panel-head">
         <h3>Bank reconciliation with SQL Account, {v.period}</h3>
       </div>
-      <p className="muted small fin-intro">
+      <Help className="muted small fin-intro">
         Load the bank statement above, then paste SQL Account&apos;s ledger for the same bank account (GL Ledger or Cash Book export: date, document no, description,
         debit, credit). Prima matches every line by reference, then by amount and date, then batches, carries last month&apos;s outstanding items forward, and
         proves the balance. Whoever paid from the account does not reconcile it; someone else reviews.
-      </p>
+      </Help>
       <ErrorNotice error={act.error} />
       {v.statements.map((s) => {
         const rec = s.rec;
@@ -575,10 +576,10 @@ function Statements({ v, co }: { v: FinControls; co: Co }) {
       <div className="panel-head">
         <h3>Bank statements, {v.period}</h3>
       </div>
-      <p className="muted small fin-intro">
+      <Help className="muted small fin-intro">
         Load each bank's statement (CSV from the bank portal: date, description, reference, amount, with money out negative). Prima matches money out to released
         payments by amount and bank reference. Every other payment out must be explained before the close.
-      </p>
+      </Help>
       <ErrorNotice error={act.error} />
       {v.uncleared.length > 0 && (
         <p className="notice" data-tone="warn">
@@ -941,10 +942,10 @@ function InvoiceCases({ v, co, lead }: { v: FinControls; co: Co; lead: boolean }
             <div className="fin-strong">
               Over 90 days: {ar.over90.cases} invoice(s), {rm(ar.over90.unpaid)} unpaid{ar.over90.noFollowUp ? `, ${ar.over90.noFollowUp} with no follow-up this month` : ''}
             </div>
-            <div className="muted small">
+            <Help className="muted small">
               Followed up at least every month until paid, government sites included. The Finance Director checks this every month.
               {ar.fdReview ? ` Reviewed for ${ar.month} by ${ar.fdReview.sign.by}: "${ar.fdReview.sign.comment}"` : ` Not yet reviewed for ${ar.month}.`}
-            </div>
+            </Help>
           </div>
           {lead && !ar.fdReview && <FdReview v={v} />}
         </div>
@@ -1180,7 +1181,7 @@ function CaseDetail({ v, co, c }: { v: FinControls; co: Co; c: ArCase }) {
                   ))}
                 </Select>
               </Field>
-              <p className="muted small">The invoice stays unpaid until Prima finds this money on the bank statement of that account. Nobody confirms it by hand.</p>
+              <Help className="muted small">The invoice stays unpaid until Prima finds this money on the bank statement of that account. Nobody confirms it by hand.</Help>
               <button
                 className="btn btn-sm btn-primary"
                 disabled={act.busy || !f.bankId}
@@ -1292,10 +1293,10 @@ function CaseDetail({ v, co, c }: { v: FinControls; co: Co; c: ArCase }) {
           {mode === 'decide' && (
             <div className="row">
               <input className="input" placeholder="Comment (needed; 10+ characters to return)" value={f.comment ?? ''} onChange={set('comment')} />
-              <button className="btn btn-sm btn-primary" disabled={act.busy || !(f.comment ?? '').trim()} onClick={() => run('approve', { comment: f.comment }, 'Approved.')}>
+              <button className="btn btn-sm btn-primary btn-decide-yes" disabled={act.busy || !(f.comment ?? '').trim()} onClick={() => run('approve', { comment: f.comment }, 'Approved.')}>
                 Approve
               </button>
-              <button className="btn btn-sm" disabled={act.busy || (f.comment ?? '').trim().length < 10} onClick={() => run('return', { comment: f.comment }, 'Returned.')}>
+              <button className="btn btn-sm btn-decide-no" disabled={act.busy || (f.comment ?? '').trim().length < 10} onClick={() => run('return', { comment: f.comment }, 'Returned.')}>
                 Return
               </button>
             </div>
@@ -1310,10 +1311,10 @@ function CaseDetail({ v, co, c }: { v: FinControls; co: Co; c: ArCase }) {
           )}
           {mode === 'sstRelief' && (
             <>
-              <p className="notice" data-tone="info">
+              <Help className="notice" data-tone="info">
                 Customs needs the full documents and must approve the claim; money is rarely recovered. The claim then appears under Service tax, where a team
                 leader, the FD or the CEO (not you) submits it and records Customs' answer.
-              </p>
+              </Help>
               <Field label="Documents, one per line (invoice and credit note, SST-02 and Customs receipt, customer payment record, write-off approval, recovery evidence)">
                 <textarea className="textarea" rows={4} value={f.docs ?? ''} onChange={set('docs')} />
               </Field>
@@ -1356,10 +1357,10 @@ function Ageing({ v, co }: { v: FinControls; co: Co }) {
         <h3>Customer and supplier ageing, {v.period}</h3>
         <Chip tone={r?.reviewed ? 'ok' : r ? 'warn' : v.ageing.late ? 'crit' : 'warn'}>{r?.reviewed ? 'Reviewed' : r ? 'To review' : v.ageing.late ? 'Late' : `Due ${dateLabel(v.ageing.dueOn)}`}</Chip>
       </div>
-      <p className="muted small fin-intro">
+      <Help className="muted small fin-intro">
         Every month, from the SQL Account Customer and Supplier Aging reports. The totals must agree with debtors and creditors in the ledger, or the difference
         becomes a close exception.
-      </p>
+      </Help>
       <ErrorNotice error={act.error} />
       {r && (
         <>
@@ -1490,12 +1491,12 @@ function EInvoice({ v, co, lead }: { v: FinControls; co: Co; lead: boolean }) {
         <h3>e-Invoice (LHDN MyInvois), {v.period}</h3>
         <Chip tone={tone}>{label}</Chip>
       </div>
-      <p className="muted small fin-intro">
+      <Help className="muted small fin-intro">
         Each company is tested on its own turnover: from RM3 million it must issue e-Invoices. SQL Account sends the e-Invoices to MyInvois. Each month, count from SQL Account's MyInvois Transaction listing (after Batch Check E-Invoice Status):
         every sales document must be Valid, sales to buyers who did not ask for an e-Invoice go into one consolidated e-Invoice by the 7th
         ({dateLabel(e.consolidateBy)}), a single sale above RM10,000 gets its own e-Invoice, and after 72 hours a mistake is corrected with a credit note,
         not a cancellation.
-      </p>
+      </Help>
       <ErrorNotice error={act.error} />
       {e.setup && (
         <div className="list-item muted small">
@@ -1676,11 +1677,11 @@ function Sst({ v, co, lead }: { v: FinControls; co: Co; lead: boolean }) {
       <div className="panel-head">
         <h3>Service tax (SST) to Customs</h3>
       </div>
-      <p className="muted small fin-intro">
+      <Help className="muted small fin-intro">
         Security services are taxable at 8%. A registered company files SST-02 in MySST every two months and pays Customs by the last day of the month after
         the period. Late payment adds 10%, then 15% and 15% more (up to 40%). The payment to Customs goes through a normal Prima payment and must equal the
         declared tax exactly.
-      </p>
+      </Help>
       <ErrorNotice error={act.error} />
       {s?.mustRegister && <p className="notice" data-tone="crit">Taxable services in the last 12 months are above the registration threshold: register with Customs.</p>}
       {s && (
@@ -1983,10 +1984,10 @@ function Plan({ v, co, lead, me }: { v: FinControls; co: Co; lead: boolean; me: 
           </button>
         </div>
       </div>
-      <p className="muted small fin-intro">
+      <Help className="muted small fin-intro">
         The budget is set once a year and approved by the Finance Director or the CEO. It is not changed after approval: a revision approved by the Finance Director or the CEO applies from an open month, and other changes go into the forecasts,
         made yearly (the whole year's outlook) and quarterly (after each quarter closes). Differences above the Finance Director's threshold need a reason.
-      </p>
+      </Help>
       <ErrorNotice error={act.error} />
       {b && (
         <div className="list-item muted small">
@@ -2078,7 +2079,7 @@ function Plan({ v, co, lead, me }: { v: FinControls; co: Co; lead: boolean; me: 
                 <div className="row">
                   <input className="input" placeholder="Comment (needed)" value={why[`a-${x.key}`] ?? ''} onChange={(e) => setWhy((w) => ({ ...w, [`a-${x.key}`]: e.target.value }))} />
                   <button
-                    className="btn btn-sm"
+                    className="btn btn-sm btn-decide-yes"
                     disabled={act.busy || !(why[`a-${x.key}`] ?? '').trim()}
                     onClick={() => go('plan', 'acceptVariance', { year: pv.year, key: x.key, comment: why[`a-${x.key}`] }, 'Accepted.')}
                   >
@@ -2095,10 +2096,10 @@ function Plan({ v, co, lead, me }: { v: FinControls; co: Co; lead: boolean; me: 
           {b?.status === 'submitted' && (
             <div className="row fin-mb">
               <input className="input" placeholder="Comment (needed; 10+ characters to return)" value={f.comment ?? ''} onChange={set('comment')} />
-              <button className="btn btn-sm btn-primary" disabled={act.busy || !(f.comment ?? '').trim()} onClick={() => go('plan', 'approve', { year: pv.year, seq: b.seq ?? 0, comment: f.comment }, 'Budget approved.')}>
+              <button className="btn btn-sm btn-primary btn-decide-yes" disabled={act.busy || !(f.comment ?? '').trim()} onClick={() => go('plan', 'approve', { year: pv.year, seq: b.seq ?? 0, comment: f.comment }, 'Budget approved.')}>
                 Approve budget
               </button>
-              <button className="btn btn-sm" disabled={act.busy || (f.comment ?? '').trim().length < 10} onClick={() => go('plan', 'return', { year: pv.year, seq: b.seq ?? 0, comment: f.comment }, 'Budget returned.')}>
+              <button className="btn btn-sm btn-decide-no" disabled={act.busy || (f.comment ?? '').trim().length < 10} onClick={() => go('plan', 'return', { year: pv.year, seq: b.seq ?? 0, comment: f.comment }, 'Budget returned.')}>
                 Return
               </button>
             </div>
@@ -2220,10 +2221,10 @@ function AuditDates({ v }: { v: FinControls }) {
           <span>{dateLabel(a.formCBy)}</span>
         </div>
       </div>
-      <p className="muted small fin-padb">
+      <Help className="muted small fin-padb">
         The monthly audit file (in each company's drawer) keeps the auditor's usual requests up every month: trial balance, ageing, fixed assets, payroll, SST,
         accruals, contracts, minutes, intercompany and customer confirmations.
-      </p>
+      </Help>
     </section>
   );
 }
@@ -2255,9 +2256,9 @@ function MatchRules({ v, co }: { v: FinControls; co: Co }) {
           </button>
         )}
       </div>
-      <p className="muted small fin-intro">
+      <Help className="muted small fin-intro">
         Prima explains a bank line with these words, in this direction and up to this amount, the way a reviewer did before. The reconciliation reviewer still sees each one.
-      </p>
+      </Help>
       <ErrorNotice error={act.error} />
       <DataTable
         label="Remembered explanations"
@@ -2293,10 +2294,10 @@ function TaxCalendar({ v, co }: { v: FinControls; co: Co }) {
       <div className="panel-head">
         <h3>Tax and statutory calendar</h3>
       </div>
-      <p className="muted small fin-intro">
+      <Help className="muted small fin-intro">
         Built from the financial year end. Prima ticks what it can see (SST filed, payments made from the regular payments list, the consolidated e-Invoice). Record the
         others once filed in the portal. The Finance Director confirms the dates from the published LHDN, SSM and Customs guidance.
-      </p>
+      </Help>
       <ErrorNotice error={act.error} />
       <div className="list">
         {v.taxCalendar.map((x) => (
@@ -2353,9 +2354,9 @@ function Reminders({ v, co }: { v: FinControls; co: Co }) {
       <div className="panel-head">
         <h3>Client reminders to send</h3>
       </div>
-      <p className="muted small fin-intro">
+      <Help className="muted small fin-intro">
         Prima drafts a reminder at 30, 60 and 90 days after the invoice date. Read it, send it by email or letter, then mark it sent. Prima sends nothing.
-      </p>
+      </Help>
       <ErrorNotice error={act.error} />
       <DataTable
         label="Client reminders to send"

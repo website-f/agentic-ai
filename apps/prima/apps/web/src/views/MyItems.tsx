@@ -1,4 +1,6 @@
 import { Select } from '../SearchSelect';
+import { Help } from '../help';
+import { Named } from '../named';
 import { SiteSuppliesPanel } from './SiteSupplies';
 import { useState, type ReactNode } from 'react';
 import type { ProofInput } from '@prima/core';
@@ -104,16 +106,16 @@ function DeviceLine({ d }: { d: Device }) {
       </div>
       {open && !d.report && (
         <>
-          <Select className="select" aria-label="What happened" value={kind} onChange={(e) => setKind(e.target.value as typeof kind)}>
+          <Named label="What happened"><Select className="select" aria-label="What happened" value={kind} onChange={(e) => setKind(e.target.value as typeof kind)}>
             <option value="damaged">Rosak</option>
             <option value="not_working">Tidak berfungsi</option>
             <option value="lost">Hilang</option>
             <option value="stolen">Dicuri</option>
-          </Select>
-          <textarea className="input" aria-label="What happened, where and when" placeholder="Apa berlaku, di mana dan bila" value={detail} onChange={(e) => setDetail(e.target.value)} />
+          </Select></Named>
+          <Named label="What happened, where and when"><textarea className="input" aria-label="What happened, where and when" placeholder="Apa berlaku, di mana dan bila" value={detail} onChange={(e) => setDetail(e.target.value)} /></Named>
           {kind === 'stolen' && (
             <>
-              <input className="input" aria-label="Police report number (optional)" placeholder="Nombor laporan polis (pilihan)" value={police} onChange={(e) => setPolice(e.target.value)} />
+              <Named label="Police report number (optional)"><input className="input" aria-label="Police report number (optional)" placeholder="Nombor laporan polis (pilihan)" value={police} onChange={(e) => setPolice(e.target.value)} /></Named>
               <ProofPicker site={null} refText="Gambar laporan polis (pilihan)" items={photo} onChange={setPhoto} documentsOnly noLinks />
             </>
           )}
@@ -135,7 +137,7 @@ function IssuedToMe({ items }: { items: Row[] }) {
         <h3>Items issued to me</h3>
         {open > 0 && <Chip tone="warn">{open} to confirm</Chip>}
       </div>
-      <p className="muted small">Check each item and confirm you received it. Company items go back to the store when you leave. Nothing is charged to you.</p>
+      <Help className="muted small">Check each item and confirm you received it. Company items go back to the store when you leave. Nothing is charged to you.</Help>
       <div className="list">
         {items.map((r) => (
           <ItemLine key={r.issue.id} r={r} />
@@ -185,13 +187,13 @@ function ItemLine({ r }: { r: Row }) {
       )}
       {wrong && !i.acknowledged && !i.disputed && (
         <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
-          <input
+          <Named label="What is wrong"><input
             className="input"
             aria-label="What is wrong"
             placeholder="Not received, wrong size, damaged…"
             value={note}
             onChange={(e) => setNote(e.target.value)}
-          />
+          /></Named>
           <button
             className="btn btn-sm"
             disabled={act.busy || !note.trim()}
@@ -219,11 +221,11 @@ function PassOnPanel({ rows }: { rows: PassOn[] }) {
         <h3>Items to pass on</h3>
         <Chip tone="warn">{rows.length} open</Chip>
       </div>
-      <p className="muted small">
+      <Help className="muted small">
         Each item goes from the Goodwill store to you, then to the patrolling officer, then to the guard. Confirm you received it, then the
         patrolling officer and the guard sign on your screen. If they cannot, attach the slip they signed, and for the guard a photo of the guard
         holding the item. The company is billed once the guard has it.
-      </p>
+      </Help>
       <div className="list">
         {rows.map((r) => (
           <PassOnLine key={r.issue.id} r={r} />
@@ -321,13 +323,13 @@ function PassOnLine({ r }: { r: PassOn }) {
           </div>
           {wrong && (
             <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
-              <input
+              <Named label="What is wrong"><input
                 className="input"
                 aria-label="What is wrong"
                 placeholder={`What ${STEP_WHO[r.next]} found: not received, wrong item, damaged…`}
                 value={note}
                 onChange={(e) => setNote(e.target.value)}
-              />
+              /></Named>
               <button
                 className="btn btn-sm"
                 disabled={act.busy || !note.trim()}
@@ -384,30 +386,30 @@ function UniformRequestPanel() {
       </p>
       {open && (
         <div style={{ display: 'grid', gap: 6 }}>
-          <input className="input" aria-label="Guard staff number" placeholder="Guard's staff number" value={staffNo} onChange={(e) => setStaffNo(e.target.value)} />
-          <Select className="input" aria-label="Uniform" value={itemId} onChange={(e) => setItemId(e.target.value)}>
+          <Named label="Guard staff number"><input className="input" aria-label="Guard staff number" placeholder="Guard's staff number" value={staffNo} onChange={(e) => setStaffNo(e.target.value)} /></Named>
+          <Named label="Uniform"><Select className="input" aria-label="Uniform" value={itemId} onChange={(e) => setItemId(e.target.value)}>
             <option value="">Uniform and size…</option>
             {data.uniforms.map((u) => (
               <option key={u.id} value={u.id}>
                 {u.name} ({u.onHand} in store)
               </option>
             ))}
-          </Select>
-          <input className="input" aria-label="Pieces" placeholder="Pieces" inputMode="numeric" value={qty} onChange={(e) => setQty(e.target.value)} />
-          <input
+          </Select></Named>
+          <Named label="Pieces"><input className="input" aria-label="Pieces" inputMode="numeric" value={qty} onChange={(e) => setQty(e.target.value)} /></Named>
+          <Named label="Why the guard needs it"><input
             className="input"
             aria-label="Why the guard needs it"
             placeholder="Why: new guard, worn out, torn, wrong size…"
             value={reason}
             onChange={(e) => setReason(e.target.value)}
-          />
+          /></Named>
           <label className="small row" style={{ gap: 6 }}>
             <input type="checkbox" checked={pays} onChange={(e) => setPays(e.target.checked)} /> The guard pays for this piece (after the free ones in 12 months)
           </label>
           {pays && (
             <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
-              <input className="input" aria-label="Receipt number" placeholder="Receipt number" value={receiptNo} onChange={(e) => setReceiptNo(e.target.value)} />
-              <input className="input" aria-label="Amount paid (RM)" placeholder="Amount paid (RM)" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} />
+              <Named label="Receipt number"><input className="input" aria-label="Receipt number" value={receiptNo} onChange={(e) => setReceiptNo(e.target.value)} /></Named>
+              <Named label="Amount paid (RM)"><input className="input" aria-label="Amount paid (RM)" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} /></Named>
             </div>
           )}
           <button

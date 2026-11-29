@@ -18,7 +18,8 @@ CREATE TABLE prima.auto_reports (
   CHECK (company_id IS NOT DISTINCT FROM data->>'companyId'),
   CHECK (data->>'kind' IN ('company', 'department', 'client', 'group')),
   CHECK ((data->>'kind' IN ('company', 'client')) = (company_id IS NOT NULL)),
-  CHECK (data->>'period' ~ '^\d{4}-(0[1-9]|1[0-2])$'),
+  -- A month (YYYY-MM) or, for a weekly report (rule RPT-AUTO-WEEKLY, 29 Nov 2026), its week (YYYY-Www).
+  CHECK (data->>'period' ~ '^\d{4}-((0[1-9]|1[0-2])|W(0[1-9]|[1-4][0-9]|5[0-3]))$'),
   CHECK (data->>'status' IN ('made', 'sent'))
 );
 CREATE INDEX auto_reports_company_idx ON prima.auto_reports (company_id);

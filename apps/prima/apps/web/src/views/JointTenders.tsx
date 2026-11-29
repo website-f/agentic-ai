@@ -1,4 +1,5 @@
 import { Select } from '../SearchSelect';
+import { Help } from '../help';
 import { useState } from 'react';
 import { api, type TenderBoard } from '../api';
 import { useApp } from '../App';
@@ -22,10 +23,10 @@ export function JointTenders({ board }: { board?: TenderBoard }) {
       <div className="panel-head">
         <div>
           <h3>Joint tenders</h3>
-          <div className="muted small">
+          <Help className="muted small">
             Several group companies entering the same tender. The Director Office makes the checklist and sends it; each company ticks it, the preparer and the
             manager sign, then the slip.
-          </div>
+          </Help>
         </div>
         {isDesk && !creating && (
           <button className="btn btn-sm" onClick={() => setCreating(true)}>

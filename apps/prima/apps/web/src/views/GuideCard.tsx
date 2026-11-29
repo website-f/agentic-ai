@@ -1,3 +1,5 @@
+import { Help } from '../help';
+import { Named } from '../named';
 import { useState } from 'react';
 import { trainerAnswer, trainerWalkThrough } from '@prima/core';
 import { api, type GuideCardItem } from '../api';
@@ -143,10 +145,26 @@ export function MyGuide() {
       {data.cards.length > 0 && <AskArisha cards={data.cards} />}
       {!data.cards.length && <p className="muted" data-no-translate>{L('Tiada tugas untuk dipandu.', 'No tasks to guide.')}</p>}
       <div className="list">
-        {data.cards.map((c) => (
-          <GuideCardView key={c.id} card={c} />
-        ))}
+        {data.cards
+          .filter((c) => !c.id.startsWith('screen.'))
+          .map((c) => (
+            <GuideCardView key={c.id} card={c} />
+          ))}
       </div>
+      {data.cards.some((c) => c.id.startsWith('screen.')) && (
+        <details>
+          <summary>Skrin saya / My screens ({data.cards.filter((c) => c.id.startsWith('screen.')).length})</summary>
+          <ul>
+            {data.cards
+              .filter((c) => c.id.startsWith('screen.'))
+              .map((c) => (
+                <li key={c.id}>
+                  <strong>{c.screen.name}</strong>: {c.purpose.bm} <span className="muted">/ {c.purpose.en}</span>
+                </li>
+              ))}
+          </ul>
+        </details>
+      )}
     </>
   );
 }
@@ -170,7 +188,7 @@ function AskArisha({ cards }: { cards: Parameters<typeof trainerAnswer>[0] }) {
     <div className="card small" style={{ padding: 10, display: 'flex', flexDirection: 'column', gap: 6 }}>
       <div style={{ fontWeight: 600 }}>Tanya Arisha / Ask Arisha</div>
       <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
-        <input className="input" placeholder="Bagaimana saya... / How do I..." aria-label="Question" value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && setA(trainerAnswer(cards, q))} />
+        <Named label="Question"><input className="input" placeholder="Bagaimana saya... / How do I..." aria-label="Question" value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && setA(trainerAnswer(cards, q))} /></Named>
         <button className="btn btn-sm" disabled={!q.trim()} onClick={() => setA(trainerAnswer(cards, q))}>
           Tanya / Ask
         </button>

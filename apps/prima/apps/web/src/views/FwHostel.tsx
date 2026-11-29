@@ -1,8 +1,11 @@
 import { Select } from '../SearchSelect';
+import { Help } from '../help';
+import { Named } from '../named';
 import { useState } from 'react';
 import { api } from '../api';
 import { useRouteTab } from '../App';
 import { Chip, ErrorNotice, Kpi, useAction, useLoad } from '../ui';
+import { Kpis } from '../kpis';
 
 /**
  * Part P (Fitri package, FWM papers S1-S7 / T1-T3, Fauzan 13-14 Nov 2026): moves of foreign workers between hostels and
@@ -35,7 +38,7 @@ function NoteAct({ label, onGo, busy, tone }: { label: string; onGo: (note: stri
   const [note, setNote] = useState('');
   return (
     <span className="row" style={{ gap: 4, flexWrap: 'wrap' }}>
-      <input className="input" aria-label={`${label} comment`} placeholder="Ulasan / comment (perlu)" value={note} onChange={(e) => setNote(e.target.value)} />
+      <Named label={`${label} comment`}><input className="input" aria-label={`${label} comment`} placeholder="Ulasan / comment (perlu)" value={note} onChange={(e) => setNote(e.target.value)} /></Named>
       <button className={`btn btn-sm${tone === 'primary' ? ' btn-primary' : ''}`} disabled={busy} onClick={() => onGo(note)}>
         {label}
       </button>
@@ -176,7 +179,7 @@ export function FwHostelPanel() {
         <h3>Hostel pekerja asing / Foreign worker hostels</h3>
       </div>
       <ErrorNotice error={act.error} />
-      <div className="kpis">
+      <Kpis>
         {'movesWaiting' in t && <Kpi label="Pindah menunggu / Moves waiting" value={t.movesWaiting} tone={t.movesWaiting ? 'warn' : 'ok'} />}
         {'movesNotClosed24h' in t && <Kpi label="Belum ditutup 24 j" value={t.movesNotClosed24h} tone={t.movesNotClosed24h ? 'crit' : 'ok'} />}
         {'hostelsOver' in t && <Kpi label="Lebih katil / Over beds" value={t.hostelsOver} tone={t.hostelsOver ? 'crit' : 'ok'} />}
@@ -184,7 +187,7 @@ export function FwHostelPanel() {
         {'needsWaiting' in t && <Kpi label="Keperluan / Needs" value={t.needsWaiting} />}
         {'needsToOrder' in t && <Kpi label="Needs to order" value={t.needsToOrder} tone={t.needsToOrder ? 'warn' : 'ok'} />}
         {'repairsToOrder' in t && <Kpi label="Repairs to order" value={t.repairsToOrder} tone={t.repairsToOrder ? 'warn' : 'ok'} />}
-      </div>
+      </Kpis>
       <div className="tabbar" role="tablist" aria-label="Hostel care">
         {role !== 'asset' && (
           <button role="tab" aria-selected={tab === 'hostels'} onClick={() => setTab('hostels')}>
@@ -262,7 +265,7 @@ export function FwHostelPanel() {
               </div>
               {form === `cert:${h.hostel.id}` && (
                 <div style={{ display: 'grid', gap: 6 }}>
-                  <p className="muted small">Sijil penginapan (Akta 446) / accommodation certificate. Prima reminds 90, 60 and 30 days before it expires.</p>
+                  <Help className="muted small">Sijil penginapan (Akta 446) / accommodation certificate. Prima reminds 90, 60 and 30 days before it expires.</Help>
                   <input className="input" placeholder="No. sijil / certificate number" value={String(f.number ?? '')} onChange={(e) => setF({ ...f, number: e.target.value })} />
                   <label className="small">
                     Tarikh dikeluarkan / issued on
@@ -334,7 +337,7 @@ export function FwHostelPanel() {
                     <option value="other">Lain-lain / other</option>
                   </Select>
                   <Photos label="Before photos (needed)" onChange={setPhotos} />
-                  <p className="muted small">Company-paid repairs need 3 contractor quotes (2 only with the Asset Director's reason); add them on the request.</p>
+                  <Help className="muted small">Company-paid repairs need 3 contractor quotes (2 only with the Asset Director's reason); add them on the request.</Help>
                   <button className="btn btn-primary btn-sm" disabled={act.busy} onClick={() => go('requestMaint', { id: h.hostel.id, what: f.what, critical: !!f.critical, costBy: f.costBy ?? 'company', before: photos, quotes: f.quotes ?? [] }, 'Repair request sent.')}>
                     Hantar
                   </button>
@@ -388,7 +391,7 @@ export function FwHostelPanel() {
               {role === 'sector' && n.status === 'fwm_checked' && (
                 <>
                   <NoteAct label="Lulus / Approve" tone="primary" busy={act.busy} onGo={(note) => go('decideNeed', { id: n.id, step: 'approve', note }, 'Approved.')} />
-                  <Select aria-label="Sebab tolak / reason refused" value={String(f[`rej-${n.id}`] ?? '')} onChange={(e) => setF({ ...f, [`rej-${n.id}`]: e.target.value })}>
+                  <Named label="Sebab tolak / reason refused"><Select aria-label="Sebab tolak / reason refused" value={String(f[`rej-${n.id}`] ?? '')} onChange={(e) => setF({ ...f, [`rej-${n.id}`]: e.target.value })}>
                     <option value="">Sebab tolak / reason refused…</option>
                     <option value="FORM_INCOMPLETE">Borang tidak lengkap</option>
                     <option value="NOT_JUSTIFIED">Alasan tidak wajar</option>
@@ -396,13 +399,13 @@ export function FwHostelPanel() {
                     <option value="AGAINST_POLICY">Bercanggah dengan polisi</option>
                     <option value="NO_BUDGET">Tiada bajet</option>
                     <option value="OTHER">Lain-lain (tulis)</option>
-                  </Select>
+                  </Select></Named>
                   <NoteAct label="Tolak / Reject" busy={act.busy} onGo={(note) => go('decideNeed', { id: n.id, step: 'reject', note, rejectReason: f[`rej-${n.id}`] ?? null }, 'Rejected.')} />
                 </>
               )}
               {role === 'asset' && n.status === 'approved' && (
                 <span className="row" style={{ gap: 4 }}>
-                  <input className="input" aria-label="Estimated cost" placeholder="Anggaran RM" value={String(f[`cost:${n.id}`] ?? '')} onChange={(e) => setF({ ...f, [`cost:${n.id}`]: e.target.value })} />
+                  <Named label="Estimated cost"><input className="input" aria-label="Estimated cost" placeholder="Anggaran RM" value={String(f[`cost:${n.id}`] ?? '')} onChange={(e) => setF({ ...f, [`cost:${n.id}`]: e.target.value })} /></Named>
                   <NoteAct label="Order" tone="primary" busy={act.busy} onGo={(reason) => go('orderNeed', { id: n.id, estCost: Number(f[`cost:${n.id}`]), reason }, 'Purchase request raised.')} />
                 </span>
               )}

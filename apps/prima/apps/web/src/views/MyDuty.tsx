@@ -1,3 +1,4 @@
+import { Help } from '../help';
 import { useEffect } from 'react';
 import { useApp, useRouteTab } from '../App';
 import { SopHelp } from '../sop/SopHelp';
@@ -294,11 +295,11 @@ export function MyDuty() {
       {/* Guard pay run (Fauzan, 5 Nov 2026): a guard's or officer's own payslips, once Prima pays them. */}
       {!staff && <MyGuardPayslips />}
 
-      <p className="ss-note">
+      <Help className="ss-note">
         {staff
           ? 'Your own record. Ask for leave under Leave; your clock in and out is under Clock.'
           : 'View only. To ask for leave or give a reason for an absence, use the site device or inform your Operations Manager (OM).'}
-      </p>
+      </Help>
     </div>
   );
 }

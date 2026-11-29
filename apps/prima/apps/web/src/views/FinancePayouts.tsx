@@ -1,3 +1,4 @@
+import { Named } from '../named';
 import { useState } from 'react';
 import { api } from '../api';
 import { Chip, ErrorNotice, Loading, dateLabel, useAction, useLoad } from '../ui';
@@ -62,14 +63,14 @@ export function Payouts({ companyId }: { companyId: string }) {
               )}
               {!w.prepared && w.mayPrepare && (
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-                  <select className="input" style={{ flex: '1 1 220px' }} value={bank[k] ?? ''} onChange={(e) => setBank((x) => ({ ...x, [k]: e.target.value }))} aria-label="Paid from">
+                  <Named label="Paid from"><select className="input" style={{ flex: '1 1 220px' }} value={bank[k] ?? ''} onChange={(e) => setBank((x) => ({ ...x, [k]: e.target.value }))} aria-label="Paid from">
                     <option value="">Paid from which account</option>
                     {data.banks.map((b) => (
                       <option key={b.id} value={b.id}>
                         {b.label}
                       </option>
                     ))}
-                  </select>
+                  </select></Named>
                   <button
                     className="btn"
                     disabled={act.busy || !bank[k]}
@@ -84,7 +85,7 @@ export function Payouts({ companyId }: { companyId: string }) {
               {w.mayRecord && (
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
                   <input className="input" style={{ flex: '1 1 180px' }} placeholder="Bank reference" value={ref[k] ?? ''} onChange={(e) => setRef((x) => ({ ...x, [k]: e.target.value }))} />
-                  <input className="input" type="date" style={{ width: 170 }} value={on[k] ?? ''} onChange={(e) => setOn((x) => ({ ...x, [k]: e.target.value }))} aria-label="Paid on" />
+                  <Named label="Paid on"><input className="input" type="date" style={{ width: 170 }} value={on[k] ?? ''} onChange={(e) => setOn((x) => ({ ...x, [k]: e.target.value }))} aria-label="Paid on" /></Named>
                   {isPay && (
                     <label className="small">
                       <input type="checkbox" checked={!!pcb[k]} onChange={(e) => setPcb((x) => ({ ...x, [k]: e.target.checked }))} /> PCB checked

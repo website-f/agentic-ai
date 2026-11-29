@@ -1,4 +1,5 @@
 import { Select } from '../SearchSelect';
+import { Named } from '../named';
 import { useState } from "react";
 import {
   SCREENING_CHECK_LABEL,
@@ -18,6 +19,7 @@ import {
   useAction,
   useLoad,
 } from "../ui";
+import { Kpis } from '../kpis';
 
 /**
  * Screening case file (PIKM/ISO review, Fauzan 5 Nov 2026): one case per person screened, before hire and again when
@@ -72,7 +74,7 @@ export function ScreeningPanel() {
           </div>
         </div>
       </div>
-      <div className="kpis">
+      <Kpis>
         <Kpi label="Open cases" value={d.kpis.open} />
         <Kpi
           label="Ready to decide"
@@ -95,7 +97,7 @@ export function ScreeningPanel() {
             tone="crit"
           />
         )}
-      </div>
+      </Kpis>
       <div className="list">
         {d.rows.length === 0 && (
           <div className="empty">No screening cases yet.</div>
@@ -234,20 +236,20 @@ export function ScreeningPanel() {
                         KDN vetting result
                       </div>
                       <div className="row" style={{ gap: 6, flexWrap: "wrap" }}>
-                        <input
+                        <Named label="KDN reference"><input
                           className="input"
                           placeholder="KDN reference or letter number"
                           aria-label="KDN reference"
                           value={v("kdnRef")}
                           onChange={(e) => set("kdnRef", e.target.value)}
-                        />
-                        <input
+                        /></Named>
+                        <Named label="KDN note"><input
                           className="input"
                           placeholder="What KDN said (needed if failed)"
                           aria-label="KDN note"
                           value={v("kdnNote")}
                           onChange={(e) => set("kdnNote", e.target.value)}
-                        />
+                        /></Named>
                       </div>
                       <div className="row" style={{ gap: 6, flexWrap: "wrap" }}>
                         <button
@@ -332,7 +334,7 @@ export function ScreeningPanel() {
                   {r.canWork && (
                     <div style={{ display: "grid", gap: 6 }}>
                       <div className="row" style={{ gap: 6, flexWrap: "wrap" }}>
-                        <Select
+                        <Named label="Check"><Select
                           className="input"
                           aria-label="Check"
                           value={v("kind")}
@@ -344,8 +346,8 @@ export function ScreeningPanel() {
                               {SCREENING_CHECK_LABEL[k.kind]}
                             </option>
                           ))}
-                        </Select>
-                        <select
+                        </Select></Named>
+                        <Named label="Result"><select
                           className="input"
                           aria-label="Result"
                           value={v("status") || "clear"}
@@ -355,29 +357,29 @@ export function ScreeningPanel() {
                           <option value="concern">Concern</option>
                           <option value="not_needed">Not needed</option>
                           <option value="pending">Back to to-do</option>
-                        </select>
-                        <input
+                        </select></Named>
+                        <Named label="Authority"><input
                           className="input"
                           placeholder="Authority, e.g. PDRM"
                           aria-label="Authority"
                           value={v("authority")}
                           onChange={(e) => set("authority", e.target.value)}
-                        />
-                        <input
+                        /></Named>
+                        <Named label="Reference"><input
                           className="input"
                           placeholder="Reference or where the evidence is filed"
                           aria-label="Reference"
                           value={v("ref")}
                           onChange={(e) => set("ref", e.target.value)}
-                        />
+                        /></Named>
                       </div>
-                      <input
+                      <Named label="Check note"><input
                         className="input"
                         placeholder="Note (needed for a concern or not needed)"
                         aria-label="Check note"
                         value={v("note")}
                         onChange={(e) => set("note", e.target.value)}
-                      />
+                      /></Named>
                       <div className="row" style={{ gap: 6, flexWrap: "wrap" }}>
                         <button
                           className="btn btn-sm btn-primary"
@@ -441,7 +443,7 @@ export function ScreeningPanel() {
                             .join(", ")}
                         </div>
                       )}
-                      <Select
+                      <Named label="Decision"><Select
                         className="input"
                         aria-label="Decision"
                         value={v("result")}
@@ -461,24 +463,24 @@ export function ScreeningPanel() {
                         <option value="not_cleared">
                           {SCREENING_RESULT_LABEL.not_cleared}
                         </option>
-                      </Select>
-                      <input
+                      </Select></Named>
+                      <Named label="Decision reason"><input
                         className="input"
                         placeholder="Reason for the decision"
                         aria-label="Decision reason"
                         value={v("reason")}
                         onChange={(e) => set("reason", e.target.value)}
-                      />
+                      /></Named>
                       {r.concerns.length > 0 &&
                         v("result") &&
                         v("result") !== "not_cleared" && (
-                          <input
+                          <Named label="Conditions"><input
                             className="input"
                             placeholder="Conditions for clearing despite the concern"
                             aria-label="Conditions"
                             value={v("conditions")}
                             onChange={(e) => set("conditions", e.target.value)}
-                          />
+                          /></Named>
                         )}
                       <div>
                         <button
@@ -552,7 +554,7 @@ export function ScreeningPanel() {
             Open a screening case
           </div>
           <div className="row" style={{ gap: 6, flexWrap: "wrap" }}>
-            <Select
+            <Named label="Who is screened"><Select
               className="input"
               aria-label="Who is screened"
               value={subject}
@@ -563,10 +565,10 @@ export function ScreeningPanel() {
                   {l}
                 </option>
               ))}
-            </Select>
+            </Select></Named>
             {company ? (
               <>
-                <Select
+                <Named label="Company"><Select
                   className="input"
                   aria-label="Company"
                   value={v("companyId")}
@@ -578,30 +580,30 @@ export function ScreeningPanel() {
                       {c.name}
                     </option>
                   ))}
-                </Select>
-                <input
+                </Select></Named>
+                <Named label="Name"><input
                   className="input"
                   placeholder="Name as on IC or passport"
                   aria-label="Name"
                   value={v("name")}
                   onChange={(e) => set("name", e.target.value)}
-                />
-                <input
+                /></Named>
+                <Named label="Masked ID"><input
                   className="input"
                   placeholder="IC or passport, last 4 digits only"
                   aria-label="Masked ID"
                   value={v("idMasked")}
                   onChange={(e) => set("idMasked", e.target.value)}
-                />
+                /></Named>
               </>
             ) : (
-              <input
+              <Named label="Staff number"><input
                 className="input"
-                placeholder="Staff number"
+
                 aria-label="Staff number"
                 value={v("staffNo")}
                 onChange={(e) => set("staffNo", e.target.value)}
-              />
+              /></Named>
             )}
           </div>
           <div>

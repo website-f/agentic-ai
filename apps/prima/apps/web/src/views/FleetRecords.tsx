@@ -1,3 +1,4 @@
+import { Named } from '../named';
 import { useState } from 'react';
 import { type ProofInput } from '@prima/core';
 import { api, type FleetBoard, type FleetRecordsView } from '../api';
@@ -138,14 +139,14 @@ function RecordLine({ r, close, recover, onDone }: { r: Rec; close: boolean; rec
         <div className="small" style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
           <div className="muted small">The driver at the wheel pays. HR deducts from pay only with the driver's signed consent; otherwise the driver pays back, or the company bears it with a reason.</div>
           <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
-            <select className="select" aria-label="How it is recovered" value={how} onChange={(e) => setHow(e.target.value)}>
+            <Named label="How it is recovered"><select className="select" aria-label="How it is recovered" value={how} onChange={(e) => setHow(e.target.value)}>
               {Object.entries(RECOVERY).map(([k, l]) => (
                 <option key={k} value={k}>
                   {l}
                 </option>
               ))}
-            </select>
-            <input className="input" aria-label="Comment" placeholder="Comment (needed)" value={note} onChange={(e) => setNote(e.target.value)} />
+            </select></Named>
+            <Named label="Comment"><input className="input" aria-label="Comment" placeholder="Comment (needed)" value={note} onChange={(e) => setNote(e.target.value)} /></Named>
           </div>
           {how !== 'COMPANY_BEARS' && <ProofPicker site={null} refText={r.ref ?? 'Summons'} items={proof} onChange={setProof} documentsOnly required />}
           <div>
@@ -163,7 +164,7 @@ function RecordLine({ r, close, recover, onDone }: { r: Rec; close: boolean; rec
       {open && close && (
         <div className="small" style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
           <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
-            <select className="select" aria-label="Outcome" value={outcome} onChange={(e) => setOutcome(e.target.value)}>
+            <Named label="Outcome"><select className="select" aria-label="Outcome" value={outcome} onChange={(e) => setOutcome(e.target.value)}>
               {r.kind === 'ACCIDENT' ? (
                 <option value="SETTLED">Repair and claim settled</option>
               ) : (
@@ -173,8 +174,8 @@ function RecordLine({ r, close, recover, onDone }: { r: Rec; close: boolean; rec
                   <option value="CANCELLED">Cancelled by the issuer</option>
                 </>
               )}
-            </select>
-            <input className="input" aria-label="Comment" placeholder="Comment (needed)" value={note} onChange={(e) => setNote(e.target.value)} />
+            </select></Named>
+            <Named label="Comment"><input className="input" aria-label="Comment" placeholder="Comment (needed)" value={note} onChange={(e) => setNote(e.target.value)} /></Named>
           </div>
           <ProofPicker site={null} refText={r.plate ?? 'Record'} items={proof} onChange={setProof} documentsOnly required />
           <div>
@@ -232,13 +233,13 @@ function AddRecord({ kind, board, onDone, vehicleId: fixed }: { kind: Exclude<Ki
       <div style={{ fontWeight: 600 }}>{label}</div>
       <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
         {kind !== 'LICENCE' && !fixed && (
-          <select className="select" aria-label="Vehicle" value={vehicleId} onChange={(e) => setVehicleId(e.target.value)}>
+          <Named label="Vehicle"><select className="select" aria-label="Vehicle" value={vehicleId} onChange={(e) => setVehicleId(e.target.value)}>
             {vehicles.map((v) => (
               <option key={v.id} value={v.id}>
                 {v.plate} · {v.model}
               </option>
             ))}
-          </select>
+          </select></Named>
         )}
         {kind !== 'LICENCE' && (
           <label className="small">
@@ -247,15 +248,15 @@ function AddRecord({ kind, board, onDone, vehicleId: fixed }: { kind: Exclude<Ki
         )}
         {kind === 'SUMMONS' && (
           <>
-            <select className="select" aria-label="Issued by" value={issuer} onChange={(e) => setIssuer(e.target.value)}>
+            <Named label="Issued by"><select className="select" aria-label="Issued by" value={issuer} onChange={(e) => setIssuer(e.target.value)}>
               {Object.entries(ISSUER).map(([k, l]) => (
                 <option key={k} value={k}>
                   {l}
                 </option>
               ))}
-            </select>
-            <input className="input" aria-label="Summons number" placeholder="Summons number" value={ref} onChange={(e) => setRef(e.target.value)} />
-            <input className="input" aria-label="Amount RM" placeholder="Amount RM" type="number" value={amount} onChange={(e) => setAmount(e.target.value)} />
+            </select></Named>
+            <Named label="Summons number"><input className="input" aria-label="Summons number" value={ref} onChange={(e) => setRef(e.target.value)} /></Named>
+            <Named label="Amount RM"><input className="input" aria-label="Amount RM" type="number" value={amount} onChange={(e) => setAmount(e.target.value)} /></Named>
             <label className="small">
               Pay by <input className="input" type="date" value={dueOn} onChange={(e) => setDueOn(e.target.value)} />
             </label>
@@ -263,15 +264,15 @@ function AddRecord({ kind, board, onDone, vehicleId: fixed }: { kind: Exclude<Ki
         )}
         {kind === 'LICENCE' && (
           <>
-            <select className="select" aria-label="Driver" value={driverUserId} onChange={(e) => setDriverUserId(e.target.value)}>
+            <Named label="Driver"><select className="select" aria-label="Driver" value={driverUserId} onChange={(e) => setDriverUserId(e.target.value)}>
               <option value="">Choose the driver</option>
               {board.drivers.map((d) => (
                 <option key={d.userId} value={d.userId}>
                   {d.name}
                 </option>
               ))}
-            </select>
-            <input className="input" aria-label="Licence classes" placeholder="Classes, e.g. B2 D" value={classes} onChange={(e) => setClasses(e.target.value)} />
+            </select></Named>
+            <Named label="Licence classes"><input className="input" aria-label="Licence classes" placeholder="Classes, e.g. B2 D" value={classes} onChange={(e) => setClasses(e.target.value)} /></Named>
             <label className="small">
               Expires <input className="input" type="date" value={expiresOn} onChange={(e) => setExpiresOn(e.target.value)} />
             </label>
@@ -280,19 +281,19 @@ function AddRecord({ kind, board, onDone, vehicleId: fixed }: { kind: Exclude<Ki
       </div>
       {kind !== 'LICENCE' && (
         <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
-          <input className="input" aria-label="Place" placeholder="Place" value={place} onChange={(e) => setPlace(e.target.value)} />
-          <input
+          <Named label="Place"><input className="input" aria-label="Place" value={place} onChange={(e) => setPlace(e.target.value)} /></Named>
+          <Named label={kind === 'ACCIDENT' ? 'What happened' : 'Offence'}><input
             className="input"
             aria-label={kind === 'ACCIDENT' ? 'What happened' : 'Offence'}
             placeholder={kind === 'ACCIDENT' ? 'What happened' : 'Offence, e.g. speeding 110 in 90'}
             value={what}
             onChange={(e) => setWhat(e.target.value)}
             style={{ minWidth: 240 }}
-          />
+          /></Named>
           {kind === 'ACCIDENT' && (
             <>
-              <input className="input" aria-label="Police report number" placeholder="Police report no. (if any)" value={policeReport} onChange={(e) => setPoliceReport(e.target.value)} />
-              <input className="input" aria-label="Insurer claim number" placeholder="Insurer claim no. (if any)" value={insurerClaim} onChange={(e) => setInsurerClaim(e.target.value)} />
+              <Named label="Police report number"><input className="input" aria-label="Police report number" placeholder="Police report no. (if any)" value={policeReport} onChange={(e) => setPoliceReport(e.target.value)} /></Named>
+              <Named label="Insurer claim number"><input className="input" aria-label="Insurer claim number" placeholder="Insurer claim no. (if any)" value={insurerClaim} onChange={(e) => setInsurerClaim(e.target.value)} /></Named>
               <label className="small">
                 <input type="checkbox" checked={injured} onChange={(e) => setInjured(e.target.checked)} /> Someone was hurt
               </label>

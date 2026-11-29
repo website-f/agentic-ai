@@ -1,4 +1,5 @@
 import { Select } from '../SearchSelect';
+import { Help } from '../help';
 import { OpsGuide } from "./OpsGuide";
 import { useEffect, useState } from "react";
 import {
@@ -589,11 +590,11 @@ function MonthlyRent({ data }: { data: AmBoard }) {
   const paid = rows.reduce((n, r) => n + Math.min(r.m.paid, r.m.amount), 0);
   return (
     <>
-      <p className="bz-note">
+      <Help className="bz-note">
         For a home handled in Rumah sewa (rental homes), Rumah sewa is the record: Finance confirms its rent from the bank
         there, and cash is not taken for homes. This tab is the older unit ledger; until the owner decides which ledger
         rules, use it for commercial, industrial and land units.
-      </p>
+      </Help>
       <Stats>
         <Stat
           label="Collected"
@@ -1115,11 +1116,11 @@ function Assets({ data }: { data: AmBoard }) {
               </div>
             ))}
           </div>
-          <p className="bz-note">
+          <Help className="bz-note">
             Computers and other electronic items are not on this register until
             the group decides who owns them. Buying and disposal are decided by
             Asset Management, with approval as in the group approval structure.
-          </p>
+          </Help>
         </div>
       </Card>
       {data.assets.disposalPending.length > 0 && (
@@ -1819,7 +1820,7 @@ function LetterLine({
               />
             </label>
             <button
-              className="btn btn-sm btn-primary"
+              className="btn btn-sm btn-primary btn-decide-yes"
               disabled={act.busy || !note.trim()}
               onClick={() =>
                 act.run(
@@ -1890,7 +1891,7 @@ function ReversalLine({
               />
             </label>
             <button
-              className="btn btn-sm btn-primary"
+              className="btn btn-sm btn-primary btn-decide-yes"
               disabled={act.busy || !note.trim()}
               onClick={() =>
                 act.run(
@@ -1902,7 +1903,7 @@ function ReversalLine({
               Approve reversal
             </button>
             <button
-              className="btn btn-sm"
+              className="btn btn-sm btn-decide-no"
               disabled={act.busy || !note.trim()}
               onClick={() =>
                 act.run(
@@ -2138,10 +2139,10 @@ function Purchases({ data }: { data: AmBoard }) {
                           <span className="label">Reason for the decision</span>
                           <input className="input" aria-label={`Reason for ${a.description}`} placeholder="Reason" value={why[a.id] ?? ""} onChange={(e) => setWhy({ ...why, [a.id]: e.target.value })} />
                         </label>
-                        <button className="btn btn-sm btn-primary" disabled={busy || (why[a.id] ?? "").trim().length < 3} onClick={() => run(() => api.amBuyDecide(a.id, true, why[a.id] ?? "", p.estCost), "Purchase approved")}>
+                        <button className="btn btn-sm btn-primary btn-decide-yes" disabled={busy || (why[a.id] ?? "").trim().length < 3} onClick={() => run(() => api.amBuyDecide(a.id, true, why[a.id] ?? "", p.estCost), "Purchase approved")}>
                           Approve
                         </button>
-                        <button className="btn btn-sm" disabled={busy || (why[a.id] ?? "").trim().length < 3} onClick={() => run(() => api.amBuyDecide(a.id, false, why[a.id] ?? "", p.estCost), "Purchase refused")}>
+                        <button className="btn btn-sm btn-decide-no" disabled={busy || (why[a.id] ?? "").trim().length < 3} onClick={() => run(() => api.amBuyDecide(a.id, false, why[a.id] ?? "", p.estCost), "Purchase refused")}>
                           Refuse
                         </button>
                       </div>

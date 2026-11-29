@@ -175,6 +175,8 @@ export interface SqlPostingJob {
   lastCheckedAt: IsoDateTime | null;
   checkResult: { ok: boolean; at: IsoDateTime; diffs: string[] } | null;
   createdAt: IsoDateTime;
+  /** Last time the office connector was given this job (to post, look up or read back). */
+  handedAt?: IsoDateTime | null;
 }
 
 export type SqlExceptionKind = 'differs' | 'stuck' | 'no_job' | 'reverse' | 'knock_off' | 'not_from_prima' | 'totals' | 'closed_period';
@@ -249,7 +251,7 @@ export interface SqlAccountPoster {
   post(book: string, docType: SqlDocType, payload: SqlPayload, ourRef: string): Promise<{ docNo: string; docKey: string }>;
   fetch(book: string, docType: SqlDocType, docNo: string): Promise<SqlPostedDoc | null>;
   /** Look up by our reference (L1 Q5/Q6). Missing when the API cannot: an unknown outcome then goes to a person. */
-  findByRef?(book: string, docType: SqlDocType, ourRef: string): Promise<SqlPostedDoc | null>;
+  findByRef?(book: string, docType: SqlDocType, ourRef: string): Promise<SqlPostedDoc | SqlPostedDoc[] | null>;
   /** List by date (L1 Q5). Missing when the API cannot: Finance pastes the daily listing instead. */
   list?(book: string, docType: SqlDocType, from: IsoDate, to: IsoDate): Promise<SqlPostedDoc[]>;
 }

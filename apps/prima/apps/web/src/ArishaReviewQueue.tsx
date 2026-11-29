@@ -1,4 +1,5 @@
 import { Select } from './SearchSelect';
+import { Help } from './help';
 import { useEffect, useRef, useState } from 'react';
 import { arishaMayPrepareFinance, arishaPilotAllowed, RECORD_KINDS, type Company, type User } from '@prima/core';
 import { api, type Api } from './api';
@@ -82,13 +83,13 @@ export function ArishaReviewQueue({ user, companies }: { user: User; companies: 
   return <section aria-label="Draft reviews" className="draft-queue" data-open={open}>
     <button className="btn btn-sm" aria-expanded={open} onClick={() => { if (open) close(); else { setOpen(true); void refresh(); } }}><span className="hide-sm">Draft reviews</span><span className="show-sm">Drafts</span> {open ? '−' : '+'}</button>
     {open && <div className="draft-queue-panel">
-      <p className="small">Drafts are proposals, not approvals. An authorized person using their existing save rights must check the details and explicitly save. AI access is not granted by this panel.</p>
+      <Help className="small">Drafts are proposals, not approvals. An authorized person using their existing save rights must check the details and explicitly save. AI access is not granted by this panel.</Help>
       <button className="btn btn-sm" disabled={busy} onClick={() => void refresh()}>Refresh</button>{' '}
       <button className="btn btn-sm btn-ghost" onClick={close}>Close</button>
       {error && <p role="alert">{error}</p>}{note && <p role="status">{note}</p>}
       {arishaMayPrepareFinance(user) && <fieldset disabled={busy} style={{ marginTop: 12, minWidth: 0 }}>
         <legend>Draft finance paper preparation</legend>
-        <p className="small">Only an existing audit/tax paper can be proposed as prepared. No payment, bank change, review or sending is performed.</p>
+        <Help className="small">Only an existing audit/tax paper can be proposed as prepared. No payment, bank change, review or sending is performed.</Help>
         <label>Company <Select style={{ maxWidth: '100%' }} value={companyId} onChange={(e) => void loadPapers(e.target.value)}><option value="">Choose company</option>{companies.map((c) => <option key={c.id} value={c.id}>{c.code} {c.name}</option>)}</Select></label>{' '}
         <label>Paper <Select style={{ maxWidth: '100%' }} value={paperKey} onChange={(e) => setPaperKey(e.target.value)}><option value="">Choose paper</option>{papers.filter((p) => p.status === 'todo').map((p) => <option key={`${p.pack}:${p.id}`} value={`${p.pack}:${p.id}`}>{p.pack}: {p.label} [{p.id}] ({p.status})</option>)}</Select></label>{' '}
         <button className="btn btn-sm" disabled={!paperKey} onClick={() => void submitPaper()}>Submit preparation draft</button>

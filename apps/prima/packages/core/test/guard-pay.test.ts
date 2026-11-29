@@ -363,9 +363,11 @@ describe('pay run settings the ACT Director sets on the formula', () => {
     const f = (over: Record<string, unknown>) => () => ({ formula: withA(over), scope: 'Group' });
     expect(line(days(24), { formulaAt: f({ deductShortDays: false }) }).unpaidDays).toBe(0);
     expect(line(days(25), { holidays: ['2026-10-31'], formulaAt: f({ holidaysArePaidDays: false }) }).unpaidDays).toBe(1);
-    const epf = line(days(28), { formulaAt: f({ epfOnRestHolidayPay: false }) });
-    expect(epf.epfWages).toBe(1700);
-    expect(line(days(28)).epfWages).toBeCloseTo(1830.77, 2);
+    // Rest-day and public holiday work is never EPF wages (Fauzan, 29 Nov 2026), whatever an older formula says.
+    expect(line(days(28), { formulaAt: f({ epfOnRestHolidayPay: true }) }).epfWages).toBe(1700);
+    const d28 = line(days(28));
+    expect(d28.epfWages).toBe(1700);
+    expect(d28.gross).toBeGreaterThan(1700); // SOCSO and EIS still count the rest-day pay
   });
 });
 

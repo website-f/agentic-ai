@@ -1,3 +1,5 @@
+import { Help } from '../help';
+import { Named } from '../named';
 import { useState } from 'react';
 import { api } from '../api';
 import { ErrorNotice, useAction, useLoad } from '../ui';
@@ -46,9 +48,9 @@ function OpeningBalances({ companyId }: { companyId: string }) {
       <div className="panel-head">
         <h3>Opening balances (before Prima)</h3>
       </div>
-      <p className="muted small" style={{ padding: '0 12px' }}>
+      <Help className="muted small" style={{ padding: '0 12px' }}>
         Leave already taken this year and pay to date before Prima. A second HR person checks each one; only then does it count in leave left and the EA form.
-      </p>
+      </Help>
       <ErrorNotice error={act.error ?? v.error} />
       <div style={{ padding: 12, display: 'grid', gap: 6 }}>
         <label className="field">
@@ -94,7 +96,7 @@ function OpeningBalances({ companyId }: { companyId: string }) {
             )}
             {p.mayCheck && (
               <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
-                <input className="input" aria-label="Check comment" placeholder="Comment (needed)" value={check[p.personId] ?? ''} onChange={(e) => setCheck((m) => ({ ...m, [p.personId]: e.target.value }))} />
+                <Named label="Check comment"><input className="input" aria-label="Check comment" placeholder="Comment (needed)" value={check[p.personId] ?? ''} onChange={(e) => setCheck((m) => ({ ...m, [p.personId]: e.target.value }))} /></Named>
                 <button className="btn btn-sm" disabled={act.busy} onClick={() => act.run(() => api.checkOpeningBalance(p.personId, check[p.personId] ?? ''), 'Checked.').then((r) => r && v.reload())}>
                   Checked
                 </button>

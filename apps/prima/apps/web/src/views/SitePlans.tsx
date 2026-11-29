@@ -1,3 +1,4 @@
+import { Named } from '../named';
 // Site stock and fittings (Inventory monitors every site, guard uniforms included), the per-site fittings plan with
 // contract-end take back, and guard / patrolling officer duty plans (Fauzan, 4 Nov 2026). Execution of guard duties
 // stays in the JA app or another app; Prima prepares and publishes the plan.
@@ -253,14 +254,14 @@ function FittingsPicker({ siteId, setSiteId, today }: { siteId: string | null; s
   return (
     <>
       <div className="row">
-        <Select className="select" aria-label="Site" value={siteId ?? ''} onChange={(e) => setSiteId(e.target.value)} style={{ maxWidth: 380 }}>
+        <Named label="Site"><Select className="select" aria-label="Site" value={siteId ?? ''} onChange={(e) => setSiteId(e.target.value)} style={{ maxWidth: 380 }}>
           {siteId && !sites.data?.some((s) => s.site.id === siteId) && <option value={siteId}>{siteId}</option>}
           {sites.data?.map((s) => (
             <option key={s.site.id} value={s.site.id}>
               {s.site.code} · {s.site.name}
             </option>
           ))}
-        </Select>
+        </Select></Named>
       </div>
       {siteId && <Fittings siteId={siteId} today={today} />}
     </>
@@ -445,8 +446,8 @@ function KitRecordDrawer({ siteId, kind, items, version, today, onClose }: { sit
           <div key={i.id} className="row" style={{ justifyContent: 'space-between', flexWrap: 'nowrap' }}>
             <span>{i.name}</span>
             <span className="row" style={{ flexWrap: 'nowrap' }}>
-              <input className="input" type="number" min={0} placeholder="in place" value={vals[i.id]?.inPlace ?? ''} onChange={(e) => setVals({ ...vals, [i.id]: { broken: vals[i.id]?.broken ?? '', inPlace: e.target.value } })} style={{ width: 80 }} aria-label={`${i.name} in place`} />
-              <input className="input" type="number" min={0} placeholder="broken" value={vals[i.id]?.broken ?? ''} onChange={(e) => setVals({ ...vals, [i.id]: { inPlace: vals[i.id]?.inPlace ?? '', broken: e.target.value } })} style={{ width: 80 }} aria-label={`${i.name} broken`} />
+              <Named label={`${i.name} in place`}><input className="input" type="number" min={0} placeholder="in place" value={vals[i.id]?.inPlace ?? ''} onChange={(e) => setVals({ ...vals, [i.id]: { broken: vals[i.id]?.broken ?? '', inPlace: e.target.value } })} style={{ width: 80 }} aria-label={`${i.name} in place`} /></Named>
+              <Named label={`${i.name} broken`}><input className="input" type="number" min={0} placeholder="broken" value={vals[i.id]?.broken ?? ''} onChange={(e) => setVals({ ...vals, [i.id]: { inPlace: vals[i.id]?.inPlace ?? '', broken: e.target.value } })} style={{ width: 80 }} aria-label={`${i.name} broken`} /></Named>
             </span>
           </div>
         ))}
@@ -513,7 +514,7 @@ function CloseOut({ siteId, today, manage, mgmt }: { siteId: string; today: stri
                 </td>
                 <td>
                   {mgmt && l.atEnd !== 'hand_over' && (
-                    <button className="btn btn-sm" onClick={() => setGift({ ref: l.ref, name: l.name })}>
+                    <button className="btn btn-sm btn-decide-yes" onClick={() => setGift({ ref: l.ref, name: l.name })}>
                       Approve giving
                     </button>
                   )}
@@ -553,7 +554,7 @@ function GiftDrawer({ siteId, item, onClose }: { siteId: string; item: { ref: st
         </label>
         <ErrorNotice error={act.error} />
         <button
-          className="btn btn-primary"
+          className="btn btn-primary btn-decide-yes"
           disabled={act.busy || !reason.trim()}
           onClick={async () => {
             const r = await act.run(() => api.approveSiteGift(siteId, { ref: item.ref, qty: Number(qty), reason }), 'Approved. The OM may hand it over at contract end.');
@@ -582,8 +583,8 @@ function TakeBackDrawer({ siteId, lines, today, onClose }: { siteId: string; lin
               {l.name} <span className="small muted">({l.inPlace} in place)</span>
             </span>
             <span className="row" style={{ flexWrap: 'nowrap' }}>
-              <input className="input" type="number" min={0} placeholder="back" value={vals[l.ref]?.back ?? ''} onChange={(e) => setVals({ ...vals, [l.ref]: { given: vals[l.ref]?.given ?? '', back: e.target.value } })} style={{ width: 70 }} aria-label={`${l.name} taken back`} />
-              <input className="input" type="number" min={0} max={l.mayGive - l.handedOver} disabled={l.mayGive - l.handedOver <= 0} placeholder="given" value={vals[l.ref]?.given ?? ''} onChange={(e) => setVals({ ...vals, [l.ref]: { back: vals[l.ref]?.back ?? '', given: e.target.value } })} style={{ width: 70 }} aria-label={`${l.name} handed over`} />
+              <Named label={`${l.name} taken back`}><input className="input" type="number" min={0} placeholder="back" value={vals[l.ref]?.back ?? ''} onChange={(e) => setVals({ ...vals, [l.ref]: { given: vals[l.ref]?.given ?? '', back: e.target.value } })} style={{ width: 70 }} aria-label={`${l.name} taken back`} /></Named>
+              <Named label={`${l.name} handed over`}><input className="input" type="number" min={0} max={l.mayGive - l.handedOver} disabled={l.mayGive - l.handedOver <= 0} placeholder="given" value={vals[l.ref]?.given ?? ''} onChange={(e) => setVals({ ...vals, [l.ref]: { back: vals[l.ref]?.back ?? '', given: e.target.value } })} style={{ width: 70 }} aria-label={`${l.name} handed over`} /></Named>
             </span>
           </div>
         ))}
@@ -643,18 +644,18 @@ export function DutyView() {
               Officer routes
             </button>
           </div>
-          <input className="input" type="date" aria-label="Date" value={date} onChange={(e) => e.target.value && setDate(e.target.value)} style={{ maxWidth: 170 }} />
+          <Named label="Date"><input className="input" type="date" aria-label="Date" value={date} onChange={(e) => e.target.value && setDate(e.target.value)} style={{ maxWidth: 170 }} /></Named>
         </div>
       </div>
       {mode === 'posts' && (
         <>
-          <Select className="select" aria-label="Site" value={siteId} onChange={(e) => setSiteId(e.target.value)} style={{ maxWidth: 380 }}>
+          <Named label="Site"><Select className="select" aria-label="Site" value={siteId} onChange={(e) => setSiteId(e.target.value)} style={{ maxWidth: 380 }}>
             {sites.data?.map((s) => (
               <option key={s.site.id} value={s.site.id}>
                 {s.site.code} · {s.site.name}
               </option>
             ))}
-          </Select>
+          </Select></Named>
           {siteId && <PostPlan siteId={siteId} date={date} />}
         </>
       )}
@@ -663,13 +664,13 @@ export function DutyView() {
           <ErrorNotice error={officers.error} />
           {officers.data && !officers.data.length && <div className="empty">No patrolling officers on sites you cover.</div>}
           {!!officers.data?.length && (
-            <Select className="select" aria-label="Officer" value={officerId} onChange={(e) => setOfficerId(e.target.value)} style={{ maxWidth: 380 }}>
+            <Named label="Officer"><Select className="select" aria-label="Officer" value={officerId} onChange={(e) => setOfficerId(e.target.value)} style={{ maxWidth: 380 }}>
               {officers.data.map((o) => (
                 <option key={o.id} value={o.id}>
                   {o.name} · {o.sites} sites
                 </option>
               ))}
-            </Select>
+            </Select></Named>
           )}
           {officerId && <RoutePlan officerId={officerId} date={date} />}
         </>
@@ -927,10 +928,10 @@ function ContractTerms({ siteId, d }: { siteId: string; d: PostsView }) {
           <div className="label">Shifts and guards the contract needs</div>
           {edit.shifts.map((x, i) => (
             <div key={i} className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
-              <input className="input" aria-label="Shift name" value={x.name} onChange={(e) => setShift(i, { name: e.target.value })} style={{ maxWidth: 140 }} />
-              <input className="input" type="time" aria-label="Shift start" value={x.start} onChange={(e) => setShift(i, { start: e.target.value })} />
-              <input className="input" type="time" aria-label="Shift end" value={x.end} onChange={(e) => setShift(i, { end: e.target.value })} />
-              <input className="input" type="number" min={0} aria-label="Guards" value={x.guards} onChange={(e) => setShift(i, { guards: Number(e.target.value) || 0 })} style={{ width: 80 }} />
+              <Named label="Shift name"><input className="input" aria-label="Shift name" value={x.name} onChange={(e) => setShift(i, { name: e.target.value })} style={{ maxWidth: 140 }} /></Named>
+              <Named label="Shift start"><input className="input" type="time" aria-label="Shift start" value={x.start} onChange={(e) => setShift(i, { start: e.target.value })} /></Named>
+              <Named label="Shift end"><input className="input" type="time" aria-label="Shift end" value={x.end} onChange={(e) => setShift(i, { end: e.target.value })} /></Named>
+              <Named label="Guards"><input className="input" type="number" min={0} aria-label="Guards" value={x.guards} onChange={(e) => setShift(i, { guards: Number(e.target.value) || 0 })} style={{ width: 80 }} /></Named>
               <span className="small">guards</span>
               {edit.shifts.length > 1 && (
                 <button className="btn btn-ghost btn-sm" onClick={() => setEdit({ ...edit, shifts: edit.shifts.filter((_, j) => j !== i) })}>

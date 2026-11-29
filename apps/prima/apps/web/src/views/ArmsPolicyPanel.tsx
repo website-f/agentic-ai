@@ -1,9 +1,12 @@
 import { Select } from '../SearchSelect';
+import { Help } from '../help';
+import { Named } from '../named';
 import { useState } from 'react';
 import { api } from '../api';
 import { useApp } from '../App';
 import { Loading, useLoad } from '../ui';
 import { OpForm, type Field } from './ItPolicyPanel';
+import { Kpis } from '../kpis';
 
 /**
  * "Polisi senjata" (Part R, arms, vault, licence and bulletproof jacket policies; circulars in force 1 Nov 2026, the
@@ -89,22 +92,22 @@ function History({ known }: { known: Record<string, Record<string, string>> }) {
   const [err, setErr] = useState('');
   return (
     <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
-      <Select className="select" aria-label="Record" value={entity} onChange={(e) => (setEntity(e.target.value), setId(''))}>
+      <Named label="Record"><Select className="select" aria-label="Record" value={entity} onChange={(e) => (setEntity(e.target.value), setId(''))}>
         <option value="firearm">Senjata</option>
         <option value="vault">Bilik kebal</option>
         <option value="credential">Lesen</option>
-      </Select>
+      </Select></Named>
       {pick.length > 0 && (
-        <Select className="select" aria-label="Rekod" value={pick.some(([k]) => k === id) ? id : ''} onChange={(e) => setId(e.target.value)}>
+        <Named label="Rekod"><Select className="select" aria-label="Rekod" value={pick.some(([k]) => k === id) ? id : ''} onChange={(e) => setId(e.target.value)}>
           <option value="">Pilih rekod</option>
           {pick.map(([k, label]) => (
             <option key={k} value={k}>
               {label}
             </option>
           ))}
-        </Select>
+        </Select></Named>
       )}
-      <input className="input" aria-label="Record id" placeholder={pick.length ? 'atau taip ID rekod' : 'ID rekod'} value={id} onChange={(e) => setId(e.target.value)} />
+      <Named label="Record id"><input className="input" aria-label="Record id" placeholder={pick.length ? 'atau taip ID rekod' : 'ID rekod'} value={id} onChange={(e) => setId(e.target.value)} /></Named>
       <button className="btn btn-sm" onClick={() => api.armsPolicyAct('history', { entity, id }).then((r) => (setRows(r as never), setErr(''))).catch((e: Error) => setErr(e.message))}>
         Sejarah
       </button>
@@ -247,12 +250,12 @@ export function ArmsPolicyPanel() {
   return (
     <section className="panel" style={{ marginTop: 16 }}>
       <h2>Polisi senjata</h2>
-      <p className="small">
+      <Help className="small">
         Senjata rosak, pemeriksaan, lesen senjata kakitangan, bilik kebal, belian senjata dan peluru, jaket kalis peluru, dan persediaan lesen peniaga. Dagangan senjata kekal
         DITUTUP. Rekod disimpan {b.keepYears.arms} tahun (jaket {b.keepYears.jackets} tahun).
-      </p>
+      </Help>
       {b.role !== 'stores' && (
-        <div className="kpis">
+        <Kpis>
           <div className="kpi">
             <div className="kpi-label">Senjata tidak boleh digunakan</div>
             <div className="kpi-value">{t.firearmsOutOfUse.length}</div>
@@ -286,7 +289,7 @@ export function ArmsPolicyPanel() {
             <div className="kpi-value">{t.vaultsBlocked.length}</div>
             <div className="kpi-note">tiada senjata boleh disimpan</div>
           </div>
-        </div>
+        </Kpis>
       )}
       <div className="row" style={{ gap: 6, flexWrap: 'wrap', margin: '8px 0' }}>
         {b.role !== 'stores' && (
@@ -320,7 +323,7 @@ export function ArmsPolicyPanel() {
       {b.role !== 'stores' && vaultList.length > 0 && (
         <>
           <h3>Penjaga bilik kebal</h3>
-          <p className="small">The Amra and the people on the written authorised list issue, return and count at their own vault only.</p>
+          <Help className="small">The Amra and the people on the written authorised list issue, return and count at their own vault only.</Help>
           <div style={{ overflowX: 'auto' }}>
             <table className="table">
               <thead>

@@ -15,6 +15,7 @@ import type { AmBooking, AmStaySetup, AmStayTerms } from './am-extras';
 import { sha256Hex } from './audit';
 import { addWorkingDaysExcept, photoList } from './fw-moves';
 import { BadRequest, NotFound } from './service';
+import { RULES } from './rules';
 import type { Store } from './store';
 import { addDays, dateOf, daysBetween, toMs } from './time';
 import { registerWall } from './walls';
@@ -831,6 +832,9 @@ export class ShortStayService {
     if (!(rate > 0)) throw new BadRequest('Give the price per night.');
     if (rate > listRate) throw new BadRequest(`The price list says RM${listRate}. Ask the Asset Director to change the list instead of charging more.`);
     if (rate < listRate && discountReason.length < 5) throw new BadRequest(`RM${rate} is under the price list (RM${listRate}). Say why.`);
+    // Recheck T17 (28 Nov 2026): more than the set share under the price list is the Asset Director's call.
+    if (rate < listRate * (1 - RULES.integrityChecks.value.discountDirectorPct / 100) && !this.director(user))
+      throw new BadRequest(`RM${rate} is more than ${RULES.integrityChecks.value.discountDirectorPct}% under the price list (RM${listRate}). The Asset Director enters a discount this big.`);
     const holdUntil = addWorkingDaysExcept(this.today(), st.holdWorkingDays, new Set());
     const row = this.baseBooking(user, p!, h, {
       guest,

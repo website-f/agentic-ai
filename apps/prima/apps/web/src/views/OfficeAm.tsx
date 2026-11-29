@@ -1,3 +1,4 @@
+import { Help } from '../help';
 import { api } from '../api';
 import { Chip, Loading, useLoad } from '../ui';
 import { OpForm, type Field } from './ItPolicyPanel';
@@ -386,7 +387,7 @@ export function OfficeRequestPanel() {
   return (
     <section className="panel" style={{ marginBottom: 12 }}>
       <h2>Pejabat: baiki dan beli baru (office repair, buy new, renovation)</h2>
-      <p className="muted small">Repairs and new furniture, fittings, air-cond or renovation go to Asset Management. A new buy: Asset Management checks for a spare, gets 3 quotes and 2 online prices, the Asset Director recommends, the Operations Director (private) or OGM (government) approves, the CEO also above RM50,000. Computers and phones go to IT.</p>
+      <Help className="muted small">Repairs and new furniture, fittings, air-cond or renovation go to Asset Management. A new buy: Asset Management checks for a spare, gets 3 quotes and 2 online prices, the Asset Director recommends, the Operations Director (private) or OGM (government) approves, the CEO also above RM50,000. Computers and phones go to IT.</Help>
       <Steps b={b} />
       <div className="row" style={{ gap: 6, flexWrap: 'wrap', margin: '8px 0' }}>
         <RepairForm b={b} />

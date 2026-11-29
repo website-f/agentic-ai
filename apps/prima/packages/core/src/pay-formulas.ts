@@ -62,7 +62,10 @@ export interface PayFormulaAmounts {
   holidaysArePaidDays?: boolean;
   /** Days short of the full month are deducted at the daily rate (default yes). Off: only approved unpaid leave is. */
   deductShortDays?: boolean;
-  /** Rest-day and holiday day pay counts as EPF wages (default yes). Overtime never does (KWSP). */
+  /**
+   * No longer used: overtime and pay for work on rest days and public holidays are never EPF wages (KWSP; Fauzan,
+   * 29 Nov 2026). Kept so older formula versions still read.
+   */
   epfOnRestHolidayPay?: boolean;
   // ----- Roster engine (Part O, Fauzan 13 Nov 2026), chosen PER SITE by the ACT Director on the formula -----
   /**
@@ -294,7 +297,6 @@ export function payFormulaLawCheck(kind: PayFormulaKind, a: PayFormulaAmounts, m
     const rest = a.restHours ?? 0;
     // Guards: the normal-hours limits do not apply (exemption), so only the rest-break rule is flagged.
     if (a.holidaysArePaidDays === false) flags.push('Public holidays not worked are not paid days in this formula (EA s.60D gives a paid holiday).');
-    if (a.epfOnRestHolidayPay === false) flags.push('Rest-day and holiday day pay are left out of EPF wages: Finance to confirm with KWSP.');
     if (rest > 0 && !a.restRelieved)
       flags.push(`The guard is not relieved from the post during the ${rest}-hour rest, so the rest is paid as work (rule PAY-REST-BREAK). Tick "relieved" only when a relief guard covers or the guard may leave.`);
   } else {
@@ -447,7 +449,7 @@ export function standardGuardAmounts(restHours: number): PayFormulaAmounts {
     multiSite: 'main_site',
     holidaysArePaidDays: true,
     deductShortDays: true,
-    epfOnRestHolidayPay: true,
+    epfOnRestHolidayPay: false,
   };
 }
 export function standardDriverAmounts(): PayFormulaAmounts {

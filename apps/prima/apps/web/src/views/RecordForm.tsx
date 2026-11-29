@@ -39,12 +39,15 @@ export function RecordButton({
   companyId = null,
   label,
   primary = false,
+  prefill,
 }: {
   kind: RecordKind;
   id?: string | null;
   companyId?: string | null;
   label?: string;
   primary?: boolean;
+  /** Values read from a paper (the document desk): shown filled in for the person to check before they save. */
+  prefill?: RecordValues;
 }) {
   const kinds = useRecordKinds();
   const [open, setOpen] = useState(false);
@@ -61,12 +64,12 @@ export function RecordButton({
         {primary && !id && <PlusIcon size={16} weight="bold" aria-hidden="true" />}
         {label ?? (id ? 'Edit' : 'Add')}
       </button>
-      {open && <RecordDrawer kind={kind} id={id} companyId={companyId} onClose={() => setOpen(false)} />}
+      {open && <RecordDrawer kind={kind} id={id} companyId={companyId} prefill={prefill} onClose={() => setOpen(false)} />}
     </>
   );
 }
 
-export function RecordDrawer({ kind, id, companyId: given, onClose }: { kind: RecordKind; id: string | null; companyId: string | null; onClose: () => void }) {
+export function RecordDrawer({ kind, id, companyId: given, prefill, onClose }: { kind: RecordKind; id: string | null; companyId: string | null; prefill?: RecordValues; onClose: () => void }) {
   const [companyId, setCompanyId] = useState(given);
   const [form, setForm] = useState<RecordFormData | null>(null);
   const [loadError, setLoadError] = useState<Error | null>(null);
@@ -93,12 +96,12 @@ export function RecordDrawer({ kind, id, companyId: given, onClose }: { kind: Re
           </Select>
         </label>
       )}
-      {form && !form.chooseCompany && <RecordFields form={form} kind={kind} id={id} onDone={onClose} />}
+      {form && !form.chooseCompany && <RecordFields form={prefill ? { ...form, values: { ...form.values, ...prefill } } : form} kind={kind} id={id} onDone={onClose} prefilled={!!prefill} />}
     </Drawer>
   );
 }
 
-function RecordFields({ form, kind, id, onDone }: { form: RecordFormData; kind: RecordKind; id: string | null; onDone: () => void }) {
+function RecordFields({ form, kind, id, onDone, prefilled = false }: { form: RecordFormData; kind: RecordKind; id: string | null; onDone: () => void; prefilled?: boolean }) {
   const act = useAction();
   const [values, setValues] = useState<RecordValues>(form.values);
   // Finance's credit warning before a new post (suggestion 4): the reason to add it anyway is asked only when Prima warns.
@@ -109,6 +112,11 @@ function RecordFields({ form, kind, id, onDone }: { form: RecordFormData; kind: 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
       {form.spec.note && <p className="muted small">{form.spec.note}</p>}
+      {prefilled && (
+        <div className="notice" data-tone="info" data-prefilled>
+          Some fields are filled in from the paper. Check each one against the paper before you save. Nothing is saved until you press Save.
+        </div>
+      )}
       <RecordGuide kind={form.spec.kind} />
       {form.spec.fields
         .filter((f) => creating || !f.createOnly)

@@ -1,4 +1,5 @@
 import { Select } from '../SearchSelect';
+import { Named } from '../named';
 import { useEffect, useState } from 'react';
 import { api } from '../api';
 import { Chip, Loading, useAction, useLoad } from '../ui';
@@ -249,12 +250,12 @@ function ReportTab({ scope, period }: { scope: string; period: string }) {
             {data.notes[it.key] && <div className="small">Catatan: {data.notes[it.key]}</div>}
             {data.can.prepare && (
               <div style={{ display: 'flex', gap: 6 }}>
-                <input className="input" aria-label={`Catatan ${it.key}`} placeholder="Status terkini" value={notes[it.key] ?? data.notes[it.key] ?? ''} onChange={(e) => setNotes((p) => ({ ...p, [it.key]: e.target.value }))} />
-                <Select className="select" aria-label={`Tanda ${it.key}`} value={ticks[it.key] ?? data.ticks[it.key] ?? ''} onChange={(e) => setTicks((p) => ({ ...p, [it.key]: e.target.value }))}>
+                <Named label={`Catatan ${it.key}`}><input className="input" aria-label={`Catatan ${it.key}`} placeholder="Status terkini" value={notes[it.key] ?? data.notes[it.key] ?? ''} onChange={(e) => setNotes((p) => ({ ...p, [it.key]: e.target.value }))} /></Named>
+                <Named label={`Tanda ${it.key}`}><Select className="select" aria-label={`Tanda ${it.key}`} value={ticks[it.key] ?? data.ticks[it.key] ?? ''} onChange={(e) => setTicks((p) => ({ ...p, [it.key]: e.target.value }))}>
                   <option value="">-</option>
                   <option value="berubah">berubah</option>
                   <option value="tiada_perubahan">tiada perubahan</option>
-                </Select>
+                </Select></Named>
               </div>
             )}
           </div>

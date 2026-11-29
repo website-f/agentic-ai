@@ -1,8 +1,9 @@
+import { isLocked, markLocked, resetUse, takeLockedFlag, webSessionHeaders } from './web-session';
 import { invalidateDutyContext } from '../duty/context';
 import { type ExtractionStatus, type ExtractionRequest, type ExtractionPreview } from './it-extraction';
 import { type SharePointStatus, type SharePointCheck, type SharePointLibraries, type SharePointItems } from './connections';
 import { type Home, type User, type ClientLostReason, type EvidenceDoc, type ProofInput, type ReportDef, type FinCloseAction, type FinPackKind, type FinPaymentAction, type FinRequestAction, type CmsServiceKind, type GrowthMargin, type GrowthPanel, type FwPaper, type TenderAttendanceKind } from '@prima/core';
-import type { DisciplineAppealDecision, DisciplineAppeals, OrgUnitInput, PolicyCopyInput, RosterActName, StaffLangId } from './types';
+import type { TrainingAction, DisciplineAppealDecision, DisciplineAppeals, OrgUnitInput, PolicyCopyInput, RosterActName, StaffLangId } from './types';
 import { type FinControlArea, ApiError, type Api, type WorkAdjustInput, type WorkReassignInput, type ClientAccountInput, type CrmBoard, type CrmClient, type CmsSettingsPatch, type ContractInput, type FollowUpInput, type FwAddFromJaInput, type FwPaperInput, type LeaveInput, type OfficeDeskInput, type Me, type PdpaCaseInput, type PdpaStepName, type VehicleRequestInput, type ExpenseInput, type ProductInput, type ProductCertInput, type VehicleWorkInput, type PhotoInput, type CmsDispatches, type DeviceDispatches, type DispatchInput, type VideoInput, type DutyDevice, type SiteDutyLog, type PostLogInput, type GateInInput, type SiteTaskBoard, type NeedsReviewInput, type SiteTaskInput, type DoSiteTaskInput, type ClientCodeBoard, type ClientCodeInput, type ClientCheckInput, type ClientInspectionInput, type SelfAuditBoard, type SelfAuditInput, type RbaBoard, type RbaTraceBoard, type WorkerFilesBoard, type EthicsBoard, type RbaCommitteeInput, type EthicsInput, type ItEwaste, type ArmsRequestAction, type ArmsRequestStepExtra, type RaiseArmsRequestInput, type SpecialOpsLegalFlags, type ArmsTradingState, type TransportBoard, type AmRentCheck, type AmBuyInput, type AmWhatsAppBoard, type ApprovalLimitsView, type CashStandInView, type StaffLeaveVcView, type VcRecordBody, type CosCoverView, type OfficerHoursInput, type CleaningRecordInput, type CleaningSetupInput, type CleaningProofInput, type StockLineInput, type CleaningSlipInput, type ClientWorkAckInput, type GuardTermsInput, type OpportunityInput, type SourceCheckInput, type WatchFindAnswer, type AmBqActionInput, type PaperReadingResult } from './types';
 import { MicrosoftSignIn, type SignInConfig } from './microsoft';
 
@@ -113,6 +114,8 @@ export class HttpApi implements Api {
   }
 
   private async bearer(): Promise<string | null> {
+    // A locked tab sends no sign-in until the person signs in again (rule WEB-IDLE-LOCK).
+    if (isLocked()) return null;
     const { ms } = await this.ready();
     return (ms?.account() ? await ms.token() : null) ?? this.token;
   }
@@ -141,7 +144,8 @@ export class HttpApi implements Api {
     invalidateDutyContext();
     const { ms } = await this.ready();
     if (!ms) throw new ApiError('Microsoft sign-in is not set up on this server.', 400, []);
-    await ms.signIn();
+    resetUse();
+    await ms.signIn(takeLockedFlag());
   }
 
   async signOut() {
@@ -228,7 +232,7 @@ export class HttpApi implements Api {
       credentials: 'same-origin',
       headers: {
         'content-type': 'application/json',
-        ...(token ? { authorization: `Bearer ${token}` } : {}),
+        ...(token ? { authorization: `Bearer ${token}`, ...webSessionHeaders() } : {}),
         // The office's session cookie goes with the call; its CSRF token must match (double submit).
         ...(this.office ? { 'x-csrf-token': officeCsrf() } : {}),
       },
@@ -242,6 +246,8 @@ export class HttpApi implements Api {
       // The sign-in has ended (Microsoft session expired or was removed): the app goes back to the sign-in screen
       // instead of leaving every screen showing an error.
       if (res.status === 401) invalidateDutyContext();
+      // Locked after no use, or signed out from another device: the next sign-in asks Microsoft for the password.
+      if (res.status === 401 && data.code === 'session_locked') markLocked();
       if (res.status === 401) window.dispatchEvent(new CustomEvent(SESSION_ENDED, { detail: err.message }));
       throw err;
     }
@@ -275,7 +281,7 @@ export class HttpApi implements Api {
     if (!ms || !selected || !expectedUserId) throw new ApiError('Sign in with your linked Microsoft account.', 401, []);
     const token = await ms.token(); if (!token || signal?.aborted) throw new ApiError('Microsoft session is unavailable.', 401, []);
     if(accountKey()!==selected)throw new ApiError('Microsoft account changed. Reopen this screen.',401,[]);
-    const headers={'content-type':'application/json',authorization:`Bearer ${token}`};
+    const headers={'content-type':'application/json',authorization:`Bearer ${token}`,...webSessionHeaders()};
     const identity=await fetch(`${this.base}/api/me`,{method:'GET',signal,credentials:'omit',headers});
     const me=await identity.json().catch(()=>null);
     if(!identity.ok||me?.user?.id!==expectedUserId||accountKey()!==selected||signal?.aborted)throw new ApiError('Microsoft identity no longer matches this screen.',401,[]);
@@ -304,7 +310,7 @@ export class HttpApi implements Api {
     if (this.office) return (await this.officeStrict(expectedUserId, 'POST', '/connections/sharepoint/requests', { url, requestId }, null, 'setup')) as import('./connections').ConnectionRequestReceipt;
     const {ms}=await this.ready();const account=()=>ms?.account()?.homeAccountId??null;const selected=account();
     const token=await this.bearer();if(!token||!expectedUserId||selected!==account()||signal?.aborted)throw new ApiError('Sign-in changed. Reopen setup.',401,[]);
-    const headers={'content-type':'application/json',authorization:`Bearer ${token}`};
+    const headers={'content-type':'application/json',authorization:`Bearer ${token}`,...webSessionHeaders()};
     const identity=await fetch(`${this.base}/api/me`,{method:'GET',signal,credentials:'omit',headers});const me=await identity.json().catch(()=>null);
     if(!identity.ok||me?.user?.id!==expectedUserId||selected!==account()||signal?.aborted)throw new ApiError('Setup identity no longer matches this screen.',401,[]);
     const res=await fetch(`${this.base}/api/connections/sharepoint/requests`,{method:'POST',signal,credentials:'omit',headers,body:JSON.stringify({url,requestId})});
@@ -347,6 +353,9 @@ export class HttpApi implements Api {
   }
   me() {
     return this.call<Me>('GET', '/me');
+  }
+  companyNames() {
+    return this.call<{ id: string; name: string }[]>('GET', '/companies/names');
   }
   overview() {
     return this.call<Awaited<ReturnType<Api['overview']>>>('GET', '/group/overview');
@@ -830,7 +839,7 @@ export class HttpApi implements Api {
   decideOtClaim(id: string, approve: boolean, note: string) {
     return this.call<unknown>('POST', `/overtime/${encodeURIComponent(id)}/decide`, { approve, note });
   }
-  requestTimeSlip(input: { date: string; from: string; to: string; reason: string }) {
+  requestTimeSlip(input: { date: string; from: string; to: string; reason: string; purpose?: 'personal' | 'official'; place?: string }) {
     return this.call('POST', '/me/time-slips', input);
   }
   cancelTimeSlip(id: string) {
@@ -929,6 +938,78 @@ export class HttpApi implements Api {
   }
   decideLeave(id: string, approve: boolean, note: string) {
     return this.call<unknown>('POST', `/leave/${id}/decide`, { approve, note });
+  }
+  setMandatoryLeave(year: string, days: number, staff: { userId: string; post: string }[], reason: string) {
+    return this.call<unknown>('POST', '/mandatory-leave', { year, days, staff, reason });
+  }
+  closeLostItem(id: string, action: string, to: string, note: string, proof: unknown[]) {
+    return this.call<unknown>('POST', `/lost-found/item/${id}/close`, { action, to, note, proof });
+  }
+  logLostItem(companyId: string, input: { siteId: string | null; what: string; where: string; foundOn: string; foundBy: string; keptAt: string }, proof: unknown[]) {
+    return this.call<unknown>('POST', `/lost-found/${companyId}`, { ...input, proof });
+  }
+  keyStep(id: string, action: string, to: string, note: string) {
+    return this.call<unknown>('POST', `/keys/item/${id}/${action}`, { to, note });
+  }
+  addKey(companyId: string, siteId: string | null, label: string, copies: number) {
+    return this.call<unknown>('POST', `/keys/${companyId}`, { siteId, label, copies });
+  }
+  endActing(id: string, note: string) {
+    return this.call<unknown>('POST', `/acting/${id}/end`, { note });
+  }
+  webSessionsBoard() {
+    return this.call<Awaited<ReturnType<Api['webSessionsBoard']>>>('GET', '/web-sessions');
+  }
+  endWebSession(id: string, note: string) {
+    return this.call<unknown>('POST', `/web-sessions/${encodeURIComponent(id)}/end`, { note });
+  }
+  endMyOtherWebSessions() {
+    return this.call<{ ended: number }>('POST', '/web-sessions/end-others', {});
+  }
+  nameActing(actingId: string, from: string, to: string, reason: string) {
+    return this.call<unknown>('POST', '/acting', { actingId, from, to, reason });
+  }
+  linkHiredApplicant(id: string, staffNo: string, startOn: string) {
+    return this.call<unknown>('POST', `/applicants/${id}/link`, { staffNo, startOn });
+  }
+  reopenClientComplaint(accountId: string, complaintId: string, via: string, reason: string) {
+    return this.call<unknown>('POST', `/clients/${accountId}/complaints/${complaintId}/reopen`, { via, reason });
+  }
+  withdrawExpense(id: string, reason: string) {
+    return this.call<unknown>('POST', `/requests/${id}/withdraw`, { reason });
+  }
+  callOffTrip(id: string, reason: string) {
+    return this.call<unknown>('POST', `/claims/trips/${id}/call-off`, { reason });
+  }
+  payReviewAct(companyId: string, year: string, action: 'open' | 'line' | 'submit' | 'approve' | 'return' | 'consent' | 'apply', body: Record<string, unknown>) {
+    return this.call<unknown>('POST', `/pay-review/${companyId}/${year}/${action}`, body);
+  }
+  companyStatusAct(companyId: string, action: 'set' | 'tick' | 'close', body: { status?: string; reason?: string; tick?: string; ref?: string }) {
+    return this.call<unknown>('POST', `/company-status/${companyId}/${action}`, body);
+  }
+  cancelArmedJob(id: string, reason: string) {
+    return this.call<unknown>('POST', `/arms/jobs/${id}/cancel`, { reason });
+  }
+  caseClientClaim(id: string, action: 'record' | 'agree' | 'dispute' | 'drop' | 'settle' | 'recover', body: Record<string, unknown>) {
+    return this.call<unknown>('POST', `/cases/${id}/client-claim/${action}`, body);
+  }
+  caseInsurance(id: string, body: { action: 'claim' | 'no_claim'; policyId?: string; amountClaimed?: number; note?: string }) {
+    return this.call<unknown>('POST', `/cases/${id}/insurance`, body);
+  }
+  confirmContractPrice(id: string, note: string) {
+    return this.call<unknown>('POST', `/contracts/${id}/confirm-price`, { note });
+  }
+  withdrawFlex(id: string, note: string) {
+    return this.call<unknown>('POST', `/flex/${encodeURIComponent(id)}/withdraw`, { note });
+  }
+  changeStaffClaim(id: string, action: 'return' | 'withdraw', note: string) {
+    return this.call<unknown>('POST', `/claims/${encodeURIComponent(id)}/change`, { action, note });
+  }
+  staffPayFixAct(runId: string, action: 'arrears' | 'repay' | 'approve' | 'refuse' | 'paid', body: { fixId?: string; personId?: string; amount?: number; reason?: string; note?: string; bankRef?: string; paidOn?: string }) {
+    return this.call<unknown>('POST', `/staff-pay/${encodeURIComponent(runId)}/after-pay/${action}`, body);
+  }
+  changeLeave(id: string, action: 'withdrawn' | 'cancelled' | 'cut_short', note: string, lastDay?: string | null) {
+    return this.call<unknown>('POST', `/leave/${encodeURIComponent(id)}/change`, { action, note, lastDay: lastDay ?? null });
   }
   socsoClaims() {
     return this.call<Awaited<ReturnType<Api['socsoClaims']>>>('GET', '/socso');
@@ -1338,6 +1419,18 @@ export class HttpApi implements Api {
   orgChart() {
     return this.call<Awaited<ReturnType<Api['orgChart']>>>('GET', '/org/chart');
   }
+  orgPosts() {
+    return this.call<Awaited<ReturnType<Api['orgPosts']>>>('GET', '/org/posts');
+  }
+  orgPostsAct(action: 'set' | 'note' | 'sector' | 'plan', input: Record<string, unknown>) {
+    return this.call<unknown>('POST', `/org/posts/${action}`, input);
+  }
+  orgTraining() {
+    return this.call<Awaited<ReturnType<Api['orgTraining']>>>('GET', '/org/training');
+  }
+  orgTrainingAct(action: TrainingAction, input: Record<string, unknown>) {
+    return this.call<unknown>('POST', `/org/training/${action}`, input);
+  }
   orgSetLine(input: { userId: string; managerId: string | null; reason: string; until?: string | null }) {
     return this.call<unknown>('POST', '/org/line', input);
   }
@@ -1375,6 +1468,15 @@ export class HttpApi implements Api {
     for (const [k, v] of Object.entries(query)) if (v !== undefined && v !== '') p.set(k, String(v));
     return this.call<Awaited<ReturnType<Api['archive']>>>('GET', `/archive${p.size ? `?${p}` : ''}`);
   }
+  removePanel(screen: string) {
+    return this.call<Awaited<ReturnType<Api['removePanel']>>>('GET', `/records/remove-panel?${new URLSearchParams({ screen })}`);
+  }
+  removeRecord(kind: string, id: string, reason: string) {
+    return this.call<unknown>('POST', `/records/${encodeURIComponent(kind)}/${encodeURIComponent(id)}/remove`, { reason });
+  }
+  restoreRecord(kind: string, id: string, reason: string) {
+    return this.call<unknown>('POST', `/records/${encodeURIComponent(kind)}/${encodeURIComponent(id)}/restore`, { reason });
+  }
   exportLog(input: Record<string, unknown>) {
     return this.call<Awaited<ReturnType<Api['exportLog']>>>('POST', '/exports/log', input);
   }
@@ -1398,6 +1500,15 @@ export class HttpApi implements Api {
   }
   archiveSetAside(id: string, reason: string) {
     return this.call<unknown>('POST', `/archive/files/${encodeURIComponent(id)}/set-aside`, { reason });
+  }
+  archiveAboutSearch(q: string) {
+    return this.call<Awaited<ReturnType<Api['archiveAboutSearch']>>>('GET', `/archive/about?q=${encodeURIComponent(q)}`);
+  }
+  archiveSetAbout(id: string, about: { kind: string; id: string }[]) {
+    return this.call<unknown>('POST', `/archive/files/${encodeURIComponent(id)}/about`, { about });
+  }
+  archiveProposals(id: string) {
+    return this.call<Awaited<ReturnType<Api['archiveProposals']>>>('GET', `/archive/files/${encodeURIComponent(id)}/proposals`);
   }
   reportProblem(input: { what: string; screen: string; photo?: string | null }) {
     return this.call<unknown>('POST', '/problems', input);
@@ -1646,8 +1757,8 @@ export class HttpApi implements Api {
   addPurSupplier(companyId: string, input: Parameters<Api['addPurSupplier']>[1]) {
     return this.call<unknown>('POST', `/purchasing/${encodeURIComponent(companyId)}/suppliers`, input);
   }
-  purSupplierStep(id: string, action: Parameters<Api['purSupplierStep']>[1], note: string) {
-    return this.call<unknown>('POST', `/purchasing/suppliers/${encodeURIComponent(id)}/${action}`, { note });
+  purSupplierStep(id: string, action: Parameters<Api['purSupplierStep']>[1], note: string, proof?: Parameters<Api['purSupplierStep']>[3]) {
+    return this.call<unknown>('POST', `/purchasing/suppliers/${encodeURIComponent(id)}/${action}`, proof ? { note, proof } : { note });
   }
   stockIssue(companyId: string, input: Parameters<Api['stockIssue']>[1]) {
     return this.call<unknown>('POST', `/purchasing/${encodeURIComponent(companyId)}/issues`, input);
@@ -1696,6 +1807,18 @@ export class HttpApi implements Api {
   }
   delegationBoard() {
     return this.call<Awaited<ReturnType<Api['delegationBoard']>>>('GET', '/delegations');
+  }
+  mandatoryLeaveBoard(year?: string) {
+    return this.call<Awaited<ReturnType<Api['mandatoryLeaveBoard']>>>('GET', `/mandatory-leave${year ? `?year=${year}` : ''}`);
+  }
+  lostBoard(companyId: string) {
+    return this.call<Awaited<ReturnType<Api['lostBoard']>>>('GET', `/lost-found/${companyId}`);
+  }
+  keysBoard(companyId: string) {
+    return this.call<Awaited<ReturnType<Api['keysBoard']>>>('GET', `/keys/${companyId}`);
+  }
+  actingBoard() {
+    return this.call<Awaited<ReturnType<Api['actingBoard']>>>('GET', '/acting');
   }
   addDelegation(companyId: string, input: Parameters<Api['addDelegation']>[1]) {
     return this.call<unknown>('POST', `/delegations/${encodeURIComponent(companyId)}`, input);
@@ -1812,7 +1935,7 @@ export class HttpApi implements Api {
     const selected=account(),devToken=this.token,token=await this.bearer();
     const same=()=>account()===selected&&(selected!==null||this.token===devToken);
     if(!expectedUserId||!token||!same())throw new ApiError('Sign-in changed. Reopen your workflow guide.',401,[]);
-    const headers={authorization:`Bearer ${token}`};
+    const headers={authorization:`Bearer ${token}`,...webSessionHeaders()};
     const identity=await fetch(`${this.base}/api/me`,{method:'GET',credentials:'omit',headers});const me=await identity.json().catch(()=>null);
     if(!identity.ok||me?.user?.id!==expectedUserId||me.user.integration||!same())throw new ApiError('Your identity no longer matches this guide.',401,[]);
     const response=await fetch(`${this.base}/api/it`,{method:'GET',credentials:'omit',headers});const board=await response.json().catch(()=>null);
@@ -1828,7 +1951,7 @@ export class HttpApi implements Api {
     const token=await this.bearer();
     const same=()=>account()===selected&&(selected!==null||this.token===devToken);
     if(!token||!expectedUserId||!same())throw new ApiError('Sign-in changed. Reopen Controlled cleanup work.',401,[]);
-    const headers={'content-type':'application/json',authorization:`Bearer ${token}`};
+    const headers={'content-type':'application/json',authorization:`Bearer ${token}`,...webSessionHeaders()};
     const identity=await fetch(`${this.base}/api/me`,{method:'GET',credentials:'omit',headers});const me=await identity.json().catch(()=>null);
     if(!identity.ok||me?.user?.id!==expectedUserId||me.user.integration||!same())throw new ApiError('Your identity no longer matches this screen.',401,[]);
     const res=await fetch(`${this.base}/api/it/act/${action}`,{method:'POST',credentials:'omit',headers,body:JSON.stringify(input)});
@@ -1847,7 +1970,7 @@ export class HttpApi implements Api {
     const token=await this.bearer();
     const same=()=>account()===selected&&(selected!==null||this.token===devToken);
     if(!token||!expectedUserId||!same())throw new ApiError('Sign-in changed. Reopen Workflow timing work.',401,[]);
-    const headers={'content-type':'application/json',authorization:`Bearer ${token}`};
+    const headers={'content-type':'application/json',authorization:`Bearer ${token}`,...webSessionHeaders()};
     const identity=await fetch(`${this.base}/api/me`,{method:'GET',credentials:'omit',headers});const me=await identity.json().catch(()=>null);
     if(!identity.ok||me?.user?.id!==expectedUserId||me.user.integration||!same())throw new ApiError('Your identity no longer matches this screen.',401,[]);
     const res=await fetch(`${this.base}/api/it/act/${action}`,{method:'POST',credentials:'omit',headers,body:JSON.stringify(input)});
@@ -1866,7 +1989,7 @@ export class HttpApi implements Api {
     const token=await this.bearer();
     const same=()=>account()===selected&&(selected!==null||this.token===devToken);
     if(!token||!expectedUserId||!same())throw new ApiError('Sign-in changed. Reopen Procurement work.',401,[]);
-    const headers={'content-type':'application/json',authorization:`Bearer ${token}`};
+    const headers={'content-type':'application/json',authorization:`Bearer ${token}`,...webSessionHeaders()};
     const identity=await fetch(`${this.base}/api/me`,{method:'GET',credentials:'omit',headers});const me=await identity.json().catch(()=>null);
     if(!identity.ok||me?.user?.id!==expectedUserId||me.user.integration||!same())throw new ApiError('Your identity no longer matches this screen.',401,[]);
     const res=await fetch(`${this.base}/api/it/act/${action}`,{method:'POST',credentials:'omit',headers,body:JSON.stringify(input)});
@@ -1885,7 +2008,7 @@ export class HttpApi implements Api {
     const token=await this.bearer();
     const same=()=>account()===selected&&(selected!==null||this.token===devToken);
     if(!token||!expectedUserId||!same())throw new ApiError('Sign-in changed. Reopen Rental correction work.',401,[]);
-    const headers={'content-type':'application/json',authorization:`Bearer ${token}`};
+    const headers={'content-type':'application/json',authorization:`Bearer ${token}`,...webSessionHeaders()};
     const identity=await fetch(`${this.base}/api/me`,{method:'GET',credentials:'omit',headers});const me=await identity.json().catch(()=>null);
     if(!identity.ok||me?.user?.id!==expectedUserId||me.user.integration||!same())throw new ApiError('Your identity no longer matches this screen.',401,[]);
     const res=await fetch(`${this.base}/api/it/act/${action}`,{method:'POST',credentials:'omit',headers,body:JSON.stringify(input)});
@@ -1904,7 +2027,7 @@ export class HttpApi implements Api {
     const token=await this.bearer();
     const same=()=>account()===selected&&(selected!==null||this.token===devToken);
     if(!token||!expectedUserId||!same())throw new ApiError('Sign-in changed. Reopen HR/IT coordination work.',401,[]);
-    const headers={'content-type':'application/json',authorization:`Bearer ${token}`};
+    const headers={'content-type':'application/json',authorization:`Bearer ${token}`,...webSessionHeaders()};
     const identity=await fetch(`${this.base}/api/me`,{method:'GET',credentials:'omit',headers});const me=await identity.json().catch(()=>null);
     if(!identity.ok||me?.user?.id!==expectedUserId||me.user.integration||!same())throw new ApiError('Your identity no longer matches this screen.',401,[]);
     const res=await fetch(`${this.base}/api/it/act/${action}`,{method:'POST',credentials:'omit',headers,body:JSON.stringify(input)});
@@ -1923,7 +2046,7 @@ export class HttpApi implements Api {
     const token=await this.bearer();
     const same=()=>account()===selected&&(selected!==null||this.token===devToken);
     if(!token||!expectedUserId||!same())throw new ApiError('Sign-in changed. Reopen manual IT work.',401,[]);
-    const headers={'content-type':'application/json',authorization:`Bearer ${token}`};
+    const headers={'content-type':'application/json',authorization:`Bearer ${token}`,...webSessionHeaders()};
     const identity=await fetch(`${this.base}/api/me`,{method:'GET',credentials:'omit',headers});const me=await identity.json().catch(()=>null);
     if(!identity.ok||me?.user?.id!==expectedUserId||me.user.integration||!same())throw new ApiError('Your identity no longer matches this screen.',401,[]);
     const res=await fetch(`${this.base}/api/it/act/${action}`,{method:'POST',credentials:'omit',headers,body:JSON.stringify(input)});
@@ -2076,6 +2199,12 @@ export class HttpApi implements Api {
   finCreateRequest(companyId: string, input: Record<string, unknown>) {
     return this.call<unknown>('POST', `/finance/requests/${encodeURIComponent(companyId)}`, input);
   }
+  finSetRequestTypes(on: boolean, reason: string) {
+    return this.call<unknown>('POST', '/finance/request-types', { on, reason });
+  }
+  finSetRequestSubmitter(companyId: string, userId: string, on: boolean, reason: string) {
+    return this.call<unknown>('POST', `/finance/request-submitters/${encodeURIComponent(companyId)}`, { userId, on, reason });
+  }
   finRequestStep(companyId: string, requestId: string, action: FinRequestAction, input: Record<string, unknown>) {
     return this.call<unknown>('POST', `/finance/requests/${encodeURIComponent(companyId)}/${encodeURIComponent(requestId)}/${action}`, input);
   }
@@ -2123,6 +2252,39 @@ export class HttpApi implements Api {
   }
   finCeoSummary() {
     return this.call<Awaited<ReturnType<Api['finCeoSummary']>>>('GET', '/finance/summary');
+  }
+  sitePnl(month?: string) {
+    return this.call<Awaited<ReturnType<Api['sitePnl']>>>('GET', `/site-pnl${month ? `?month=${encodeURIComponent(month)}` : ''}`);
+  }
+  profitControls(month?: string) {
+    return this.call<Awaited<ReturnType<Api['profitControls']>>>('GET', `/profit-controls${month ? `?month=${encodeURIComponent(month)}` : ''}`);
+  }
+  profitControlAct(action: string, input: Record<string, unknown>) {
+    return this.call<unknown>('POST', '/profit-controls/act', { action, input });
+  }
+  addSitePnlEntry(input: Parameters<Api['addSitePnlEntry']>[0]) {
+    return this.call<unknown>('POST', '/site-pnl/entry', input);
+  }
+  closeSitePnlMonth(input: Parameters<Api['closeSitePnlMonth']>[0]) {
+    return this.call<unknown>('POST', '/site-pnl/close', input);
+  }
+  recordSiteTeamMark(input: Parameters<Api['recordSiteTeamMark']>[0]) {
+    return this.call<unknown>('POST', '/site-pnl/team-mark', input);
+  }
+  setSiteOverheadRates(input: Parameters<Api['setSiteOverheadRates']>[0]) {
+    return this.call<unknown>('POST', '/site-pnl/overhead-rates', input);
+  }
+  clearSiteCostFlags(input: Parameters<Api['clearSiteCostFlags']>[0]) {
+    return this.call<unknown>('POST', '/site-pnl/cost-clear', input);
+  }
+  recordActCostCheck(input: Parameters<Api['recordActCostCheck']>[0]) {
+    return this.call<unknown>('POST', '/site-pnl/act-check', input);
+  }
+  recordSpotCheck(input: Parameters<Api['recordSpotCheck']>[0]) {
+    return this.call<unknown>('POST', '/site-pnl/spot-check', input);
+  }
+  model4bHoldAct(input: Parameters<Api['model4bHoldAct']>[0]) {
+    return this.call<unknown>('POST', '/site-pnl/model-4b-hold', input);
   }
   finSqlPosting() {
     return this.call<Awaited<ReturnType<Api['finSqlPosting']>>>('GET', '/finance/sql-posting');
@@ -2428,6 +2590,9 @@ export class HttpApi implements Api {
   }
   recordVehicleWork(vehicleId: string, input: VehicleWorkInput, proof: ProofInput[]) {
     return this.call<unknown>('POST', `/fleet/vehicles/${encodeURIComponent(vehicleId)}/work`, { ...input, proof });
+  }
+  setLindungChoice(personId: string, input: { optOut: boolean; signedOn: string; note?: string; proof?: ProofInput[] }) {
+    return this.call<unknown>('POST', `/people/${encodeURIComponent(personId)}/lindung-choice`, input);
   }
   fileMonitoringConsent(personId: string, proof: ProofInput[]) {
     return this.call<unknown>('POST', `/people/${encodeURIComponent(personId)}/monitoring-consent`, { proof });
@@ -2870,6 +3035,12 @@ export class HttpApi implements Api {
   insurance() {
     return this.call<Awaited<ReturnType<Api['insurance']>>>('GET', '/insurance');
   }
+  companyStatuses() {
+    return this.call<Awaited<ReturnType<Api['companyStatuses']>>>('GET', '/company-status');
+  }
+  payReview(companyId: string, year: string) {
+    return this.call<Awaited<ReturnType<Api['payReview']>>>('GET', `/pay-review/${encodeURIComponent(companyId)}/${encodeURIComponent(year)}`);
+  }
   recordInsurancePremium(policyId: string, input: { paidOn: string; ref: string }) {
     return this.call<unknown>('POST', `/insurance/policies/${encodeURIComponent(policyId)}/premium`, input);
   }
@@ -3137,6 +3308,12 @@ export class HttpApi implements Api {
   }
   fwGapsAct(op: string, input: Record<string, unknown>) {
     return this.call<unknown>('POST', `/fw-gaps/${op}`, input);
+  }
+  integrityAct(op: string, input: Record<string, unknown>) {
+    return this.call<unknown>('POST', `/integrity/${op}`, input);
+  }
+  staffEnterPlaceCode(code: string) {
+    return this.call<unknown>('POST', '/staff-clock/place-code', { code });
   }
   siteSuppliesAct(op: string, input: Record<string, unknown>) {
     return this.call<unknown>('POST', `/supplies/${op}`, input);

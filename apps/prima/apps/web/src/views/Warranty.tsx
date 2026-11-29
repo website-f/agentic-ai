@@ -1,4 +1,5 @@
 import { Select } from '../SearchSelect';
+import { Named } from '../named';
 import { useState } from 'react';
 import type { ProofInput } from '@prima/core';
 import { api, type WarrantyBoard } from '../api';
@@ -29,7 +30,7 @@ function ClaimSteps({ c, results }: { c: Claim; results: WarrantyBoard['results'
     <div data-no-row-click style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
       {c.status === 'reported' && (
         <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
-          <input className="input" placeholder="Supplier or maker" aria-label="Supplier" value={f.supplier} onChange={(e) => setF({ ...f, supplier: e.target.value })} />
+          <Named label="Supplier"><input className="input" placeholder="Supplier or maker" aria-label="Supplier" value={f.supplier} onChange={(e) => setF({ ...f, supplier: e.target.value })} /></Named>
           <label className="small">
             Warranty ends (if not on the register) <input className="input" type="date" value={f.warrantyTo} onChange={(e) => setF({ ...f, warrantyTo: e.target.value })} />
           </label>
@@ -41,8 +42,8 @@ function ClaimSteps({ c, results }: { c: Claim; results: WarrantyBoard['results'
       )}
       {c.status === 'checked' && (
         <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
-          <input className="input" type="date" aria-label="Sent on" value={f.on} max={today} onChange={(e) => setF({ ...f, on: e.target.value })} />
-          <input className="input" placeholder="Supplier's claim or ticket reference" aria-label="Supplier reference" value={f.supplierRef} onChange={(e) => setF({ ...f, supplierRef: e.target.value })} />
+          <Named label="Sent on"><input className="input" type="date" aria-label="Sent on" value={f.on} max={today} onChange={(e) => setF({ ...f, on: e.target.value })} /></Named>
+          <Named label="Supplier reference"><input className="input" placeholder="Supplier's claim or ticket reference" aria-label="Supplier reference" value={f.supplierRef} onChange={(e) => setF({ ...f, supplierRef: e.target.value })} /></Named>
           <button className="btn btn-sm" disabled={act.busy || f.supplierRef.trim().length < 2} onClick={() => act.run(() => api.sendWarrantyClaim(c.id, { on: f.on, supplierRef: f.supplierRef }), 'Recorded as sent.')}>
             Sent to the supplier
           </button>
@@ -50,15 +51,15 @@ function ClaimSteps({ c, results }: { c: Claim; results: WarrantyBoard['results'
       )}
       {c.status === 'sent' && (
         <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
-          <Select className="select" aria-label="Outcome" value={f.result} onChange={(e) => setF({ ...f, result: e.target.value as keyof typeof results })}>
+          <Named label="Outcome"><Select className="select" aria-label="Outcome" value={f.result} onChange={(e) => setF({ ...f, result: e.target.value as keyof typeof results })}>
             {Object.entries(results).map(([k, v]) => (
               <option key={k} value={k}>
                 {v}
               </option>
             ))}
-          </Select>
-          {f.result === 'replaced' && <input className="input" placeholder="Serial of the replacement" aria-label="Replacement serial" value={f.replacementSerial} onChange={(e) => setF({ ...f, replacementSerial: e.target.value })} />}
-          <input className="input" placeholder={f.result === 'refused' ? "Supplier's reason" : 'What the supplier did'} aria-label="Outcome note" value={f.note} onChange={(e) => setF({ ...f, note: e.target.value })} />
+          </Select></Named>
+          {f.result === 'replaced' && <Named label="Replacement serial"><input className="input" placeholder="Serial of the replacement" aria-label="Replacement serial" value={f.replacementSerial} onChange={(e) => setF({ ...f, replacementSerial: e.target.value })} /></Named>}
+          <Named label="Outcome note"><input className="input" placeholder={f.result === 'refused' ? "Supplier's reason" : 'What the supplier did'} aria-label="Outcome note" value={f.note} onChange={(e) => setF({ ...f, note: e.target.value })} /></Named>
           <button className="btn btn-sm" disabled={act.busy || f.note.trim().length < 3} onClick={() => act.run(() => api.closeWarrantyClaim(c.id, { result: f.result, note: f.note, replacementSerial: f.replacementSerial || null }), 'Outcome recorded.')}>
             Record outcome
           </button>
@@ -144,7 +145,7 @@ export function WarrantyClaimsSection({ source, hideWhenEmpty }: { source?: 'it_
       <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
       {items.length > 0 && (
         <div className="row small" style={{ gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
-          <Select className="select" aria-label="Item" value={f.itemKey} onChange={(e) => setF({ ...f, itemKey: e.target.value })}>
+          <Named label="Item"><Select className="select" aria-label="Item" value={f.itemKey} onChange={(e) => setF({ ...f, itemKey: e.target.value })}>
             <option value="">Choose the faulty item</option>
             {items.map((i) => (
               <option key={`${i.source}:${i.id}`} value={`${i.source}:${i.id}`}>
@@ -152,9 +153,9 @@ export function WarrantyClaimsSection({ source, hideWhenEmpty }: { source?: 'it_
                 {i.warrantyTo ? `, warranty to ${i.warrantyTo}` : ''}
               </option>
             ))}
-          </Select>
-          <input className="input" type="date" aria-label="Fault found on" value={f.faultOn} max={today} onChange={(e) => setF({ ...f, faultOn: e.target.value })} />
-          <input className="input" placeholder="What is wrong" aria-label="Fault" value={f.fault} onChange={(e) => setF({ ...f, fault: e.target.value })} />
+          </Select></Named>
+          <Named label="Fault found on"><input className="input" type="date" aria-label="Fault found on" value={f.faultOn} max={today} onChange={(e) => setF({ ...f, faultOn: e.target.value })} /></Named>
+          <Named label="Fault"><input className="input" placeholder="What is wrong" aria-label="Fault" value={f.fault} onChange={(e) => setF({ ...f, fault: e.target.value })} /></Named>
           <ProofPicker site={null} refText="Warranty fault" items={proof} onChange={setProof} required />
           <button
             className="btn btn-sm btn-primary"

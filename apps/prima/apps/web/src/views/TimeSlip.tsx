@@ -1,10 +1,14 @@
+import { Help } from '../help';
+import { Named } from '../named';
 import { useState } from 'react';
 import { DataTable } from '../DataTable';
 import { api, type MyTimeSlips, type TimeSlipBoard } from '../api';
 import { Chip, ErrorNotice, Kpi, Loading, dateLabel, useAction, useLoad, type Tone } from '../ui';
+import { Kpis } from '../kpis';
 
 // Time slip (Fauzan, 4 Nov 2026, rule HR-TIME-SLIP): leave the office for a few hours on your own matters, work the
-// hours back after 5.30 pm within 30 days, or they are taken from annual leave in half days.
+// hours back after 5.30 pm within 30 days, or they are taken from annual leave in half days. Fauzan, 28 Nov 2026: a slip
+// can also be official (out on company work, HR Admin's "kebenaran urusan rasmi keluar pejabat"): nothing to work back.
 
 type Row = MyTimeSlips['mine'][number];
 type Waiting = MyTimeSlips['toDecide'][number];
@@ -68,7 +72,9 @@ function SlipLine({ r, who }: { r: Row; who?: boolean }) {
         </div>
         <Chip tone={STATUS[s.status].tone}>{STATUS[s.status].label}</Chip>
       </div>
-      <div className="small">{s.reason}</div>
+      <div className="small">
+        {s.purpose === 'official' && <Chip tone="info">Official work: {s.place}</Chip>} {s.reason}
+      </div>
       {s.decidedBy && (
         <div className="muted small">
           {s.status === 'approved' ? 'Approved' : 'Refused'} by {s.decidedBy}
@@ -89,12 +95,12 @@ function DecideLine({ w }: { w: Waiting }) {
     <div className="list-item" style={{ flexDirection: 'column', alignItems: 'stretch', gap: 6 }}>
       <SlipLine r={w} who />
       {w.openHoursMin > 0 && <div className="small">Still to work back from earlier slips: {hm(w.openHoursMin)}.</div>}
-      <input className="input" value={note} onChange={(e) => setNote(e.target.value)} aria-label={`Comment for ${s.userName}`} placeholder="Comment (needed to approve or refuse)" />
+      <Named label={`Comment for ${s.userName}`}><input className="input" value={note} onChange={(e) => setNote(e.target.value)} aria-label={`Comment for ${s.userName}`} placeholder="Comment (needed to approve or refuse)" /></Named>
       <div className="row" style={{ gap: 6 }}>
-        <button className="btn btn-sm btn-primary" disabled={act.busy} onClick={() => act.run(() => api.decideTimeSlip(s.id, true, note), 'Time slip approved. HR is told.')}>
+        <button className="btn btn-sm btn-primary btn-decide-yes" disabled={act.busy} onClick={() => act.run(() => api.decideTimeSlip(s.id, true, note), 'Time slip approved. HR is told.')}>
           Approve
         </button>
-        <button className="btn btn-sm" disabled={act.busy} onClick={() => act.run(() => api.decideTimeSlip(s.id, false, note), 'Time slip refused.')}>
+        <button className="btn btn-sm btn-decide-no" disabled={act.busy} onClick={() => act.run(() => api.decideTimeSlip(s.id, false, note), 'Time slip refused.')}>
           Refuse
         </button>
       </div>
@@ -109,8 +115,11 @@ function AskForm({ data }: { data: MyTimeSlips }) {
   const [from, setFrom] = useState('14:00');
   const [to, setTo] = useState('16:00');
   const [reason, setReason] = useState('');
+  const [purpose, setPurpose] = useState<'personal' | 'official'>('personal');
+  const [place, setPlace] = useState('');
   const act = useAction();
   const r = data.rule.value;
+  const official = purpose === 'official';
   if (!open)
     return (
       <button className="btn btn-sm" onClick={() => setOpen(true)}>
@@ -119,6 +128,19 @@ function AskForm({ data }: { data: MyTimeSlips }) {
     );
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+      <label className="field">
+        <span className="label">What for</span>
+        <select className="select" value={purpose} onChange={(e) => setPurpose(e.target.value as 'personal' | 'official')} aria-label="What for">
+          <option value="personal">My own matters (work the hours back)</option>
+          <option value="official">Official work out of the office (nothing to work back)</option>
+        </select>
+      </label>
+      {official && (
+        <label className="field">
+          <span className="label">Where</span>
+          <input className="input" value={place} onChange={(e) => setPlace(e.target.value)} aria-label="Where" placeholder="e.g. Maybank Jalan Ampang, client office, JTK" />
+        </label>
+      )}
       <div className="grid-2">
         <label className="field">
           <span className="label">Date</span>
@@ -139,19 +161,21 @@ function AskForm({ data }: { data: MyTimeSlips }) {
         <span className="label">Reason</span>
         <input className="input" value={reason} onChange={(e) => setReason(e.target.value)} aria-label="Reason" placeholder="e.g. bank, child's school, car service" />
       </label>
-      <p className="muted small">
-        At most {r.maxHours} hours, within office hours ({data.hours.start} to {data.hours.end}). Work the hours back after {data.hours.end} within{' '}
-        {r.makeUpDays} days.
-      </p>
+      <Help className="muted small">
+        {official
+          ? `Within office hours (${data.hours.start} to ${data.hours.end}). The same person approves and HR is told; nothing is worked back or taken from leave.`
+          : `At most ${r.maxHours} hours, within office hours (${data.hours.start} to ${data.hours.end}). Work the hours back after ${data.hours.end} within ${r.makeUpDays} days.`}
+      </Help>
       <div className="row" style={{ gap: 6 }}>
         <button
           className="btn btn-sm btn-primary"
           disabled={act.busy}
           onClick={async () => {
-            const ok = await act.run(() => api.requestTimeSlip({ date, from, to, reason }), 'Time slip sent for approval.');
+            const ok = await act.run(() => api.requestTimeSlip({ date, from, to, reason, purpose, ...(official ? { place } : {}) }), 'Time slip sent for approval.');
             if (ok) {
               setOpen(false);
               setReason('');
+              setPlace('');
             }
           }}
         >
@@ -179,10 +203,10 @@ export function MyTimeSlipSection() {
       <div className="panel-head">
         <div>
           <h3>Time slip</h3>
-          <div className="muted small">
+          <Help className="muted small">
             Go out for up to {r.maxHours} hours for your own matters. Work the hours back after {data.hours.end} within {r.makeUpDays} days; hours not worked back are
             taken from annual leave in half days.
-          </div>
+          </Help>
         </div>
         {data.approver && <Chip tone="neutral">Approved by: {data.approver.label}</Chip>}
       </div>
@@ -228,13 +252,13 @@ function ApproverSetting({ b }: { b: TimeSlipBoard }) {
   return (
     <section className="panel">
       <h3>Who approves time slips</h3>
-      <p className="small">
+      <Help className="small">
         Now: <strong>{cur === 'head' ? 'the company head (company staff) or the department head (central staff)' : 'HR'}</strong>
         {b.setting.by ? ` · set by ${b.setting.by}${b.setting.note ? `: “${b.setting.note}”` : ''}` : ' · the default'}. HR is told of every approval either way.
-      </p>
+      </Help>
       {b.canSet && (
         <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
-          <input className="input" style={{ flex: 1, minWidth: 200 }} value={note} onChange={(e) => setNote(e.target.value)} aria-label="Reason for the change" placeholder="Reason for the change" />
+          <Named label="Reason for the change"><input className="input" style={{ flex: 1, minWidth: 200 }} value={note} onChange={(e) => setNote(e.target.value)} aria-label="Reason for the change" /></Named>
           <button className="btn btn-sm" disabled={act.busy} onClick={() => act.run(() => api.setTimeSlipApprover(next, note), 'Setting changed.')}>
             Change to {next === 'hr' ? 'HR approves' : 'company or department head approves'}
           </button>
@@ -259,12 +283,12 @@ export function TimeSlipBoardView() {
   ];
   return (
     <>
-      <div className="kpis">
+      <Kpis>
         <Kpi label="Waiting for approval" value={data.counts.pending} tone={data.counts.pending ? 'warn' : 'ok'} />
         <Kpi label="Hours still to work back" value={hm(data.counts.owingMin)} note={`${data.counts.owing} slip${data.counts.owing === 1 ? '' : 's'}`} />
         <Kpi label="Taken from leave" value={data.counts.takenFromLeave} tone={data.counts.takenFromLeave ? 'warn' : 'ok'} />
         {data.canSet && <Kpi label="New for HR" value={data.counts.unseen} tone={data.counts.unseen ? 'info' : 'ok'} />}
-      </div>
+      </Kpis>
       {data.settled > 0 && <p className="notice">{data.settled} time slip(s) passed their 30 days just now and were closed.</p>}
       <ApproverSetting b={data} />
       {data.toDecide.length > 0 && (

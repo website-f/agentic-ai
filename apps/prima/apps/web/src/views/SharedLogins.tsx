@@ -1,7 +1,10 @@
+import { Help } from '../help';
+import { Named } from '../named';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { CENTRAL_EMPLOYER_IDS, SHARED_LOGIN_DEPARTMENTS, SHARED_LOGIN_MASTER, SHARED_LOGIN_PLACES, SHARED_LOGIN_PLACE_LABEL } from '@prima/core';
 import { api } from '../api';
 import { Chip, ErrorNotice, Kpi, Loading, dateLabel, useAction, useLoad } from '../ui';
+import { Kpis } from '../kpis';
 
 /**
  * Shared login list (Fauzan, 23 Nov 2026). Prima keeps only the list: which shared login exists, whose it is, who may
@@ -86,12 +89,12 @@ function Screen({ b, reload }: { b: Board; reload: () => void }) {
             {b.rule.leaverWorkingDays} working days after anyone on it leaves.
           </p>
         </div>
-        <div className="kpis">
+        <Kpis>
           <Kpi label="Logins on the list" value={active.length} />
           <Kpi label="Change within 14 days" value={count(['due_soon'])} tone={count(['due_soon']) ? 'warn' : 'ok'} />
           <Kpi label="Change overdue" value={count(['overdue'])} tone={count(['overdue']) ? 'crit' : 'ok'} />
           <Kpi label="Someone left" value={count(['leaver', 'leaver_late'])} tone={count(['leaver', 'leaver_late']) ? 'crit' : 'ok'} />
-        </div>
+        </Kpis>
       </section>
       {editing && (
         <Form
@@ -113,7 +116,7 @@ function Screen({ b, reload }: { b: Board; reload: () => void }) {
         <div className="panel-body">
           <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
             <input className="input" style={{ flex: 2, minWidth: 180 }} aria-label="Find" placeholder="Find a system, company or person" value={find} onChange={(e) => setFind(e.target.value)} />
-            <select className="input" style={{ flex: 1, minWidth: 160 }} aria-label="Show" value={show} onChange={(e) => setShow(e.target.value)}>
+            <Named label="Show"><select className="input" style={{ flex: 1, minWidth: 160 }} aria-label="Show" value={show} onChange={(e) => setShow(e.target.value)}>
               <option value="">Every login</option>
               <option value="action">Needs a change</option>
               {places.map(([k, label]) => (
@@ -121,7 +124,7 @@ function Screen({ b, reload }: { b: Board; reload: () => void }) {
                   {label}
                 </option>
               ))}
-            </select>
+            </select></Named>
           </div>
           <div className="list" style={{ marginTop: 6 }}>
             {shown.length === 0 && <div className="empty">No shared logins on the list yet.</div>}
@@ -498,9 +501,9 @@ function Form({ b, row, preset, onDone, onCancel }: { b: Board; row: Row | null;
             ))}
           </div>
           <div className="row" style={{ gap: 6, minWidth: 0 }}>
-            <select className="input" aria-label="Add a user" style={{ minWidth: 0, flex: '1 1 auto', maxWidth: '100%' }} value={addUser} onChange={(e) => setAddUser(e.target.value)}>
+            <Named label="Add a user"><select className="input" aria-label="Add a user" style={{ minWidth: 0, flex: '1 1 auto', maxWidth: '100%' }} value={addUser} onChange={(e) => setAddUser(e.target.value)}>
               {people}
-            </select>
+            </select></Named>
             <button className="btn btn-sm" disabled={!addUser || userIds.includes(addUser)} onClick={() => (setUserIds((x) => [...x, addUser]), setAddUser(''))}>
               Add
             </button>
@@ -550,10 +553,10 @@ function Kinds({ b, reload }: { b: Board; reload: () => void }) {
         </div>
       </div>
       <div className="panel-body" style={{ display: 'grid', gap: 6, gridTemplateColumns: 'minmax(0, 1fr)' }}>
-        <p className="muted small">
+        <Help className="muted small">
           The kinds IT can choose for a login, and which ones every company must have. A company without one shows it as missing above. Turning a kind off
           keeps the logins that have it.
-        </p>
+        </Help>
         {editing && <KindForm key={editing === 'new' ? 'new' : editing.key} k={editing === 'new' ? null : editing} onDone={() => (setEditing(null), reload())} onCancel={() => setEditing(null)} />}
         {open && (
           <div className="list">
@@ -633,7 +636,7 @@ function Leaver({ b }: { b: Board }) {
         <h3>When someone leaves</h3>
       </div>
       <div className="panel-body" style={{ display: 'grid', gap: 6, gridTemplateColumns: 'minmax(0, 1fr)' }}>
-        <p className="muted small">Choose the person to see every shared login they are on. The owner of each one changes the password and records it.</p>
+        <Help className="muted small">Choose the person to see every shared login they are on. The owner of each one changes the password and records it.</Help>
         <select className="input" aria-label="Person leaving" value={id} onChange={(e) => setId(e.target.value)}>
           <option value="">Choose a person</option>
           {named.map(([pid, n]) => (

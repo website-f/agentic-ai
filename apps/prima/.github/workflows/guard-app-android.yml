@@ -1,0 +1,54 @@
+name: Guard app (Android test build)
+
+# Builds the guard phone app (apps/guard-app) as a test APK for installing straight from the file. Run by hand only.
+# Fauzan, 28 Nov 2026: "We build. Publish can wait" - nothing here signs for or uploads to Google Play.
+# The API address is typed when the run is started; the app is useless without a server that has GUARD_PHONE=on and
+# https://localhost in WEB_ORIGIN.
+
+on:
+  workflow_dispatch:
+    inputs:
+      api_url:
+        description: 'API address the app calls (https://..., no trailing slash)'
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  android-debug:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - run: npm ci
+      - run: npm run build -w @prima/core
+      - name: Build the web screens with the chosen API address
+        env:
+          VITE_API_URL: ${{ inputs.api_url }}
+        run: npm run build -w @prima/web
+      - name: Install the phone tools and copy the web build into the Android project
+        working-directory: apps/guard-app
+        run: |
+          npm ci
+          npx cap sync android
+      - name: Build the test APK
+        working-directory: apps/guard-app/android
+        run: ./gradlew assembleDebug --no-daemon
+      - uses: actions/upload-artifact@v4
+        with:
+          name: prima-guard-debug-apk
+          path: apps/guard-app/android/app/build/outputs/apk/debug/*.apk
+          retention-days: 14
+          if-no-files-found: error

@@ -60,7 +60,7 @@ const PNG = Buffer.from('89504e470d0a1a0a0000000d4948445200000001000000010806000
           await row.getByLabel('Urgent').check(); await p.waitForTimeout(200);
           step('Urgent asks why', (await row.getByLabel('Why urgent').count()) > 0);
           const opts = await row.getByLabel('Chosen quote').locator('option').allInnerTexts();
-          step('online listings can be chosen once the CEO set a limit', opts.some((o) => o.startsWith('Buy online')) || !(await row.innerText()).includes('Online price'), opts.join(' | '));
+          step('online listings can be chosen once the CEO set a limit', opts.some((o) => o.startsWith('Buy online')) || !(await row.innerText()).includes('Online price:'), opts.join(' | '));
           await row.scrollIntoViewIfNeeded(); await shot('d5-urgent');
           break;
         }
@@ -68,6 +68,7 @@ const PNG = Buffer.from('89504e470d0a1a0a0000000d4948445200000001000000010806000
       }
       step('a purchase ready to send was found', found);
       await p.getByRole('tab', { name: 'Suppliers' }).click().catch(() => {}); await p.waitForTimeout(600);
+      for (const q of await p.locator('.help-q[aria-expanded="false"]').all()) await q.click().catch(() => {});
       step('suppliers say one group list', (await p.locator('body').innerText()).includes('New suppliers go on one group list'));
       // D4: the Inventory Manager links a store item to a serial item type.
       await first('u-proc-manager'); await nav(['Procurement']);

@@ -1,4 +1,5 @@
 import { Select } from '../SearchSelect';
+import { Named } from '../named';
 import { useState } from 'react';
 import { api, type FinControls, type FinDesk } from '../api';
 import { Chip, ErrorNotice, dateLabel, useAction, type Tone } from '../ui';
@@ -107,45 +108,45 @@ export function Intercompany({ v, co }: { v: FinControls; co: Co }) {
         </div>
       </div>
       <div className="row fin-mb">
-        <Select className="select" aria-label="Month" value={f.period} onChange={(e) => setF({ ...f, period: e.target.value })}>
+        <Named label="Month"><Select className="select" aria-label="Month" value={f.period} onChange={(e) => setF({ ...f, period: e.target.value })}>
           {ic.periods.map((p) => (
             <option key={p}>{p}</option>
           ))}
-        </Select>
-        <Select className="select" aria-label="Other company" value={f.withId} onChange={(e) => setF({ ...f, withId: e.target.value })}>
+        </Select></Named>
+        <Named label="Other company"><Select className="select" aria-label="Other company" value={f.withId} onChange={(e) => setF({ ...f, withId: e.target.value })}>
           {ic.companies.map((c) => (
             <option key={c.id} value={c.id}>
               {c.name}
             </option>
           ))}
-        </Select>
-        <Select className="select" aria-label="Kind" value={f.kind} onChange={(e) => setF({ ...f, kind: e.target.value })}>
+        </Select></Named>
+        <Named label="Kind"><Select className="select" aria-label="Kind" value={f.kind} onChange={(e) => setF({ ...f, kind: e.target.value })}>
           {Object.entries(KIND).map(([k, l]) => (
             <option key={k} value={k}>
               {l}
             </option>
           ))}
-        </Select>
-        <select className="select" aria-label="Who owes" value={f.side} onChange={(e) => setF({ ...f, side: e.target.value })}>
+        </Select></Named>
+        <Named label="Who owes"><select className="select" aria-label="Who owes" value={f.side} onChange={(e) => setF({ ...f, side: e.target.value })}>
           <option value="owed">They owe us</option>
           <option value="owe">We owe them</option>
-        </select>
-        <input
+        </select></Named>
+        <Named label="Balance RM"><input
           className="input"
           type="number"
           step="0.01"
           aria-label="Balance RM"
-          placeholder="Balance RM"
+
           value={f.amount || ''}
           onChange={(e) => setF({ ...f, amount: Math.abs(Number(e.target.value)) || 0 })}
-        />
-        <input
+        /></Named>
+        <Named label="SQL Account account"><input
           className="input"
           aria-label="SQL Account account"
           placeholder="SQL Account account or document"
           value={f.sqlRef}
           onChange={(e) => setF({ ...f, sqlRef: e.target.value })}
-        />
+        /></Named>
         <button
           className="btn btn-primary btn-sm"
           disabled={act.busy || !f.withId || !f.sqlRef.trim()}
@@ -172,13 +173,13 @@ export function Intercompany({ v, co }: { v: FinControls; co: Co }) {
             <div className="row">
               {explain?.key === key ? (
                 <>
-                  <input
+                  <Named label="Why the sides differ"><input
                     className="input"
                     aria-label="Why the sides differ"
                     placeholder="Why the sides differ (for example a credit note booked next month)"
                     value={explain.comment}
                     onChange={(e) => setExplain({ key, comment: e.target.value })}
-                  />
+                  /></Named>
                   <button
                     className="btn btn-primary btn-sm"
                     disabled={act.busy}
@@ -236,27 +237,27 @@ export function CashForecast({ v, co }: { v: FinControls; co: Co }) {
       )}
       {adding && (
         <div className="row fin-mb">
-          <select className="select" aria-label="In or out" value={f.direction} onChange={(e) => setF({ ...f, direction: e.target.value })}>
+          <Named label="In or out"><select className="select" aria-label="In or out" value={f.direction} onChange={(e) => setF({ ...f, direction: e.target.value })}>
             <option value="in">Money in</option>
             <option value="out">Money out</option>
-          </select>
-          <input className="input" type="date" aria-label="Date expected" value={f.on} onChange={(e) => setF({ ...f, on: e.target.value })} />
-          <input
+          </select></Named>
+          <Named label="Date expected"><input className="input" type="date" aria-label="Date expected" value={f.on} onChange={(e) => setF({ ...f, on: e.target.value })} /></Named>
+          <Named label="Amount RM"><input
             className="input"
             type="number"
             step="0.01"
             aria-label="Amount RM"
-            placeholder="Amount RM"
+
             value={f.amount || ''}
             onChange={(e) => setF({ ...f, amount: Number(e.target.value) || 0 })}
-          />
-          <input className="input" aria-label="What it is" placeholder="What it is" value={f.label} onChange={(e) => setF({ ...f, label: e.target.value })} />
-          <select className="select" aria-label="Repeats" value={f.every} onChange={(e) => setF({ ...f, every: e.target.value })}>
+          /></Named>
+          <Named label="What it is"><input className="input" aria-label="What it is" value={f.label} onChange={(e) => setF({ ...f, label: e.target.value })} /></Named>
+          <Named label="Repeats"><select className="select" aria-label="Repeats" value={f.every} onChange={(e) => setF({ ...f, every: e.target.value })}>
             <option value="">Once</option>
             <option value="week">Every week</option>
             <option value="month">Every month</option>
-          </select>
-          {f.every && <input className="input" type="date" aria-label="Repeat until" value={f.until} onChange={(e) => setF({ ...f, until: e.target.value })} />}
+          </select></Named>
+          {f.every && <Named label="Repeat until"><input className="input" type="date" aria-label="Repeat until" value={f.until} onChange={(e) => setF({ ...f, until: e.target.value })} /></Named>}
           <button
             className="btn btn-primary btn-sm"
             disabled={act.busy || !f.on || !f.amount || !f.label.trim()}
@@ -327,13 +328,13 @@ export function CashForecast({ v, co }: { v: FinControls; co: Co }) {
           {c.review ? `Last reviewed by ${c.review.by} on ${dateLabel(c.review.at.slice(0, 10))}: ${c.review.comment}` : 'Not reviewed yet.'}
           {c.reviewDue ? ' Review due this week.' : ''}
         </span>
-        <input
+        <Named label="Review comment"><input
           className="input"
           aria-label="Review comment"
           placeholder="Review comment (reviewers)"
           value={review}
           onChange={(e) => setReview(e.target.value)}
-        />
+        /></Named>
         <button
           className="btn btn-sm"
           disabled={act.busy || !review.trim()}

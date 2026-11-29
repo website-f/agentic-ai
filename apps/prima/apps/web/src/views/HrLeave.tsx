@@ -1,4 +1,5 @@
 import { Select } from '../SearchSelect';
+import { Named } from '../named';
 import { useState } from "react";
 import { COMPULSORY_HOLIDAY_LABEL, LEAVE_LABEL, isOwnerAdmin } from "@prima/core";
 import { api } from "../api";
@@ -70,7 +71,7 @@ export function HolidaysPanel() {
       actions={
         <>
         {d.canEdit && <ImportButton kind="publicHoliday" />}
-        <Select
+        <Named label="Year"><Select
           className="select"
           value={year}
           onChange={(e) => setYear(e.target.value)}
@@ -84,7 +85,7 @@ export function HolidaysPanel() {
               </option>
             );
           })}
-        </Select>
+        </Select></Named>
         </>
       }
       flush
@@ -126,7 +127,7 @@ export function HolidaysPanel() {
             </div>
             {d.canEdit && !h.removed && (
               <div className="lv-remove">
-                <input
+                <Named label={`Reason to remove ${h.name}`}><input
                   className="input"
                   placeholder="Reason to remove"
                   aria-label={`Reason to remove ${h.name}`}
@@ -134,7 +135,7 @@ export function HolidaysPanel() {
                   onChange={(e) =>
                     setWhy((x) => ({ ...x, [h.id]: e.target.value }))
                   }
-                />
+                /></Named>
                 <button
                   className="btn btn-sm"
                   disabled={act.busy || !(why[h.id] ?? "").trim()}
@@ -617,7 +618,7 @@ export function FlexPanel() {
             {d.canDecide && r.status === "pending" && !r.own && (
               <div className="lv-req-act">
                 <div className="lv-decide">
-                  <input
+                  <Named label={`Answer for ${r.name}`}><input
                     className="input"
                     placeholder="Written answer (needed; give the grounds for a refusal)"
                     aria-label={`Answer for ${r.name}`}
@@ -625,10 +626,10 @@ export function FlexPanel() {
                     onChange={(e) =>
                       setNote((x) => ({ ...x, [r.id]: e.target.value }))
                     }
-                  />
+                  /></Named>
                   <div className="lv-decide-btns">
                     <button
-                      className="btn btn-sm"
+                      className="btn btn-sm btn-decide-no"
                       disabled={act.busy || (note[r.id] ?? "").trim().length < 10}
                       onClick={() =>
                         void act
@@ -642,7 +643,7 @@ export function FlexPanel() {
                       Refuse
                     </button>
                     <button
-                      className="btn btn-sm btn-primary"
+                      className="btn btn-sm btn-primary btn-decide-yes"
                       disabled={act.busy || !(note[r.id] ?? "").trim()}
                       onClick={() =>
                         void act
@@ -654,6 +655,28 @@ export function FlexPanel() {
                       }
                     >
                       Approve
+                    </button>
+                  </div>
+                </div>
+              </div>
+            )}
+            {r.own && r.status === "pending" && (
+              <div className="lv-req-act">
+                <div className="lv-decide">
+                  <Named label="Reason to withdraw"><input
+                    className="input"
+                    placeholder="Why you take it back"
+                    aria-label="Reason to withdraw"
+                    value={note[r.id] ?? ""}
+                    onChange={(e) => setNote((x) => ({ ...x, [r.id]: e.target.value }))}
+                  /></Named>
+                  <div className="lv-decide-btns">
+                    <button
+                      className="btn btn-sm"
+                      disabled={act.busy || (note[r.id] ?? "").trim().length < 3}
+                      onClick={() => void act.run(() => api.withdrawFlex(r.id, note[r.id] ?? ""), "Withdrawn.").then(() => list.reload())}
+                    >
+                      Withdraw
                     </button>
                   </div>
                 </div>

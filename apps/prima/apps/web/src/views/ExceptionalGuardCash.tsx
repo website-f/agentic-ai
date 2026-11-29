@@ -35,6 +35,7 @@ export function ExceptionalGuardCash({ companyId, picker }: { companyId: string;
     {picker}
     <p>Operations Managers request support manually. CEO approves each named guard, amount and payment occasion manually. Director Office prepares the approved list in the separate controlled Excel workbook and hands it to Finance.</p>
     <p className="notice">{data.accountingGate} Approval is not a payout. Actual hours and ordinary wages remain unchanged.</p>
+    {data.taxWarning && <p className="notice" data-tone="warn">{data.taxWarning}.</p>}
     {data.canSubmit && <div className="stack">
       <button className="btn" onClick={() => download('guard-master.csv', ['personId,staffNo,name,companyId,siteId,siteName,date,refreshedAt', ...data.master.flatMap(p => (p.assignments.length ? p.assignments : [{siteId:'',siteName:'',date:''}]).map(a => [p.personId,p.staffNo,p.name,p.companyId,a.siteId,a.siteName,a.date,data.refreshedAt].map(csv).join(',')))].join('\r\n'))}>Download read-only guard master</button>
       <button className="btn" onClick={() => download('cash-workbook-master.json', JSON.stringify({version:1,kind:'exceptional-cash-workbook-master',companyId:data.companyId,refreshedAt:data.refreshedAt,master:data.master,submitted:data.rows.map(r => ({id:r.id,personId:r.personId,occasion:r.occasion,approvalId:r.approval.id,batchId:r.batchId,status:r.status}))}, null, 2), 'application/json')}>Download scoped workbook refresh</button>

@@ -1,6 +1,8 @@
+import { Help } from '../help';
 import { useMemo, useState } from 'react';
 import { api, type FinSqlPosting } from '../api';
 import { Chip, ErrorNotice, Kpi, Loading, dateTimeLabel, useAction, useLoad } from '../ui';
+import { Kpis } from '../kpis';
 import { DataTable, type DtColumn, type DtFilter } from '../DataTable';
 
 /**
@@ -45,9 +47,9 @@ export function SqlAccountLinkPanel({ companyId }: { companyId: string }) {
     return (
       <section className="panel">
         {head}
-        <p className="muted small" style={{ padding: '0 12px 12px' }}>
+        <Help className="muted small" style={{ padding: '0 12px 12px' }}>
           Not installed in this database yet. Prima will post approved payments and receipts into each company's own SQL Account book once the CEO installs it and switches it on. Not connected.
-        </p>
+        </Help>
       </section>
     );
   const co = data.companies.find((c) => c.companyId === companyId);
@@ -163,13 +165,13 @@ function Company({ co, lead, run }: { co: Co; lead: boolean; run: (kind: 'switch
   const codes = useMemo(() => codeRows(co), [co]);
   return (
     <>
-      <div className="kpis">
+      <Kpis>
         <Kpi label="Waiting for codes" value={co.counts.codes} tone={co.counts.codes ? 'warn' : 'ok'} />
         <Kpi label="Waiting to send" value={co.counts.waiting} tone="neutral" />
         <Kpi label="Refused" value={co.counts.refused} tone={co.counts.refused ? 'crit' : 'ok'} />
         <Kpi label="Unknown" value={co.counts.unknown} tone={co.counts.unknown ? 'warn' : 'ok'} />
         <Kpi label="Differences" value={co.counts.differences} tone={co.counts.differences ? 'crit' : 'ok'} />
-      </div>
+      </Kpis>
       <p className="small" style={{ padding: '0 12px' }}>
         Book: <b data-no-translate>{co.book ?? 'not confirmed'}</b> ({co.stage === 'live' ? 'real book' : 'copy'}) · Posting for this company: <Chip tone={co.on ? 'ok' : 'neutral'}>{co.on ? 'on' : 'off'}</Chip> · Last post: {co.lastPostedAt ? dateTimeLabel(co.lastPostedAt) : 'none'} · Last daily
         check: {co.lastCheckedAt ? dateTimeLabel(co.lastCheckedAt) : 'not checked yet'}
@@ -291,7 +293,7 @@ function Company({ co, lead, run }: { co: Co; lead: boolean; run: (kind: 'switch
 
       <details style={{ padding: 12 }}>
         <summary className="small">Paste SQL Account's daily listing (when SQL Account cannot be read back)</summary>
-        <p className="muted small">One line each: document number, date (YYYY-MM-DD), amount, reference. Prima lists documents that look like Prima postings typed by hand as well.</p>
+        <Help className="muted small">One line each: document number, date (YYYY-MM-DD), amount, reference. Prima lists documents that look like Prima postings typed by hand as well.</Help>
         <textarea className="input" rows={4} value={csv} onChange={(e) => setCsv(e.target.value)} />
         <button className="btn" onClick={() => void run('paste', { companyId: co.companyId, csv }, 'Listing compared.')}>
           Compare

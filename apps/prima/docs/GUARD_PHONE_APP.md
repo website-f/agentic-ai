@@ -1,0 +1,62 @@
+# Guard phone app (Android and iPhone)
+
+Fauzan, 28 Nov 2026: "We build. Publish can wait." This replaces the earlier hand-over to Fitri (`docs/FITRI_PHONE_APP_HANDOVER.md`, 5 Nov 2026); since 23 Nov the team builds every change directly.
+
+**Status: source only.** Nothing is compiled, signed, installed on a real phone, published or switched on. The app is useless until a server has `GUARD_PHONE=on` (see `docs/GUARD_PHONE.md`).
+
+## What it is
+
+The guard screen that already exists in the PWA (`#guard-phone`: enrol, face plus PIN, duty screen, SOS) wrapped as a real app with [Capacitor](https://capacitorjs.com) 8, in `apps/guard-app`. The app opens straight on the guard screen; there is no office sign-in in it.
+
+What the app adds over the browser:
+
+| | Browser (PWA) | App |
+| --- | --- | --- |
+| Heartbeat and on-duty location | Only while the screen is open | Also with the screen locked, during duty only: a location watcher, started when a heartbeat says the shift has begun and stopped when it has ended or the guard signs out (`@capacitor-community/background-geolocation`). Android shows a "Prima: on duty" notification while it runs (a foreground service); iPhone uses background location |
+| Enrolment | Open the office link on the phone | Paste the office link into the enrol screen (the link cannot open the app by itself) |
+| Phone backup | n/a | Android backup is off, so the device secret is not copied to a backup |
+
+The server rules do not change: a location is kept only on duty, at most once a minute, and only with the person's signed consent when that gate is on (rule `OPS-GUARD-PHONE`). Each watcher fix sends the heartbeat only when one is due (`beatDue` in `apps/web/src/native-guard.ts`); a fix up to 2 minutes old is reused instead of asking the GPS again.
+
+## Files
+
+| Part | File |
+| --- | --- |
+| App helpers (native check, watcher, heartbeat timing, pasted link) | `apps/web/src/native-guard.ts`, test `apps/web/test/native-guard.cjs` |
+| Guard screen changes | `apps/web/src/views/GuardPhone.tsx` (paste link, locked-screen heartbeat, settings button), `apps/web/src/App.tsx` (guard screen only in the app) |
+| App project | `apps/guard-app` (`capacitor.config.ts`, `android/`, `ios/`). Not a workspace of the root package, so CI and the web build do not install the phone tools |
+| Android test build | `.github/workflows/guard-app-android.yml` (run by hand, asks for the API address, gives a test APK to download) |
+
+Permissions asked: camera (face photo), location while in use and always (iPhone asks for "always" for the locked screen), foreground service for location and notifications (Android).
+
+## How to build
+
+**Android test app (no store):** in GitHub, Actions, "Guard app (Android test build)", Run workflow, type the API address. Download `prima-guard-debug-apk` and install it on a test phone (allow installing from this source). This container cannot build it because the Android tools download is blocked here.
+
+**On a Mac (when GitHub Actions does not run):** install Node 22, then for Android, Android Studio (it brings the Android tools and Java), and for iPhone, Xcode from the App Store. From the repository root:
+
+1. `npm ci`, then `npm run build -w @prima/core`, then `VITE_API_URL=<staging-api-url> npm run build -w @prima/web`.
+2. `cd apps/guard-app && npm ci`.
+3. Android: `npx cap sync android && npx cap open android`, then in Android Studio Build > Build APK(s). The file is in `android/app/build/outputs/apk/debug/`. Or plug in a phone with USB debugging on and press Run.
+4. iPhone: `npx cap sync ios && npx cap open ios`, choose your Apple ID under Signing & Capabilities, plug in the iPhone and press Run.
+
+**iPhone:** needs a Mac with Xcode. From `apps/guard-app`: `npm ci`, then from the repository root build the web with `VITE_API_URL=<staging-api-url>`, then `npm run ios:open` and run it on a phone from Xcode with a free Apple ID (7-day test install) or a paid developer account.
+
+## Before it can be used
+
+1. The server: guard phones switched on (`docs/GUARD_PHONE.md` switch-on steps), and the app origins added to `WEB_ORIGIN`: `https://localhost` (Android) and `capacitor://localhost` (iPhone).
+2. Pilot test on real phones, one Android and one iPhone, before any guard pilot (Fauzan, 28 Nov 2026). Pass only when every line holds:
+   - Enrol, face and PIN sign-in, and SOS work.
+   - **Location keeps sending with the screen locked during duty.** Sign in, lock the phone, keep it in a pocket for a full shift. On CMS, Guard phones, the guard stays Live and the last heartbeat is never older than the offline limit. Repeat with the phone left still on a desk for 30 minutes.
+   - **Location stops when duty ends.** After the shift end, the "Prima: on duty" notification goes away (Android), the location arrow goes away (iPhone), and CMS shows the guard off duty with no location. Signing out also stops it at once.
+   - The phone is not reading location before the shift starts (no notification, no location arrow).
+   - Battery use over the shift is acceptable. Some Android makers stop background apps; guards may need to set Prima to "not optimised" for battery.
+   - The guard opens the app at the start of the shift: the locked-screen watcher starts on the first heartbeat that says the shift has begun, which needs the app open (or the screen on) at that moment.
+3. To publish later (not now): confirm the app id `com.primaplatinumtech.guard` and the name "Prima Guard", make the app icons, a Google Play account (USD 25 once) and an Apple Developer account (USD 99 a year), a signing key kept in Key Vault, and store privacy answers that match the PDPA consent.
+
+## Open
+
+- The device secret stays in the app's own storage (the WebView's local storage, private to the app, backup off), not in the Android Keystore or iPhone Keychain. Moving it there is a later step.
+- No QR scan for enrolment yet; the guard pastes the link.
+- iPhone background location depends on the guard choosing "Always". If they choose "While using", the heartbeat stops when the screen locks, as in the browser.
+- Patrol checkpoints stay NFC taps on the site device; the phone's location is not patrol proof.

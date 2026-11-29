@@ -13,6 +13,7 @@ import {
   UploadSimpleIcon,
   WalletIcon,
 } from '@phosphor-icons/react';
+import { Named } from '../named';
 import { parseReceiptText, type ClaimVehicle, type ProofInput, type StaffClaimKind } from '@prima/core';
 import { api, type MyReceipts, type StaffClaims, type StaffClaimInput } from '../api';
 import { Chip, ErrorNotice, Loading, dateLabel, useAction, useLoad } from '../ui';
@@ -101,6 +102,11 @@ export function ClaimsView() {
           <div className="notice" data-tone="warn" role="status">
             Publish the {data.thisMonth} mileage rates: {data.missingRates.map((v) => VEHICLE_LABEL[v]).join(', ')} still missing. Staff cannot claim travel
             this month until they are published.
+          </div>
+        )}
+        {data.canSetRates && data.carriedRates.length > 0 && (
+          <div className="notice" role="status">
+            {`${data.thisMonth} runs on last month's rates: ${data.carriedRates.map((r) => `${VEHICLE_LABEL[r.vehicle]} RM${r.perKm.toFixed(2)}/km (from ${r.from})`).join(', ')}. Set a rate here only if it changed.`}
           </div>
         )}
       </PageHead>
@@ -195,7 +201,20 @@ function Mine({ data }: { data: StaffClaims }) {
               { id: 'status', label: 'Status', value: statusText },
             ]}
             columns={claimColumns<Claim>((c) => c, true)}
-            rowDetail={(c) => <ClaimDetail c={c} self />}
+            rowDetail={(c) => (
+              <ClaimDetail c={c} self>
+                {(c.changed && (c.status === 'returned' || c.status === 'withdrawn')) || ['submitted', 'cos_approved', 'hr_checked'].includes(c.status) ? (
+                  <>
+                    {c.changed && (c.status === 'returned' || c.status === 'withdrawn') && (
+                      <div className="muted small">
+                        {c.status === 'returned' ? `Sent back by ${c.changed.by}: ${c.changed.note}. The receipts are back in your wallet; claim again with them.` : `Withdrawn: ${c.changed.note}`}
+                      </div>
+                    )}
+                    {['submitted', 'cos_approved', 'hr_checked'].includes(c.status) && <ClaimChange id={c.id} action="withdraw" />}
+                  </>
+                ) : null}
+              </ClaimDetail>
+            )}
             phoneFacts={3}
           />
         </Card>
@@ -217,6 +236,8 @@ function tripChip(t: Trip) {
   if (t.claimId) return <Chip tone="neutral">Claimed</Chip>;
   if (t.status === 'approved') return <Chip tone="ok">Approved</Chip>;
   if (t.status === 'rejected') return <Chip tone="crit">Rejected</Chip>;
+  if (t.status === 'withdrawn') return <Chip tone="neutral">Withdrawn</Chip>;
+  if (t.status === 'cancelled') return <Chip tone="neutral">Cancelled</Chip>;
   return <Chip tone="warn">Chief of Staff to approve</Chip>;
 }
 
@@ -233,7 +254,7 @@ function TripFields({ form, setForm }: { form: { date: string; destination: stri
         <input
           className="input"
           aria-label="Where to"
-          placeholder="Where to"
+
           value={form.destination}
           onChange={(e) => setForm({ ...form, destination: e.target.value })}
         />
@@ -280,25 +301,55 @@ function Trips({ data }: { data: StaffClaims }) {
       {data.myTrips.length > 0 && (
         <div className="lv-rows">
           {data.myTrips.map((t) => (
-            <div key={t.id} className="lv-row">
-              <span className="lv-kind" aria-hidden="true">
-                <CarIcon size={18} />
-              </span>
-              <div className="lv-row-text">
-                <div className="lv-req-title">
-                  {t.destination} · {dateLabel(t.date)}
-                </div>
-                <div className="lv-req-sub">
-                  {t.purpose}
-                  {t.decision ? ` · ${t.decision.by}${t.decision.note ? `: ${t.decision.note}` : ''}` : ''}
-                </div>
-              </div>
-              {tripChip(t)}
-            </div>
+            <MyTrip key={t.id} t={t} />
           ))}
         </div>
       )}
     </Card>
+  );
+}
+
+/** Flow gaps batch 4 (29 Nov 2026): withdraw a trip still waiting, or cancel an approved one not yet claimed. */
+function MyTrip({ t }: { t: Trip }) {
+  const act = useAction();
+  const [open, setOpen] = useState(false);
+  const [why, setWhy] = useState('');
+  const can = (t.status === 'pending' || t.status === 'approved') && !t.claimId;
+  return (
+    <div className="lv-row" style={{ flexWrap: 'wrap' }}>
+      <span className="lv-kind" aria-hidden="true">
+        <CarIcon size={18} />
+      </span>
+      <div className="lv-row-text">
+        <div className="lv-req-title">
+          {t.destination} · {dateLabel(t.date)}
+        </div>
+        <div className="lv-req-sub">
+          {t.purpose}
+          {t.decision ? ` · ${t.decision.by}${t.decision.note ? `: ${t.decision.note}` : ''}` : ''}
+          {t.called ? ` · ${t.called.by}: ${t.called.reason}` : ''}
+        </div>
+      </div>
+      {tripChip(t)}
+      {can && (
+        <button className="btn btn-ghost btn-sm" onClick={() => setOpen(!open)}>
+          {t.status === 'pending' ? 'Withdraw' : 'Cancel trip'}
+        </button>
+      )}
+      {open && (
+        <div className="lv-decide" style={{ width: '100%' }}>
+          <Named label={`Why, for the trip to ${t.destination}`}>
+            <input className="input" aria-label={`Why, for the trip to ${t.destination}`} value={why} onChange={(e) => setWhy(e.target.value)} />
+          </Named>
+          <div className="lv-decide-btns">
+            <button className="btn btn-sm" disabled={act.busy || why.trim().length < 3} onClick={() => act.run(() => api.callOffTrip(t.id, why), t.status === 'pending' ? 'Trip withdrawn.' : 'Trip cancelled.')}>
+              Confirm
+            </button>
+          </div>
+          <ErrorNotice error={act.error} />
+        </div>
+      )}
+    </div>
   );
 }
 
@@ -310,7 +361,7 @@ const FILTERS: [Filter, string][] = [
   ['all', 'All'],
 ];
 const mayAct = (r: QueueRow) => r.canCos || r.canHr || r.canCoo || r.canPay || r.canHead;
-const isClosed = (c: Claim) => c.status === 'approved' || c.status === 'rejected';
+const isClosed = (c: Claim) => c.status === 'approved' || c.status === 'rejected' || c.status === 'returned' || c.status === 'withdrawn';
 
 /** Which "Show" choices a claim in the queue falls under: waiting for me, in progress or decided. */
 const claimShow = (r: QueueRow): Filter[] => [...(mayAct(r) ? (['waiting'] as Filter[]) : []), isClosed(r.claim) ? 'done' : 'open'];
@@ -374,6 +425,7 @@ function Inbox({ data }: { data: StaffClaims }) {
               {(r as { softwareNote?: string | null }).softwareNote && r.claim.status !== 'rejected' && r.claim.status !== 'approved' && <p className="notice" data-tone="warn"><span>{(r as { softwareNote?: string | null }).softwareNote}</span></p>}
               {r.canHead && <HeadVerify r={r} />}
               {(r.canCos || r.canHr || r.canCoo) && <Decide r={r} />}
+              {r.canReturn && <ClaimChange id={r.claim.id} action="return" />}
               {r.canPay && <Pay r={r} />}
             </ClaimDetail>
           )}
@@ -387,6 +439,8 @@ function Inbox({ data }: { data: StaffClaims }) {
 function statusText(c: Claim): string {
   if (c.status === 'approved') return c.paid ? 'Paid' : 'Approved, Finance to pay';
   if (c.status === 'rejected') return 'Rejected';
+  if (c.status === 'returned') return 'Sent back to fix';
+  if (c.status === 'withdrawn') return 'Withdrawn';
   if (c.travel?.cosReasons.length && !c.cosApproval) return 'Chief of Staff to approve';
   const headWaits = !!c.headIds?.length && !c.headCheck;
   if (c.status === 'hr_checked') return headWaits ? 'Company head to verify' : 'COO to approve';
@@ -447,16 +501,16 @@ function TripLine({ t }: { t: Trip }) {
       {t.status === 'pending' && (
         <div className="lv-req-act">
           <div className="lv-decide">
-            <input className="input" aria-label="Note" placeholder="Comment (needed to approve or reject)" value={note} onChange={(e) => setNote(e.target.value)} />
+            <Named label="Note"><input className="input" aria-label="Note" placeholder="Comment (needed to approve or reject)" value={note} onChange={(e) => setNote(e.target.value)} /></Named>
             <div className="lv-decide-btns">
               <button
-                className="btn btn-sm"
+                className="btn btn-sm btn-decide-no"
                 disabled={act.busy || note.trim().length < 3}
                 onClick={() => act.run(() => api.decideTrip(t.id, false, note), 'Trip rejected.')}
               >
                 Reject
               </button>
-              <button className="btn btn-primary btn-sm" disabled={act.busy || !note.trim()} onClick={() => act.run(() => api.decideTrip(t.id, true, note), 'Trip approved.')}>
+              <button className="btn btn-primary btn-sm btn-decide-yes" disabled={act.busy || !note.trim()} onClick={() => act.run(() => api.decideTrip(t.id, true, note), 'Trip approved.')}>
                 Approve
               </button>
             </div>
@@ -471,6 +525,8 @@ function TripLine({ t }: { t: Trip }) {
 function statusChip(c: Claim) {
   if (c.status === 'approved') return c.paid ? <Chip tone="ok">Paid</Chip> : <Chip tone="ok">Approved, Finance to pay</Chip>;
   if (c.status === 'rejected') return <Chip tone="crit">Rejected</Chip>;
+  if (c.status === 'returned') return <Chip tone="warn">Sent back to fix</Chip>;
+  if (c.status === 'withdrawn') return <Chip tone="info">Withdrawn</Chip>;
   if (c.travel?.cosReasons.length && !c.cosApproval) return <Chip tone="warn">Chief of Staff to approve</Chip>;
   const headWaits = !!c.headIds?.length && !c.headCheck;
   if (c.status === 'hr_checked') return <Chip tone="warn">{headWaits ? 'Company head to verify' : 'COO to approve'}</Chip>;
@@ -850,6 +906,41 @@ function NewClaim({ data, onDone, forPersonId, fromWallet }: { data: StaffClaims
   );
 }
 
+/** Flow gap 5 (Fauzan, 28 Nov 2026): send a claim back to fix, or withdraw your own before it is approved. */
+function ClaimChange({ id, action }: { id: string; action: 'return' | 'withdraw' }) {
+  const [open, setOpen] = useState(false);
+  const [note, setNote] = useState('');
+  const act = useAction();
+  if (!open)
+    return (
+      <div>
+        <button className="btn btn-sm" onClick={() => setOpen(true)}>
+          {action === 'return' ? 'Send back to fix' : 'Withdraw'}
+        </button>
+      </div>
+    );
+  return (
+    <>
+      <Named label={action === 'return' ? 'What to fix' : 'Reason'}>
+        <input className="input" aria-label={action === 'return' ? 'What to fix' : 'Reason to withdraw'} value={note} onChange={(e) => setNote(e.target.value)} />
+      </Named>
+      <ErrorNotice error={act.error} />
+      <div className="row" style={{ gap: 6 }}>
+        <button
+          className="btn btn-sm"
+          disabled={act.busy || note.trim().length < 3}
+          onClick={() => act.run(() => api.changeStaffClaim(id, action, note), action === 'return' ? 'Sent back. The receipts are back in the staff wallet.' : 'Withdrawn. The receipts are back in your wallet.')}
+        >
+          {action === 'return' ? 'Send back' : 'Withdraw claim'}
+        </button>
+        <button className="btn btn-sm" disabled={act.busy} onClick={() => setOpen(false)}>
+          Keep it
+        </button>
+      </div>
+    </>
+  );
+}
+
 function Decide({ r }: { r: QueueRow }) {
   const [note, setNote] = useState('');
   const act = useAction();
@@ -857,10 +948,10 @@ function Decide({ r }: { r: QueueRow }) {
   return (
     <>
       <div className="lv-decide">
-        <input className="input" aria-label="Decision note" placeholder="Comment (needed to approve or reject)" value={note} onChange={(e) => setNote(e.target.value)} />
+        <Named label="Decision note"><input className="input" aria-label="Decision note" placeholder="Comment (needed to approve or reject)" value={note} onChange={(e) => setNote(e.target.value)} /></Named>
         <div className="lv-decide-btns">
           <button
-            className="btn btn-sm"
+            className="btn btn-sm btn-decide-no"
             disabled={act.busy || note.trim().length < 3}
             onClick={() => act.run(() => api.decideStaffClaim(r.claim.id, by, false, note), 'Rejected.')}
           >
@@ -888,10 +979,10 @@ function HeadVerify({ r }: { r: QueueRow }) {
     <>
       <p className="lv-hint">You are this staff member's company head. Check it is a real expense on a day you know of.</p>
       <div className="lv-decide">
-        <input className="input" aria-label="Verification comment" placeholder="Comment (required)" value={note} onChange={(e) => setNote(e.target.value)} />
+        <Named label="Verification comment"><input className="input" aria-label="Verification comment" placeholder="Comment (required)" value={note} onChange={(e) => setNote(e.target.value)} /></Named>
         <div className="lv-decide-btns">
           <button
-            className="btn btn-sm"
+            className="btn btn-sm btn-decide-no"
             disabled={act.busy || note.trim().length < 3}
             onClick={() => act.run(() => api.headVerifyClaim(r.claim.id, false, note), 'Rejected.')}
           >
@@ -918,7 +1009,7 @@ function Pay({ r }: { r: QueueRow }) {
   return (
     <>
       <div className="lv-decide">
-        <input className="input" aria-label="Payment reference" placeholder="Payment reference" value={ref} onChange={(e) => setRef(e.target.value)} />
+        <Named label="Payment reference"><input className="input" aria-label="Payment reference" value={ref} onChange={(e) => setRef(e.target.value)} /></Named>
         <div className="lv-decide-btns">
           <button
             className="btn btn-primary btn-sm"
@@ -1289,13 +1380,13 @@ function ReceiptLine({ r, kinds, onClaim }: { r: Receipt; kinds: string[]; onCla
           </button>
         ) : (
           <div className="lv-remove">
-            <input
+            <Named label="Why remove"><input
               className="input"
               aria-label="Why remove"
               placeholder="Why (for example: blurry, took again)"
               value={why}
               onChange={(e) => setWhy(e.target.value)}
-            />
+            /></Named>
             <button className="btn btn-sm btn-danger" disabled={act.busy} onClick={() => act.run(() => api.receiptAction(r.id, 'remove', { why }), 'Removed.')}>
               Remove it
             </button>

@@ -1,4 +1,5 @@
 import { Select } from '../SearchSelect';
+import { Named } from '../named';
 import { useState } from 'react';
 import { IT_TICKET_PRIORITIES, type ItTicket, type ProofInput } from '@prima/core';
 import { api } from '../api';
@@ -47,7 +48,7 @@ export function TicketPolicyTools({ ticket: t, lead }: { ticket: ItTicket; lead:
       </button>
       {open && (
         <>
-          <input className="input" aria-label="Note" placeholder="Note or reason" value={text} onChange={(e) => setText(e.target.value)} />
+          <Named label="Note"><input className="input" aria-label="Note" placeholder="Note or reason" value={text} onChange={(e) => setText(e.target.value)} /></Named>
           <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
             {!t.firstResponseAt && (
               <button className="btn btn-sm" disabled={act.busy || text.trim().length < 2} onClick={() => step('acknowledge', {}, 'Response recorded.')}>
@@ -56,11 +57,11 @@ export function TicketPolicyTools({ ticket: t, lead }: { ticket: ItTicket; lead:
             )}
             {lead && (
               <>
-                <Select className="select" aria-label="Priority" value={priority} onChange={(e) => setPriority(e.target.value as ItTicket['priority'])}>
+                <Named label="Priority"><Select className="select" aria-label="Priority" value={priority} onChange={(e) => setPriority(e.target.value as ItTicket['priority'])}>
                   {IT_TICKET_PRIORITIES.map((p) => (
                     <option key={p}>{p}</option>
                   ))}
-                </Select>
+                </Select></Named>
                 <button className="btn btn-sm" disabled={act.busy || priority === t.priority || text.trim().length < 3} onClick={() => step('priority', { priority }, 'Priority changed.')}>
                   Change priority
                 </button>
@@ -80,8 +81,8 @@ export function TicketPolicyTools({ ticket: t, lead }: { ticket: ItTicket; lead:
           <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
             {!t.vendorReferral ? (
               <>
-                <input className="input" aria-label="Vendor" placeholder="Vendor name" value={vendor} onChange={(e) => setVendor(e.target.value)} />
-                <input className="input" aria-label="Vendor case number" placeholder="Vendor case number" value={caseNo} onChange={(e) => setCaseNo(e.target.value)} />
+                <Named label="Vendor"><input className="input" aria-label="Vendor" placeholder="Vendor name" value={vendor} onChange={(e) => setVendor(e.target.value)} /></Named>
+                <Named label="Vendor case number"><input className="input" aria-label="Vendor case number" value={caseNo} onChange={(e) => setCaseNo(e.target.value)} /></Named>
                 <button className="btn btn-sm" disabled={act.busy || vendor.trim().length < 2} onClick={() => step('refer', { vendor, caseNo }, 'Referred to the vendor.')}>
                   Dirujuk kepada pembekal
                 </button>
@@ -106,7 +107,7 @@ export function RecordPrimaConfirm({ id }: { id: string }) {
   const [proof, setProof] = useState<ProofInput[]>([]);
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-      <input className="input" aria-label="How they answered" placeholder="How the person answered (Teams chat, email, phone, with the time)" value={via} onChange={(e) => setVia(e.target.value)} />
+      <Named label="How they answered"><input className="input" aria-label="How they answered" placeholder="How the person answered (Teams chat, email, phone, with the time)" value={via} onChange={(e) => setVia(e.target.value)} /></Named>
       <ProofPicker site={null} refText="Screenshot of the person's answer" items={proof} onChange={setProof} documentsOnly />
       <button className="btn btn-sm" disabled={act.busy || via.trim().length < 3 || !proof.length} onClick={() => void act.run(() => api.itAct('recordConfirm', { id, fixed: true, via, proof }), 'Recorded as confirmed.')}>
         Record the person's confirmation

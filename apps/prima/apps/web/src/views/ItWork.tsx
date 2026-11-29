@@ -1,4 +1,6 @@
 import { Select } from '../SearchSelect';
+import { Help } from '../help';
+import { Named } from '../named';
 import { useMemo, useState } from 'react';
 import { ClockCountdownIcon, HeadsetIcon, KeyIcon, ListChecksIcon, PlusIcon, SealCheckIcon, TrayIcon, UsersThreeIcon, WarningIcon } from '@phosphor-icons/react';
 import type { ProofInput } from '@prima/core';
@@ -244,11 +246,11 @@ export function Jobs({ data }: { data: ItBoard }) {
           rowTone={(r) => (r.lateDays > 0 ? (r.level === 'manager' ? 'warn' : 'crit') : undefined)}
           empty={<Empty title="Nothing here." />}
         />
-        <p className="iw-rule">
+        <Help className="iw-rule">
           Every job has one named person and a due date. It is finished only when it is submitted with proof and accepted by the IT Manager; a
           technical job is checked by the IT Lead first, and the IT Manager checks the proof of the IT Lead’s own technical jobs. Nobody checks or accepts their own work. The COO may accept or return any job, and whoever was in charge of checking it is told. A job {data.jobRule.cooAfterDays} days late goes to the COO,
           and {data.jobRule.ceoAfterDays} days late to the CEO.
-        </p>
+        </Help>
       </Card>
       {row && <JobDrawer data={data} r={row} onClose={() => setOpen(null)} />}
     </>
@@ -458,12 +460,12 @@ export function JobDrawer({ data, r, onClose }: { data: ItBoard; r: JobRow; onCl
               </button>
             )}
             {c.accept && (
-              <button className="btn btn-sm btn-primary" disabled={act.busy || !note.trim()} onClick={() => void step('accept', 'Accepted.')}>
+              <button className="btn btn-sm btn-primary btn-decide-yes" disabled={act.busy || !note.trim()} onClick={() => void step('accept', 'Accepted.')}>
                 Accept
               </button>
             )}
             {c.back && (
-              <button className="btn btn-sm" disabled={act.busy || note.trim().length < 5} onClick={() => void step('return', 'Sent back.')}>
+              <button className="btn btn-sm btn-decide-no" disabled={act.busy || note.trim().length < 5} onClick={() => void step('return', 'Sent back.')}>
                 Send back
               </button>
             )}
@@ -600,14 +602,14 @@ function EditJob({ data, j, onDone }: { data: ItBoard; j: Job; onDone: () => voi
 /** Assign a help request, a joiner or leaver, or a tender's IT part to one person. */
 export function AssignPick({ data, current, onPick, busy }: { data: ItBoard; current: string | null | undefined; onPick: (id: string) => void; busy: boolean }) {
   return (
-    <Select className="select iw-assign" aria-label="Give to" value={current ?? ''} disabled={busy} onChange={(e) => e.target.value && onPick(e.target.value)}>
+    <Named label="Give to"><Select className="select iw-assign" aria-label="Give to" value={current ?? ''} disabled={busy} onChange={(e) => e.target.value && onPick(e.target.value)}>
       <option value="">{current ? 'Give to…' : 'Nobody yet: give to…'}</option>
       {doers(data).map((t) => (
         <option key={t.id} value={t.id}>
           {t.name}
         </option>
       ))}
-    </Select>
+    </Select></Named>
   );
 }
 
@@ -626,13 +628,13 @@ export function MyWork({ data, openTab }: { data: ItBoard; openTab: (t: 'jobs' |
   const given = w.onboarding.length + w.tenders.length;
   return (
     <>
-      <p className="iw-lead">
+      <Help className="iw-lead">
         {manager
           ? 'You make sure the team does the job: give work, check the proof and accept or return it (the IT Lead’s jobs too), and chase what is late.'
           : data.lead
             ? 'Your jobs, and the technical checks waiting for you. You also give out help requests and jobs.'
             : 'Everything given to you. Submit each job with proof; the IT Manager accepts it.'}
-      </p>
+      </Help>
       <ErrorNotice error={act.error} />
       <Stats>
         {!manager && <Stat label="My jobs" value={w.jobs.length} note={myLate ? `${myLate} late` : 'None late'} tone={myLate ? 'crit' : undefined} icon={<ListChecksIcon size={16} />} />}
@@ -798,11 +800,11 @@ export function Team({ data }: { data: ItBoard }) {
         <Stat label="Access for the CEO" value={k.accessWaiting} tone={k.accessWaiting ? 'warn' : 'ok'} note={`${k.accessReviewDue} systems due for review`} icon={<KeyIcon size={16} />} />
       </Stats>
       <Card title="Who is doing what (last 30 days)" sub={`${rows.length} people`} flush>
-        <p className="iw-rule iw-rule-top">
+        <Help className="iw-rule iw-rule-top">
           On time means accepted jobs submitted by the due date and help requests fixed within their time limit. Sent back counts work the IT Manager
           or IT Lead returned. Reopened counts fixes the person who asked said did not work. Tender steps counts eP tender steps finished, and how many took
           longer than their minutes.
-        </p>
+        </Help>
         <div className="table-wrap iw-table">
           <table className="table">
             <thead>
@@ -868,7 +870,13 @@ type AccessRow = NonNullable<ItBoard['accessRequests']>[number];
 type AccountRow = NonNullable<ItBoard['accounts']>[number];
 const accessAsk = (r: AccessRow) => (r.request.action === 'grant' ? `Give ${r.request.name} ${r.request.level} access` : `Remove ${r.request.name}`);
 function accessState(r: AccessRow): [Parameters<typeof Chip>[0]['tone'], string] {
-  return r.request.status === 'waiting' ? ['warn', 'With the CEO'] : r.request.status === 'approved' ? ['ok', 'Approved'] : ['crit', 'Rejected'];
+  return r.request.status === 'waiting'
+    ? ['warn', 'With the CEO']
+    : r.request.status === 'approved'
+      ? ['ok', 'Approved']
+      : r.request.status === 'withdrawn'
+        ? ['info', 'Withdrawn']
+        : ['crit', 'Rejected'];
 }
 const mfaText = (a: AccountRow) => (a.account.mfa == null ? 'unknown' : a.account.mfa ? 'on' : 'OFF');
 /** P107: access requests and the systems register as data tables; a row opens its decision or review in a drawer. */
@@ -1001,17 +1009,27 @@ export function Systems({ data }: { data: ItBoard }) {
             </div>
             {r.canDecide && (
               <div className="iw-row-extra iw-decide">
-                <input className="input" aria-label="Note" placeholder="Comment (needed to approve or reject)" value={notes[r.request.id] ?? ''} onChange={(e) => setNotes({ ...notes, [r.request.id]: e.target.value })} />
+                <Named label="Note"><input className="input" aria-label="Note" placeholder="Comment (needed to approve or reject)" value={notes[r.request.id] ?? ''} onChange={(e) => setNotes({ ...notes, [r.request.id]: e.target.value })} /></Named>
                 <div className="iw-actions">
-                  <button className="btn btn-sm btn-primary" disabled={act.busy || !(notes[r.request.id] ?? '').trim()} onClick={() => void act.run(() => api.itAct('decideAccess', { id: r.request.id, approve: true, note: notes[r.request.id] ?? '' }), 'Approval recorded. Apply and verify external access separately.')}>
+                  <button className="btn btn-sm btn-primary btn-decide-yes" disabled={act.busy || !(notes[r.request.id] ?? '').trim()} onClick={() => void act.run(() => api.itAct('decideAccess', { id: r.request.id, approve: true, note: notes[r.request.id] ?? '' }), 'Approval recorded. Apply and verify external access separately.')}>
                     Approve
                   </button>
                   <button
-                    className="btn btn-sm"
+                    className="btn btn-sm btn-decide-no"
                     disabled={act.busy || !(notes[r.request.id] ?? '').trim()}
                     onClick={() => void act.run(() => api.itAct('decideAccess', { id: r.request.id, approve: false, note: notes[r.request.id] ?? '' }), 'Rejected.')}
                   >
                     Reject
+                  </button>
+                </div>
+              </div>
+            )}
+            {r.canWithdraw && !r.canDecide && (
+              <div className="iw-row-extra iw-decide">
+                <Named label="Reason to withdraw"><input className="input" aria-label="Reason to withdraw" placeholder="Why it is no longer needed" value={notes[r.request.id] ?? ''} onChange={(e) => setNotes({ ...notes, [r.request.id]: e.target.value })} /></Named>
+                <div className="iw-actions">
+                  <button className="btn btn-sm" disabled={act.busy || (notes[r.request.id] ?? '').trim().length < 3} onClick={() => void act.run(() => api.itAct('withdrawAccess', { id: r.request.id, note: notes[r.request.id] ?? '' }), 'Withdrawn.')}>
+                    Withdraw
                   </button>
                 </div>
               </div>
@@ -1070,13 +1088,13 @@ export function Systems({ data }: { data: ItBoard }) {
             {(data.ceo || staff) && (
               <div className="iw-sys-actions">
                 {data.ceo && (
-                  <input
+                  <Named label={`Review comment for ${a.account.name}`}><input
                     className="input"
                     aria-label={`Review comment for ${a.account.name}`}
                     placeholder="Comment to confirm"
                     value={reviewNote[a.account.id] ?? ''}
                     onChange={(e) => setReviewNote({ ...reviewNote, [a.account.id]: e.target.value })}
-                  />
+                  /></Named>
                 )}
                 {data.ceo && (
                   <button className="btn btn-sm" disabled={act.busy || !(reviewNote[a.account.id] ?? '').trim()} onClick={() => void act.run(() => api.itAct('reviewAccount', { id: a.account.id, note: reviewNote[a.account.id] ?? '' }), 'Recorded access list reviewed; external permissions still require verification.')}>

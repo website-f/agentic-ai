@@ -1,4 +1,6 @@
 import { Select } from '../SearchSelect';
+import { Help } from '../help';
+import { Named } from '../named';
 import { useState } from 'react';
 import type { ProofInput } from '@prima/core';
 import { api } from '../api';
@@ -182,9 +184,9 @@ export function SiteSuppliesPanel({ canAsk, hideIfNothing }: { canAsk?: boolean;
             .join(' · ') || 'Tiada permohonan terbuka'}
         </span>
       </div>
-      <p className="muted small">
+      <Help className="muted small">
         Langkah: OM minta (untuk penyelia atau peronda) · semakan awal (Nepal) · OGM sahkan · stor semak stok · Perolehan putuskan keluar atau beli · stor keluarkan · tapak terima dan kira. Uniform tambahan dibayar dengan resit, bukan dari gaji. Kerosakan atau kehilangan kerana kecuaian atau salah guna (diputuskan pengurus) dicaj pada gaji berikutnya dan disemak HR.
-      </p>
+      </Help>
       {data.channels.length > 1 && <p className="muted small">Tempoh peralihan: borang kertas, e-mel dan SharePoint masih dihantar juga. Prima sahaja bermula {data.settings.primaOnlyFrom ?? '(tarikh belum ditetapkan)'}.</p>}
       {(canAsk || data.canStart) && <NewRequest />}
       {data.canSet && (
@@ -350,7 +352,7 @@ function Detail({ r }: { r: Row }) {
       </div>
       {r.myTurn && (
         <>
-          <input className="input" placeholder="Catatan / sebab" aria-label="Catatan" value={note} onChange={(e) => setNote(e.target.value)} />
+          <Named label="Catatan"><input className="input" placeholder="Catatan / sebab" aria-label="Catatan" value={note} onChange={(e) => setNote(e.target.value)} /></Named>
           <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
             {r.status === 'baharu' && <button className="btn btn-sm" disabled={act.busy} onClick={() => run('submit', {}, 'Dihantar.')}>Hantar</button>}
             {r.status === 'semakan_awal' && (
@@ -393,13 +395,13 @@ function Detail({ r }: { r: Row }) {
                   </button>
                 ))}
             {r.status === 'tindakan' && (
-              <Select className="select" aria-label="Kaedah penghantaran" value={method} onChange={(e) => setMethod(e.target.value)}>
+              <Named label="Kaedah penghantaran"><Select className="select" aria-label="Kaedah penghantaran" value={method} onChange={(e) => setMethod(e.target.value)}>
                 <option value="">Kaedah penghantaran</option>
                 <option value="own_vehicle">Kenderaan sendiri</option>
                 <option value="courier">Kurier</option>
                 <option value="supplier">Pembekal hantar</option>
                 <option value="collected">Diambil</option>
-              </Select>
+              </Select></Named>
             )}
             {r.status === 'tindakan' && <button className="btn btn-sm" disabled={act.busy} onClick={() => run('issue', method ? { method } : {}, 'Dikeluarkan.')}>Keluarkan baris yang sedia</button>}
           </div>
@@ -447,14 +449,14 @@ function BulkLine({ b, overdue }: { b: Bulk; overdue: boolean }) {
           {!b.counted && (
             <>
               {' '}
-              <input className="input" style={{ width: 60 }} placeholder="Tiba" aria-label={`Tiba ${l.itemName}`} value={counts[l.n]?.arrived ?? ''} onChange={(e) => setCounts({ ...counts, [l.n]: { arrived: e.target.value, damaged: counts[l.n]?.damaged ?? '0' } })} />
-              <input className="input" style={{ width: 60 }} placeholder="Rosak" aria-label={`Rosak ${l.itemName}`} value={counts[l.n]?.damaged ?? ''} onChange={(e) => setCounts({ ...counts, [l.n]: { arrived: counts[l.n]?.arrived ?? '', damaged: e.target.value } })} />
+              <Named label={`Tiba ${l.itemName}`}><input className="input" style={{ width: 60 }} placeholder="Tiba" aria-label={`Tiba ${l.itemName}`} value={counts[l.n]?.arrived ?? ''} onChange={(e) => setCounts({ ...counts, [l.n]: { arrived: e.target.value, damaged: counts[l.n]?.damaged ?? '0' } })} /></Named>
+              <Named label={`Rosak ${l.itemName}`}><input className="input" style={{ width: 60 }} placeholder="Rosak" aria-label={`Rosak ${l.itemName}`} value={counts[l.n]?.damaged ?? ''} onChange={(e) => setCounts({ ...counts, [l.n]: { arrived: counts[l.n]?.arrived ?? '', damaged: e.target.value } })} /></Named>
             </>
           )}
           {b.counted && l.personName && !l.handedOut && (
             <>
               {' '}
-              <input className="input" style={{ width: 140 }} placeholder="ID peronda (pilihan)" aria-label="Peronda" value={po} onChange={(e) => setPo(e.target.value)} />
+              <Named label="Peronda"><input className="input" style={{ width: 140 }} placeholder="ID peronda (pilihan)" aria-label="Peronda" value={po} onChange={(e) => setPo(e.target.value)} /></Named>
               <button className="btn btn-sm" disabled={act.busy} onClick={() => act.run(() => api.siteSuppliesAct('handOut', { id: b.id, n: l.n, ...(po ? { patrolPersonId: po } : {}) }), 'Diserahkan. Pengawal menandatangani di telefon anda (Barang saya).')}>
                 Serah kepada pengawal
               </button>
@@ -466,7 +468,7 @@ function BulkLine({ b, overdue }: { b: Bulk; overdue: boolean }) {
       {!b.counted && (
         <>
           <ProofPicker site={null} refText="Gambar barang yang tiba" items={proof} onChange={setProof} documentsOnly />
-          <input className="input" placeholder="Catatan (wajib jika kurang atau rosak)" aria-label="Catatan kiraan" value={note} onChange={(e) => setNote(e.target.value)} />
+          <Named label="Catatan kiraan"><input className="input" placeholder="Catatan (wajib jika kurang atau rosak)" aria-label="Catatan kiraan" value={note} onChange={(e) => setNote(e.target.value)} /></Named>
           <label className="small">
             <input type="checkbox" checked={signed} onChange={(e) => setSigned(e.target.checked)} /> Salinan tapak DO ditandatangani (gambar dilampirkan)
           </label>
@@ -540,12 +542,12 @@ function NewRequest() {
           <label className="small">
             <input type="checkbox" checked={forNewSite} onChange={(e) => setNewSite(e.target.checked)} /> Barang untuk tapak baharu (mula operasi)
           </label>
-          {!opt.asOffice && opt.setting.startedBy !== 'om' && <input className="input" placeholder={opt.setting.startedBy === 'supervisor' ? 'Nama penyelia yang meminta' : 'Nama peronda yang meminta'} aria-label="Dimulakan oleh" value={startedByName} onChange={(e) => setStarted(e.target.value)} />}
+          {!opt.asOffice && opt.setting.startedBy !== 'om' && <Named label="Dimulakan oleh"><input className="input" placeholder={opt.setting.startedBy === 'supervisor' ? 'Nama penyelia yang meminta' : 'Nama peronda yang meminta'} aria-label="Dimulakan oleh" value={startedByName} onChange={(e) => setStarted(e.target.value)} /></Named>}
           {lines.map((l, k) => {
             const item = opt.items.find((x) => x.id === l.stockItemId);
             return (
               <div key={k} className="item small" style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
-                <Select className="select" aria-label={`Barang ${k + 1}`} value={l.stockItemId} onChange={(e) => set(k, { stockItemId: e.target.value })}>
+                <Named label={`Barang ${k + 1}`}><Select className="select" aria-label={`Barang ${k + 1}`} value={l.stockItemId} onChange={(e) => set(k, { stockItemId: e.target.value })}>
                   <option value="">Barang</option>
                   {opt.items.map((x) => (
                     <option key={x.id} value={x.id}>
@@ -555,11 +557,11 @@ function NewRequest() {
                       {x.partOf?.length ? ` · bahagian ${x.partOf.join(', ')}` : ''}
                     </option>
                   ))}
-                </Select>
-                <input className="input" style={{ width: 60 }} title={item?.kit ? 'Bilangan set' : undefined} aria-label={`Kuantiti ${k + 1}`} value={l.qty} onChange={(e) => set(k, { qty: e.target.value })} />
-                <input className="input" style={{ width: 110 }} placeholder="No. staf (pengawal)" aria-label={`No staf ${k + 1}`} value={l.staffNo} onChange={(e) => set(k, { staffNo: e.target.value })} />
+                </Select></Named>
+                <Named label={`Kuantiti ${k + 1}`}><input className="input" style={{ width: 60 }} title={item?.kit ? 'Bilangan set' : undefined} aria-label={`Kuantiti ${k + 1}`} value={l.qty} onChange={(e) => set(k, { qty: e.target.value })} /></Named>
+                <Named label={`No staf ${k + 1}`}><input className="input" style={{ width: 110 }} placeholder="No. staf (pengawal)" aria-label={`No staf ${k + 1}`} value={l.staffNo} onChange={(e) => set(k, { staffNo: e.target.value })} /></Named>
                 {opt.contract === 'KBK' && (
-                  <Select className="select" aria-label={`Bekalan tapak ${k + 1}`} value={l.supplyId || (l.equipmentId ? `eq:${l.equipmentId}` : '')} onChange={(e) => (e.target.value.startsWith('eq:') ? set(k, { equipmentId: e.target.value.slice(3), supplyId: '' }) : set(k, { supplyId: e.target.value, equipmentId: '' }))}>
+                  <Named label={`Bekalan tapak ${k + 1}`}><Select className="select" aria-label={`Bekalan tapak ${k + 1}`} value={l.supplyId || (l.equipmentId ? `eq:${l.equipmentId}` : '')} onChange={(e) => (e.target.value.startsWith('eq:') ? set(k, { equipmentId: e.target.value.slice(3), supplyId: '' }) : set(k, { supplyId: e.target.value, equipmentId: '' }))}>
                     <option value="">Bekalan / peralatan tapak</option>
                     {opt.supplies.map((x) => (
                       <option key={x.id} value={x.id}>
@@ -571,24 +573,24 @@ function NewRequest() {
                         {x.name} · perlu {x.required} · berfungsi {x.working ?? '?'}
                       </option>
                     ))}
-                  </Select>
+                  </Select></Named>
                 )}
-                <input className="input" placeholder="Tujuan" aria-label={`Tujuan ${k + 1}`} value={l.purpose} onChange={(e) => set(k, { purpose: e.target.value })} />
-                <input className="input" style={{ width: 100 }} placeholder="Kawasan" aria-label={`Kawasan ${k + 1}`} value={l.area} onChange={(e) => set(k, { area: e.target.value })} />
+                <Named label={`Tujuan ${k + 1}`}><input className="input" placeholder="Tujuan" aria-label={`Tujuan ${k + 1}`} value={l.purpose} onChange={(e) => set(k, { purpose: e.target.value })} /></Named>
+                <Named label={`Kawasan ${k + 1}`}><input className="input" style={{ width: 100 }} placeholder="Kawasan" aria-label={`Kawasan ${k + 1}`} value={l.area} onChange={(e) => set(k, { area: e.target.value })} /></Named>
                 {item?.kind === 'UNIFORM' && l.staffNo && (
                   <>
-                    <input className="input" style={{ width: 100 }} placeholder="Resit (helai ke-4 ke atas)" aria-label={`Resit ${k + 1}`} value={l.receiptNo} onChange={(e) => set(k, { receiptNo: e.target.value })} />
-                    <input className="input" style={{ width: 70 }} placeholder="RM" aria-label={`Amaun ${k + 1}`} value={l.amount} onChange={(e) => set(k, { amount: e.target.value })} />
+                    <Named label={`Resit ${k + 1}`}><input className="input" style={{ width: 100 }} placeholder="Resit (helai ke-4 ke atas)" aria-label={`Resit ${k + 1}`} value={l.receiptNo} onChange={(e) => set(k, { receiptNo: e.target.value })} /></Named>
+                    <Named label={`Amaun ${k + 1}`}><input className="input" style={{ width: 70 }} placeholder="RM" aria-label={`Amaun ${k + 1}`} value={l.amount} onChange={(e) => set(k, { amount: e.target.value })} /></Named>
                   </>
                 )}
-                <input className="input" style={{ width: 120 }} placeholder="Sebab melebihi Max" aria-label={`Sebab Max ${k + 1}`} value={l.maxReason} onChange={(e) => set(k, { maxReason: e.target.value })} />
+                <Named label={`Sebab Max ${k + 1}`}><input className="input" style={{ width: 120 }} placeholder="Sebab melebihi Max" aria-label={`Sebab Max ${k + 1}`} value={l.maxReason} onChange={(e) => set(k, { maxReason: e.target.value })} /></Named>
               </div>
             );
           })}
           <button className="btn btn-sm" onClick={() => setLines([...lines, empty()])}>
             Tambah baris
           </button>
-          <textarea className="input" placeholder="Catatan" aria-label="Catatan" value={notes} onChange={(e) => setNotes(e.target.value)} />
+          <Named label="Catatan"><textarea className="input" aria-label="Catatan" value={notes} onChange={(e) => setNotes(e.target.value)} /></Named>
           <label className="small">
             Juga dihantar melalui{' '}
             <Select className="select" aria-label="Juga dihantar melalui" value={alsoSentBy} onChange={(e) => setAlso(e.target.value)}>
@@ -598,7 +600,7 @@ function NewRequest() {
               <option value="sharepoint">SharePoint</option>
             </Select>
           </label>
-          {alsoSentBy && <input className="input" placeholder="No. item SharePoint / rujukan" aria-label="Rujukan saluran" value={alsoSentRef} onChange={(e) => setAlsoRef(e.target.value)} />}
+          {alsoSentBy && <Named label="Rujukan saluran"><input className="input" placeholder="No. item SharePoint / rujukan" aria-label="Rujukan saluran" value={alsoSentRef} onChange={(e) => setAlsoRef(e.target.value)} /></Named>}
           {alsoSentBy === 'paper' && <ProofPicker site={null} refText="Gambar borang kertas" items={paper} onChange={setPaper} documentsOnly />}
           <button
             className="btn"
@@ -649,9 +651,9 @@ function NewRequest() {
  */
 function SupplySitePick({ value, onChange }: { value: string; onChange: (v: string) => void }) {
   const { data } = useLoad(() => api.siteSuppliesAct('sites', {}).catch(() => []) as Promise<{ id: string; name: string; sector: string | null }[]>, []);
-  if (!data || !data.length) return <input className="input" placeholder="ID tapak" aria-label="ID tapak" value={value} onChange={(e) => onChange(e.target.value)} />;
+  if (!data || !data.length) return <Named label="ID tapak"><input className="input" aria-label="ID tapak" value={value} onChange={(e) => onChange(e.target.value)} /></Named>;
   return (
-    <Select className="select" aria-label="Tapak" value={value} onChange={(e) => onChange(e.target.value)}>
+    <Named label="Tapak"><Select className="select" aria-label="Tapak" value={value} onChange={(e) => onChange(e.target.value)}>
       <option value="">Pilih tapak</option>
       {data.map((x) => (
         <option key={x.id} value={x.id}>
@@ -659,6 +661,6 @@ function SupplySitePick({ value, onChange }: { value: string; onChange: (v: stri
           {x.sector === 'government' ? ' · kerajaan (stor Goodwill)' : x.sector === 'private' ? ' · swasta' : ''}
         </option>
       ))}
-    </Select>
+    </Select></Named>
   );
 }

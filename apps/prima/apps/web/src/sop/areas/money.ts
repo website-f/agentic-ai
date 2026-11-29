@@ -81,7 +81,7 @@ export const SOPS_MONEY: Sop[] = [
       ms: 'Ketua syarikat memohon wang dibayar. Ketua jabatan, Kewangan dan COO (atau FD) meluluskannya sekali; Kewangan kemudian membayar tanpa kelulusan kedua.',
     },
     start: { view: 'payreq', label: { en: 'Payment requests › New payment request', ms: 'Permohonan bayaran › Permohonan bayaran baru' } },
-    starter: { en: 'The company head (company manager)', ms: 'Ketua syarikat (Pengurus Syarikat)' },
+    starter: { en: 'The company head (company manager), or a person the company head names', ms: 'Ketua syarikat (Pengurus Syarikat), atau orang yang dinamakan ketua syarikat' },
     steps: [
       {
         who: { en: 'Company head', ms: 'Ketua syarikat' },
@@ -125,10 +125,26 @@ export const SOPS_MONEY: Sop[] = [
         ms: 'Pemulangan, atau bayarannya luput, menghantarnya kembali kepada ketua syarikat, dan seluruh rantaian meluluskan semula.',
       },
       { en: 'A returned request can be edited and resubmitted; its history and documents are kept.', ms: 'Permohonan yang dipulangkan boleh disunting dan dihantar semula; sejarah dan dokumennya disimpan.' },
+      {
+        en: 'The company head may name, with a reason, a person who already has access to that company (for example whoever keeps the HQ insurance or the hostel bills) to submit for the company too, and remove them again. The chain stays the same.',
+        ms: 'Ketua syarikat boleh menamakan, dengan sebab, seseorang yang sudah mempunyai akses kepada syarikat itu (contohnya yang menjaga insurans HQ atau bil asrama) untuk turut menghantar bagi syarikat, dan membuangnya semula. Rantaian kekal sama.',
+      },
+      {
+        en: 'Request types from HR’s Teams templates (guard pay, cleaner pay, operations fuel, operations claim, vehicle servicing, asset cover, hostel transit, JV project expense, loan disbursement) each ask for their own fields and fix the department. They stay off until the ACT Director checks them and switches them on with a reason of at least 10 characters; until then company heads see only “Other payment”.',
+        ms: 'Jenis permohonan daripada templat Teams HR (gaji pengawal, gaji pembersih, bahan api operasi, tuntutan operasi, servis kenderaan, perlindungan aset, transit asrama, perbelanjaan projek JV, pengeluaran pinjaman) masing-masing meminta medan sendiri dan menetapkan jabatan. Ia kekal dimatikan sehingga Pengarah ACT menyemaknya dan menghidupkannya dengan sebab sekurang-kurangnya 10 aksara; sehingga itu ketua syarikat hanya melihat “Other payment”.',
+      },
+      {
+        en: 'JV project expenses and loan disbursements: Finance checks the calculation and only the CEO approves; the Finance Director, the COO and the company head are refused.',
+        ms: 'Perbelanjaan projek JV dan pengeluaran pinjaman: Kewangan menyemak kiraan dan hanya CEO meluluskan; Pengarah Kewangan, COO dan ketua syarikat ditolak.',
+      },
     ],
     status: 'in_force',
-    source: { doc: 'docs/FINANCE_PHASE2.md', decided: 'Fauzan, 1 and 2 Nov 2026' },
-    words: 'payment request permohonan bayaran company head ketua syarikat department head ogm coo claim tuntutan',
+    statusNote: {
+      en: 'The request types need module request-types-v1, which is not installed on the live system yet, and the ACT Director’s switch; until then only “Other payment” is used.',
+      ms: 'Jenis permohonan memerlukan modul request-types-v1, yang belum dipasang pada sistem langsung, dan suis Pengarah ACT; sehingga itu hanya “Other payment” digunakan.',
+    },
+    source: { doc: 'docs/FINANCE_PHASE2.md', decided: 'Fauzan, 1 and 2 Nov 2026; 28 Nov 2026 (request types, ACT Director’s switch: docs/HR_APPROVAL_TEMPLATES.md); 29 Nov 2026 (“Company leader or the person needed”)' },
+    words: 'payment request permohonan bayaran company head ketua syarikat department head ogm coo claim tuntutan submitter penghantar request type jenis permohonan jv loan pinjaman act director',
   },
   {
     id: 'finance-payee-verify',
@@ -474,9 +490,13 @@ export const SOPS_MONEY: Sop[] = [
         ms: 'Tutup akaun disekat tanpa semakan yang disemak, selagi dokumen jualan belum disahkan, atau apabila e-Invois disatukan tiada.',
       },
       { en: 'Ask the supplier for its validated e-Invoice before paying.', ms: 'Minta e-Invois yang disahkan daripada pembekal sebelum membayar.' },
+      {
+        en: 'Self-billed e-Invoices are issued by the Finance team leader of the team that handles the payment, unless the FD changes it in Settings.',
+        ms: 'e-Invois bil sendiri dikeluarkan oleh ketua pasukan Kewangan bagi pasukan yang mengendalikan bayaran itu, kecuali FD mengubahnya dalam Tetapan.',
+      },
     ],
     status: 'in_force',
-    source: { doc: 'docs/FINANCE_PHASE2.md', decided: 'Fauzan, 1 Nov 2026' },
+    source: { doc: 'docs/FINANCE_PHASE2.md', decided: 'Fauzan, 1 Nov 2026; 29 Nov 2026 (“Let team leader do self billed e invoice”)' },
     words: 'e-invoice e-invois myinvois lhdn consolidated disatukan self-billed uuid',
   },
   {
@@ -642,13 +662,21 @@ export const SOPS_MONEY: Sop[] = [
       { en: 'SQL Account stays the books; Prima never writes SQL Account’s tables and never changes an amount to make a post pass.', ms: 'SQL Account kekal sebagai buku akaun; Prima tidak pernah menulis jadual SQL Account dan tidak mengubah amaun untuk meluluskan pengeposan.' },
       { en: 'Each company switch is set by the FD or CEO with a reason, after its SQL Account set-up is confirmed.', ms: 'Suis setiap syarikat ditetapkan oleh FD atau CEO dengan sebab, selepas tetapan SQL Account disahkan.' },
       { en: 'Sales invoices stay raised in SQL Account; payroll is not posted by Prima.', ms: 'Invois jualan kekal dibuat dalam SQL Account; gaji tidak dipos oleh Prima.' },
+      {
+        en: 'SQL Account is reached by an office connector on the office network that calls Prima outbound every minute; no port is opened on the office router. IT installs it with the CEO’s go-ahead for each step.',
+        ms: 'SQL Account dicapai melalui penyambung pejabat dalam rangkaian pejabat yang memanggil Prima keluar setiap minit; tiada port dibuka pada router pejabat. IT memasangnya dengan kebenaran CEO bagi setiap langkah.',
+      },
+      {
+        en: 'A job the connector does not answer within 10 minutes, or that SQL Account did not confirm, is looked up by Prima’s reference and never posted twice. It is marked posted only when exactly one document in that book carries the reference; none or more than one goes to Finance for manual review.',
+        ms: 'Tugas yang tidak dijawab penyambung dalam 10 minit, atau yang tidak disahkan SQL Account, dicari menggunakan rujukan Prima dan tidak dipos dua kali. Ia ditanda dipos hanya apabila tepat satu dokumen dalam buku itu membawa rujukan tersebut; tiada atau lebih daripada satu dihantar kepada Kewangan untuk semakan manual.',
+      },
     ],
     status: 'off',
     statusNote: {
       en: 'Built; not connected for any company. Posting is switched off until the CEO’s go-ahead (sandbox test, then one parallel month).',
       ms: 'Sudah dibina; belum disambungkan untuk mana-mana syarikat. Pengeposan dimatikan sehingga CEO memberi kebenaran (ujian sandbox, kemudian satu bulan selari).',
     },
-    source: { doc: 'docs/SQL_ACCOUNT_POSTING.md', decided: 'Fauzan, 13 Nov 2026' },
+    source: { doc: 'docs/SQL_ACCOUNT_POSTING.md', decided: 'Fauzan, 13 Nov 2026; 29 Nov 2026 (office connector, docs/SQL_ACCOUNT_CONNECTOR.md)' },
     words: 'sql account posting pengeposan voucher baucar api book buku akaun sync',
   },
   {
@@ -909,9 +937,13 @@ export const SOPS_MONEY: Sop[] = [
     rules: [
       { en: 'After the insurer is told, the claim can no longer be edited; it moves only by these steps.', ms: 'Selepas penanggung insurans dimaklumkan, tuntutan tidak boleh disunting lagi; ia bergerak hanya melalui langkah ini.' },
       { en: 'An offer cannot be above the sum insured.', ms: 'Tawaran tidak boleh melebihi jumlah diinsuranskan.' },
+      {
+        en: 'A claim can also be opened from a serious case (see “Serious cases to insurance”); the case report and photos are its first document.',
+        ms: 'Tuntutan juga boleh dibuka daripada kes serius (lihat “Kes serius kepada insurans”); laporan kes dan gambar menjadi dokumen pertamanya.',
+      },
     ],
     status: 'in_force',
-    source: { doc: 'docs/INSURANCE_CLAIMS.md', decided: 'Fauzan, 3 Nov 2026' },
+    source: { doc: 'docs/INSURANCE_CLAIMS.md', decided: 'Fauzan, 3 Nov 2026; 28 Nov 2026 (docs/FLOW_GAPS.md gap 4)' },
     words: 'insurance insurans claim tuntutan insurer penanggung offer tawaran settle selesai appeal rayuan',
   },
 
@@ -995,9 +1027,13 @@ export const SOPS_MONEY: Sop[] = [
       { en: 'The preparer never approves their own quotation.', ms: 'Penyedia tidak sekali-kali meluluskan sebut harga sendiri.' },
       { en: 'Guards, rate or date are corrected with a reason; every change is audited.', ms: 'Pengawal, kadar atau tarikh dibetulkan dengan sebab; setiap perubahan diaudit.' },
       { en: 'No automatic pricing until costing rules are approved; prices are typed by the admin team.', ms: 'Tiada harga automatik sehingga peraturan kos diluluskan; harga ditaip oleh pasukan admin.' },
+      {
+        en: 'A quotation whose margin over the guards’ cost is under the floor (the 10% net target plus the FD’s overhead rates in force) is approved only by the CEO, with a reason of at least 20 characters; the floor, the margin and the reason are kept on the quotation. A cost that cannot be checked yet is shown, not stopped. Tenders are priced through the quotation, so the same floor applies.',
+        ms: 'Sebut harga yang margin atas kos pengawalnya di bawah lantai (sasaran bersih 10% ditambah kadar overhed FD yang berkuat kuasa) hanya diluluskan oleh CEO, dengan sebab sekurang-kurangnya 20 aksara; lantai, margin dan sebab disimpan pada sebut harga. Kos yang belum boleh disemak dipaparkan, tidak disekat. Tender diberi harga melalui sebut harga, jadi lantai yang sama terpakai.',
+      },
     ],
     status: 'in_force',
-    source: { doc: 'docs/system/04-workflows.md', decided: 'W9' },
+    source: { doc: 'docs/system/04-workflows.md', decided: 'W9; Fauzan, 28 Nov 2026 (margin floor, docs/PROFIT_CONTROLS.md build 6)' },
     words: 'quotation sebut harga quote harga price client klien approve lulus company manager',
   },
   {
@@ -1150,6 +1186,23 @@ export const SOPS_MONEY: Sop[] = [
         where: { view: 'contracts', label: { en: 'Contracts › New contract', ms: 'Kontrak › Kontrak baharu' } },
       },
       {
+        who: { en: 'Company manager', ms: 'Pengurus Syarikat' },
+        does: {
+          en: 'Picks what it was “Started from”: a won tender or an accepted quotation of the company. The approved monthly price is carried over. A contract billing more than 1% below that price needs the manager’s reason.',
+          ms: 'Memilih “Started from”: tender yang dimenangi atau sebut harga syarikat yang diterima. Harga bulanan yang diluluskan dibawa ke kontrak. Kontrak yang membil lebih 1% di bawah harga itu memerlukan sebab daripada pengurus.',
+        },
+        where: { view: 'contracts', label: { en: 'Contracts › New contract', ms: 'Kontrak › Kontrak baharu' } },
+      },
+      {
+        who: { en: 'COO', ms: 'COO' },
+        does: {
+          en: 'Confirms a price more than 1% below the approved price, with a comment, before the contract can go live.',
+          ms: 'Mengesahkan harga lebih 1% di bawah harga yang diluluskan, dengan komen, sebelum kontrak boleh beroperasi.',
+        },
+        where: { view: 'contracts', label: { en: 'Contracts › Confirm price', ms: 'Kontrak › Sahkan harga' } },
+        decision: true,
+      },
+      {
         who: { en: 'Company office, Operations (OM and up), HR, Finance, Arms Control', ms: 'Pejabat syarikat, Operasi (OM ke atas), HR, Kewangan, Kawalan Senjata' },
         does: {
           en: 'Work each mobilisation item with proof (photo or document), including the assignment instructions for every post, signed by the client.',
@@ -1176,10 +1229,18 @@ export const SOPS_MONEY: Sop[] = [
       { en: 'Billing changes only through a recorded variation; a new site or more guards opens its own round and its own Ready-to-Operate.', ms: 'Bil berubah hanya melalui variasi yang direkod; tapak baharu atau tambahan pengawal membuka pusingan dan Sedia Beroperasi tersendiri.' },
       { en: 'Prima re-checks the roster, guard clearance and client due diligence when Ready-to-Operate is signed.', ms: 'Prima menyemak semula roster, kelulusan pengawal dan usaha wajar klien apabila Sedia Beroperasi ditandatangani.' },
       { en: 'Guards do not see the assignment instructions in Prima; officers brief them on site.', ms: 'Pengawal tidak melihat arahan tugasan dalam Prima; pegawai memberi taklimat di tapak.' },
+      {
+        en: 'One contract per win. Contracts lists wins with no contract after 14 days for the company manager and the COO.',
+        ms: 'Satu kontrak bagi setiap kemenangan. Kontrak menyenaraikan kemenangan tanpa kontrak selepas 14 hari untuk pengurus syarikat dan COO.',
+      },
+      {
+        en: 'Ending a contract takes its published shifts after the last day off the roster (back to draft, guard still named, so Operations moves them). A shift stays only when another contract at that site covers that shift’s date; a below-price contract still waiting for the COO covers nothing.',
+        ms: 'Menamatkan kontrak mengeluarkan syif yang diterbitkan selepas hari terakhir daripada roster (kembali ke draf, nama pengawal kekal, supaya Operasi memindahkannya). Syif kekal hanya jika kontrak lain di tapak itu meliputi tarikh syif tersebut; kontrak di bawah harga yang masih menunggu COO tidak meliputi apa-apa.',
+      },
     ],
     status: 'in_force',
     statusNote: { en: 'Item wording, due days and default terms are proposals until Operations confirms.', ms: 'Perkataan item, hari akhir dan terma lalai masih cadangan sehingga Operasi mengesahkan.' },
-    source: { doc: 'docs/CONTRACTS_REAL_USE.md', decided: 'Fauzan, 5 Nov 2026' },
+    source: { doc: 'docs/CONTRACTS_REAL_USE.md', decided: 'Fauzan, 5 Nov 2026; 28-29 Nov 2026 (tender or quotation to contract, contract end clears roster: docs/FLOW_GAPS.md, rule FLOW-HANDOFFS)' },
     words: 'contract kontrak mobilisation mobilisasi ready-to-operate sedia beroperasi go live site tapak variation variasi renewal pembaharuan loa',
   },
   {
@@ -1204,6 +1265,14 @@ export const SOPS_MONEY: Sop[] = [
         where: { view: 'clients', tab: 'open', label: { en: 'Clients › Requests and complaints', ms: 'Klien › Permintaan dan aduan' } },
       },
       {
+        who: { en: 'Whoever records client matters for that client', ms: 'Sesiapa yang merekod urusan klien bagi klien itu' },
+        does: {
+          en: 'Opens a closed complaint again when the client says it is not fixed, with how they said it and what is still wrong. The earlier answer is kept; it is closed again with what was done.',
+          ms: 'Membuka semula aduan yang ditutup apabila klien menyatakan ia belum selesai, dengan cara klien menyatakannya dan apa yang masih salah. Jawapan terdahulu disimpan; ia ditutup semula dengan tindakan yang diambil.',
+        },
+        where: { view: 'clients', tab: 'open', label: { en: 'Clients › Requests and complaints', ms: 'Klien › Permintaan dan aduan' } },
+      },
+      {
         who: { en: 'Company office', ms: 'Pejabat syarikat' },
         does: { en: 'Records each invoice sent to the client with proof.', ms: 'Merekod setiap invois yang dihantar kepada klien dengan bukti.' },
         where: { view: 'clients', tab: 'board', label: { en: 'Clients › Client board', ms: 'Klien › Papan klien' } },
@@ -1218,9 +1287,13 @@ export const SOPS_MONEY: Sop[] = [
     rules: [
       { en: 'Unknown is never shown as fine: a client with no record shows Unknown.', ms: 'Tidak diketahui tidak pernah dipapar sebagai baik: klien tanpa rekod dipapar Tidak diketahui.' },
       { en: 'The COO monitors every company and holds a monthly operations meeting with each.', ms: 'COO memantau setiap syarikat dan mengadakan mesyuarat operasi bulanan dengan setiap satu.' },
+      {
+        en: 'A renewal within 180 days shows the margin now and the suggested rise. Renewing at the same price, or below the suggested rise, needs the CEO’s approval before the offer can go.',
+        ms: 'Pembaharuan dalam 180 hari menunjukkan margin semasa dan kenaikan yang dicadangkan. Pembaharuan pada harga yang sama, atau di bawah kenaikan yang dicadangkan, memerlukan kelulusan CEO sebelum tawaran boleh dihantar.',
+      },
     ],
     status: 'in_force',
-    source: { doc: 'docs/system/04-workflows.md', decided: 'W5' },
+    source: { doc: 'docs/system/04-workflows.md', decided: 'W5; Fauzan, 28-29 Nov 2026 (reopen a complaint: docs/FLOW_GAPS.md batch 4; renewal pricing: docs/PROFIT_CONTROLS.md control 2)' },
     words: 'client klien visit lawatan monthly report laporan bulanan satisfaction kepuasan complaint aduan invoice invois renewal pembaharuan crm',
   },
   {
@@ -1710,5 +1783,529 @@ export const SOPS_MONEY: Sop[] = [
     },
     source: { doc: 'docs/ARRIVAL_CASH_LOCAL_REVIEW.md', decided: 'Fauzan, 8 and 11 Nov 2026' },
     words: 'arrival cash tunai ketibaan advance pendahuluan new worker pekerja baharu plks receipt resit recovery pemulihan ceo',
+  },
+
+  // ---------------------------------------------------------------- P150: Fauzan's flows of 28-29 Nov 2026
+  {
+    id: 'finance-serious-case-insurance',
+    app: 'finance',
+    title: { en: 'Serious cases to insurance', ms: 'Kes serius kepada insurans' },
+    purpose: {
+      en: 'Every serious incident or complaint gets an insurance decision: the desk opens a claim from the case, or records why there is none.',
+      ms: 'Setiap insiden atau aduan serius mendapat keputusan insurans: meja membuka tuntutan daripada kes itu, atau merekod sebab tiada tuntutan.',
+    },
+    start: { view: 'insurance', tab: 'claims', label: { en: 'Insurance › Claims › Serious cases to check', ms: 'Insurans › Tuntutan › Kes serius untuk disemak' } },
+    starter: { en: 'Prima, when a P1 or P2 case is raised', ms: 'Prima, apabila kes P1 atau P2 dibuka' },
+    steps: [
+      {
+        who: { en: 'Prima', ms: 'Prima' },
+        does: {
+          en: 'Lists P1 and P2 incidents and complaints of the last 30 days with no decision yet, with the days left to tell the insurer (30 days).',
+          ms: 'Menyenaraikan insiden dan aduan P1 dan P2 dalam 30 hari lepas yang belum ada keputusan, dengan baki hari untuk memaklumkan penanggung insurans (30 hari).',
+        },
+        where: { view: 'insurance', tab: 'claims', label: { en: 'Insurance › Claims', ms: 'Insurans › Tuntutan' } },
+      },
+      {
+        who: { en: 'Company desk or Chief of Staff', ms: 'Meja syarikat atau Ketua Staf' },
+        does: {
+          en: 'Opens the claim from the case (the case report and photos are its first document, and the claim is linked to the case), or records “no claim” with a reason.',
+          ms: 'Membuka tuntutan daripada kes itu (laporan kes dan gambar menjadi dokumen pertamanya, dan tuntutan dipautkan kepada kes), atau merekod “no claim” dengan sebab.',
+        },
+        where: { view: 'insurance', tab: 'claims', label: { en: 'Insurance › Claims', ms: 'Insurans › Tuntutan' } },
+        decision: true,
+      },
+    ],
+    rules: [
+      {
+        en: 'A serious case still unresolved stays on the list after day 30, with the notice shown as late, until the desk decides. Only a resolved or closed case drops off after 30 days.',
+        ms: 'Kes serius yang masih belum selesai kekal dalam senarai selepas hari ke-30, dengan notis ditunjukkan lewat, sehingga meja membuat keputusan. Hanya kes yang selesai atau ditutup keluar daripada senarai selepas 30 hari.',
+      },
+    ],
+    status: 'in_force',
+    source: { doc: 'docs/FLOW_GAPS.md', decided: 'Fauzan, 28 Nov 2026 (gap 4, rule FLOW-HANDOFFS); 29 Nov 2026 (review fix)' },
+    words: 'serious case kes serius incident insiden p1 p2 insurance insurans claim tuntutan notice notis 30 days',
+  },
+  {
+    id: 'finance-client-loss-claim',
+    app: 'finance',
+    title: { en: 'A client’s loss claim on a case', ms: 'Tuntutan kerugian klien atas sesuatu kes' },
+    purpose: {
+      en: 'When a client claims a loss over an incident, the company agrees or disputes it, pays or credits it, and records any recovery.',
+      ms: 'Apabila klien menuntut kerugian akibat insiden, syarikat bersetuju atau mempertikaikannya, membayar atau memberi kredit, dan merekod sebarang pemulihan.',
+    },
+    start: { view: 'cases', label: { en: 'Cases › case › Client loss claim', ms: 'Kes › kes › Tuntutan kerugian klien' } },
+    starter: { en: 'The company desk', ms: 'Meja syarikat' },
+    steps: [
+      {
+        who: { en: 'Company desk', ms: 'Meja syarikat' },
+        does: { en: 'Records the client’s claim on the case with the client’s letter.', ms: 'Merekod tuntutan klien pada kes itu bersama surat klien.' },
+        where: { view: 'cases', label: { en: 'Cases › case', ms: 'Kes › kes' } },
+      },
+      {
+        who: { en: 'Company manager (never the person who recorded it)', ms: 'Pengurus syarikat (bukan orang yang merekodnya)' },
+        does: { en: 'Agrees (up to the amount claimed) or disputes it.', ms: 'Bersetuju (tidak melebihi jumlah dituntut) atau mempertikaikannya.' },
+        where: { view: 'cases', label: { en: 'Cases › case', ms: 'Kes › kes' } },
+        decision: true,
+      },
+      {
+        who: { en: 'Finance', ms: 'Kewangan' },
+        does: { en: 'Records the payment or the credit note.', ms: 'Merekod bayaran atau nota kredit.' },
+        where: { view: 'cases', label: { en: 'Cases › case', ms: 'Kes › kes' } },
+      },
+      {
+        who: { en: 'Company manager', ms: 'Pengurus syarikat' },
+        does: {
+          en: 'Records the recovery: from the insurer (the case’s claim), from the guard, or none with the reason.',
+          ms: 'Merekod pemulihan: daripada penanggung insurans (tuntutan kes itu), daripada pengawal, atau tiada dengan sebab.',
+        },
+        where: { view: 'cases', label: { en: 'Cases › case', ms: 'Kes › kes' } },
+      },
+    ],
+    rules: [
+      {
+        en: 'Recovery from the guard only with the guard’s signed consent (Employment Act s.24). Prima never changes pay itself.',
+        ms: 'Pemulihan daripada pengawal hanya dengan persetujuan bertandatangan pengawal (Akta Kerja s.24). Prima tidak sekali-kali mengubah gaji sendiri.',
+      },
+    ],
+    status: 'in_force',
+    source: { doc: 'docs/FLOW_GAPS.md', decided: 'Fauzan, 28 Nov 2026 (gap 4, rule FLOW-HANDOFFS)' },
+    words: 'client loss claim tuntutan kerugian klien case kes credit note nota kredit recovery pemulihan guard consent persetujuan pengawal',
+  },
+  {
+    id: 'finance-site-pnl-month',
+    app: 'finance',
+    title: { en: 'Site profit and loss: entries and month close', ms: 'Untung rugi tapak: catatan dan tutup bulan' },
+    purpose: {
+      en: 'A statement per site per month (income, direct costs, overhead, net site profit); Finance adds what Prima cannot see, and the FD or CEO closes the month so the figures stop moving.',
+      ms: 'Penyata bagi setiap tapak setiap bulan (pendapatan, kos langsung, overhed, untung bersih tapak); Kewangan menambah apa yang Prima tidak nampak, dan FD atau CEO menutup bulan supaya angka berhenti berubah.',
+    },
+    start: { view: 'finance', tab: 'sites', label: { en: 'Finance › Sites › Site profit and loss', ms: 'Kewangan › Tapak › Untung rugi tapak' } },
+    starter: { en: 'The company’s Finance team, the FD or the CEO', ms: 'Pasukan Kewangan syarikat, FD atau CEO' },
+    steps: [
+      {
+        who: { en: 'Finance team, FD or CEO', ms: 'Pasukan Kewangan, FD atau CEO' },
+        does: {
+          en: 'Records client deductions and site expenses for a site and month, each with the SQL Account reference and a reason. A mistake is undone with a reversing entry, also with a reason.',
+          ms: 'Merekod potongan klien dan perbelanjaan tapak bagi sesuatu tapak dan bulan, setiap satu dengan rujukan SQL Account dan sebab. Kesilapan dibatalkan dengan catatan songsang, juga dengan sebab.',
+        },
+        where: { view: 'finance', tab: 'sites', label: { en: 'Finance › Sites › Site profit and loss', ms: 'Kewangan › Tapak › Untung rugi tapak' } },
+      },
+      {
+        who: { en: 'FD or CEO', ms: 'FD atau CEO' },
+        does: {
+          en: 'Sets the HQ administration, bad debt and financing rates (percent of income before SST) from the start of a quarter.',
+          ms: 'Menetapkan kadar pentadbiran HQ, hutang lapuk dan pembiayaan (peratus pendapatan sebelum SST) mulai awal suku tahun.',
+        },
+        where: { view: 'finance', tab: 'sites', label: { en: 'Finance › Sites › Site profit and loss', ms: 'Kewangan › Tapak › Untung rugi tapak' } },
+      },
+      {
+        who: { en: 'FD or CEO', ms: 'FD atau CEO' },
+        does: {
+          en: 'Closes a company’s month from the 10th of the next month, after ticking the list of purchase orders not fully entered and statements still incomplete, with a reason of at least 30 characters. Closing freezes every site’s statement and team.',
+          ms: 'Menutup bulan syarikat mulai 10hb bulan berikutnya, selepas menanda senarai pesanan belian yang belum dimasukkan sepenuhnya dan penyata yang belum lengkap, dengan sebab sekurang-kurangnya 30 aksara. Penutupan membekukan penyata dan pasukan setiap tapak.',
+        },
+        where: { view: 'finance', tab: 'sites', label: { en: 'Finance › Sites › Site profit and loss', ms: 'Kewangan › Tapak › Untung rugi tapak' } },
+        decision: true,
+      },
+      {
+        who: { en: 'CEO', ms: 'CEO' },
+        does: { en: 'Only the CEO reopens a closed month, with a reason; Finance closes it again.', ms: 'Hanya CEO membuka semula bulan yang ditutup, dengan sebab; Kewangan menutupnya semula.' },
+        where: { view: 'finance', tab: 'sites', label: { en: 'Finance › Sites › Site profit and loss', ms: 'Kewangan › Tapak › Untung rugi tapak' } },
+        decision: true,
+      },
+    ],
+    rules: [
+      { en: 'Income is before SST: 8% is taken out of the invoice when the company is SST-registered.', ms: 'Pendapatan adalah sebelum SST: 8% ditolak daripada invois apabila syarikat berdaftar SST.' },
+      {
+        en: 'A quarter’s rates are locked once it starts; a change runs from the next quarter, unless none was set for the running quarter yet.',
+        ms: 'Kadar suku tahun dikunci sebaik ia bermula; perubahan berkuat kuasa dari suku tahun berikutnya, kecuali belum ada kadar ditetapkan bagi suku tahun semasa.',
+      },
+      {
+        en: 'A repairs, supplies, equipment or other site cost over RM2,000 is spread over 12 months, and needs a Procurement purchase order of the company with goods received; entries on one order never add up to more than it.',
+        ms: 'Kos pembaikan, bekalan, peralatan atau kos tapak lain melebihi RM2,000 diagihkan sepanjang 12 bulan, dan memerlukan pesanan belian Perolehan syarikat dengan barang telah diterima; catatan pada satu pesanan tidak melebihi jumlahnya.',
+      },
+      {
+        en: 'A site is complete only when nothing is missing and the month is invoiced. Unknown is never shown as zero. OMs see their own sites and cannot record or change any figure that feeds their own allowance.',
+        ms: 'Tapak lengkap hanya apabila tiada yang kurang dan bulan itu telah diinvois. Tidak diketahui tidak pernah dipaparkan sebagai sifar. OM melihat tapak sendiri dan tidak boleh merekod atau mengubah sebarang angka yang mempengaruhi elaunnya sendiri.',
+      },
+      { en: 'SQL Account stays the book of record; Prima monitors only.', ms: 'SQL Account kekal sebagai buku rekod; Prima memantau sahaja.' },
+    ],
+    status: 'draft',
+    statusNote: {
+      en: 'Its database module (site-pnl-v1) is not installed on the live system yet; statements and OM totals show, worked live, but entries and the month close say “not installed”.',
+      ms: 'Modul pangkalan datanya (site-pnl-v1) belum dipasang pada sistem langsung; penyata dan jumlah OM dipaparkan, dikira secara langsung, tetapi catatan dan tutup bulan menyatakan “not installed”.',
+    },
+    source: { doc: 'docs/SITE_PNL.md', decided: 'Fauzan, 27-28 Nov 2026 (“A proper pnl for site”; SST 8%; overhead automated)' },
+    words: 'site pnl untung rugi tapak profit loss margin month close tutup bulan overhead overhed sst fd ceo sql',
+  },
+  {
+    id: 'finance-om-award',
+    app: 'finance',
+    title: { en: 'OM team award (Model 4B) checks', ms: 'Semakan anugerah pasukan OM (Model 4B)' },
+    purpose: {
+      en: 'Each site’s team award is a share of net site profit; it is held until each check is recorded, and nothing is paid while the Model 4B hold is on.',
+      ms: 'Anugerah pasukan setiap tapak ialah bahagian daripada untung bersih tapak; ia ditahan sehingga setiap semakan direkod, dan tiada yang dibayar semasa penahanan Model 4B dikenakan.',
+    },
+    start: { view: 'finance', tab: 'sites', label: { en: 'Finance › Sites › Site profit and loss', ms: 'Kewangan › Tapak › Untung rugi tapak' } },
+    starter: { en: 'The COO, the Operations Director or the CEO (the OGM for government sites)', ms: 'COO, Pengarah Operasi atau CEO (OGM bagi tapak kerajaan)' },
+    steps: [
+      {
+        who: { en: 'COO, Operations Director or CEO (government sites: OGM or Deputy OGM, COO or CEO)', ms: 'COO, Pengarah Operasi atau CEO (tapak kerajaan: OGM atau Timbalan OGM, COO atau CEO)' },
+        does: {
+          en: 'Names who brought in the client, confirms or changes the site KPI Prima proposes, and may set duty weights for the site’s team, each with a reason.',
+          ms: 'Menamakan siapa yang membawa masuk klien, mengesahkan atau mengubah KPI tapak yang dicadangkan Prima, dan boleh menetapkan pemberat tugas bagi pasukan tapak, setiap satu dengan sebab.',
+        },
+        where: { view: 'ops', label: { en: 'Regional ops › Site profit and loss', ms: 'Operasi wilayah › Untung rugi tapak' } },
+      },
+      {
+        who: { en: 'Finance', ms: 'Kewangan' },
+        does: {
+          en: 'Prima works out whether the month’s invoices are fully paid; Finance records it by hand, with the receipt reference, only when no invoice is recorded in Finance.',
+          ms: 'Prima mengira sama ada invois bulan itu dibayar sepenuhnya; Kewangan merekodnya secara manual, dengan rujukan resit, hanya apabila tiada invois direkod dalam Kewangan.',
+        },
+        where: { view: 'finance', tab: 'sites', label: { en: 'Finance › Sites › Site profit and loss', ms: 'Kewangan › Tapak › Untung rugi tapak' } },
+      },
+      {
+        who: { en: 'COO, the head of the side (OGM or Operations Director) or CEO', ms: 'COO, ketua bahagian (OGM atau Pengarah Operasi) atau CEO' },
+        does: {
+          en: 'Clears the month’s cost spike flags with a reason; a flag holds the award until cleared.',
+          ms: 'Menjelaskan tanda lonjakan kos bulan itu dengan sebab; tanda menahan anugerah sehingga dijelaskan.',
+        },
+        where: { view: 'ops', label: { en: 'Regional ops › Site profit and loss', ms: 'Operasi wilayah › Untung rugi tapak' } },
+        decision: true,
+      },
+      {
+        who: { en: 'ACT', ms: 'ACT' },
+        does: {
+          en: 'Checks the sites picked at the close (every flagged site and 5% of the others) and records clear or costs bloated by an amount; does the attendance spot check of the 10% of sites picked.',
+          ms: 'Menyemak tapak yang dipilih semasa penutupan (setiap tapak bertanda dan 5% yang lain) dan merekod jelas atau kos digelembungkan dengan jumlah; membuat semakan rawak kehadiran bagi 10% tapak yang dipilih.',
+        },
+        where: { view: 'finance', tab: 'sites', label: { en: 'Finance › Sites › Site profit and loss', ms: 'Kewangan › Tapak › Untung rugi tapak' } },
+        decision: true,
+      },
+      {
+        who: { en: 'ACT, then the CEO', ms: 'ACT, kemudian CEO' },
+        does: {
+          en: 'ACT records that it tested the Model 4B controls, with its report reference; only then may the CEO lift the hold, with the reference of the written authorisation and a reason.',
+          ms: 'ACT merekod bahawa ia telah menguji kawalan Model 4B, dengan rujukan laporannya; hanya selepas itu CEO boleh menarik balik penahanan, dengan rujukan kebenaran bertulis dan sebab.',
+        },
+        where: { view: 'finance', tab: 'sites', label: { en: 'Finance › Sites › Site profit and loss', ms: 'Kewangan › Tapak › Untung rugi tapak' } },
+        decision: true,
+      },
+    ],
+    rules: [
+      {
+        en: 'Gates: gross margin over 20% and net margin over 10%; a loss or an incomplete statement pays nothing. A site KPI under 80/100 gives no award that month. The OM of a site cannot score it.',
+        ms: 'Syarat: margin kasar melebihi 20% dan margin bersih melebihi 10%; rugi atau penyata tidak lengkap tidak membayar apa-apa. KPI tapak di bawah 80/100 tiada anugerah bulan itu. OM tapak itu tidak boleh memberi skor.',
+      },
+      {
+        en: 'Private sites: 2% to 10% of net site profit by net margin; government sites: half that rate. Split 20/40/24/16 (marketing, OM, supervisors, patrol officers) with a marketing credit, 0/50/30/20 without.',
+        ms: 'Tapak swasta: 2% hingga 10% daripada untung bersih tapak mengikut margin bersih; tapak kerajaan: separuh kadar itu. Agihan 20/40/24/16 (pemasaran, OM, penyelia, pegawai peronda) dengan kredit pemasaran, 0/50/30/20 tanpanya.',
+      },
+      {
+        en: 'Nobody records their own credit, HQ leaders cannot be originators, and the person who set duty weights cannot clear their flag.',
+        ms: 'Tiada sesiapa merekod kredit sendiri, pemimpin HQ tidak boleh menjadi pembawa klien, dan orang yang menetapkan pemberat tugas tidak boleh menjelaskan tandanya.',
+      },
+      {
+        en: '“Ready” does not pay: nothing goes to payroll from Prima. A bloated finding is recovered from the people’s later awards, never from salary.',
+        ms: '“Ready” tidak membayar: tiada yang dihantar ke gaji daripada Prima. Dapatan kos digelembungkan dipulihkan daripada anugerah kemudian orang itu, tidak sekali-kali daripada gaji.',
+      },
+      {
+        en: 'The CEO, ACT, the FD or the COO can put the Model 4B hold back on at any time; ACT must then verify again.',
+        ms: 'CEO, ACT, FD atau COO boleh mengenakan semula penahanan Model 4B pada bila-bila masa; ACT kemudian mesti mengesahkan semula.',
+      },
+    ],
+    status: 'draft',
+    statusNote: {
+      en: 'Its database module (site-pnl-v1) is not installed on the live system yet. The Model 4B hold is on by default, and the KPI and anti-gaming settings are proposals still to confirm.',
+      ms: 'Modul pangkalan datanya (site-pnl-v1) belum dipasang pada sistem langsung. Penahanan Model 4B dikenakan secara lalai, dan tetapan KPI serta pencegahan manipulasi masih cadangan untuk disahkan.',
+    },
+    source: { doc: 'docs/SITE_PNL.md', decided: 'Fauzan, 27-28 Nov 2026 (rules TEAM-COMMISSION, TEAM-COMMISSION-PROPOSED; Model 4B register)' },
+    words: 'om allowance elaun om team award anugerah pasukan commission komisen model 4b kpi originator credit kredit weights pemberat act spot check',
+  },
+  {
+    id: 'finance-contract-reprice',
+    app: 'finance',
+    title: { en: 'Repricing a contract below cost', ms: 'Menetapkan semula harga kontrak di bawah kos' },
+    purpose: {
+      en: 'Every live contract is checked against today’s minimum wage and statutory cost; one below cost or under the 20% floor goes on the reprice list for the company manager to propose a rise.',
+      ms: 'Setiap kontrak aktif disemak berbanding gaji minimum dan kos berkanun semasa; kontrak di bawah kos atau di bawah lantai 20% dimasukkan ke senarai harga semula untuk pengurus syarikat mencadangkan kenaikan.',
+    },
+    start: { view: 'company', label: { en: 'Company today › Profit controls', ms: 'Syarikat hari ini › Kawalan untung' } },
+    starter: { en: 'Prima, then the company manager', ms: 'Prima, kemudian pengurus syarikat' },
+    steps: [
+      {
+        who: { en: 'Prima', ms: 'Prima' },
+        does: {
+          en: 'Costs each live contract on the coverage basis (wage, overtime, EPF, SOCSO, EIS, uniform, equipment, hostel and transport for foreign guards) and shows the rise that reaches the floor. A wage or EPF change moves the cost at once.',
+          ms: 'Mengira kos setiap kontrak aktif atas asas liputan (gaji, lebih masa, KWSP, PERKESO, SIP, uniform, peralatan, asrama dan pengangkutan bagi pengawal asing) dan menunjukkan kenaikan yang mencapai lantai. Perubahan gaji atau KWSP mengubah kos serta-merta.',
+        },
+        where: { view: 'finance', tab: 'sites', label: { en: 'Finance › Sites › Profit controls', ms: 'Kewangan › Tapak › Kawalan untung' } },
+      },
+      {
+        who: { en: 'Company manager', ms: 'Pengurus syarikat' },
+        does: { en: 'Proposes the rise.', ms: 'Mencadangkan kenaikan.' },
+        where: { view: 'company', label: { en: 'Company today › Profit controls', ms: 'Syarikat hari ini › Kawalan untung' } },
+      },
+      {
+        who: { en: 'CEO', ms: 'CEO' },
+        does: { en: 'Approves or returns it, never their own.', ms: 'Meluluskan atau memulangkannya, tidak sekali-kali cadangan sendiri.' },
+        where: { view: 'finance', tab: 'sites', label: { en: 'Finance › Sites › Profit controls', ms: 'Kewangan › Tapak › Kawalan untung' } },
+        decision: true,
+      },
+      {
+        who: { en: 'Company manager', ms: 'Pengurus syarikat' },
+        does: { en: 'Records the signed variation in Contracts.', ms: 'Merekod variasi yang ditandatangani dalam Kontrak.' },
+        where: { view: 'contracts', label: { en: 'Contracts', ms: 'Kontrak' } },
+      },
+    ],
+    rules: [
+      {
+        en: 'The check counts guards’ cost only (the same basis as quotations), not supervision, patrol or group fees.',
+        ms: 'Semakan mengira kos pengawal sahaja (asas yang sama seperti sebut harga), bukan penyeliaan, rondaan atau yuran kumpulan.',
+      },
+      {
+        en: 'The cost rates sit on the group Finance row: a company manager or OM may see “Rate not set” until that is opened to them; Finance and the CEO see the full check.',
+        ms: 'Kadar kos berada pada baris Kewangan kumpulan: pengurus syarikat atau OM mungkin melihat “Rate not set” sehingga ia dibuka kepada mereka; Kewangan dan CEO melihat semakan penuh.',
+      },
+    ],
+    status: 'in_force',
+    source: { doc: 'docs/PROFIT_CONTROLS.md', decided: 'Fauzan, 28 Nov 2026 (control 1, rule PROFIT-CONTROLS)' },
+    words: 'reprice harga semula contract kontrak cost kos minimum wage gaji minimum floor lantai variation variasi profit untung',
+  },
+  {
+    id: 'finance-fix-or-exit',
+    app: 'finance',
+    title: { en: 'Fix or exit a site that keeps losing', ms: 'Baiki atau keluar dari tapak yang terus rugi' },
+    purpose: {
+      en: 'A site under its net target in each of the last 3 closed months needs a plan with an owner and a due date.',
+      ms: 'Tapak di bawah sasaran bersihnya dalam setiap 3 bulan tertutup terakhir memerlukan pelan dengan pemilik dan tarikh akhir.',
+    },
+    start: { view: 'ops', label: { en: 'Regional ops › Profit controls', ms: 'Operasi wilayah › Kawalan untung' } },
+    starter: { en: 'The OM, the company manager, the Operations line, the COO or the CEO', ms: 'OM, pengurus syarikat, barisan Operasi, COO atau CEO' },
+    steps: [
+      {
+        who: { en: 'Prima', ms: 'Prima' },
+        does: {
+          en: 'Lists sites under the net target (the FD’s target, else 10%) in each of the last 3 closed months.',
+          ms: 'Menyenaraikan tapak di bawah sasaran bersih (sasaran FD, jika tiada 10%) dalam setiap 3 bulan tertutup terakhir.',
+        },
+        where: { view: 'ops', label: { en: 'Regional ops › Profit controls', ms: 'Operasi wilayah › Kawalan untung' } },
+      },
+      {
+        who: { en: 'OM, company manager, Operations line, COO or CEO', ms: 'OM, pengurus syarikat, barisan Operasi, COO atau CEO' },
+        does: {
+          en: 'Makes the plan: reprice, change posts, cut overtime, cut other costs, or exit, with an owner and a due date within 3 months.',
+          ms: 'Membuat pelan: harga semula, ubah pos, kurangkan lebih masa, kurangkan kos lain, atau keluar, dengan pemilik dan tarikh akhir dalam 3 bulan.',
+        },
+        where: { view: 'ops', label: { en: 'Regional ops › Profit controls', ms: 'Operasi wilayah › Kawalan untung' } },
+      },
+      {
+        who: { en: 'CEO', ms: 'CEO' },
+        does: { en: 'Decides an exit plan, and may return any plan.', ms: 'Memutuskan pelan keluar, dan boleh memulangkan mana-mana pelan.' },
+        where: { view: 'ops', label: { en: 'Regional ops › Profit controls', ms: 'Operasi wilayah › Kawalan untung' } },
+        decision: true,
+      },
+    ],
+    rules: [{ en: 'The result is read from the 3 closed months after the plan.', ms: 'Hasilnya dibaca daripada 3 bulan tertutup selepas pelan.' }],
+    status: 'draft',
+    statusNote: {
+      en: 'It reads closed months, so it needs the site profit and loss module (site-pnl-v1), which is not installed on the live system yet.',
+      ms: 'Ia membaca bulan yang ditutup, jadi ia memerlukan modul untung rugi tapak (site-pnl-v1), yang belum dipasang pada sistem langsung.',
+    },
+    source: { doc: 'docs/PROFIT_CONTROLS.md', decided: 'Fauzan, 28 Nov 2026 (control 3, rule PROFIT-CONTROLS)' },
+    words: 'fix or exit baiki atau keluar losing site tapak rugi plan pelan net target sasaran bersih reprice',
+  },
+  {
+    id: 'finance-collections',
+    app: 'finance',
+    title: { en: 'Collecting overdue private invoices', ms: 'Mengutip invois swasta yang tertunggak' },
+    purpose: {
+      en: 'Private invoices are aged from the due date until money in is matched; Finance takes each step, and the CEO decides at 90 days.',
+      ms: 'Invois swasta dikira usianya dari tarikh akhir sehingga wang masuk dipadankan; Kewangan mengambil setiap langkah, dan CEO memutuskan pada 90 hari.',
+    },
+    start: { view: 'finance', tab: 'sites', label: { en: 'Finance › Sites › Profit controls › Collections', ms: 'Kewangan › Tapak › Kawalan untung › Kutipan' } },
+    starter: { en: 'Finance', ms: 'Kewangan' },
+    steps: [
+      {
+        who: { en: 'Finance', ms: 'Kewangan' },
+        does: {
+          en: 'Records each step by days overdue: a reminder at 7, a statement of account at 30, a final letter at 60.',
+          ms: 'Merekod setiap langkah mengikut hari tertunggak: peringatan pada 7, penyata akaun pada 30, surat akhir pada 60.',
+        },
+        where: { view: 'finance', tab: 'sites', label: { en: 'Finance › Sites › Profit controls', ms: 'Kewangan › Tapak › Kawalan untung' } },
+      },
+      {
+        who: { en: 'CEO', ms: 'CEO' },
+        does: {
+          en: 'At 90 days decides: stop the service, send to legal, or continue until a date.',
+          ms: 'Pada 90 hari memutuskan: hentikan perkhidmatan, hantar kepada perundangan, atau teruskan sehingga suatu tarikh.',
+        },
+        where: { view: 'finance', tab: 'sites', label: { en: 'Finance › Sites › Profit controls', ms: 'Kewangan › Tapak › Kawalan untung' } },
+        decision: true,
+      },
+    ],
+    rules: [
+      {
+        en: 'The due date is the invoice date plus 30 days; an invoice stays overdue until a checked money-in allocation names it.',
+        ms: 'Tarikh akhir ialah tarikh invois ditambah 30 hari; invois kekal tertunggak sehingga peruntukan wang masuk yang telah disemak menamakannya.',
+      },
+      { en: 'Government invoices stay with the government claims follow-up.', ms: 'Invois kerajaan kekal dengan susulan tuntutan kerajaan.' },
+    ],
+    status: 'in_force',
+    source: { doc: 'docs/PROFIT_CONTROLS.md', decided: 'Fauzan, 28 Nov 2026 (control 5, rule PROFIT-CONTROLS)' },
+    words: 'collection kutipan overdue tertunggak invoice invois reminder peringatan statement penyata final letter surat akhir legal',
+  },
+  {
+    id: 'finance-profit-vs-budget',
+    app: 'finance',
+    title: { en: 'Company profit against budget', ms: 'Untung syarikat berbanding bajet' },
+    purpose: {
+      en: 'Each company’s profit for the month is compared with its approved budget; a gap past the Finance variance settings is explained and accepted.',
+      ms: 'Untung setiap syarikat bagi bulan itu dibandingkan dengan bajet yang diluluskan; jurang melebihi tetapan varians Kewangan diterangkan dan diterima.',
+    },
+    start: { view: 'company', label: { en: 'Company today › Profit controls', ms: 'Syarikat hari ini › Kawalan untung' } },
+    starter: { en: 'Prima, from the budget in force and the SQL Account actuals Finance loads', ms: 'Prima, daripada bajet yang berkuat kuasa dan angka sebenar SQL Account yang dimuatkan Kewangan' },
+    steps: [
+      {
+        who: { en: 'Company manager', ms: 'Pengurus syarikat' },
+        does: { en: 'Explains a gap past the variance settings, in at least 20 characters.', ms: 'Menerangkan jurang yang melebihi tetapan varians, sekurang-kurangnya 20 aksara.' },
+        where: { view: 'company', label: { en: 'Company today › Profit controls', ms: 'Syarikat hari ini › Kawalan untung' } },
+      },
+      {
+        who: { en: 'Finance Director or CEO (never the person who explained)', ms: 'Pengarah Kewangan atau CEO (bukan orang yang menerangkan)' },
+        does: { en: 'Accepts the explanation.', ms: 'Menerima penerangan itu.' },
+        where: { view: 'finance', tab: 'sites', label: { en: 'Finance › Sites › Profit controls', ms: 'Kewangan › Tapak › Kawalan untung' } },
+        decision: true,
+      },
+    ],
+    rules: [
+      { en: 'The explanation is bound to the figures: a change in the figures needs a new explanation.', ms: 'Penerangan terikat kepada angka: perubahan angka memerlukan penerangan baharu.' },
+      { en: 'Capex is not a month’s cost.', ms: 'Perbelanjaan modal bukan kos bulanan.' },
+    ],
+    status: 'in_force',
+    source: { doc: 'docs/PROFIT_CONTROLS.md', decided: 'Fauzan, 28 Nov 2026 (build 9)' },
+    words: 'budget bajet profit untung variance varians explain terang fd ceo company manager',
+  },
+  {
+    id: 'sales-client-slip-callback',
+    app: 'sales',
+    title: { en: 'Confirming client slips with the client', ms: 'Mengesahkan slip klien dengan klien' },
+    purpose: {
+      en: 'Each month some of last month’s client slips are picked, and the company manager confirms each one with the client.',
+      ms: 'Setiap bulan beberapa slip klien bulan lepas dipilih, dan pengurus syarikat mengesahkan setiap satu dengan klien.',
+    },
+    start: { view: 'integrity', label: { en: 'Integrity checks › Client slips to confirm', ms: 'Semakan integriti › Slip klien untuk disahkan' } },
+    starter: { en: 'Prima picks the slips', ms: 'Prima memilih slip' },
+    steps: [
+      {
+        who: { en: 'Prima', ms: 'Prima' },
+        does: {
+          en: 'Picks 10% of last month’s client slips (at least 2) each month; the same pick every time.',
+          ms: 'Memilih 10% slip klien bulan lepas (sekurang-kurangnya 2) setiap bulan; pilihan yang sama setiap kali.',
+        },
+        where: { view: 'integrity', label: { en: 'Integrity checks', ms: 'Semakan integriti' } },
+      },
+      {
+        who: { en: 'Company manager (the COO when the manager uploaded the slip)', ms: 'Pengurus syarikat (COO apabila pengurus sendiri memuat naik slip)' },
+        does: { en: 'Confirms each slip with the client and names who they spoke to.', ms: 'Mengesahkan setiap slip dengan klien dan menamakan siapa yang dihubungi.' },
+        where: { view: 'integrity', label: { en: 'Integrity checks › Client slips to confirm', ms: 'Semakan integriti › Slip klien untuk disahkan' } },
+        decision: true,
+      },
+    ],
+    rules: [{ en: 'A “not confirmed” goes to ACT.', ms: '“Not confirmed” dihantar kepada ACT.' }],
+    status: 'draft',
+    statusNote: { en: 'Its database module (integrity-v1) is not installed on the live system yet.', ms: 'Modul pangkalan datanya (integrity-v1) belum dipasang pada sistem langsung.' },
+    source: { doc: 'docs/INTEGRITY_CHECKS.md', decided: 'Fauzan, 28 Nov 2026 (T4: the company manager confirms client slips)' },
+    words: 'client slip slip klien callback panggil balik confirm sahkan forged palsu company manager coo act',
+  },
+  {
+    id: 'sales-client-price-revision',
+    app: 'sales',
+    title: { en: 'Client price revision after a wage or statutory change', ms: 'Semakan harga klien selepas perubahan gaji atau berkanun' },
+    purpose: {
+      en: 'When the minimum wage or a statutory rate goes up, the new rate for each client, the letter sent and the client’s answer are recorded.',
+      ms: 'Apabila gaji minimum atau kadar berkanun naik, kadar baharu bagi setiap klien, surat yang dihantar dan jawapan klien direkod.',
+    },
+    start: { view: 'integrity', label: { en: 'Integrity checks › Client price revisions', ms: 'Semakan integriti › Semakan harga klien' } },
+    starter: { en: 'Company manager or COO', ms: 'Pengurus syarikat atau COO' },
+    steps: [
+      {
+        who: { en: 'Company manager or COO', ms: 'Pengurus syarikat atau COO' },
+        does: { en: 'Records the client, the old and the new rate.', ms: 'Merekod klien, kadar lama dan kadar baharu.' },
+        where: { view: 'integrity', label: { en: 'Integrity checks › Client price revisions', ms: 'Semakan integriti › Semakan harga klien' } },
+      },
+      {
+        who: { en: 'Company manager or COO', ms: 'Pengurus syarikat atau COO' },
+        does: { en: 'Records the letter sent, with its reference.', ms: 'Merekod surat yang dihantar, dengan rujukannya.' },
+        where: { view: 'integrity', label: { en: 'Integrity checks › Client price revisions', ms: 'Semakan integriti › Semakan harga klien' } },
+      },
+      {
+        who: { en: 'Company manager or COO', ms: 'Pengurus syarikat atau COO' },
+        does: { en: 'Records the client’s answer, with proof.', ms: 'Merekod jawapan klien, dengan bukti.' },
+        where: { view: 'integrity', label: { en: 'Integrity checks › Client price revisions', ms: 'Semakan integriti › Semakan harga klien' } },
+      },
+    ],
+    rules: [{ en: 'Integrity records are never deleted; each step is added to their history.', ms: 'Rekod integriti tidak sekali-kali dipadam; setiap langkah ditambah kepada sejarahnya.' }],
+    status: 'draft',
+    statusNote: { en: 'Its database module (integrity-v1) is not installed on the live system yet.', ms: 'Modul pangkalan datanya (integrity-v1) belum dipasang pada sistem langsung.' },
+    source: { doc: 'docs/INTEGRITY_CHECKS.md', decided: 'Fauzan, 28 Nov 2026 (W4, rule INTEGRITY-CHECKS)' },
+    words: 'price revision semakan harga client klien minimum wage gaji minimum statutory berkanun letter surat rate kadar',
+  },
+  {
+    id: 'fw-hostel-transit-refund',
+    app: 'fw',
+    title: { en: 'Hostel transit refund', ms: 'Bayaran balik transit asrama' },
+    purpose: {
+      en: 'A payment request for foreign workers’ transit nights at a hostel: the FWM Manager, then the Operations Director, then Finance checks, and the CEO alone gives the final approval.',
+      ms: 'Permohonan bayaran bagi malam transit pekerja asing di asrama: Pengurus FWM, kemudian Pengarah Operasi, kemudian Kewangan menyemak, dan hanya CEO memberi kelulusan akhir.',
+    },
+    start: { view: 'payreq', label: { en: 'Payment requests › New payment request › Hostel transit refund', ms: 'Permohonan bayaran › Permohonan bayaran baru › Bayaran balik transit asrama' } },
+    starter: { en: 'The company head, or a person the company head names', ms: 'Ketua syarikat, atau orang yang dinamakan ketua syarikat' },
+    steps: [
+      {
+        who: { en: 'Company head or named submitter', ms: 'Ketua syarikat atau penghantar yang dinamakan' },
+        does: {
+          en: 'Creates the request with type “Hostel transit refund”: the hostel, the first and last night, the number of workers, the amount and how it was worked out.',
+          ms: 'Membuat permohonan dengan jenis “Hostel transit refund”: asrama, malam pertama dan terakhir, bilangan pekerja, jumlah dan cara ia dikira.',
+        },
+        where: { view: 'payreq', label: { en: 'Payment requests', ms: 'Permohonan bayaran' } },
+      },
+      {
+        who: { en: 'FWM Manager', ms: 'Pengurus FWM' },
+        does: { en: 'Approves or returns it.', ms: 'Meluluskan atau memulangkannya.' },
+        where: { view: 'payreq', label: { en: 'Payment requests › Waiting for you', ms: 'Permohonan bayaran › Menunggu anda' } },
+        decision: true,
+      },
+      {
+        who: { en: 'Operations Director (the COO when there is none)', ms: 'Pengarah Operasi (COO jika tiada)' },
+        does: { en: 'Approves or returns it.', ms: 'Meluluskan atau memulangkannya.' },
+        where: { view: 'payreq', label: { en: 'Payment requests › Waiting for you', ms: 'Permohonan bayaran › Menunggu anda' } },
+        decision: true,
+      },
+      {
+        who: { en: 'Finance', ms: 'Kewangan' },
+        does: { en: 'Checks the calculation, or returns it.', ms: 'Menyemak kiraan, atau memulangkannya.' },
+        where: { view: 'payreq', label: { en: 'Payment requests › Waiting for you', ms: 'Permohonan bayaran › Menunggu anda' } },
+        decision: true,
+      },
+      {
+        who: { en: 'CEO', ms: 'CEO' },
+        does: { en: 'Gives the final approval alone; Finance then pays.', ms: 'Memberi kelulusan akhir seorang diri; Kewangan kemudian membayar.' },
+        where: { view: 'payreq', label: { en: 'Payment requests › Waiting for you', ms: 'Permohonan bayaran › Menunggu anda' } },
+        decision: true,
+      },
+    ],
+    rules: [
+      { en: 'The COO and the Finance Director cannot give the final approval.', ms: 'COO dan Pengarah Kewangan tidak boleh memberi kelulusan akhir.' },
+      { en: 'Nobody acts twice on one request.', ms: 'Tiada sesiapa bertindak dua kali pada satu permohonan.' },
+    ],
+    status: 'draft',
+    statusNote: {
+      en: 'Its database module (request-types-v1) is not installed on the live system yet, and the type stays off until the ACT Director checks it against HR’s Teams form and switches it on.',
+      ms: 'Modul pangkalan datanya (request-types-v1) belum dipasang pada sistem langsung, dan jenis ini kekal dimatikan sehingga Pengarah ACT menyemaknya dengan borang Teams HR dan menghidupkannya.',
+    },
+    source: { doc: 'docs/HR_APPROVAL_TEMPLATES.md', decided: 'Fauzan, 28 Nov 2026 (“Azri is the operation director”; “Let the button turn on by act director”)' },
+    words: 'hostel asrama transit refund bayaran balik fwm foreign worker pekerja asing operations director pengarah operasi ceo',
   },
 ];

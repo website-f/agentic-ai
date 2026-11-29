@@ -1,5 +1,6 @@
 import { Select } from '../SearchSelect';
 import { useState } from "react";
+import { isBoardPayment } from "@prima/core";
 import { api } from "../api";
 import { Card, Empty } from "../kit";
 import { Chip, ErrorNotice, Loading, dateLabel, useAction, useLoad } from "../ui";
@@ -78,7 +79,7 @@ export function AllowancesPanel() {
             <fieldset className="hp-fieldset">
               <legend className="label">Counts for:</legend>
               <div className="hp-ticks">
-                {tick("epf", "EPF")}
+                {isBoardPayment(f.name) ? <span className="small muted" data-board-payment>EPF: no (board payment to a director)</span> : tick("epf", "EPF")}
                 {tick("socso", "SOCSO, EIS, LINDUNG")}
                 {tick("pcb", "PCB")}
                 {tick("hrd", "HRD levy")}
@@ -116,7 +117,7 @@ export function AllowancesPanel() {
                         frequency: f.frequency,
                         usualAmount: f.usualAmount.trim() ? Number(f.usualAmount) : null,
                         cap: f.cap.trim() ? Number(f.cap) : null,
-                        epf: f.epf,
+                        epf: isBoardPayment(f.name) ? false : f.epf,
                         socso: f.socso,
                         pcb: f.pcb,
                         hrd: f.hrd,

@@ -125,13 +125,19 @@ describe('guide cards', () => {
       const arisha = svc.arishaGuide(u);
       expect(arisha.version).toBe(screen.version);
       expect(arisha.handovers).toBe(screen.handovers);
-      expect(arisha.cards.map((c) => c.id)).toEqual(screen.cards.map((c) => c.id));
+      // The index lists exactly the person's cards; each card in full comes by its id.
+      expect(arisha.index.map((c) => c.id)).toEqual(screen.cards.map((c) => c.id));
+      expect(arisha.cards).toEqual([]);
       expect(arisha).toEqual(arishaGuideView(screen));
-      for (const c of arisha.cards) expect(c.fields.map((f) => f.key)).toEqual(screen.cards.find((x) => x.id === c.id)!.fields.map((f) => f.key));
+      for (const c of screen.cards.slice(0, 5)) {
+        const one = svc.arishaGuide(u, c.id).cards;
+        expect(one.map((x) => x.id)).toEqual([c.id]);
+        expect(one[0].fields.map((f) => f.key)).toEqual(c.fields.map((f) => f.key));
+      }
     }
     const u = ds.users.find((x) => x.id === 'u-it-mgr')!;
     expect(svc.arishaGuide(u, 'record.itDomain').cards.map((c) => c.id)).toEqual(['record.itDomain']);
     expect(svc.arishaGuide(u, 'record.officeStaff').cards).toEqual([]);
-    for (const f of ds.users.filter((x) => x.integration)) expect(svc.arishaGuide(f).cards).toEqual([]);
+    for (const f of ds.users.filter((x) => x.integration)) expect(svc.arishaGuide(f).index).toEqual([]);
   });
 });

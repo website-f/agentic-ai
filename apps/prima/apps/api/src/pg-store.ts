@@ -1,6 +1,6 @@
 import {workflowMetricProblems} from './it-workflow-metrics-readiness';
 import {cleanupSchemaProblems} from './it-cleanup-readiness';
-import type {CleanupKind, ActAudit, CompanyItRentals} from '@prima/core';
+import type {CleanupKind, ActAudit, CompanyItRentals, PostChange} from '@prima/core';
 import {procurementProblems} from './procurement-readiness';
 import {rentalCorrectionProblems} from './rental-correction-readiness';
 import { randomUUID } from 'node:crypto';
@@ -10,6 +10,7 @@ import { itManualProblems } from './it-manual-readiness';
 import { amExtrasInstalled } from './am-extras-readiness';
 import { cleaningOpsInstalled } from './cleaning-ops-readiness';
 import { ITEM_TABLE_NAMES, ITEM_V2_TABLE_NAMES, itemRegisterInstalled, itemRegisterProblems, itemRegisterV2Installed, itemRegisterV2Problems } from './item-register-readiness';
+import { REMOVABLE_TABLES, LINK_SKIP_TABLES } from '@prima/core';
 import { GENESIS_HASH, RefusedAfterSave, chainEntry, type AuditBody, type AuditEntry, type Filter, type Id, type Range, type Row, type Store, type SpeakUpWall, type TableName, type ItTicket, type GroupHistoryLookupRow, type GroupPersonNotes, type RehireStatus, BadRequest } from '@prima/core';
 import type { PoolClient } from 'pg';
 
@@ -37,13 +38,24 @@ const MODULE_TABLES: Partial<Record<TableName, string>> = {
   clientCodeChecks: 'Client requirements and the yearly self-audit are not installed in this database yet (module client-codes-v1).',
   clientInspections: 'Client requirements and the yearly self-audit are not installed in this database yet (module client-codes-v1).',
   selfAudits: 'Client requirements and the yearly self-audit are not installed in this database yet (module client-codes-v1).',
+  sitePnlEntries: 'Site profit and loss entries are not installed in this database yet (module site-pnl-v1, run by the CEO).',
+  siteTeamMarks: 'Team award checks (marketing credit, KPI, collection) are not installed in this database yet (module site-pnl-v1, run by the CEO).',
+  sitePnlCloses: 'Closing a month of site profit and loss is not installed in this database yet (module site-pnl-v1, run by the CEO).',
   guardPayPreparers: 'Naming who prepares the guard pay run is not installed in this database yet (module guard-pay-preparers-v1, run by the CEO).',
   problemReports: 'Report a problem is not installed in this database yet (module problem-reports-v1, run by the CEO).',
   sharedLogins: 'The shared login list is not installed in this database yet (module shared-logins-v1).',
   sharedLoginKinds: 'The kinds of portal are not installed in this database yet (module shared-logins-v1).',
+  requestTypeSwitches: 'The payment request types switch is not installed in this database yet (module request-types-v1).',
   orgLines: 'The org chart settings are not installed in this database yet (module org-lines-v1, run by the CEO).',
   orgUnits: 'Adding and renaming departments is not installed in this database yet (module org-units-v1).',
   accountRequests: 'Accounts and Access is not installed in this database yet (module accounts-access-v1).',
+  postChanges: 'Setting staff posts is not installed in this database yet (module staff-posts-v1, run after accounts-access-v1).',
+  postNotes: 'Setting staff posts is not installed in this database yet (module staff-posts-v1, run after accounts-access-v1).',
+  postSectors: 'Setting staff posts is not installed in this database yet (module staff-posts-v1, run after accounts-access-v1).',
+  postPlans: 'Setting staff posts is not installed in this database yet (module staff-posts-v1, run after accounts-access-v1).',
+  coachSigns: 'Train my team is not installed in this database yet (module team-training-v1).',
+  leadTracks: 'Train my team is not installed in this database yet (module team-training-v1).',
+  postHandovers: 'Train my team is not installed in this database yet (module team-training-v1).',
   archiveFiles: 'The data and file manager is not installed in this database yet (module archive-v1).',
   assistantMemory: 'The agent\'s skill library is not installed in this database yet (module assistant-v1).',
   fwMoves: 'Hostel moves are not installed in this database yet (module fw-moves-v1, run by the CEO).',
@@ -59,6 +71,7 @@ const MODULE_TABLES: Partial<Record<TableName, string>> = {
   groupMonthRecs: 'Monthly group meeting records are not installed in this database yet (module group-monthly-v1, run by the CEO).',
   dutyRegisterRecs: 'Duty registers are not installed in this database yet (module duty-registers-v1, run by the CEO).',
   fwGapRecs: 'Foreign worker exits, absconding cases, quotas and caseload are not installed in this database yet (module fw-gaps-v1, run by the CEO).',
+  integrityRecs: 'Integrity checks are not installed in this database yet (module integrity-v1, run by the CEO).',
   inventoryRecs: 'Inventory control records are not installed in this database yet (module inventory-control-v1, run by the CEO).',
   amRentalRecs: 'Rental home records are not installed in this database yet (module am-rental-v1, run by the CEO).',
   consentGates: 'Paper consent is not installed in this database yet (module paper-consent-v1, run by the CEO).',
@@ -68,6 +81,12 @@ const MODULE_TABLES: Partial<Record<TableName, string>> = {
   cosCover: 'Chief of Staff cover is not installed in this database yet (module cos-cover-v1, run by the CEO).',
   orgImportOks: 'The bulk load OK is not installed in this database yet (module bulk-load-ok-v1, run by the CEO).',
   staffOtClaims: 'Office overtime claims are not installed in this database yet (module staff-ot-claims-v1, run by the CEO).',
+  payReviews: 'The yearly pay review is not installed in this database yet (module pay-review-v1).',
+  actingHeads: 'Acting heads are not installed in this database yet (module five-gaps-v1).',
+  siteKeys: 'The keys register is not installed in this database yet (module five-gaps-v1).',
+  webSessions: 'Signed-in computers are not installed in this database yet (module web-sessions-v1).',
+  lostItems: 'Lost and found is not installed in this database yet (module five-gaps-v1).',
+  mandatoryLeave: 'Mandatory leave is not installed in this database yet (module five-gaps-v1).',
   warrantyClaims: 'Equipment warranty claims are not installed in this database yet (module warranty-claims-v1, run by the CEO).',
   companyPapers: 'The company paper library is not installed in this database yet (module company-papers-v1).',
   autoReports: 'Monthly reports made by Prima are not installed in this database yet (module auto-reports-v1).',
@@ -182,6 +201,9 @@ clientInspections: 'prima.client_inspections',
 selfAudits: 'prima.self_audits',
 sqlPostings: 'prima.sql_postings',
 guardPayPreparers: 'prima.guard_pay_preparers',
+sitePnlEntries: 'prima.site_pnl_entries',
+sitePnlCloses: 'prima.site_pnl_closes',
+siteTeamMarks: 'prima.site_team_marks',
 sqlPostingExceptions: 'prima.sql_posting_exceptions',
 rbaTraceReviews: 'prima.rba_trace_reviews',
 ethicsDeclarations: 'prima.ethics_declarations',
@@ -362,9 +384,17 @@ problemReports:'prima.problem_reports',
 orgLines:'prima.org_lines',
 orgUnits:'prima.org_units',
 accountRequests:'prima.account_requests',
+postChanges:'prima.post_changes',
+postNotes:'prima.post_notes',
+postSectors:'prima.post_sectors',
+postPlans:'prima.post_plans',
+coachSigns:'prima.coach_signs',
+leadTracks:'prima.lead_tracks',
+postHandovers:'prima.post_handovers',
 archiveFiles:'prima.archive_files',assistantMemory:'prima.assistant_memory',
 sharedLogins:'prima.shared_logins',
 sharedLoginKinds:'prima.shared_login_kinds',
+requestTypeSwitches:'prima.request_type_switches',
 hrLists:'prima.hr_lists',
 cosCover:'prima.cos_cover',
 consentGates:'prima.consent_gates',
@@ -375,7 +405,7 @@ hostelNeeds:'prima.hostel_needs',
 hostelRecs:'prima.hostel_recs',
 stayRequests:'prima.stay_requests',
 ssRecs:'prima.short_stay_recs',
-itPolicyRecs:'prima.it_policy_recs', armsPolicyRecs:'prima.arms_policy_recs', officeAmRecs:'prima.office_am_recs', kdnRecs:'prima.kdn_recs', toolboxRecs:'prima.toolbox_recs', inventoryRecs:'prima.inventory_recs', amRentalRecs:'prima.am_rental_recs', groupMonthRecs:'prima.group_month_recs', dutyRegisterRecs:'prima.duty_register_recs', fwGapRecs:'prima.fw_gap_recs',
+itPolicyRecs:'prima.it_policy_recs', armsPolicyRecs:'prima.arms_policy_recs', officeAmRecs:'prima.office_am_recs', kdnRecs:'prima.kdn_recs', toolboxRecs:'prima.toolbox_recs', inventoryRecs:'prima.inventory_recs', amRentalRecs:'prima.am_rental_recs', groupMonthRecs:'prima.group_month_recs', dutyRegisterRecs:'prima.duty_register_recs', fwGapRecs:'prima.fw_gap_recs', integrityRecs:'prima.integrity_recs',
 companyDesks: 'prima.company_desks',
 companyRunLinks: 'prima.company_run_links',
 fwWelfareChecks: 'prima.fw_welfare_checks',
@@ -385,6 +415,12 @@ fwCostRates: 'prima.fw_cost_rates',
 fwCostCharges: 'prima.fw_cost_charges',
 timeSlips: 'prima.time_slips',
 staffOtClaims: 'prima.staff_ot_claims',
+payReviews: 'prima.pay_reviews',
+actingHeads: 'prima.acting_heads',
+siteKeys: 'prima.site_keys',
+webSessions: 'prima.web_sessions',
+lostItems: 'prima.lost_items',
+mandatoryLeave: 'prima.mandatory_leave',
 warrantyClaims: 'prima.warranty_claims',
 companyPapers: 'prima.company_papers',
 autoReports: 'prima.auto_reports',
@@ -467,6 +503,7 @@ const HAS_COMPANY_COLUMN = new Set<TableName>([
 'checkinSettings',
 'checkinEvents',
 'fwGapRecs',
+'integrityRecs',
 'inventoryRecs',
 'siteHoursApprovals',
 'publicHolidayLists',
@@ -573,6 +610,9 @@ const HAS_COMPANY_COLUMN = new Set<TableName>([
 'sqlPostings',
 'sqlPostingExceptions',
 'guardPayPreparers',
+'sitePnlEntries',
+'sitePnlCloses',
+'siteTeamMarks',
 'rbaTraceReviews',
 'ethicsDeclarations',
 'rbaCommittees',
@@ -597,6 +637,12 @@ const HAS_COMPANY_COLUMN = new Set<TableName>([
 'timeSlips',
 'timeSlipSettings',
 'staffOtClaims',
+'payReviews',
+'actingHeads',
+'siteKeys',
+'webSessions',
+'lostItems',
+'mandatoryLeave',
 'warrantyClaims',
 'companyPapers',
 'autoReports',
@@ -701,6 +747,15 @@ export class PgStore implements Store {
       };
       return wall;
     })());
+  }
+
+  private companyNamesFn: Promise<boolean> | null = null;
+  /** Group company ids and names for an office account (db/modules/company-names-v1.sql), or null before it is installed. */
+  async companyNames(): Promise<{ id: string; name: string }[] | null> {
+    const ok = await (this.companyNamesFn ??= (async () =>
+      (await this.client.query("SELECT to_regprocedure('prima.company_names()') IS NOT NULL AS ok")).rows[0].ok === true)());
+    if (!ok) return null;
+    return (await this.client.query('SELECT id, name FROM prima.company_names()')).rows.map((r) => ({ id: String(r.id), name: String(r.name) }));
   }
 
   private actTimingsFn: Promise<boolean> | null = null;
@@ -817,6 +872,43 @@ export class PgStore implements Store {
     this.moduleChecked.add(table);
   }
 
+  async removedEntries<T extends TableName>(table: T): Promise<Row<T>[]> {
+    if (!REMOVABLE_TABLES.has(table)) return [];
+    await this.needModule(table);
+    const res = await this.client.query(`SELECT data FROM ${TABLE[table]} WHERE coalesce(data->'entryRemoved', 'null'::jsonb) <> 'null'::jsonb`);
+    return res.rows.map((r) => r.data as Row<T>);
+  }
+
+  private linkTables: string[] | null = null;
+  /**
+   * Padam / Remove: the other tables with a row that holds this id as an exact JSON value. Only installed tables with a
+   * jsonb data column are read (so a query never fails inside the request's transaction), and only rows this sign-in
+   * may read (row-level security still applies). The audit trail and logs do not count.
+   */
+  async entryLinks(table: TableName, id: Id): Promise<string[]> {
+    if (!this.linkTables) {
+      const r = await this.client.query(
+        `SELECT table_schema || '.' || table_name AS t FROM information_schema.columns WHERE column_name = 'data' AND data_type = 'jsonb'`,
+      );
+      const have = new Set(r.rows.map((x: { t: string }) => x.t));
+      this.linkTables = Object.entries(TABLE).filter(([k, t]) => !LINK_SKIP_TABLES.has(k) && have.has(t)).map(([, t]) => t);
+      this.linkTables = [...new Set(this.linkTables)];
+    }
+    const own = TABLE[table];
+    // Fail closed: if the record's own table is not seen, the look-up is not working and nothing is taken out.
+    if (!this.linkTables.includes(own)) throw new BadRequest('Prima could not check what uses this record, so it is not taken out.');
+    const needle = `%${JSON.stringify(id).replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
+    const out: string[] = [];
+    for (const t of this.linkTables) {
+      const r = await this.client.query(
+        `SELECT 1 FROM ${t} WHERE data::text LIKE $1${t === own ? ` AND data->>'id' <> $2` : ''} LIMIT 1`,
+        t === own ? [needle, id] : [needle],
+      );
+      if (r.rowCount) out.push(Object.entries(TABLE).find(([, x]) => x === t)?.[0] ?? t);
+    }
+    return out;
+  }
+
   async hasTable(table: TableName): Promise<boolean> {
     return this.relationExists(TABLE[table]);
   }
@@ -902,6 +994,8 @@ async list<T extends TableName>(table: T, filter?: Filter<T>, range?: Range<T>):
         where.push(`data->>'${f}' < $${params.length}`);
       }
     }
+    // Padam / Remove: a record taken out (keyed in by mistake) is left out of every list; get() still returns it.
+    if (REMOVABLE_TABLES.has(table)) where.push(`coalesce(data->'entryRemoved', 'null'::jsonb) = 'null'::jsonb`);
     const order = table === 'audit' ? ' ORDER BY seq' : '';
     const sql = `SELECT data FROM ${TABLE[table]}${where.length ? ` WHERE ${where.join(' AND ')}` : ''}${order}`;
     const res = await this.client.query(sql, params);
@@ -1071,6 +1165,9 @@ async list<T extends TableName>(table: T, filter?: Filter<T>, range?: Range<T>):
     // One staff directory change at a time (batch send, approval, hand entry), even before any batch row exists.
     // One Accounts and Access change at a time (send, approve), even before any request row exists.
     if (table === 'accountRequests') await this.client.query('SELECT pg_advisory_xact_lock(hashtext($1))', [`accounts:${id}`]);
+    // One staff post change at a time, together with Accounts and Access approvals (prima.set_staff_post takes the same lock).
+    // The app role only reads post_changes, so the advisory lock is all there is to take.
+    if (table === 'postChanges') return void (await this.client.query('SELECT pg_advisory_xact_lock(hashtext($1))', ['prima:accounts']));
     if (table === 'staffDirectoryBatches') await this.client.query('SELECT pg_advisory_xact_lock(hashtext($1))', [`staff-directory:${id}`]);
     if (table === 'itImportReviews') await this.client.query('SELECT pg_advisory_xact_lock(hashtext($1))', [`it-import-review:${id}`]);
     // Website cycle creation and reminder dedupe serialize even before the singleton settings row exists.
@@ -1182,6 +1279,12 @@ async list<T extends TableName>(table: T, filter?: Filter<T>, range?: Range<T>):
   /** Accounts and Access: an approved request is written by prima.apply_account_request, which checks every rule again. */
   async applyAccountRequest(requestId: Id): Promise<{ at: string; users: Id[]; grants: Id[]; ended: Id[] }> {
     const res = await this.client.query('SELECT prima.apply_account_request($1) AS r', [requestId]);
+    return res.rows[0].r;
+  }
+
+  /** Staff posts: the post change is written by prima.set_staff_post, which checks every rule again (module staff-posts-v1). */
+  async setStaffPost(input: { id: Id; userId: Id; post: string; detail: Record<string, unknown>; title: string; reason: string }): Promise<PostChange> {
+    const res = await this.client.query('SELECT prima.set_staff_post($1, $2, $3, $4::jsonb, $5, $6) AS r', [input.id, input.userId, input.post, JSON.stringify(input.detail), input.title, input.reason]);
     return res.rows[0].r;
   }
 

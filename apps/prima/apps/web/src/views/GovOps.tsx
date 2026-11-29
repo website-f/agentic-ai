@@ -1,9 +1,11 @@
 import { Select } from '../SearchSelect';
+import { Help } from '../help';
 import { useState } from 'react';
 import { api, type GovOpsMonitor } from '../api';
 import { useApp } from '../App';
 import { Chip, ErrorNotice, Kpi, Loading, dateLabel, useLoad } from '../ui';
 import { DataTable } from '../DataTable';
+import { Kpis } from '../kpis';
 
 type Tab = 'pnl' | 'pay' | 'leave' | 'clients';
 const PNL_STATUS: Record<string, string> = { crit: 'Loss', unknown: 'Unknown', ok: 'Profit' };
@@ -110,7 +112,7 @@ function Body({
   if (!t) return <p className="muted small">No {label.toLowerCase()} sites in your area yet.</p>;
   return (
     <>
-      <div className="kpis">
+      <Kpis>
         <Kpi
           label={`${label} sites`}
           value={t.sites}
@@ -131,7 +133,7 @@ function Body({
           note={t.leavePending ? `${t.leavePending} waiting for a decision` : undefined}
           tone={t.leavePending ? 'warn' : 'ok'}
         />
-      </div>
+      </Kpis>
       <div className="row" style={{ gap: 6, flexWrap: 'wrap', margin: '8px 0' }} role="tablist">
         {(
           [
@@ -441,7 +443,7 @@ function Body({
               { id: 'tone', label: 'Status', value: (c) => c.tone, optionLabel: (v) => CLIENT_TONE[v] ?? 'In order' },
             ]}
           />
-          <p className="muted small">Ratings and complaints are recorded on the Clients screen by the Operations Managers, the Operations Director and officers.</p>
+          <Help className="muted small">Ratings and complaints are recorded on the Clients screen by the Operations Managers, the Operations Director and officers.</Help>
         </>
       )}
       {d.notes.map((n) => (

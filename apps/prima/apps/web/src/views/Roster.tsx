@@ -454,6 +454,12 @@ function AssignDrawer({ shift, onClose }: { shift: RosterShift; onClose: () => v
       </div>
       <ErrorNotice error={error} />
       {!data && !error && <Loading what="guards" />}
+      {data?.cover && (
+        <p className="notice" data-tone={data.cover.normalRate ? 'info' : 'warn'} data-testid="cover-normal-rate">
+          {data.cover.note}
+          {!data.cover.normalRate && data.cover.cheapestOt != null ? ` The cheapest choice adds about RM${data.cover.cheapestOt.toFixed(2)} in overtime.` : ''}
+        </p>
+      )}
       <div className="list">
         {data?.candidates.map((c) => (
           <div key={c.person.id} className="list-item ros-cand">
@@ -464,10 +470,15 @@ function AssignDrawer({ shift, onClose }: { shift: RosterShift; onClose: () => v
                 sub={
                   <>
                     <span className="mono">{c.person.staffNo}</span> · {c.person.nationality === 'NP' ? 'Nepal' : 'Malaysia'} · {c.shiftsThisWeek} shifts around this date
-                    {c.sameBranch ? ' · same branch' : ''}
+                    {c.sameBranch ? ' · same branch' : ''} · {c.weekHours} h this week
                   </>
                 }
               />
+              {!c.blocked && (
+                <div className="small">
+                  {c.extraOt === 0 ? <Chip tone="ok">normal rate</Chip> : <Chip tone="warn">{`${c.extraOt} h overtime${c.extraOtCost != null ? `, about RM${c.extraOtCost.toFixed(2)}` : ''}`}</Chip>}
+                </div>
+              )}
               <Findings items={c.findings} />
             </div>
             <button className="btn btn-sm btn-primary" disabled={c.blocked || act.busy || c.person.id === shift.personId} onClick={() => assign(c.person.id)}>

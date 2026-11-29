@@ -1,4 +1,6 @@
 import { Select } from '../SearchSelect';
+import { Help } from '../help';
+import { Named } from '../named';
 import { useState, useMemo } from 'react';
 import {
   BellRingingIcon,
@@ -268,6 +270,7 @@ export function FwmView() {
           />
         </Stats>
       )}
+      {board && data.counts.ackMine > 1 && <AckAll ids={data.items.filter((i) => i.canAck && i.credentialId).map((i) => i.credentialId!)} />}
       <div className="tabbar hx-tabs" role="tablist" aria-label="Foreign worker sections">
         {board && (
           <button role="tab" aria-selected={view === 'papers'} onClick={() => setTab('papers')}>
@@ -359,30 +362,30 @@ export function FwmView() {
           <Search value={q} onChange={search} placeholder="Name or staff no." label="Search name or staff number" />
           {view === 'papers' && (
             <>
-              <Select className="select hx-filter" aria-label="Company" value={company} onChange={(e) => (setCompany(e.target.value), setShown(PAGE))}>
+              <Named label="Company"><Select className="select hx-filter" aria-label="Company" value={company} onChange={(e) => (setCompany(e.target.value), setShown(PAGE))}>
                 <option value="">All companies</option>
                 {companies.map(([id, name]) => (
                   <option key={id} value={id}>
                     {name}
                   </option>
                 ))}
-              </Select>
-              <Select className="select hx-filter" aria-label="Paper" value={paper} onChange={(e) => (setPaper(e.target.value as FwPaper | ''), setShown(PAGE))}>
+              </Select></Named>
+              <Named label="Paper"><Select className="select hx-filter" aria-label="Paper" value={paper} onChange={(e) => (setPaper(e.target.value as FwPaper | ''), setShown(PAGE))}>
                 <option value="">All papers</option>
                 {PAPERS.map((p) => (
                   <option key={p} value={p}>
                     {data.items.find((i) => i.paper === p)?.label ?? p}
                   </option>
                 ))}
-              </Select>
-              <select className="select hx-filter" aria-label="Show only" value={only} onChange={(e) => (setOnly(e.target.value as typeof only), setShown(PAGE))}>
+              </Select></Named>
+              <Named label="Show only"><select className="select hx-filter" aria-label="Show only" value={only} onChange={(e) => (setOnly(e.target.value as typeof only), setShown(PAGE))}>
                 <option value="">Everything</option>
                 <option value="ack">Acknowledgement owed</option>
                 <option value="differ">Prima and JA differ</option>
                 <option value="ja">In JA only</option>
                 <option value="list">From the list, copy not seen</option>
                 {data.canWork && <option value="mine">My companies ({data.counts.mine})</option>}
-              </select>
+              </select></Named>
             </>
           )}
         </Toolbar>
@@ -630,6 +633,54 @@ function PaperRow({ i, canWork, canRecord, onAlign }: { i: Item; canWork: boolea
         {mode === 'levy' && i.renewal && <LevyForm renewalId={i.renewal.id} changing={!!i.renewal.levy} onDone={() => setMode(null)} />}
       </div>
     </li>
+  );
+}
+
+/**
+ * Staff ease recheck (29 Nov 2026): one press, one note, for every paper waiting on this person's acknowledgement. Each
+ * paper is still acknowledged on its own record and audit line, exactly as the single Acknowledge does.
+ */
+function AckAll({ ids }: { ids: string[] }) {
+  const [note, setNote] = useState('');
+  const [open, setOpen] = useState(false);
+  const act = useAction();
+  if (!ids.length) return null;
+  return (
+    <div className="panel" style={{ padding: 10, display: 'flex', flexDirection: 'column', gap: 8, marginBottom: 12 }}>
+      {!open ? (
+        <div className="row" style={{ gap: 8, justifyContent: 'space-between', flexWrap: 'wrap' }}>
+          <span>{ids.length} papers wait for your acknowledgement.</span>
+          <button className="btn btn-primary btn-sm" onClick={() => setOpen(true)}>
+            {`Acknowledge all ${ids.length}`}
+          </button>
+        </div>
+      ) : (
+        <>
+          <Named label="One note for all of them">
+            <input className="input" aria-label="One note for all of them" placeholder="Note, such as what you asked FWM to do (optional)" value={note} onChange={(e) => setNote(e.target.value)} />
+          </Named>
+          <ErrorNotice error={act.error} />
+          <div className="row" style={{ gap: 6 }}>
+            <button
+              className="btn btn-primary btn-sm"
+              disabled={act.busy}
+              onClick={async () => {
+                const ok = await act.run(async () => {
+                  for (const id of ids) await api.ackFwPaper(id, note);
+                  return ids.length;
+                }, `${ids.length} papers acknowledged.`);
+                if (ok) setOpen(false);
+              }}
+            >
+              {`Acknowledge all ${ids.length}`}
+            </button>
+            <button className="btn btn-sm" onClick={() => setOpen(false)}>
+              Cancel
+            </button>
+          </div>
+        </>
+      )}
+    </div>
   );
 }
 
@@ -933,6 +984,7 @@ function AlignView({ a, canWork, branches, note }: { a: Alignment; canWork: bool
         )}
       </Card>
       <Card title="Dates differ" actions={<span className="hx-count">{a.datesDiffer.length}</span>} flush>
+        {canWork && <UseJaForPassed rows={a.datesDiffer} />}
         {a.datesDiffer.length === 0 ? (
           <Empty title="Prima and the JA app agree on every date they both hold." />
         ) : (
@@ -1016,6 +1068,42 @@ function AlignView({ a, canWork, branches, note }: { a: Alignment; canWork: bool
   );
 }
 
+/**
+ * Staff ease recheck (29 Nov 2026): where Prima's date has already passed and the JA app holds a later one, the paper was
+ * most likely renewed and Prima missed it. Prima suggests the JA date for those and FWM takes them in one press; each is
+ * recorded exactly as "Use the JA date" does. Every other difference stays on the earlier date for FWM to settle.
+ */
+export function jaDateSuggestions<T extends { person: { id: string | null }; prima: string | null; ja: string | null }>(rows: T[], today: string): T[] {
+  return rows.filter((d) => !!d.person.id && !!d.prima && !!d.ja && d.prima < today && d.ja > d.prima);
+}
+
+function UseJaForPassed({ rows }: { rows: Alignment['datesDiffer'] }) {
+  const act = useAction();
+  const today = new Date(Date.now() + 8 * 3_600_000).toISOString().slice(0, 10);
+  const pick = jaDateSuggestions(rows, today);
+  if (!pick.length) return null;
+  return (
+    <div className="notice" role="status" style={{ margin: '8px 0', display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+      <span>
+        {`Prima suggests the JA date for ${pick.length} paper${pick.length === 1 ? '' : 's'}: Prima's date has passed and the JA app has a later one, so the paper was most likely renewed. The rest stay on the earlier date.`}
+      </span>
+      <button
+        className="btn btn-sm btn-primary"
+        disabled={act.busy}
+        onClick={() =>
+          act.run(async () => {
+            for (const d of pick) await api.recordFwPaper(d.person.id!, d.paper, { mode: 'ja' }, []);
+            return pick.length;
+          }, `The JA date is now on record for ${pick.length} papers.`)
+        }
+      >
+        {`Use the JA date for these ${pick.length}`}
+      </button>
+      <ErrorNotice error={act.error} />
+    </div>
+  );
+}
+
 function UseJaButton({ personId, paper }: { personId: string; paper: FwPaper }) {
   const act = useAction();
   return (
@@ -1082,7 +1170,7 @@ function JaOnlyRow({ w, canWork, branches }: { w: Alignment['jaOnly'][number]; c
                   <input className="input" type="date" aria-label="Date of birth" value={dob} onChange={(e) => setDob(e.target.value)} />
                 </label>
               </div>
-              <p className="hx-source">Name, staff number and paper dates come from the JA app. Record each paper from its copy afterwards.</p>
+              <Help className="hx-source">Name, staff number and paper dates come from the JA app. Record each paper from its copy afterwards.</Help>
               <ErrorNotice error={act.error} />
               <div className="hx-form-actions">
                 <button
@@ -1358,14 +1446,14 @@ function TaskRowView({ t, reasonRequired }: { t: TaskRow; reasonRequired: boolea
             <ErrorNotice error={act.error} />
             <div className="hx-form-actions">
               <button
-                className="btn btn-primary btn-sm"
+                className="btn btn-primary btn-sm btn-decide-yes"
                 disabled={act.busy || !note.trim()}
                 onClick={() => act.run(() => api.reviewFwmTask(t.task.id, true, note), 'Accepted.')}
               >
                 Accept
               </button>
               <button
-                className="btn btn-sm"
+                className="btn btn-sm btn-decide-no"
                 disabled={act.busy || note.trim().length < 5}
                 onClick={() => act.run(() => api.reviewFwmTask(t.task.id, false, note), 'Sent back to the OM.')}
               >

@@ -1,3 +1,4 @@
+import { Named } from '../named';
 // CMS site readiness (audit decision 4, Fauzan 5 Nov 2026): what each site has and what is prepared before CMS links to
 // it. The device brand is the client's choice. Nothing on this screen connects a device.
 import { Select } from '../SearchSelect';
@@ -8,6 +9,7 @@ import { Chip, Drawer, ErrorNotice, Kpi, Loading, dateTimeLabel, useAction, useL
 import { SopHelp } from '../sop/SopHelp';
 import { PlusIcon } from '@phosphor-icons/react';
 import { ImportButton } from './ImportDrawer';
+import { Kpis } from '../kpis';
 
 type Row = CmsReadinessBoard['sites'][number];
 type Status = Row['view']['status'];
@@ -72,14 +74,14 @@ export function CmsReadinessView() {
             </>
           )}
           <input className="input" placeholder="Search site, client or company" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search" />
-          <select className="select" value={status} onChange={(e) => setStatus(e.target.value as Status | 'all')} aria-label="Status">
+          <Named label="Status"><select className="select" value={status} onChange={(e) => setStatus(e.target.value as Status | 'all')} aria-label="Status">
             <option value="all">All statuses</option>
             <option value="needs_fix">Needs fixing</option>
             <option value="ready_for_check">Waiting for check</option>
             <option value="in_progress">In progress</option>
             <option value="not_started">Not started</option>
             <option value="ready_to_connect">Ready to connect</option>
-          </select>
+          </select></Named>
         </div>
       </div>
       {picking && (
@@ -109,7 +111,7 @@ export function CmsReadinessView() {
           </label>
         </section>
       )}
-      <div className="kpis">
+      <Kpis>
         <Kpi label="Sites" value={t.sites} />
         <Kpi label="Needs fixing" value={t.needsFix} tone={t.needsFix ? 'crit' : undefined} />
         <Kpi label="Waiting for check" value={t.waitingCheck} tone={t.waitingCheck ? 'info' : undefined} />
@@ -117,7 +119,7 @@ export function CmsReadinessView() {
         <Kpi label="Not started" value={t.notStarted} tone={t.notStarted ? 'unknown' : undefined} />
         <Kpi label="Ready to connect" value={t.readyToConnect} note="Prepared and checked" tone={t.readyToConnect ? 'ok' : undefined} />
         <Kpi label="Connected" value={t.connected} note="Connections come later" />
-      </div>
+      </Kpis>
       <section className="panel">
         <div className="table-wrap">
           <table>
@@ -388,7 +390,7 @@ function DeviceForm({ siteId, kinds, device, onDone }: { siteId: string; kinds: 
       </div>
       {device && (
         <div className="row" style={{ gap: 6 }}>
-          <input className="input" placeholder="Why remove it" aria-label="Why remove it" value={reason} onChange={(e) => setReason(e.target.value)} />
+          <Named label="Why remove it"><input className="input" aria-label="Why remove it" value={reason} onChange={(e) => setReason(e.target.value)} /></Named>
           <button className="btn" disabled={busy || !reason.trim()} onClick={remove}>
             Remove device
           </button>
@@ -477,7 +479,7 @@ function ReviewPanel({ row }: { row: Row }) {
         <button className="btn btn-primary" disabled={busy || v.status !== 'ready_for_check' || !note.trim()} onClick={() => review('pass')}>
           Pass
         </button>
-        <button className="btn" disabled={busy || v.status === 'not_started' || !note.trim()} onClick={() => review('return')}>
+        <button className="btn btn-decide-no" disabled={busy || v.status === 'not_started' || !note.trim()} onClick={() => review('return')}>
           Return with what to fix
         </button>
       </div>

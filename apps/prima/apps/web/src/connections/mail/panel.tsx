@@ -1,3 +1,4 @@
+import { Help } from '../../help';
 import { useEffect, useRef, useState } from 'react';
 import type { Adapter, ProviderPanelProps } from '../contract';
 import { addressList, mailAdapterCore, type DraftView, type MailClient } from './adapter';
@@ -52,7 +53,7 @@ function makeMailPanel(client: MailClient) {
 
     return <div style={{ marginTop: 12 }}>
       <p className="notice" data-tone="warn">This sends real email from your own Microsoft 365 mailbox when you press Send. Prima does not read your inbox, reply for you or let Arisha send. Plain text, no attachments.</p>
-      <p className="small muted">The access check only confirms Prima may ask Microsoft on your behalf. It does not prove your mailbox can send; Microsoft's answer to Send does.</p>
+      <Help className="small muted">The access check only confirms Prima may ask Microsoft on your behalf. It does not prove your mailbox can send; Microsoft's answer to Send does.</Help>
       <button className="btn btn-sm" disabled={busy} onClick={() => void run(() => client.list(userId, signal), setRecent)}>Find my recent drafts</button>
       {recent && <ul aria-label="Your recent drafts" style={{ paddingLeft: 20 }}>
         {recent.length === 0 && <li className="small muted">No recent drafts.</li>}

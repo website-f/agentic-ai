@@ -1,7 +1,9 @@
+import { Named } from '../named';
 import { useState } from 'react';
 import { api, type FwStatBoard, type FwStatDraftRow } from '../api';
 import { Chip, ErrorNotice, Kpi, Loading, dateLabel, useAction, useLoad } from '../ui';
 import { SopHelp } from '../sop/SopHelp';
+import { Kpis } from '../kpis';
 
 /**
  * Nepali EPF and SOCSO (Fauzan, 5 Nov 2026). The company holding the worker's permit pays KWSP and PERKESO. The company
@@ -51,12 +53,12 @@ export function FwStatView() {
           <SopHelp id="fw-epf-socso-recharge" />
         </div>
       </div>
-      <div className="kpis">
+      <Kpis>
         <Kpi label="To repay" value={toRepay.length} tone={toRepay.length ? 'warn' : 'ok'} note="Debit notes waiting for your transfer" />
         <Kpi label="Late" value={data.overdue} tone={data.overdue ? 'crit' : 'ok'} note={`Not repaid within ${data.rule.value.repayDays} days`} />
         {data.financeOwners.length > 0 && <Kpi label="To check in" value={toCheck.length} tone={toCheck.length ? 'warn' : 'ok'} note="Repaid, match to the bank" />}
         {data.financeOwners.length > 0 && <Kpi label="Months to charge" value={data.toCharge.length} tone={data.toCharge.length ? 'warn' : 'ok'} />}
-      </div>
+      </Kpis>
       {data.financeOwners.length > 0 && (
         <section className="panel">
           <div className="panel-head">
@@ -191,13 +193,13 @@ function IssueForm({ d, onDone }: { d: Due; onDone: () => void }) {
             })}
           </div>
           <div className="grid-2">
-            <input className="input" aria-label={`KWSP receipt ${r.staffNo}`} placeholder="KWSP receipt number" value={r.kwspRef} onChange={(e) => set(i, { kwspRef: e.target.value })} />
-            <input className="input" aria-label={`PERKESO receipt ${r.staffNo}`} placeholder="PERKESO receipt number" value={r.perkesoRef} onChange={(e) => set(i, { perkesoRef: e.target.value })} />
+            <Named label={`KWSP receipt ${r.staffNo}`}><input className="input" aria-label={`KWSP receipt ${r.staffNo}`} placeholder="KWSP receipt number" value={r.kwspRef} onChange={(e) => set(i, { kwspRef: e.target.value })} /></Named>
+            <Named label={`PERKESO receipt ${r.staffNo}`}><input className="input" aria-label={`PERKESO receipt ${r.staffNo}`} placeholder="PERKESO receipt number" value={r.perkesoRef} onChange={(e) => set(i, { perkesoRef: e.target.value })} /></Named>
           </div>
-          <input className="input" aria-label={`Note ${r.staffNo}`} placeholder="Why a figure differs from the rate (if it does)" value={r.note} onChange={(e) => set(i, { note: e.target.value })} />
+          <Named label={`Note ${r.staffNo}`}><input className="input" aria-label={`Note ${r.staffNo}`} placeholder="Why a figure differs from the rate (if it does)" value={r.note} onChange={(e) => set(i, { note: e.target.value })} /></Named>
         </div>
       ))}
-      <input className="input" aria-label="Note on the debit note" placeholder="Note on the debit note (optional)" value={note} onChange={(e) => setNote(e.target.value)} />
+      <Named label="Note on the debit note"><input className="input" aria-label="Note on the debit note" placeholder="Note on the debit note (optional)" value={note} onChange={(e) => setNote(e.target.value)} /></Named>
       <ErrorNotice error={act.error} />
       <div className="row" style={{ gap: 6 }}>
         <button
@@ -309,8 +311,8 @@ function ChargeRow({ c }: { c: Charge }) {
         <div className="panel" style={{ padding: 8, display: 'flex', flexDirection: 'column', gap: 6 }}>
           <div className="muted small">Repay the full {rm(c.total)} in one transfer to {c.names.owner}, then record it here.</div>
           <div className="grid-2">
-            <input className="input" aria-label="Bank transfer reference" placeholder="Bank transfer reference" value={bankRef} onChange={(e) => setBankRef(e.target.value)} />
-            <input className="input" type="date" aria-label="Transfer date" value={paidOn} onChange={(e) => setPaidOn(e.target.value)} />
+            <Named label="Bank transfer reference"><input className="input" aria-label="Bank transfer reference" value={bankRef} onChange={(e) => setBankRef(e.target.value)} /></Named>
+            <Named label="Transfer date"><input className="input" type="date" aria-label="Transfer date" value={paidOn} onChange={(e) => setPaidOn(e.target.value)} /></Named>
           </div>
           <ErrorNotice error={act.error} />
           <div className="row" style={{ gap: 6 }}>
@@ -331,13 +333,13 @@ function ChargeRow({ c }: { c: Charge }) {
       )}
       {(step === 'receive' || step === 'cancel') && (
         <div className="panel" style={{ padding: 8, display: 'flex', flexDirection: 'column', gap: 6 }}>
-          <input
+          <Named label={step === 'receive' ? 'Bank statement line' : 'Why it is cancelled'}><input
             className="input"
             aria-label={step === 'receive' ? 'Bank statement line' : 'Why it is cancelled'}
             placeholder={step === 'receive' ? 'Bank statement line or comment (needed)' : 'Why it is cancelled (needed)'}
             value={text}
             onChange={(e) => setText(e.target.value)}
-          />
+          /></Named>
           <ErrorNotice error={act.error} />
           <div className="row" style={{ gap: 6 }}>
             <button

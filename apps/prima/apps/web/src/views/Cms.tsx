@@ -34,6 +34,8 @@ import { PoliceHelpPanel } from "./PoliceHelp";
 import { GuardPhonesBoard } from "./GuardPhoneOffice";
 import { parseCsv } from "./JaSwitch";
 import { mapColumns } from "./JaUploads";
+import { Help } from '../help';
+import { Named } from '../named';
 
 type Tab =
   | "now"
@@ -402,16 +404,16 @@ function MyDesk({ data }: { data: Cms }) {
                 <div className="op-box">
                   <span className="op-section-title">Take the handover</span>
                   <HandoverView h={r.handover!} />
-                  <textarea
+                  <Named label="Handover taken, note"><textarea
                     className="textarea"
                     aria-label="Handover taken, note"
                     placeholder="What you checked and what is still open, or the part you do not agree with"
                     value={val(k + ":in")}
                     onChange={(e) => set(k + ":in", e.target.value)}
-                  />
+                  /></Named>
                   <div className="op-form-actions">
                     <button
-                      className="btn btn-primary btn-sm"
+                      className="btn btn-primary btn-sm btn-decide-yes"
                       disabled={busy}
                       onClick={() => run(() => api.recordCmsHandover(sh.id, val(k + ":in"), true), "Handover taken")}
                     >
@@ -431,13 +433,13 @@ function MyDesk({ data }: { data: Cms }) {
                 <div className="op-box">
                   <span className="op-section-title">Write the handover for the next Head Control</span>
                   <span className="op-meta">Open alarms, false alarms to review and calls to return are added from the board.</span>
-                  <textarea
+                  <Named label="Handover for the next shift"><textarea
                     className="textarea"
                     aria-label="Handover for the next shift"
                     placeholder="Arms still out, alarms open, calls to return, anything to watch"
                     value={val(k + ":out")}
                     onChange={(e) => set(k + ":out", e.target.value)}
-                  />
+                  /></Named>
                   <div className="op-form-actions">
                     <button className="btn btn-primary btn-sm" disabled={busy} onClick={() => run(() => api.giveCmsHandover(sh.id, val(k + ":out")), "Handover written")}>
                       Write handover
@@ -451,13 +453,13 @@ function MyDesk({ data }: { data: Cms }) {
               {onDesk && (
                 <div className="op-act">
                   {early && (
-                    <input
+                    <Named label="Why you are leaving early"><input
                       className="input"
                       aria-label="Why you are leaving early"
                       placeholder="Leaving before the shift ends: why"
                       value={val(k + ":outnote")}
                       onChange={(e) => set(k + ":outnote", e.target.value)}
-                    />
+                    /></Named>
                   )}
                   <button className="btn btn-sm" disabled={busy} onClick={() => run(() => api.cmsSeatClockOut(sh.id, val(k + ":outnote")), "Clocked out")}>
                     Clock out
@@ -564,7 +566,7 @@ function RosterTab({ data }: { data: Cms }) {
       <div className="op-pad">
         <ErrorNotice error={error} />
         {data.canManage && <CmsRosterUpload />}
-        <p className="op-note">
+        <Help className="op-note">
           {data.settings.shiftPattern === "2x12"
             ? "Two 12-hour shifts"
             : "Three 8-hour shifts"}{" "}
@@ -576,7 +578,7 @@ function RosterTab({ data }: { data: Cms }) {
           {data.restRules.minRestHours} hours' rest between stretches (Arms Control setting) and a
           rest day after {data.restRules.maxDaysInRow} days in a row, and nobody is
           put on a seat during approved leave.
-        </p>
+        </Help>
       </div>
       <ul className="op-list op-top-line">
         {data.roster.map((r) => {
@@ -623,13 +625,13 @@ function RosterTab({ data }: { data: Cms }) {
                     </span>
                     {data.canManage && s.shift.staffName && !s.shift.clockIn && !r.done && (
                       <div className="op-act">
-                        <input
+                        <Named label={`Why take ${s.shift.staffName} off ${s.shift.id}`}><input
                           className="input"
                           aria-label={`Why take ${s.shift.staffName} off ${s.shift.id}`}
                           placeholder="Sick, leave, emergency…"
                           value={why[s.shift.id] ?? ""}
                           onChange={(e) => setWhy({ ...why, [s.shift.id]: e.target.value })}
-                        />
+                        /></Named>
                         <button
                           className="btn btn-sm"
                           disabled={busy || (why[s.shift.id] ?? "").trim().length < 3}
@@ -646,7 +648,7 @@ function RosterTab({ data }: { data: Cms }) {
                     )}
                     {data.canManage && !r.done && !!s.shift.clockIn && !!s.shift.clockOut && Date.parse(s.shift.end) - Date.now() > 15 * 60_000 && (
                       <div className="op-act">
-                        <Select
+                        <Named label={`Replacement for ${s.shift.id}`}><Select
                           className="select"
                           aria-label={`Replacement for ${s.shift.id}`}
                           value={pick[`r:${s.shift.id}`] ?? ""}
@@ -658,14 +660,14 @@ function RosterTab({ data }: { data: Cms }) {
                               {p.name}
                             </option>
                           ))}
-                        </Select>
-                        <input
+                        </Select></Named>
+                        <Named label={`Why a replacement for ${s.shift.id}`}><input
                           className="input"
                           aria-label={`Why a replacement for ${s.shift.id}`}
                           placeholder="Why (sick, emergency…)"
                           value={why[`r:${s.shift.id}`] ?? ""}
                           onChange={(e) => setWhy({ ...why, [`r:${s.shift.id}`]: e.target.value })}
-                        />
+                        /></Named>
                         <button
                           className="btn btn-sm btn-primary"
                           disabled={busy || !pick[`r:${s.shift.id}`] || (why[`r:${s.shift.id}`] ?? "").trim().length < 3}
@@ -682,7 +684,7 @@ function RosterTab({ data }: { data: Cms }) {
                     )}
                     {can && (
                       <div className="op-act">
-                        <Select
+                        <Named label={`Who sits ${POST[s.shift.post]} ${s.shift.id}`}><Select
                           className="select"
                           aria-label={`Who sits ${POST[s.shift.post]} ${s.shift.id}`}
                           value={pick[s.shift.id] ?? ""}
@@ -698,7 +700,7 @@ function RosterTab({ data }: { data: Cms }) {
                               {p.name}
                             </option>
                           ))}
-                        </Select>
+                        </Select></Named>
                         <button
                           className="btn btn-sm btn-primary"
                           disabled={busy || !pick[s.shift.id]}
@@ -772,7 +774,7 @@ function Phones({ data }: { data: Cms }) {
               </div>
               {data.canDesk && (
                 <div className="op-act">
-                  <input
+                  <Named label={`Call-back note ${c.call.id}`}><input
                     className="input"
                     aria-label={`Call-back note ${c.call.id}`}
                     placeholder="What they needed, passed to whom"
@@ -780,7 +782,7 @@ function Phones({ data }: { data: Cms }) {
                     onChange={(e) =>
                       setNotes({ ...notes, [c.call.id]: e.target.value })
                     }
-                  />
+                  /></Named>
                   <button
                     className="btn btn-sm btn-primary"
                     disabled={busy}
@@ -1094,12 +1096,12 @@ function Settings({ data }: { data: Cms }) {
             </label>
           ))}
         </div>
-        <p className="op-note">
+        <Help className="op-note">
           A change to the shift pattern or staffing applies from tomorrow&apos;s
           first shift. Seats that no longer fit are cancelled and listed in the
           audit trail so they can be rostered again. The ring time is set in
           each company&apos;s phone system; CMS flags any extension that differs.
-        </p>
+        </Help>
       </div>
     </Card>
   );
@@ -1434,7 +1436,7 @@ function Emergencies({ data }: { data: Cms }) {
                 </div>
                 {data.canDesk && (
                   <div className="op-act">
-                    <input
+                    <Named label={`Review note ${f.alarm.id}`}><input
                       className="input"
                       aria-label={`Review note ${f.alarm.id}`}
                       placeholder="What you checked (always needed; a short note is fine)"
@@ -1442,9 +1444,9 @@ function Emergencies({ data }: { data: Cms }) {
                       onChange={(e) =>
                         setNotes({ ...notes, [f.alarm.id]: e.target.value })
                       }
-                    />
+                    /></Named>
                     <button
-                      className="btn btn-sm"
+                      className="btn btn-sm btn-decide-yes"
                       disabled={busy || !(notes[f.alarm.id] ?? "").trim()}
                       onClick={() =>
                         run(
@@ -1619,7 +1621,7 @@ function Commissioning() {
                     </span>
                   ) : (
                     <div className="op-act">
-                      <input
+                      <Named label={`How ${c.name} was verified`}><input
                         className="input"
                         aria-label={`How ${c.name} was verified`}
                         placeholder="Test call answered, number confirmed"
@@ -1630,7 +1632,7 @@ function Commissioning() {
                             [key(r.contractId, i)]: e.target.value,
                           })
                         }
-                      />
+                      /></Named>
                       <button
                         className="btn btn-sm"
                         disabled={act.busy}
@@ -1674,13 +1676,13 @@ function Commissioning() {
                         </span>
                       ) : (
                         <div className="op-act">
-                          <input
+                          <Named label={`Test of ${CMS_SERVICE_KINDS[service]} at ${site.name}`}><input
                             className="input"
                             aria-label={`Test of ${CMS_SERVICE_KINDS[service]} at ${site.name}`}
                             placeholder="What was tested and what CMS saw"
                             value={notes[k] ?? ""}
                             onChange={(e) => setNotes({ ...notes, [k]: e.target.value })}
-                          />
+                          /></Named>
                           <button
                             className="btn btn-sm"
                             disabled={act.busy}
@@ -1715,7 +1717,7 @@ function Commissioning() {
               )}
               {data.canAccept && !svc.operatorAcceptance && (
                 <div className="op-act">
-                  <input
+                  <Named label="Reason for accepting"><input
                     className="input"
                     aria-label="Reason for accepting"
                     placeholder="Reason for accepting for CMS"
@@ -1726,9 +1728,9 @@ function Commissioning() {
                         [key(r.contractId, "accept")]: e.target.value,
                       })
                     }
-                  />
+                  /></Named>
                   <button
-                    className="btn btn-sm"
+                    className="btn btn-sm btn-decide-yes"
                     disabled={act.busy}
                     onClick={() =>
                       act.run(
@@ -1828,14 +1830,14 @@ function CmsResponseKpis({ k }: { k: Cms["ops"]["kpis"] }) {
           {k.contracted.contractsWithoutScope > 0 &&
             ` ${k.contracted.contractsWithoutScope} live or mobilising contract(s) have no signed CMS scope.`}
         </p>
-        <p className="op-note">
+        <Help className="op-note">
           These counts are each system&apos;s last reported status and
           Prima&apos;s own alarm records. Contracted minutes count as up only
           while the CMS app&apos;s reports (sent every 5 minutes, each good for
           15) show a linked system up; time with no report is unknown. None of
           this shows guards on post, or that recordings are complete and
           intact.
-        </p>
+        </Help>
       </div>
       <div className="table-wrap op-top-line">
         <table className="op-sticky-first">
@@ -1896,7 +1898,7 @@ function Sites({ data }: { data: Cms }) {
             <ImportButton kind="siteSystem" label="Import CCTV and alarms" />
             {/* P91: Add is also at the top of the list, not only on each site's line. */}
             <RecordButton kind="siteSystem" label="Add CCTV or alarm" primary />
-            <Select
+            <Named label="Company"><Select
               className="select op-filter"
               aria-label="Company"
               value={company}
@@ -1908,7 +1910,7 @@ function Sites({ data }: { data: Cms }) {
                   {n}
                 </option>
               ))}
-            </Select>
+            </Select></Named>
             <div className="seg" role="group" aria-label="Which sites">
               <button aria-pressed={!all} onClick={() => setAll(false)}>
                 Needs attention
@@ -2137,7 +2139,7 @@ function CmsOvertimePanel() {
     <section className="panel">
       <div className="panel-head">
         <h2>CMS overtime</h2>
-        <input className="input" type="month" aria-label="Month" value={period} onChange={(e) => setPeriod(e.target.value)} />
+        <Named label="Month"><input className="input" type="month" aria-label="Month" value={period} onChange={(e) => setPeriod(e.target.value)} /></Named>
       </div>
       {error && <ErrorNotice error={error} />}
       {!data && !error && <Loading what="CMS overtime" />}
@@ -2162,9 +2164,9 @@ function CmsOvertimePanel() {
                   <div className="muted small">Link this person to their Prima account first.</div>
                 ) : r.canApprove ? (
                   <div className="row" style={{ gap: 6 }}>
-                    <input className="input" aria-label="Why" placeholder="Why (needed)" value={why[r.staffId] ?? ''} onChange={(e) => setWhy({ ...why, [r.staffId]: e.target.value })} />
+                    <Named label="Why"><input className="input" aria-label="Why" placeholder="Why (needed)" value={why[r.staffId] ?? ''} onChange={(e) => setWhy({ ...why, [r.staffId]: e.target.value })} /></Named>
                     <button
-                      className="btn btn-sm"
+                      className="btn btn-sm btn-decide-yes"
                       disabled={act.busy || (why[r.staffId] ?? '').trim().length < 3}
                       onClick={() => act.run(() => api.approveCmsOvertime({ period, staffId: r.staffId, reason: why[r.staffId] ?? '' }), 'Overtime approved.').then((x) => x !== undefined && reload())}
                     >

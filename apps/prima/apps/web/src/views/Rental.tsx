@@ -1,3 +1,4 @@
+import { Help } from '../help';
 import { useState } from 'react';
 import { api } from '../api';
 import { saveFile } from '../save';
@@ -56,9 +57,11 @@ export function RentalPanel() {
   const { data, error } = useLoad(() => api.amRentalAct('board', {}) as Promise<Board>, []);
   const [tab, setTab] = useState<'today' | 'letting' | 'apps' | 'agree' | 'rent' | 'arrears' | 'out' | 'repair' | 'setup'>('today');
   const act = useAction();
-  if (error) return <p className="small muted">Rekod rumah sewa belum dipasang dalam pangkalan data ini (modul am-rental-v1, dijalankan oleh CEO).</p>;
+  if (error) return <Help className="small muted">Rekod rumah sewa belum dipasang dalam pangkalan data ini (modul am-rental-v1, dijalankan oleh CEO).</Help>;
   if (!data) return <Loading what="rumah sewa" />;
   const team = data.role === 'team' || data.role === 'director';
+  // Units are picked by their code; the id still travels (ease-of-work map, 28 Nov 2026).
+  const unitNames = Object.fromEntries(data.units.map((u) => [u.id, u.code]));
   const fin = data.role === 'finance';
   const tabs: [typeof tab, string][] = [['today', `Hari ini (${data.late.length})`], ['letting', 'Iklan'], ['apps', 'Permohonan'], ['agree', 'Perjanjian & setem'], ['rent', 'Kutipan sewa'], ['arrears', 'Tunggakan'], ['out', 'Keluar & deposit'], ['repair', 'Pembaikan'], ['setup', 'Tetapan & kertas']];
   return (
@@ -86,8 +89,8 @@ export function RentalPanel() {
       )}
       {tab === 'letting' && (
         <>
-          {team && <OpForm title="Buka fail sewaan" op="listingOpen" send={send('listingOpen')} fields={[{ k: 'unitId', l: 'Unit', t: 'select', o: data.units.map((u) => u.id) }]} />}
-          {team && <OpForm title="Butiran unit" op="unitInfo" send={send('unitInfo', (i) => ({ ...i, facilities: list(i.facilities), moveInKeys: pairs(i.moveInKeys), indahWaterOwn: i.indahWaterOwn !== 'no' }))} fields={[{ k: 'unitId', l: 'Unit', t: 'select', o: data.units.map((u) => u.id) }, { k: 'bedrooms', l: 'Bilik tidur', t: 'number' }, { k: 'bathrooms', l: 'Bilik air', t: 'number' }, { k: 'building', l: 'Jenis bangunan', t: 'select', o: ['TERRACE', 'MULTI_STOREY', 'OTHER'] }, { k: 'propertyKind', l: 'Jenis harta', t: 'select', o: ['HOUSE', 'LAND', 'BUILDING', 'OFFICE', 'SHOP'] }, { k: 'address', l: 'Alamat' }, { k: 'facilities', l: 'Kemudahan' }, { k: 'availableOn', l: 'Boleh masuk', t: 'date' }, { k: 'contactPhone', l: 'No. hubungan' }, { k: 'indahWaterOwn', l: 'Akaun Indah Water sendiri', t: 'yn' }, { k: 'minIncome', l: 'Pendapatan minimum unit (luar jadual)', t: 'number' }, { k: 'moveInKeys', l: 'Kunci (item:bilangan, ...)' }, { k: 'photos', l: 'Foto unit', t: 'photos' }]} />}
+          {team && <OpForm title="Buka fail sewaan" op="listingOpen" send={send('listingOpen')} fields={[{ k: 'unitId', l: 'Unit', t: 'select', o: data.units.map((u) => u.id), ol: unitNames }]} />}
+          {team && <OpForm title="Butiran unit" op="unitInfo" send={send('unitInfo', (i) => ({ ...i, facilities: list(i.facilities), moveInKeys: pairs(i.moveInKeys), indahWaterOwn: i.indahWaterOwn !== 'no' }))} fields={[{ k: 'unitId', l: 'Unit', t: 'select', o: data.units.map((u) => u.id), ol: unitNames }, { k: 'bedrooms', l: 'Bilik tidur', t: 'number' }, { k: 'bathrooms', l: 'Bilik air', t: 'number' }, { k: 'building', l: 'Jenis bangunan', t: 'select', o: ['TERRACE', 'MULTI_STOREY', 'OTHER'] }, { k: 'propertyKind', l: 'Jenis harta', t: 'select', o: ['HOUSE', 'LAND', 'BUILDING', 'OFFICE', 'SHOP'] }, { k: 'address', l: 'Alamat' }, { k: 'facilities', l: 'Kemudahan' }, { k: 'availableOn', l: 'Boleh masuk', t: 'date' }, { k: 'contactPhone', l: 'No. hubungan' }, { k: 'indahWaterOwn', l: 'Akaun Indah Water sendiri', t: 'yn' }, { k: 'minIncome', l: 'Pendapatan minimum unit (luar jadual)', t: 'number' }, { k: 'moveInKeys', l: 'Kunci (item:bilangan, ...)' }, { k: 'photos', l: 'Foto unit', t: 'photos' }]} />}
           {data.listings.map((l) => (
             <div key={l.id} className="panel">
               <strong>{l.unitCode} {l.ref}</strong> <Chip tone="info">{bm(l.status)}</Chip>
@@ -118,7 +121,7 @@ export function RentalPanel() {
         <>
           {team && (
             <OpForm title="Borang permohonan AST/BOR/PS/001" op="application" send={send('application', (i) => ({ unitId: i.unitId, conditionsExplained: i.conditionsExplained, applicantType: i.applicantType || 'PERSON', applicant: { name: i.name, ic: i.ic, phone: i.phone, email: i.email, address: i.address, employer: i.employer, job: i.job, net: Number(i.net || 0) }, spouse: i.spouseName ? { name: i.spouseName, net: Number(i.spouseNet || 0) } : null, company: i.ssmNo ? { ssmNo: i.ssmNo } : null, occupants: i.occupants, cars: i.cars, motorcycles: i.motorcycles, pets: i.pets === 'yes', purpose: i.purpose, moveInOn: i.moveInOn, declarationSigned: i.declarationSigned, annexSignedOn: i.annexSignedOn, related: { yes: i.relatedYes === 'yes', staffUserId: i.relatedId, details: i.relatedDetails }, source: i.source || 'DIRECT', agentId: i.agentId, enquiryAt: i.enquiryAt, docs: i.docs }))} fields={[
-              { k: 'unitId', l: 'Unit', t: 'select', o: data.units.map((u) => u.id) }, { k: 'conditionsExplained', l: 'Syarat diterangkan', t: 'check' }, { k: 'applicantType', l: 'Jenis pemohon', t: 'select', o: ['PERSON', 'COMPANY'] },
+              { k: 'unitId', l: 'Unit', t: 'select', o: data.units.map((u) => u.id), ol: unitNames }, { k: 'conditionsExplained', l: 'Syarat diterangkan', t: 'check' }, { k: 'applicantType', l: 'Jenis pemohon', t: 'select', o: ['PERSON', 'COMPANY'] },
               { k: 'name', l: 'Nama penuh' }, { k: 'ic', l: 'No. KP' }, { k: 'phone', l: 'Telefon' }, { k: 'email', l: 'Emel' }, { k: 'address', l: 'Alamat tetap' }, { k: 'employer', l: 'Majikan' }, { k: 'job', l: 'Jawatan' }, { k: 'net', l: 'Pendapatan bersih', t: 'number' },
               { k: 'spouseName', l: 'Nama pasangan' }, { k: 'spouseNet', l: 'Pendapatan pasangan', t: 'number' }, { k: 'ssmNo', l: 'No. SSM (syarikat)' },
               { k: 'occupants', l: 'Penghuni', t: 'number' }, { k: 'cars', l: 'Kereta', t: 'number' }, { k: 'motorcycles', l: 'Motosikal', t: 'number' }, { k: 'pets', l: 'Haiwan', t: 'yn' }, { k: 'purpose', l: 'Tujuan' }, { k: 'moveInOn', l: 'Tarikh masuk', t: 'date' },
@@ -204,7 +207,7 @@ export function RentalPanel() {
       {tab === 'out' && (
         <>
           {team && <OpForm title="Notis keluar" op="moveoutOpen" send={send('moveoutOpen')} fields={[{ k: 'unitId', l: 'Unit', t: 'select', o: data.units.filter((u) => u.tenant).map((u) => u.id) }, { k: 'receivedOn', l: 'Notis diterima', t: 'date' }, { k: 'proposedOn', l: 'Tarikh keluar', t: 'date' }, { k: 'shortReason', l: 'Sebab notis pendek' }, { k: 'arrearsId', l: 'Kes tunggakan (jika selepas notis)' }, PROOF]} />}
-          {team && <OpForm title="Deposit lama (sekali)" op="oldDeposit" send={send('oldDeposit')} fields={[{ k: 'unitId', l: 'Unit', t: 'select', o: data.units.map((u) => u.id) }, { k: 'amount', l: 'Amaun', t: 'number' }, { k: 'paidOn', l: 'Dibayar pada', t: 'date' }, { k: 'propertyKind', l: 'Jenis harta', t: 'select', o: ['HOUSE', 'LAND', 'BUILDING', 'OFFICE', 'SHOP'] }, { k: 'id', l: 'Semakan kedua: rekod' }, PROOF]} />}
+          {team && <OpForm title="Deposit lama (sekali)" op="oldDeposit" send={send('oldDeposit')} fields={[{ k: 'unitId', l: 'Unit', t: 'select', o: data.units.map((u) => u.id), ol: unitNames }, { k: 'amount', l: 'Amaun', t: 'number' }, { k: 'paidOn', l: 'Dibayar pada', t: 'date' }, { k: 'propertyKind', l: 'Jenis harta', t: 'select', o: ['HOUSE', 'LAND', 'BUILDING', 'OFFICE', 'SHOP'] }, { k: 'id', l: 'Semakan kedua: rekod' }, PROOF]} />}
           {data.depositHeld.length > 0 && <p className="small">Deposit dipegang: {data.depositHeld.map((x) => `${x.kind} RM${x.total}`).join('; ')}</p>}
           {data.moveouts.map((m) => (
             <div key={m.id} className="panel">
@@ -245,7 +248,7 @@ export function RentalPanel() {
           </ul>
           <h4>Kertas dasar (dalam Prima dari 18 Nov 2026)</h4>
           <ul className="small">{data.papers.map((p) => <li key={p.code}>{p.code}: {p.title} (berkuat kuasa {dateLabel(p.inForce)})</li>)}</ul>
-          <p className="small muted">Prima merekod; ia tidak memindahkan wang, log masuk ke e-Duti Setem atau menghantar mesej sendiri. Wang disahkan hanya oleh Kewangan daripada bank.</p>
+          <Help className="small muted">Prima merekod; ia tidak memindahkan wang, log masuk ke e-Duti Setem atau menghantar mesej sendiri. Wang disahkan hanya oleh Kewangan daripada bank.</Help>
         </>
       )}
     </div>

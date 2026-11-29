@@ -760,7 +760,7 @@ export class KdnRenewalService {
     const order = ['DCoS', 'CoS', 'CEO'];
     if (tier) {
       const late = b.rows.filter((r) => r.late && order.indexOf(r.late) >= order.indexOf(tier) && (tier !== 'CEO' || r.late === 'CEO'));
-      if (late.length) items.push({ tone: 'crit', tag: 'KDN', title: `${late.length} syarikat belum diterima KDN`, detail: late.slice(0, 4).map((r) => r.companyName).join(', '), go });
+      if (late.length) items.push({ tone: 'crit', tag: 'KDN', title: `${late.length} ${late.length === 1 ? 'company' : 'companies'} not yet accepted by KDN`, detail: late.slice(0, 4).map((r) => r.companyName).join(', '), go });
     }
     return items;
   }

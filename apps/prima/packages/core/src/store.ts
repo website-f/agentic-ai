@@ -2,6 +2,7 @@ import { assertMemoryCleanupWrite } from "./it-cleanup-guards";
 import { memoryCleanupDependencies } from "./it-cleanup-guards";
 import type { CleanupKind } from "./it-cleanup-types";
 import { appendAudit } from "./audit";
+import { REMOVABLE_TABLES, isEntryRemoved, memoryEntryLinks } from "./record-remove-rows";
 import type { AuditEntry } from "./types";
 import type { Dataset } from "./types";
 import type { Id } from "./types";
@@ -104,8 +105,21 @@ export interface Store {
    * Null before the module is installed; absent in the in-memory store, which reads every row anyway.
    */
   publishedActTimings?(): Promise<ActAudit[] | null>;
+  /**
+   * Every group company's id and name, for an office account (module company-names-v1; Fauzan, 28 Nov 2026), so a
+   * form can list companies by name. Only id and name. Null before the module is installed; absent in the in-memory
+   * store, which reads every company anyway.
+   */
+  companyNames?(): Promise<{ id: string; name: string }[] | null>;
   /** Run several writes as one unit. */
   transaction<R>(fn: (store: Store) => Promise<R>): Promise<R>;
+  /**
+   * Padam / Remove (29 Nov 2026): rows of a record table that were taken out (keyed in by mistake). `list` leaves them
+   * out of these tables; `get` still returns them, so receipts and history keep working.
+   */
+  removedEntries?<T extends TableName>(table: T): Promise<Row<T>[]>;
+  /** The other tables with a row that points to this id. A record still used somewhere is not taken out. */
+  entryLinks?(table: TableName, id: Id): Promise<string[]>;
   /**
    * Hold one record until the request ends, so two people (or a double click) acting on it at once go one after the
    * other and the second sees what the first did. The single-threaded test store has nothing to hold.
@@ -128,6 +142,8 @@ export interface Store {
   /** IT gaps B3 (23 Nov 2026): a company manager's own rented IT devices and bills; the database store calls prima.it_company_rentals. */
   companyItRentals?(companyId: Id): Promise<import('./it-gaps').CompanyItRentals>;
   applyAccountRequest?(requestId: Id): Promise<{ at: IsoDateTime; users: Id[]; grants: Id[]; ended: Id[] }>;
+  /** Staff posts: the database store calls prima.set_staff_post (module staff-posts-v1), which checks every rule again. */
+  setStaffPost?(input: { id: Id; userId: Id; post: string; detail: import('./staff-posts').PostDetail; title: string; reason: string }): Promise<import('./staff-posts').PostChange>;
   closeAccess?(userId: Id, from: IsoDate, closed: NonNullable<User['accessClosed']>): Promise<number>;
   /**
    * The Finance team (a number) recorded for a company, read past the company wall by the database's own function
@@ -253,7 +269,17 @@ export class MemoryStore implements Store {
   }
 
   async list<T extends TableName>(table: T, filter?: Filter<T>, range?: Range<T>): Promise<Row<T>[]> {
-    return (this.data[table] as Row<T>[]).filter((r) => matches(r, filter) && inRange(r, range));
+    const hide = REMOVABLE_TABLES.has(table);
+    return (this.data[table] as Row<T>[]).filter((r) => matches(r, filter) && inRange(r, range) && !(hide && isEntryRemoved(r)));
+  }
+
+  async removedEntries<T extends TableName>(table: T): Promise<Row<T>[]> {
+    if (!REMOVABLE_TABLES.has(table)) return [];
+    return ((this.data[table] ?? []) as Row<T>[]).filter((r) => isEntryRemoved(r));
+  }
+
+  async entryLinks(table: TableName, id: Id): Promise<string[]> {
+    return memoryEntryLinks(this.data as unknown as Record<string, unknown>, table, id);
   }
 
   async get<T extends TableName>(table: T, id: Id): Promise<Row<T> | undefined> {

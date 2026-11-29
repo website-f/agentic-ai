@@ -1,3 +1,5 @@
+import { Help } from '../help';
+import { Named } from '../named';
 import { useState } from 'react';
 import { finOpenRevision } from '@prima/core';
 import { api, type FinControls } from '../api';
@@ -134,13 +136,13 @@ export function Plan3({ v, pv, canAct, me }: { v: FinControls; pv: PV; canAct: b
           </span>
           {canAct && ['draft', 'submitted', 'returned'].includes(r.status) && (r.authorIds.includes(me) || r.submitted?.byId === me) && (
             <span className="row">
-              <input
+              <Named label="Withdraw reason"><input
                 className="input"
                 aria-label="Withdraw reason"
                 placeholder="Why withdraw (10+ characters)"
                 value={f[`rw-${r.no}`] ?? ''}
                 onChange={set(`rw-${r.no}`)}
-              />
+              /></Named>
               <button
                 className="btn btn-sm"
                 disabled={act.busy || (f[`rw-${r.no}`] ?? '').trim().length < 10}
@@ -152,22 +154,22 @@ export function Plan3({ v, pv, canAct, me }: { v: FinControls; pv: PV; canAct: b
           )}
           {canAct && approver && r.status === 'submitted' && !r.authorIds.includes(me) && !(role === 'director' ? r.fdApproved : r.ceoApproved) && (
             <span className="row">
-              <input
+              <Named label="Revision comment"><input
                 className="input"
                 aria-label="Revision comment"
                 placeholder="Comment (needed; 10+ to return)"
                 value={f[`rc-${r.no}`] ?? ''}
                 onChange={set(`rc-${r.no}`)}
-              />
+              /></Named>
               <button
-                className="btn btn-sm btn-primary"
+                className="btn btn-sm btn-primary btn-decide-yes"
                 disabled={act.busy || !(f[`rc-${r.no}`] ?? '').trim()}
                 onClick={() => go('approveRevision', { no: r.no, seq: r.seq ?? 0, comment: f[`rc-${r.no}`] }, 'Revision approved.')}
               >
                 Approve
               </button>
               <button
-                className="btn btn-sm"
+                className="btn btn-sm btn-decide-no"
                 disabled={act.busy || (f[`rc-${r.no}`] ?? '').trim().length < 10}
                 onClick={() => go('returnRevision', { no: r.no, seq: r.seq ?? 0, comment: f[`rc-${r.no}`] }, 'Revision returned.')}
               >
@@ -283,13 +285,13 @@ export function Plan3({ v, pv, canAct, me }: { v: FinControls; pv: PV; canAct: b
           )}
           {canAct && ['draft', 'submitted', 'returned'].includes(x.status) && (x.authorIds.includes(me) || x.submitted?.byId === me) && (
             <span className="row">
-              <input
+              <Named label="Forecast withdraw reason"><input
                 className="input"
                 aria-label="Forecast withdraw reason"
                 placeholder="Why withdraw (10+ characters)"
                 value={f[`fw-${x.id}`] ?? ''}
                 onChange={set(`fw-${x.id}`)}
-              />
+              /></Named>
               <button
                 className="btn btn-sm"
                 disabled={act.busy || (f[`fw-${x.id}`] ?? '').trim().length < 10}
@@ -306,22 +308,22 @@ export function Plan3({ v, pv, canAct, me }: { v: FinControls; pv: PV; canAct: b
           )}
           {canAct && approver && x.status === 'submitted' && !x.authorIds.includes(me) && (
             <span className="row">
-              <input
+              <Named label="Forecast comment"><input
                 className="input"
                 aria-label="Forecast comment"
                 placeholder="Comment (needed; 10+ to return)"
                 value={f[`fc-${x.id}`] ?? ''}
                 onChange={set(`fc-${x.id}`)}
-              />
+              /></Named>
               <button
-                className="btn btn-sm btn-primary"
+                className="btn btn-sm btn-primary btn-decide-yes"
                 disabled={act.busy || !(f[`fc-${x.id}`] ?? '').trim()}
                 onClick={() => go('fc3Approve', { id: x.id, seq: x.seq ?? 0, comment: f[`fc-${x.id}`] }, 'Forecast approved.')}
               >
                 Approve
               </button>
               <button
-                className="btn btn-sm"
+                className="btn btn-sm btn-decide-no"
                 disabled={act.busy || (f[`fc-${x.id}`] ?? '').trim().length < 10}
                 onClick={() => go('fc3Return', { id: x.id, seq: x.seq ?? 0, comment: f[`fc-${x.id}`] }, 'Forecast returned.')}
               >
@@ -335,22 +337,22 @@ export function Plan3({ v, pv, canAct, me }: { v: FinControls; pv: PV; canAct: b
         <details>
           <summary>Prepare a three-statement forecast</summary>
           <div className="row">
-            <select className="input" aria-label="Kind" value={f.fcKind ?? 'quarterly'} onChange={set('fcKind')}>
+            <Named label="Kind"><select className="input" aria-label="Kind" value={f.fcKind ?? 'quarterly'} onChange={set('fcKind')}>
               <option value="quarterly">Quarterly (from a quarter end)</option>
               <option value="yearly">Yearly</option>
-            </select>
-            <select className="input" aria-label="Scenario" value={f.fcScenario ?? 'base'} onChange={set('fcScenario')}>
+            </select></Named>
+            <Named label="Scenario"><select className="input" aria-label="Scenario" value={f.fcScenario ?? 'base'} onChange={set('fcScenario')}>
               <option value="base">Base</option>
               <option value="downside">Downside</option>
               <option value="upside">Upside</option>
-            </select>
-            <input
+            </select></Named>
+            <Named label="Starts from month"><input
               className="input"
               aria-label="Starts from month"
               placeholder={`From month (closed), e.g. ${v.period}`}
               value={f.fcAsOf ?? ''}
               onChange={set('fcAsOf')}
-            />
+            /></Named>
           </div>
           <label className="field">
             <span>Assumptions (guards and sites, rates, collection days, capital spending, loans)</span>

@@ -1004,6 +1004,10 @@ export const SOPS_GOV: Sop[] = [
       { en: 'Emergency and leave cover need an end date; access lasts at most 90 days.', ms: 'Ganti kecemasan dan cuti perlu tarikh tamat; akses paling lama 90 hari.' },
       { en: 'A succession is put in force only by the Chairman, alone or consenting after the CEO.', ms: 'Penggantian hanya berkuat kuasa oleh Pengerusi, sendiri atau dengan persetujuan selepas CEO.' },
       { en: 'Lines are ended or revoked with a reason, never deleted.', ms: 'Baris ditamatkan atau dibatalkan dengan sebab, tidak dipadam.' },
+      {
+        en: 'Group leaders and the operations ladder keep this register. A company head or a central department head away for up to 30 days names who acts on Home instead (see “Naming an acting head”).',
+        ms: 'Pemimpin kumpulan dan tangga operasi menggunakan daftar ini. Ketua syarikat atau ketua jabatan pusat yang tiada sehingga 30 hari menamakan pemangku di Laman Utama (lihat “Menamakan ketua pemangku”).',
+      },
     ],
     status: 'in_force',
     source: { doc: 'docs/CENTRAL_ADMIN_PHASE5.md', decided: 'Fauzan, 3 Nov 2026 (one leader approves; successions by the Chairman)' },
@@ -1494,6 +1498,10 @@ export const SOPS_GOV: Sop[] = [
     rules: [
       { en: 'Monthly reports are due on the 25th of the next month.', ms: 'Laporan bulanan perlu dihantar sebelum 25 haribulan bulan berikutnya.' },
       { en: 'A report taken off the list keeps its history.', ms: 'Laporan yang dibuang dari senarai mengekalkan sejarahnya.' },
+      {
+        en: 'Weekly reports on the list are now made by Prima for the owner to check and send (see “Weekly reports made by Prima”); a report sent by hand for the same week is the same report on the board.',
+        ms: 'Laporan mingguan dalam senarai kini disediakan oleh Prima untuk disemak dan dihantar pemiliknya (lihat “Laporan mingguan disediakan Prima”); laporan yang dihantar secara manual bagi minggu yang sama ialah laporan yang sama di papan.',
+      },
     ],
     status: 'in_force',
     statusNote: { en: 'The starting list is a proposal; the Director Office Administrator changes it.', ms: 'Senarai permulaan adalah cadangan; Pentadbir Pejabat Pengarah boleh mengubahnya.' },
@@ -1534,5 +1542,280 @@ export const SOPS_GOV: Sop[] = [
     status: 'in_force',
     source: { doc: 'docs/system/04-workflows.md', decided: 'Fauzan, 26 Oct 2026; 3-day read-by approved 11 Nov 2026 (rule MEMO-READ)' },
     words: 'memo pekeliling circular notice notis read baca publish terbit chief of staff coo',
+  },
+
+  // ---------------------------------------------------------------- P150: Fauzan's flows of 28-29 Nov 2026
+  {
+    id: 'board-company-status',
+    app: 'board',
+    title: { en: 'Company status: paused, closing or closed', ms: 'Status syarikat: digantung, sedang ditutup atau ditutup' },
+    purpose: {
+      en: 'The CEO sets each company’s status; a company that is paused, closing or closed takes no new work, and a closing company works through a six-step checklist.',
+      ms: 'CEO menetapkan status setiap syarikat; syarikat yang digantung, sedang ditutup atau ditutup tidak menerima kerja baharu, dan syarikat yang sedang ditutup melalui senarai semak enam langkah.',
+    },
+    start: { view: 'overview', label: { en: 'Group › Company status', ms: 'Kumpulan › Status syarikat' } },
+    starter: { en: 'The CEO', ms: 'CEO' },
+    steps: [
+      {
+        who: { en: 'CEO', ms: 'CEO' },
+        does: {
+          en: 'Sets Live, Not yet live, Paused or Closing, always with a reason; each change is kept on the company’s log.',
+          ms: 'Menetapkan Live, Not yet live, Paused atau Closing, sentiasa dengan sebab; setiap perubahan disimpan dalam log syarikat.',
+        },
+        where: { view: 'overview', label: { en: 'Group › Company status', ms: 'Kumpulan › Status syarikat' } },
+        decision: true,
+      },
+      {
+        who: { en: 'Prima', ms: 'Prima' },
+        does: {
+          en: 'For a closing company, checks three steps from its own records: contracts ended, staff left, and firearms off its register.',
+          ms: 'Bagi syarikat yang sedang ditutup, menyemak tiga langkah daripada rekodnya sendiri: kontrak tamat, staf telah keluar, dan senjata api dikeluarkan daripada daftarnya.',
+        },
+        where: { view: 'overview', label: { en: 'Group › Company status', ms: 'Kumpulan › Status syarikat' } },
+      },
+      {
+        who: { en: 'CEO or Chief of Staff', ms: 'CEO atau Ketua Staf' },
+        does: {
+          en: 'Confirms the other three with a reference: KDN licence surrendered, bank accounts closed, SSM strike-off or winding-up lodged.',
+          ms: 'Mengesahkan tiga lagi dengan rujukan: lesen KDN diserahkan, akaun bank ditutup, penyahdaftaran SSM atau penggulungan difailkan.',
+        },
+        where: { view: 'overview', label: { en: 'Group › Company status', ms: 'Kumpulan › Status syarikat' } },
+      },
+      {
+        who: { en: 'CEO', ms: 'CEO' },
+        does: { en: 'Closes the company once all six steps are done.', ms: 'Menutup syarikat setelah keenam-enam langkah selesai.' },
+        where: { view: 'overview', label: { en: 'Group › Company status', ms: 'Kumpulan › Status syarikat' } },
+        decision: true,
+      },
+    ],
+    rules: [
+      {
+        en: 'A paused, closing or closed company takes no new tender entry, quotation, proposal or contract. Work already running carries on.',
+        ms: 'Syarikat yang digantung, sedang ditutup atau ditutup tidak menerima tender, sebut harga, cadangan atau kontrak baharu. Kerja yang sedang berjalan diteruskan.',
+      },
+      { en: 'A closed company cannot be reopened in Prima.', ms: 'Syarikat yang ditutup tidak boleh dibuka semula dalam Prima.' },
+      { en: 'The panel is for group leaders.', ms: 'Panel ini untuk pemimpin kumpulan.' },
+    ],
+    status: 'in_force',
+    source: { doc: 'docs/FLOW_GAPS.md', decided: 'Fauzan, 28 Nov 2026 (gap 8)' },
+    words: 'company status status syarikat paused digantung closing ditutup closed strike off penyahdaftaran winding up penggulungan kdn ssm',
+  },
+  {
+    id: 'board-acting-head',
+    app: 'board',
+    title: { en: 'Naming an acting head', ms: 'Menamakan ketua pemangku' },
+    purpose: {
+      en: 'A company head or a central department head going away names who acts for them, for up to 30 days; for those dates the acting person holds the head’s job.',
+      ms: 'Ketua syarikat atau ketua jabatan pusat yang akan tiada menamakan siapa yang memangku, sehingga 30 hari; bagi tarikh itu pemangku memegang tugas ketua.',
+    },
+    start: { view: 'home', label: { en: 'Home › Going away? Name who acts', ms: 'Laman Utama › Akan tiada? Namakan pemangku' } },
+    starter: { en: 'The company head or central department head', ms: 'Ketua syarikat atau ketua jabatan pusat' },
+    steps: [
+      {
+        who: { en: 'Head', ms: 'Ketua' },
+        does: {
+          en: 'Names who acts, the dates (up to 30 days, starting within 60 days) and the reason. For a company: an admin executive of the same company, not a branch manager. For a department: someone in the same department.',
+          ms: 'Menamakan pemangku, tarikh (sehingga 30 hari, bermula dalam 60 hari) dan sebab. Bagi syarikat: eksekutif admin syarikat yang sama, bukan pengurus cawangan. Bagi jabatan: seseorang dalam jabatan yang sama.',
+        },
+        where: { view: 'home', label: { en: 'Home › Going away? Name who acts', ms: 'Laman Utama › Akan tiada? Namakan pemangku' } },
+      },
+      {
+        who: { en: 'Acting person', ms: 'Pemangku' },
+        does: {
+          en: 'For those dates holds the head’s job: the Company Manager role for that company, or the department manager’s role and named head units. Every step names them.',
+          ms: 'Bagi tarikh itu memegang tugas ketua: peranan Pengurus Syarikat bagi syarikat itu, atau peranan pengurus jabatan dan unit ketua yang dinamakan. Setiap langkah menamakan mereka.',
+        },
+      },
+      {
+        who: { en: 'Head, CEO, Chief of Staff or Deputy', ms: 'Ketua, CEO, Ketua Staf atau Timbalan' },
+        does: { en: 'May end it early with a reason.', ms: 'Boleh menamatkannya lebih awal dengan sebab.' },
+        where: { view: 'home', label: { en: 'Home', ms: 'Laman Utama' } },
+      },
+    ],
+    rules: [
+      {
+        en: 'The acting person never approves their own work: every check still uses their own sign-in.',
+        ms: 'Pemangku tidak sekali-kali meluluskan kerjanya sendiri: setiap semakan masih menggunakan log masuknya sendiri.',
+      },
+      { en: 'One acting line at a time per head.', ms: 'Satu baris pemangkuan pada satu masa bagi setiap ketua.' },
+      {
+        en: 'Group leaders and the operations ladder keep the delegation register, which needs a leader’s approval.',
+        ms: 'Pemimpin kumpulan dan tangga operasi menggunakan daftar delegasi, yang memerlukan kelulusan pemimpin.',
+      },
+    ],
+    status: 'draft',
+    statusNote: { en: 'Its database module (five-gaps-v1) is not installed on the live system yet; the form stays hidden and saving is refused.', ms: 'Modul pangkalan datanya (five-gaps-v1) belum dipasang pada sistem langsung; borang kekal tersembunyi dan simpanan ditolak.' },
+    source: { doc: 'docs/FLOW_GAPS.md', decided: 'Fauzan, 29 Nov 2026 (batch 5: “head can delegate his acting”, rule FIVE-GAPS)' },
+    words: 'acting pemangku head ketua delegate wakil away tiada leave cuti company manager department manager',
+  },
+  {
+    id: 'board-weekly-reports',
+    app: 'board',
+    title: { en: 'Weekly reports made by Prima', ms: 'Laporan mingguan disediakan Prima' },
+    purpose: {
+      en: 'Every weekly report on the Director Office’s list, and a weekly group report for the CEO, is made by Prima from its records; the owner checks and sends.',
+      ms: 'Setiap laporan mingguan dalam senarai Pejabat Pengarah, dan laporan kumpulan mingguan untuk CEO, disediakan oleh Prima daripada rekodnya; pemilik menyemak dan menghantar.',
+    },
+    start: { view: 'reports', label: { en: 'Reports › Made by Prima', ms: 'Laporan › Disediakan Prima' } },
+    starter: { en: 'Prima, on the due day', ms: 'Prima, pada hari akhir' },
+    steps: [
+      {
+        who: { en: 'Prima', ms: 'Prima' },
+        does: {
+          en: 'On the due day makes each weekly report for the 7 days before it, under the week the report list counts (for example 2026-W49).',
+          ms: 'Pada hari akhir menyediakan setiap laporan mingguan bagi 7 hari sebelumnya, di bawah minggu yang dikira senarai laporan (contohnya 2026-W49).',
+        },
+        where: { view: 'reports', label: { en: 'Reports › Made by Prima', ms: 'Laporan › Disediakan Prima' } },
+      },
+      {
+        who: { en: 'Report owner', ms: 'Pemilik laporan' },
+        does: { en: 'Checks it, adds notes or papers, and sends it.', ms: 'Menyemaknya, menambah catatan atau kertas, dan menghantarnya.' },
+        where: { view: 'reports', label: { en: 'Reports › Made by Prima', ms: 'Laporan › Disediakan Prima' } },
+      },
+      {
+        who: { en: 'Prima', ms: 'Prima' },
+        does: {
+          en: 'Sends a company or department weekly report not sent by the day after its due day, marked “Sent by Prima, not checked”.',
+          ms: 'Menghantar laporan mingguan syarikat atau jabatan yang belum dihantar menjelang sehari selepas hari akhirnya, ditanda “Sent by Prima, not checked”.',
+        },
+      },
+      {
+        who: { en: 'Director Office', ms: 'Pejabat Pengarah' },
+        does: {
+          en: 'Sends the group weekly report to the CEO (due Monday), and sets the parts of each weekly report on the settings page.',
+          ms: 'Menghantar laporan kumpulan mingguan kepada CEO (perlu pada hari Isnin), dan menetapkan bahagian setiap laporan mingguan di halaman tetapan.',
+        },
+        where: { view: 'reports', label: { en: 'Reports › Made by Prima', ms: 'Laporan › Disediakan Prima' } },
+      },
+    ],
+    rules: [
+      {
+        en: 'Operations weekly: sites and manpower, incidents and cases, client complaints, supervision visits. HR monitor: papers blocking guards, joiners, leavers and leave. Regional operations: duty and patrol gaps, cases and escalations, staffing.',
+        ms: 'Operasi mingguan: tapak dan tenaga kerja, insiden dan kes, aduan klien, lawatan penyeliaan. Pemantauan HR: dokumen yang menghalang pengawal, staf masuk, keluar dan cuti. Operasi wilayah: jurang tugas dan rondaan, kes dan eskalasi, perjawatan.',
+      },
+      { en: 'The group report always waits for the Director Office; Prima does not send it.', ms: 'Laporan kumpulan sentiasa menunggu Pejabat Pengarah; Prima tidak menghantarnya.' },
+    ],
+    status: 'draft',
+    statusNote: {
+      en: 'Built. The days (rule RPT-AUTO-WEEKLY) are proposals until Fauzan confirms them.',
+      ms: 'Telah dibina. Hari-hari itu (peraturan RPT-AUTO-WEEKLY) masih cadangan sehingga Fauzan mengesahkannya.',
+    },
+    source: { doc: 'docs/AUTO_MONTHLY_REPORTS.md', decided: 'Fauzan, 29 Nov 2026 (“Proceed. Automate this”)' },
+    words: 'weekly report laporan mingguan auto automatik director office pejabat pengarah group report laporan kumpulan',
+  },
+  {
+    id: 'gov-integrity-samples',
+    app: 'gov',
+    title: { en: 'Spot checks: proof of life and clock photos', ms: 'Semakan rawak: bukti kewujudan dan gambar jam kerja' },
+    purpose: {
+      en: 'Prima picks samples so real people are seen: a quarterly proof-of-life sample per company, and some clock photos each month.',
+      ms: 'Prima memilih sampel supaya orang sebenar dilihat: sampel bukti kewujudan setiap suku tahun bagi setiap syarikat, dan beberapa gambar jam kerja setiap bulan.',
+    },
+    start: { view: 'integrity', label: { en: 'Integrity checks', ms: 'Semakan integriti' } },
+    starter: { en: 'ACT draws the sample; Prima picks the photos', ms: 'ACT memilih sampel; Prima memilih gambar' },
+    steps: [
+      {
+        who: { en: 'ACT', ms: 'ACT' },
+        does: {
+          en: 'Once a quarter draws a proof-of-life sample of each company (5%, at least 3 people).',
+          ms: 'Sekali setiap suku tahun memilih sampel bukti kewujudan bagi setiap syarikat (5%, sekurang-kurangnya 3 orang).',
+        },
+        where: { view: 'integrity', label: { en: 'Integrity checks › Proof-of-life samples', ms: 'Semakan integriti › Sampel bukti kewujudan' } },
+      },
+      {
+        who: { en: 'Company manager or OM', ms: 'Pengurus syarikat atau OM' },
+        does: { en: 'Sees each person with a photo and records them as seen, or not found.', ms: 'Melihat setiap orang dengan gambar dan merekod mereka sebagai dilihat, atau tidak dijumpai.' },
+        where: { view: 'integrity', label: { en: 'Integrity checks › Proof-of-life sample', ms: 'Semakan integriti › Sampel bukti kewujudan' } },
+        decision: true,
+      },
+      {
+        who: { en: 'Company manager or HR', ms: 'Pengurus syarikat atau HR' },
+        does: {
+          en: 'Each month, for the clock photos Prima picked (2%, at least 2), says whether each one is the same person.',
+          ms: 'Setiap bulan, bagi gambar jam kerja yang dipilih Prima (2%, sekurang-kurangnya 2), menyatakan sama ada setiap satu orang yang sama.',
+        },
+        where: { view: 'integrity', label: { en: 'Integrity checks › Clock photo spot check', ms: 'Semakan integriti › Semakan rawak gambar jam kerja' } },
+        decision: true,
+      },
+    ],
+    rules: [
+      { en: 'A person not found goes to ACT. ACT also lists guards JA paid with no attendance.', ms: 'Orang yang tidak dijumpai dihantar kepada ACT. ACT juga menyenaraikan pengawal yang dibayar JA tanpa kehadiran.' },
+    ],
+    status: 'draft',
+    statusNote: { en: 'Its database module (integrity-v1) is not installed on the live system yet.', ms: 'Modul pangkalan datanya (integrity-v1) belum dipasang pada sistem langsung.' },
+    source: { doc: 'docs/INTEGRITY_CHECKS.md', decided: 'Fauzan, 28 Nov 2026 (W6/T9, T13, rule INTEGRITY-CHECKS)' },
+    words: 'proof of life bukti kewujudan ghost hantu sample sampel headcount clock photo gambar jam face muka spot check semakan rawak',
+  },
+  {
+    id: 'gov-office-day-code',
+    app: 'gov',
+    title: { en: 'Office code for the day', ms: 'Kod pejabat untuk hari ini' },
+    purpose: {
+      en: 'The company office shows a 6-digit code each day; staff type it after clocking in, so a clock from elsewhere with a fake location is flagged.',
+      ms: 'Pejabat syarikat memaparkan kod 6 digit setiap hari; staf menaipnya selepas daftar masuk, jadi daftar masuk dari tempat lain dengan lokasi palsu ditanda.',
+    },
+    start: { view: 'integrity', label: { en: 'Integrity checks › Office code for today', ms: 'Semakan integriti › Kod pejabat hari ini' } },
+    starter: { en: 'The company office', ms: 'Pejabat syarikat' },
+    steps: [
+      {
+        who: { en: 'Company office', ms: 'Pejabat syarikat' },
+        does: {
+          en: 'Presses “Show today’s code” and shows it in the office (on a screen or on paper at the door).',
+          ms: 'Menekan “Show today’s code” dan memaparkannya di pejabat (pada skrin atau kertas di pintu).',
+        },
+        where: { view: 'integrity', label: { en: 'Integrity checks › Office code for today', ms: 'Semakan integriti › Kod pejabat hari ini' } },
+      },
+      {
+        who: { en: 'Staff member', ms: 'Staf' },
+        does: { en: 'Types the code after clocking in.', ms: 'Menaip kod itu selepas daftar masuk.' },
+        where: { view: 'clock', label: { en: 'Clock', ms: 'Jam kerja' } },
+      },
+    ],
+    rules: [
+      {
+        en: 'A wrong code is flagged, and so is a location more exact than a phone gives.',
+        ms: 'Kod yang salah ditanda, begitu juga lokasi yang lebih tepat daripada yang mampu diberi telefon.',
+      },
+    ],
+    status: 'draft',
+    statusNote: { en: 'Its database module (integrity-v1) is not installed on the live system yet; until then clocks work as before.', ms: 'Modul pangkalan datanya (integrity-v1) belum dipasang pada sistem langsung; sehingga itu jam kerja berjalan seperti biasa.' },
+    source: { doc: 'docs/INTEGRITY_CHECKS.md', decided: 'Fauzan, 28 Nov 2026 (T12, rule INTEGRITY-CHECKS)' },
+    words: 'office code kod pejabat clock in daftar masuk gps fake palsu location lokasi',
+  },
+  {
+    id: 'gov-integrity-flags',
+    app: 'gov',
+    title: { en: 'ACT’s flag lists and the CEO account’s week', ms: 'Senarai tanda ACT dan minggu akaun CEO' },
+    purpose: {
+      en: 'Prima lists patterns that may hide a trick for ACT to look at, and shows every action of the CEO account each week to the Chairman, the Vice Chairman and the ACT Director.',
+      ms: 'Prima menyenaraikan corak yang mungkin menyembunyikan helah untuk diperiksa ACT, dan menunjukkan setiap tindakan akaun CEO setiap minggu kepada Pengerusi, Naib Pengerusi dan Pengarah ACT.',
+    },
+    start: { view: 'integrity', label: { en: 'Integrity checks', ms: 'Semakan integriti' } },
+    starter: { en: 'Prima', ms: 'Prima' },
+    steps: [
+      {
+        who: { en: 'Prima', ms: 'Prima' },
+        does: {
+          en: 'Lists for ACT: linked suppliers on quotes, purchases with a declared interest, two people approving each other, large approvals at night or within minutes, edited-looking receipts, big or repeated extra site hours, shared salary accounts and guards JA paid with no attendance.',
+          ms: 'Menyenaraikan untuk ACT: pembekal berkaitan dalam sebut harga, pembelian dengan kepentingan yang diisytiharkan, dua orang yang saling meluluskan, kelulusan besar pada waktu malam atau dalam beberapa minit, resit yang kelihatan disunting, jam tambahan tapak yang besar atau berulang, akaun gaji yang dikongsi dan pengawal yang dibayar JA tanpa kehadiran.',
+        },
+        where: { view: 'act', label: { en: 'ACT', ms: 'ACT' } },
+      },
+      {
+        who: { en: 'ACT', ms: 'ACT' },
+        does: { en: 'Looks into each flag and opens a finding where needed.', ms: 'Memeriksa setiap tanda dan membuka dapatan jika perlu.' },
+        where: { view: 'act', label: { en: 'ACT', ms: 'ACT' } },
+      },
+      {
+        who: { en: 'Chairman, Vice Chairman and ACT Director', ms: 'Pengerusi, Naib Pengerusi dan Pengarah ACT' },
+        does: { en: 'Read “Done as the CEO this week”: every action of the CEO account.', ms: 'Membaca “Done as the CEO this week”: setiap tindakan akaun CEO.' },
+        where: { view: 'integrity', label: { en: 'Integrity checks › Done as the CEO this week', ms: 'Semakan integriti › Dilakukan sebagai CEO minggu ini' } },
+      },
+    ],
+    rules: [{ en: 'These lists are flags only: they block nothing and change nobody’s approval.', ms: 'Senarai ini hanya tanda: ia tidak menyekat apa-apa dan tidak mengubah kelulusan sesiapa.' }],
+    status: 'draft',
+    statusNote: { en: 'Its database module (integrity-v1) is not installed on the live system yet.', ms: 'Modul pangkalan datanya (integrity-v1) belum dipasang pada sistem langsung.' },
+    source: { doc: 'docs/INTEGRITY_CHECKS.md', decided: 'Fauzan, 28 Nov 2026 (T6, T10, T11, T14, T15, T18, T21, rule INTEGRITY-CHECKS)' },
+    words: 'act flag tanda fraud penipuan fast approval kelulusan pantas approval pairs receipt resit ceo account akaun ceo chairman pengerusi',
   },
 ];
