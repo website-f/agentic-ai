@@ -359,6 +359,10 @@ async def _revise_document(ctx: ToolContext, args: dict[str, Any]) -> str:
     await service.snapshot(ctx.db, d, f"agent:{ctx.agent.id}", str(args.get("note") or "revised"))
     if isinstance(args.get("values"), dict):
         d.values = {**(d.values or {}), **args["values"]}
+        if args.get("body") is None:  # P150b: a designed document's text follows its fields
+            from ..doctemplates.store import refresh_body
+
+            await refresh_body(ctx.db, d)
     if args.get("body") is not None:
         d.body = str(args["body"])
     if args.get("title"):
@@ -847,8 +851,9 @@ DOC_TOOLS: list[Tool] = [
         "values) or free-form (give body as markdown; write [[What is needed]] where a fact is "
         "missing instead of inventing it). Company details fill in automatically. Returns the "
         "checks to fix. Drafting again with the same title revises it. Use the company's own "
-        "template for this kind of document when list_templates has one; a generic letter only "
-        "when none fits. If the document already exists, revise it (revise_document) instead of "
+        "template for this kind of document when list_templates has one; when none fits, a "
+        "letter, form or business/tender document is make_document (designed), not this. "
+        "If the document already exists, revise it (revise_document) instead of "
         "drafting a second one: never leave a duplicate or a copy marked cancelled.",
         {
             "type": "object",

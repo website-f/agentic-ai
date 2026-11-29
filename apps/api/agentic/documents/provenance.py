@@ -71,6 +71,12 @@ KIND_FOLDERS: dict[str, tuple[str, str]] = {
     "poster": ("Posters", "Poster"),  # P149b design_poster
     "file": ("Other files", "Fail lain"),
     "custom": ("Other documents", "Dokumen lain"),
+    # P150b: make_document's kinds
+    "memo": ("Memos", "Memo"),
+    "hr": ("HR letters", "Surat HR"),
+    "form": ("Forms", "Borang"),
+    "purchase": ("Purchase orders", "Pesanan belian"),
+    "tender": ("Tender documents", "Dokumen tender"),
 }
 
 # A document's kind -> the company-files kind (intake.sort.KINDS) its saved copy gets.
@@ -83,6 +89,10 @@ FILE_KIND = {
     "proposal": "report",
     "profile": "report",
     "report": "report",
+    "memo": "letter",  # P150b
+    "hr": "letter",
+    "purchase": "financial",
+    "tender": "report",
 }
 
 FORMAT_OF = {mime: fmt for fmt, mime in service.EXPORT_MIME.items()}

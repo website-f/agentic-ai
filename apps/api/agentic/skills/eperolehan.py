@@ -64,8 +64,10 @@ similar government procurement portal), usually from Browse for me in tender mod
 6. After the confirmation, fill the portal the way the company's past submissions read
    (Maklum Balas Ya where it complies; in Catatan the confirmed brand, model and the
    specification that meets the line).
-7. Prepare documents only for an attachment the portal asks for (draft_document,
-   check_document, then browser_upload).
+7. Prepare documents only for an attachment the portal asks for: the bidder's own papers
+   with make_document (technical_proposal, compliance_matrix, price_schedule, project_plan,
+   tender_declaration: formal black-on-white), else draft_document; check_document, then
+   browser_upload. The agency's own forms are filled on its PDF, never retyped.
 8. Saving, uploading, declaring, signing or submitting waits for a person's approval
    (browser_submit, browser_upload).
 9. At the last step before submission press the offer printout (Cetak Tawaran) and name the

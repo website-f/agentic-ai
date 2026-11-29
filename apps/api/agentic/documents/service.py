@@ -450,6 +450,12 @@ async def export(
     r = await render(db, doc)
     lh = await letterhead(db, doc.branch_id)
     name = _slug(f"{doc.number} {doc.title}" if doc.number else doc.title)
+    if fmt in ("pdf", "docx"):  # P150b: a designed document (make_document) draws itself
+        from ..doctemplates.store import render_document
+
+        designed = await render_document(db, doc, fmt, numbered)
+        if designed is not None:
+            return designed, f"{name}.{fmt}", EXPORT_MIME[fmt]
     if fmt == "pdf":
         data = render_pdf.render(r.filled.markdown, doc.title, lh, numbered)
     elif fmt == "docx":

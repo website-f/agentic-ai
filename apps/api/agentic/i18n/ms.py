@@ -2149,3 +2149,8 @@ MS.update({k: v for k, v in MS_P150A.items() if k not in MS})
 from .ms_p150d import MS_P150D  # noqa: E402
 
 MS.update({k: v for k, v in MS_P150D.items() if k not in MS})
+
+# P150b: designed documents from ready templates (make_document, document_kinds).
+from .ms_p150b import MS_P150B  # noqa: E402
+
+MS.update({k: v for k, v in MS_P150B.items() if k not in MS})

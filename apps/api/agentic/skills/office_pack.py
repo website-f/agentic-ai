@@ -18,11 +18,15 @@ Someone asks for a letter: an offer or appointment letter, a warning, a confirma
 to a supplier, customer or government office.
 
 ## Steps
-1. list_templates: use the company's own letter template when one fits; company_kit gives
-   the legal name, registration number, address and signatory.
+1. list_templates: use the company's own letter template when one fits. Otherwise
+   make_document (P150b designed templates): kind letter, offer_letter, warning_letter,
+   show_cause_letter, confirmation_letter or termination_letter (document_kinds shows the
+   fields). The letterhead, references, layout and signature block come from the template
+   and the company kit.
 2. Gather the facts the letter needs (names, dates, amounts, reference numbers). Ask
    (ask_human) for anything missing; never invent a name, amount or date.
-3. Write it with draft_document. Malaysian business style:
+3. With make_document give only the facts (recipient, subject, paragraphs...). With
+   draft_document (a company template) keep Malaysian business style:
    - our reference and date at the top; the recipient's name, title and address;
    - English: "Dear Sir/Madam" or "Dear Encik/Puan <name>"; Malay: "Tuan/Puan,";
    - a bold subject line ("RE: ..." / "PER: ...");
@@ -418,6 +422,66 @@ check (dates, phone numbers, spelling of names).
 - Keep the same template, size and slot names for repeated jobs (monthly notices, weekly
   promotions): the office learns the job and repeats it without the model.
 - Sensitive notices (safety, tender) must quote the exact rules, numbers and dates given.
+""",
+    ),
+    (
+        "designed-documents",
+        "Make letters, memos, HR letters, forms, quotations, invoices, POs, DOs, minutes, "
+        "reports and tender papers as finished, designed PDF and Word files from ready "
+        "templates (make_document), in English or Malay.",
+        """## When to use
+Any letter, form or business document people will print, sign, send or submit: surat rasmi,
+memo, offer / warning / show cause / confirmation / termination letter, leave or claim form,
+quotation, invoice, purchase order, delivery order, minutes of meeting, report, and tender
+papers (bidder's declaration, company profile, technical proposal / Kertas Cadangan,
+compliance matrix, schedule of prices, project plan with Gantt chart).
+
+## Steps
+1. Pick the kind (document_kinds for the list; document_kinds(kind=...) for one kind's
+   fields and an example). A company template of its own (list_templates) wins for that
+   kind of document; otherwise make_document.
+2. Gather the facts: names, positions, dates (YYYY-MM-DD), amounts, line items, references.
+   Ask (ask_human) for anything missing, or write [[What is needed]] in that field; never
+   invent a name, IC number, amount, date, certificate or experience.
+3. make_document(kind, fields, language en|ms, format both). Only facts go in fields:
+   no layout, no markdown styling beyond **bold**, no company details (the letterhead,
+   registration no., address, bank and signatory come from the company kit).
+   - Letters: paragraphs as a list (one point each); Malay letters number from the second
+     paragraph and close "Sekian, terima kasih." / "Yang benar," by themselves. slogan
+     "BERKHIDMAT UNTUK NEGARA" only for letters to or from government.
+   - Money documents: items [{description, qty, unit, unit_price}]; totals, SST from the
+     kit and the amount in words are computed.
+   - Reports and proposals: sections [{heading, body}] with markdown bodies (paragraphs,
+     - bullets, | tables |, ## sub-headings); they are numbered 1, 1.1 and get a contents page.
+4. Read the result: fix any "needs these fixed" list, and the Checks. To change a document,
+   make_document(document_id=..., fields={only what changes}), never a second document.
+5. Reply with the PDF and Word file ids, what a person must check (names, dates, amounts)
+   and sign. A person reviews and approves it before it leaves the company.
+
+## Tender papers
+- Always formal black-on-white (the template enforces it): black text, ruled tables with grey
+  headers, plain bordered cover, the tender reference on every page.
+- anonymous: true when the tender forbids identifying the bidder in technical documents
+  (no letterhead, no company name, "Penyebut Harga").
+- technical_proposal: one section per scored criterion, the agency's own words as the
+  heading; describe HOW it works. The result names the usual sections still missing.
+- compliance_matrix: one row per specification line, comply Ya/Tidak only when true, with
+  the datasheet page as reference.
+- Never retype the agency's own forms (Borang, Surat Akuan, Jadual Harga in the tender
+  document): those are filled on the agency's PDF (pdf_edit). Use these templates for the
+  bidder's own attachments (Lampiran).
+- Dashboards and screens in a proposal are real UI screenshots, attached as files, not
+  drawings.
+
+## Output format
+The document id, the PDF and Word files, and one line on what a person must check or sign.
+
+## Pitfalls
+- Never write letters as plain chat text or a plain draft when a kind fits: people expect
+  the letterhead, references and signature block.
+- Keep the same kind and field names for repeated jobs (monthly invoices, warning letters):
+  the office learns the job and repeats it without the model.
+- Warning, show cause and termination letters: facts and dates only, no opinions.
 """,
     ),
 ]

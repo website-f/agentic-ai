@@ -1369,6 +1369,10 @@ FOLLOWS = {
     "move_files": "file_document",
     "tag_files": "file_document",
     "create_folder": "file_document",
+    # P150b: a designed document is drafting a document: the same answer as draft_document;
+    # its catalogue follows list_templates.
+    "make_document": "draft_document",
+    "document_kinds": "list_templates",
 }
 
 BROWSER_TOOLS = tuple(n for n in TOOLS if n.startswith("browser_"))
@@ -1556,6 +1560,12 @@ TOOLS.update({t.name: t for t in OFFICE_EDIT_TOOLS})
 from .design_tools import DESIGN_TOOLS  # noqa: E402
 
 TOOLS.update({t.name: t for t in DESIGN_TOOLS})
+
+# P150b: designed letters, forms, business and tender documents from ready templates (the
+# model gives the facts; the template does the layout), PDF + Word on the letterhead.
+from .make_doc_tools import MAKE_DOC_TOOLS  # noqa: E402
+
+TOOLS.update({t.name: t for t in MAKE_DOC_TOOLS})
 
 # P31: the person's own computer (their own AI only): find, read, copy files in and out.
 from .pc_tools import PC_TOOLS  # noqa: E402

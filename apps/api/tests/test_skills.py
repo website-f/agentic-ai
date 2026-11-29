@@ -120,6 +120,8 @@ async def test_index_in_prompt_body_on_demand(client: httpx.AsyncClient, llm, te
         "clean-spreadsheet",
         # P149b: posters from ready templates (agents/design_tools.py)
         "design-poster",
+        # P150b: designed letters, forms and tender papers (agents/make_doc_tools.py)
+        "designed-documents",
         # P92 the ePerolehan tender procedure (skills/eperolehan.py)
         "eperolehan-tender",
     }
