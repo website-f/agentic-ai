@@ -36,9 +36,23 @@ const HOW: Record<Person['how'], { tone: 'ok' | 'info' | 'warn' | 'neutral'; tex
   top: { tone: 'ok', text: 'Top of the group' },
 };
 
+/**
+ * P152 (Fitri, 30 Nov 2026: "why in org chart, when i click me, it shows fauzan? it supposed to show me (system dev),
+ * same like global admins"): owners, admins and the developer open Prima as its CEO record, so Prima's "me" is the
+ * CEO. The office says who is really looking; the chart marks and finds their own box, or nobody (Me then opens My
+ * place, which the office answers for them). Lines brought "under you" stay with the CEO's own view.
+ */
+function asViewer(c: Chart, self: { shared: boolean; prima_id: string | null } | null): Chart {
+  if (!self?.shared) return c;
+  const mine = self.prima_id && c.people.some((p) => p.id === self.prima_id) ? self.prima_id : '';
+  return mine === c.meId ? c : { ...c, meId: mine, canBring: [] };
+}
+
 export function OrgChart() {
   const chart = useLoad(() => api.orgChart(), []);
-  if (chart.loading && !chart.data)
+  const self = useLoad(() => office.chartSelf().catch(() => null), []);
+  const shown = useMemo(() => (chart.data ? asViewer(chart.data, self.data) : null), [chart.data, self.data]);
+  if ((chart.loading && !chart.data) || (self.loading && !self.data))
     return (
       <div className="page org">
         <Loading what="the org chart" />
@@ -55,7 +69,7 @@ export function OrgChart() {
         </div>
       </div>
     );
-  return <Screen c={chart.data} />;
+  return <Screen c={shown ?? chart.data} />;
 }
 
 function Screen({ c }: { c: Chart }) {
@@ -85,7 +99,7 @@ function Screen({ c }: { c: Chart }) {
     for (const list of m.values()) list.sort((a, b) => a.name.localeCompare(b.name));
     return m;
   }, [c, byId]);
-  const mine = children.get(c.meId) ?? [];
+  const mine = c.meId ? (children.get(c.meId) ?? []) : [];
   const setCount = c.people.filter((p) => p.how === 'set').length;
   const assumed = c.people.filter((p) => p.how === 'assumed').length;
   const showAssumed = () => {

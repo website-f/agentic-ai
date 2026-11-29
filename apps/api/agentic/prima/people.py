@@ -149,3 +149,37 @@ async def set_link(
         after={"prima_user_id": record.id} if record else None,
     )
     await db.commit()
+
+
+# ---------------------------------------------------------------- P152 who "you" are on the chart
+#
+# Fitri (30 Nov 2026: "why in org chart, when i click me, it shows fauzan? it supposed to show me
+# (system dev), same like global admins"). Owners, admins and the developer open Prima as its top
+# record (client.opens_as_top), so Prima's chart marks the CEO's box "You" and Me finds it. The
+# chart asks the office who is really looking (routers/prima.py chart-self): their own Prima staff
+# record, found as the links are (the Microsoft account IT gave it, a sign-in or work email on
+# it, else the only record with their name while nobody else here has it), never a record linked
+# to someone else; or none, when they are not on Prima's staff list (the chart then marks nobody).
+
+
+def chart_self(
+    m: Membership, user: User, persons: list[Person], staff: list[StaffRecord]
+) -> str | None:
+    """The Prima record that is this person on the chart, or None."""
+    taken = {p.link.prima_user_id for p in persons if p.link and p.user_id != user.id}
+    free = [r for r in staff if r.id not in taken and not r.closed]
+    oid = (m.ms_oid or "").lower()
+    if oid:
+        hit = [r for r in free if r.entra_oid and r.entra_oid == oid]
+        if len(hit) == 1:
+            return hit[0].id
+    emails = {e.strip().lower() for e in (user.email, m.work_email) if e and e.strip()}
+    hit = [r for r in free if r.email and r.email in emails]
+    if len(hit) == 1:
+        return hit[0].id
+    key = name_key(user.name or "")
+    if not key:
+        return None
+    hit = [r for r in free if name_key(r.name) == key]
+    same = sum(1 for p in persons if name_key(p.name) == key)
+    return hit[0].id if len(hit) == 1 and same <= 1 else None

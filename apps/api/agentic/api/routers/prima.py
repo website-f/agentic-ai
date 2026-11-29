@@ -464,6 +464,38 @@ async def opens_as_put(
     return await _opens_as_out(db, principal)
 
 
+@router.get("/chart-self")
+async def chart_self(
+    principal: Principal = Depends(current_principal), db: AsyncSession = Depends(get_db)
+) -> dict[str, object]:
+    """P152: who this person is on Prima's org chart. Owners, admins and the developer open
+    Prima as its top record (client.opens_as_top), so Prima's own "me" is the CEO; the chart
+    marks and finds this record instead (people.chart_self), or nobody when they have none.
+    shared is false for everyone else: Prima's "me" is already them."""
+    ws = principal.workspace_id
+    m = await db.get(Membership, (ws, principal.user.id))
+    if m is None or not client.enabled(ws) or not client.opens_as_top(m) or client.opens_own(m):
+        return {"shared": False, "prima_id": None}
+    try:
+        staff = await _staff_cached()
+    except PrimaError:
+        return {"shared": True, "prima_id": None}
+    persons = await people.people(db, ws)
+    return {"shared": True, "prima_id": people.chart_self(m, principal.user, persons, staff)}
+
+
+_STAFF_TTL = 120.0  # seconds: the chart opens often, staff records change rarely
+_staff_at: tuple[float, list[client.StaffRecord]] | None = None
+
+
+async def _staff_cached() -> list[client.StaffRecord]:
+    global _staff_at
+    now = time.monotonic()
+    if _staff_at is None or now - _staff_at[0] > _STAFF_TTL:
+        _staff_at = (now, await client.staff())
+    return _staff_at[1]
+
+
 async def _started() -> float:
     """P148d: when the office began on this call (declared first, so before the sign-in check)."""
     return time.perf_counter()

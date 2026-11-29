@@ -403,6 +403,9 @@ const id = encodeURIComponent;
 
 export const office = {
   me: () => officeFetch<OfficeMe>('GET', '/api/auth/me'),
+  /** P152: who is really looking at Prima's org chart. Owners, admins and the developer open Prima as its CEO record
+   * (shared), so the chart marks their own staff record (prima_id) or, when they have none, nobody. */
+  chartSelf: () => officeFetch<{ shared: boolean; prima_id: string | null }>('GET', '/api/prima/chart-self'),
 
   // Organization (routers/org.py)
   companies: () => officeFetch<OfficeCompany[]>('GET', '/api/branches'),

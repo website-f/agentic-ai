@@ -483,7 +483,7 @@ export function OrgCanvas({
           </button>
         </div>
         <div className="oc-tools" role="group" aria-label="Chart tools">
-          <button type="button" className="btn btn-sm" onClick={() => goTo(c.meId)} title="Find me">
+          <button type="button" className="btn btn-sm" onClick={() => (byId.has(c.meId) ? goTo(c.meId) : setMode('me'))} title="Find me">
             <CrosshairIcon size={16} aria-hidden="true" />
             <span className="hide-sm">Me</span>
           </button>
