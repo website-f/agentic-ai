@@ -6140,7 +6140,7 @@ export const SCREEN_GUIDES: ScreenGuide[] = [
     "view": "orgchart",
     "title": "Org chart",
     "what": "Who reports to whom. Work, help, team memos, claim checks, time slips and leave go to the manager shown here. A head puts staff under themselves, or under someone in their own line, with a reason.",
-    "who": "Office staff. Group leaders, the HR Director and central HR see the whole group; everyone else sees their own line: the people above them and everyone under them. The CEO or the HR Director (Chief of Staff or Deputy) can set any line and names the head and deputy of each department and central company.",
+    "who": "Office staff and officers (supervisors). Group leaders, the HR Director and central HR see the whole group; everyone else sees their own line: the people above them and everyone under them. Officers only look at their own line; changing lines stays with heads, the HR Director and the CEO. The CEO or the HR Director (Chief of Staff or Deputy) can set any line and names the head and deputy of each department and central company.",
     "tabs": [],
     "tasks": [
       {
@@ -6184,6 +6184,202 @@ export const SCREEN_GUIDES: ScreenGuide[] = [
       }
     ],
     "notes": "Nobody sets their own line, and a head cannot move their own manager or anyone outside their line or unit. A move between two heads goes to the HR Director. Every change needs a reason and is kept in the audit log. Guards and site devices are not on the chart. If the page says the org chart settings are not installed, the lines come from each job and changes are refused until IT runs the module."
+  },
+  {
+    "view": "members",
+    "title": "Members and organization",
+    "what": "The Agentic Office's own people screens inside Prima: everyone who signs in to the office, their role, company and department, the companies and departments, what each office role may do, and who runs the office.",
+    "who": "Shown to people the office lets manage members or their own team. Each tab shows only what the office lets you do: team rights cover your own team, member rights everyone. Organization rights add companies and departments. Only owners change what roles may do; owners, global admins and IT support manage who runs the office.",
+    "tabs": [
+      {
+        "name": "Organization",
+        "what": "The companies and their departments."
+      },
+      {
+        "name": "Members and roles",
+        "what": "Everyone who signs in: status, role, company and job title."
+      },
+      {
+        "name": "Roles and access",
+        "what": "What each office role may do."
+      },
+      {
+        "name": "Office access",
+        "what": "Who runs the office, sign-in help and \"Sign in as a role\"."
+      }
+    ],
+    "tasks": [
+      {
+        "task": "How to add a member",
+        "steps": [
+          "Open \"Members and roles\" and press \"Add member\".",
+          "Fill \"Name\" and \"Email\", choose the \"Role\", \"Company\" and \"Department\", and press \"Add member\". Press \"Copy\" to pass on the temporary password."
+        ]
+      },
+      {
+        "task": "How to change a member",
+        "steps": [
+          "In \"Members and roles\" open the person.",
+          "Under \"Change\" edit \"Name\", \"Email\", \"Job title\" or \"Reports to\" and press \"Save\".",
+          "\"Email a sign-in password\" or \"Reset Microsoft link\" helps them sign in; \"Remove\" takes them off."
+        ]
+      },
+      {
+        "task": "How to change what a role may do (owner)",
+        "steps": [
+          "Open \"Roles and access\", pick the \"Role\" and tick or untick the permissions.",
+          "Press \"Save changes\", read what each role gets or loses, and press \"Save changes\" again."
+        ]
+      },
+      {
+        "task": "How to see what another role sees",
+        "steps": [
+          "In \"Office access\" under \"Sign in as a role\" choose the \"Role\", \"Company\" and \"Department\".",
+          "Press \"Sign in as this role\". A bar at the bottom brings you back."
+        ]
+      }
+    ],
+    "terms": [
+      {
+        "term": "Not signed in yet",
+        "means": "Added, but the person has not signed in once."
+      }
+    ],
+    "notes": "Companies, departments and people are kept in Prima: the office follows Prima every 30 minutes, so new people appear by themselves. Owners, global admins and IT support are the office's own; Prima never changes them. Changing someone's email means they sign in again."
+  },
+  {
+    "view": "posts",
+    "title": "Staff posts",
+    "what": "Every post (jawatan) in the group, top down: who fills it, who it reports to, how many are under them and what the post must do. A post here is a job, not a guard post at a site.",
+    "who": "Office staff. Group leaders, the HR Director and central HR see every name; everyone else sees all posts and duties, but names only in their own line. Only the Chief of Staff, the Deputy Chief of Staff or the CEO set a post, job description lines, a company sector or a planned number.",
+    "tabs": [],
+    "tasks": [
+      {
+        "task": "How to find a post and what it must do",
+        "steps": [
+          "In \"Post map\" press a group such as \"Leaders\" or \"Company offices\", or type in \"Find a post, unit or name\".",
+          "Press \"Duties\" on the row: what the post must do, who holds it and who is under each holder. \"Close\" folds it.",
+          "Your own post, your manager and the staff under you are in \"My post\"."
+        ]
+      },
+      {
+        "task": "How to set a staff member's post (CoS, DCoS or CEO)",
+        "steps": [
+          "In \"Set a staff member's post\" choose the \"Staff member\" and the \"Post\".",
+          "Fill what the post asks for, such as \"Company\", \"Finance team\" or \"Regions covered\". \"Job title\" may stay empty.",
+          "Write the \"Reason\" and press \"Set post\". A post that handles money waits for a second of the CoS, DCoS or CEO on \"Integrity checks\"."
+        ]
+      },
+      {
+        "task": "How to add job description lines (CoS, DCoS or CEO)",
+        "steps": [
+          "Press \"Duties\" on the post.",
+          "Type one line each in \"HR job description lines for this post (one per line, at most 20)\", write the \"Reason\" and press \"Save job description\".",
+          "To change the planned number, fill \"Least\" and \"Most\", the \"Reason\", and press \"Save planned number\"."
+        ]
+      },
+      {
+        "task": "How to set a company sector (CoS, DCoS or CEO)",
+        "steps": [
+          "In \"Company sectors\" choose \"New sector\" or a sector in \"Sector\", and fill \"Sector name\".",
+          "Tick up to 5 companies, choose the \"Sector head\" (a Company Manager of one of them), write the \"Reason\" and press \"Save sector\"."
+        ]
+      }
+    ],
+    "terms": [
+      {
+        "term": "Vacant / Short / Over plan",
+        "means": "Nobody holds the post, fewer than planned hold it, or more than planned."
+      },
+      {
+        "term": "Dotted lines",
+        "means": "Who else the post works with or answers to for one subject; not the line manager."
+      },
+      {
+        "term": "Who does what (RACI)",
+        "means": "R prepares, A decides last, C is consulted or approves first, I is told."
+      }
+    ],
+    "notes": "A new post changes the person's screens and approvals at once, and is kept in \"Post changes\". Nobody sets their own post, a leader's post or the CEO's. Moving into a company office post ends the person's other company access. \"Structure checks\" only flag; Prima never moves anyone. If the page says setting posts is not installed, the table shows each account's post and changes are refused."
+  },
+  {
+    "view": "training",
+    "title": "Train my team",
+    "what": "Coach the people under you on each line of their post in three signed steps, hand over a post, and run a 90-day track for new managers. Prima only flags; it never rates, moves, pays or disciplines anyone.",
+    "who": "Office staff. You coach the people under you on the org chart; your own manager may stand in. Nobody signs their own lines. A new manager's track is started and signed by their own manager, the HR Director or the CEO, never by the new manager. The HR Director, central HR and the group leaders also see the whole group.",
+    "tabs": [
+      {
+        "name": "My team",
+        "what": "The people under you and how many lines each does alone."
+      },
+      {
+        "name": "My new manager track",
+        "what": "Your own 90-day track, if you are on one."
+      },
+      {
+        "name": "Teams under me",
+        "what": "The managers under you, their teams and track."
+      },
+      {
+        "name": "Whole group",
+        "what": "Every manager (HR and the group leaders)."
+      },
+      {
+        "name": "Handovers",
+        "what": "Handovers to and from you, and \"Write a handover\"."
+      },
+      {
+        "name": "My own skills",
+        "what": "Your post, your coach and your lines."
+      }
+    ],
+    "tasks": [
+      {
+        "task": "How to coach and sign a step",
+        "steps": [
+          "Open \"My team\" and press the person.",
+          "On a line press \"Sign\" for the next step: \"Shown how\", then \"Did it with the manager\", then \"Does it alone\".",
+          "Write what you coached. For \"Does it alone\" also write what you saw them do alone. Press \"Sign\"."
+        ]
+      },
+      {
+        "task": "How to start and sign the new manager track",
+        "steps": [
+          "Open \"Teams under me\" and open the person.",
+          "Choose the \"Start date\", write the \"Reason\" and press \"Start the track\".",
+          "On each habit you saw, press \"Sign\", write \"What you saw\" and press \"Sign\"."
+        ]
+      },
+      {
+        "task": "How to write a handover",
+        "steps": [
+          "Open \"Handovers\". Choose \"To the new holder\", and \"Handover of\" if it is for someone who was under you.",
+          "Fill \"Open work\", \"Contacts (who to call for what)\" and \"How things are done\", one line each. Press \"Send the handover\"."
+        ]
+      },
+      {
+        "task": "How to answer a handover (new holder)",
+        "steps": [
+          "Open \"Handovers\" and read it.",
+          "Press \"I got it all\", or write in \"Your answer\" what is missing and press \"Something is missing\"."
+        ]
+      }
+    ],
+    "terms": [
+      {
+        "term": "Does it alone",
+        "means": "The last step; the line is done. Each step is signed once, in order."
+      },
+      {
+        "term": "No sign since",
+        "means": "30 days with no new sign while lines remain."
+      },
+      {
+        "term": "Overdue",
+        "means": "A track habit not signed by its day (30, 60 or 90)."
+      }
+    ],
+    "notes": "The lines come from the post on Staff posts; \"This post has no lines yet\" means HR has not added any there. If there is no \"Sign\" button, the person is not on your line in the Org chart: ask the HR Director. Never write passwords in a handover. If the screen says Train my team is not switched on, you see the lists but signing waits."
   },
   {
     "view": "shared-logins",
@@ -6345,6 +6541,61 @@ export const SCREEN_GUIDES: ScreenGuide[] = [
       }
     ],
     "notes": "Nothing is changed on this page; it only reads the records. Lines show record numbers only, never names or IC. \"Nothing to fix. Well done.\" means no problems were found. A line that is correct cannot be marked checked yet."
+  },
+  {
+    "view": "integrity",
+    "title": "Integrity checks",
+    "what": "Checks that stop the common ways to fool Prima: bank results, first salaries, client slips, clock photos, samples, the office code, money posts, exits, overpayments, price revisions, the access review and the week of the CEO account. Nothing punishes anyone; a person looks at each line.",
+    "who": "Each person sees only the parts for their post. Finance loads bank results; the Finance Director or the CEO reviews lines that differ. HR and Finance see the HR part; the HR Director confirms first salaries, releases final pay and reviews access. Company managers (and the COO) confirm client slips and clock photos. Company managers and admin executives show the office code. ACT draws the samples. The CoS, DCoS or CEO decide money posts. The Chairman, Vice Chairman, CEO and ACT Director see the CEO's week.",
+    "tabs": [],
+    "tasks": [
+      {
+        "task": "How to load what the bank paid (Finance)",
+        "steps": [
+          "In \"What the bank paid\" pick the month in \"Choose a paid month\" and choose the bank's CSV file.",
+          "Press \"Load and match\". Whoever marked the month paid cannot load it.",
+          "Finance Director or CEO: on lines that differ, write a comment and press \"Explained\" or \"Send to ACT\"."
+        ]
+      },
+      {
+        "task": "How to confirm a first salary (HR Director)",
+        "steps": [
+          "In \"Real person before the first salary\" choose the hired applicant, or \"Seen in person (attach a photo)\" and add the photo.",
+          "Write the comment and press \"Confirm real person\"."
+        ]
+      },
+      {
+        "task": "How to confirm a client slip (company manager)",
+        "steps": [
+          "In \"Client slips to confirm\" call the client. Type \"Who you spoke to, and their post\" and a comment.",
+          "Press \"Client confirmed\" or \"Client did not confirm\"."
+        ]
+      },
+      {
+        "task": "How to show the office code (company office)",
+        "steps": [
+          "In \"Office code for today\" press \"Show today's code\" and put it at the door. Staff type it after clocking in."
+        ]
+      },
+      {
+        "task": "How to decide a money post (CoS, DCoS or CEO)",
+        "steps": [
+          "In \"Money posts waiting for a second person\" write a comment.",
+          "Press \"Confirm and set\" or \"Refuse\". The person who asked cannot decide it; they may press \"Withdraw (asker)\"."
+        ]
+      }
+    ],
+    "terms": [
+      {
+        "term": "Proof-of-life sample",
+        "means": "A few staff and guards Prima picks each quarter; the company manager or OM sees each one in person with a photo."
+      },
+      {
+        "term": "Exit clearance",
+        "means": "Final pay waits until the leaver's account is closed and devices, store items, advances and overpayments are settled."
+      }
+    ],
+    "notes": "Samples stay the same however often the screen is opened. \"There is nothing for your post here\" means none of these checks is yours. \"Not installed yet\" means the checks are off and pay, clocks and posts work as before. In the access review press \"Keep\" or \"Needs a change\", then raise the change in Accounts and access."
   },
   {
     "view": "assistant",
