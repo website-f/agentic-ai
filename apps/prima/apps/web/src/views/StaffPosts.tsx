@@ -656,7 +656,11 @@ function SetPost({ m, onDone }: { m: Map; onDone: () => void }) {
                     areaStates,
                     reason,
                   }),
-                `${person?.name ?? "Staff member"} is now ${t?.label ?? "in the new post"}.`,
+                // Agentic Office (P151): a money post waits for a second CoS, DCoS or CEO (integrity module); say so.
+                (r) =>
+                  (r as { pending?: boolean } | undefined)?.pending
+                    ? `${person?.name ?? "Staff member"} as ${t?.label ?? "the new post"}: waiting for a second person to confirm it (Integrity checks).`
+                    : `${person?.name ?? "Staff member"} is now ${t?.label ?? "in the new post"}.`,
               )
               .then(
                 (r) =>
