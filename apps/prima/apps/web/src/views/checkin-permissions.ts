@@ -79,6 +79,15 @@ export function locationProblem(e: { code?: number } | null | undefined): Locati
   return e.code === 1 ? 'denied' : e.code === 3 ? 'timeout' : 'unavailable';
 }
 
+/**
+ * P150: the browser refused the location (code 1) although the site itself is allowed: then it is the device's own
+ * location setting that is off (Windows Location services, Mac Location Services for the browser, phone Location), not
+ * Prima's permission. Shown as 'unavailable' so the help points at the device setting instead of the site setting.
+ */
+export function blockedBy(problem: LocationProblem, siteState: PermState): LocationProblem {
+  return problem === 'denied' && siteState === 'granted' ? 'unavailable' : problem;
+}
+
 export const LOCATION_PROBLEM_TEXT: Record<LocationProblem, string> = {
   denied: 'Location is blocked for Prima. Allow it with the steps below, then tap Try again.',
   unavailable: 'Your phone could not find its location. Turn on Location (GPS) in the phone settings, step near a window or outside, then try again.',
@@ -99,6 +108,17 @@ export function deviceKind(p: Platform, coarsePointer = false): Device {
   if (p.ownApp || p.os === 'android' || p.os === 'ios') return 'phone';
   if (p.os === 'windows' || p.os === 'mac') return 'computer';
   return coarsePointer ? 'phone' : 'computer';
+}
+
+/** P150: this device's system and kind (phone or computer), from the browser; a phone when it cannot tell. */
+export function thisDevice(): { os: Platform['os']; device: Device } {
+  try {
+    const p = detectPlatform(navigator.userAgent, navigator.maxTouchPoints ?? 0);
+    const coarse = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
+    return { os: p.os, device: deviceKind(p, coarse) };
+  } catch {
+    return { os: 'other', device: 'phone' };
+  }
 }
 
 /** Where a computer's location switch is. */

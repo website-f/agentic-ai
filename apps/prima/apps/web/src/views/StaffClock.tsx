@@ -19,6 +19,7 @@ import { api, type MyStaffClock, type StaffClockBoard } from '../api';
 import { Card, Empty, PageHead, Person, Search, Stat, Stats } from '../kit';
 import { Chip, Drawer, ErrorNotice, Loading, dateTimeLabel, useAction, useLoad, type Tone } from '../ui';
 import { gps, type Fix } from './Camera';
+import { locationProblemText, thisDevice } from './checkin-permissions';
 import { MyRemoteSection, RemoteBoardView } from './Remote';
 import { FaceCapture, FaceChallengeCapture } from './FaceCheck';
 import { FlexPanel } from './HrLeave';
@@ -124,7 +125,11 @@ export function MyClockView() {
   const loc = LOCATION[data.state];
   const ping = async () => {
     const f = await placeFix(where, data.base);
-    if (f.lat === null) throw new Error('The phone gave no location.');
+    if (f.lat === null) {
+      // P150: say why and how to fix it on this device (a laptop's location switch is in its own settings).
+      const d = thisDevice();
+      throw new Error(f.problem ? locationProblemText(f.problem, d.device, d.os) : 'This device gave no location. Allow location and try again.');
+    }
     const r = (await api.staffPing({ lat: f.lat, lng: f.lng!, accuracyM: f.accuracyM, capturedAt: fromMs(Date.now()) })) as {
       accepted: boolean;
       remote?: boolean;

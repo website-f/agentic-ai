@@ -1,11 +1,11 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { CameraIcon, CameraRotateIcon, XIcon } from '@phosphor-icons/react';
 import { FACE_DESCRIPTOR_LEN } from '@prima/core';
 import { PermissionHelp } from './PermissionHelp';
 import { useBackClose } from '../back-close';
 import { CAMERA_PROBLEM_TEXT, cameraProblem, type CameraProblem } from './checkin-permissions';
-import { listCameras, openCamera, stopStream, whenIdle } from './camera-stream';
+import { cameraDevice, fitSize, listCameras, openCamera, previewFit, stopStream, toScreen, whenIdle, type Fit } from './camera-stream';
 import '../styles/camera.css';
 import '../styles/checkin.css';
 
@@ -47,9 +47,14 @@ function testDescriptor(): number[] {
   return Array.from({ length: FACE_DESCRIPTOR_LEN }, (_, i) => Math.round(Math.sin(i + 1) * 1000) / 10000);
 }
 
+/**
+ * The photo: the whole camera frame, as the camera took it (not mirrored). P150: a laptop's wide frame is kept wide
+ * (854x480 at most), so the face is as large in the photo as before and nothing is cut off; a phone's 480x640 is as before.
+ */
+const SNAP_LONG = 854;
+const SNAP_SHORT = 480;
 function snapshot(v: HTMLVideoElement): string {
-  const w = Math.min(640, v.videoWidth || 640);
-  const h = v.videoWidth ? Math.round((v.videoHeight * w) / v.videoWidth) : 480;
+  const { w, h } = v.videoWidth && v.videoHeight ? fitSize(v.videoWidth, v.videoHeight, SNAP_LONG, SNAP_SHORT) : { w: 640, h: 480 };
   const c = document.createElement('canvas');
   c.width = w;
   c.height = h;
@@ -112,6 +117,9 @@ export function FaceCapture({
   );
 }
 
+/** A landscape frame (a laptop webcam). */
+const wide = (v: HTMLVideoElement) => v.videoWidth > v.videoHeight * 1.2;
+
 type Tone = 'idle' | 'adjust' | 'ok';
 interface Status {
   text: string;
@@ -122,26 +130,22 @@ interface Status {
 const READY: Status = { text: 'Face found', sub: 'Tap the button to take the photo', tone: 'ok' };
 
 /**
- * Where the face sits against the oval. The video fills the screen (object-fit: cover), so the engine's box is scaled
- * and, for the front camera, mirrored before it is compared with the oval on screen.
+ * Where the face sits against the oval. On a phone the video fills the screen (object-fit: cover); on a computer the
+ * whole frame is shown (contain, P150). The engine's box is scaled the same way and, for the front camera, mirrored
+ * before it is compared with the oval on screen.
  */
 function judge(
   box: { x: number; y: number; width: number; height: number } | null,
   v: HTMLVideoElement,
   oval: DOMRect,
   mirrored: boolean,
+  fit: Fit,
 ): Status {
   if (!box) return { text: 'Show your face', sub: 'Look at the screen in good light', tone: 'adjust' };
-  const r = v.getBoundingClientRect();
-  const vw = v.videoWidth || 1;
-  const vh = v.videoHeight || 1;
-  const scale = Math.max(r.width / vw, r.height / vh);
-  const dx = r.left + (r.width - vw * scale) / 2;
-  const dy = r.top + (r.height - vh * scale) / 2;
-  const w = box.width * scale;
-  const left = mirrored ? r.left + r.width - (dx - r.left + (box.x + box.width) * scale) : dx + box.x * scale;
-  const cx = left + w / 2;
-  const cy = dy + (box.y + box.height / 2) * scale;
+  const s = toScreen(box, v.getBoundingClientRect(), v.videoWidth, v.videoHeight, fit, mirrored);
+  const w = s.width;
+  const cx = s.x + w / 2;
+  const cy = s.y + s.height / 2;
   const ox = oval.left + oval.width / 2;
   const oy = oval.top + oval.height / 2;
   const size = w / oval.width;
@@ -179,6 +183,8 @@ function FaceCamera({
   const [engineOk, setEngineOk] = useState(__DEMO__ || photoOnly);
   const [busy, setBusy] = useState(false);
   const [mirrored, setMirrored] = useState(true);
+  // P150: a computer shows the webcam's whole wide frame; a phone fills the screen as before.
+  const fit = useMemo(() => previewFit(cameraDevice()), []);
   const [cameras, setCameras] = useState<MediaDeviceInfo[]>([]);
   const [deviceId, setDeviceId] = useState<string | null>(null);
   const [status, setStatus] = useState<Status>({ text: 'Opening the camera', tone: 'idle' });
@@ -295,9 +301,10 @@ function FaceCamera({
       if (v && o && v.readyState >= 2 && !working.current && !reviewing.current) {
         try {
           const faceapi = await engine();
-          const d = await faceapi.detectSingleFace(v, new faceapi.TinyFaceDetectorOptions({ inputSize: 224, scoreThreshold: 0.5 }));
+          // P150: a wide laptop frame is squeezed into the engine's square; a larger square keeps the face as large.
+          const d = await faceapi.detectSingleFace(v, new faceapi.TinyFaceDetectorOptions({ inputSize: fit === 'contain' && wide(v) ? 320 : 224, scoreThreshold: 0.5 }));
           if (!off && !working.current) {
-            const s = judge(d?.box ?? null, v, o.getBoundingClientRect(), mirrored);
+            const s = judge(d?.box ?? null, v, o.getBoundingClientRect(), mirrored, fit);
             steady.current = s.tone === 'idle' ? steady.current + 1 : 0;
             setStatus(steady.current >= 2 ? READY : s);
           }
@@ -312,7 +319,7 @@ function FaceCamera({
       off = true;
       window.clearTimeout(timer);
     };
-  }, [ready, engineOk, mirrored]);
+  }, [ready, engineOk, mirrored, fit]);
 
   // The capture itself is unchanged: one face with its descriptor, a second look 0.7 s later for movement, the photo.
   const take = async () => {
@@ -327,14 +334,16 @@ function FaceCamera({
         return setReview({ photo: snapshot(v), descriptor: __DEMO__ ? testDescriptor() : [], live: __DEMO__ });
       }
       const faceapi = await engine();
-      const opts = new faceapi.TinyFaceDetectorOptions({ inputSize: 320, scoreThreshold: 0.5 });
+      const opts = new faceapi.TinyFaceDetectorOptions({ inputSize: fit === 'contain' && wide(v) ? 416 : 320, scoreThreshold: 0.5 });
       const first = await faceapi.detectSingleFace(v, opts).withFaceLandmarks(true).withFaceDescriptor();
       if (!first) throw new Error('No face found. Face the camera in good light and try again.');
       await new Promise((r) => setTimeout(r, 700));
       const second = await faceapi.detectSingleFace(v, opts).withFaceLandmarks(true);
       const a = first.landmarks.positions;
       const b = second?.landmarks.positions ?? [];
-      const moved = b.length === a.length ? a.reduce((n, p, i) => n + Math.hypot(p.x - b[i].x, p.y - b[i].y), 0) / a.length : 0;
+      // P150: measured at the photo's size, so a laptop's larger frame needs no more movement than a phone's.
+      const per = fitSize(v.videoWidth || 640, v.videoHeight || 480, SNAP_LONG, SNAP_SHORT).scale;
+      const moved = b.length === a.length ? (a.reduce((n, p, i) => n + Math.hypot(p.x - b[i].x, p.y - b[i].y), 0) / a.length) * per : 0;
       setStatus({ text: 'Face found', sub: 'Photo taken', tone: 'ok' });
       setFlash((n) => n + 1);
       setReview({ photo: snapshot(v), descriptor: Array.from(first.descriptor), live: moved > 0.8 && moved < 40 });
@@ -384,8 +393,8 @@ function FaceCamera({
 
   return createPortal(
     <div ref={dialog} className="cam" role="dialog" aria-modal="true" aria-label={title} data-tone={review ? 'ok' : status.tone} tabIndex={-1}>
-      <video ref={video} className="cam-video" data-mirror={mirrored ? 'yes' : undefined} playsInline muted autoPlay />
-      {review && <img className="cam-review" src={review.photo} alt="The photo you took" />}
+      <video ref={video} className="cam-video" data-mirror={mirrored ? 'yes' : undefined} data-fit={fit} playsInline muted autoPlay />
+      {review && <img className="cam-review" data-fit={fit} src={review.photo} alt="The photo you took" />}
       <div className="cam-frame" aria-hidden="true">
         <div ref={oval} className="cam-oval">
           {waiting && <span className="cam-spinner" />}
@@ -545,6 +554,7 @@ function ChallengeCamera({
   const [err, setErr] = useState<string | null>(null);
   const [step, setStep] = useState<{ n: number; of: number; kind: Step } | null>(null);
   const [shots, setShots] = useState(0);
+  const fit = useMemo(() => previewFit(cameraDevice()), []);
   const close = useRef(onClose);
   close.current = onClose;
   useBackClose(true, () => close.current());
@@ -623,7 +633,7 @@ function ChallengeCamera({
 
   return createPortal(
     <div ref={dialog} className="cam" role="dialog" aria-modal="true" aria-label={title} data-tone={step ? 'ok' : err ? 'adjust' : 'idle'} tabIndex={-1}>
-      <video ref={video} className="cam-video" data-mirror="yes" playsInline muted autoPlay />
+      <video ref={video} className="cam-video" data-mirror="yes" data-fit={fit} playsInline muted autoPlay />
       <div className="cam-frame" aria-hidden="true">
         <div className="cam-oval">{!ready && !blocked && <span className="cam-spinner" />}</div>
       </div>

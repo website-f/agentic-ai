@@ -11,19 +11,21 @@ import { api } from '../api';
 import { Chip, useLoad } from '../ui';
 import { FaceCapture, type FaceResult } from './FaceCheck';
 import { PermissionHelp } from './PermissionHelp';
+import { fitSize } from './camera-stream';
 import { queryPermission, type PermState } from './checkin-permissions';
 
 /** What a check-in or check-out sends: the photo, or no camera with the reason. */
 export type ClockPhoto = { face: { image: string; descriptor: number[]; live: boolean }; noCamera: null } | { face: null; noCamera: { reason: string } };
 
-/** The photo made smaller (longest side `max` px, JPEG): about 30-60 kB instead of up to 2.5 MB. */
-export function compressPhoto(dataUrl: string, max = 480, quality = 0.72): Promise<string> {
+/**
+ * The photo made smaller (JPEG, about 30-60 kB instead of up to 2.5 MB), its shape kept: a phone's portrait photo is
+ * 360x480 as before; P150: a laptop's wide photo is 640x360, the whole frame (it was cut to 4:3 before).
+ */
+export function compressPhoto(dataUrl: string, quality = 0.72): Promise<string> {
   return new Promise((resolve) => {
     const img = new Image();
     img.onload = () => {
-      const scale = Math.min(1, max / Math.max(img.naturalWidth || max, img.naturalHeight || max));
-      const w = Math.max(1, Math.round((img.naturalWidth || max) * scale));
-      const h = Math.max(1, Math.round((img.naturalHeight || max) * scale));
+      const { w, h } = fitSize(img.naturalWidth || 480, img.naturalHeight || 360, 640, 360);
       const c = document.createElement('canvas');
       c.width = w;
       c.height = h;

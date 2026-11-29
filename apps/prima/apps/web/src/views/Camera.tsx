@@ -3,8 +3,11 @@ import { EVIDENCE_PLACE_LABEL, EVIDENCE_TIME_LABEL, fromMs, type EvidencePhoto }
 import { api, type PhotoInput } from '../api';
 import { Chip, ErrorNotice, dateTimeLabel, useAction } from '../ui';
 import { openCamera } from './camera-stream';
+import { bestFix } from './best-fix';
+import { queryPermission, type LocationProblem } from './checkin-permissions';
 
-export type Fix = { lat: number | null; lng: number | null; accuracyM: number | null };
+/** A location reading; `problem` says why there is none (P150). */
+export type Fix = { lat: number | null; lng: number | null; accuracyM: number | null; problem?: LocationProblem | null };
 type TestPlace = 'site' | 'away' | 'none' | 'gps';
 
 export const TIME = new Intl.DateTimeFormat('en-GB', {
@@ -18,15 +21,13 @@ export const TIME = new Intl.DateTimeFormat('en-GB', {
   hour12: false,
 });
 
+/**
+ * One location reading. P150 (laptops have no GPS): the best of the quick Wi-Fi or network answer, a precise watch and a
+ * network watch within a few seconds (best-fix.ts), with its real accuracy; was one precise-only request that often
+ * gave a laptop nothing. No reading: no point, with the reason.
+ */
 export function gps(): Promise<Fix> {
-  return new Promise((resolve) => {
-    if (!navigator.geolocation) return resolve({ lat: null, lng: null, accuracyM: null });
-    navigator.geolocation.getCurrentPosition(
-      (p) => resolve({ lat: p.coords.latitude, lng: p.coords.longitude, accuracyM: Math.round(p.coords.accuracy) }),
-      () => resolve({ lat: null, lng: null, accuracyM: null }),
-      { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 },
-    );
-  });
+  return bestFix(typeof navigator === 'undefined' ? undefined : navigator.geolocation, {}, () => queryPermission('location'));
 }
 
 /** Burns the time, GPS fix and reference into the bottom of the picture, so the stamp travels with the photo. */

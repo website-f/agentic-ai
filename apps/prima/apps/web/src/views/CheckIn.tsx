@@ -25,6 +25,7 @@ import { PermissionHelp } from './PermissionHelp';
 import { ClockPhotoStep, type ClockPhoto } from './ClockPhoto';
 import { MovementView } from './Movement';
 import {
+  blockedBy,
   detectPlatform,
   deviceKind,
   LOCATION_PROBLEM_TEXT,
@@ -204,6 +205,8 @@ const FAST_MS = 3_000;
  * limit by then, it stops here and shows the guess with what to do (good readings still settle by the P120 rules).
  */
 const COMPUTER_WAIT_MS = 10_000; // P123: was 20 s
+/** P150: a reading within the limit that could not be shown to be new (never sent as the check-in place). */
+const STALE_TEXT = 'Your location could not be confirmed as current. Tap Try again.';
 
 /** Demo only: a pretend device sending the readings of the chosen test place, so the real search and its map run on
  * screen: a rough first guess, then closer readings. 'wifi': a computer with only a Wi-Fi guess, kilometres wide. */
@@ -363,7 +366,8 @@ function CheckinFlow({ me, onClose, onDone }: { me: MyCheckin; onClose: () => vo
       }
       const fix = { lat: end.lat, lng: end.lng, accuracyM: end.accuracyM };
       // Rough readings are never sent as a check-in: the person tries again (the server refuses them too).
-      if (end.kind === 'rough' || fix.accuracyM > me.maxAccuracyM) return setLoc({ phase: 'rough', fix, text: roughText(fix.accuracyM) });
+      if (end.kind === 'rough' || fix.accuracyM > me.maxAccuracyM)
+        return setLoc({ phase: 'rough', fix, text: fix.accuracyM > me.maxAccuracyM ? roughText(fix.accuracyM) : STALE_TEXT });
       void check(fix);
     };
     const review = () => {
@@ -375,11 +379,15 @@ function CheckinFlow({ me, onClose, onDone }: { me: MyCheckin; onClose: () => vo
       if (f && f.accuracyM <= me.maxAccuracyM && elapsed >= (f.accuracyM <= rules.goodM ? QUICK_MS : FAST_MS)) return finish();
       if (device === 'computer' && elapsed >= COMPUTER_WAIT_MS && (!f || f.accuracyM > me.maxAccuracyM) && bestEstimate(readings, since)) finish();
     };
-    const take = (p: GeolocationPosition) => {
+    const take = (p: GeolocationPosition, asked = false) => {
       if (done) return;
       setPerm('granted');
       // The phone's own time of the reading; a clock far off is replaced by now (the search is under a minute).
-      const at = Math.abs(p.timestamp - Date.now()) < 120_000 ? p.timestamp : Date.now();
+      // P150: an answer to a watch is new (maximumAge 0), or at most FRESH_MS old by the browser's own promise: a
+      // laptop's browser may stamp its Wi-Fi location with the time the Wi-Fi around it last changed (minutes ago when it
+      // sits still), which made every reading look old, so a laptop never found itself. The one quick answer (up to a
+      // minute old) keeps its own time.
+      const at = asked || Math.abs(p.timestamp - Date.now()) >= 120_000 ? Date.now() : p.timestamp;
       readings.push({ lat: p.coords.latitude, lng: p.coords.longitude, accuracyM: p.coords.accuracy, at });
       const f = current();
       // P122: the map shows the best there is from the first reading on, even a rough one (never sent as such).
@@ -394,8 +402,14 @@ function CheckinFlow({ me, onClose, onDone }: { me: MyCheckin; onClose: () => vo
       if (problem === 'denied') {
         done = true;
         stopWatch.current();
-        setPerm('denied');
-        return setLoc({ phase: 'problem', problem });
+        // P150: refused although Prima is allowed: the computer's (or phone's) own location setting is off, so the help
+        // points at that setting (Windows: Settings > Privacy & security > Location) instead of the browser's.
+        void queryPermission('location').then((s) => {
+          const why = blockedBy(problem, s);
+          if (why === 'denied') setPerm('denied');
+          setLoc({ phase: 'problem', problem: why });
+        });
+        return;
       }
       // The quick first answer failing says nothing yet: the watch keeps looking.
       if (!fromWatch) return;
@@ -406,19 +420,19 @@ function CheckinFlow({ me, onClose, onDone }: { me: MyCheckin; onClose: () => vo
       stopWatch.current();
       setLoc({ phase: 'problem', problem });
     };
-    const id = geo.watchPosition(take, (err) => fail(err, true), { enableHighAccuracy: true, maximumAge: 0, timeout: LONG_WAIT_MS });
+    const id = geo.watchPosition((p) => take(p, true), (err) => fail(err, true), { enableHighAccuracy: true, maximumAge: 0, timeout: LONG_WAIT_MS });
     // P123: a second watch on the quick network location (Wi-Fi, cell): indoors it answers in a second or two while
     // the GPS is still looking; both go through the same rules.
     let quickWatch: number | null = null;
     try {
-      quickWatch = geo.watchPosition(take, () => undefined, { enableHighAccuracy: false, maximumAge: FRESH_MS, timeout: LONG_WAIT_MS });
+      quickWatch = geo.watchPosition((p) => take(p, true), () => undefined, { enableHighAccuracy: false, maximumAge: FRESH_MS, timeout: LONG_WAIT_MS });
     } catch {
       quickWatch = null;
     }
     // P122: a quick first answer (Wi-Fi or network, or one the browser already has, up to a minute old) in parallel, so
     // the map shows where the person is at once. It goes through the same rules: too old or too rough, it is shown only.
     try {
-      geo.getCurrentPosition(take, (err) => fail(err, false), { enableHighAccuracy: false, maximumAge: 60_000, timeout: 10_000 });
+      geo.getCurrentPosition((p) => take(p), (err) => fail(err, false), { enableHighAccuracy: false, maximumAge: 60_000, timeout: 10_000 });
     } catch {
       /* the watch still runs */
     }

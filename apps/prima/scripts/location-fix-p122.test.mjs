@@ -167,8 +167,9 @@ test('every new check-in sentence reads in Bahasa Melayu (and the mix)', () => {
 test('the check-in screen keeps rough readings out of a check-in and asks quickly in parallel', () => {
   const flow = fs.readFileSync(path.join(src, 'views/CheckIn.tsx'), 'utf8');
   assert.match(flow, /end\.kind === 'rough' \|\| fix\.accuracyM > me\.maxAccuracyM/);
-  assert.match(flow, /getCurrentPosition\(take, .*\{ enableHighAccuracy: false, maximumAge: 60_000/);
-  assert.match(flow, /watchPosition\(take, .*\{ enableHighAccuracy: true, maximumAge: 0/);
+  // P150: the watches pass `true` (their answers are new, whatever time a laptop's browser stamps on them).
+  assert.match(flow, /getCurrentPosition\(\(p\) => take\(p\), .*\{ enableHighAccuracy: false, maximumAge: 60_000/);
+  assert.match(flow, /watchPosition\(\(p\) => take\(p, true\), .*\{ enableHighAccuracy: true, maximumAge: 0/);
   // Only the 'ready' phase (a server preview of a fix within the limit) leads to the confirm step.
   assert.match(flow, /const preview = loc\.phase === 'ready' \? loc\.preview : null;/);
   assert.match(flow, /\{step === 'confirm' && preview && fix && \(/);

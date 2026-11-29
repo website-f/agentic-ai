@@ -6786,6 +6786,9 @@ const ROWS: Row[] = [
   ['No location within 100 m yet. On a computer, turn on Windows location and Wi-Fi; on a phone, allow precise location for Prima.', 'Belum ada lokasi dalam lingkungan 100 m. Di komputer, hidupkan lokasi Windows dan Wi-Fi; di telefon, benarkan lokasi tepat untuk Prima.', null],
   ['Location only approximate (100 to 300 m)', 'Lokasi hanya anggaran (100 hingga 300 m)', null],
   ['No location precise enough yet. On a computer, turn on Windows location and Wi-Fi; on a phone, allow precise location for Prima.', 'Belum ada lokasi yang cukup tepat. Di komputer, hidupkan lokasi Windows dan Wi-Fi; di telefon, benarkan lokasi tepat untuk Prima.', null],
+  // P150: clock-in location on a laptop (CheckIn.tsx, StaffClock.tsx)
+  ['Your location could not be confirmed as current. Tap Try again.', 'Lokasi anda tidak dapat disahkan sebagai terkini. Tekan Cuba lagi.', 'Location anda tak dapat disahkan sebagai terkini. Tekan Try again.'],
+  ['This device gave no location. Allow location and try again.', 'Peranti ini tidak memberikan lokasi. Benarkan lokasi dan cuba lagi.', 'Device ini tak bagi location. Allow location dan cuba lagi.'],
 ];
 
 const DICT = new Map<string, [string, string]>();

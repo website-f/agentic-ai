@@ -572,3 +572,9 @@
     opacity: 0;
   }
 }
+
+/* P150: on a computer the webcam's whole wide frame is shown (and the photo to keep), never cut to fill the screen. */
+.cam-video[data-fit='contain'],
+.cam-review[data-fit='contain'] {
+  object-fit: contain;
+}
