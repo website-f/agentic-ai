@@ -53,6 +53,15 @@ export const SOPS_PEOPLE: Sop[] = [
         where: MY_LEAVE,
       },
       {
+        who: T('Company Manager (staff of a licensed company)', 'Pengurus Syarikat (staf syarikat berlesen)'),
+        does: T(
+          'Authorises the request with a comment, or refuses it; it then waits for HR. When the company has no open Company Manager account, this step is skipped and the request goes straight to HR.',
+          'Membenarkan permohonan dengan komen, atau menolaknya; ia kemudian menunggu HR. Jika syarikat tiada akaun Pengurus Syarikat yang aktif, langkah ini dilangkau dan permohonan terus pergi kepada HR.',
+        ),
+        where: HR_LEAVE,
+        decision: true,
+      },
+      {
         who: T('HR Administrator', 'Pentadbir HR'),
         does: T('Approves or refuses with a comment.', 'Meluluskan atau menolak dengan komen.'),
         where: HR_LEAVE,
@@ -99,9 +108,17 @@ export const SOPS_PEOPLE: Sop[] = [
         'The CEO can switch the Vice Chairman’s step off on Home, with a reason; HR’s approval is then final.',
         'CEO boleh mematikan langkah Naib Pengerusi di Laman Utama, dengan sebab; kelulusan HR kemudian menjadi muktamad.',
       ),
+      T(
+        'The leave list says when a company has no Company Manager and the request went straight to HR. If a Company Manager is added later, requests still waiting go back to that step; an acting Company Manager counts for the acting dates.',
+        'Senarai cuti menyatakan apabila syarikat tiada Pengurus Syarikat dan permohonan terus pergi kepada HR. Jika Pengurus Syarikat ditambah kemudian, permohonan yang masih menunggu kembali ke langkah itu; Pengurus Syarikat pemangku dikira bagi tarikh pemangkuan.',
+      ),
+      T(
+        'A waiting request can be withdrawn, and approved leave cancelled or cut short, with a reason (see “Withdraw, cancel or cut short leave”).',
+        'Permohonan yang menunggu boleh ditarik balik, dan cuti yang diluluskan dibatalkan atau dipendekkan, dengan sebab (lihat “Tarik balik, batal atau pendekkan cuti”).',
+      ),
     ],
     status: 'in_force',
-    source: { doc: 'docs/HR_PHASE3.md', decided: 'Fauzan, 1 and 2 Nov 2026; B3, 14 Nov 2026' },
+    source: { doc: 'docs/HR_PHASE3.md', decided: 'Fauzan, 1 and 2 Nov 2026; B3, 14 Nov 2026; 29 Nov 2026 (no Company Manager: straight to HR)' },
     words: 'leave cuti annual tahunan sick sakit mc hospital maternity bersalin paternity apply mohon vice chairman naib pengerusi',
   },
   {
@@ -138,6 +155,14 @@ export const SOPS_PEOPLE: Sop[] = [
         where: at('attendance', 'Attendance › Day sheet', 'Kehadiran › Helaian harian', 'day'),
       },
       {
+        who: T('Company Manager', 'Pengurus Syarikat'),
+        does: T(
+          'Sees the alert by name on Home only when nobody has acted for 30 minutes; younger alerts show as one line, “N guard alerts with the officers now”.',
+          'Melihat amaran itu mengikut nama di Laman Utama hanya apabila tiada sesiapa bertindak selama 30 minit; amaran yang lebih baharu dipaparkan sebagai satu baris, “N guard alerts with the officers now”.',
+        ),
+        where: at('home', 'Home', 'Laman Utama'),
+      },
+      {
         who: T('Company manager or supervisor', 'Pengurus syarikat atau penyelia'),
         does: T(
           'Records a disciplinary step for repeated absence. Prima suggests the handbook step but never issues it.',
@@ -158,13 +183,14 @@ export const SOPS_PEOPLE: Sop[] = [
         'A late arrival or early leave the company excused, with its reason and proof, counts in full for pay.',
         'Lewat tiba atau balik awal yang dimaafkan syarikat, dengan sebab dan bukti, dikira penuh untuk gaji.',
       ),
+      T('A guard who is already alerting is not listed a second time as a no-show.', 'Pengawal yang sedang dalam amaran tidak disenaraikan kali kedua sebagai tidak hadir.'),
     ],
     status: 'in_force',
     statusNote: T(
       'Guard attendance still comes from the JA Group app for about a year (from Nov 2026); the JA app sends it to Prima.',
       'Kehadiran pengawal masih datang daripada aplikasi JA Group selama kira-kira setahun (dari Nov 2026); aplikasi JA menghantarnya ke Prima.',
     ),
-    source: { doc: 'docs/system/04-workflows.md', decided: 'W2; Fauzan, 4 Nov 2026 (JA for about a year)' },
+    source: { doc: 'docs/system/04-workflows.md', decided: 'W2; Fauzan, 4 Nov 2026 (JA for about a year); 29 Nov 2026 (rule ATT-ESCALATE-CM, docs/STAFF_EASE.md)' },
     words: 'no show tidak hadir absent alert amaran pic replacement pengganti discipline disiplin warning amaran attendance kehadiran',
   },
   {
@@ -229,14 +255,18 @@ export const SOPS_PEOPLE: Sop[] = [
         'Jam kerja yang ditutup oleh Prima, atau yang pintu menunjukkan anda keluar sebelum log keluar, tidak dikira sebagai masa ganti.',
       ),
       T('You may cancel a slip still waiting, or an approved slip before its day.', 'Anda boleh membatalkan slip yang masih menunggu, atau slip yang diluluskan sebelum harinya.'),
+      T(
+        'A slip has a “What for”. “My own matters” works as above. “Official work out of the office” says where you are going and may run the whole office day; the same person approves it with a comment and HR is told. Nothing is worked back and nothing is taken from leave.',
+        'Slip ada pilihan “What for”. “My own matters” berjalan seperti di atas. “Official work out of the office” menyatakan ke mana anda pergi dan boleh meliputi sepanjang hari pejabat; orang yang sama meluluskannya dengan komen dan HR dimaklumkan. Tiada jam perlu diganti dan tiada yang diambil daripada cuti.',
+      ),
     ],
     status: 'in_force',
     statusNote: T(
       'Not yet: the Staff clock board still shows the time away as a long break, and payroll does not read unpaid leave from slips yet.',
       'Belum lagi: papan Jam kerja staf masih menunjukkan masa keluar sebagai rehat panjang, dan gaji belum membaca cuti tanpa gaji daripada slip.',
     ),
-    source: { doc: 'docs/TIME_SLIP.md', decided: 'Fauzan, 4 Nov 2026' },
-    words: 'time slip slip masa keluar pejabat out of office urusan peribadi make up ganti jam',
+    source: { doc: 'docs/TIME_SLIP.md', decided: 'Fauzan, 4 Nov 2026; 28 Nov 2026 (official slips, docs/HR_APPROVAL_TEMPLATES.md)' },
+    words: 'time slip slip masa keluar pejabat out of office urusan peribadi make up ganti jam official rasmi urusan rasmi kebenaran keluar pejabat',
   },
   {
     id: 'hr-wfh',
@@ -319,10 +349,14 @@ export const SOPS_PEOPLE: Sop[] = [
     rules: [
       T('HR answers within 60 days; overdue answers turn red on HR’s Home.', 'HR menjawab dalam 60 hari; jawapan lewat menjadi merah di Laman Utama HR.'),
       T('Nobody answers their own request.', 'Tiada sesiapa menjawab permohonannya sendiri.'),
+      T(
+        'The staff member may withdraw the request, with a reason, until HR answers. The change is in the audit log.',
+        'Staf boleh menarik balik permohonan, dengan sebab, sehingga HR menjawab. Perubahan itu direkod dalam log audit.',
+      ),
     ],
     status: 'in_force',
-    source: { doc: 'docs/HR_PHASE3.md', decided: 'Fauzan, 2 Nov 2026' },
-    words: 'flexible fleksibel hours waktu days hari 60p working arrangement',
+    source: { doc: 'docs/HR_PHASE3.md', decided: 'Fauzan, 2 Nov 2026; 28 Nov 2026 (withdraw, docs/FLOW_GAPS.md gap 5)' },
+    words: 'flexible fleksibel hours waktu days hari 60p working arrangement withdraw tarik balik',
   },
   {
     id: 'hr-staff-overtime',
@@ -631,6 +665,14 @@ export const SOPS_PEOPLE: Sop[] = [
         ),
         where: HR_MOVE,
       },
+      {
+        who: T('HR', 'HR'),
+        does: T(
+          'Links each hired applicant to the staff record HR added (by staff number) and the start day. Until then the vacancy shows “hired, not yet on the staff records”.',
+          'Memautkan setiap pemohon yang diambil kepada rekod staf yang ditambah HR (mengikut nombor staf) dan hari mula. Sehingga itu jawatan kosong menunjukkan “hired, not yet on the staff records”.',
+        ),
+        where: HR_MOVE,
+      },
     ],
     rules: [
       T('Every step needs a comment.', 'Setiap langkah perlu komen.'),
@@ -643,13 +685,18 @@ export const SOPS_PEOPLE: Sop[] = [
         'Pemohon hanya dilihat oleh HR, Pengarah HR dan CEO. Tiada nombor IC, CV atau gambar disimpan.',
       ),
       T('Any edit sends the post back to draft and clears the approval.', 'Sebarang suntingan mengembalikan iklan kepada draf dan membatalkan kelulusan.'),
+      T('A staff record is linked to one applicant only.', 'Satu rekod staf dipautkan kepada seorang pemohon sahaja.'),
+      T(
+        'From 2 January 2027 an offer, a hire or “Mark filled” waits until the PERKESO vacancy notice is recorded (see “PERKESO vacancy notices”).',
+        'Mulai 2 Januari 2027 tawaran, pengambilan atau “Mark filled” menunggu sehingga notis kekosongan PERKESO direkod (lihat “Notis kekosongan PERKESO”).',
+      ),
     ],
     status: 'in_force',
     statusNote: T(
       'Social media and JobStreet are not connected: HR posts by hand and records the link.',
       'Media sosial dan JobStreet belum disambung: HR menyiarkan secara manual dan merekod pautan.',
     ),
-    source: { doc: 'docs/HR_PHASE3.md', decided: 'Fauzan, 2 and 5 Nov 2026; C2, 11 Nov 2026 (CEO signs central posts)' },
+    source: { doc: 'docs/HR_PHASE3.md', decided: 'Fauzan, 2 and 5 Nov 2026; C2, 11 Nov 2026 (CEO signs central posts); 29 Nov 2026 (hired applicant linked, docs/FLOW_GAPS.md batch 4)' },
     words: 'vacancy jawatan kosong job post iklan jawatan hiring pengambilan applicant pemohon interview temu duga recruit',
   },
   {
@@ -1260,8 +1307,20 @@ export const SOPS_PEOPLE: Sop[] = [
         'Perubatan termasuk pergigian hingga RM1,000 setahun, optik RM500 setiap 2 tahun, pemeriksaan tahunan berasingan, dan perjalanan pada kadar sekilometer yang diterbitkan. Valet parking tidak boleh dituntut.',
       ),
       T(
-        'The Chief of Staff publishes the mileage rates each month; travel cannot be claimed until they are published.',
-        'Ketua Staf menerbitkan kadar perbatuan setiap bulan; perjalanan tidak boleh dituntut sehingga kadar diterbitkan.',
+        'The Chief of Staff publishes the mileage rates. A month the Chief of Staff has not set runs on the last published rate for each vehicle, so travel can be claimed from the 1st; the Chief of Staff changes a rate only when it changes.',
+        'Ketua Staf menerbitkan kadar perbatuan. Bulan yang belum ditetapkan Ketua Staf menggunakan kadar terakhir yang diterbitkan bagi setiap kenderaan, jadi perjalanan boleh dituntut mulai 1hb; Ketua Staf menukar kadar hanya apabila ia berubah.',
+      ),
+      T(
+        'Whoever decides a claim at its current step (Chief of Staff, HR, company head or COO) may send it back to fix, saying what to fix. The staff member, or HR who entered it, may withdraw it before it is approved.',
+        'Sesiapa yang memutuskan tuntutan pada langkah semasanya (Ketua Staf, HR, ketua syarikat atau COO) boleh memulangkannya untuk dibetulkan, dengan menyatakan apa yang perlu dibetulkan. Staf, atau HR yang memasukkannya, boleh menariknya balik sebelum ia diluluskan.',
+      ),
+      T(
+        'A claim sent back or withdrawn puts its receipts back in the wallet and frees the trip, so you claim again with the same receipts; it no longer counts against the yearly limits.',
+        'Tuntutan yang dipulangkan atau ditarik balik mengembalikan resitnya ke dompet dan membebaskan perjalanan, jadi anda boleh menuntut semula dengan resit yang sama; ia tidak lagi dikira dalam had tahunan.',
+      ),
+      T(
+        'A trip still waiting can be withdrawn, and an approved trip that will not be made cancelled, with the reason, by the staff member or HR who entered it. A claimed trip is not cancelled: withdraw the claim first.',
+        'Perjalanan yang masih menunggu boleh ditarik balik, dan perjalanan yang diluluskan tetapi tidak jadi dibuat boleh dibatalkan, dengan sebab, oleh staf atau HR yang memasukkannya. Perjalanan yang sudah dituntut tidak dibatalkan: tarik balik tuntutan dahulu.',
       ),
       T(
         'A receipt is claimed within 60 days of its date and goes into one claim only; the wallet warns when 7 days or less are left.',
@@ -1270,8 +1329,8 @@ export const SOPS_PEOPLE: Sop[] = [
       T('The company head and HR may check in any order; nobody verifies their own claim.', 'Ketua syarikat dan HR boleh menyemak dalam apa-apa urutan; tiada sesiapa mengesahkan tuntutannya sendiri.'),
     ],
     status: 'in_force',
-    source: { doc: 'docs/STAFF_RECEIPT_WALLET.md', decided: 'Fauzan, 26 Oct and 2 Nov 2026' },
-    words: 'claim tuntutan medical perubatan dental pergigian optical optik travel perjalanan mileage perbatuan receipt resit wallet dompet',
+    source: { doc: 'docs/STAFF_RECEIPT_WALLET.md', decided: 'Fauzan, 26 Oct and 2 Nov 2026; 28-29 Nov 2026 (send back, withdraw, trips: docs/FLOW_GAPS.md); 29 Nov 2026 (rule CLAIM-RATE-CARRY)' },
+    words: 'claim tuntutan medical perubatan dental pergigian optical optik travel perjalanan mileage perbatuan receipt resit wallet dompet send back pulang withdraw tarik balik trip cancel batal',
   },
   {
     id: 'hr-handover',
@@ -1384,13 +1443,29 @@ export const SOPS_PEOPLE: Sop[] = [
         'Jadual KWSP atau PERKESO baharu dimuatkan oleh HR atau Kewangan dan disemak oleh orang kedua sebelum digunakan (Gaji staf › Jadual KWSP dan PERKESO).',
       ),
       T('Guards and officers are paid from the JA Group app, not here.', 'Pengawal dan pegawai dibayar daripada aplikasi JA Group, bukan di sini.'),
+      T(
+        'The PCB estimate uses the tax bands and individual relief of the wage month’s year of assessment. From YA 2027: 18% for RM70,001 to RM100,000, 24% for RM100,001 to RM150,000, 30% above RM1 million, and relief of RM12,000. The real PCB still comes from LHDN’s e-PCB.',
+        'Anggaran PCB menggunakan jalur cukai dan pelepasan individu bagi tahun taksiran bulan gaji itu. Mulai TT 2027: 18% bagi RM70,001 hingga RM100,000, 24% bagi RM100,001 hingga RM150,000, 30% melebihi RM1 juta, dan pelepasan RM12,000. PCB sebenar tetap daripada e-PCB LHDN.',
+      ),
+      T(
+        'Group board pay (Chairman, Vice Chairman, CEO, COO, ACT Director, Finance Director, Asset Director, Operations Director): the company pays the EPF employee share instead of deducting it, and no SOCSO, EIS or LINDUNG is worked out. The PCB check on the share the company pays shows only to the CEO.',
+        'Gaji lembaga kumpulan (Pengerusi, Naib Pengerusi, CEO, COO, Pengarah ACT, Pengarah Kewangan, Pengarah Aset, Pengarah Operasi): syarikat membayar caruman KWSP pekerja dan tidak memotongnya, dan tiada PERKESO, SIP atau LINDUNG dikira. Semakan PCB atas bahagian yang dibayar syarikat hanya dipaparkan kepada CEO.',
+      ),
+      T(
+        'EPF is never charged on overtime, on pay for work on rest days and public holidays, or on a board payment to a director (director allowance, director management allowance). SOCSO, EIS and LINDUNG still count that pay.',
+        'KWSP tidak dikenakan atas lebih masa, bayaran kerja pada hari rehat dan cuti umum, atau bayaran lembaga kepada pengarah (elaun pengarah, elaun pengurusan pengarah). PERKESO, SIP dan LINDUNG tetap mengira bayaran itu.',
+      ),
+      T(
+        'Pay fixed after payday (arrears, salary the bank did not pay) and the bank and statutory files have their own guides: “Fixing pay after payday” and “Staff payroll files for the bank, KWSP and PERKESO”.',
+        'Pembetulan gaji selepas hari gaji (tunggakan, gaji yang tidak dibayar bank) dan fail bank serta berkanun ada panduan sendiri: “Membetulkan gaji selepas hari gaji” dan “Fail gaji staf untuk bank, KWSP dan PERKESO”.',
+      ),
     ],
     status: 'trial',
     statusNote: T(
       'November and December 2026 salaries are paid the old way while Prima runs side by side (the learning period to about 18 Jan 2027).',
       'Gaji November dan Disember 2026 dibayar cara lama sementara Prima berjalan seiring (tempoh pembelajaran hingga kira-kira 18 Jan 2027).',
     ),
-    source: { doc: 'docs/HR_PHASE3.md', decided: 'Fauzan, 1 Nov 2026; 15 Nov 2026 (side by side)' },
+    source: { doc: 'docs/HR_PHASE3.md', decided: 'Fauzan, 1 Nov 2026; 15 Nov 2026 (side by side); 29 Nov 2026 (Budget 2027 PCB bands, board pay, EPF on overtime)' },
     words: 'payroll gaji salary staff staf payslip slip gaji epf kwsp socso perkeso pcb eis zakat bank',
   },
   {
@@ -1447,6 +1522,10 @@ export const SOPS_PEOPLE: Sop[] = [
       T(
         'A new salary account is used only after the HR Director and Finance both verify it; a refusal clears the waiting account.',
         'Akaun gaji baharu hanya digunakan selepas Pengarah HR dan Kewangan kedua-duanya mengesahkannya; penolakan mengosongkan akaun yang menunggu.',
+      ),
+      T(
+        'Once the integrity checks are installed (module integrity-v1), the second sign-off on a new salary account is refused when another active person already has that account, and ACT sees a list of shared accounts.',
+        'Setelah semakan integriti dipasang (modul integrity-v1), pengesahan kedua bagi akaun gaji baharu ditolak jika orang aktif lain sudah menggunakan akaun itu, dan ACT melihat senarai akaun yang dikongsi.',
       ),
       T(
         'The start date cannot be before the first day of last month; only one change can wait per person.',
@@ -1623,13 +1702,21 @@ export const SOPS_PEOPLE: Sop[] = [
         'A guard whose absence still waits for the OD or OGM decision is left out and paid in a later run; everyone else is paid on time.',
         'Pengawal yang ketidakhadirannya masih menunggu keputusan OD atau OGM dikecualikan dan dibayar dalam larian kemudian; yang lain dibayar tepat pada masanya.',
       ),
+      T(
+        'The run is checked guard by guard against the salary file JA uploads (JA uploads › Salary file, also under Upload on every screen); without it, against JA’s company totals from the feed.',
+        'Larian disemak pengawal demi pengawal berbanding fail gaji yang dimuat naik JA (Muat naik JA › Fail gaji, juga di bawah Upload pada setiap skrin); tanpanya, berbanding jumlah syarikat JA daripada suapan.',
+      ),
+      T(
+        'EPF is never charged on overtime or on pay for work on rest days and public holidays; SOCSO, EIS and LINDUNG still count it. The PCB estimate uses the bands of the wage month’s year of assessment.',
+        'KWSP tidak dikenakan atas lebih masa atau bayaran kerja pada hari rehat dan cuti umum; PERKESO, SIP dan LINDUNG tetap mengiranya. Anggaran PCB menggunakan jalur tahun taksiran bulan gaji itu.',
+      ),
     ],
     status: 'trial',
     statusNote: T(
       'Prima takes over guard pay on 1 Aug 2027. Until then the JA Group app pays guards; each run here is a trial compared with JA, cannot be marked paid, and its bank file says not to upload it.',
       'Prima mengambil alih gaji pengawal pada 1 Ogos 2027. Sebelum itu aplikasi JA Group membayar pengawal; setiap larian di sini ialah percubaan yang dibandingkan dengan JA, tidak boleh ditanda dibayar, dan fail banknya menyatakan jangan dimuat naik.',
     ),
-    source: { doc: 'docs/GUARD_PAY_RUN.md', decided: 'Fauzan, 5, 6, 8, 11 and 15 Nov 2026' },
+    source: { doc: 'docs/GUARD_PAY_RUN.md', decided: 'Fauzan, 5, 6, 8, 11 and 15 Nov 2026; 29 Nov 2026 (checked against JA’s salary file; no EPF on overtime, rest or public holiday pay)' },
     words: 'guard pay gaji pengawal payroll run larian officer pegawai payslip slip gaji coo bank ja',
   },
   {
@@ -1878,6 +1965,10 @@ export const SOPS_PEOPLE: Sop[] = [
       ),
       T('Approval is not a payout; a stored signature is never proof of payment.', 'Kelulusan bukan bayaran; tandatangan yang disimpan tidak sekali-kali bukti bayaran.'),
       T('Budgeted under Miscellaneous payroll expenses.', 'Dibajetkan di bawah Perbelanjaan gaji pelbagai.'),
+      T(
+        'From 1 Oct 2027, cash for a company whose tax profile is not SME shows a warning that cash salary is not tax-deductible from YA 2028. It is a warning only; nothing is blocked.',
+        'Mulai 1 Okt 2027, tunai bagi syarikat yang profil cukainya bukan PKS memaparkan amaran bahawa gaji tunai tidak boleh ditolak cukai mulai TT 2028. Ia amaran sahaja; tiada yang disekat.',
+      ),
     ],
     status: 'draft',
     statusNote: T(
@@ -1886,5 +1977,803 @@ export const SOPS_PEOPLE: Sop[] = [
     ),
     source: { doc: 'docs/MANUAL_GUARD_CASH_SPEC.md', decided: 'Fauzan, 8 Nov 2026' },
     words: 'exceptional cash tunai luar biasa guard pengawal support sokongan doa director office pejabat pengarah excel',
+  },
+
+  // ---------------------------------------------------------------- P150: Fauzan's flows of 28-29 Nov 2026
+  {
+    id: 'hr-leave-change',
+    app: 'hr',
+    title: T('Withdraw, cancel or cut short leave', 'Tarik balik, batal atau pendekkan cuti'),
+    purpose: T(
+      'A leave request is withdrawn while it waits; approved leave is cancelled before it starts, or cut short when the person comes back early. The days go back to the balance at once.',
+      'Permohonan cuti ditarik balik semasa ia menunggu; cuti yang diluluskan dibatalkan sebelum bermula, atau dipendekkan apabila orang itu kembali awal. Hari cuti dikembalikan ke baki serta-merta.',
+    ),
+    start: MY_LEAVE,
+    starter: T(
+      'The person, or whoever may ask for their leave (staff: their line manager or HR; guards: the company office or a JV branch manager)',
+      'Orang itu, atau sesiapa yang boleh memohon cuti bagi pihaknya (staf: pengurus barisnya atau HR; pengawal: pejabat syarikat atau pengurus cawangan JV)',
+    ),
+    steps: [
+      {
+        who: T('The person, their line manager or HR (guards: the company office or JV branch manager)', 'Orang itu, pengurus barisnya atau HR (pengawal: pejabat syarikat atau pengurus cawangan JV)'),
+        does: T('Withdraws a request that is still waiting, with a reason. A withdrawn request can no longer be decided.', 'Menarik balik permohonan yang masih menunggu, dengan sebab. Permohonan yang ditarik balik tidak boleh diputuskan lagi.'),
+        where: MY_LEAVE,
+      },
+      {
+        who: T('The same people, or whoever decides that leave', 'Orang yang sama, atau sesiapa yang memutuskan cuti itu'),
+        does: T('Cancels approved leave that has not started, with a reason.', 'Membatalkan cuti yang diluluskan tetapi belum bermula, dengan sebab.'),
+        where: HR_LEAVE,
+      },
+      {
+        who: T('The same people, or whoever decides that leave', 'Orang yang sama, atau sesiapa yang memutuskan cuti itu'),
+        does: T(
+          'Records “Back early” on approved leave that has started and is not over: the new last day, with a reason. Prima keeps the first dates on the record and works out the days again.',
+          'Merekod “Back early” pada cuti yang diluluskan, sudah bermula dan belum tamat: hari terakhir baharu, dengan sebab. Prima menyimpan tarikh asal dalam rekod dan mengira semula hari cuti.',
+        ),
+        where: HR_LEAVE,
+      },
+    ],
+    rules: [
+      T('A reason is always given, and every change is in the audit log.', 'Sebab sentiasa diberi, dan setiap perubahan direkod dalam log audit.'),
+      T(
+        'Days already taken are never given back: the new last day is yesterday at the earliest.',
+        'Hari yang sudah diambil tidak dikembalikan: hari terakhir baharu paling awal ialah semalam.',
+      ),
+      T(
+        'Days are worked out again as working days for office staff, and as calendar days for guards and for maternity, paternity and hospital leave.',
+        'Hari dikira semula sebagai hari bekerja bagi staf pejabat, dan sebagai hari kalendar bagi pengawal serta cuti bersalin, cuti isteri bersalin dan cuti hospital.',
+      ),
+      T('A withdrawn or cancelled medical certificate may be used again.', 'Sijil cuti sakit daripada permohonan yang ditarik balik atau dibatalkan boleh digunakan semula.'),
+    ],
+    status: 'in_force',
+    source: { doc: 'docs/FLOW_GAPS.md', decided: 'Fauzan, 28 Nov 2026 (decision card “All 9 gaps”, gap 1)' },
+    words: 'leave cuti withdraw tarik balik cancel batal back early balik awal cut short pendekkan mc',
+  },
+  {
+    id: 'hr-mandatory-leave',
+    app: 'hr',
+    title: T('Mandatory leave for money posts', 'Cuti wajib bagi jawatan yang mengendalikan wang'),
+    purpose: T(
+      'Each year the Chief of Staff names the staff in money posts who must take a block of annual leave in a row, and Prima shows who has taken it.',
+      'Setiap tahun Ketua Staf menamakan staf dalam jawatan yang mengendalikan wang yang mesti mengambil cuti tahunan berturut-turut, dan Prima menunjukkan siapa yang sudah mengambilnya.',
+    ),
+    start: at('home', 'Home › Mandatory leave', 'Laman Utama › Cuti wajib'),
+    starter: T('The Chief of Staff', 'Ketua Staf'),
+    steps: [
+      {
+        who: T('Chief of Staff', 'Ketua Staf'),
+        does: T(
+          'Lists the staff in money posts for the year and the days in a row of annual leave each must take (3 to 15), with a reason.',
+          'Menyenaraikan staf dalam jawatan yang mengendalikan wang bagi tahun itu dan bilangan hari cuti tahunan berturut-turut yang mesti diambil setiap orang (3 hingga 15), dengan sebab.',
+        ),
+        where: at('home', 'Home › Mandatory leave', 'Laman Utama › Cuti wajib'),
+      },
+      {
+        who: T('Listed staff member', 'Staf yang disenaraikan'),
+        does: T('Sees their own line and asks for the leave in the usual way.', 'Melihat barisnya sendiri dan memohon cuti seperti biasa.'),
+        where: MY_LEAVE,
+      },
+      {
+        who: T('Prima', 'Prima'),
+        does: T(
+          'Shows each person as taken, booked or not yet, from approved annual leave. Leave next to leave, or over a weekend, counts as one block.',
+          'Menunjukkan setiap orang sebagai sudah diambil, sudah ditempah atau belum, daripada cuti tahunan yang diluluskan. Cuti bersambung dengan cuti, atau merentasi hujung minggu, dikira sebagai satu blok.',
+        ),
+        where: at('home', 'Home › Mandatory leave', 'Laman Utama › Cuti wajib'),
+      },
+    ],
+    rules: [
+      T('HR, the CEO and the Deputy Chief of Staff see the list; each listed person sees only their own line.', 'HR, CEO dan Timbalan Ketua Staf melihat senarai; setiap orang yang disenaraikan hanya melihat barisnya sendiri.'),
+      T('Prima never books the leave.', 'Prima tidak sekali-kali menempah cuti itu.'),
+    ],
+    status: 'draft',
+    statusNote: T('Its database module (five-gaps-v1) is not installed on the live system yet.', 'Modul pangkalan datanya (five-gaps-v1) belum dipasang pada sistem langsung.'),
+    source: { doc: 'docs/FLOW_GAPS.md', decided: 'Fauzan, 29 Nov 2026 (batch 5: “Let cos set it”, rule FIVE-GAPS)' },
+    words: 'mandatory leave cuti wajib money post jawatan wang chief of staff ketua staf block berturut-turut',
+  },
+  {
+    id: 'hr-perkeso-vacancy',
+    app: 'hr',
+    title: T('PERKESO vacancy notices', 'Notis kekosongan PERKESO'),
+    purpose: T(
+      'From 2 January 2027 the employer tells PERKESO of every vacancy before it is filled, and again within 7 days after it is filled; Prima keeps the references.',
+      'Mulai 2 Januari 2027 majikan memaklumkan PERKESO setiap kekosongan sebelum ia diisi, dan sekali lagi dalam 7 hari selepas ia diisi; Prima menyimpan rujukannya.',
+    ),
+    start: HR_MOVE,
+    starter: T('HR, or the employer’s company manager (the CEO for a central post)', 'HR, atau pengurus syarikat majikan (CEO bagi jawatan pusat)'),
+    steps: [
+      {
+        who: T('HR or company manager', 'HR atau pengurus syarikat'),
+        does: T('Tells PERKESO of the vacancy through MYFutureJobs before it is filled.', 'Memaklumkan PERKESO tentang kekosongan melalui MYFutureJobs sebelum ia diisi.'),
+        outside: true,
+      },
+      {
+        who: T('HR or company manager (the CEO for a central post)', 'HR atau pengurus syarikat (CEO bagi jawatan pusat)'),
+        does: T('Records the notice on the vacancy with the reference PERKESO gave.', 'Merekod notis pada jawatan kosong itu bersama rujukan yang diberi PERKESO.'),
+        where: HR_MOVE,
+      },
+      {
+        who: T('Prima', 'Prima'),
+        does: T(
+          'Holds an offer, a hire or “Mark filled” until the first notice is recorded. Once the post is filled, shows the second notice as due in 7 days, red when late.',
+          'Menahan tawaran, pengambilan atau “Mark filled” sehingga notis pertama direkod. Selepas jawatan diisi, menunjukkan notis kedua perlu dalam 7 hari, merah apabila lewat.',
+        ),
+        where: HR_MOVE,
+      },
+      {
+        who: T('HR or company manager', 'HR atau pengurus syarikat'),
+        does: T(
+          'Tells PERKESO that the post is filled, then records that notice with its reference.',
+          'Memaklumkan PERKESO bahawa jawatan telah diisi, kemudian merekod notis itu bersama rujukannya.',
+        ),
+        where: HR_MOVE,
+      },
+    ],
+    rules: [
+      T(
+        'Law: Employment Insurance System Act s.45F, in force 2 January 2027. A post counts as filled when it is closed as filled or the last place is hired.',
+        'Undang-undang: Akta Sistem Insurans Pekerjaan s.45F, berkuat kuasa 2 Januari 2027. Jawatan dikira diisi apabila ia ditutup sebagai diisi atau tempat terakhir diambil.',
+      ),
+      T('Prima never files with PERKESO itself.', 'Prima tidak sekali-kali membuat pemfailan dengan PERKESO sendiri.'),
+    ],
+    status: 'in_force',
+    source: { doc: 'docs/FLOW_GAPS.md', decided: 'Fauzan, 29 Nov 2026 (“Yes do”, rule HR-PERKESO-VACANCY)' },
+    words: 'perkeso vacancy kekosongan notice notis eis sip myfuturejobs 45f hire pengambilan filled diisi',
+  },
+  {
+    id: 'hr-staff-post',
+    app: 'hr',
+    title: T('Setting a staff member’s post', 'Menetapkan jawatan staf'),
+    purpose: T(
+      'One table of every post in the group, who fills it, who it reports to and what it must do and approve; the Chief of Staff, the Deputy or the CEO sets a person’s post directly with a reason.',
+      'Satu jadual setiap jawatan dalam kumpulan, siapa yang mengisinya, kepada siapa ia melapor dan apa yang mesti dibuat serta diluluskan; Ketua Staf, Timbalan atau CEO menetapkan jawatan seseorang secara terus dengan sebab.',
+    ),
+    start: at('posts', 'Staff posts', 'Jawatan staf'),
+    starter: T('Chief of Staff, Deputy Chief of Staff or CEO', 'Ketua Staf, Timbalan Ketua Staf atau CEO'),
+    steps: [
+      {
+        who: T('Chief of Staff, Deputy or CEO', 'Ketua Staf, Timbalan atau CEO'),
+        does: T(
+          'Chooses the person and the post, with the details the post needs (company for an office post, Finance team, ACT team, side, regions, states) and a reason. It changes at once.',
+          'Memilih orang dan jawatan, bersama butiran yang diperlukan jawatan itu (syarikat bagi jawatan pejabat, pasukan Kewangan, pasukan ACT, bahagian, wilayah, negeri) dan sebab. Ia berubah serta-merta.',
+        ),
+        where: at('posts', 'Staff posts › Set a staff member’s post', 'Jawatan staf › Tetapkan jawatan staf'),
+      },
+      {
+        who: T('A second person: Chief of Staff, Deputy or CEO', 'Orang kedua: Ketua Staf, Timbalan atau CEO'),
+        does: T(
+          'For a post that handles money, pay, stock or controlled items, confirms the same person, post and detail, or refuses it. The asker can withdraw it while it waits.',
+          'Bagi jawatan yang mengendalikan wang, gaji, stok atau barang terkawal, mengesahkan orang, jawatan dan butiran yang sama, atau menolaknya. Peminta boleh menariknya balik semasa ia menunggu.',
+        ),
+        where: at('integrity', 'Integrity checks › Money posts waiting for a second person', 'Semakan integriti › Jawatan wang menunggu orang kedua'),
+        decision: true,
+      },
+      {
+        who: T('Chief of Staff, Deputy or CEO', 'Ketua Staf, Timbalan atau CEO'),
+        does: T(
+          'Adds up to 20 job description lines to a post, and sets the planned number of any non-leader post, with a reason.',
+          'Menambah sehingga 20 baris huraian tugas pada sesuatu jawatan, dan menetapkan bilangan dirancang bagi mana-mana jawatan bukan pemimpin, dengan sebab.',
+        ),
+        where: at('posts', 'Staff posts', 'Jawatan staf'),
+      },
+      {
+        who: T('Group leaders, the HR Director and central HR', 'Pemimpin kumpulan, Pengarah HR dan HR pusat'),
+        does: T(
+          'See staff with no post, the post changes history, the structure checks and the “Who does what (RACI)” table.',
+          'Melihat staf tanpa jawatan, sejarah perubahan jawatan, semakan struktur dan jadual “Who does what (RACI)”.',
+        ),
+        where: at('posts', 'Staff posts', 'Jawatan staf'),
+      },
+    ],
+    rules: [
+      T('Nobody sets their own post, a leader’s or the CEO’s.', 'Tiada sesiapa menetapkan jawatannya sendiri, jawatan pemimpin atau jawatan CEO.'),
+      T(
+        'Not set here: leaders’ posts, posts set by their own decision (ACT Director, Asset Director, credit officer, branch manager) and patrolling and site officers (JA app).',
+        'Tidak ditetapkan di sini: jawatan pemimpin, jawatan yang ditetapkan melalui keputusan tersendiri (Pengarah ACT, Pengarah Aset, pegawai kredit, pengurus cawangan) dan pegawai peronda serta pegawai tapak (aplikasi JA).',
+      ),
+      T(
+        'Moving into a company office post sets the one company and ends the person’s other company access lines; moving out clears the company.',
+        'Berpindah ke jawatan pejabat syarikat menetapkan satu syarikat itu dan menamatkan baris akses syarikat lain bagi orang itu; berpindah keluar mengosongkan syarikat.',
+      ),
+      T(
+        'Everyone sees the posts and duties; names show only to group leaders, the HR Director and central HR, and to each person for their own line.',
+        'Semua orang melihat jawatan dan tugas; nama hanya dipaparkan kepada pemimpin kumpulan, Pengarah HR dan HR pusat, dan kepada setiap orang bagi barisnya sendiri.',
+      ),
+      T(
+        'Structure checks: at most 7 manager layers from the CEO to the front line, and a site officer wherever a patrolling officer has more than 30 guards rostered today. Prima never moves anyone.',
+        'Semakan struktur: paling banyak 7 lapisan pengurus dari CEO hingga barisan hadapan, dan pegawai tapak di mana-mana pegawai peronda mempunyai lebih 30 pengawal dirosterkan hari ini. Prima tidak sekali-kali memindahkan sesiapa.',
+      ),
+    ],
+    status: 'draft',
+    statusNote: T(
+      'Its database module (staff-posts-v1) is not installed on the live system yet; until then the table shows each account’s post and every change is refused. The second person for money posts also needs integrity-v1.',
+      'Modul pangkalan datanya (staff-posts-v1) belum dipasang pada sistem langsung; sehingga itu jadual menunjukkan jawatan setiap akaun dan setiap perubahan ditolak. Orang kedua bagi jawatan wang juga memerlukan integrity-v1.',
+    ),
+    source: { doc: 'docs/STAFF_POSTS.md', decided: 'Fauzan, 28 Nov 2026 (decision card “HR Director or CEO sets directly”; rule ORG-LAYERS)' },
+    words: 'post jawatan staff posts hierarchy hierarki job description huraian tugas planned number bilangan raci money post jawatan wang',
+  },
+  {
+    id: 'hr-company-sector',
+    app: 'hr',
+    title: T('Company sectors and sector heads', 'Sektor syarikat dan ketua sektor'),
+    purpose: T(
+      'A sector head is a Company Manager who also leads up to 5 companies’ heads and reports to the CEO.',
+      'Ketua sektor ialah Pengurus Syarikat yang juga mengetuai ketua sehingga 5 syarikat dan melapor kepada CEO.',
+    ),
+    start: at('posts', 'Staff posts › Company sectors', 'Jawatan staf › Sektor syarikat'),
+    starter: T('The CEO, or the HR Director (Chief of Staff or Deputy)', 'CEO, atau Pengarah HR (Ketua Staf atau Timbalan)'),
+    steps: [
+      {
+        who: T('CEO or HR Director', 'CEO atau Pengarah HR'),
+        does: T(
+          'Sets a sector: its name, 1 to 5 licensed companies, and its head, who must be the Company Manager of one of them and keeps that company.',
+          'Menetapkan sektor: namanya, 1 hingga 5 syarikat berlesen, dan ketuanya, yang mesti Pengurus Syarikat bagi salah satu daripadanya dan kekal dengan syarikat itu.',
+        ),
+        where: at('posts', 'Staff posts › Company sectors', 'Jawatan staf › Sektor syarikat'),
+      },
+      {
+        who: T('Prima', 'Prima'),
+        does: T(
+          'Puts the sector head under the CEO and the other company heads (and GMs) of the sector under the sector head, so their work, leave and claims go there.',
+          'Meletakkan ketua sektor di bawah CEO dan ketua syarikat lain (dan GM) dalam sektor itu di bawah ketua sektor, jadi kerja, cuti dan tuntutan mereka pergi ke situ.',
+        ),
+        where: at('orgchart', 'Org chart', 'Carta organisasi'),
+      },
+    ],
+    rules: [
+      T('One sector per company; a company in no sector stays under the COO.', 'Satu sektor bagi setiap syarikat; syarikat yang tiada dalam sektor kekal di bawah COO.'),
+      T(
+        'A sector gives no new data access: another company’s records still need a company access line.',
+        'Sektor tidak memberi akses data baharu: rekod syarikat lain tetap memerlukan baris akses syarikat.',
+      ),
+      T('Sector heads are planned at one per 5 companies.', 'Ketua sektor dirancang seorang bagi setiap 5 syarikat.'),
+    ],
+    status: 'draft',
+    statusNote: T('Its database module (staff-posts-v1) is not installed on the live system yet.', 'Modul pangkalan datanya (staff-posts-v1) belum dipasang pada sistem langsung.'),
+    source: { doc: 'docs/STAFF_POSTS.md', decided: 'Fauzan, 28 Nov 2026 (“We create sector head direct to ceo”, rule ORG-SECTOR)' },
+    words: 'sector sektor sector head ketua sektor company head ketua syarikat ceo coo reporting line',
+  },
+  {
+    id: 'hr-team-coaching',
+    app: 'hr',
+    title: T('Coaching a person through their post’s skills', 'Membimbing seseorang melalui kemahiran jawatannya'),
+    purpose: T(
+      'A manager teaches each line of a person’s post in three signed steps, so people who move up know how to train the staff under them.',
+      'Pengurus mengajar setiap baris jawatan seseorang dalam tiga langkah bertandatangan, supaya orang yang naik pangkat tahu cara melatih staf di bawahnya.',
+    ),
+    start: at('training', 'Train my team › My team', 'Latih pasukan saya › Pasukan saya'),
+    starter: T('The person’s line manager, or that manager’s own manager', 'Pengurus barisan orang itu, atau pengurus kepada pengurus itu'),
+    steps: [
+      {
+        who: T('Prima', 'Prima'),
+        does: T(
+          'Gives each person a skill list: their post’s lines from Staff posts (what the post must do, what it decides, and HR’s job description lines).',
+          'Memberi setiap orang senarai kemahiran: baris jawatannya daripada Jawatan staf (apa yang mesti dibuat, apa yang diputuskan, dan baris huraian tugas HR).',
+        ),
+        where: at('training', 'Train my team › My own skills', 'Latih pasukan saya › Kemahiran saya'),
+      },
+      {
+        who: T('Coach (line manager)', 'Pembimbing (pengurus barisan)'),
+        does: T('Signs “Shown how” with a comment.', 'Menandatangani “Shown how” dengan komen.'),
+        where: at('training', 'Train my team › My team', 'Latih pasukan saya › Pasukan saya'),
+      },
+      {
+        who: T('Coach', 'Pembimbing'),
+        does: T('Signs “Did it with the manager” with a comment.', 'Menandatangani “Did it with the manager” dengan komen.'),
+        where: at('training', 'Train my team › My team', 'Latih pasukan saya › Pasukan saya'),
+      },
+      {
+        who: T('Coach', 'Pembimbing'),
+        does: T(
+          'Signs “Does it alone” with a comment and what they saw: the proof, or the record it is in.',
+          'Menandatangani “Does it alone” dengan komen dan apa yang dilihat: bukti, atau rekod tempat ia berada.',
+        ),
+        where: at('training', 'Train my team › My team', 'Latih pasukan saya › Pasukan saya'),
+        decision: true,
+      },
+    ],
+    rules: [
+      T('The three steps are signed in order, once each. Nobody signs their own line.', 'Tiga langkah ditandatangani mengikut urutan, sekali setiap satu. Tiada sesiapa menandatangani barisnya sendiri.'),
+      T(
+        'A person with no sign in 30 days is flagged; the target is a team doing at least half its lines alone.',
+        'Orang yang tiada tandatangan dalam 30 hari ditanda; sasarannya pasukan yang membuat sekurang-kurangnya separuh barisnya sendiri.',
+      ),
+      T(
+        'Progress shows to the coach, their manager, the HR Director, central HR and the group leaders.',
+        'Kemajuan dipaparkan kepada pembimbing, pengurusnya, Pengarah HR, HR pusat dan pemimpin kumpulan.',
+      ),
+      T(
+        'It does not rate, move, pay or discipline anyone, and it does not replace the HR training log.',
+        'Ia tidak menilai, memindahkan, membayar atau mendisiplinkan sesiapa, dan ia tidak menggantikan log latihan HR.',
+      ),
+    ],
+    status: 'draft',
+    statusNote: T(
+      'Its database module (team-training-v1) is not installed on the live system yet; the skill lists show, but every sign is refused.',
+      'Modul pangkalan datanya (team-training-v1) belum dipasang pada sistem langsung; senarai kemahiran dipaparkan, tetapi setiap tandatangan ditolak.',
+    ),
+    source: { doc: 'docs/TEAM_TRAINING.md', decided: 'Fauzan, 28 Nov 2026 (decision card “Build all five parts”, rule TEAM-TRAINING)' },
+    words: 'train latih coach bimbing skill kemahiran team pasukan shown how does it alone manager pengurus',
+  },
+  {
+    id: 'hr-post-handover',
+    app: 'hr',
+    title: T('Handing a post to the new holder', 'Menyerahkan jawatan kepada pemegang baharu'),
+    purpose: T(
+      'The person leaving a post writes down the open work, contacts and how things are done; the new holder confirms they got it all.',
+      'Orang yang meninggalkan jawatan menulis kerja yang belum selesai, kenalan dan cara kerja dibuat; pemegang baharu mengesahkan dia menerima semuanya.',
+    ),
+    start: at('training', 'Train my team › Handovers', 'Latih pasukan saya › Serahan'),
+    starter: T('The person leaving the post (or their manager, for someone who has gone)', 'Orang yang meninggalkan jawatan (atau pengurusnya, bagi orang yang sudah pergi)'),
+    steps: [
+      {
+        who: T('Person leaving the post, or their manager', 'Orang yang meninggalkan jawatan, atau pengurusnya'),
+        does: T(
+          'Writes the handover: open work, contacts and how things are done, for someone in their own line or who holds the same post.',
+          'Menulis serahan: kerja yang belum selesai, kenalan dan cara kerja dibuat, untuk seseorang dalam barisnya sendiri atau yang memegang jawatan yang sama.',
+        ),
+        where: at('training', 'Train my team › Handovers', 'Latih pasukan saya › Serahan'),
+      },
+      {
+        who: T('New holder', 'Pemegang baharu'),
+        does: T('Answers “I got it all”, or “Something is missing” with what is missing.', 'Menjawab “I got it all”, atau “Something is missing” dengan apa yang tiada.'),
+        where: at('training', 'Train my team › Handovers', 'Latih pasukan saya › Serahan'),
+        decision: true,
+      },
+    ],
+    rules: [
+      T('Only the new holder answers, and only the answer may change.', 'Hanya pemegang baharu menjawab, dan hanya jawapan boleh berubah.'),
+      T(
+        'A handover is read by the two people, the writer, the line managers named on it, the group leaders, the HR Director and central HR.',
+        'Serahan dibaca oleh dua orang itu, penulis, pengurus barisan yang dinamakan padanya, pemimpin kumpulan, Pengarah HR dan HR pusat.',
+      ),
+    ],
+    status: 'draft',
+    statusNote: T('Its database module (team-training-v1) is not installed on the live system yet.', 'Modul pangkalan datanya (team-training-v1) belum dipasang pada sistem langsung.'),
+    source: { doc: 'docs/TEAM_TRAINING.md', decided: 'Fauzan, 28 Nov 2026 (rule TEAM-TRAINING)' },
+    words: 'handover serahan post jawatan new holder pemegang baharu open work kerja tertunggak',
+  },
+  {
+    id: 'hr-new-manager-track',
+    app: 'hr',
+    title: T('The 90-day new manager track', 'Laluan 90 hari pengurus baharu'),
+    purpose: T(
+      'Someone with staff under them works through ten leading habits in their first 90 days, each signed by their own manager.',
+      'Seseorang yang mempunyai staf di bawahnya melalui sepuluh tabiat memimpin dalam 90 hari pertama, setiap satu ditandatangani oleh pengurusnya sendiri.',
+    ),
+    start: at('training', 'Train my team › Teams under me', 'Latih pasukan saya › Pasukan di bawah saya'),
+    starter: T('The person’s own line manager, the HR Director or the CEO', 'Pengurus barisan orang itu sendiri, Pengarah HR atau CEO'),
+    steps: [
+      {
+        who: T('Own line manager, HR Director or CEO', 'Pengurus barisan sendiri, Pengarah HR atau CEO'),
+        does: T('Starts the track for the new manager.', 'Memulakan laluan bagi pengurus baharu itu.'),
+        where: at('training', 'Train my team › Teams under me', 'Latih pasukan saya › Pasukan di bawah saya'),
+      },
+      {
+        who: T('New manager', 'Pengurus baharu'),
+        does: T(
+          'Works through the ten habits, due by day 30, 60 or 90: meet each person, get the handover, choose who to coach first, give work as tasks with proof, weekly 1:1s, take a skill through all three steps with each person, approve with reasons and never their own, name backups, the team doing at least half its lines alone, and a 90-day talk with their own manager.',
+          'Melalui sepuluh tabiat, perlu siap menjelang hari 30, 60 atau 90: berjumpa setiap orang, menerima serahan, memilih siapa dibimbing dahulu, memberi kerja sebagai tugasan dengan bukti, perjumpaan 1:1 mingguan, membawa satu kemahiran melalui ketiga-tiga langkah dengan setiap orang, meluluskan dengan sebab dan tidak meluluskan kerja sendiri, menamakan pengganti, pasukan membuat sekurang-kurangnya separuh barisnya sendiri, dan perbincangan 90 hari dengan pengurusnya sendiri.',
+        ),
+        where: at('training', 'Train my team › My new manager track', 'Latih pasukan saya › Laluan pengurus baharu saya'),
+      },
+      {
+        who: T('Own line manager, HR Director or CEO', 'Pengurus barisan sendiri, Pengarah HR atau CEO'),
+        does: T('Signs each item with a comment once they saw it happen.', 'Menandatangani setiap item dengan komen setelah melihat ia berlaku.'),
+        where: at('training', 'Train my team › Teams under me', 'Latih pasukan saya › Pasukan di bawah saya'),
+        decision: true,
+      },
+    ],
+    rules: [
+      T('Nobody starts or signs their own track.', 'Tiada sesiapa memulakan atau menandatangani laluannya sendiri.'),
+      T(
+        'The HR Director, central HR and the group leaders see every manager, sorted by overdue track items and stuck people.',
+        'Pengarah HR, HR pusat dan pemimpin kumpulan melihat setiap pengurus, disusun mengikut item laluan yang lewat dan orang yang tersekat.',
+      ),
+    ],
+    status: 'draft',
+    statusNote: T('Its database module (team-training-v1) is not installed on the live system yet.', 'Modul pangkalan datanya (team-training-v1) belum dipasang pada sistem langsung.'),
+    source: { doc: 'docs/TEAM_TRAINING.md', decided: 'Fauzan, 28 Nov 2026 (rule TEAM-TRAINING)' },
+    words: 'new manager pengurus baharu track laluan 90 days hari habits tabiat 1:1 promotion naik pangkat',
+  },
+  {
+    id: 'hr-exit-clearance',
+    app: 'hr',
+    title: T('Exit clearance before final pay', 'Pelepasan keluar sebelum gaji akhir'),
+    purpose: T(
+      'A leaver’s final pay waits until their Prima account is closed and devices, store items, cash advances and overpayments are settled.',
+      'Gaji akhir orang yang berhenti menunggu sehingga akaun Primanya ditutup dan peranti, barang stor, pendahuluan tunai dan lebihan bayaran diselesaikan.',
+    ),
+    start: at('integrity', 'Integrity checks › Exit clearance', 'Semakan integriti › Pelepasan keluar'),
+    starter: T('Prima, when a leaver’s last day is recorded', 'Prima, apabila hari terakhir orang yang berhenti direkod'),
+    steps: [
+      {
+        who: T('Prima', 'Prima'),
+        does: T(
+          'Holds the final pay while the leaver still has an open Prima account, an IT device, store items, a cash advance or an overpayment.',
+          'Menahan gaji akhir selagi orang yang berhenti masih mempunyai akaun Prima yang terbuka, peranti IT, barang stor, pendahuluan tunai atau lebihan bayaran.',
+        ),
+        where: at('integrity', 'Integrity checks › Exit clearance', 'Semakan integriti › Pelepasan keluar'),
+      },
+      {
+        who: T('HR, IT, the store and Finance', 'HR, IT, stor dan Kewangan'),
+        does: T('Close the account and collect or settle each open item on their own screens.', 'Menutup akaun dan mengutip atau menyelesaikan setiap item terbuka di skrin masing-masing.'),
+      },
+      {
+        who: T('HR Director', 'Pengarah HR'),
+        does: T('May release the final pay earlier, with a reason.', 'Boleh melepaskan gaji akhir lebih awal, dengan sebab.'),
+        where: at('integrity', 'Integrity checks › Exit clearance', 'Semakan integriti › Pelepasan keluar'),
+        decision: true,
+      },
+    ],
+    rules: [T('Applies to last days on or after 1 December 2026.', 'Terpakai bagi hari terakhir pada atau selepas 1 Disember 2026.')],
+    status: 'draft',
+    statusNote: T(
+      'Its database module (integrity-v1) is not installed on the live system yet; until then final pay works as before.',
+      'Modul pangkalan datanya (integrity-v1) belum dipasang pada sistem langsung; sehingga itu gaji akhir berjalan seperti biasa.',
+    ),
+    source: { doc: 'docs/INTEGRITY_CHECKS.md', decided: 'Fauzan, 28 Nov 2026 (W1, rule INTEGRITY-CHECKS)' },
+    words: 'exit clearance pelepasan keluar final pay gaji akhir leaver berhenti device peranti advance pendahuluan',
+  },
+  {
+    id: 'pay-after-payday',
+    app: 'pay',
+    title: T('Fixing pay after payday', 'Membetulkan gaji selepas hari gaji'),
+    purpose: T(
+      'On a paid month: arrears for someone paid too little are paid in the next month’s run, and salary the bank did not pay is paid again.',
+      'Bagi bulan yang telah dibayar: tunggakan bagi orang yang dibayar kurang dibayar dalam larian bulan berikutnya, dan gaji yang tidak dibayar oleh bank dibayar semula.',
+    ),
+    start: at('staffpay', 'Staff payroll › After payday', 'Gaji staf › Selepas hari gaji', 'runs'),
+    starter: T('HR (arrears); Finance (not paid by the bank)', 'HR (tunggakan); Kewangan (tidak dibayar oleh bank)'),
+    steps: [
+      {
+        who: T('HR', 'HR'),
+        does: T(
+          'Arrears (too little paid, or a joiner left out): records the person, the amount and why.',
+          'Tunggakan (dibayar kurang, atau staf baharu tertinggal): merekod orang itu, jumlah dan sebabnya.',
+        ),
+        where: at('staffpay', 'Staff payroll › After payday', 'Gaji staf › Selepas hari gaji', 'runs'),
+      },
+      {
+        who: T('Chief of Staff or Deputy', 'Ketua Staf atau Timbalan'),
+        does: T(
+          'Approves the arrears with a comment; never the person who raised it and never on their own pay. The next month’s run pays it as its own line, “Arrears for YYYY-MM”.',
+          'Meluluskan tunggakan dengan komen; bukan orang yang membukanya dan tidak bagi gajinya sendiri. Larian bulan berikutnya membayarnya sebagai baris tersendiri, “Arrears for YYYY-MM”.',
+        ),
+        where: at('staffpay', 'Staff payroll › After payday', 'Gaji staf › Selepas hari gaji', 'runs'),
+        decision: true,
+      },
+      {
+        who: T('Finance', 'Kewangan'),
+        does: T(
+          'Not paid by the bank (rejected, closed account): records the person, the amount (at most what was due) and the bank’s reason.',
+          'Tidak dibayar oleh bank (ditolak, akaun ditutup): merekod orang itu, jumlah (tidak melebihi yang perlu dibayar) dan sebab bank.',
+        ),
+        where: at('staffpay', 'Staff payroll › After payday', 'Gaji staf › Selepas hari gaji', 'runs'),
+      },
+      {
+        who: T('HR', 'HR'),
+        does: T('Confirms the salary account on record is now right.', 'Mengesahkan akaun gaji dalam rekod kini betul.'),
+        where: at('staffpay', 'Staff payroll › After payday', 'Gaji staf › Selepas hari gaji', 'runs'),
+      },
+      {
+        who: T('Another Finance person (not the one who raised it)', 'Orang Kewangan lain (bukan yang membukanya)'),
+        does: T('Pays it again and records the bank reference and date.', 'Membayarnya semula dan merekod rujukan bank serta tarikh.'),
+        where: at('staffpay', 'Staff payroll › After payday', 'Gaji staf › Selepas hari gaji', 'runs'),
+      },
+    ],
+    rules: [
+      T(
+        'Arrears count for EPF, SOCSO, EIS and PCB (the HRD levy counts basic and fixed allowances only) and are flagged for the approvers, with a reminder to check PCB in e-PCB as additional remuneration.',
+        'Tunggakan dikira untuk KWSP, PERKESO, SIP dan PCB (levi HRD mengira gaji pokok dan elaun tetap sahaja) dan ditanda kepada pelulus, dengan peringatan untuk menyemak PCB dalam e-PCB sebagai saraan tambahan.',
+      ),
+      T(
+        'Each arrears is paid in one run only. There is no separate off-cycle run: EPF, SOCSO and PCB are worked out once a month.',
+        'Setiap tunggakan dibayar dalam satu larian sahaja. Tiada larian luar kitaran berasingan: KWSP, PERKESO dan PCB dikira sekali sebulan.',
+      ),
+      T(
+        'Arrears for someone no payroll month will pay any more (they left, or moved to another employer) are paid by Finance on their own with the bank reference, never by the person who raised or approved them; HR declares EPF, SOCSO, EIS and PCB on that payment by hand.',
+        'Tunggakan bagi orang yang tidak lagi dibayar dalam mana-mana bulan gaji (sudah berhenti, atau berpindah ke majikan lain) dibayar sendiri oleh Kewangan dengan rujukan bank, bukan oleh orang yang membuka atau meluluskannya; HR mengisytiharkan KWSP, PERKESO, SIP dan PCB atas bayaran itu secara manual.',
+      ),
+      T('Prima refuses a salary account that cannot be paid.', 'Prima menolak akaun gaji yang tidak boleh dibayar.'),
+      T('Money paid too much goes on the overpayment list (see “Recovering an overpayment”).', 'Wang yang terlebih bayar dimasukkan ke senarai lebihan bayaran (lihat “Mendapatkan semula lebihan bayaran”).'),
+    ],
+    status: 'trial',
+    statusNote: T(
+      'Staff payroll runs side by side with the old way until about 18 Jan 2027.',
+      'Gaji staf berjalan seiring dengan cara lama sehingga kira-kira 18 Jan 2027.',
+    ),
+    source: { doc: 'docs/FLOW_GAPS.md', decided: 'Fauzan, 28 Nov 2026 (gap 2); 29 Nov 2026 (review fixes: former employee’s arrears)' },
+    words: 'arrears tunggakan underpaid kurang bayar bank rejected ditolak bank pay again bayar semula after payday selepas hari gaji',
+  },
+  {
+    id: 'pay-yearly-review',
+    app: 'pay',
+    title: T('The yearly pay review', 'Semakan gaji tahunan'),
+    purpose: T(
+      'Once a year per employer, HR sets each office staff member’s increment and bonus; the Chief of Staff or Deputy approves, the Vice Chairman consents, and HR applies it from the start month.',
+      'Sekali setahun bagi setiap majikan, HR menetapkan kenaikan dan bonus setiap staf pejabat; Ketua Staf atau Timbalan meluluskan, Naib Pengerusi memberi persetujuan, dan HR melaksanakannya mulai bulan permulaan.',
+    ),
+    start: at('staffpay', 'Staff payroll › Yearly pay review', 'Gaji staf › Semakan gaji tahunan', 'review'),
+    starter: T('HR', 'HR'),
+    steps: [
+      {
+        who: T('HR', 'HR'),
+        does: T(
+          'Opens the review with the month the increments start and the budgets (increments a month, bonus). Every office staff member is listed with their basic pay and closed appraisal rating for the year.',
+          'Membuka semakan dengan bulan kenaikan bermula dan bajet (kenaikan sebulan, bonus). Setiap staf pejabat disenaraikan dengan gaji pokok dan penarafan penilaian yang ditutup bagi tahun itu.',
+        ),
+        where: at('staffpay', 'Staff payroll › Yearly pay review', 'Gaji staf › Semakan gaji tahunan', 'review'),
+      },
+      {
+        who: T('HR', 'HR'),
+        does: T(
+          'Sets each person’s increment and bonus, then sends it to the HR Director; over either budget, says why.',
+          'Menetapkan kenaikan dan bonus setiap orang, kemudian menghantarnya kepada Pengarah HR; jika melebihi mana-mana bajet, menyatakan sebabnya.',
+        ),
+        where: at('staffpay', 'Staff payroll › Yearly pay review', 'Gaji staf › Semakan gaji tahunan', 'review'),
+      },
+      {
+        who: T('Chief of Staff or Deputy', 'Ketua Staf atau Timbalan'),
+        does: T(
+          'Approves or sends it back, always with a comment; never the person who prepared or sent it, and never anyone whose pay it changes.',
+          'Meluluskan atau memulangkannya, sentiasa dengan komen; bukan orang yang menyediakan atau menghantarnya, dan bukan sesiapa yang gajinya diubah.',
+        ),
+        where: at('staffpay', 'Staff payroll › Yearly pay review', 'Gaji staf › Semakan gaji tahunan', 'review'),
+        decision: true,
+      },
+      {
+        who: T('Chief of Staff, Deputy or HR Administrator (not the person who approved)', 'Ketua Staf, Timbalan atau Pentadbir HR (bukan orang yang meluluskan)'),
+        does: T(
+          'Records the Vice Chairman’s consent: how it was given, the day and what was said.',
+          'Merekod persetujuan Naib Pengerusi: cara ia diberi, tarikh dan apa yang dikatakan.',
+        ),
+        where: at('staffpay', 'Staff payroll › Yearly pay review', 'Gaji staf › Semakan gaji tahunan', 'review'),
+        decision: true,
+      },
+      {
+        who: T('HR', 'HR'),
+        does: T(
+          'From the start month applies it: each increment becomes a verified pay change and the new basic pay. The bonus is paid in that month’s staff payroll as its own line, “Bonus YYYY”.',
+          'Mulai bulan permulaan melaksanakannya: setiap kenaikan menjadi perubahan gaji yang disahkan dan gaji pokok baharu. Bonus dibayar dalam gaji staf bulan itu sebagai baris tersendiri, “Bonus YYYY”.',
+        ),
+        where: at('staffpay', 'Staff payroll › Yearly pay review', 'Gaji staf › Semakan gaji tahunan', 'review'),
+      },
+    ],
+    rules: [
+      T('One review per employer per year. Nobody sets their own line.', 'Satu semakan bagi setiap majikan setahun. Tiada sesiapa menetapkan barisnya sendiri.'),
+      T('An increment above the current basic pay is a promotion, not a yearly increment.', 'Kenaikan melebihi gaji pokok semasa ialah kenaikan pangkat, bukan kenaikan tahunan.'),
+      T(
+        'Applying is refused while that month’s payroll is already submitted.',
+        'Pelaksanaan ditolak jika gaji bulan itu sudah dihantar.',
+      ),
+      T(
+        'The bonus counts for EPF and PCB (additional remuneration) but not SOCSO, EIS or the HRD levy, and is flagged for the approvers.',
+        'Bonus dikira untuk KWSP dan PCB (saraan tambahan) tetapi tidak untuk PERKESO, SIP atau levi HRD, dan ditanda kepada pelulus.',
+      ),
+    ],
+    status: 'draft',
+    statusNote: T(
+      'Its database module (pay-review-v1) is not installed on the live system yet; the tab says so and nothing can be opened.',
+      'Modul pangkalan datanya (pay-review-v1) belum dipasang pada sistem langsung; tab itu menyatakannya dan tiada yang boleh dibuka.',
+    ),
+    source: { doc: 'docs/FLOW_GAPS.md', decided: 'Fauzan, 28 Nov 2026 (gap 7)' },
+    words: 'pay review semakan gaji yearly tahunan increment kenaikan bonus appraisal penilaian vice chairman naib pengerusi',
+  },
+  {
+    id: 'pay-staff-files',
+    app: 'pay',
+    title: T('Staff payroll files for the bank, KWSP and PERKESO', 'Fail gaji staf untuk bank, KWSP dan PERKESO'),
+    purpose: T(
+      'From an approved staff payroll month, HR takes the KWSP i-Akaun and PERKESO ASSIST files and Finance takes the Hong Leong or Maybank bank file, each to upload in the agency’s or bank’s own portal.',
+      'Daripada bulan gaji staf yang diluluskan, HR mengambil fail KWSP i-Akaun dan PERKESO ASSIST dan Kewangan mengambil fail bank Hong Leong atau Maybank, setiap satu untuk dimuat naik di portal agensi atau bank itu sendiri.',
+    ),
+    start: PAYROLL,
+    starter: T('HR (KWSP and PERKESO files); Finance (bank files)', 'HR (fail KWSP dan PERKESO); Kewangan (fail bank)'),
+    steps: [
+      {
+        who: T('HR', 'HR'),
+        does: T(
+          'Takes “KWSP i-Akaun file (HR)”: a heading row, then Member No, IC No, Name, Wages (2 decimal places), EM Share and EMP Share (whole ringgit). Uploads it in i-Akaun, choosing the contribution month there (the month after the wage month).',
+          'Mengambil “KWSP i-Akaun file (HR)”: baris tajuk, kemudian No Ahli, No KP, Nama, Upah (2 tempat perpuluhan), Caruman Majikan dan Caruman Pekerja (ringgit penuh). Memuat naiknya dalam i-Akaun, dengan memilih bulan caruman di situ (bulan selepas bulan gaji).',
+        ),
+        where: PAYROLL,
+      },
+      {
+        who: T('HR', 'HR'),
+        does: T(
+          'Takes “PERKESO ASSIST file (HR)”: one 278-character line per worker, amounts in sen, with the LINDUNG 24 Jam employee share in its own field. Uploads it in ASSIST and checks the first upload there.',
+          'Mengambil “PERKESO ASSIST file (HR)”: satu baris 278 aksara bagi setiap pekerja, jumlah dalam sen, dengan caruman pekerja LINDUNG 24 Jam dalam medan tersendiri. Memuat naiknya dalam ASSIST dan menyemak muat naik pertama di situ.',
+        ),
+        where: PAYROLL,
+      },
+      {
+        who: T('Finance', 'Kewangan'),
+        does: T(
+          'Takes “Hong Leong payroll sheet” (.xlsx in the FF01 layout: FT for a Hong Leong account, IBG with the bank code for others, net pay, reference “SALARY <month>”) and checks the total in ConnectPro.',
+          'Mengambil “Hong Leong payroll sheet” (.xlsx mengikut susun atur FF01: FT bagi akaun Hong Leong, IBG dengan kod bank bagi bank lain, gaji bersih, rujukan “SALARY <month>”) dan menyemak jumlah dalam ConnectPro.',
+        ),
+        where: PAYROLL,
+      },
+      {
+        who: T('Finance', 'Kewangan'),
+        does: T(
+          'Or takes “Maybank M2U Biz file” (CSV in the bulk payment upload layout) and uploads it in M2U Biz; a second person approves it there.',
+          'Atau mengambil “Maybank M2U Biz file” (CSV mengikut susun atur muat naik bayaran pukal) dan memuat naiknya dalam M2U Biz; orang kedua meluluskannya di situ.',
+        ),
+        where: PAYROLL,
+      },
+    ],
+    rules: [
+      T(
+        'The KWSP and PERKESO files need the full IC (the SOCSO foreign worker number for a foreign worker), so only HR takes them.',
+        'Fail KWSP dan PERKESO memerlukan No KP penuh (nombor pekerja asing PERKESO bagi pekerja asing), jadi hanya HR mengambilnya.',
+      ),
+      T(
+        'A missing member number, IC, employer code, full account number, unknown bank or wrong account length is listed instead of a file.',
+        'Nombor ahli, No KP, kod majikan, nombor akaun penuh yang tiada, bank yang tidak dikenali atau panjang akaun yang salah disenaraikan dan fail tidak dibuat.',
+      ),
+      T(
+        'The Maybank file alone reads the payee’s full IC or passport, for the Finance member who takes it (never on screen, audited). A payroll over RM250,000 comes as a zip of parts, each uploaded as its own submission. The crediting date is today (at most 30 days ahead).',
+        'Hanya fail Maybank membaca No KP atau pasport penuh penerima, bagi ahli Kewangan yang mengambilnya (tidak dipaparkan di skrin, diaudit). Gaji melebihi RM250,000 datang sebagai zip beberapa bahagian, setiap satu dimuat naik sebagai penghantaran tersendiri. Tarikh kredit ialah hari ini (paling lewat 30 hari ke hadapan).',
+      ),
+      T(
+        'Guard pay stays in the JA Group app and has no ASSIST file. The Public Bank file waits for the bank’s own specification.',
+        'Gaji pengawal kekal dalam aplikasi JA Group dan tiada fail ASSIST. Fail Public Bank menunggu spesifikasi bank itu sendiri.',
+      ),
+    ],
+    status: 'trial',
+    statusNote: T(
+      'Check the first upload of each file: PERKESO does not say how to pad numbers or end lines, and the Maybank payment type, ID type and bank-name words are not yet checked against the template from M2U Biz. Finance confirms them before the first upload.',
+      'Semak muat naik pertama setiap fail: PERKESO tidak menyatakan cara mengisi nombor atau menamatkan baris, dan perkataan jenis bayaran, jenis ID dan nama bank Maybank belum disemak dengan templat daripada M2U Biz. Kewangan mengesahkannya sebelum muat naik pertama.',
+    ),
+    source: { doc: 'docs/FLOW_GAPS.md', decided: 'Fauzan, 29 Nov 2026 (KWSP Easy Guide, PERKESO Versi 2.0, Hong Leong FF01, Maybank M2U Biz guide)' },
+    words: 'kwsp epf i-akaun e-caruman perkeso socso assist lindung hong leong connectpro ff01 maybank m2u biz bank file fail bank csv payroll gaji',
+  },
+  {
+    id: 'pay-lindung-choice',
+    app: 'pay',
+    title: T('LINDUNG 24 Jam: joining or opting out', 'LINDUNG 24 Jam: menyertai atau menarik diri'),
+    purpose: T(
+      'HR records whether a Malaysian worker opts out of LINDUNG 24 Jam (with the signed form) or joins; payroll deducts LINDUNG unless the opt-out form is on file.',
+      'HR merekod sama ada pekerja warganegara menarik diri daripada LINDUNG 24 Jam (dengan borang bertandatangan) atau menyertainya; gaji memotong LINDUNG kecuali borang menarik diri ada dalam fail.',
+    ),
+    start: at('socso', 'SOCSO › the worker › LINDUNG 24 Jam', 'PERKESO › pekerja › LINDUNG 24 Jam'),
+    starter: T('HR (the people with the HR pay grant)', 'HR (yang mempunyai kebenaran gaji HR)'),
+    steps: [
+      {
+        who: T('Worker', 'Pekerja'),
+        does: T('Signs the TIDAK MENYERTAI form to opt out, or says they join or rejoin.', 'Menandatangani borang TIDAK MENYERTAI untuk menarik diri, atau menyatakan mereka menyertai atau menyertai semula.'),
+        outside: true,
+      },
+      {
+        who: T('HR', 'HR'),
+        does: T(
+          'Records the opt-out with the signed form attached, or that the worker joins or rejoins (no form needed).',
+          'Merekod penarikan diri dengan borang bertandatangan dilampirkan, atau bahawa pekerja menyertai atau menyertai semula (tiada borang diperlukan).',
+        ),
+        where: at('socso', 'SOCSO › the worker › LINDUNG 24 Jam', 'PERKESO › pekerja › LINDUNG 24 Jam'),
+      },
+    ],
+    rules: [
+      T('Foreign workers cannot opt out.', 'Pekerja asing tidak boleh menarik diri.'),
+      T('With no choice recorded, payroll deducts LINDUNG. Each change is audited.', 'Jika tiada pilihan direkod, gaji memotong LINDUNG. Setiap perubahan diaudit.'),
+    ],
+    status: 'in_force',
+    source: { doc: 'docs/FLOW_GAPS.md', decided: 'Fauzan, 29 Nov 2026 (“Yes put”, rule PAY-LINDUNG)' },
+    words: 'lindung 24 jam perkeso socso opt out tarik diri tidak menyertai form borang commuting',
+  },
+  {
+    id: 'pay-bank-result-file',
+    app: 'pay',
+    title: T('Checking what the bank paid', 'Menyemak apa yang dibayar bank'),
+    purpose: T(
+      'After a pay month is paid, Finance loads the bank’s result file and Prima matches every line with the approved pay.',
+      'Selepas bulan gaji dibayar, Kewangan memuatkan fail keputusan bank dan Prima memadankan setiap baris dengan gaji yang diluluskan.',
+    ),
+    start: at('integrity', 'Integrity checks › What the bank paid', 'Semakan integriti › Apa yang dibayar bank'),
+    starter: T('Finance (not the person who recorded the month as paid)', 'Kewangan (bukan orang yang merekod bulan itu sebagai dibayar)'),
+    steps: [
+      {
+        who: T('Finance (another person)', 'Kewangan (orang lain)'),
+        does: T('Loads the bank’s result file for the paid staff or guard pay month.', 'Memuatkan fail keputusan bank bagi bulan gaji staf atau pengawal yang telah dibayar.'),
+        where: at('integrity', 'Integrity checks › What the bank paid', 'Semakan integriti › Apa yang dibayar bank'),
+      },
+      {
+        who: T('Prima', 'Prima'),
+        does: T('Matches every line by account digits and amount.', 'Memadankan setiap baris mengikut digit akaun dan jumlah.'),
+      },
+      {
+        who: T('Finance Director or CEO', 'Pengarah Kewangan atau CEO'),
+        does: T('Reviews the lines that differ; ACT sees them too.', 'Menyemak baris yang berbeza; ACT juga melihatnya.'),
+        where: at('integrity', 'Integrity checks › What the bank paid', 'Semakan integriti › Apa yang dibayar bank'),
+        decision: true,
+      },
+    ],
+    rules: [
+      T('The person who recorded the month as paid cannot load the file.', 'Orang yang merekod bulan itu sebagai dibayar tidak boleh memuatkan fail itu.'),
+      T('Only the last 4 digits of each account are kept.', 'Hanya 4 digit terakhir setiap akaun disimpan.'),
+    ],
+    status: 'draft',
+    statusNote: T('Its database module (integrity-v1) is not installed on the live system yet.', 'Modul pangkalan datanya (integrity-v1) belum dipasang pada sistem langsung.'),
+    source: { doc: 'docs/INTEGRITY_CHECKS.md', decided: 'Fauzan, 28 Nov 2026 (T1/W2, rule INTEGRITY-CHECKS)' },
+    words: 'bank result keputusan bank file fail match padan paid dibayar csv integrity integriti',
+  },
+  {
+    id: 'pay-first-salary-check',
+    app: 'pay',
+    title: T('A real person before the first salary', 'Orang sebenar sebelum gaji pertama'),
+    purpose: T(
+      'A new office staff member’s first salary waits until the HR Director confirms they are a real person.',
+      'Gaji pertama staf pejabat baharu menunggu sehingga Pengarah HR mengesahkan mereka orang sebenar.',
+    ),
+    start: at('integrity', 'Integrity checks › Real person before the first salary', 'Semakan integriti › Orang sebenar sebelum gaji pertama'),
+    starter: T('Prima, when a new office staff member is on a payroll month', 'Prima, apabila staf pejabat baharu ada dalam bulan gaji'),
+    steps: [
+      {
+        who: T('Prima', 'Prima'),
+        does: T('Shows the first salary as a pay-run blocker.', 'Menunjukkan gaji pertama sebagai penghalang larian gaji.'),
+        where: PAYROLL,
+      },
+      {
+        who: T('HR Director', 'Pengarah HR'),
+        does: T(
+          'Confirms the person is the hired applicant of a CEO-approved vacancy, or has seen them in person with a photo.',
+          'Mengesahkan orang itu ialah pemohon yang diambil bagi jawatan kosong yang diluluskan CEO, atau telah melihatnya sendiri dengan gambar.',
+        ),
+        where: at('integrity', 'Integrity checks › Real person before the first salary', 'Semakan integriti › Orang sebenar sebelum gaji pertama'),
+        decision: true,
+      },
+    ],
+    rules: [T('Applies to staff hired on or after 1 December 2026.', 'Terpakai bagi staf yang diambil pada atau selepas 1 Disember 2026.')],
+    status: 'draft',
+    statusNote: T(
+      'Its database module (integrity-v1) is not installed on the live system yet; until then pay works as before.',
+      'Modul pangkalan datanya (integrity-v1) belum dipasang pada sistem langsung; sehingga itu gaji berjalan seperti biasa.',
+    ),
+    source: { doc: 'docs/INTEGRITY_CHECKS.md', decided: 'Fauzan, 28 Nov 2026 (T3, rule INTEGRITY-CHECKS)' },
+    words: 'first salary gaji pertama real person orang sebenar ghost hantu hr director pengarah hr new staff staf baharu',
+  },
+  {
+    id: 'pay-overpayment-recovery',
+    app: 'pay',
+    title: T('Recovering an overpayment', 'Mendapatkan semula lebihan bayaran'),
+    purpose: T(
+      'Pay given by mistake is recorded, agreed in writing with the staff member and repaid, or written off by the HR Director with a reason.',
+      'Gaji yang terlebih bayar direkod, dipersetujui secara bertulis dengan staf dan dibayar balik, atau dihapus kira oleh Pengarah HR dengan sebab.',
+    ),
+    start: at('integrity', 'Integrity checks › Overpayments', 'Semakan integriti › Lebihan bayaran'),
+    starter: T('HR', 'HR'),
+    steps: [
+      {
+        who: T('HR', 'HR'),
+        does: T('Records the person, the amount and what went wrong, with proof.', 'Merekod orang itu, jumlah dan apa yang silap, dengan bukti.'),
+        where: at('integrity', 'Integrity checks › Overpayments', 'Semakan integriti › Lebihan bayaran'),
+      },
+      {
+        who: T('HR', 'HR'),
+        does: T('Records the repayment plan the staff member signed: RM a month and the month it starts.', 'Merekod pelan bayaran balik yang ditandatangani staf: RM sebulan dan bulan ia bermula.'),
+        where: at('integrity', 'Integrity checks › Overpayments', 'Semakan integriti › Lebihan bayaran'),
+      },
+      {
+        who: T('Finance', 'Kewangan'),
+        does: T('Records each repayment with the payslip or receipt reference.', 'Merekod setiap bayaran balik dengan rujukan slip gaji atau resit.'),
+        where: at('integrity', 'Integrity checks › Overpayments', 'Semakan integriti › Lebihan bayaran'),
+      },
+      {
+        who: T('HR Director', 'Pengarah HR'),
+        does: T('May write the rest off, with a reason.', 'Boleh menghapus kira bakinya, dengan sebab.'),
+        where: at('integrity', 'Integrity checks › Overpayments', 'Semakan integriti › Lebihan bayaran'),
+        decision: true,
+      },
+    ],
+    rules: [
+      T('Only the HR Director writes an overpayment off.', 'Hanya Pengarah HR menghapus kira lebihan bayaran.'),
+      T('An open overpayment holds the leaver’s final pay (exit clearance).', 'Lebihan bayaran yang belum selesai menahan gaji akhir orang yang berhenti (pelepasan keluar).'),
+    ],
+    status: 'draft',
+    statusNote: T('Its database module (integrity-v1) is not installed on the live system yet.', 'Modul pangkalan datanya (integrity-v1) belum dipasang pada sistem langsung.'),
+    source: { doc: 'docs/INTEGRITY_CHECKS.md', decided: 'Fauzan, 28 Nov 2026 (W3, rule INTEGRITY-CHECKS)' },
+    words: 'overpayment lebihan bayaran recover dapatkan semula repay bayar balik write off hapus kira',
   },
 ];

@@ -1279,9 +1279,13 @@ export const SOPS_IT: Sop[] = [
         ms: 'Merekod keputusan akses tidak memberi atau membuang akses dalam sistem.',
       },
       { en: 'Never enter passwords, tokens or recovery codes.', ms: 'Jangan sekali-kali masukkan kata laluan, token atau kod pemulihan.' },
+      {
+        en: 'The person who asked, or the IT Manager, may withdraw an access request before the CEO decides, with a reason; it is in the audit log.',
+        ms: 'Orang yang memohon, atau Pengurus IT, boleh menarik balik permohonan akses sebelum CEO membuat keputusan, dengan sebab; ia direkod dalam log audit.',
+      },
     ],
     status: 'in_force',
-    source: { doc: 'docs/IT_MANUAL_UI_HANDOFF.md', decided: 'Fauzan, 28 Oct 2026: the CEO owns every system; access review every 90 days (rule IT-JOBS)' },
+    source: { doc: 'docs/IT_MANUAL_UI_HANDOFF.md', decided: 'Fauzan, 28 Oct 2026: the CEO owns every system; access review every 90 days (rule IT-JOBS); 28 Nov 2026 (withdraw, docs/FLOW_GAPS.md gap 5)' },
     words: 'system sistem access akses permission kebenaran ceo review semakan mfa',
   },
   {
@@ -1744,5 +1748,193 @@ export const SOPS_IT: Sop[] = [
     },
     source: { doc: 'docs/JA_GUARD_FEED.md' },
     words: 'ja feed suapan guard pengawal sync data jagroup',
+  },
+
+  // ---------------------------------------------------------------- P150: Fauzan's flows of 28-29 Nov 2026
+  {
+    id: 'it-signed-in-computers',
+    app: 'it',
+    title: { en: 'Signed-in computers and the idle lock', ms: 'Komputer yang log masuk dan kunci melahu' },
+    purpose: {
+      en: 'A Prima tab left alone locks; each person sees the computers they are signed in on, and a lost or shared computer can be signed out from elsewhere.',
+      ms: 'Tab Prima yang dibiarkan akan dikunci; setiap orang melihat komputer yang mereka log masuk, dan komputer yang hilang atau dikongsi boleh dilog keluar dari tempat lain.',
+    },
+    start: { view: 'it', tab: 'signedin', label: { en: 'IT › Signed-in computers', ms: 'IT › Komputer yang log masuk' } },
+    starter: { en: 'Anyone (their own); the IT Manager or the CEO (anyone’s)', ms: 'Sesiapa (milik sendiri); Pengurus IT atau CEO (milik sesiapa)' },
+    steps: [
+      {
+        who: { en: 'Prima', ms: 'Prima' },
+        does: {
+          en: 'Locks a tab left with no use after 15 minutes for money and HR jobs (group leaders, Finance, HR, company heads) and 60 minutes for everyone else. The person signs in again with Microsoft, which asks for the password.',
+          ms: 'Mengunci tab yang tidak digunakan selepas 15 minit bagi kerja wang dan HR (pemimpin kumpulan, Kewangan, HR, ketua syarikat) dan 60 minit bagi orang lain. Orang itu log masuk semula dengan Microsoft, yang meminta kata laluan.',
+        },
+      },
+      {
+        who: { en: 'Staff member', ms: 'Staf' },
+        does: { en: 'Sees the computers they are signed in on and signs any out from another device.', ms: 'Melihat komputer yang mereka log masuk dan melog keluar mana-mana daripadanya dari peranti lain.' },
+        where: { view: 'it', tab: 'signedin', label: { en: 'IT › Signed-in computers', ms: 'IT › Komputer yang log masuk' } },
+      },
+      {
+        who: { en: 'IT Manager or CEO', ms: 'Pengurus IT atau CEO' },
+        does: { en: 'Signs out anyone’s computer, with a reason. Only the CEO signs out a group leader’s.', ms: 'Melog keluar komputer sesiapa, dengan sebab. Hanya CEO melog keluar komputer pemimpin kumpulan.' },
+        where: { view: 'it', tab: 'signedin', label: { en: 'IT › Signed-in computers', ms: 'IT › Komputer yang log masuk' } },
+        decision: true,
+      },
+    ],
+    rules: [
+      {
+        en: 'Prima keeps only the browser’s label (for example “Windows · Edge”) and the times: no screen, keystrokes, IP address or place.',
+        ms: 'Prima hanya menyimpan label pelayar (contohnya “Windows · Edge”) dan masa: tiada skrin, ketukan kekunci, alamat IP atau tempat.',
+      },
+      {
+        en: 'This signs out Prima only; locking or controlling the computer itself is done in Microsoft Intune (see “Company computers in Microsoft Intune”).',
+        ms: 'Ini hanya melog keluar Prima; mengunci atau mengawal komputer itu sendiri dibuat dalam Microsoft Intune (lihat “Komputer syarikat dalam Microsoft Intune”).',
+      },
+    ],
+    status: 'draft',
+    statusNote: {
+      en: 'Its database module (web-sessions-v1) is not installed on the live system yet; it needs the CEO’s go-ahead, staging first.',
+      ms: 'Modul pangkalan datanya (web-sessions-v1) belum dipasang pada sistem langsung; ia memerlukan kebenaran CEO, staging dahulu.',
+    },
+    source: { doc: 'docs/IT_MICROSOFT_AND_PRIMA.md', decided: 'Fauzan, 29 Nov 2026 (decision card “Remote sign-out and lock”, rule WEB-IDLE-LOCK)' },
+    words: 'signed in log masuk session sesi idle melahu lock kunci sign out log keluar computer komputer browser pelayar',
+  },
+  {
+    id: 'it-intune-device-actions',
+    app: 'it',
+    title: { en: 'Company computers in Microsoft Intune', ms: 'Komputer syarikat dalam Microsoft Intune' },
+    purpose: {
+      en: 'IT enrols every company PC and laptop in Intune, so a lost laptop can be locked or wiped and IT can help on the screen with Remote Help.',
+      ms: 'IT mendaftarkan setiap PC dan komputer riba syarikat dalam Intune, supaya komputer riba yang hilang boleh dikunci atau dipadam dan IT boleh membantu pada skrin melalui Remote Help.',
+    },
+    start: { view: 'it', tab: 'assets', label: { en: 'IT › Assets', ms: 'IT › Aset' } },
+    starter: { en: 'The IT team', ms: 'Pasukan IT' },
+    steps: [
+      {
+        who: { en: 'IT', ms: 'IT' },
+        does: {
+          en: 'Enrols each company PC and laptop in Intune with the work account, and checks it shows as Corporate.',
+          ms: 'Mendaftarkan setiap PC dan komputer riba syarikat dalam Intune dengan akaun kerja, dan memastikan ia dipaparkan sebagai Corporate.',
+        },
+        outside: true,
+      },
+      {
+        who: { en: 'IT', ms: 'IT' },
+        does: {
+          en: 'Notes on the device’s line in IT › Assets that it is managed by Intune; the device is not added a second time.',
+          ms: 'Mencatat pada baris peranti dalam IT › Aset bahawa ia diurus oleh Intune; peranti tidak ditambah kali kedua.',
+        },
+        where: { view: 'it', tab: 'assets', label: { en: 'IT › Assets', ms: 'IT › Aset' } },
+      },
+      {
+        who: { en: 'IT Manager (lock, retire); IT team (restart); CEO or COO only (wipe)', ms: 'Pengurus IT (kunci, tarik balik); pasukan IT (mula semula); CEO atau COO sahaja (padam)' },
+        does: {
+          en: 'Takes the remote action in Intune, with the reason on an IT ticket: lock a lost or unattended laptop, restart, retire when a person leaves, or wipe a stolen laptop that cannot be recovered.',
+          ms: 'Mengambil tindakan jarak jauh dalam Intune, dengan sebab pada tiket IT: kunci komputer riba yang hilang atau ditinggalkan, mula semula, tarik balik apabila seseorang berhenti, atau padam komputer riba yang dicuri dan tidak dapat dipulihkan.',
+        },
+        outside: true,
+        decision: true,
+      },
+      {
+        who: { en: 'IT helper', ms: 'Pembantu IT' },
+        does: {
+          en: 'Starts a Remote Help session from the IT ticket, confirms with the person on the call before taking control, and puts the Prima ticket number in the session note.',
+          ms: 'Memulakan sesi Remote Help daripada tiket IT, mengesahkan dengan orang itu dalam panggilan sebelum mengambil kawalan, dan memasukkan nombor tiket Prima dalam catatan sesi.',
+        },
+        where: { view: 'it', tab: 'tickets', label: { en: 'IT › Help requests', ms: 'IT › Tiket bantuan' } },
+      },
+    ],
+    rules: [
+      { en: 'Nobody, IT included, ever asks a person for their password or sign-in code.', ms: 'Tiada sesiapa, termasuk IT, meminta kata laluan atau kod log masuk seseorang.' },
+      { en: 'A wipe cannot be undone, so only the CEO or the COO decides it.', ms: 'Pemadaman tidak boleh dibatalkan, jadi hanya CEO atau COO memutuskannya.' },
+      { en: 'When someone leaves the IT team, their Remote Help role is removed the same day.', ms: 'Apabila seseorang keluar dari pasukan IT, peranan Remote Help mereka dibuang pada hari yang sama.' },
+      {
+        en: 'Staff are told in the IT-use policy that IT may manage, lock, wipe and connect to company computers.',
+        ms: 'Staf dimaklumkan dalam polisi penggunaan IT bahawa IT boleh mengurus, mengunci, memadam dan menyambung ke komputer syarikat.',
+      },
+    ],
+    status: 'draft',
+    statusNote: {
+      en: 'A checklist for IT, done in the Microsoft admin centres, not in Prima. The CEO approves licences and anything that cannot be undone; Intune is not live yet.',
+      ms: 'Senarai semak untuk IT, dibuat dalam pusat pentadbiran Microsoft, bukan dalam Prima. CEO meluluskan lesen dan apa-apa yang tidak boleh dibatalkan; Intune belum aktif.',
+    },
+    source: { doc: 'docs/IT_MICROSOFT_AND_PRIMA.md', decided: 'Fauzan, 29 Nov 2026 (“Yes intune”, “To laptop”)' },
+    words: 'intune remote help bantuan jarak jauh laptop komputer riba lock kunci wipe padam retire enrol daftar microsoft device peranti',
+  },
+  {
+    id: 'it-record-remove',
+    app: 'it',
+    title: { en: 'Taking out a record keyed in by mistake', ms: 'Mengeluarkan rekod yang tersilap dimasukkan' },
+    purpose: {
+      en: 'The Remove button on every screen’s toolbar takes a fresh mistake out of the lists; the record is kept and can be put back.',
+      ms: 'Butang Remove pada bar alat setiap skrin mengeluarkan kesilapan baharu daripada senarai; rekod disimpan dan boleh dikembalikan.',
+    },
+    starter: { en: 'The people who keep that record', ms: 'Orang yang menjaga rekod itu' },
+    steps: [
+      {
+        who: { en: 'Record keeper', ms: 'Penjaga rekod' },
+        does: {
+          en: 'On the screen’s toolbar opens Remove, picks the record and presses “Take out” with a reason of at least 10 letters.',
+          ms: 'Pada bar alat skrin membuka Remove, memilih rekod dan menekan “Take out” dengan sebab sekurang-kurangnya 10 huruf.',
+        },
+      },
+      {
+        who: { en: 'Prima', ms: 'Prima' },
+        does: {
+          en: 'Leaves the record out of every list and writes it to the audit trail; it is not erased, so receipts and history keep working.',
+          ms: 'Mengeluarkan rekod daripada setiap senarai dan menulisnya ke jejak audit; ia tidak dipadam, jadi resit dan sejarah terus berfungsi.',
+        },
+      },
+      {
+        who: { en: 'Record keeper', ms: 'Penjaga rekod' },
+        does: { en: 'May press “Put back”, with a reason.', ms: 'Boleh menekan “Put back”, dengan sebab.' },
+      },
+    ],
+    rules: [
+      {
+        en: 'Only a fresh mistake: keyed in through its form in the last 7 days and still at its first step (for example an insurance claim not yet notified, a work order still open).',
+        ms: 'Hanya kesilapan baharu: dimasukkan melalui borangnya dalam 7 hari lepas dan masih di langkah pertama (contohnya tuntutan insurans yang belum dimaklumkan, arahan kerja yang masih terbuka).',
+      },
+      {
+        en: 'Refused while another record points to it; it is closed or changed on its own screen instead.',
+        ms: 'Ditolak selagi rekod lain merujuk kepadanya; ia ditutup atau diubah di skrinnya sendiri.',
+      },
+      {
+        en: 'Never taken out here: companies (the CEO sets company status), office staff (HR marks a person as left) and tenancies. Approved, paid or signed work is reversed by its own correction step.',
+        ms: 'Tidak sekali-kali dikeluarkan di sini: syarikat (CEO menetapkan status syarikat), staf pejabat (HR menanda seseorang sebagai berhenti) dan penyewaan. Kerja yang diluluskan, dibayar atau ditandatangani dibalikkan melalui langkah pembetulannya sendiri.',
+      },
+    ],
+    status: 'in_force',
+    source: { doc: 'docs/SCREEN_TOOLS.md', decided: 'Fauzan, 29 Nov 2026 (decision card “Take out of lists, keep on record”; “not active records”)' },
+    words: 'remove padam take out keluarkan mistake kesilapan put back kembalikan toolbar bar alat delete',
+  },
+  {
+    id: 'it-prima-access-review',
+    app: 'it',
+    title: { en: 'Prima access review every 90 days', ms: 'Semakan akses Prima setiap 90 hari' },
+    purpose: {
+      en: 'The HR Director reviews every Prima account every 90 days, so nobody keeps access they no longer need.',
+      ms: 'Pengarah HR menyemak setiap akaun Prima setiap 90 hari, supaya tiada sesiapa mengekalkan akses yang tidak lagi diperlukan.',
+    },
+    start: { view: 'integrity', label: { en: 'Integrity checks › Prima access review', ms: 'Semakan integriti › Semakan akses Prima' } },
+    starter: { en: 'Prima, when a review is due', ms: 'Prima, apabila semakan perlu dibuat' },
+    steps: [
+      {
+        who: { en: 'Prima', ms: 'Prima' },
+        does: { en: 'Lists the accounts due for review.', ms: 'Menyenaraikan akaun yang perlu disemak.' },
+        where: { view: 'integrity', label: { en: 'Integrity checks › Prima access review', ms: 'Semakan integriti › Semakan akses Prima' } },
+      },
+      {
+        who: { en: 'HR Director', ms: 'Pengarah HR' },
+        does: { en: 'Reviews each account and records the review.', ms: 'Menyemak setiap akaun dan merekod semakan itu.' },
+        where: { view: 'integrity', label: { en: 'Integrity checks › Prima access review', ms: 'Semakan integriti › Semakan akses Prima' } },
+        decision: true,
+      },
+    ],
+    rules: [{ en: 'The HR Director never reviews their own account.', ms: 'Pengarah HR tidak sekali-kali menyemak akaunnya sendiri.' }],
+    status: 'draft',
+    statusNote: { en: 'Its database module (integrity-v1) is not installed on the live system yet.', ms: 'Modul pangkalan datanya (integrity-v1) belum dipasang pada sistem langsung.' },
+    source: { doc: 'docs/INTEGRITY_CHECKS.md', decided: 'Fauzan, 28 Nov 2026 (W5, rule INTEGRITY-CHECKS)' },
+    words: 'access review semakan akses 90 days hari account akaun hr director pengarah hr',
   },
 ];
