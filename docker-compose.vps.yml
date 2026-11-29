@@ -57,7 +57,7 @@ services:
       -c shared_preload_libraries=pg_stat_statements
       -c pg_stat_statements.track=top
       -c pg_stat_statements.max=5000
-      -c max_connections=${PG_MAX_CONNECTIONS:-200}
+      -c max_connections=${PG_MAX_CONNECTIONS:-300}
     # P150g: a slow statement is logged without its values (they can be people's mail subjects).
     # P148 (Fitri, 28 Nov 2026: "make everything fast"): the database (~3 GB, files' bytes included)
     # gets room to stay in memory; slow statements (500 ms+) are logged; a transaction left idle
@@ -84,7 +84,16 @@ services:
 
   api:
     ports: !override []
-    environment: *prod-env
+    # P150g: a page opens with a burst of calls (Prima's HR screen: 23 at once). Past the pool's
+    # 10 kept connections each extra call opened a new one, and the sign-in to Postgres
+    # (SCRAM, 4096 rounds of HMAC in Python) ran on the api's one event loop for every one of
+    # them, then the connection was closed again. Local burst of 23 through the Prima proxy:
+    # 694 ms -> 237 ms with 20 kept. Postgres max_connections goes to 300 to make room
+    # (workers 2 x 64 + api 30 + api-prima 30 + Temporal; ~45 are open on a normal day).
+    environment:
+      <<: *prod-env
+      AGENTIC_DB_POOL_SIZE: ${AGENTIC_API_DB_POOL:-20}
+      AGENTIC_DB_MAX_OVERFLOW: ${AGENTIC_API_DB_OVERFLOW:-10}
     # P103: it ran at 791 MB of 1 GB (the embedding model is ~300 MB) and was OOM-killed once by a skill import.
     mem_limit: 2g
     cpus: 2.0
@@ -100,6 +109,8 @@ services:
     environment:
       <<: *prod-env
       AGENTIC_API_ROLE: prima
+      AGENTIC_DB_POOL_SIZE: ${AGENTIC_API_DB_POOL:-20}  # P150g: see api
+      AGENTIC_DB_MAX_OVERFLOW: ${AGENTIC_API_DB_OVERFLOW:-10}
     mem_limit: 1g
     cpus: 2.0
     volumes:
