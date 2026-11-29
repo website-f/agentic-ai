@@ -10,7 +10,8 @@ import * as metrics from '../src/it-workflow-metrics-readiness';
 import * as mail from '../src/connections-mail/pg-job-email-store';
 import * as centralAdmin from '../src/central-admin-readiness';
 import * as items from '../src/item-register-readiness';
-import {releaseCatalogState,moduleCatalogProblems,RELEASE_MODULE_IDS} from '../src/release-catalog';
+import {releaseCatalogState,moduleCatalogProblems,fingerprintProblems,RELEASE_MODULE_IDS} from '../src/release-catalog';
+import {OFFICE_PENDING_ALLOWANCES} from '../src/office-module-allowances';
 import {FINGERPRINT_QUERY,MODULE_FINGERPRINTS} from '../src/release-module-fingerprints';
 const allFingerprints=()=>Object.values(MODULE_FINGERPRINTS).flatMap(f=>Object.entries(f).map(([k,v])=>({k,v})));
 const hash='a'.repeat(64);
@@ -59,4 +60,18 @@ it('a fingerprinted module with one missing or changed catalogue entry fails onl
     const f=fixture({catalog});const r=await releaseCatalogState(f.pool,{baseSha256:hash});assert.equal(r.ready,false);assert.equal(r.modules.time_slip.ready,false);
     assert.deepEqual(r.codes,['RELEASE_TIME_SLIP_NOT_READY']);assert(!JSON.stringify(r).includes(drop));
   }
+});
+
+// Agentic Office (P151): the go-ahead modules change release entries (arms-keeper-v1 restates arms_wall, cos-cover-v1 adds
+// run-link cover policies). Exactly the generated values pass; any other value on the same entry is still drift.
+it('P151: the go-ahead modules’ exact catalogue changes pass the fingerprint check; any other value does not',async()=>{
+  const keys=Object.keys(OFFICE_PENDING_ALLOWANCES);assert(keys.length>0);
+  const owner=(k:string)=>Object.entries(MODULE_FINGERPRINTS).find(([,f])=>k in f)?.[0]??Object.entries(MODULE_FINGERPRINTS).find(([,f])=>`table:${/^(?:policy|trigger):([^.]+)\./.exec(k)?.[1]}` in f)?.[0];
+  const rows=new Map(Object.values(MODULE_FINGERPRINTS).flatMap(f=>Object.entries(f)));
+  for(const [k,v] of Object.entries(OFFICE_PENDING_ALLOWANCES))rows.set(k,v);
+  const client=(m:Map<string,string>)=>({query:async()=>({rows:[...m].map(([k,v])=>({k,v}))})}) as never;
+  const ids=[...new Set(keys.map(owner))].filter((x):x is string=>!!x);assert(ids.length>0);
+  for(const id of ids)assert.deepEqual(await fingerprintProblems(client(rows),id),[],id);
+  const k=keys[0];const bad=new Map(rows);bad.set(k,OFFICE_PENDING_ALLOWANCES[k].replace(/using=[0-9a-f]+/,'using=00000000000000000000000000000000'));
+  assert.notDeepEqual(await fingerprintProblems(client(bad),owner(k)!),[]);
 });

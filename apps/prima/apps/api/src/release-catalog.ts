@@ -11,7 +11,7 @@ import {itemRegisterProblems,itemRegisterV2Problems} from './item-register-readi
 import {centralAdminDelegationsProblems,centralAdminLegalHoldsProblems,centralAdminPanelProblems,centralAdminWallsProblems} from './central-admin-readiness';
 import {MODULE_SPECS} from './release-artifact';
 import {FINGERPRINT_QUERY,MODULE_FINGERPRINTS} from './release-module-fingerprints';
-import {OFFICE_MODULE_ALLOWANCES} from './office-module-allowances';
+import {OFFICE_ABSENT,OFFICE_MODULE_ALLOWANCES,OFFICE_PENDING_ALLOWANCES} from './office-module-allowances';
 
 /** Every module on the release list (A3, Fauzan 11 Nov 2026: all database parts installed), in install order. */
 export const RELEASE_MODULE_IDS = MODULE_SPECS.map(m=>m.id);
@@ -35,7 +35,10 @@ export async function fingerprintProblems(client:CatalogClient,id:string):Promis
   const have=new Map((await client.query(FINGERPRINT_QUERY)).rows.map((r:{k:string;v:string})=>[r.k,r.v]));
   // Agentic Office (P105): the approved modules off the release list (db/office-non-release.json) change a few release
   // entries; exactly the values they leave (office-module-allowances.ts, generated) are accepted, nothing else.
-  const allowed=(k:string)=>k in OFFICE_MODULE_ALLOWANCES&&have.get(k)===OFFICE_MODULE_ALLOWANCES[k];
+  // P151 (Fitri, 30 Nov 2026): the go-ahead modules (db/office-pending.json) too: arms-keeper-v1 restates arms_wall on the
+  // arms tables and cos-cover-v1 adds the Chief of Staff's cover policies on company_run_links. Exactly those values.
+  const pendingAllowed=(k:string)=>k in OFFICE_PENDING_ALLOWANCES&&(OFFICE_PENDING_ALLOWANCES[k]===OFFICE_ABSENT?!have.has(k):have.get(k)===OFFICE_PENDING_ALLOWANCES[k]);
+  const allowed=(k:string)=>(k in OFFICE_MODULE_ALLOWANCES&&have.get(k)===OFFICE_MODULE_ALLOWANCES[k])||pendingAllowed(k);
   const out=Object.entries(want).filter(([k,v])=>have.get(k)!==v&&!allowed(k)).map(([k])=>`Catalogue entry ${k} is missing or changed.`);
   // Fauzan's audit of 4b708ae (P1): a policy or trigger on one of the module's tables that the pinned SQL does not
   // create (an extra allow-all policy, say) is refused too, not only a changed expected entry.
