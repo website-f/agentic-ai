@@ -304,6 +304,58 @@ async def test_moving_never_reencodes_a_video(client, llm, temporal, s3, monkeyp
     assert result == "moved" and before == after
 
 
+async def test_compress_records_videos_as_kept_and_the_move_runs_first(
+    client, llm, temporal, s3, monkeypatch
+):
+    """P149f: skipped videos were not recorded, so the compress job went round them for the
+    whole run and the move (sorted after it) never got a turn."""
+    monkeypatch.setattr(offload, "quiet_hours", lambda: True)
+    await office(client)
+    ws = await _ws()
+    fid = await _db_file(ws, "taklimat.mp4", b"\x00\x00\x00\x18ftypmp42" + b"v" * 300_000)
+    for kind in (offload.COMPRESS, offload.MOVE):
+        async with SessionLocal() as db:
+            await offload.set_job(db, kind, ws, "start", "test")
+            await db.commit()
+    async with SessionLocal() as db:
+        result, before, after = await offload.compress_one(db, fid)
+    assert result == "kept" and before == after
+    f, data = await _row(fid)
+    assert f.compression["result"] == "kept" and data is not None
+    async with SessionLocal() as db:
+        assert await offload.compress_one(db, fid) == ("tried", 0, 0)
+
+    order: list[str] = []
+
+    async def fake_move(w, d):
+        order.append("move")
+        return {}
+
+    async def fake_compress(w, d):
+        order.append("compress")
+        return {}
+
+    monkeypatch.setattr(offload, "run_move", fake_move)
+    monkeypatch.setattr(offload, "run_compress", fake_compress)
+    await offload.tick(budget=30)
+    assert order[:2] == ["move", "compress"]
+
+
+async def test_a_compress_pass_with_nothing_to_do_ends_the_run(
+    client, llm, temporal, s3, monkeypatch
+):
+    monkeypatch.setattr(offload, "quiet_hours", lambda: True)
+    await office(client)
+    ws = await _ws()
+    await _db_file(ws, "taklimat.mp4", b"\x00\x00\x00\x18ftypmp42" + b"v" * 300_000)
+    async with SessionLocal() as db:
+        await offload.set_job(db, offload.COMPRESS, ws, "start", "test")
+        await db.commit()
+    started = time.monotonic()
+    await offload.run_compress(ws, time.monotonic() + 20)
+    assert time.monotonic() - started < 10
+
+
 # ---------------------------------------------------------------- browsers
 
 

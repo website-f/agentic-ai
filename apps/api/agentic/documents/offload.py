@@ -477,17 +477,23 @@ async def compress_one(db: AsyncSession, file_id: str) -> tuple[str, int, int]:
     if f is None:
         return "gone", 0, 0
     reason = compress.skip_reason(f)
-    if not reason and Path(f.name or "").suffix.lower() in (
-        compress.VIDEO_EXT | set(compress.AUDIO_EXT)
-    ):
-        # P149d: re-encoding loses quality (the owner: "quality and content stay original")
-        # and can outlast a schedule run; older videos and sound files stay as they are.
-        reason = "video and sound stay as they are"
     if reason:
         await db.rollback()
         return reason, 0, 0
     ws, name, updated_at = f.workspace_id, f.name, f.updated_at
     sid, key = f.storage_id, f.storage_key
+    if Path(name or "").suffix.lower() in (compress.VIDEO_EXT | set(compress.AUDIO_EXT)):
+        # P149d: re-encoding loses quality (the owner: "quality and content stay original")
+        # and can outlast a schedule run; older videos and sound files stay as they are.
+        # P149f: recorded as kept, so the job does not come back to them on every pass.
+        size = int(f.size or 0)
+        mark = {"result": "kept", "reason": "video and sound stay as they are",
+                "original_size": size, "at": _now()}
+        result = await _switch(db, file_id, updated_at, sid, key, {"compression": mark})
+        if result != "ok":
+            return result, 0, 0
+        await db.commit()
+        return "kept", size, size
     t = await db.get(StorageTarget, sid) if sid else None
     if sid and t is None:
         await db.rollback()
@@ -540,6 +546,7 @@ async def run_compress(workspace_id: str, deadline: float) -> dict[str, Any]:
         move_on = bool(mv and mv.enabled and not (mv.state or {}).get("finished_at"))
     cursor = str(state.get("cursor") or "")
     failed = list(state.get("error_files") or [])
+    done_in_pass = 0
     while time.monotonic() < deadline:
         if not quiet_hours():
             return await _save(jid, cursor=cursor, waiting="office hours")
@@ -554,10 +561,13 @@ async def run_compress(workspace_id: str, deadline: float) -> dict[str, Any]:
                 q = q.where(DocFile.id.not_in(failed))
             ids = list((await db.scalars(q)).all())
         if not ids:
-            if cursor:
-                cursor = ""
+            if cursor and done_in_pass:  # files skipped as busy get another pass
+                cursor, done_in_pass = "", 0
                 await _save(jid, cursor="")
                 continue
+            if cursor:  # P149f: a pass that changed nothing ends the run instead of circling
+                cursor = ""
+                await _save(jid, cursor="")
             return await _save(jid, finished_at=_now(), waiting=None)
         for fid in ids:
             if time.monotonic() >= deadline:
@@ -575,6 +585,8 @@ async def run_compress(workspace_id: str, deadline: float) -> dict[str, Any]:
                 await asyncio.sleep(5)
                 continue
             cursor = fid
+            if result in ("smaller", "kept"):
+                done_in_pass += 1
             if result == "smaller":
                 st = await _save(
                     jid,
@@ -618,9 +630,11 @@ async def tick(budget: float = TICK_SECONDS) -> dict[str, int]:
                     StorageJob.paused.is_(False),
                     StorageJob.workspace_id.is_not(None),
                 )
-                .order_by(StorageJob.id)
             )
         ).all()
+    # P149f: the move goes first. Sorted by id, "compress:" came before "move:" and a busy
+    # compress pass could use the whole run, so the move waited.
+    jobs = sorted(jobs, key=lambda j: (j[0].split(":", 1)[0] != MOVE, j[0]))
     ran = 0
     for jid, ws in jobs:
         if time.monotonic() >= deadline:
