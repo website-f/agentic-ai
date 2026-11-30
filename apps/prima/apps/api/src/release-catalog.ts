@@ -11,7 +11,6 @@ import {itemRegisterProblems,itemRegisterV2Problems} from './item-register-readi
 import {centralAdminDelegationsProblems,centralAdminLegalHoldsProblems,centralAdminPanelProblems,centralAdminWallsProblems} from './central-admin-readiness';
 import {MODULE_SPECS} from './release-artifact';
 import {FINGERPRINT_QUERY,MODULE_FINGERPRINTS,MODULE_OVERLAYS} from './release-module-fingerprints';
-import {OFFICE_ABSENT,OFFICE_MODULE_ALLOWANCES,OFFICE_PENDING_ALLOWANCES} from './office-module-allowances';
 
 /** Every module on the release list (A3, Fauzan 11 Nov 2026: all database parts installed), in install order. */
 export const RELEASE_MODULE_IDS = MODULE_SPECS.map(m=>m.id);
@@ -42,17 +41,15 @@ export async function fingerprintProblems(client:CatalogClient,id:string):Promis
     const mine=Object.entries(overlay).filter(([k])=>onModule(k));
     if(mine.length&&mine.every(([k,v])=>(have.get(k)??null)===v))for(const [k,v] of mine)want[k]=v;
   }
-  // Agentic Office (P105, P151): the approved off-list modules (db/office-non-release.json, db/office-pending.json) change
-  // a few release entries; exactly the generated values they leave (office-module-allowances.ts) are accepted too.
-  const pendingAllowed=(k:string)=>k in OFFICE_PENDING_ALLOWANCES&&(OFFICE_PENDING_ALLOWANCES[k]===OFFICE_ABSENT?!have.has(k):have.get(k)===OFFICE_PENDING_ALLOWANCES[k]);
-  const allowed=(k:string)=>(k in OFFICE_MODULE_ALLOWANCES&&have.get(k)===OFFICE_MODULE_ALLOWANCES[k])||pendingAllowed(k);
-  const out=Object.entries(want).filter(([k,v])=>(have.get(k)??null)!==v&&!allowed(k)).map(([k])=>`Catalogue entry ${k} is missing or changed.`);
+  // Agentic Office (P153): the office's own allowances (office-module-allowances.ts, P105/P151) are exactly the values
+  // of upstream's whole overlays for business-walls, bulk-load-ok, arms-keeper and cos-cover, so the overlays decide.
+  const out=Object.entries(want).filter(([k,v])=>(have.get(k)??null)!==v).map(([k])=>`Catalogue entry ${k} is missing or changed.`);
   // Fauzan's audit of 4b708ae (P1): a policy or trigger on one of the module's tables that the pinned SQL does not
   // create (an extra allow-all policy, say) is refused too, not only a changed expected entry.
   for(const k of have.keys()){
     const m=/^(policy|trigger):([^.]+)\./.exec(k);
     // A later release module may add its own policy or trigger to this module's table: that is in its fingerprint.
-    if(m&&tables.has(m[2])&&!(k in want)&&!Object.values(MODULE_FINGERPRINTS).some(f=>k in f)&&!allowed(k))out.push(`Catalogue entry ${k} is not part of the release.`);
+    if(m&&tables.has(m[2])&&!(k in want)&&!Object.values(MODULE_FINGERPRINTS).some(f=>k in f))out.push(`Catalogue entry ${k} is not part of the release.`);
   }
   return out;
 }
