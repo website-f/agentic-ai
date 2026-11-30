@@ -5,7 +5,7 @@ import { AREAS, changesOf, diffOf, effectiveOf, opensOf, resetRole, sameChanges,
 // What the API may change (core/security.py GRANTABLE): every one has an area on the page.
 const GRANTABLE = [
   "agents.manage", "agents.own", "approvals.decide", "assistants.use", "audit.read", "brain.manage", "channels.manage", "engine.manage",
-  "engine.view", "mcp.manage", "members.manage", "office.view", "org.manage", "org.read", "storage.manage",
+  "engine.view", "forms.manage", "forms.view", "mcp.manage", "members.manage", "office.view", "org.manage", "org.read", "storage.manage",
   "team.manage", "vault.manage", "vault.own", "work.write",
 ];
 const HR_DEFAULT = ["read", "office.view", "org.read", "members.manage", "org.manage", "audit.read", "work.write", "approvals.decide", "agents.manage",
@@ -39,7 +39,7 @@ describe("P92/P98: Roles and access rows", () => {
     expect(stateOf([], area("org-change"))).toBe("off");
     expect(opensOf(area("engine-see"))).toContain("AI Engine");
     expect(opensOf(area("storage"))).toEqual(["File storage"]);
-    expect(opensOf(area("members"))).toContain("Members and roles");
+    expect(opensOf(area("members"))).toContain("Office access"); // P133: Members moved to Prima
     const on = toggle({}, "viewer", ["read", "office.view", "org.read", "engine.view"], area("org-change"), true);
     expect(on.viewer).toEqual({ grant: ["org.manage"], revoke: [] });
   });

@@ -20,6 +20,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm.attributes import flag_modified
 
+from ...core.access import docs_given
 from ...core.db import get_db
 from ...core.security import can
 from ...i18n import Msg, render, tr
@@ -545,7 +546,13 @@ async def _forward(
             else []
         )
         body_out = _with_office(
-            ans, principal, own=m is not None and client.opens_own(m), hidden=hide
+            ans,
+            principal,
+            own=m is not None and client.opens_own(m),
+            hidden=hide,
+            docs=docs_given(m.access, m.role, m.prima_modules, m.prima_screens)
+            if m is not None
+            else frozenset(),
         )
     if started:
         headers["server-timing"] = _timing(started, ans)
@@ -553,7 +560,11 @@ async def _forward(
 
 
 def _with_office(
-    ans: client.Answer, principal: Principal, own: bool = False, hidden: list[str] | None = None
+    ans: client.Answer,
+    principal: Principal,
+    own: bool = False,
+    hidden: list[str] | None = None,
+    docs: frozenset[str] = frozenset(),
 ) -> bytes:
     """P99: Prima's "who am I" with what the office gives this person, so Prima's web hides
     the screens not chosen and the way back to the office of someone with Prima only. The
@@ -587,14 +598,17 @@ def _with_office(
         ),
         # P153 (Fitri, 30 Nov 2026: "move library ... same with form and reports, all in prima"):
         # Prima draws the office's Library, Forms and AI reports itself; these say which to show.
-        # The office's own rules: the Library and reports for everyone with the office (a
-        # Prima-only person is refused every office call), Forms for forms.view or forms.manage.
+        # P154 (Fitri, 1 Dec 2026: "the user permission on this is on prima"): they are Prima
+        # screens given on the member's Prima access (core/access.docs_given), Prima-only people
+        # too once added; Forms also needs forms.view or forms.manage. The AI helpers in them ask
+        # the person's AI worker, so they are for people with the office (work.write).
         "docs": {
-            "library": principal.access != "prima_only",
-            "forms": principal.access != "prima_only"
+            "library": "library" in docs,
+            "forms": "forms" in docs
             and any(can(principal.role, p) for p in ("forms.view", "forms.manage")),
-            "formsManage": principal.access != "prima_only" and can(principal.role, "forms.manage"),
-            "reports": principal.access != "prima_only",
+            "formsManage": "forms" in docs and can(principal.role, "forms.manage"),
+            "reports": "aireports" in docs,
+            "ai": principal.access != "prima_only" and can(principal.role, "work.write"),
         },
     }
     return json.dumps(data, separators=(",", ":"), ensure_ascii=False).encode()

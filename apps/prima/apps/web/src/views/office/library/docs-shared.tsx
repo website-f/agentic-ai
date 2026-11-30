@@ -3,7 +3,7 @@
  * signed in to the office and what it lets them do, the look of a document kind, small dialogs and menus, the office
  * file picker, and the addresses that open another Library tab. Plain English: the page translator shows it in BM.
  */
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useId, useRef, useState, type MouseEvent, type ReactNode } from 'react';
 import {
   BookOpenTextIcon,
   CertificateIcon,
@@ -30,8 +30,10 @@ import {
   ScalesIcon,
   StackIcon,
   TruckIcon,
+  XIcon,
   type Icon,
 } from '@phosphor-icons/react';
+import { useApp } from '../../../App';
 import { activateDrawer } from '../../../drawer-focus';
 import { useBackClose } from '../../../back-close';
 import { Drawer, ErrorNotice, useLoad } from '../../../ui';
@@ -77,8 +79,44 @@ export function libraryHref(kind: 'f' | 'd' | 'p', recordId: string): string {
   return `#library/${kind}:${encodeURIComponent(recordId)}`;
 }
 
+/** Outside React (no screen change if Prima does not follow the address); inside a screen use useLibraryGo or LibLink. */
 export function openLibrary(kind: 'f' | 'd' | 'p', recordId: string): void {
   location.hash = libraryHref(kind, recordId);
+}
+
+/**
+ * P154: open one record in the Library inside Prima. Prima does not follow a changed address by itself (its `go` keeps
+ * the screen and the address together), so a plain `#library/f:<id>` link changed the address but not the screen. This
+ * adds a history step first, so Back returns to where the person was.
+ */
+export function useLibraryGo(): (kind: 'f' | 'd' | 'p', recordId: string) => void {
+  const { go } = useApp();
+  return useCallback(
+    (kind: 'f' | 'd' | 'p', recordId: string) => {
+      try {
+        history.pushState(null, '', libraryHref(kind, recordId));
+      } catch {
+        /* ignore */
+      }
+      go({ view: 'library', tab: `${kind}:${recordId}` });
+    },
+    [go],
+  );
+}
+
+/** A link to one Library record that opens it inside Prima (a new tab or window still gets the plain address). */
+export function LibLink({ kind, id: recordId, className, title, children }: { kind: 'f' | 'd' | 'p'; id: string; className?: string; title?: string; children: ReactNode }) {
+  const open = useLibraryGo();
+  const onClick = (e: MouseEvent<HTMLAnchorElement>) => {
+    if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    e.preventDefault();
+    open(kind, recordId);
+  };
+  return (
+    <a className={className} title={title} href={libraryHref(kind, recordId)} onClick={onClick}>
+      {children}
+    </a>
+  );
 }
 
 // ---------- Words and numbers ----------
@@ -442,7 +480,7 @@ export function FilePickerDrawer({
         {found.loading && !found.data ? (
           <p className="muted">Looking…</p>
         ) : !rows.length ? (
-          <p className="muted">{asked ? `No file matches “${asked}”.` : 'No files here yet. Upload them in Browse first.'}</p>
+          <p className="muted">{asked ? `No file matches “${asked}”.` : 'No files here yet. Upload them in Files first.'}</p>
         ) : (
           <ul className="od-pick-list">
             {rows.map((f) => (
@@ -496,6 +534,63 @@ export function CompanyField({
     <div className="field">
       <span className="label">{label}</span>
       <SearchSelect value={value} onChange={onChange} options={options} aria-label={label} placeholder="Pick a company" />
+    </div>
+  );
+}
+
+// ---------- Pick several (companies, places) ----------
+
+/**
+ * P154: several values from a long list (the office's MultiSelect): a searchable picker adds one, each picked value is
+ * a chip with a remove button. `max` stops adding past the office's limit.
+ */
+export function MultiPick({
+  label,
+  value,
+  onChange,
+  options,
+  placeholder = 'Add one',
+  max,
+  hideLabel,
+}: {
+  label: string;
+  value: string[];
+  onChange: (v: string[]) => void;
+  options: SelectOption[];
+  placeholder?: string;
+  max?: number;
+  hideLabel?: boolean;
+}) {
+  const left = options.filter((o) => !value.includes(o.value));
+  const full = max !== undefined && value.length >= max;
+  const nameOf = (v: string) => options.find((o) => o.value === v)?.label ?? v;
+  return (
+    <div className="field od-multi">
+      {!hideLabel && <span className="label">{label}</span>}
+      {value.length > 0 && (
+        <ul className="od-multi-chips" aria-label={label}>
+          {value.map((v) => (
+            <li key={v}>
+              <span data-no-translate>{nameOf(v)}</span>
+              <button type="button" aria-label={`Remove ${nameOf(v)}`} title="Remove" onClick={() => onChange(value.filter((x) => x !== v))}>
+                <XIcon size={13} weight="bold" aria-hidden="true" />
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      {!full && left.length > 0 && (
+        <SearchSelect
+          key={value.join(',')}
+          value=""
+          onChange={(v) => v && onChange([...value, v])}
+          options={left}
+          aria-label={label}
+          placeholder={placeholder}
+          clearable={false}
+        />
+      )}
+      {full && <small className="muted">That is the most you can pick.</small>}
     </div>
   );
 }

@@ -242,6 +242,47 @@
        }
       }
      ]
+    },
+    {
+     "title": {
+      "en": "Library and forms",
+      "ms": "Pustaka dan borang"
+     },
+     "modules": [
+      {
+       "id": "library",
+       "title": {
+        "en": "Library",
+        "ms": "Pustaka"
+       },
+       "blurb": {
+        "en": "Every company file and document: folders, upload, search inside files, templates and packs.",
+        "ms": "Setiap fail dan dokumen syarikat: folder, muat naik, cari dalam fail, templat dan pek."
+       }
+      },
+      {
+       "id": "forms",
+       "title": {
+        "en": "Forms",
+        "ms": "Borang"
+       },
+       "blurb": {
+        "en": "Forms to hand in by a deadline: download the blank, hand it in, see who handed in.",
+        "ms": "Borang untuk dihantar sebelum tarikh akhir: muat turun borang kosong, hantar, lihat siapa sudah hantar."
+       }
+      },
+      {
+       "id": "aireports",
+       "title": {
+        "en": "AI reports",
+        "ms": "Laporan AI"
+       },
+       "blurb": {
+        "en": "Reports your AI team wrote up: summaries and tables you can sort and download.",
+        "ms": "Laporan yang ditulis oleh pasukan AI anda: ringkasan dan jadual yang boleh diisih dan dimuat turun."
+       }
+      }
+     ]
     }
    ]
   },
@@ -1544,16 +1585,21 @@
    "POST guard-pay/preparers/:",
    "POST statutory"
   ],
+  "aireports": [],
   "archive": [
    "GET archive/about",
    "GET archive/files/:/content",
    "GET archive/files/:/proposals",
+   "GET archive/keep",
    "POST archive/files",
    "POST archive/files/:/about",
    "POST archive/files/:/content/:",
    "POST archive/files/:/details",
    "POST archive/files/:/finish",
-   "POST archive/files/:/parts/:"
+   "POST archive/files/:/keep-longer",
+   "POST archive/files/:/parts/:",
+   "POST archive/files/:/take-out",
+   "POST archive/keep"
   ],
   "arms": [
    "GET arms",
@@ -2403,6 +2449,7 @@
    "POST key-in/:",
    "POST people/:/monitoring-consent"
   ],
+  "forms": [],
   "fwcost": [
    "GET fwm/cost",
    "GET fwm/cost/docs/:",
@@ -2814,6 +2861,7 @@
    "POST ja/switch-settings",
    "POST ja/switch/:/:/:"
   ],
+  "library": [],
   "loans": [
    "GET guard-pay",
    "GET guard-pay/:",
@@ -3581,6 +3629,7 @@
    "GET pay-review/:/:",
    "GET staff-pay",
    "GET staff-pay/:",
+   "GET staff-pay/board-pay",
    "GET staff-pay/my-zakat",
    "GET staff-pay/stat-tables",
    "POST finance/:/controls/:/:",
@@ -3592,6 +3641,7 @@
    "POST staff-pay/:/after-pay/:",
    "POST staff-pay/:/files/:",
    "POST staff-pay/:/lines/:",
+   "POST staff-pay/board-pay",
    "POST staff-pay/employer-nos/:",
    "POST staff-pay/my-zakat",
    "POST staff-pay/stat-tables",

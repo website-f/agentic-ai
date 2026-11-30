@@ -65,7 +65,18 @@ def test_the_table_is_prima_menu_rule_as_it_is_now():
         # P139: Members and organization opens from the office's people right, not a Prima job.
         v
         for v in modules.ids()
-        if v not in seen and v not in ("device", "it-extraction", "hr-it-intake", "members")
+        # P153/P154: the Library, Forms and AI reports come from the office (docs_given).
+        if v not in seen
+        and v
+        not in (
+            "device",
+            "it-extraction",
+            "hr-it-intake",
+            "members",
+            "library",
+            "forms",
+            "aireports",
+        )
     ]
     assert missing == [], f"screens no Prima account opens: {missing}"
     # Malay names of Prima's jobs come from Prima's own translations.

@@ -109,8 +109,6 @@ export const SLIDES_MS: Slide[] = [
       "Semakan automatik menanda kekurangan sebelum sesiapa meluluskan",
       "Pek serahan dipadankan dengan fail sebenar dan disusun menjadi satu PDF",
     ],
-    shot: "documents:editor",
-    phone: "packs",
     note: "Pejabat yang menyediakan; orang yang menyemak dan menyerahkan.",
     notes:
       "AI hanya mendraf daripada apa yang anda tulis dan fail yang anda lampirkan; ia tidak mereka fakta. Sijil yang tamat tempoh ditanda dalam senarai semak pek sebelum menjadi masalah, dan segala yang dibuatnya masuk ke dalam satu Perpustakaan.",
@@ -126,8 +124,6 @@ export const SLIDES_MS: Slide[] = [
       "SOP untuk semua syarikat, satu syarikat atau satu jabatan, diikuti mulai langkah seterusnya",
       "Setiap jawapan merujuk kembali kepada fail dan halaman sumbernya",
     ],
-    shot: "files",
-    phone: "sops",
     notes:
       "Beginilah pejabat mengekalkan cara kerja anda, semuanya di satu tempat. Lepaskan satu folder penuh atau zip, dan ia dibaca, disusun dan difailkan. Ubah satu SOP, dan setiap ejen dalam skopnya mengikut versi baharu mulai langkah seterusnya.",
   },

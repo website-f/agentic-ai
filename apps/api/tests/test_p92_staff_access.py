@@ -324,6 +324,8 @@ STAFF_OK = {
     # company and department only: no email, role or counts (test_p113_org_chart_access)
     "/api/members/hierarchy", "/api/members/hierarchy/mine",
     "/api/objectives", "/api/packs", "/api/pings",
+    # P152: their own place on the org chart (Me), never anyone else's details.
+    "/api/prima/chart-self",
     "/api/prima/status", "/api/push/devices", "/api/push/key", "/api/reports", "/api/runs",
     "/api/schedules", "/api/search/suggest", "/api/sops", "/api/system/status",
     "/api/tasks", "/api/timetable", "/api/tutorial/progress", "/api/vault/logins",

@@ -84,18 +84,6 @@ export const GUIDE_PAGES_MS: GuidePage[] = [
     targets: [t("mail.drafts", "Menunggu kelulusan anda")],
   },
   {
-    id: "forms", route: "/forms", title: "Borang", group: "Work",
-    states: [
-      { key: "handin", how: "Klik Hantar pada borang: muat naik borang yang diisi dan resit" },
-      { key: "ask", how: "Klik Minta AI isikan pada borang" },
-    ],
-    targets: [t("forms.tabs", "Perlu dihantar dan semua borang"), t("forms.list", "Borang syarikat")],
-  },
-  {
-    id: "reports", route: "/reports", title: "Laporan", group: "Work", states: [],
-    targets: [t("reports.list", "Laporan yang ditulis ejen"), t("reports.search", "Cari")],
-  },
-  {
     id: "workflows", route: "/workflows", title: "Aliran kerja", group: "Work",
     states: [{ key: "editor", how: "Buka aliran kerja: editor skrin penuh" }],
     targets: [t("workflows.new", "Aliran kerja baharu"), t("workflows.list", "Aliran kerja"), t("workflows.run", "Jalankan")],
@@ -108,42 +96,6 @@ export const GUIDE_PAGES_MS: GuidePage[] = [
   {
     id: "prima", route: "/prima", title: "Prima", group: "Prima", states: [],
     targets: [],
-  },
-  // ---------------------------------------------------------------- Library
-  {
-    id: "files", route: "/files", title: "Perpustakaan: Semak imbas", group: "Work",
-    states: [{ key: "sheet", how: "Klik fail: pratonton dan apa yang dibaca daripadanya" }],
-    targets: [
-      t("files.company", "Pilih syarikat"), t("files.upload", "Muat naik fail, folder atau zip"), t("files.report", "Laporan muat naik"),
-      t("files.tree", "Folder"), t("files.filters", "Carian dan penapis"), t("files.list", "Fail"),
-      t("files.download-folder", "Muat turun folder"), t("files.download-all", "Muat turun semuanya"), t("files.library", "Guna sebagai garis panduan"),
-      t("shell.search", "Cari dalam setiap dokumen"),
-    ],
-  },
-  {
-    id: "documents", route: "/documents", title: "Dokumen", group: "Work",
-    states: [{ key: "editor", how: "Buka dokumen: editor dengan medan dan pratonton" }],
-    targets: [t("documents.new", "Dokumen baharu"), t("documents.list", "Dokumen dan semakannya")],
-  },
-  {
-    id: "sops", route: "/sops", title: "SOP", group: "Work", states: [],
-    targets: [t("sops.new", "SOP baharu"), t("sops.list", "SOP ikut skop")],
-  },
-  {
-    id: "library", route: "/library", title: "Garis panduan", group: "Work", states: [],
-    targets: [t("library.upload", "Muat naik garis panduan"), t("library.sources", "Sumber dan status"), t("library.search", "Cuba cari"), t("library.sharepoint", "SharePoint dan OneDrive")],
-  },
-  {
-    id: "templates", route: "/templates", title: "Templat", group: "Work", states: [],
-    targets: [t("templates.new", "Templat baharu"), t("templates.list", "Templat")],
-  },
-  {
-    id: "packs", route: "/packs", title: "Pek", group: "Work", states: [],
-    targets: [t("packs.new", "Pek baharu"), t("packs.list", "Pek dan kemajuannya")],
-  },
-  {
-    id: "company-kit", route: "/company-kit", title: "Kit syarikat", group: "Work", states: [],
-    targets: [t("company-kit.fields", "Fakta syarikat"), t("company-kit.save", "Simpan")],
   },
   // ---------------------------------------------------------------- AI team
   {

@@ -170,7 +170,7 @@ export const PAGE_DOCS: Record<string, PageDoc> = {
       "A pinned item that was deleted stays on your workspace, marked **Not available: removed, or you can no longer open it**, until you unpin it.",
     ],
     who: "Everyone. Asking your AI worker and uploading need a role that can create work.",
-    related: ["my-worker", "files", "sops", "workflows", "documents", "tasks"],
+    related: ["my-worker", "workflows", "tasks"],
   },
 
   "my-worker": {
@@ -361,7 +361,7 @@ export const PAGE_DOCS: Record<string, PageDoc> = {
       "You only see the companies and departments your role covers.",
     ],
     who: EVERYONE,
-    related: ["impact", "office", "reports"],
+    related: ["impact", "office"],
   },
 
   impact: {
@@ -529,7 +529,7 @@ export const PAGE_DOCS: Record<string, PageDoc> = {
       "Staff have one AI twin instead of a New agent button.",
     ],
     who: "Everyone can see agents. Owners, admins, branch managers and heads of department create and change them; staff have their own twin.",
-    related: ["blueprints", "sops", "office", "chat"],
+    related: ["blueprints", "office", "chat"],
   },
 
   // ------------------------------------------------------------------ Work
@@ -596,7 +596,7 @@ export const PAGE_DOCS: Record<string, PageDoc> = {
       "Open a task's **More** menu to **Reassign** it, **Run again**, **Repeat on a schedule**, or **Turn into a workflow** from how it was done.",
     ],
     who: "Everyone can see tasks. Creating and acting on tasks needs a role that can create work (not approver or viewer).",
-    related: ["approvals", "reports", "meetings", "workflows"],
+    related: ["approvals", "meetings", "workflows"],
   },
 
   approvals: {
@@ -639,85 +639,7 @@ export const PAGE_DOCS: Record<string, PageDoc> = {
     related: ["tasks", "channels", "activity"],
   },
 
-  forms: {
-    purpose: "The company's own forms in one place: claims, advances, monthly records, requests and yearly counts. Each has its blank to download and a window to hand it in. Fill it yourself, or let your AI worker fill it from what you tell it and the receipts you attach.",
-    can: [
-      "See what you still have to hand in under **To hand in**, most urgent first: late, due soon, returned to fix, then open.",
-      "Click **Download blank** for the company's own form, fill it in and hand it back with **Hand in**, with receipts, photos or any other files.",
-      "Click **Ask AI to fill it**: say what goes in and attach receipts. Your AI worker fills the company's form, keeping its layout and formulas, and leaves it as your draft.",
-      "Managers: **Add a form** from the ready-made ones (expense claim, travel claim, petty cash, leave, item request, attendance, stock count) or upload your own Excel, Word or PDF form, and set when it opens and is due.",
-      "Managers: see **Who handed in** each round, open their files, **Accept** them or **Return** them with what to fix.",
-    ],
-    spots: {
-      "forms.tabs": "**To hand in** lists what still needs you; **All forms** lists every form for you; managers also see **Archived**.",
-      "forms.list": "Each form shows when it is due, where you stand, and buttons to download, hand in or ask your AI.",
-    },
-    howto: [
-      {
-        title: "Hand in a claim before the deadline",
-        state: "handin",
-        steps: [
-          s("Open **To hand in** and find the form. Its pill says **Open**, **Due soon** or **Late**.", "forms.list"),
-          s("Click **Download blank** and fill it in on your computer or phone."),
-          s("Click **Hand in**, choose the filled form and your receipts or photos, and add a note if you like."),
-          s("Click **Hand in** again. Your manager sees it straight away, and it shows **Handed in**."),
-        ],
-      },
-      {
-        title: "Let your AI worker fill it in",
-        state: "ask",
-        steps: [
-          s("Click **Ask AI to fill it** on the form.", "forms.list"),
-          s("Write what goes in, for example each trip with its date and amount, and attach the receipts."),
-          s("Your AI worker reads the company's form and fills it in. It comes back as **AI draft to check**."),
-          s("Open the draft, check every line, then click **Check and hand in**. Nothing is handed in until you do."),
-        ],
-      },
-      {
-        title: "Add a form and see who handed in",
-        steps: [
-          s("Click **Add a form**. Pick a ready-made one and click **Add**, or switch to **Our own form** and upload yours."),
-          s("Set **When it is handed in**: every month between two days, every year in a month, once by a date, or whenever needed."),
-          s("Pick the company and who fills it in: everyone, or one department. They see it under Forms and on their workspace.", "forms.tabs"),
-          s("Click **Who handed in** on the form. **Accept** each one, or **Return** it with what to fix."),
-        ],
-      },
-    ],
-    tips: [
-      "A form that runs into the next month, for example from the 30th to the 3rd, counts for the month it opened in.",
-      "A missed round stays on the list as **Late** for a few days, so it is not forgotten.",
-      "Everything handed in is also kept in the person's workspace files, so the AI and managers can search inside it.",
-    ],
-    who: "Everyone sees the forms for their company and department. Owners, admins and managers add forms and review them.",
-    related: ["workspace", "files", "my-worker", "tasks"],
-  },
 
-  reports: {
-    purpose: "What agents wrote up for you: a summary first, then tables you can sort, filter and download.",
-    can: [
-      "Search reports by title.",
-      "Open a report to read its **Summary** and tables.",
-      "Sort a table by clicking a column, filter long tables, and download a table as **CSV**.",
-      "Jump to the task that produced the report.",
-    ],
-    spots: {
-      "reports.list": "Every report agents wrote, newest first.",
-      "reports.search": "Search reports by title.",
-    },
-    howto: [
-      {
-        title: "Download a table to Excel",
-        steps: [
-          s("Find the report in the list, or search for it.", "reports.search"),
-          s("Click it to open.", "reports.list"),
-          s("Click **CSV** above the table. The file opens in Excel or Google Sheets."),
-        ],
-      },
-    ],
-    tips: ["New reports appear in the list by themselves while the page is open."],
-    who: EVERYONE,
-    related: ["tasks", "overview", "documents"],
-  },
 
   chat: {
     purpose: "Talk to any agent directly. The chat opens full screen, with your conversations beside it and a wide, easy-to-read column. When something needs doing, turn a reply into a task.",
@@ -768,241 +690,10 @@ export const PAGE_DOCS: Record<string, PageDoc> = {
   },
 
   // ------------------------------------------------------------------ Documents
-  "company-kit": {
-    purpose: "The Library's Company kit tab: each company's facts that every document reuses: legal name, registration, address, bank, signatory, logo.",
-    can: [
-      "Pick a company and fill in its identity, contact, bank, people, money and brand details.",
-      "Upload the company logo and see a live letterhead preview.",
-      "Add your own facts under **More facts**; templates can use them.",
-      "See how complete the kit is.",
-    ],
-    spots: {
-      "company-kit.fields": "The company facts every document reuses.",
-      "company-kit.save": "Save the kit.",
-    },
-    howto: [
-      {
-        title: "Fill in a company kit",
-        steps: [
-          s("Pick the company at the top."),
-          s("Fill in the cards: identity, contact, bank, people, money and brand.", "company-kit.fields"),
-          s("Click **Upload logo** and check the letterhead preview."),
-          s("Click **Save kit**. Every new quotation, invoice and letter for this company uses these facts.", "company-kit.save"),
-        ],
-      },
-    ],
-    tips: [
-      "Fill in the kit first: documents and packs pull from it.",
-      "Only admins and the company's manager can change it.",
-    ],
-    who: "Everyone can read it. Admins and that company's manager can change it.",
-    related: ["templates", "documents", "files"],
-  },
 
-  files: {
-    purpose: "The Library's Browse tab: every file in folders, one place per company for all its documents. Drop a whole folder or zip and its folders are kept, every file is read and sorted, and how-to documents go to the guidelines for agents.",
-    can: [
-      "Pick the company under **Company**, then drop files, whole folders or a .zip on the upload area.",
-      "Follow each upload as it is unpacked, read and sorted, then read its report: what was found, what went to the library and what was held back.",
-      "Browse the company's folders and search them, or filter the list by **Kind** or **Department**.",
-      "Open a file to see a preview, its summary, kind, department and folder, and change any of them.",
-      "Download one file, a folder, everything for the company, or just the files you ticked, as a zip.",
-      "Turn a procedure into an SOP or a workflow with **Make an SOP** or **Build a workflow**.",
-      "Managers: **Release** a held-back file after checking it, or **Hold back** one yourself.",
-    ],
-    spots: {
-      "files.company": "The company these documents belong to. Uploads and downloads are for this company only.",
-      "files.upload": "Drop files, a whole folder or a zip here, or choose them.",
-      "files.report": "One upload: its progress, then its report with flagged files and AI suggestions.",
-      "files.tree": "The company's folders, with file counts and held-back files.",
-      "files.filters": "Search, and filter by department or kind.",
-      "files.list": "The files in the folder, with kind, department, status and library.",
-      "files.download-folder": "Download the folder you are in as a zip.",
-      "files.download-all": "Download every file this company has as a zip.",
-      "files.library": "Make a file a guideline agents search and cite.",
-    },
-    howto: [
-      {
-        title: "Company documents: where to upload",
-        steps: [
-          s("Open **Library**, stay on **Browse**, and pick the company under **Company**.", "files.company"),
-          s("What to upload: SOPs, guides, checklists, flowcharts, forms, templates, certificates and contracts. A whole zip of the company's documents is fine."),
-          s("Drop the zip, the files or a whole folder on the upload area, or click **Choose files** or **Choose a folder**.", "files.upload"),
-          s("Wait while it shows **Unpacking**, **Reading** and **Sorting**. You can leave the page; the work carries on."),
-          s("When it shows **Ready**, read the report: files by kind and department, how many went to the library, and what was held back.", "files.report"),
-        ],
-      },
-      {
-        title: "What happens to an upload by itself",
-        steps: [
-          s("Folders are kept as they were, so a file in TENDER/CARTA ALIR stays in that folder.", "files.tree"),
-          s("Every file is read (scans too), given a kind such as SOP, form or certificate, and matched to a department."),
-          s("How-to documents such as SOPs, guides and checklists go to the library, so agents search them and cite the page."),
-          s("Files with passwords or staff ID numbers are **Held back**: kept and downloadable, but agents cannot read them until a manager checks them and clicks **Release**."),
-        ],
-      },
-      {
-        title: "View or download a file, a folder or everything",
-        state: "sheet",
-        steps: [
-          s("Pick a folder on the left, or tap **Folders** on a phone.", "files.tree"),
-          s("Click a file to open it: a preview, what it is and where it sits. **Download** gives you the original.", "files.list"),
-          s("Click **Download folder** to get the folder you are in as a zip.", "files.download-folder"),
-          s("Click **Download everything** to get all of the company's files.", "files.download-all"),
-          s("To download a few, tick them and click **Download as zip**."),
-        ],
-      },
-      {
-        title: "Turn a procedure into an SOP or a workflow",
-        state: "sheet",
-        steps: [
-          s("Open the document, or tick several that belong together."),
-          s("Click **Make an SOP** for written steps agents follow, or **Build a workflow** to run the job step by step."),
-          s("Check the draft before you save it. The upload report also lists **AI suggestions** you can start from."),
-        ],
-      },
-      {
-        title: "Make a file a guideline",
-        state: "sheet",
-        steps: [
-          s("Click the file to open it."),
-          s("Turn on **Use as a guideline (library)**.", "files.library"),
-          s("Pick **Who it is for**. Agents in that scope now search it and cite the page they used."),
-        ],
-      },
-      {
-        title: "Search inside every document",
-        steps: [
-          s("Click the search box at the top of any page, or press **/**, and start typing. On a phone, tap the magnifier.", "shell.search"),
-          s("Pick a suggestion: a word from your own documents, a title, a heading, or one of your recent searches. The ↑ ↓ and Enter keys work too."),
-          s("Press Enter for **Search all documents**: every file page by page, SOPs, documents, templates and wiki pages, with the matching words marked."),
-          s("Put words in quotes for an exact phrase, like \"load system calculation\". Amounts and dates work as people write them: RM700, RM 700.00, 16hb. Reference numbers, like a PO or tender number, complete as you type."),
-          s("Click a result: a file opens in the Library at the page that matched. You only find what you may open, and never a held-back file."),
-        ],
-      },
-    ],
-    tips: [
-      "A held-back file never reaches agents until a manager releases it. The report says why in plain words and never shows the secret itself.",
-      "Deleting a file shows it as missing in any pack that uses it.",
-      "Certificates show **Valid until**, so you can renew them in time.",
-    ],
-    who: "Everyone can browse and download. Uploading and changing files needs a role that can create work; releasing held-back files needs a manager.",
-    related: ["library", "sops", "workflows", "packs"],
-  },
 
-  templates: {
-    purpose: "The Library's Templates tab: quotations, invoices, letters, proposals and your own Word files, with {{placeholders}} that agents and people fill in.",
-    can: [
-      "Use a starter template, or make your own with **New template**.",
-      "Upload your own Word file with **Word template**; its layout is kept.",
-      "Insert company facts with one click: company name, address, document number, line items, total and more.",
-      "Mark which fields must be filled and what type they are.",
-      "Start a document from a template with **Use it**.",
-    ],
-    spots: {
-      "templates.new": "Make a new template.",
-      "templates.list": "Starter templates and your own.",
-    },
-    howto: [
-      {
-        title: "Make a template",
-        steps: [
-          s("Click **New template**.", "templates.new"),
-          s("Give it a **Name**, pick a **Kind** and a **Number prefix**, such as QT."),
-          s("Write the **Text**. Click the chips to insert company facts, the total or a signature block."),
-          s("Check **Fields to fill**: they are found from the {{placeholders}}. Mark the ones that are required."),
-          s("Click **Save template**."),
-        ],
-      },
-      {
-        title: "Use your own Word file",
-        steps: [
-          s("Click **Word template** and pick a .docx file."),
-          s("Give it a name and click **Make template**. To change the text later, edit it in Word and upload again."),
-        ],
-      },
-    ],
-    tips: ["Document numbers count up by themselves, such as QT-2026-0001."],
-    who: EVERYONE,
-    related: ["documents", "company-kit", "packs"],
-  },
 
-  documents: {
-    purpose: "The Library's Documents tab: documents drafted by people or agents, checked automatically, approved, and exported to PDF, Word or Excel.",
-    can: [
-      "Create a document: **Write it with AI**, start from a **Blank page**, or pick a template.",
-      "Fill fields by hand, or with **Fill with AI** from a description or a file.",
-      "Rewrite a selected part: shorter, more formal, friendlier, fix grammar, or translate to Bahasa Melayu or English.",
-      "See checks: what must be fixed and what to look at. Ask for **Review with AI**.",
-      "Send for review, approve (which locks it) and export to PDF, Word or Excel.",
-      "Go back to an earlier version in **History**.",
-    ],
-    spots: {
-      "documents.new": "Create a new document.",
-      "documents.list": "Every document, its status and how many checks need fixing.",
-    },
-    howto: [
-      {
-        title: "Draft a quotation with AI",
-        state: "editor",
-        steps: [
-          s("Click **New document**.", "documents.new"),
-          s("Pick the **Company**, and under **Start from** pick the quotation template."),
-          s("Describe what it should say, and attach a file to work from if you have one."),
-          s("Click **Create and fill**. The editor opens with fields and a preview on the letterhead."),
-          s("Check every fact, fix anything the checks flag, and click **Save**."),
-        ],
-      },
-      {
-        title: "Approve and send a document",
-        steps: [
-          s("Open the document from the list.", "documents.list"),
-          s("Click **Send for review**. A person with approval rights clicks **Approve** once all checks pass."),
-          s("Use **Export** to download a PDF, Word or Excel file."),
-        ],
-      },
-    ],
-    tips: [
-      "AI uses only what you wrote and the files you attached; it never invents facts. Still check every fact before you send it.",
-      "Approved documents are locked. Click **Reopen** to change one.",
-      "Ctrl+S (Cmd+S on a Mac) saves.",
-    ],
-    who: "Everyone can draft. Approving needs a role that decides approvals.",
-    related: ["templates", "company-kit", "packs"],
-  },
 
-  packs: {
-    purpose: "The Library's Packs tab: submission packs, such as for a tender, with a checklist matched to real files and documents, compiled into one PDF with a cover and contents.",
-    can: [
-      "Create a pack with a checklist, written by you or drafted with AI.",
-      "Match items to files automatically with **Auto-fill from files**, then confirm each match.",
-      "Draft missing documents, such as a cover letter, with **Draft it**.",
-      "Ask an agent to prepare the pack.",
-      "Compile one PDF with **Compile PDF**, then open or download it.",
-    ],
-    spots: {
-      "packs.new": "Start a new submission pack.",
-      "packs.list": "Your packs and how ready each one is.",
-    },
-    howto: [
-      {
-        title: "Prepare a submission pack",
-        steps: [
-          s("Click **New pack**.", "packs.new"),
-          s("Give it a **Title**, pick the **Company** and say what it is for."),
-          s("Click **Draft it with AI** for a checklist, edit the items, then **Create pack**."),
-          s("Click **Auto-fill from files** and **Confirm** each match. Use **Add file** or **Draft it** for what is missing."),
-          s("When everything required is ready, click **Compile PDF**."),
-        ],
-      },
-    ],
-    tips: [
-      "The office prepares the pack; a person checks it and submits it. Agents never submit anything.",
-      "Expired files are flagged in the checklist.",
-    ],
-    who: EVERYONE,
-    related: ["files", "documents", "company-kit"],
-  },
 
   // ------------------------------------------------------------------ Collaboration
   meetings: {
@@ -1064,85 +755,11 @@ export const PAGE_DOCS: Record<string, PageDoc> = {
       "With **A task for each**, the first line becomes the task title, and the tasks wait in Triage for you to start.",
     ],
     who: "Everyone can read broadcasts. Sending needs a role that can create work.",
-    related: ["office", "tasks", "sops"],
+    related: ["office", "tasks"],
   },
 
   // ------------------------------------------------------------------ Knowledge
-  sops: {
-    purpose: "The Library's SOPs tab: written procedures your agents follow. Company and department SOPs apply by themselves; library SOPs are attached to chosen agents.",
-    can: [
-      "Write an SOP and choose who follows it: **Every company**, **One company**, **One department** or **Library**.",
-      "Filter by who follows it, and search.",
-      "Edit an SOP; every save becomes a new version.",
-      "Delete an SOP; agents stop following it at once.",
-    ],
-    spots: {
-      "sops.new": "Write a new SOP.",
-      "sops.list": "SOPs grouped by who follows them.",
-    },
-    howto: [
-      {
-        title: "Write an SOP",
-        steps: [
-          s("Click **New SOP**.", "sops.new"),
-          s("Give it a **Title**, such as \"Month-end close\"."),
-          s("Under **Who follows it**, pick the scope and, if needed, the company or department."),
-          s("Write the **Procedure**: purpose, steps, rules and output. Use **Preview** to check it."),
-          s("Click **Create SOP**. Agents in scope follow it from their next step."),
-        ],
-      },
-    ],
-    tips: [
-      "Agents read SOPs before every step.",
-      "You cannot change who follows an SOP after it is created; make a new one instead.",
-    ],
-    who: "Everyone can read SOPs. Owners and admins write and change them.",
-    related: ["library", "agents", "blueprints"],
-  },
 
-  library: {
-    purpose: "The Library's Guidelines tab: guidelines, manuals and policies, plus every SOP. Agents search them when the work needs it and cite the page they used.",
-    can: [
-      "Upload guidelines and choose who they are for: the whole company, one company or one department.",
-      "See every source and whether it is ready (**Indexed**) or still being read.",
-      "Try a search the way an agent would, and see the passage and citation it gets.",
-      "Take a file out of the library; it stays in Files.",
-      "Connect a SharePoint or OneDrive folder by pasting its link. The files stay in SharePoint; only their searchable text is kept, and it is synced every few hours.",
-    ],
-    spots: {
-      "library.upload": "Pick who it is for, then drop files.",
-      "library.sources": "Every guideline and SOP, and whether it is ready.",
-      "library.search": "Ask a question the way an agent would.",
-      "library.sharepoint": "Folders linked from SharePoint or OneDrive, their status and Sync now.",
-    },
-    howto: [
-      {
-        title: "Add a guideline",
-        steps: [
-          s("In **Add guidelines**, choose **Who it is for**.", "library.upload"),
-          s("Drop the files. They show **Reading…**, then **Indexed** when agents can search them.", "library.sources"),
-        ],
-      },
-      {
-        title: "Check what an agent will find",
-        steps: [
-          s("Type a question in **Try a search** and click **Search**.", "library.search"),
-          s("Each result shows the page, heading and citation. Strong matches are marked **Agents get this unasked**."),
-        ],
-      },
-      {
-        title: "Connect a SharePoint folder",
-        steps: [
-          s("In SharePoint or OneDrive, copy the folder's link with **Share** or **Copy link**."),
-          s("Paste it in **SharePoint and OneDrive** and click **Check link**.", "library.sharepoint"),
-          s("Check the folder's name and how many files will be read, choose **Who it is for**, then click **Connect**.", "library.sharepoint"),
-        ],
-      },
-    ],
-    tips: ["SOPs appear in the library by themselves."],
-    who: "Everyone can search. Adding and taking out files needs a role that can create work.",
-    related: ["files", "sops", "brain"],
-  },
 
   brain: {
     purpose: "What the office knows: facts agents learned, wiki pages, and a nightly tidy-up called the dream.",
@@ -1179,7 +796,7 @@ export const PAGE_DOCS: Record<string, PageDoc> = {
       "Correcting a fact keeps the old version under **Ended**.",
     ],
     who: "Everyone can read. Editing needs a role that can create work; vault tools and dream undo are for owners and admins.",
-    related: ["library", "skills", "learning"],
+    related: ["skills", "learning"],
   },
 
   skills: {
@@ -1293,7 +910,7 @@ export const PAGE_DOCS: Record<string, PageDoc> = {
       "Deleting a blueprint does not change agents already made from it.",
     ],
     who: "Owners, admins, branch managers, heads of department and staff.",
-    related: ["agents", "sops", "skills"],
+    related: ["agents", "skills"],
   },
 
   workflows: {
@@ -1791,7 +1408,7 @@ export const PAGE_DOCS: Record<string, PageDoc> = {
       "AI folders follow the company's language: AI documents in English, Dokumen AI in Malay. A new version of a document replaces its file; Documents keeps every version.",
     ],
     who: "Owners and managers who show the system to a client. The first two parts need a staff account.",
-    related: ["workspace", "my-worker", "tasks", "workflows", "approvals", "documents", "files"],
+    related: ["workspace", "my-worker", "tasks", "workflows", "approvals"],
   },
 
 
@@ -1894,7 +1511,7 @@ export const PAGE_DOCS: Record<string, PageDoc> = {
     ],
     tips: ["Your AI reads Prima's SOPs and workflows in the Library, so it follows the same rules as you."],
     who: "Everyone. Owners also link people and companies to Prima.",
-    related: ["workspace", "files"],
+    related: ["workspace"],
   },
 
   timetable: {
@@ -2102,7 +1719,7 @@ export const PAGE_DOCS: Record<string, PageDoc> = {
     ],
     tips: ["A storage can be removed only once no files are kept there."],
     who: "Owners and admins.",
-    related: ["files", "staff-computers"],
+    related: ["staff-computers"],
   },
 
   feedbacks: {

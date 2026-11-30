@@ -78,10 +78,9 @@ const WELCOME: Tour[] = [
       s("nav:/my-worker", msg("My AI"), msg("Your own AI worker. Create it first, then customise its hours, how it speaks and what it may do.")),
       s("nav:/tasks", msg("Tasks"), msg("Tasks given to you and by you, for people and for your AI. Open one to see its checklist, files and due date.")),
       s("nav:/chat", msg("Chat"), msg("Talk to your AI or any agent, by typing or by voice.")),
-      s("nav:/files", msg("Library"), msg("The company's files, SOPs and guidelines, in folders. Your AI reads them before it works.")),
       // P113: every member opens the organization chart.
       s("nav:/organization", msg("Organization chart"), msg("Who reports to whom across the group, HQ units too. Find anyone by name, company or department."), { skip: true }),
-      s("nav:/prima", msg("Prima"), msg("Clock in and do your daily Prima work. It opens with this same sign-in."), { skip: true }),
+      s("nav:/prima", msg("Prima"), msg("Clock in and do your daily Prima work, and open the Library: the company's files, SOPs and guidelines your AI reads. It opens with this same sign-in."), { skip: true }),
       HELP,
       doneCard(msg("Start with the first step on your Getting started list: your email, your workspace, then your own AI.")),
     ],
@@ -123,7 +122,7 @@ const WELCOME: Tour[] = [
       s("nav:/", msg("Command center"), msg("Every company at a glance: health, work and what waits.")),
       s("nav:/approvals", msg("Approvals"), msg("Decisions waiting for you.")),
       s("nav:/organization", msg("Organization and people"), msg("Companies, departments, members and their roles.")),
-      s("nav:/files", msg("Library"), msg("The group's files, SOPs and guidelines.")),
+      s("nav:/prima", msg("Prima and the Library"), msg("Prima, the group's operations app. The group's files, SOPs, guidelines and forms are in its Library."), { skip: true }),
       HELP,
       doneCard(msg("Next: your email and workspace, then check the companies and people. Your Getting started list shows each step.")),
     ],
@@ -136,7 +135,7 @@ const WELCOME: Tour[] = [
       s("nav:/", msg("Command center"), msg("The whole office at a glance: system health, every company and what to do next.")),
       s("nav:/settings", msg("Settings"), msg("The system mail for sign-in emails, the workspace, connections, the AI Engine and file storage.")),
       s("nav:/organization", msg("Organization and people"), msg("Companies and departments, members and their roles, and what each role may do.")),
-      s("nav:/files", msg("Library"), msg("The group's files, SOPs and guidelines, and the SharePoint folders it reads.")),
+      s("nav:/prima", msg("Prima and the Library"), msg("Prima, the group's operations app. The group's files, SOPs and guidelines, and the SharePoint folders they read, are in its Library."), { skip: true }),
       s(["nav:/my-worker", "nav:/assistants"], msg("Your own AI"), msg("Your private assistant: the company at a glance, and drafts you approve.")),
       HELP,
       doneCard(msg("Next: the system mail, the workspace, the Library's sources, companies, people and roles, then the AI engine. Your Getting started list has each step.")),
@@ -215,35 +214,7 @@ const PAGES: Tour[] = [
       s("chat.quick", msg("Ready questions"), msg("Tap one to start."), { skip: true }),
     ],
   },
-  {
-    id: "library", title: msg("Library"), route: "/explorer",
-    also: ["/files", "/library", "/documents", "/sops", "/templates", "/packs", "/company-kit", "/search"],
-    steps: [
-      s(["library.tabs", "page.title"], msg("The Library"), msg("Every file, document, SOP and guideline in one place. Browse folders, or open Documents, SOPs, Guidelines, Templates and Search."), { on: "/explorer" }),
-      s("files.company", msg("Pick a company"), msg("Each company in the group has its own folders."), { on: "/explorer", skip: true }),
-      s("files.tree", msg("Folders"), msg("Open a folder to see its files. Your AI files new documents in the right one."), { on: "/explorer", skip: true }),
-      s("files.upload", msg("Upload"), msg("Drag files here, or click Upload. Your AI reads the Library before it works."), { on: "/explorer", skip: true }),
-      s("files.views", msg("List or grid"), msg("Show files as a list or as tiles."), { on: "/explorer", skip: true }),
-      s(["nav:/handoffs", "css:a[href^='/handoffs']"], msg("For other companies"), msg("Upload files for another company in the group from the For other companies tab: you check them, then they go to that company's Library."), { on: "/explorer", skip: true }),
-    ],
-  },
-  {
-    id: "handoffs", title: msg("For other companies"), route: "/handoffs",
-    steps: [
-      s("page.title", msg("Files for other companies"), msg("Upload a file for another company, check it, then hand it over to their Library.")),
-      s("handoffs.tabs", msg("Upload, check, hand over"), msg("Upload, To check, Handed over and Received: each file moves along these tabs."), { skip: true }),
-      s("handoffs.upload", msg("Upload for a company"), msg("Pick the company, drop the files, then check their titles before they go."), { skip: true }),
-    ],
-  },
-  {
-    id: "forms", title: msg("Forms & reports"), route: "/forms", also: ["/reports"],
-    steps: [
-      s("page.title", msg("Forms"), msg("Claims, advances, monthly records and requests, with their deadlines."), { on: "/forms" }),
-      s("forms.tabs", msg("To hand in, or all forms"), msg("What you still need to hand in, and every form of the company."), { on: "/forms", skip: true }),
-      s("forms.list", msg("Download, hand in, or ask your AI"), msg("Download the blank form, hand it in with receipts, or let your AI fill it in."), { on: "/forms", skip: true }),
-      s(["hub.tabs"], msg("Reports"), msg("The Reports tab holds what agents wrote up for you: summaries and tables to download."), { on: "/forms", skip: true }),
-    ],
-  },
+  // P154: the Library (with For other companies) and Forms are in Prima now, with their own guide there.
   {
     id: "members", title: msg("Members and teams"), route: "/settings/members", perm: ["members.manage", "team.manage"],
     steps: [

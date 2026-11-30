@@ -12,7 +12,8 @@
  *   Prima access   Agentic + Prima or Prima only, the Prima screens (P150: all their role allows with screens added
  *                  and hidden, or chosen one by one), Prima department, and
  *                  what Prima will really open (the office's Members > Access, P99/P128)   PUT /api/members/{id}/prima-access
- *   Library access what of the Library they read, units and companies given (P144)          PUT /api/members/{id}/library
+ *   Library, forms and reports  P154: the Library, Forms and AI reports screens on or off, the Forms level, and what of
+ *                  the Library they read, units and companies given (P144)   PUT /api/members/{id}/library (DocsAccess.tsx)
  *   Remove         DELETE /api/members/{id}
  * The office checks every change again; each card shows only what /api/auth/me says this person may do (as the drawer).
  */
@@ -46,8 +47,14 @@ import { structure, type OrgUnitRow, type PositionRow, type Structure } from '..
 import { Card, Facts } from '../../kit';
 import { SearchSelect, type SelectOption } from '../../SearchSelect';
 import { Chip, ErrorNotice, Loading, dateLabel, useAction, useLoad } from '../../ui';
-import { EmailSignin, LibraryAccess, PlaceFields, RemoveMember, ResetMicrosoft, STATUS_TONE, placeOf, placeProblem, samePlace, type Place } from './Members';
-import { AREAS, SECTIONS, type Area } from './RolesAccess';
+import { DocsAccessCard } from './DocsAccess';
+import { EmailSignin, PlaceFields, RemoveMember, ResetMicrosoft, STATUS_TONE, placeOf, placeProblem, samePlace, type Place } from './Members';
+import { AREAS as ALL_AREAS, SECTIONS as ALL_SECTIONS, type Area } from './RolesAccess';
+
+/** P154: the Forms permissions are set on the Library, forms and reports card (DocsAccess.tsx). */
+const AREAS = ALL_AREAS.filter((a) => !a.perms.some((x) => x.startsWith('forms.')));
+const SECTIONS = ALL_SECTIONS.filter((sec) => AREAS.some((a) => a.section === sec));
+const DOCS_IDS = new Set(['library', 'forms', 'aireports']);
 import {
   Field,
   PLACED,
@@ -69,7 +76,7 @@ const SECTION_LINKS = [
   { id: 'mp-job', label: 'Job role and place' },
   { id: 'mp-agentic', label: 'Agentic access' },
   { id: 'mp-prima', label: 'Prima access' },
-  { id: 'mp-library', label: 'Library access' },
+  { id: 'mp-library', label: 'Library and forms' },
 ] as const;
 
 const validEmail = (v: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.trim());
@@ -171,17 +178,7 @@ export function MemberPage({ userId, onBack, backLabel }: { userId: string; onBa
       />
       <AgenticCard key={k(m.role, m.branch_id, m.department_id, m.permission_grant, m.permission_revoke)} member={m} companies={comps} isMe={isMe} />
       <PrimaCard key={k(m.access, m.prima_modules, m.prima_department, m.role, m.prima_add, m.prima_hide)} member={m} isMe={isMe} />
-      <Card id="mp-library" title="Library access" sub="What of the Library they and their AI read, and what more was given to them.">
-        {mayLibrary ? (
-          <LibraryAccess key={k(m.library_scope, m.uploads_for_others, m.library_grants)} member={m} companies={comps} bare />
-        ) : (
-          <p className="notice" data-tone="info">
-            {isMe
-              ? 'Nobody sets their own Library access. Ask another owner or admin.'
-              : 'Owners, admins, management and HR set this, or the manager they report to.'}
-          </p>
-        )}
-      </Card>
+      <DocsAccessCard member={m} companies={comps} isMe={isMe} mayLibrary={mayLibrary} />
       {p.people && !isMe && <DangerCard member={m} onRemoved={onBack} />}
     </div>
   );
@@ -1104,7 +1101,8 @@ function PrimaAccessForm({ member, mayEdit, isMe }: { member: OfficeMember; mayE
     (s, i, all) => all.findIndex((y) => y.id === s.id) === i,
   );
   const qh = findHide.trim().toLowerCase();
-  const hideable = roleScreens.filter((s) => !alwaysIds.has(s.id) && !add.includes(s.id)).filter((s) => !qh || `${s.title} ${placeOf.get(s.id) ?? ''}`.toLowerCase().includes(qh));
+  // P154: the Library, Forms and AI reports are switched on the Library, forms and reports card.
+  const hideable = roleScreens.filter((s) => !alwaysIds.has(s.id) && !add.includes(s.id) && !DOCS_IDS.has(s.id)).filter((s) => !qh || `${s.title} ${placeOf.get(s.id) ?? ''}`.toLowerCase().includes(qh));
   const addedStatus = new Map((custom?.added ?? []).map((x) => [x.id, x]));
 
   return (
@@ -1129,7 +1127,7 @@ function PrimaAccessForm({ member, mayEdit, isMe }: { member: OfficeMember; mayE
             <b>All screens their Prima role allows</b>
             <small>Add more screens for this person, or hide some.</small>
           </button>
-          <button type="button" role="radio" aria-checked={choose} className="mp-choice" onClick={() => setModules(had ?? [])}>
+          <button type="button" role="radio" aria-checked={choose} className="mp-choice" onClick={() => setModules(had ?? [...(member.docs_screens ?? [])])}>
             <b>Choose screens only</b>
             <small>Advanced: only the screens ticked, nothing else.</small>
           </button>
@@ -1305,7 +1303,7 @@ function PrimaAccessForm({ member, mayEdit, isMe }: { member: OfficeMember; mayE
             <input className="input" type="search" aria-label="Find a screen" placeholder="Find a screen" value={find} onChange={(ev) => setFind(ev.target.value)} />
             <div className="mp-apps">
               {cat.apps.map((a) => {
-                const mods = a.groups.flatMap((g) => g.modules.filter((x) => !x.always).map((x) => ({ ...x, group: g.title })));
+                const mods = a.groups.flatMap((g) => g.modules.filter((x) => !x.always && !DOCS_IDS.has(x.id)).map((x) => ({ ...x, group: g.title })));
                 const shown = q ? mods.filter((x) => `${x.title} ${x.blurb} ${x.group} ${a.title}`.toLowerCase().includes(q)) : mods;
                 if (!shown.length) return null;
                 const ticked = mods.filter((x) => modules?.includes(x.id)).length;

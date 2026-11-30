@@ -111,6 +111,11 @@ async def test_a_prima_only_person_reaches_prima_and_nothing_else(client, prima_
         assert office_part == {
             "primaOnly": True, "modules": None, "always": list(modules.ALWAYS), "asTop": False,
             "hidden": [], "people": False,  # P150: screens hidden from them; P135
+            # P153/P154: no Library, Forms or AI reports until someone adds them.
+            "docs": {
+                "library": False, "forms": False, "formsManage": False,
+                "reports": False, "ai": False,
+            },
         }  # fmt: skip
         assert (await c.get("/api/prima/api/leave")).json()["as"] == f"u-off-{siti_id}"
         assert (await c.get("/api/me/prefs")).status_code == 200

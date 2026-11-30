@@ -51,7 +51,7 @@ import {
   ago,
   can,
   errText,
-  libraryHref,
+  LibLink,
   money,
   useMe,
 } from './docs-shared';
@@ -622,15 +622,26 @@ export function DocView({ id, onBack }: { id: string; onBack: () => void }) {
             </p>
           )}
           <div className="od-banner-links">
-            {doc.task_title && (
-              <span className="small muted">
-                From the task <span data-no-translate>{doc.task_title}</span>
-              </span>
+            {doc.task_id && (
+              <a className="small" href={`/tasks?task=${encodeURIComponent(doc.task_id)}`} target="_blank" rel="noreferrer">
+                {doc.task_title ? (
+                  <>
+                    From the task <span data-no-translate>{doc.task_title}</span>
+                  </>
+                ) : (
+                  'Open the task'
+                )}
+              </a>
+            )}
+            {doc.revision_task_id && (
+              <a className="small" href={`/tasks?task=${encodeURIComponent(doc.revision_task_id)}`} target="_blank" rel="noreferrer">
+                Open the revision task
+              </a>
             )}
             {pdf && (
-              <a className="small" href={libraryHref('f', pdf.id)}>
+              <LibLink className="small" kind="f" id={pdf.id}>
                 <FilePdfIcon size={14} aria-hidden="true" /> Saved in <span data-no-translate>{pdf.folder}</span>
-              </a>
+              </LibLink>
             )}
             {canWrite && agentMade && doc.status !== 'approved' && reviewState !== 'sent_back' && (
               <button type="button" className="btn btn-sm" onClick={() => setSending(true)}>

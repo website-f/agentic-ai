@@ -441,10 +441,12 @@ export const docsApi = {
         limit: opts.limit ?? 300,
       })}`,
     ),
-  documentStats: (opts: { branchId?: string; q?: string; origin?: string } = {}) =>
-    officeFetch<DocStats>('GET', `/api/documents/stats${qs({ branch_id: opts.branchId, q: opts.q?.trim(), origin: opts.origin })}`),
-  reviewQueue: (opts: { branchId?: string; cursor?: string | null; limit?: number } = {}) =>
-    officeList<DocSummary>(`/api/documents/review-queue${qs({ branch_id: opts.branchId, cursor: opts.cursor, limit: opts.limit ?? 300 })}`),
+  documentStats: (opts: { branchId?: string; q?: string; origin?: string; agentId?: string } = {}) =>
+    officeFetch<DocStats>('GET', `/api/documents/stats${qs({ branch_id: opts.branchId, q: opts.q?.trim(), origin: opts.origin, agent_id: opts.agentId })}`),
+  reviewQueue: (opts: { branchId?: string; agentId?: string; cursor?: string | null; limit?: number } = {}) =>
+    officeList<DocSummary>(
+      `/api/documents/review-queue${qs({ branch_id: opts.branchId, agent_id: opts.agentId, cursor: opts.cursor, limit: opts.limit ?? 300 })}`,
+    ),
   reviewCount: () => officeFetch<ReviewCount>('GET', '/api/documents/review-queue/count'),
   document: (docId: string) => officeFetch<DocDetail>('GET', `/api/documents/${id(docId)}`),
   versions: (docId: string) => officeFetch<DocVersion[]>('GET', `/api/documents/${id(docId)}/versions`),
@@ -545,3 +547,128 @@ export const docsApi = {
     officeFetch<AiSop>('PATCH', `/api/sops/${id(sopId)}`, body),
   deleteSop: (sopId: string) => officeFetch<void>('DELETE', `/api/sops/${id(sopId)}`, {}),
 };
+
+// ---------- P154: documents, guidelines, linked folders, SOPs additions ----------
+
+/** P80 SharePoint and OneDrive folders in the guidelines (routers/linked_sources.py). */
+export type LinkedStatus = 'syncing' | 'ready' | 'needs_reconnect' | 'error';
+export type LinkedFileStatus = 'indexed' | 'empty' | 'held' | 'too_large' | 'failed';
+
+export interface LinkedSource {
+  id: string;
+  name: string;
+  provider: string;
+  is_folder: boolean;
+  web_url: string;
+  branch_id: string | null;
+  scope_label: string;
+  status: LinkedStatus;
+  last_error: string | null;
+  last_sync_at: string | null;
+  files_indexed: number;
+  files_held: number;
+  files_failed: number;
+  files_seen: number;
+  passages: number;
+  capped: boolean;
+  connected_by_name: string;
+  connected_by_me: boolean;
+  can_manage: boolean;
+}
+
+export interface LinkedList {
+  sources: LinkedSource[];
+  can_connect: boolean;
+  /** P120: may ask for a folder (the person above them approves it). */
+  can_request?: boolean;
+  can_draft_sops: boolean;
+  max_files: number;
+}
+
+export interface LinkPreview {
+  name: string;
+  is_folder: boolean;
+  web_url: string;
+  provider: string;
+  files: number;
+  skipped: number;
+  capped: boolean;
+  partial?: boolean;
+  already: boolean;
+}
+
+export interface LinkedFile {
+  id: string;
+  name: string;
+  path: string;
+  web_url: string;
+  status: LinkedFileStatus;
+  passages: number;
+  error: string | null;
+  indexed_at: string | null;
+}
+
+/** P120: a person's request that someone above them approves (only what the folder request list needs). */
+export interface PersonRequest {
+  id: string;
+  kind: string;
+  title: string;
+  note: string;
+  status: 'pending' | 'approved' | 'declined' | 'cancelled';
+  approver_name: string | null;
+  decision_note: string;
+  can_cancel?: boolean;
+}
+
+/** The person's own Microsoft 365 connection, as far as SharePoint needs it. */
+export interface MsConfigLite {
+  configured: boolean;
+}
+export interface MsAccountLite {
+  connected: boolean;
+  files_ok?: boolean;
+}
+
+const LINKED = '/api/library/linked';
+const LINK_HOSTS = /^(?:[a-z0-9-]+\.)*sharepoint\.com$|^onedrive\.live\.com$|^1drv\.ms$/i;
+
+/** The same first check as the office (which decides): an https SharePoint or OneDrive link. */
+export function looksLikeLink(raw: string): boolean {
+  const v = raw.trim();
+  if (!v || /\s/.test(v)) return false;
+  try {
+    const u = new URL(v);
+    return u.protocol === 'https:' && !u.username && !u.password && (!u.port || u.port === '443') && LINK_HOSTS.test(u.hostname);
+  } catch {
+    return false;
+  }
+}
+
+export const linkedApi = {
+  list: () => officeFetch<LinkedList>('GET', LINKED),
+  files: (sourceId: string) => officeFetch<LinkedFile[]>('GET', `${LINKED}/${id(sourceId)}/files`),
+  preview: (url: string) => officeFetch<LinkPreview>('POST', `${LINKED}/resolve`, { url: url.trim() }),
+  connect: (url: string, branchId: string | null) => officeFetch<LinkedSource>('POST', LINKED, { url: url.trim(), branch_id: branchId }),
+  sync: (sourceId: string) => officeFetch<LinkedSource>('POST', `${LINKED}/${id(sourceId)}/sync`, {}),
+  disconnect: (sourceId: string) => officeFetch<void>('DELETE', `${LINKED}/${id(sourceId)}`, {}),
+  /** AI writes SOP drafts from the folder's files (all, or the ones named); they wait on the AI SOPs tab. */
+  draftSops: (sourceId: string, fileIds?: string[]) =>
+    officeFetch<{ jobs: string[]; count: number }>('POST', `${LINKED}/${id(sourceId)}/sops`, fileIds ? { file_ids: fileIds } : {}),
+  /** P120: ask for a folder; the person above approves it on their Approvals page. */
+  ask: (url: string, branchId: string | null, note: string) =>
+    officeFetch<PersonRequest & { approver_name: string | null }>('POST', `${LINKED}/requests`, { url: url.trim(), branch_id: branchId, note: note.trim() }),
+  myRequests: () => officeFetch<{ mine: PersonRequest[] }>('GET', '/api/requests'),
+  cancelRequest: (requestId: string) => officeFetch<PersonRequest>('POST', `/api/requests/${id(requestId)}/cancel`, {}),
+  msConfig: () => officeFetch<MsConfigLite>('GET', '/api/integrations/microsoft'),
+  msAccount: () => officeFetch<MsAccountLite>('GET', '/api/integrations/microsoft/account'),
+  /** Microsoft 365 sign-in that also asks to read files (read only); the browser then goes to `url`. */
+  msConnectWithFiles: () => officeFetch<{ url: string }>('POST', '/api/integrations/microsoft/connect', { with_files: true }),
+};
+
+/** The agents a document can be filtered by (GET /api/agents; only what the filter needs). */
+export interface AgentLite {
+  id: string;
+  name: string;
+  branch_id: string;
+  clone_of?: string | null;
+}

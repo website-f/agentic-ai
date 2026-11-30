@@ -129,7 +129,7 @@ export const PAGE_DOCS_MS: Record<string, PageDoc> = {
       "Item disemat yang telah dipadam kekal di meja kerja anda, bertanda **Tidak tersedia: telah dibuang, atau anda tidak lagi boleh membukanya**, sehingga anda nyahsemat.",
     ],
     who: "Semua orang. Meminta pekerja AI anda dan memuat naik memerlukan peranan yang boleh mencipta kerja.",
-    related: ["my-worker", "files", "sops", "workflows", "documents", "tasks"],
+    related: ["my-worker", "workflows", "tasks"],
   },
 
   "my-worker": {
@@ -320,7 +320,7 @@ export const PAGE_DOCS_MS: Record<string, PageDoc> = {
       "Anda hanya nampak syarikat dan jabatan di bawah peranan anda.",
     ],
     who: EVERYONE,
-    related: ["impact", "office", "reports"],
+    related: ["impact", "office"],
   },
 
   impact: {
@@ -488,7 +488,7 @@ export const PAGE_DOCS_MS: Record<string, PageDoc> = {
       "Kakitangan tidak nampak butang Ejen baharu; mereka ada satu kembar AI.",
     ],
     who: "Semua boleh melihat ejen. Pemilik, pentadbir, pengurus cawangan dan ketua jabatan mencipta dan mengubahnya; kakitangan ada kembar AI sendiri.",
-    related: ["blueprints", "sops", "office", "chat"],
+    related: ["blueprints", "office", "chat"],
   },
 
   // ------------------------------------------------------------------ Work
@@ -555,7 +555,7 @@ export const PAGE_DOCS_MS: Record<string, PageDoc> = {
       "Buka menu **Lagi** sesuatu tugasan untuk **Tugaskan semula**, **Jalankan lagi**, **Ulang ikut jadual**, atau **Jadikan aliran kerja** daripada cara ia dibuat.",
     ],
     who: "Semua boleh melihat tugasan. Mencipta dan mengurus tugasan memerlukan peranan yang boleh mencipta kerja (bukan pelulus atau pemerhati).",
-    related: ["approvals", "reports", "meetings", "workflows"],
+    related: ["approvals", "meetings", "workflows"],
   },
 
   approvals: {
@@ -598,85 +598,7 @@ export const PAGE_DOCS_MS: Record<string, PageDoc> = {
     related: ["tasks", "channels", "activity"],
   },
 
-  forms: {
-    purpose: "Borang syarikat sendiri di satu tempat: tuntutan, pendahuluan, rekod bulanan, permohonan dan kiraan tahunan. Setiap satu ada borang kosong untuk dimuat turun dan tempoh untuk dihantar. Isi sendiri, atau biar pekerja AI anda mengisinya daripada apa yang anda beritahu dan resit yang anda lampirkan.",
-    can: [
-      "Lihat apa yang masih perlu dihantar di **Perlu dihantar**, yang paling mendesak dahulu: lewat, hampir tarikh akhir, dipulangkan untuk dibetulkan, kemudian dibuka.",
-      "Klik **Muat turun borang kosong** untuk borang syarikat, isi dan hantar semula dengan **Hantar**, bersama resit, gambar atau apa-apa fail lain.",
-      "Klik **Minta AI isikan**: beritahu apa yang perlu diisi dan lampirkan resit. Pekerja AI anda mengisi borang syarikat, dengan susun atur dan formula dikekalkan, dan menyimpannya sebagai draf anda.",
-      "Pengurus: **Tambah borang** daripada borang siap sedia (tuntutan perbelanjaan, tuntutan perjalanan, wang runcit, cuti, permohonan barang, kehadiran, kiraan stok) atau muat naik borang Excel, Word atau PDF anda sendiri, dan tetapkan bila ia dibuka dan tarikh akhirnya.",
-      "Pengurus: lihat **Siapa sudah hantar** setiap pusingan, buka fail mereka, **Terima** atau **Pulangkan** dengan apa yang perlu dibetulkan.",
-    ],
-    spots: {
-      "forms.tabs": "**Perlu dihantar** menyenaraikan apa yang masih memerlukan anda; **Semua borang** menyenaraikan setiap borang untuk anda; pengurus juga nampak **Diarkibkan**.",
-      "forms.list": "Setiap borang menunjukkan tarikh akhirnya, status anda, dan butang untuk muat turun, hantar atau minta AI.",
-    },
-    howto: [
-      {
-        title: "Hantar tuntutan sebelum tarikh akhir",
-        state: "handin",
-        steps: [
-          s("Buka **Perlu dihantar** dan cari borang itu. Labelnya menunjukkan **Dibuka**, **Hampir tarikh akhir** atau **Lewat**.", "forms.list"),
-          s("Klik **Muat turun borang kosong** dan isi di komputer atau telefon anda."),
-          s("Klik **Hantar**, pilih borang yang sudah diisi serta resit atau gambar, dan tambah nota jika perlu."),
-          s("Klik **Hantar** sekali lagi. Pengurus anda terus nampak, dan statusnya menjadi **Sudah dihantar**."),
-        ],
-      },
-      {
-        title: "Biar pekerja AI anda mengisinya",
-        state: "ask",
-        steps: [
-          s("Klik **Minta AI isikan** pada borang itu.", "forms.list"),
-          s("Tulis apa yang perlu diisi, contohnya setiap perjalanan dengan tarikh dan jumlahnya, dan lampirkan resit."),
-          s("Pekerja AI anda membaca borang syarikat dan mengisinya. Ia kembali sebagai **Draf AI untuk disemak**."),
-          s("Buka draf itu, semak setiap baris, kemudian klik **Semak dan hantar**. Tiada apa dihantar sehingga anda berbuat demikian."),
-        ],
-      },
-      {
-        title: "Tambah borang dan lihat siapa sudah hantar",
-        steps: [
-          s("Klik **Tambah borang**. Pilih borang siap sedia dan klik **Tambah**, atau tukar ke **Borang kami sendiri** dan muat naik borang anda."),
-          s("Tetapkan **Bila perlu dihantar**: setiap bulan antara dua hari, setiap tahun pada satu bulan, sekali sebelum satu tarikh, atau bila-bila perlu."),
-          s("Pilih syarikat dan siapa yang mengisi: semua orang, atau satu jabatan. Mereka nampak di bawah Borang dan di meja kerja mereka.", "forms.tabs"),
-          s("Klik **Siapa sudah hantar** pada borang itu. **Terima** setiap satu, atau **Pulangkan** dengan apa yang perlu dibetulkan."),
-        ],
-      },
-    ],
-    tips: [
-      "Borang yang berlanjutan ke bulan berikutnya, contohnya dari 30 hb hingga 3 hb, dikira untuk bulan ia dibuka.",
-      "Pusingan yang terlepas kekal dalam senarai sebagai **Lewat** selama beberapa hari, supaya tidak dilupakan.",
-      "Semua yang dihantar juga disimpan dalam fail meja kerja orang itu, supaya AI dan pengurus boleh mencari di dalamnya.",
-    ],
-    who: "Semua orang nampak borang untuk syarikat dan jabatan mereka. Pemilik, pentadbir dan pengurus menambah dan menyemak borang.",
-    related: ["workspace", "files", "my-worker", "tasks"],
-  },
 
-  reports: {
-    purpose: "Apa yang ditulis oleh ejen untuk anda: ringkasan dahulu, kemudian jadual yang boleh disusun, ditapis dan dimuat turun.",
-    can: [
-      "Cari laporan ikut tajuk.",
-      "Buka laporan untuk membaca **Ringkasan** dan jadualnya.",
-      "Susun jadual dengan mengklik lajur, tapis jadual yang panjang, dan muat turun jadual sebagai **CSV**.",
-      "Pergi terus ke tugasan yang menghasilkan laporan itu.",
-    ],
-    spots: {
-      "reports.list": "Setiap laporan yang ditulis oleh ejen, yang terbaharu dahulu.",
-      "reports.search": "Cari laporan ikut tajuk.",
-    },
-    howto: [
-      {
-        title: "Muat turun jadual ke Excel",
-        steps: [
-          s("Cari laporan dalam senarai, atau guna carian.", "reports.search"),
-          s("Klik untuk membukanya.", "reports.list"),
-          s("Klik **CSV** di atas jadual. Fail ini boleh dibuka dalam Excel atau Google Sheets."),
-        ],
-      },
-    ],
-    tips: ["Laporan baharu muncul sendiri dalam senarai semasa halaman ini dibuka."],
-    who: EVERYONE,
-    related: ["tasks", "overview", "documents"],
-  },
 
   chat: {
     purpose: "Bercakap terus dengan mana-mana ejen. Sembang dibuka dalam skrin penuh, dengan perbualan anda di sebelahnya dan ruang membaca yang luas. Jika ada kerja yang perlu dibuat, jadikan balasan itu satu tugasan.",
@@ -727,241 +649,10 @@ export const PAGE_DOCS_MS: Record<string, PageDoc> = {
   },
 
   // ------------------------------------------------------------------ Documents
-  "company-kit": {
-    purpose: "Tab Kit syarikat dalam Perpustakaan: fakta setiap syarikat yang digunakan semula oleh semua dokumen: nama sah, nombor pendaftaran, alamat, bank, penandatangan dan logo.",
-    can: [
-      "Pilih syarikat dan isi butiran identiti, hubungan, bank, orang, kewangan dan jenama.",
-      "Muat naik logo syarikat dan lihat pratonton kepala surat secara langsung.",
-      "Tambah fakta anda sendiri di bawah **Fakta lain**; templat boleh menggunakannya.",
-      "Lihat sejauh mana kit ini lengkap.",
-    ],
-    spots: {
-      "company-kit.fields": "Fakta syarikat yang digunakan semula oleh semua dokumen.",
-      "company-kit.save": "Simpan kit.",
-    },
-    howto: [
-      {
-        title: "Isi kit syarikat",
-        steps: [
-          s("Pilih syarikat di bahagian atas."),
-          s("Isi kad: identiti, hubungan, bank, orang, kewangan dan jenama.", "company-kit.fields"),
-          s("Klik **Muat naik logo** dan semak pratonton kepala surat."),
-          s("Klik **Simpan kit**. Setiap sebut harga, invois dan surat baharu untuk syarikat ini akan menggunakan fakta ini.", "company-kit.save"),
-        ],
-      },
-    ],
-    tips: [
-      "Isi kit dahulu, kerana dokumen dan pek mengambil maklumat daripadanya.",
-      "Hanya pentadbir dan pengurus syarikat itu boleh mengubahnya.",
-    ],
-    who: "Semua boleh membacanya. Pentadbir dan pengurus syarikat itu boleh mengubahnya.",
-    related: ["templates", "documents", "files"],
-  },
 
-  files: {
-    purpose: "Tab Semak imbas dalam Perpustakaan: setiap fail dalam folder, satu tempat bagi setiap syarikat untuk semua dokumennya. Lepaskan seluruh folder atau zip dan foldernya dikekalkan, setiap fail dibaca dan diisih, dan dokumen cara kerja masuk ke garis panduan untuk ejen.",
-    can: [
-      "Pilih syarikat di **Syarikat**, kemudian lepaskan fail, seluruh folder atau .zip di ruang muat naik.",
-      "Ikuti setiap muat naik semasa ia dibuka, dibaca dan diisih, kemudian baca laporannya: apa yang ditemui, apa yang masuk perpustakaan dan apa yang ditahan.",
-      "Semak imbas folder syarikat dan cari di dalamnya, atau tapis senarai ikut **Jenis** atau **Jabatan**.",
-      "Buka fail untuk melihat pratonton, ringkasan, jenis, jabatan dan foldernya, dan ubah mana-mana yang perlu.",
-      "Muat turun satu fail, satu folder, semua fail syarikat, atau fail yang anda tandakan sahaja, sebagai zip.",
-      "Jadikan prosedur sebagai SOP atau aliran kerja dengan **Jadikan SOP** atau **Bina aliran kerja**.",
-      "Pengurus: **Lepaskan** fail yang ditahan selepas menyemaknya, atau **Tahan** sendiri mana-mana fail.",
-    ],
-    spots: {
-      "files.company": "Syarikat yang memiliki dokumen ini. Muat naik dan muat turun untuk syarikat ini sahaja.",
-      "files.upload": "Lepaskan fail, seluruh folder atau zip di sini, atau pilih sendiri.",
-      "files.report": "Satu muat naik: kemajuannya, kemudian laporannya dengan fail yang ditanda dan cadangan AI.",
-      "files.tree": "Folder syarikat, dengan bilangan fail dan fail yang ditahan.",
-      "files.filters": "Cari, dan tapis ikut jabatan atau jenis.",
-      "files.list": "Fail dalam folder itu, dengan jenis, jabatan, status dan perpustakaan.",
-      "files.download-folder": "Muat turun folder semasa sebagai zip.",
-      "files.download-all": "Muat turun semua fail syarikat ini sebagai zip.",
-      "files.library": "Jadikan fail sebagai garis panduan yang dicari dan dipetik oleh ejen.",
-    },
-    howto: [
-      {
-        title: "Dokumen syarikat: di mana hendak muat naik",
-        steps: [
-          s("Buka **Perpustakaan**, kekal di **Semak imbas**, dan pilih syarikat di **Syarikat**.", "files.company"),
-          s("Apa yang perlu dimuat naik: SOP, panduan, senarai semak, carta alir, borang, templat, sijil dan kontrak. Satu zip penuh dokumen syarikat pun boleh."),
-          s("Lepaskan zip, fail atau seluruh folder di ruang muat naik, atau klik **Pilih fail** atau **Pilih folder**.", "files.upload"),
-          s("Tunggu semasa ia menunjukkan **Membuka**, **Membaca** dan **Mengisih**. Anda boleh tinggalkan halaman ini; kerja itu tetap berjalan."),
-          s("Apabila ia menunjukkan **Sedia**, baca laporannya: fail ikut jenis dan jabatan, berapa yang masuk perpustakaan, dan apa yang ditahan.", "files.report"),
-        ],
-      },
-      {
-        title: "Apa yang berlaku pada muat naik dengan sendirinya",
-        steps: [
-          s("Folder dikekalkan seperti asal, jadi fail dalam TENDER/CARTA ALIR kekal dalam folder itu.", "files.tree"),
-          s("Setiap fail dibaca (termasuk imbasan), diberi jenis seperti SOP, borang atau sijil, dan dipadankan dengan jabatan."),
-          s("Dokumen cara kerja seperti SOP, panduan dan senarai semak masuk ke perpustakaan, supaya ejen mencarinya dan memetik halamannya."),
-          s("Fail yang ada kata laluan atau nombor IC kakitangan akan **Ditahan**: disimpan dan boleh dimuat turun, tetapi ejen tidak boleh membacanya sehingga pengurus menyemaknya dan klik **Lepaskan**."),
-        ],
-      },
-      {
-        title: "Lihat atau muat turun satu fail, satu folder atau semuanya",
-        state: "sheet",
-        steps: [
-          s("Pilih folder di sebelah kiri, atau ketik **Folder** pada telefon.", "files.tree"),
-          s("Klik fail untuk membukanya: pratonton, apa fail itu dan di mana letaknya. **Muat turun** memberi anda fail asal.", "files.list"),
-          s("Klik **Muat turun folder** untuk mendapatkan folder semasa sebagai zip.", "files.download-folder"),
-          s("Klik **Muat turun semuanya** untuk mendapatkan semua fail syarikat.", "files.download-all"),
-          s("Untuk memuat turun beberapa fail, tandakan fail itu dan klik **Muat turun sebagai zip**."),
-        ],
-      },
-      {
-        title: "Jadikan prosedur sebagai SOP atau aliran kerja",
-        state: "sheet",
-        steps: [
-          s("Buka dokumen itu, atau tandakan beberapa dokumen yang berkaitan."),
-          s("Klik **Jadikan SOP** untuk langkah bertulis yang diikut ejen, atau **Bina aliran kerja** untuk menjalankan kerja itu langkah demi langkah."),
-          s("Semak draf sebelum menyimpannya. Laporan muat naik juga menyenaraikan **Cadangan AI** yang boleh anda jadikan titik mula."),
-        ],
-      },
-      {
-        title: "Jadikan fail sebagai garis panduan",
-        state: "sheet",
-        steps: [
-          s("Klik fail untuk membukanya."),
-          s("Hidupkan **Guna sebagai garis panduan (perpustakaan)**.", "files.library"),
-          s("Pilih **Untuk siapa**. Ejen dalam skop itu kini mencarinya dan memetik halaman yang digunakan."),
-        ],
-      },
-      {
-        title: "Cari dalam setiap dokumen",
-        steps: [
-          s("Klik kotak carian di bahagian atas mana-mana halaman, atau tekan **/**, dan mula menaip. Di telefon, ketik ikon kanta pembesar.", "shell.search"),
-          s("Pilih cadangan: perkataan daripada dokumen anda sendiri, tajuk, tajuk bahagian, atau carian terkini anda. Kekunci ↑ ↓ dan Enter juga boleh digunakan."),
-          s("Tekan Enter untuk **Cari dalam semua dokumen**: setiap fail halaman demi halaman, SOP, dokumen, templat dan halaman wiki, dengan perkataan yang sepadan ditanda."),
-          s("Letak perkataan dalam tanda petik untuk frasa yang tepat, seperti \"load system calculation\". Amaun dan tarikh boleh ditaip seperti biasa: RM700, RM 700.00, 16hb. Nombor rujukan, seperti nombor PO atau tender, dilengkapkan semasa anda menaip."),
-          s("Klik hasil carian: fail dibuka dalam Perpustakaan pada halaman yang sepadan. Anda hanya jumpa apa yang anda boleh buka, dan tidak sekali-kali fail yang ditahan."),
-        ],
-      },
-    ],
-    tips: [
-      "Fail yang ditahan tidak sampai kepada ejen sehingga pengurus melepaskannya. Laporan menerangkan sebabnya dengan mudah dan tidak sekali-kali menunjukkan rahsia itu.",
-      "Jika fail dipadam, pek yang menggunakannya akan menunjukkan fail itu sebagai hilang.",
-      "Sijil menunjukkan **Sah sehingga**, supaya anda boleh memperbaharuinya tepat pada masanya.",
-    ],
-    who: "Semua boleh menyemak imbas dan memuat turun. Memuat naik dan mengubah fail memerlukan peranan yang boleh mencipta kerja; melepaskan fail yang ditahan memerlukan pengurus.",
-    related: ["library", "sops", "workflows", "packs"],
-  },
 
-  templates: {
-    purpose: "Tab Templat dalam Perpustakaan: sebut harga, invois, surat, kertas cadangan dan fail Word anda sendiri, dengan {{placeholders}} yang diisi oleh ejen atau orang.",
-    can: [
-      "Guna templat permulaan, atau buat sendiri dengan **Templat baharu**.",
-      "Muat naik fail Word anda sendiri dengan **Templat Word**; susun aturnya dikekalkan.",
-      "Masukkan fakta syarikat dengan satu klik: nama syarikat, alamat, nombor dokumen, butiran item, jumlah dan lain-lain.",
-      "Tandakan medan yang wajib diisi dan jenisnya.",
-      "Mulakan dokumen daripada templat dengan **Guna**.",
-    ],
-    spots: {
-      "templates.new": "Buat templat baharu.",
-      "templates.list": "Templat permulaan dan templat anda sendiri.",
-    },
-    howto: [
-      {
-        title: "Buat templat",
-        steps: [
-          s("Klik **Templat baharu**.", "templates.new"),
-          s("Beri **Nama**, pilih **Jenis** dan **Awalan nombor**, contohnya QT."),
-          s("Tulis **Teks**. Klik cip untuk memasukkan fakta syarikat, jumlah atau blok tandatangan."),
-          s("Semak **Medan untuk diisi**: medan ini dikesan daripada {{placeholders}}. Tandakan yang wajib."),
-          s("Klik **Simpan templat**."),
-        ],
-      },
-      {
-        title: "Guna fail Word anda sendiri",
-        steps: [
-          s("Klik **Templat Word** dan pilih fail .docx."),
-          s("Beri nama dan klik **Jadikan templat**. Untuk mengubah teks kemudian, ubah dalam Word dan muat naik semula."),
-        ],
-      },
-    ],
-    tips: ["Nombor dokumen bertambah dengan sendiri, contohnya QT-2026-0001."],
-    who: EVERYONE,
-    related: ["documents", "company-kit", "packs"],
-  },
 
-  documents: {
-    purpose: "Tab Dokumen dalam Perpustakaan: dokumen yang didraf oleh orang atau ejen, disemak secara automatik, diluluskan, dan dieksport ke PDF, Word atau Excel.",
-    can: [
-      "Cipta dokumen: **Tulis dengan AI**, mula dengan **Halaman kosong**, atau pilih templat.",
-      "Isi medan sendiri, atau guna **Isi dengan AI** berdasarkan penerangan atau fail.",
-      "Tulis semula bahagian yang dipilih: lebih pendek, lebih formal, lebih mesra, betulkan tatabahasa, atau terjemah ke Bahasa Melayu atau Bahasa Inggeris.",
-      "Lihat semakan: apa yang mesti dibaiki dan apa yang perlu diteliti. Minta **Semak dengan AI**.",
-      "Hantar untuk semakan, luluskan (dokumen akan dikunci) dan eksport ke PDF, Word atau Excel.",
-      "Kembali ke versi lama dalam **Sejarah**.",
-    ],
-    spots: {
-      "documents.new": "Cipta dokumen baharu.",
-      "documents.list": "Setiap dokumen, statusnya dan berapa semakan yang perlu dibaiki.",
-    },
-    howto: [
-      {
-        title: "Draf sebut harga dengan AI",
-        state: "editor",
-        steps: [
-          s("Klik **Dokumen baharu**.", "documents.new"),
-          s("Pilih **Syarikat**, dan di bawah **Mula daripada** pilih templat sebut harga."),
-          s("Terangkan apa yang perlu ditulis, dan lampirkan fail rujukan jika ada."),
-          s("Klik **Cipta dan isi**. Editor dibuka dengan medan dan pratonton pada kepala surat."),
-          s("Semak setiap fakta, baiki apa yang ditanda oleh semakan, dan klik **Simpan**."),
-        ],
-      },
-      {
-        title: "Luluskan dan hantar dokumen",
-        steps: [
-          s("Buka dokumen daripada senarai.", "documents.list"),
-          s("Klik **Hantar untuk semakan**. Orang yang ada kuasa kelulusan akan klik **Luluskan** setelah semua semakan lulus."),
-          s("Guna **Eksport** untuk memuat turun fail PDF, Word atau Excel."),
-        ],
-      },
-    ],
-    tips: [
-      "AI hanya menggunakan apa yang anda tulis dan fail yang anda lampirkan; ia tidak mereka fakta. Walaupun begitu, semak setiap fakta sebelum menghantar.",
-      "Dokumen yang sudah diluluskan akan dikunci. Klik **Buka semula** untuk mengubahnya.",
-      "Tekan Ctrl+S (Cmd+S pada Mac) untuk menyimpan.",
-    ],
-    who: "Semua boleh mendraf. Untuk meluluskan, anda perlukan peranan yang membuat keputusan kelulusan.",
-    related: ["templates", "company-kit", "packs"],
-  },
 
-  packs: {
-    purpose: "Tab Pek dalam Perpustakaan: pek serahan, contohnya untuk tender, dengan senarai semak yang dipadankan dengan fail dan dokumen sebenar, disusun menjadi satu PDF dengan muka depan dan senarai kandungan.",
-    can: [
-      "Cipta pek dengan senarai semak, sama ada anda tulis sendiri atau didraf dengan AI.",
-      "Padankan item dengan fail secara automatik melalui **Isi automatik dari fail**, kemudian sahkan setiap padanan.",
-      "Draf dokumen yang belum ada, seperti surat iringan, dengan **Tulis draf**.",
-      "Minta ejen menyediakan pek.",
-      "Susun satu PDF dengan **Gabungkan PDF**, kemudian buka atau muat turun.",
-    ],
-    spots: {
-      "packs.new": "Mulakan pek serahan baharu.",
-      "packs.list": "Pek anda dan tahap kesediaan setiap satu.",
-    },
-    howto: [
-      {
-        title: "Sediakan pek serahan",
-        steps: [
-          s("Klik **Pek baharu**.", "packs.new"),
-          s("Beri **Tajuk**, pilih **Syarikat** dan nyatakan tujuannya."),
-          s("Klik **Draf dengan AI** untuk mendapatkan senarai semak, ubah itemnya, kemudian klik **Cipta pek**."),
-          s("Klik **Isi automatik dari fail** dan **Sahkan** setiap padanan. Guna **Tambah fail** atau **Tulis draf** untuk yang belum ada."),
-          s("Apabila semua yang wajib sudah sedia, klik **Gabungkan PDF**."),
-        ],
-      },
-    ],
-    tips: [
-      "Pejabat menyediakan pek; orang yang menyemak dan menyerahkannya. Ejen tidak pernah menyerahkan apa-apa.",
-      "Fail yang sudah tamat tempoh ditanda dalam senarai semak.",
-    ],
-    who: EVERYONE,
-    related: ["files", "documents", "company-kit"],
-  },
 
   // ------------------------------------------------------------------ Collaboration
   meetings: {
@@ -1023,85 +714,11 @@ export const PAGE_DOCS_MS: Record<string, PageDoc> = {
       "Dengan **Tugasan untuk setiap ejen**, baris pertama menjadi tajuk tugasan, dan tugasan itu menunggu dalam Saringan sehingga anda memulakannya.",
     ],
     who: "Semua boleh membaca hebahan. Untuk menghantar, anda perlukan peranan yang boleh mencipta kerja.",
-    related: ["office", "tasks", "sops"],
+    related: ["office", "tasks"],
   },
 
   // ------------------------------------------------------------------ Knowledge
-  sops: {
-    purpose: "Tab SOP dalam Perpustakaan: prosedur bertulis yang diikuti ejen anda. SOP syarikat dan jabatan terpakai dengan sendirinya; SOP perpustakaan dilampirkan kepada ejen yang dipilih.",
-    can: [
-      "Tulis SOP dan pilih siapa yang mengikutinya: **Semua syarikat**, **Satu syarikat**, **Satu jabatan** atau **Perpustakaan**.",
-      "Tapis ikut siapa yang mengikutinya, dan cari.",
-      "Ubah SOP; setiap kali disimpan, satu versi baharu dicipta.",
-      "Padam SOP; ejen berhenti mengikutinya serta-merta.",
-    ],
-    spots: {
-      "sops.new": "Tulis SOP baharu.",
-      "sops.list": "SOP dikumpulkan ikut siapa yang mengikutinya.",
-    },
-    howto: [
-      {
-        title: "Tulis SOP",
-        steps: [
-          s("Klik **SOP baharu**.", "sops.new"),
-          s("Beri **Tajuk**, contohnya \"Tutup akaun hujung bulan\"."),
-          s("Di bawah **Siapa yang ikut**, pilih skop dan, jika perlu, syarikat atau jabatan."),
-          s("Tulis **Prosedur**: tujuan, langkah, peraturan dan hasil. Guna **Pratonton** untuk menyemaknya."),
-          s("Klik **Cipta SOP**. Ejen dalam skop itu mengikutinya mulai langkah seterusnya."),
-        ],
-      },
-    ],
-    tips: [
-      "Ejen membaca SOP sebelum setiap langkah.",
-      "Anda tidak boleh menukar siapa yang mengikuti SOP selepas ia dicipta. Buat SOP baharu sebagai ganti.",
-    ],
-    who: "Semua boleh membaca SOP. Pemilik dan pentadbir menulis dan mengubahnya.",
-    related: ["library", "agents", "blueprints"],
-  },
 
-  library: {
-    purpose: "Tab Garis panduan dalam Perpustakaan: garis panduan, manual dan polisi, serta semua SOP. Ejen mencarinya apabila kerja memerlukannya dan memetik halaman yang digunakan.",
-    can: [
-      "Muat naik garis panduan dan pilih untuk siapa: seluruh organisasi, satu syarikat atau satu jabatan.",
-      "Lihat setiap sumber dan sama ada ia sudah sedia (**Diindeks**) atau masih dibaca.",
-      "Cuba carian seperti yang dibuat oleh ejen, dan lihat petikan serta rujukan yang diperolehnya.",
-      "Keluarkan fail daripada perpustakaan; fail itu kekal dalam Fail.",
-      "Sambungkan folder SharePoint atau OneDrive dengan menampal pautannya. Fail kekal dalam SharePoint; hanya teks yang boleh dicari disimpan, dan ia disegerakkan setiap beberapa jam.",
-    ],
-    spots: {
-      "library.upload": "Pilih untuk siapa, kemudian lepaskan fail.",
-      "library.sources": "Setiap garis panduan dan SOP, dan sama ada ia sudah sedia.",
-      "library.search": "Tanya soalan seperti yang ditanya oleh ejen.",
-      "library.sharepoint": "Folder yang dipautkan dari SharePoint atau OneDrive, statusnya dan Segerak sekarang.",
-    },
-    howto: [
-      {
-        title: "Tambah garis panduan",
-        steps: [
-          s("Dalam **Tambah garis panduan**, pilih **Untuk siapa**.", "library.upload"),
-          s("Lepaskan fail. Fail menunjukkan **Sedang dibaca…**, kemudian **Diindeks** apabila ejen sudah boleh mencarinya.", "library.sources"),
-        ],
-      },
-      {
-        title: "Semak apa yang akan ditemui ejen",
-        steps: [
-          s("Taip soalan dalam **Cuba cari** dan klik **Cari**.", "library.search"),
-          s("Setiap hasil menunjukkan halaman, tajuk dan rujukan. Padanan yang kuat ditanda **Ejen dapat ini tanpa diminta**."),
-        ],
-      },
-      {
-        title: "Sambungkan folder SharePoint",
-        steps: [
-          s("Dalam SharePoint atau OneDrive, salin pautan folder itu dengan **Share** atau **Copy link**."),
-          s("Tampalkannya dalam **SharePoint dan OneDrive** dan klik **Semak pautan**.", "library.sharepoint"),
-          s("Semak nama folder dan berapa fail akan dibaca, pilih **Untuk siapa**, kemudian klik **Sambung**.", "library.sharepoint"),
-        ],
-      },
-    ],
-    tips: ["SOP muncul dalam perpustakaan dengan sendirinya."],
-    who: "Semua boleh mencari. Menambah dan mengeluarkan fail memerlukan peranan yang boleh mencipta kerja.",
-    related: ["files", "sops", "brain"],
-  },
 
   brain: {
     purpose: "Apa yang pejabat tahu: fakta yang dipelajari ejen, halaman wiki, dan pengemasan setiap malam yang dipanggil mimpi.",
@@ -1138,7 +755,7 @@ export const PAGE_DOCS_MS: Record<string, PageDoc> = {
       "Apabila fakta dibetulkan, versi lama disimpan di bawah **Tamat**.",
     ],
     who: "Semua boleh membaca. Mengubah memerlukan peranan yang boleh mencipta kerja; alat vault dan buat asal mimpi hanya untuk pemilik dan pentadbir.",
-    related: ["library", "skills", "learning"],
+    related: ["skills", "learning"],
   },
 
   skills: {
@@ -1252,7 +869,7 @@ export const PAGE_DOCS_MS: Record<string, PageDoc> = {
       "Memadam pelan tugas tidak mengubah ejen yang sudah dibuat daripadanya.",
     ],
     who: "Pemilik, pentadbir, pengurus cawangan, ketua jabatan dan kakitangan.",
-    related: ["agents", "sops", "skills"],
+    related: ["agents", "skills"],
   },
 
   workflows: {
@@ -1750,7 +1367,7 @@ export const PAGE_DOCS_MS: Record<string, PageDoc> = {
       "Folder AI mengikut bahasa syarikat: AI documents dalam bahasa Inggeris, Dokumen AI dalam bahasa Melayu. Versi baharu sesuatu dokumen menggantikan failnya; Dokumen menyimpan setiap versi.",
     ],
     who: "Pemilik dan pengurus yang menunjukkan sistem ini kepada pelanggan. Dua bahagian pertama memerlukan akaun kakitangan.",
-    related: ["workspace", "my-worker", "tasks", "workflows", "approvals", "documents", "files"],
+    related: ["workspace", "my-worker", "tasks", "workflows", "approvals"],
   },
 
 
@@ -1853,7 +1470,7 @@ export const PAGE_DOCS_MS: Record<string, PageDoc> = {
     ],
     tips: ["AI anda membaca SOP dan aliran kerja Prima dalam Perpustakaan, jadi ia mengikut peraturan yang sama seperti anda."],
     who: "Semua orang. Pemilik juga memautkan orang dan syarikat kepada Prima.",
-    related: ["workspace", "files"],
+    related: ["workspace"],
   },
 
   timetable: {
@@ -2061,7 +1678,7 @@ export const PAGE_DOCS_MS: Record<string, PageDoc> = {
     ],
     tips: ["Storan hanya boleh dibuang apabila tiada fail lagi disimpan di situ."],
     who: "Pemilik dan admin.",
-    related: ["files", "staff-computers"],
+    related: ["staff-computers"],
   },
 
   feedbacks: {

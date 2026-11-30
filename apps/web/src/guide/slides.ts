@@ -139,8 +139,6 @@ export const SLIDES: Slide[] = [
       "Automatic checks flag gaps before anyone approves",
       "Submission packs matched to real files, compiled into one PDF",
     ],
-    shot: "documents:editor",
-    phone: "packs",
     note: "The office prepares; a person checks and submits.",
     notes:
       "AI drafts only from what you wrote and the files you attached; it doesn't invent facts. Expired certificates are flagged in the pack checklist before they become a problem, and everything it makes lands in the one Library.",
@@ -156,8 +154,6 @@ export const SLIDES: Slide[] = [
       "SOPs for every company, one company or one department, followed from the next step",
       "Every answer points back to the file and page it came from",
     ],
-    shot: "files",
-    phone: "sops",
     notes:
       "This is how the office keeps your way of working, all in one place. Drop in a whole folder or zip and it is read, sorted and filed. Change an SOP and every agent in scope follows the new version from its next step.",
   },

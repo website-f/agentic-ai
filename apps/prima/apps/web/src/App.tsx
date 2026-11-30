@@ -1478,9 +1478,9 @@ function Shell({ me, onSignOut, onReset, onSwitch }: { me: Me; onSignOut: () => 
     [apps, spaceOfRoute],
   );
   const openSpace = useCallback((id: SpaceId | null) => go(id && id !== 'home' ? { view: 'home', space: id } : { view: 'home' }), [go]);
-  // The phone's or browser's Back after going into an app: the screen in the address comes back.
+  // The phone's or browser's Back after going into an app: the screen in the address comes back. P154: always, not only
+  // with apps: the Library and its tabs step through folders, files and documents with real history entries.
   useEffect(() => {
-    if (!apps) return;
     const onPop = (e: PopStateEvent) => {
       // P96: that Back closed a sheet or drawer; the screen stays as it is.
       if (backClosedSheet(e)) return;
@@ -1863,7 +1863,8 @@ function Shell({ me, onSignOut, onReset, onSwitch }: { me: Me; onSignOut: () => 
       )}
       {/* P123 (boss, 23 Nov 2026: Prima first, with its own apps menu; the Agentic Office is one entry in it): Prima's own
           rail and phone tabs show inside the office as well. */}
-      <div className="shell">
+      {/* P154: the Library is a full-screen explorer with its own top bar and Back to Prima (styles/shell-full.css). */}
+      <div className={route.view === 'library' ? 'shell shell-full' : 'shell'}>
         {(
         <aside className="rail">
           <div className="brand">

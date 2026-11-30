@@ -30,6 +30,7 @@ from dataclasses import dataclass, field
 from functools import cache
 from pathlib import Path
 
+from ..core.access import DOCS
 from . import modules
 
 OFFICER = "pwvsb_officer"
@@ -213,7 +214,9 @@ def explain(
     how = "chosen" if dept else "none"
     if refused and refused == dept:
         dept, how = None, "refused"
-    have = views(role, dept, record)
+    # P154: the Library, Forms and AI reports are given by the office, not by Prima's menu rule
+    # (core/access.docs_given): in a chosen list they open as they are, and need nothing.
+    have = views(role, dept, record) | (set(DOCS) & set(chosen or ()))
     keep = None if chosen is None else set(chosen) | set(modules.ALWAYS)
     order = modules.ids()
     screens = [v for v in order if v in have and (keep is None or v in keep)]

@@ -9,6 +9,7 @@ Owners (the developer is one) are never Prima only.
 """
 
 import re
+from typing import Any
 
 AGENTIC = "agentic"
 PRIMA_ONLY = "prima_only"
@@ -43,3 +44,67 @@ def prima_only_allows(method: str, path: str) -> bool:
 def is_prima_only(access: str | None, role: str) -> bool:
     """Prima only in effect: never for an owner, whatever was saved."""
     return access == PRIMA_ONLY and role != "owner"
+
+
+# ---------------------------------------------------------------- P154 Library, Forms, AI reports
+#
+# Fitri (1 Dec 2026): "now library is in prima side so the user permission on this is on prima and
+# the permission editor must be updated for the admins to determine their access". The Library,
+# Forms and AI reports are Prima screens (Prima's web draws them; their data stays in the office:
+# the file store, documents, forms and reports). Who gets them is set like any Prima screen, on the
+# member's Prima access (Membership.prima_modules or prima_screens add/hide, prima/modules.py):
+# - with the office too ("agentic"): all three, unless hidden for them (or left out of a chosen
+#   list); their Library access (library_scope, library_grants) still says which files they read;
+# - Prima only: none until someone who manages members adds them; then the office answers the
+#   calls those screens make (below), and every route's own checks still apply.
+# Owners always have all three.
+DOCS = ("library", "forms", "aireports")
+
+
+def docs_given(
+    access: str | None, role: str, prima_modules: Any, prima_screens: Any
+) -> frozenset[str]:
+    """Which of the Library, Forms and AI reports this member has, by their Prima access."""
+    if role == "owner":
+        return frozenset(DOCS)
+    if prima_modules is not None:
+        chosen = prima_modules if isinstance(prima_modules, list | tuple) else ()
+        return frozenset(d for d in DOCS if d in chosen)
+    raw = prima_screens if isinstance(prima_screens, dict) else {}
+
+    def ids_in(v: Any) -> set[str]:
+        return {x for x in v if isinstance(x, str)} if isinstance(v, list | tuple) else set()
+
+    add, hide = ids_in(raw.get("add")), ids_in(raw.get("hide"))
+    if is_prima_only(access, role):
+        return frozenset(d for d in DOCS if d in add and d not in hide)
+    return frozenset(d for d in DOCS if d not in hide or d in add)
+
+
+# The office calls each of those screens makes (Prima's api/office-*.ts), for a Prima-only person
+# given the screen. Each route still checks the person's role, scope and Library access.
+_DOCS_CALLS: dict[str, tuple[tuple[frozenset[str], re.Pattern[str]], ...]] = {
+    screen: tuple((frozenset(methods.split()), re.compile(path)) for methods, path in calls)
+    for screen, calls in {
+        "library": (
+            (
+                "GET POST PUT PATCH DELETE",
+                r"/api/(files|intake|library|search|documents|doc-templates|packs|company-kits"
+                r"|sops|handoffs)(/.*)?",
+            ),
+            ("POST", r"/api/desk/files"),
+            ("GET", r"/api/branches"),
+            # The made-by-an-agent filter on Documents (the list only; the route's own scope).
+            ("GET", r"/api/agents"),
+        ),
+        "forms": (("GET POST PUT PATCH DELETE", r"/api/(forms|form-submissions)(/.*)?"),),
+        "aireports": (("GET POST PUT PATCH DELETE", r"/api/reports(/.*)?"),),
+    }.items()
+}
+
+
+def docs_allows(method: str, path: str, given: frozenset[str] | set[str]) -> bool:
+    """Whether a call is one the Library, Forms or AI reports screens given to someone make."""
+    p = path.rstrip("/") or "/"
+    m = method.upper()
+    return any(m in ms and rx.fullmatch(p) for s in given for ms, rx in _DOCS_CALLS.get(s, ()))

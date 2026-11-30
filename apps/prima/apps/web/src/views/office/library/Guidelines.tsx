@@ -6,14 +6,16 @@
  * department, take one out (the file is kept), delete many, and index again. The office checks every change.
  */
 import { useEffect, useMemo, useRef, useState, type DragEvent, type FormEvent } from 'react';
-import { ArrowClockwiseIcon, BookOpenIcon, LockSimpleIcon, LockSimpleOpenIcon, MagnifyingGlassIcon, QuotesIcon, UploadSimpleIcon } from '@phosphor-icons/react';
+import { ArrowClockwiseIcon, BookOpenIcon, FolderOpenIcon, LockSimpleIcon, LockSimpleOpenIcon, MagnifyingGlassIcon, QuotesIcon, UploadSimpleIcon } from '@phosphor-icons/react';
+import { useApp } from '../../../App';
 import { DataTable, type DtColumn, type DtFilter } from '../../../DataTable';
 import { Card, Empty, Stat, Stats } from '../../../kit';
 import { ErrorNotice, useLoad, useToast } from '../../../ui';
 import type { OfficeCompany, OfficeMe } from '../../../api/office';
 import { MAX_UPLOAD_MB, docsApi, uploadOfficeFile, type LibraryPassage, type LibraryScopeIn, type LibrarySource, type LibraryStatus } from '../../../api/office-docs';
 import { SopDrawer } from './Sops';
-import { Confirm, FileTile, ago, can, errText, libraryHref, loadCompanies, openLibrary, useMe } from './docs-shared';
+import { Confirm, FileTile, LibLink, MultiPick, ago, can, errText, loadCompanies, useLibraryGo, useMe } from './docs-shared';
+import { LinkedSources } from './Linked';
 
 const STATUS: Record<LibraryStatus, { label: string; tone: 'ok' | 'warn' | 'crit' | 'info' | 'neutral' }> = {
   indexed: { label: 'Indexed', tone: 'ok' },
@@ -56,6 +58,8 @@ const keyOf = (s: LibrarySource) => `${s.kind}:${s.id}`;
 export function LibraryGuidelines() {
   const me = useMe();
   const toast = useToast();
+  const { go } = useApp();
+  const openLib = useLibraryGo();
   const companies = useLoad(loadCompanies, []);
   const lib = useLoad(() => docsApi.library(), []);
   const [sopId, setSopId] = useState<string | null>(null);
@@ -83,12 +87,12 @@ export function LibraryGuidelines() {
     return () => clearTimeout(t);
   }, [waiting, data, reload]);
 
-  const act = async (fn: () => Promise<unknown>, done: string) => {
+  const act = async <R,>(fn: () => Promise<R>, done: string | ((r: R) => string)) => {
     setBusy(true);
     setError(null);
     try {
-      await fn();
-      toast(done);
+      const r = await fn();
+      toast(typeof done === 'function' ? done(r) : done);
       lib.reload();
     } catch (e) {
       setError(errText(e));
@@ -170,11 +174,28 @@ export function LibraryGuidelines() {
     <div className="od-stack">
       <div className="od-tab-head">
         <p className="muted od-tab-sub">Policies, manuals and price rules the AI agents search and cite by page, with the AI SOPs they follow.</p>
-        {data?.can_reindex && (
-          <button type="button" className="btn" disabled={busy} onClick={() => void act(() => docsApi.reindex(), 'Indexing again in the background.')}>
-            <ArrowClockwiseIcon size={16} aria-hidden="true" /> Index again
-          </button>
-        )}
+        <div className="od-row-tight">
+          {data?.can_edit && (
+            <button type="button" className="btn btn-ghost" title="A company's whole set of documents (folders, zips) goes in through Files" onClick={() => go({ view: 'library' })}>
+              <FolderOpenIcon size={16} aria-hidden="true" /> Upload in Files
+            </button>
+          )}
+          {data?.can_reindex && (
+            <button
+              type="button"
+              className="btn"
+              disabled={busy}
+              onClick={() =>
+                void act(
+                  () => docsApi.reindex(),
+                  (r) => (r.state === 'done' ? 'The library was indexed again.' : 'Indexing again in the background.'),
+                )
+              }
+            >
+              <ArrowClockwiseIcon size={16} aria-hidden="true" /> Index again
+            </button>
+          )}
+        </div>
       </div>
       <Stats>
         <Stat label="Guidelines" value={data ? files.length : '…'} note="Files agents search" />
@@ -186,6 +207,7 @@ export function LibraryGuidelines() {
         {data?.can_edit && <AddGuidelines me={me.data} companies={companies.data ?? []} onAdded={lib.reload} />}
         <TrySearch onSop={setSopId} />
       </div>
+      <LinkedSources me={me.data} companies={companies.data ?? []} onChanged={lib.reload} />
       <ErrorNotice error={error} />
       <DataTable
         label="Guidelines and AI SOPs"
@@ -200,7 +222,7 @@ export function LibraryGuidelines() {
         loadingWhat="guidelines"
         error={lib.error}
         recordName={(s) => s.title}
-        onView={(s) => (s.kind === 'file' ? openLibrary('f', s.id) : setSopId(s.id))}
+        onView={(s) => (s.kind === 'file' ? openLib('f', s.id) : setSopId(s.id))}
         viewLabel="Open"
         actions={(s) => [
           {
@@ -244,14 +266,14 @@ export function LibraryGuidelines() {
             : undefined
         }
         canDelete={mayDelete}
-        deleteNote="Files are deleted from Browse too, and AI SOPs stop applying to every agent. Agents no longer find them. This cannot be undone."
+        deleteNote="Files are deleted from Files too, and AI SOPs stop applying to every agent. Agents no longer find them. This cannot be undone."
         exportName="guidelines-and-ai-sops"
         empty={<Empty title="No guidelines yet.">Upload policies, manuals and procedures. Agents search them and cite the page.</Empty>}
       />
       {takingOut && (
         <Confirm
           title="Take this file out of the guidelines?"
-          body="Agents stop finding it in searches. The file stays in Browse, and you can add it back any time."
+          body="Agents stop finding it in searches. The file stays in Files, and you can add it back any time."
           confirmLabel="Take out"
           run={async () => {
             await docsApi.setLibrary(takingOut.id, false);
@@ -284,8 +306,15 @@ type Upload = { name: string; state: 'waiting' | 'sending' | 'done' | 'failed'; 
 function AddGuidelines({ me, companies, onAdded }: { me: OfficeMe | null; companies: OfficeCompany[]; onAdded: () => void }) {
   const toast = useToast();
   const options = useMemo(() => placeOptions(me, companies), [me, companies]);
-  const [place, setPlace] = useState('');
-  const chosen = options.some((o) => o.value === place) ? place : (options[0]?.value ?? WHOLE);
+  // P154: one or more places at once (the office's P111 MultiSelect); each file is added once for each place.
+  const [picked, setPicked] = useState<string[] | null>(null);
+  const valid = (picked ?? []).filter((v) => options.some((o) => o.value === v));
+  const places = valid.length ? valid : options[0] ? [options[0].value] : [];
+  // The whole company covers every company: picking it keeps it alone, picking another drops it.
+  const pick = (next: string[]) => {
+    const added = next.filter((v) => !places.includes(v));
+    setPicked(added.includes(WHOLE) ? [WHOLE] : next.length > 1 ? next.filter((v) => v !== WHOLE) : next);
+  };
   const [uploads, setUploads] = useState<Upload[]>([]);
   const [over, setOver] = useState(false);
   const input = useRef<HTMLInputElement>(null);
@@ -293,14 +322,16 @@ function AddGuidelines({ me, companies, onAdded }: { me: OfficeMe | null; compan
 
   const send = async (list: File[]) => {
     if (!list.length || sending) return;
-    const target = parsePlace(chosen, companies);
-    setUploads(list.map((f) => ({ name: f.name, state: 'waiting' })));
+    const targets = (places.length ? places : [WHOLE]).map((v) => ({ value: v, scope: parsePlace(v, companies) }));
+    const placeName = (v: string) => options.find((o) => o.value === v)?.label ?? '';
+    const jobs = list.flatMap((f) => targets.map((t) => ({ f, t })));
+    setUploads(jobs.map(({ f, t }) => ({ name: targets.length > 1 ? `${f.name} · ${placeName(t.value)}` : f.name, state: 'waiting' })));
     let added = 0;
-    for (const [i, f] of list.entries()) {
+    for (const [i, { f, t }] of jobs.entries()) {
       setUploads((u) => u.map((x, j) => (j === i ? { ...x, state: 'sending' } : x)));
       try {
-        const up = await uploadOfficeFile(f, { branchId: target.branch_id });
-        await docsApi.setLibrary(up.id, true, target);
+        const up = await uploadOfficeFile(f, { branchId: t.scope.branch_id });
+        await docsApi.setLibrary(up.id, true, t.scope);
         added++;
         setUploads((u) => u.map((x, j) => (j === i ? { ...x, state: 'done' } : x)));
       } catch (e) {
@@ -322,16 +353,10 @@ function AddGuidelines({ me, companies, onAdded }: { me: OfficeMe | null; compan
   return (
     <Card title="Add guidelines" sub="Policies, manuals, procedures, price rules. Pick who they are for, then add the files.">
       <div className="od-stack">
-        <label className="field">
-          <span className="label">Who it is for</span>
-          <select className="select" value={chosen} onChange={(e) => setPlace(e.target.value)}>
-            {options.map((o) => (
-              <option key={o.value} value={o.value}>
-                {o.label}
-              </option>
-            ))}
-          </select>
-        </label>
+        <div>
+          <MultiPick label="Who it is for" value={places} onChange={pick} options={options} placeholder="Add a company or department" />
+          {places.length > 1 && <small className="muted">Each file is added once for each of the {places.length} places picked.</small>}
+        </div>
         <div
           className="od-drop"
           data-over={over || undefined}
@@ -404,9 +429,9 @@ function Passage({ p, onSop }: { p: LibraryPassage; onSop: (id: string) => void 
             Open in SharePoint
           </a>
         ) : p.source_kind === 'file' ? (
-          <a className="btn btn-sm btn-ghost" href={libraryHref('f', p.source_id)}>
+          <LibLink className="btn btn-sm btn-ghost" kind="f" id={p.source_id}>
             Open the file
-          </a>
+          </LibLink>
         ) : (
           <button type="button" className="btn btn-sm btn-ghost" onClick={() => onSop(p.source_id)}>
             Open the AI SOP

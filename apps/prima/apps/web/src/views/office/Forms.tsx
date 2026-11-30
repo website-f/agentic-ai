@@ -7,12 +7,18 @@
  *
  * Calls the office directly (api/office-forms.ts); files stay in the office's file store. The office checks every
  * permission again (routers/forms.py): this screen only hides what it would refuse.
+ *
+ * P154 (the office's own Forms page is gone; everything it did is here): the tab is in the address (#forms/all,
+ * #forms/archived), a link to an archived form opens Archived, "Ask AI to fill it" ends on what happened with a way to
+ * follow the AI's work, several ready-made forms can be added in one go, the phone's Back closes "Who handed in", and
+ * the office's limits (20 files to hand in, 10 to attach for the AI) are said before the office refuses.
  */
 import { useEffect, useMemo, useRef, useState, type DragEvent, type ReactNode } from 'react';
 import {
   ArchiveIcon,
   ArrowCounterClockwiseIcon,
   ArrowLeftIcon,
+  ArrowSquareOutIcon,
   CalendarBlankIcon,
   CheckCircleIcon,
   ClipboardTextIcon,
@@ -35,6 +41,7 @@ import {
   needsMe,
   officeForms,
   uploadFile,
+  type AskResult,
   type CompanyForm,
   type FormFile,
   type FormKind,
@@ -47,6 +54,8 @@ import { DataTable, type DtColumn, type DtFilter } from '../../DataTable';
 import { Empty, PageHead, Search, Stat, Stats } from '../../kit';
 import { Select } from '../../SearchSelect';
 import { Chip, Drawer, ErrorNotice, Loading, useAction, useLoad, useToast, type Tone } from '../../ui';
+import { splitHash } from '../../App';
+import { useBackClose } from '../../back-close';
 import { ConfirmDialog, Field, openOffice, when } from './shared';
 import '../../styles/office-forms.css';
 
@@ -127,9 +136,25 @@ function fileSize(n: number): string {
 const isSheet = (name: string | undefined) => !!name && /\.xls[xm]?$/i.test(name);
 const errText = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
+/** The office's own limits (routers/forms.py SubmitIn and AskIn). */
+const MAX_HAND_IN_FILES = 20;
+const MAX_ASK_FILES = 10;
+
 // ---------- The screen ----------
 
 type Tab = 'todo' | 'all' | 'archived';
+const TABS: readonly Tab[] = ['todo', 'all', 'archived'];
+const isTab = (v: string | undefined): v is Tab => !!v && (TABS as readonly string[]).includes(v);
+
+/** Writes the tab into the address (#forms/all) without a new history step, keeping any open sheet's Back entry. */
+function keepTabInAddress(tab: Tab) {
+  try {
+    const view = splitHash(location.hash).view || 'forms';
+    history.replaceState(history.state, '', `#${view}/${tab}`);
+  } catch {
+    /* a sandboxed frame without history: the tab still changes */
+  }
+}
 
 export function OfficeFormsView(props: { formId?: string }) {
   const me = useLoad(() => office.me(), []);
@@ -152,8 +177,18 @@ export function OfficeFormsView(props: { formId?: string }) {
 
 function FormsScreen({ me, manager, formId }: { me: OfficeMe; manager: boolean; formId?: string }) {
   const toast = useToast();
+  // The address holds a tab (#forms/archived) or one form's id (#forms/<id>, the office's old ?form= links).
+  const askedTab = isTab(formId) ? (formId === 'archived' && !manager ? 'all' : formId) : null;
+  const linkId = isTab(formId) ? null : (formId ?? null);
   const forms = useLoad(() => officeForms.list(false), []);
-  const [tab, setTab] = useState<Tab | null>(null);
+  const [tab, setTabState] = useState<Tab | null>(askedTab);
+  useEffect(() => {
+    if (askedTab) setTabState(askedTab);
+  }, [askedTab]);
+  const setTab = (t: Tab) => {
+    setTabState(t);
+    keepTabInAddress(t);
+  };
   const archived = useLoad<CompanyForm[] | null>(() => (tab === 'archived' ? officeForms.list(true) : Promise.resolve(null)), [tab]);
   const [q, setQ] = useState('');
   const [adding, setAdding] = useState(false);
@@ -177,15 +212,45 @@ function FormsScreen({ me, manager, formId }: { me: OfficeMe; manager: boolean; 
   const todo = list.filter(needsMe);
   const shownTab: Tab = tab ?? (todo.length ? 'todo' : 'all');
 
-  // A link to one form (#…/<form id>): show it in "All forms" when it is not to hand in, and bring it into view.
-  const target = formId && list.some((f) => f.id === formId) ? formId : null;
+  // A link to one form (#…/<form id>): show it in "All forms" when it is not to hand in, in Archived when it is archived
+  // (managers), and bring it into view. A form that is not there says so instead of showing nothing.
+  const [missing, setMissing] = useState(false);
+  const placed = useRef<string | null>(null);
+  useEffect(() => {
+    if (!linkId || placed.current === linkId || !forms.data) return;
+    if (forms.data.some((f) => f.id === linkId)) {
+      placed.current = linkId;
+      setMissing(false);
+      if (!forms.data.filter(needsMe).some((f) => f.id === linkId)) setTabState('all');
+      return;
+    }
+    if (manager && !archived.data && !archived.error) {
+      setTabState('archived'); // the archived list loads; this runs again when it comes
+      return;
+    }
+    placed.current = linkId;
+    if (archived.data?.some((f) => f.id === linkId)) return;
+    setMissing(true);
+    setTabState(null);
+  }, [linkId, forms.data, archived.data, archived.error, manager]);
+  const target = linkId && (list.some((f) => f.id === linkId) || (tab === 'archived' && (archived.data ?? []).some((f) => f.id === linkId))) ? linkId : null;
   useEffect(() => {
     if (!target) return;
-    if (!todo.some((f) => f.id === target)) setTab('all');
     const t = window.setTimeout(() => document.getElementById(`of-form-${target}`)?.scrollIntoView({ block: 'center', behavior: 'smooth' }), 80);
     return () => window.clearTimeout(t);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [target]);
+
+  // "Who handed in" replaces the list; Back returns to the same place in it.
+  const listY = useRef(0);
+  const openRound = (f: CompanyForm) => {
+    listY.current = window.scrollY;
+    setRoundOf(f);
+  };
+  const closeRound = () => {
+    setRoundOf(null);
+    const y = listY.current;
+    window.requestAnimationFrame(() => window.scrollTo(0, y));
+  };
 
   const base = shownTab === 'todo' ? todo : shownTab === 'archived' ? (archived.data ?? []) : list;
   const needle = q.trim().toLowerCase();
@@ -197,7 +262,7 @@ function FormsScreen({ me, manager, formId }: { me: OfficeMe; manager: boolean; 
   const handed = list.filter((f) => (f.state === 'submitted' || f.state === 'accepted') && (f.expected || !!f.mine)).length;
   const waiting = list.reduce((s, f) => s + (f.can_manage ? (f.progress?.waiting ?? 0) : 0), 0);
 
-  if (roundOf) return <RoundView f={roundOf} onBack={() => setRoundOf(null)} />;
+  if (roundOf) return <RoundView f={roundOf} onBack={closeRound} />;
 
   const loading = shownTab === 'archived' ? archived.loading && !archived.data : forms.loading && !forms.data;
   const error = shownTab === 'archived' ? archived.error : forms.error;
@@ -240,6 +305,11 @@ function FormsScreen({ me, manager, formId }: { me: OfficeMe; manager: boolean; 
       </div>
 
       <ErrorNotice error={restore.error} />
+      {missing ? (
+        <p className="of-note" data-tone="warn" role="status">
+          The form in this link is not here. It may have been archived, or it is not for you.
+        </p>
+      ) : null}
       {loading ? (
         <Loading what="forms" />
       ) : error ? (
@@ -253,7 +323,7 @@ function FormsScreen({ me, manager, formId }: { me: OfficeMe; manager: boolean; 
               highlight={target === f.id}
               onHandIn={() => setHanding(f)}
               onAsk={() => setAsking(f)}
-              onRound={() => setRoundOf(f)}
+              onRound={() => openRound(f)}
               onEdit={() => setEditing(f)}
               onArchive={() => setArchiving(f)}
               onRestore={() => void restore.run(() => officeForms.restore(f.id), `${f.name} is back.`)}
@@ -700,6 +770,7 @@ function HandIn({ f, onClose }: { f: CompanyForm; onClose: () => void }) {
   const up = useUploads(f.branch_id, keep);
   const [note, setNote] = useState(f.mine?.note ?? '');
   const act = useAction();
+  const tooMany = up.ready.length > MAX_HAND_IN_FILES;
   const send = async () => {
     const r = await act.run(() => officeForms.submit(f.id, { file_ids: up.ready.map((x) => x.id), note: note.trim(), period: f.mine?.period ?? undefined }), `${f.name} handed in.`);
     if (r) onClose();
@@ -721,8 +792,13 @@ function HandIn({ f, onClose }: { f: CompanyForm; onClose: () => void }) {
           <DownloadSimpleIcon size={17} aria-hidden="true" /> Download blank
         </a>
       ) : null}
-      <DropZone label="Choose files or drop them here" hint="Excel, PDF, photos, anything. Up to 20 MB each." onFiles={up.add} />
+      <DropZone label="Choose files or drop them here" hint="Excel, PDF, photos, anything. Up to 20 MB each, 20 files in all." onFiles={up.add} />
       <UpList items={up.items} onRemove={up.remove} />
+      {tooMany ? (
+        <p className="of-note" data-tone="warn" role="status">
+          Hand in up to 20 files at a time. Remove some, or put them together in one PDF.
+        </p>
+      ) : null}
       <Field label="Note for your manager (optional)">
         <textarea className="textarea" rows={3} maxLength={2000} value={note} onChange={(e) => setNote(e.target.value)} />
       </Field>
@@ -731,7 +807,7 @@ function HandIn({ f, onClose }: { f: CompanyForm; onClose: () => void }) {
         <button type="button" className="btn" onClick={onClose}>
           Cancel
         </button>
-        <button type="button" className="btn btn-primary" disabled={!up.ready.length || up.busy || act.busy} aria-busy={act.busy || undefined} onClick={() => void send()}>
+        <button type="button" className="btn btn-primary" disabled={!up.ready.length || up.busy || act.busy || tooMany} aria-busy={act.busy || undefined} onClick={() => void send()}>
           <PaperPlaneTiltIcon size={17} aria-hidden="true" />
           {act.busy ? 'Handing in…' : up.busy ? 'Uploading…' : 'Hand in'}
         </button>
@@ -750,14 +826,43 @@ function AskAi({ f, onClose }: { f: CompanyForm; onClose: () => void }) {
   const act = useAction();
   const list = targets.data ?? [];
   const target = list.find((a) => a.id === agentId) ?? list[0];
+  const [done, setDone] = useState<AskResult | null>(null);
   const ask = async () => {
     if (!target) return;
-    const r = await act.run(
-      () => officeForms.ask(f.id, { text: text.trim(), file_ids: up.ready.map((x) => x.id), agent_id: target.id }),
-      (res) => (res.note ? `${res.agent.name} will do it: ${res.note}` : `${res.agent.name} is filling it in. It comes back here as a draft for you to check.`),
-    );
-    if (r) onClose();
+    const r = await act.run(() => officeForms.ask(f.id, { text: text.trim(), file_ids: up.ready.map((x) => x.id), agent_id: target.id }));
+    if (r) setDone(r);
   };
+  const tooMany = up.ready.length > MAX_ASK_FILES;
+  if (done) {
+    // What happened, as the office's own screen said it, with the way to follow the AI's work (the office's task page).
+    return (
+      <Drawer title={`Ask AI to fill: ${f.name}`} onClose={onClose}>
+        <div className="of-done" role="status">
+          <span className="of-done-mark" aria-hidden="true">
+            <CheckCircleIcon size={28} weight="duotone" />
+          </span>
+          <b>{done.note ? 'Asked. The AI starts later' : 'Asked. The AI is filling it in'}</b>
+          <span className="muted small">
+            Who: <span data-no-translate>{done.agent.name}</span>
+          </span>
+          {done.note ? (
+            <p className="of-note" data-tone="warn" data-no-translate>
+              {done.note}
+            </p>
+          ) : null}
+          <p className="muted small of-lead">It comes back here as your draft. Check every line, then hand it in. Nothing is handed in until you do.</p>
+        </div>
+        <div className="of-drawer-actions">
+          <button type="button" className="btn" onClick={() => openOffice(`/tasks?task=${encodeURIComponent(done.task_id)}`)}>
+            <ArrowSquareOutIcon size={17} aria-hidden="true" /> Follow it
+          </button>
+          <button type="button" className="btn btn-primary" onClick={onClose}>
+            Done
+          </button>
+        </div>
+      </Drawer>
+    );
+  }
   return (
     <Drawer title={`Ask AI to fill: ${f.name}`} sub="Nothing is handed in until you check it." onClose={onClose}>
       <p className="muted small of-lead">
@@ -795,8 +900,13 @@ function AskAi({ f, onClose }: { f: CompanyForm; onClose: () => void }) {
           onChange={(e) => setText(e.target.value)}
         />
       </Field>
-      <DropZone label="Attach receipts, photos or old forms" onFiles={up.add} />
+      <DropZone label="Attach receipts, photos or old forms" hint="Up to 10 files." onFiles={up.add} />
       <UpList items={up.items} onRemove={up.remove} />
+      {tooMany ? (
+        <p className="of-note" data-tone="warn" role="status">
+          Attach up to 10 files. Remove some first.
+        </p>
+      ) : null}
       <ErrorNotice error={act.error} />
       <div className="of-drawer-actions">
         <button type="button" className="btn" onClick={onClose}>
@@ -805,7 +915,7 @@ function AskAi({ f, onClose }: { f: CompanyForm; onClose: () => void }) {
         <button
           type="button"
           className="btn btn-primary"
-          disabled={!target || up.busy || act.busy || (!text.trim() && !up.ready.length)}
+          disabled={!target || up.busy || act.busy || tooMany || (!text.trim() && !up.ready.length)}
           aria-busy={act.busy || undefined}
           onClick={() => void ask()}
         >
@@ -838,6 +948,8 @@ function RoundView({ f, onBack }: { f: CompanyForm; onBack: () => void }) {
   useEffect(() => {
     window.scrollTo(0, 0);
   }, []);
+  // The phone's Back returns to the forms instead of leaving Forms.
+  useBackClose(true, onBack);
 
   const review = async (subId: string, decision: 'accept' | 'return', note = '') => {
     const r = await act.run(() => officeForms.review(subId, decision, note), decision === 'accept' ? 'Accepted.' : 'Returned to fix.');
@@ -1089,7 +1201,18 @@ function AddForm({ me, onClose }: { me: OfficeMe; onClose: () => void }) {
   const companies = useCompanies();
   const starters = useLoad(() => officeForms.starters(), []);
   const [mode, setMode] = useState<'ready' | 'own'>('ready');
-  const list = useMemo(() => [...(companies.data ?? [])].sort((a, b) => a.name.localeCompare(b.name)), [companies.data]);
+  // The office lists the companies a person sees (and the ones given to them in the Library); forms are added only
+  // where they run things (routers/forms.py manages()), so a manager over some companies is offered just those.
+  const scoped = useMemo(() => {
+    const sc = me.scope;
+    if (!sc || sc.kind === 'all') return null;
+    const ids = sc.branches?.length ? sc.branches.map((b) => b.id) : sc.branch_id ? [sc.branch_id] : [];
+    return new Set(ids);
+  }, [me.scope]);
+  const list = useMemo(
+    () => (companies.data ?? []).filter((c) => !scoped || scoped.has(c.id)).sort((a, b) => a.name.localeCompare(b.name)),
+    [companies.data, scoped],
+  );
   const [chosen, setChosen] = useState<string[] | null>(null);
   const picked = chosen ?? (list.length === 1 ? [list[0].id] : []);
   const [deptId, setDeptId] = useState(ANY);
@@ -1098,6 +1221,9 @@ function AddForm({ me, onClose }: { me: OfficeMe; onClose: () => void }) {
   const targets = targetsOf(me, list, picked);
   const act = useAction();
   const [adding, setAdding] = useState<string | null>(null);
+  // Ready-made forms already added in this visit, per form and where (so one can add several, as on the office's page).
+  const [added, setAdded] = useState<Record<string, number>>({});
+  const placeKey = `${targets.map((b) => b ?? 'all').join(',')}|${dept ?? ''}`;
 
   const addStarter = async (key: string, name: string) => {
     setAdding(key);
@@ -1114,8 +1240,9 @@ function AddForm({ me, onClose }: { me: OfficeMe; onClose: () => void }) {
       (n) => (n > 1 ? `${name} added to ${n} companies.` : `${name} added. Everyone it is for sees it under Forms.`),
     );
     setAdding(null);
-    if (made) onClose();
+    if (made) setAdded((now) => ({ ...now, [`${key}|${placeKey}`]: made }));
   };
+  const addedCount = Object.keys(added).length;
 
   return (
     <Drawer title="Add a form" sub="Pick a ready-made form, or upload the form your company already uses." onClose={onClose}>
@@ -1154,30 +1281,44 @@ function AddForm({ me, onClose }: { me: OfficeMe; onClose: () => void }) {
                 <ErrorNotice error={starters.error} />
               ) : (
                 <ul className="of-starters">
-                  {(starters.data ?? []).map((s) => (
-                    <li key={s.key}>
-                      <span className="of-card-icon" data-tone="ok" aria-hidden="true">
-                        <FileXlsIcon size={20} weight="duotone" />
-                      </span>
-                      <span className="of-starter-text">
-                        <b>{s.name}</b>
-                        <span className="muted small">{s.description}</span>
-                        <span className="muted small">{scheduleText(s.schedule)}</span>
-                      </span>
-                      <button
-                        type="button"
-                        className="btn btn-sm"
-                        disabled={!targets.length || act.busy}
-                        aria-busy={adding === s.key || undefined}
-                        onClick={() => void addStarter(s.key, s.name)}
-                      >
-                        <PlusIcon size={15} aria-hidden="true" /> {adding === s.key ? 'Adding…' : 'Add'}
-                      </button>
-                    </li>
-                  ))}
+                  {(starters.data ?? []).map((s) => {
+                    const done = !!added[`${s.key}|${placeKey}`];
+                    return (
+                      <li key={s.key} data-added={done || undefined}>
+                        <span className="of-card-icon" data-tone="ok" aria-hidden="true">
+                          <FileXlsIcon size={20} weight="duotone" />
+                        </span>
+                        <span className="of-starter-text">
+                          <b>{s.name}</b>
+                          <span className="muted small">{s.description}</span>
+                          <span className="muted small">{scheduleText(s.schedule)}</span>
+                        </span>
+                        {done ? (
+                          <span className="of-added">
+                            <CheckCircleIcon size={17} weight="fill" aria-hidden="true" /> Added
+                          </span>
+                        ) : (
+                          <button
+                            type="button"
+                            className="btn btn-sm"
+                            disabled={!targets.length || act.busy}
+                            aria-busy={adding === s.key || undefined}
+                            onClick={() => void addStarter(s.key, s.name)}
+                          >
+                            <PlusIcon size={15} aria-hidden="true" /> {adding === s.key ? 'Adding…' : 'Add'}
+                          </button>
+                        )}
+                      </li>
+                    );
+                  })}
                 </ul>
               )}
               <p className="muted small">Each is built in the company's language, with its name on top. Change the schedule after adding it.</p>
+              <div className="of-drawer-actions">
+                <button type="button" className={addedCount ? 'btn btn-primary' : 'btn'} onClick={onClose}>
+                  {addedCount ? 'Done' : 'Close'}
+                </button>
+              </div>
             </>
           ) : (
             <FormEditor

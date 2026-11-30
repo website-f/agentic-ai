@@ -2,8 +2,9 @@
  * Clock in tab) is passed on to Prima, which opens on it. Only a plain screen name is passed,
  * P121b: or a screen and one of its tabs or flows (/prima#purchasing/store, /prima#sop/equip-uniform-request). */
 /** P153: a Library link may name one file, folder or document (/prima#library/f:<id>, #library/folder:HR%2F2026). */
+/** P154: and a Library search or tab with its own address parts, percent-encoded (#library/search%3Fq%3D...). */
 export function primaScreen(hash: string): string {
-  return /^#@?[a-z][a-z0-9-]{0,39}(?:\/[A-Za-z0-9][A-Za-z0-9_:.%~-]{0,199})?$/.test(hash) ? hash : "";
+  return /^#@?[a-z][a-z0-9-]{0,39}(?:\/[A-Za-z0-9][A-Za-z0-9_:.%~-]{0,399})?$/.test(hash) ? hash : "";
 }
 
 /** P97: Prima opens in the office's language (Prima's own "BM + English" counts as Malay, so it

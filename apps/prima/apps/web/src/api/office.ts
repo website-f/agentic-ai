@@ -95,7 +95,12 @@ export interface OfficeMember {
   /** P150: office permissions given to them, and taken from them, on top of their office role. */
   permission_grant?: string[];
   permission_revoke?: string[];
+  /** P154: which of the Library, Forms and AI reports (Prima screens) they have. */
+  docs_screens?: DocsScreen[];
 }
+
+/** P154: the office screens Prima draws: the Library, Forms and AI reports. */
+export type DocsScreen = 'library' | 'forms' | 'aireports';
 
 export type OfficeAccessKind = 'agentic' | 'prima_only';
 
@@ -226,6 +231,8 @@ export interface OfficeLibraryAccessIn {
   library_scope?: 'company' | 'department';
   uploads_for_others?: boolean;
   grants?: OfficeLibraryGrants | null;
+  /** P154: switch the Library, Forms and AI reports on or off for them (left out: as they are). */
+  screens?: Partial<Record<DocsScreen, boolean>>;
 }
 
 /** P143b: a Library unit the signed-in person opens (GET /api/library/units). */

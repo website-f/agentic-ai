@@ -97,18 +97,6 @@ export const GUIDE_PAGES: GuidePage[] = [
     targets: [t("mail.drafts", "Waiting for your approval")],
   },
   {
-    id: "forms", route: "/forms", title: "Forms", group: "Work",
-    states: [
-      { key: "handin", how: "Click Hand in on a form: upload the filled form and receipts" },
-      { key: "ask", how: "Click Ask AI to fill it on a form" },
-    ],
-    targets: [t("forms.tabs", "To hand in and all forms"), t("forms.list", "The company's forms")],
-  },
-  {
-    id: "reports", route: "/reports", title: "Reports", group: "Work", states: [],
-    targets: [t("reports.list", "Reports agents wrote"), t("reports.search", "Search")],
-  },
-  {
     id: "workflows", route: "/workflows", title: "Workflows", group: "Work",
     states: [{ key: "editor", how: "Open a workflow: the full-screen editor" }],
     targets: [t("workflows.new", "New workflow"), t("workflows.list", "Workflows"), t("workflows.run", "Run")],
@@ -121,42 +109,6 @@ export const GUIDE_PAGES: GuidePage[] = [
   {
     id: "prima", route: "/prima", title: "Prima", group: "Prima", states: [],
     targets: [],
-  },
-  // ---------------------------------------------------------------- Library
-  {
-    id: "files", route: "/files", title: "Library: Browse", group: "Work",
-    states: [{ key: "sheet", how: "Click a file: its preview and what was read from it" }],
-    targets: [
-      t("files.company", "Pick the company"), t("files.upload", "Upload files, folders or a zip"), t("files.report", "Upload report"),
-      t("files.tree", "Folders"), t("files.filters", "Search and filters"), t("files.list", "Files"),
-      t("files.download-folder", "Download a folder"), t("files.download-all", "Download everything"), t("files.library", "Use as a guideline"),
-      t("shell.search", "Search inside every document"),
-    ],
-  },
-  {
-    id: "documents", route: "/documents", title: "Documents", group: "Work",
-    states: [{ key: "editor", how: "Open a document: the editor with fields and preview" }],
-    targets: [t("documents.new", "New document"), t("documents.list", "Documents and their checks")],
-  },
-  {
-    id: "sops", route: "/sops", title: "SOPs", group: "Work", states: [],
-    targets: [t("sops.new", "New SOP"), t("sops.list", "SOPs by scope")],
-  },
-  {
-    id: "library", route: "/library", title: "Guidelines", group: "Work", states: [],
-    targets: [t("library.upload", "Upload guidelines"), t("library.sources", "Sources and status"), t("library.search", "Try a search"), t("library.sharepoint", "SharePoint and OneDrive")],
-  },
-  {
-    id: "templates", route: "/templates", title: "Templates", group: "Work", states: [],
-    targets: [t("templates.new", "New template"), t("templates.list", "Templates")],
-  },
-  {
-    id: "packs", route: "/packs", title: "Packs", group: "Work", states: [],
-    targets: [t("packs.new", "New pack"), t("packs.list", "Packs and their progress")],
-  },
-  {
-    id: "company-kit", route: "/company-kit", title: "Company kit", group: "Work", states: [],
-    targets: [t("company-kit.fields", "Company facts"), t("company-kit.save", "Save")],
   },
   // ---------------------------------------------------------------- AI team
   {

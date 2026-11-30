@@ -63,9 +63,11 @@ export interface UploadBoxProps {
   /** Files dropped elsewhere on the screen (a folder row): staged here, into `into`. */
   incoming: { files: PickedFile[]; into: string; n: number } | null;
   onClose: () => void;
+  /** P154: list only this upload's files (the explorer's "From one upload" filter). */
+  onShowBatch?: (batchId: string) => void;
 }
 
-export function UploadBox({ space, spaceName, folder, unit, departments, incoming, onClose }: UploadBoxProps) {
+export function UploadBox({ space, spaceName, folder, unit, departments, incoming, onClose, onShowBatch }: UploadBoxProps) {
   const toast = useToast();
   const { bump } = useContext(RefreshContext);
   const pickFiles = useRef<HTMLInputElement>(null);
@@ -368,7 +370,7 @@ export function UploadBox({ space, spaceName, folder, unit, departments, incomin
       )}
 
       {batches.map((b) => (
-        <BatchReport key={b} batchId={b} departments={departments} onDismiss={() => setBatches((bs) => bs.filter((x) => x !== b))} />
+        <BatchReport key={b} batchId={b} departments={departments} onShow={onShowBatch} onDismiss={() => setBatches((bs) => bs.filter((x) => x !== b))} />
       ))}
     </section>
   );
@@ -382,7 +384,7 @@ const STAGES = [
 ] as const;
 
 /** One upload: live progress while the office works through it (every 2 seconds), then a short report. */
-export function BatchReport({ batchId, departments, onDismiss }: { batchId: string; departments: { id: string; name: string }[]; onDismiss: () => void }) {
+export function BatchReport({ batchId, departments, onDismiss, onShow }: { batchId: string; departments: { id: string; name: string }[]; onDismiss: () => void; onShow?: (batchId: string) => void }) {
   const [b, setB] = useState<IntakeBatch | null>(null);
   const [error, setError] = useState<string | null>(null);
   const { bump } = useContext(RefreshContext);
@@ -428,6 +430,11 @@ export function BatchReport({ batchId, departments, onDismiss }: { batchId: stri
           <b data-no-translate>{b.name || 'Upload'}</b>
           <span className="muted small">Uploaded {ago(b.created_at)}</span>
         </span>
+        {b.status === 'ready' && onShow && (
+          <button type="button" className="btn btn-sm" onClick={() => onShow(b.id)}>
+            Show these files
+          </button>
+        )}
         {b.status === 'ready' && (
           <a className="btn btn-sm" href={archiveUrl({ batchId: b.id })} download>
             <DownloadSimpleIcon size={14} aria-hidden="true" /> <span className="lib-hide-phone">Download this upload</span>

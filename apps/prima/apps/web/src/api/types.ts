@@ -524,7 +524,8 @@ export interface Me {
     /** P101: they open Prima as its shared top record (owners and the developer), so `user` is not them. */
     asTop?: boolean;
     /** P153: the office's Library, Forms and AI reports, drawn by Prima: which this person has. */
-    docs?: { library: boolean; forms: boolean; formsManage: boolean; reports: boolean };
+    /** P153/P154: the office's Library, Forms and AI reports this person has; ai: the AI helpers in them (their AI worker). */
+    docs?: { library: boolean; forms: boolean; formsManage: boolean; reports: boolean; ai?: boolean };
   };
 }
 

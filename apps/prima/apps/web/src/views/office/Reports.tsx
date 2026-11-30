@@ -7,26 +7,55 @@
  *
  * Calls the office directly (api/office-forms.ts, routers/reports.py); the office shows each person only the reports
  * their place lets them see.
+ *
+ * P154 (the office's own Reports page is gone): a search also asks the office when older reports are not loaded yet,
+ * new reports appear on top while the screen is open, the phone's Back closes an open report (back to the same place
+ * in the list) and the markdown classes carry the or- prefix.
  */
-import { Fragment, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { Fragment, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { ArrowLeftIcon, ArrowSquareOutIcon, DownloadSimpleIcon, SparkleIcon, TableIcon } from '@phosphor-icons/react';
-import { splitHash, useApp, type ViewName } from '../../App';
+import { splitHash } from '../../App';
 import { officeReports, type OfficeReport, type ReportTable } from '../../api/office-forms';
-import { DataTable, type DtColumn, type DtFilter } from '../../DataTable';
+import { useBackClose } from '../../back-close';
+import { DataTable, useTableState, type DtColumn, type DtFilter } from '../../DataTable';
 import { Empty, PageHead } from '../../kit';
 import { Chip, ErrorNotice, Loading, RefreshContext, useLoad } from '../../ui';
 import { openOffice, when } from './shared';
 import '../../styles/office-forms.css';
 
+/** Writes the open report into the address (#aireports/<id>) without a new history step, keeping the Back entry. */
+function keepInAddress(reportId: string | null) {
+  try {
+    const view = splitHash(location.hash).view || 'aireports';
+    history.replaceState(history.state, '', reportId ? `#${view}/${encodeURIComponent(reportId)}` : `#${view}`);
+  } catch {
+    /* a sandboxed frame without history: the report still opens */
+  }
+}
+
 export function OfficeReportsView(props: { reportId?: string }) {
-  const { go } = useApp();
   const [openId, setOpenId] = useState<string | null>(props.reportId ?? null);
   useEffect(() => setOpenId(props.reportId ?? null), [props.reportId]);
-  // The address names the open report (#<view>/<report id>), so a refresh or a shared link opens it again.
-  const open = (rid: string | null) => {
+  // P154: a link straight to a report (#aireports/<id>): the entry under it becomes the list, so Back shows the list.
+  useEffect(() => {
+    if (props.reportId) keepInAddress(null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  // The list's place, so closing a report returns to the same row.
+  const listY = useRef(0);
+  const close = useCallback(() => {
+    setOpenId(null);
+    const y = listY.current;
+    window.requestAnimationFrame(() => window.scrollTo(0, y));
+  }, []);
+  // P154: the phone's Back closes the open report (it used to leave AI reports altogether). This comes before the
+  // address effect below, so the report's address is written on the Back entry this adds.
+  useBackClose(!!openId, close);
+  // The address names the open report, so a refresh or a shared link opens it again.
+  useEffect(() => keepInAddress(openId), [openId]);
+  const open = (rid: string) => {
+    listY.current = window.scrollY;
     setOpenId(rid);
-    const at = splitHash(location.hash);
-    if (at.view) go(rid ? { view: at.view as ViewName, tab: rid } : { view: at.view as ViewName });
   };
   return (
     <section className="of-page">
@@ -34,12 +63,22 @@ export function OfficeReportsView(props: { reportId?: string }) {
       <div hidden={!!openId}>
         <ReportList onOpen={(r) => open(r.id)} />
       </div>
-      {openId ? <Reader key={openId} id={openId} onBack={() => open(null)} /> : null}
+      {openId ? <Reader key={openId} id={openId} onBack={close} /> : null}
     </section>
   );
 }
 
 // ---------- The list ----------
+
+const PAGE = 100;
+
+function mergeNew(now: OfficeReport[] | null, found: OfficeReport[], atTop: boolean): OfficeReport[] {
+  const list = now ?? [];
+  const seen = new Set(list.map((r) => r.id));
+  const fresh = found.filter((r) => !seen.has(r.id));
+  if (!fresh.length) return list;
+  return atTop ? [...fresh, ...list] : [...list, ...fresh];
+}
 
 function useReportPages() {
   const { version } = useContext(RefreshContext);
@@ -49,11 +88,12 @@ function useReportPages() {
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [more, setMore] = useState(false);
+  const [searching, setSearching] = useState(false);
   const [tick, setTick] = useState(0);
   useEffect(() => {
     let live = true;
     setLoading(true);
-    officeReports.page({ limit: 100 }).then(
+    officeReports.page({ limit: PAGE }).then(
       (p) => {
         if (!live) return;
         setItems(p.items);
@@ -72,15 +112,27 @@ function useReportPages() {
       live = false;
     };
   }, [version, tick]);
+  // New reports arrive while the screen is open (the office's page showed them live): look every minute while it is in
+  // view and put new ones on top, keeping the older pages already loaded.
+  useEffect(() => {
+    const t = window.setInterval(() => {
+      if (document.visibilityState !== 'visible') return;
+      officeReports.page({ limit: 20 }).then(
+        (p) => {
+          setItems((now) => (now ? mergeNew(now, p.items, true) : now));
+          if (p.total != null) setTotal(p.total);
+        },
+        () => undefined,
+      );
+    }, 60_000);
+    return () => window.clearInterval(t);
+  }, []);
   const loadMore = async () => {
     if (!next || more) return;
     setMore(true);
     try {
-      const p = await officeReports.page({ limit: 100, cursor: next });
-      setItems((now) => {
-        const seen = new Set((now ?? []).map((r) => r.id));
-        return [...(now ?? []), ...p.items.filter((r) => !seen.has(r.id))];
-      });
+      const p = await officeReports.page({ limit: PAGE, cursor: next });
+      setItems((now) => mergeNew(now, p.items, false));
       setNext(p.next);
       setError(null);
     } catch (e) {
@@ -89,12 +141,39 @@ function useReportPages() {
       setMore(false);
     }
   };
-  return { items, next, total, error, loading, more, loadMore, reload: () => setTick((t) => t + 1) };
+  /** Adds the office's own matches for a search (title, summary, labels, agent) from reports not loaded yet. */
+  const searchAll = useCallback(async (q: string) => {
+    setSearching(true);
+    try {
+      const p = await officeReports.page({ limit: PAGE, q });
+      setItems((now) => (now ? mergeNew(now, p.items, false) : now));
+    } catch {
+      /* the search still looks through the reports loaded */
+    } finally {
+      setSearching(false);
+    }
+  }, []);
+  return { items, next, total, error, loading, more, loadMore, searching, searchAll, reload: () => setTick((t) => t + 1) };
 }
 
 function ReportList({ onOpen }: { onOpen: (r: OfficeReport) => void }) {
   const pages = useReportPages();
   const rows = pages.items;
+  const control = useTableState('office.ai-reports', { sort: 'created', dir: 'desc' });
+  const q = control.state.q.trim();
+  // P154: with older reports still on the office (more than one page), a search also asks the office, so it finds every
+  // report as the office's own page did, not only the newest ones loaded.
+  const { next, searchAll } = pages;
+  const asked = useRef(new Set<string>());
+  useEffect(() => {
+    const key = q.toLowerCase();
+    if (!next || key.length < 2 || asked.current.has(key)) return;
+    const t = window.setTimeout(() => {
+      asked.current.add(key);
+      void searchAll(q);
+    }, 450);
+    return () => window.clearTimeout(t);
+  }, [q, next, searchAll]);
 
   const columns: DtColumn<OfficeReport>[] = [
     {
@@ -168,12 +247,11 @@ function ReportList({ onOpen }: { onOpen: (r: OfficeReport) => void }) {
       <PageHead title="AI reports" sub="What the office's AI agents wrote up for you: a summary first, then tables you can sort, filter and download as CSV." />
       <DataTable
         label="AI reports"
-        stateKey="office.ai-reports"
+        control={control}
         rows={rows}
         rowKey={(r) => r.id}
         columns={columns}
         filters={filters}
-        defaults={{ sort: 'created', dir: 'desc' }}
         searchText={(r) => `${r.summary} ${r.labels.join(' ')} ${r.task_title ?? ''}`}
         searchPlaceholder="Search reports"
         onRowClick={onOpen}
@@ -184,17 +262,22 @@ function ReportList({ onOpen }: { onOpen: (r: OfficeReport) => void }) {
         empty={<Empty title="No reports yet">Ask an agent in the office for a report (for example, a summary of an inbox) and it shows here.</Empty>}
       />
       {rows && pages.error ? <ErrorNotice error={pages.error} /> : null}
+      {pages.searching ? (
+        <p className="muted small" role="status">
+          Looking through older reports too…
+        </p>
+      ) : null}
       {rows && pages.next ? (
         <div className="or-more">
           <span className="muted small">
-            Showing the newest <b>{shown}</b>
+            Showing <b>{shown}</b>
             {pages.total != null ? (
               <>
                 {' '}
                 of <b>{pages.total}</b>
               </>
             ) : null}
-            . Search and filters look through these.
+            . A search also looks through the older ones.
           </span>
           <button type="button" className="btn" disabled={pages.more} aria-busy={pages.more || undefined} onClick={() => void pages.loadMore()}>
             {pages.more ? 'Loading…' : 'Load older reports'}
@@ -369,7 +452,7 @@ function ReportTableView({ reportId, table, n }: { reportId: string; table: Repo
  */
 export function Markdown({ text }: { text: string }) {
   const blocks = useMemo(() => renderBlocks(text.replace(/\r\n?/g, '\n').split('\n'), 'm'), [text]);
-  return <div className="md">{blocks}</div>;
+  return <div className="or-md">{blocks}</div>;
 }
 
 const FENCE = /^\s*(```|~~~)/;
@@ -439,7 +522,7 @@ function renderBlocks(lines: string[], key: string): ReactNode[] {
       const body: string[][] = [];
       while (i < lines.length && lines[i].trim() && lines[i].includes('|')) body.push(cellsOf(lines[i++]));
       out.push(
-        <div key={k} className="md-table">
+        <div key={k} className="or-md-table">
           <table>
             <thead>
               <tr>

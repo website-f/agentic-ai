@@ -294,4 +294,7 @@ export const NOTIFY_P114: Record<string, string> = {
     "Untuk syarikat mana",
   "{name} now reports to {boss}.":
     "{name} kini melapor kepada {boss}.",
+  // P154: the Library, Forms and Reports moved to Prima.
+  "The steps work follows and what it is for.": "Langkah yang diikuti kerja dan tujuannya.",
+  "The company's documents, in folders, in Prima": "Dokumen syarikat, dalam folder, dalam Prima",
 };

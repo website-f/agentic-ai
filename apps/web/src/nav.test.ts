@@ -36,7 +36,7 @@ describe("P36: one guard for pages and the sidebar", () => {
   it("matches a page to its own entry, not a shorter one", () => {
     expect(navItemFor("/settings/ai-use")?.to).toBe("/settings/ai-use");
     expect(navItemFor("/settings")?.to).toBe("/settings");
-    expect(navItemFor("/sops")?.to).toBe("/sops");
+    expect(navItemFor("/workflows")?.to).toBe("/workflows");
     expect(navItemFor("/")?.to).toBe("/");
   });
 

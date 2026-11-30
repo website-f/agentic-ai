@@ -68,8 +68,6 @@ const page = {
   approvals: lazyRouteComponent(() => import("@/pages/approvals"), "ApprovalsPage"),
   broadcasts: lazyRouteComponent(() => import("@/pages/broadcasts"), "BroadcastsPage"),
   chat: lazyRouteComponent(() => import("@/pages/chat"), "ChatPage"),
-  sops: lazyRouteComponent(() => import("@/pages/sops"), "SopsPage"),
-  library: lazyRouteComponent(() => import("@/pages/library"), "LibraryPage"),
   brain: lazyRouteComponent(() => import("@/pages/brain"), "BrainPage"),
   skills: lazyRouteComponent(() => import("@/pages/skills"), "SkillsPage"),
   learning: lazyRouteComponent(() => import("@/pages/learning"), "LearningPage"),
@@ -80,29 +78,20 @@ const page = {
   monitor: lazyRouteComponent(() => import("@/pages/monitor"), "MonitorPage"),
   schedules: lazyRouteComponent(() => import("@/pages/schedules"), "SchedulesPage"),
   overview: lazyRouteComponent(() => import("@/pages/overview"), "OverviewPage"),
-  reports: lazyRouteComponent(() => import("@/pages/reports"), "ReportsPage"),
   logins: lazyRouteComponent(() => import("@/pages/logins"), "LoginsPage"),
   blueprints: lazyRouteComponent(() => import("@/pages/blueprints"), "BlueprintsPage"),
   workflows: lazyRouteComponent(() => import("@/pages/workflows"), "WorkflowsPage"),
-  companyKit: lazyRouteComponent(() => import("@/pages/documents/kit"), "CompanyKitPage"),
   mcpServers: lazyRouteComponent(() => import("@/pages/mcp-servers"), "McpServersPage"),
-  explorer: lazyRouteComponent(() => import("@/pages/explorer"), "ExplorerPage"),
-  libraryFrame: lazyRouteComponent(() => import("@/pages/explorer/frame"), "LibraryFrame"),
-  templates: lazyRouteComponent(() => import("@/pages/documents/templates"), "TemplatesPage"),
-  documents: lazyRouteComponent(() => import("@/pages/documents/documents"), "DocumentsPage"),
-  packs: lazyRouteComponent(() => import("@/pages/documents/packs"), "PacksPage"),
   twin: lazyRouteComponent(() => import("@/pages/twin"), "TwinPage"),
   welcome: lazyRouteComponent(() => import("@/pages/welcome"), "WelcomePage"),
   myWorker: lazyRouteComponent(() => import("@/pages/my-worker"), "MyWorkerPage"),
   desk: lazyRouteComponent(() => import("@/pages/desk"), "DeskPage"),
-  forms: lazyRouteComponent(() => import("@/pages/forms"), "FormsPage"),
   tutorial: lazyRouteComponent(() => import("@/pages/tutorial"), "TutorialPage"),
   impact: lazyRouteComponent(() => import("@/pages/impact"), "ImpactPage"),
   guide: lazyRouteComponent(() => import("@/pages/guide"), "GuidePage"),
   present: lazyRouteComponent(() => import("@/pages/present"), "PresentPage"),
   chatFull: lazyRouteComponent(() => import("@/pages/chat-full"), "ChatFullPage"),
   objectives: lazyRouteComponent(() => import("@/pages/objectives"), "ObjectivesPage"),
-  search: lazyRouteComponent(() => import("@/pages/search"), "SearchPage"),
   computers: lazyRouteComponent(() => import("@/pages/computers"), "ComputersPage"),
   remote: lazyRouteComponent(() => import("@/pages/computers/remote"), "RemotePage"),
   staffComputers: lazyRouteComponent(() => import("@/pages/computers/staff"), "StaffComputersPage"),
@@ -111,7 +100,6 @@ const page = {
   prima: lazyRouteComponent(() => import("@/pages/prima"), "PrimaPage"),
   mail: lazyRouteComponent(() => import("@/pages/mail"), "MailPage"),
   feedbacks: lazyRouteComponent(() => import("@/pages/feedbacks"), "FeedbacksPage"),
-  handoffs: lazyRouteComponent(() => import("@/pages/handoffs"), "HandoffsPage"),
   primaOnly: lazyRouteComponent(() => import("@/pages/prima-only"), "PrimaOnlyPage"),
 };
 
@@ -291,23 +279,20 @@ const appRoute = createRoute({
 });
 
 // P61b: the whole Library (Browse, Documents, SOPs, Guidelines, Templates, Packs, Company kit,
-// Search) in one full-screen frame without the app shell, signed in and allowed each page.
+// Search, For other companies) had one full-screen frame here. P154 (Fitri, 1 Dec 2026: "when i
+// said move the library means in agentic remove it"): the Library is only in Prima now (its
+// full-screen Library screen). These addresses stay so every link the office and its AI made
+// (/files?f=..., /documents?d=..., bookmarks) opens the same thing in Prima.
 const libraryFrameRoute = createRoute({
   getParentRoute: () => rootRoute,
   id: "library",
   beforeLoad: async ({ context, location }) => {
-    const [me, { pathAllowed }] = await Promise.all([loadMe(context.queryClient, location), loadNav()]);
+    const me = await loadMe(context.queryClient, location);
     if (me.user.must_change_password) throw redirect({ to: "/change-password" });
     if (me.user.two_factor_setup_required) throw redirect({ to: "/two-step-setup" });
-    if (me.access === "prima_only") throw redirect({ to: "/prima-only" });
-    // Browse (/explorer) is the Library's own page: the same rule as /files.
-    if (!pathAllowed(location.pathname === "/explorer" ? "/files" : location.pathname, me.permissions)) throw redirect({ to: "/workspace" });
-    // P153: the Library is a Prima screen now; its addresses open it inside Prima.
-    const toPrima = primaDocsHash(location.pathname, location.search as Record<string, unknown>);
-    if (toPrima) throw redirect({ to: "/prima", hash: toPrima, replace: true });
-    return { me };
+    const hash = primaDocsHash(location.pathname, location.search as Record<string, unknown>) ?? "library";
+    throw redirect({ to: "/prima", hash, replace: true });
   },
-  component: page.libraryFrame,
 });
 
 const homeRoute = createRoute({
@@ -489,9 +474,8 @@ const sopsRoute = createRoute({
   getParentRoute: () => libraryFrameRoute,
   path: "/sops",
   validateSearch: (s: Record<string, unknown>): { sop?: string } => ({ sop: str(s.sop) }),
-  component: page.sops,
 });
-const libraryRoute = createRoute({ getParentRoute: () => libraryFrameRoute, path: "/library", component: page.library });
+const libraryRoute = createRoute({ getParentRoute: () => libraryFrameRoute, path: "/library" });
 
 const BRAIN_TABS = ["pages", "facts", "search", "graph", "dreams"] as const;
 const brainRoute = createRoute({
@@ -586,12 +570,11 @@ const reportsRoute = createRoute({
   getParentRoute: () => appRoute,
   path: "/reports",
   validateSearch: (s: Record<string, unknown>): { r?: string } => ({ r: str(s.r) }),
-  // P153: AI reports are a Prima screen now.
+  // P153/P154: AI reports are only in Prima now.
   beforeLoad: ({ location }) => {
     const toPrima = primaDocsHash(location.pathname, location.search as Record<string, unknown>);
     if (toPrima) throw redirect({ to: "/prima", hash: toPrima, replace: true });
   },
-  component: page.reports,
 });
 const loginsRoute = createRoute({ getParentRoute: () => appRoute, path: "/logins", component: page.logins });
 const workflowsRoute = createRoute({
@@ -607,7 +590,6 @@ const companyKitRoute = createRoute({
   getParentRoute: () => libraryFrameRoute,
   path: "/company-kit",
   validateSearch: (s: Record<string, unknown>): { b?: string } => ({ b: str(s.b) }),
-  component: page.companyKit,
 });
 /** The Library's address: f = the open file, folder, origin (made by), page = open a PDF at
  * that page (a search hit), view = a ready-made folder (see STORE_VIEWS), task = one task's
@@ -634,18 +616,16 @@ const filesRoute = createRoute({
     throw redirect({ to: "/explorer", search, replace: true });
   },
 });
-const templatesRoute = createRoute({ getParentRoute: () => libraryFrameRoute, path: "/templates", component: page.templates });
+const templatesRoute = createRoute({ getParentRoute: () => libraryFrameRoute, path: "/templates" });
 const documentsRoute = createRoute({
   getParentRoute: () => libraryFrameRoute,
   path: "/documents",
   validateSearch: (s: Record<string, unknown>): { d?: string; new?: number; view?: "review" } => ({ d: str(s.d), new: num(s.new), view: s.view === "review" ? "review" : undefined }),
-  component: page.documents,
 });
 const packsRoute = createRoute({
   getParentRoute: () => libraryFrameRoute,
   path: "/packs",
   validateSearch: (s: Record<string, unknown>): { p?: string } => ({ p: str(s.p) }),
-  component: page.packs,
 });
 const mcpServersRoute = createRoute({
   getParentRoute: () => appRoute,
@@ -724,12 +704,11 @@ const formsRoute = createRoute({
     tab: FORM_TABS.find((t) => t === s.tab),
     form: typeof s.form === "string" ? s.form : undefined,
   }),
-  // P153: Forms is a Prima screen now.
+  // P153/P154: Forms is only in Prima now.
   beforeLoad: ({ location }) => {
     const toPrima = primaDocsHash(location.pathname, location.search as Record<string, unknown>);
     if (toPrima) throw redirect({ to: "/prima", hash: toPrima, replace: true });
   },
-  component: page.forms,
 });
 
 const TUTORIAL_TRACKS = ["owner", "management", "staff", "approver"] as const;
@@ -798,7 +777,6 @@ const searchRoute = createRoute({
     dept: str(s.dept),
     source: s.source === "upload" || s.source === "agent" || s.source === "person" ? s.source : undefined,
   }),
-  component: page.search,
 });
 
 // P31: a person's own computers, for their own AI (twin: agents.own; private assistant: assistants.use).
@@ -943,7 +921,6 @@ const explorerRoute = createRoute({
   getParentRoute: () => libraryFrameRoute,
   path: "/explorer",
   validateSearch: librarySearch,
-  component: page.explorer,
 });
 
 // P73: what people sent from the feedback button; the developer's page (feedback.manage).
@@ -965,7 +942,6 @@ const handoffsRoute = createRoute({
   getParentRoute: () => libraryFrameRoute,
   path: "/handoffs",
   validateSearch: (s: Record<string, unknown>): { tab?: (typeof HANDOFF_TABS)[number] } => ({ tab: HANDOFF_TABS.find((x) => x === s.tab) }),
-  component: page.handoffs,
 });
 
 // Kept for pages that have not shipped yet (none right now).

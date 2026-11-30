@@ -15,7 +15,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
 
 from ...assistants import access as assistant_access
-from ...core.access import ACCESS, AGENTIC, is_prima_only
+from ...core.access import ACCESS, AGENTIC, DOCS, docs_given, is_prima_only
 from ...core.db import get_db
 from ...core.security import (
     HELD_ROLE,
@@ -129,6 +129,9 @@ def _out(
         position_id=m.position_id,  # P145
         work_email=m.work_email,
         **_own_access(m),  # P150
+        docs_screens=[
+            d for d in DOCS if d in docs_given(m.access, m.role, m.prima_modules, m.prima_screens)
+        ],
     )
 
 
@@ -1320,9 +1323,12 @@ async def set_library_access(
             "library_scope": m.library_scope,
             "uploads_for_others": m.uploads_for_others,
             "library_grants": g.shown() if g is not None else None,
+            "screens": sorted(docs_given(m.access, m.role, m.prima_modules, m.prima_screens)),
         }
 
     before = state()
+    if body.screens is not None:
+        await _set_docs_screens(db, principal, m, body.screens.model_dump(exclude_none=True))
     if body.library_scope is not None:
         m.library_scope = body.library_scope
     if body.uploads_for_others is not None:
@@ -1343,6 +1349,58 @@ async def set_library_access(
         )
     await db.commit()
     return await _one_out(db, principal, user_id)
+
+
+async def _set_docs_screens(
+    db: AsyncSession, principal: Principal, m: Membership, want: dict[str, bool]
+) -> None:
+    """P154 (Fitri, 1 Dec 2026: "the permission editor must be updated for the admins to
+    determine their access"): the Library, Forms and AI reports on or off for this member, kept
+    as Prima screens (core/access.docs_given). With the office they have all three unless hidden;
+    Prima only, none unless added; a chosen list of screens holds them like any other. Set by
+    whoever sets Prima access (members.manage), never more than they have themselves."""
+    want = {k: bool(v) for k, v in want.items() if k in DOCS}
+    if not want:
+        return
+    _prima_access_editor(principal)
+    now = docs_given(m.access, m.role, m.prima_modules, m.prima_screens)
+    if m.role == "owner":
+        if not all(want.values()):
+            raise api_error(
+                status.HTTP_400_BAD_REQUEST,
+                "owner_access",
+                "Owners always have the office and all of Prima.",
+            )
+        return
+    given = {k for k, on in want.items() if on and k not in now}
+    if given and principal.role != "owner":
+        mine = await db.get(Membership, (principal.workspace_id, principal.user.id))
+        have = (
+            docs_given(mine.access, mine.role, mine.prima_modules, mine.prima_screens)
+            if mine is not None
+            else frozenset()
+        )
+        if given - have:
+            raise api_error(
+                status.HTTP_403_FORBIDDEN,
+                "more_access",
+                "You can give only the Prima screens you have yourself.",
+            )
+    if m.prima_modules is not None:
+        keep = [x for x in m.prima_modules if x not in want or want[x]]
+        m.prima_modules = modules.clean([*keep, *(k for k, on in want.items() if on)])
+        return
+    add, hide = modules.screens_of(m.prima_screens)
+    only = is_prima_only(m.access, m.role)
+    for k, on in want.items():
+        add = [x for x in add if x != k]
+        hide = [x for x in hide if x != k]
+        if on and only:
+            add.append(k)
+        elif not on and not only:
+            hide.append(k)
+    add, hide = modules.screens_of({"add": add, "hide": hide})
+    m.prima_screens = {"add": add, "hide": hide} if add or hide else None
 
 
 async def _resolve_grants(
@@ -2338,7 +2396,8 @@ def _custom_out(
     opens = set(have or [])
     always = set(modules.ALWAYS)
     others = (
-        [v for v in modules.ids() if v not in opens and v not in always]
+        # P154: the Library, Forms and AI reports are switched on their Library card instead.
+        [v for v in modules.ids() if v not in opens and v not in always and v not in DOCS]
         if have is not None and role
         else []
     )

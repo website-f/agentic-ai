@@ -18,3 +18,216 @@
 .libx-page > * {
   min-width: 0;
 }
+
+/* ---------- P154: the Library fills the whole screen (Prima's rail and bars are hidden by .shell-full) ---------- */
+.libx-app {
+  position: fixed;
+  inset: 0;
+  z-index: 25;
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+  min-width: 0;
+  overflow: hidden;
+  background: var(--bg);
+  color: var(--ink);
+  padding-top: env(safe-area-inset-top, 0px);
+  padding-left: env(safe-area-inset-left, 0px);
+  padding-right: env(safe-area-inset-right, 0px);
+}
+
+.libx-topbar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 54px;
+  padding: 0 12px 0 8px;
+  border-bottom: 1px solid var(--line);
+  background: var(--surface);
+  min-width: 0;
+}
+.libx-back {
+  flex: none;
+  min-height: 40px;
+  padding: 0 10px;
+  gap: 6px;
+  font-weight: 600;
+}
+.libx-topbar-sep {
+  flex: none;
+  width: 1px;
+  height: 22px;
+  background: var(--line);
+}
+.libx-brand {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.libx-title {
+  flex: none;
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+}
+.libx-slot {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  margin-left: 4px;
+}
+.libx-slot:empty {
+  display: none;
+}
+.libx-company {
+  width: clamp(180px, 22vw, 280px);
+  min-width: 0;
+}
+.libx-grow-x {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.libx-ask {
+  flex: none;
+  min-height: 38px;
+  gap: 6px;
+  border-color: color-mix(in srgb, var(--accent) 35%, var(--line));
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-weight: 600;
+}
+.libx-ask:hover {
+  background: color-mix(in srgb, var(--accent-soft) 70%, var(--accent) 12%);
+  border-color: var(--accent);
+}
+.libx-ask[aria-pressed='true'] {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--on-primary);
+}
+
+.libx-tabs {
+  flex: none;
+  display: flex;
+  gap: 2px;
+  padding: 0 10px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  border-bottom: 1px solid var(--line);
+  background: var(--surface);
+  min-width: 0;
+}
+.libx-tabs::-webkit-scrollbar {
+  display: none;
+}
+.libx-tabs button {
+  flex: none;
+  position: relative;
+  min-height: 42px;
+  padding: 0 12px;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-size: 0.875rem;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+  border-radius: 6px 6px 0 0;
+}
+.libx-tabs button:hover {
+  color: var(--ink);
+  background: var(--surface-2);
+}
+.libx-tabs button[aria-selected='true'] {
+  color: var(--ink);
+  font-weight: 650;
+}
+.libx-tabs button[aria-selected='true']::after {
+  content: '';
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  bottom: -1px;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--accent);
+}
+
+.libx-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+}
+.libx-app[data-ai] .libx-body {
+  grid-template-columns: minmax(0, 1fr) clamp(360px, 30vw, 440px);
+}
+.libx-files {
+  min-height: 0;
+  min-width: 0;
+  display: flex;
+}
+.libx-tabpane {
+  min-height: 0;
+  min-width: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior: contain;
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+.libx-tab-page {
+  margin-inline: auto;
+  min-width: 0;
+}
+.libx-tab-page > * {
+  min-width: 0;
+}
+
+@media (max-width: 699px) {
+  .libx-topbar {
+    gap: 4px;
+    height: 52px;
+    padding: 0 6px 0 4px;
+  }
+  .libx-back {
+    min-width: 44px;
+    min-height: 44px;
+    padding: 0 8px;
+  }
+  .libx-back-word,
+  .libx-topbar-sep,
+  .libx-brand,
+  .libx-ask-word {
+    display: none;
+  }
+  .libx-slot {
+    display: none;
+  }
+  .libx-ask {
+    min-width: 44px;
+    min-height: 44px;
+    padding: 0 10px;
+  }
+  .libx-tabs {
+    padding: 0 4px;
+  }
+  .libx-tabs button {
+    min-height: 44px;
+    padding: 0 11px;
+  }
+  .libx-tab-page {
+    padding-left: max(14px, env(safe-area-inset-left, 0px));
+    padding-right: max(14px, env(safe-area-inset-right, 0px));
+    padding-top: 16px;
+  }
+}

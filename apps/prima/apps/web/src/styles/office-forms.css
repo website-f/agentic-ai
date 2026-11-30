@@ -1,4 +1,4 @@
-/* P153: the office's Forms (of-*) and AI reports (or-*, md) drawn natively in Prima (views/office/Forms.tsx, Reports.tsx).
+/* P153: the office's Forms (of-*) and AI reports (or-*, or-md) drawn natively in Prima (views/office/Forms.tsx, Reports.tsx).
    Prima's tokens only; phone first (no sideways scroll at 360 px, tap targets 40 px), roomier on a wide screen. */
 
 .of-page,
@@ -802,113 +802,153 @@
 
 /* ---------- Markdown ---------- */
 
-.md {
+.or-md {
   font-size: 0.94rem;
   line-height: 1.65;
   color: var(--ink);
   overflow-wrap: anywhere;
   min-width: 0;
 }
-.md > :first-child {
+.or-md > :first-child {
   margin-top: 0;
 }
-.md > :last-child {
+.or-md > :last-child {
   margin-bottom: 0;
 }
-.md p,
-.md ul,
-.md ol,
-.md blockquote,
-.md pre,
-.md .md-table {
+.or-md p,
+.or-md ul,
+.or-md ol,
+.or-md blockquote,
+.or-md pre,
+.or-md .or-md-table {
   margin: 0 0 12px;
 }
-.md h2,
-.md h3,
-.md h4,
-.md h5,
-.md h6 {
+.or-md h2,
+.or-md h3,
+.or-md h4,
+.or-md h5,
+.or-md h6 {
   margin: 20px 0 8px;
   line-height: 1.3;
   font-weight: 650;
 }
-.md h2 {
+.or-md h2 {
   font-size: 1.2rem;
 }
-.md h3 {
+.or-md h3 {
   font-size: 1.05rem;
 }
-.md h4,
-.md h5,
-.md h6 {
+.or-md h4,
+.or-md h5,
+.or-md h6 {
   font-size: 0.95rem;
 }
-.md ul,
-.md ol {
+.or-md ul,
+.or-md ol {
   padding-left: 22px;
 }
-.md li + li {
+.or-md li + li {
   margin-top: 4px;
 }
-.md li > ul,
-.md li > ol {
+.or-md li > ul,
+.or-md li > ol {
   margin: 4px 0 0;
 }
-.md a {
+.or-md a {
   color: var(--accent);
 }
-.md code {
+.or-md code {
   font-family: var(--font-mono);
   font-size: 0.85em;
   padding: 1px 5px;
   border-radius: 4px;
   background: var(--surface-2);
 }
-.md pre {
+.or-md pre {
   padding: 12px 14px;
   border-radius: var(--r-sm);
   background: var(--surface-2);
   overflow-x: auto;
   max-width: 100%;
 }
-.md pre code {
+.or-md pre code {
   padding: 0;
   background: none;
   white-space: pre;
 }
-.md blockquote {
+.or-md blockquote {
   padding: 2px 0 2px 14px;
   border-left: 3px solid var(--line);
   color: var(--muted);
 }
-.md hr {
+.or-md hr {
   border: 0;
   border-top: 1px solid var(--line);
   margin: 18px 0;
 }
-.md-table {
+.or-md-table {
   max-width: 100%;
   overflow-x: auto;
   border: 1px solid var(--line);
   border-radius: var(--r-sm);
 }
-.md-table table {
+.or-md-table table {
   border-collapse: collapse;
   width: 100%;
   font-size: 0.875rem;
 }
-.md-table th,
-.md-table td {
+.or-md-table th,
+.or-md-table td {
   padding: 7px 10px;
   text-align: left;
   vertical-align: top;
   border-bottom: 1px solid var(--line);
 }
-.md-table th {
+.or-md-table th {
   background: var(--surface-2);
   font-weight: 600;
   white-space: nowrap;
 }
-.md-table tr:last-child td {
+.or-md-table tr:last-child td {
   border-bottom: 0;
+}
+
+/* ---------- P154: Ask AI's answer, ready-made forms added ---------- */
+
+.of-done {
+  display: grid;
+  justify-items: start;
+  gap: 6px;
+  padding: 4px 0 8px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.of-done > b {
+  font-size: 1rem;
+  font-weight: 600;
+}
+.of-done-mark {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  background: var(--ok-soft);
+  color: var(--ok);
+}
+.of-done .of-note {
+  justify-self: stretch;
+}
+.of-added {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 40px;
+  padding: 0 6px;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--ok);
+}
+.of-starters li[data-added] {
+  border-color: color-mix(in srgb, var(--ok) 35%, var(--line));
 }

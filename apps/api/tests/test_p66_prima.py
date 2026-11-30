@@ -194,20 +194,24 @@ def test_the_screen_catalog_is_prima_s_menu():
     # Each screen makes calls (Connections inside the office is the office's own page; P121: the SOP
     # guide is read-only text, its rules register uses a common call; P126: Old files and data is
     # the Upload of the bar above every screen, so all its calls are common; P139: Members and
-    # organization calls only the office API).
+    # organization calls only the office API; P153/P154: so do the Library, Forms and AI reports).
     assert not [
         v
         for v, calls in kept["calls"].items()
-        if not calls and v not in ("connections", "sop", "archive", "members")
+        if not calls
+        and v not in ("connections", "sop", "archive", "members", "library", "forms", "aireports")
     ]
     # Every route Prima serves belongs to a screen, or is refused to anyone with chosen
-    # screens: only the guard's own phone app (its own sign-in, never through the office).
+    # screens: only the guard's own phone app (its own sign-in, never through the office) and
+    # upstream's staging View as bar (P153: not shown inside the office; staging only).
     loose = [
         f"{r['method']} {r['path']}"
         for r in routes.catalog()
         if not modules.screens_for(str(r["method"]), str(r["path"]))
     ]
-    assert all(p.split(" ")[1].startswith("api/guard-phone/") for p in loose), loose
+    assert all(p.split(" ")[1].startswith(("api/guard-phone/", "api/view-as")) for p in loose), (
+        loose
+    )
     assert modules.screens_for("GET", "api/items") == {"items"}
     assert "staffpay" in modules.screens_for("GET", "api/staff-pay")
 

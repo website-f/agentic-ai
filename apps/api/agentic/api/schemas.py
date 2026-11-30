@@ -182,6 +182,9 @@ class MemberOut(BaseModel):
     # role (core/security.MemberRole).
     prima_add: list[str] = []
     prima_hide: list[str] = []
+    # P154: which of the Library, Forms and AI reports they have (Prima screens since P153;
+    # core/access.docs_given).
+    docs_screens: list[str] = []
     permission_grant: list[str] = []
     permission_revoke: list[str] = []
 
@@ -348,6 +351,15 @@ class PrimaAccessIn(BaseModel):
     prima_hide: list[str] | None = Field(default=None, max_length=200)
 
 
+class DocsScreensIn(BaseModel):
+    """P154: switch the Library, Forms and AI reports on or off for one member (left out: as
+    they are)."""
+
+    library: bool | None = None
+    forms: bool | None = None
+    aireports: bool | None = None
+
+
 class LibraryAccessIn(BaseModel):
     """P109: what of the Library one member reads, and whether they may upload files for
     other companies. Leave out what does not change."""
@@ -356,6 +368,8 @@ class LibraryAccessIn(BaseModel):
     uploads_for_others: bool | None = None
     # P144: extra Library access (replaces what they had; null or all empty: none).
     grants: LibraryGrants | None = None
+    # P154: the Library, Forms and AI reports screens in Prima.
+    screens: DocsScreensIn | None = None
 
 
 class TempPasswordOut(BaseModel):

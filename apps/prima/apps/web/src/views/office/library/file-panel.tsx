@@ -21,7 +21,10 @@ import {
   InfoIcon,
   LockSimpleIcon,
   PencilSimpleIcon,
+  MagnifyingGlassIcon,
   ShieldWarningIcon,
+  SparkleIcon,
+  FolderSimpleDashedIcon,
   TrashIcon,
   XIcon,
 } from '@phosphor-icons/react';
@@ -47,6 +50,8 @@ import {
   type SheetData,
 } from '../../../api/office-library';
 import { ChipInput, FileGlyph, FolderPickDialog, TextDialog, ago, useCompanies, useLibPowers, useMemberNames } from './browse-common';
+import { officeAi } from '../../../api/office-ai';
+import { useLibAi } from './ask-ai';
 import '../../../styles/office-library.css';
 
 export interface FilePanelProps {
@@ -58,22 +63,28 @@ export interface FilePanelProps {
   ids?: string[];
   onStep?: (id: string) => void;
   onClose: () => void;
+  /** P154: beside the list (the explorer's preview pane on a wide screen), not over the screen. */
+  docked?: boolean;
+  /** P154: open the file's folder in its company (from a quick view or a search). */
+  onReveal?: (f: LibFile) => void;
 }
 
 type Tab = 'preview' | 'details';
 
-export function FilePanel({ id, page, ids, onStep, onClose }: FilePanelProps) {
+export function FilePanel({ id, page, ids, onStep, onClose, docked, onReveal }: FilePanelProps) {
   const box = useRef<HTMLElement>(null);
   const close = useRef(onClose);
   close.current = onClose;
-  useEffect(() => (box.current ? activateDrawer(box.current, () => close.current()) : undefined), []);
-  useBackClose(true, () => close.current());
+  useEffect(() => (box.current && !docked ? activateDrawer(box.current, () => close.current()) : undefined), [docked]);
+  useBackClose(!docked, () => close.current());
   const [tab, setTab] = useState<Tab>('preview');
 
   const at = ids ? ids.indexOf(id) : -1;
   const prev = at > 0 ? ids![at - 1] : undefined;
   const next = at >= 0 && ids && at < ids.length - 1 ? ids[at + 1] : undefined;
   useEffect(() => {
+    // Docked beside the list, the list's own arrow keys choose the file.
+    if (docked) return;
     const onKey = (e: KeyboardEvent) => {
       if ((e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
       const el = e.target as HTMLElement | null;
@@ -86,7 +97,7 @@ export function FilePanel({ id, page, ids, onStep, onClose }: FilePanelProps) {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [prev, next, onStep]);
+  }, [prev, next, onStep, docked]);
 
   const nav =
     ids && at >= 0 && ids.length > 1 && onStep ? (
@@ -103,17 +114,24 @@ export function FilePanel({ id, page, ids, onStep, onClose }: FilePanelProps) {
       </span>
     ) : null;
 
+  if (docked) {
+    return (
+      <aside ref={box} className="lib-panel lib-panel-docked" aria-label="File preview" tabIndex={-1}>
+        <PanelBody key={id} id={id} page={page ?? null} tab={tab} onTab={setTab} nav={nav} onClose={onClose} onReveal={onReveal} />
+      </aside>
+    );
+  }
   return (
     <>
       <div className="scrim lib-panel-scrim" onClick={onClose} />
       <aside ref={box} className="lib-panel" role="dialog" aria-modal="true" aria-label="File" tabIndex={-1}>
-        <PanelBody key={id} id={id} page={page ?? null} tab={tab} onTab={setTab} nav={nav} onClose={onClose} />
+        <PanelBody key={id} id={id} page={page ?? null} tab={tab} onTab={setTab} nav={nav} onClose={onClose} onReveal={onReveal} />
       </aside>
     </>
   );
 }
 
-function PanelBody({ id, page, tab, onTab, nav, onClose }: { id: string; page: number | null; tab: Tab; onTab: (t: Tab) => void; nav: ReactNode; onClose: () => void }) {
+function PanelBody({ id, page, tab, onTab, nav, onClose, onReveal }: { id: string; page: number | null; tab: Tab; onTab: (t: Tab) => void; nav: ReactNode; onClose: () => void; onReveal?: (f: LibFile) => void }) {
   const powers = useLibPowers();
   const file = useLoad(() => library.file(id), [id]);
   const f = file.data;
@@ -140,7 +158,7 @@ function PanelBody({ id, page, tab, onTab, nav, onClose }: { id: string; page: n
       </div>
     );
   }
-  return <FileView f={f} page={page} tab={tab} onTab={onTab} nav={nav} closeBtn={closeBtn} onClose={onClose} reload={file.reload} canEdit={powers.canEdit} canManage={powers.canManage} />;
+  return <FileView f={f} page={page} tab={tab} onTab={onTab} nav={nav} closeBtn={closeBtn} onClose={onClose} reload={file.reload} canEdit={powers.canEdit} canManage={powers.canManage} onReveal={onReveal} />;
 }
 
 function FileView({
@@ -154,7 +172,9 @@ function FileView({
   reload,
   canEdit,
   canManage,
+  onReveal,
 }: {
+  onReveal?: (f: LibFile) => void;
   f: LibFile;
   page: number | null;
   tab: Tab;
@@ -171,6 +191,29 @@ function FileView({
   const names = useMemberNames();
   const [dialog, setDialog] = useState<'rename' | 'move' | 'delete' | 'release' | 'hold' | null>(null);
   const [menu, setMenu] = useState(false);
+  const [aiMenu, setAiMenu] = useState(false);
+  const ai = useLibAi();
+  const [suggest, setSuggest] = useState<{ folder: string | null; error?: string } | null>(null);
+  const keywordSuggestions = useLoad(
+    () => (canEdit && tab === 'details' ? library.keywords({ branchId: f.branch_id }).then((xs) => xs.map((x) => x.keyword)).catch(() => [] as string[]) : Promise.resolve([] as string[])),
+    [canEdit, tab, f.branch_id],
+  );
+  const labelSuggestions = useLoad(
+    () => (canEdit && tab === 'details' ? library.labels(f.branch_id).then((xs) => xs.map((x) => x.label)).catch(() => [] as string[]) : Promise.resolve([] as string[])),
+    [canEdit, tab, f.branch_id],
+  );
+  const aboutThis = { kind: 'files' as const, files: [{ id: f.id, name: f.name, folder: f.folder || null, company: f.branch_name || null }] };
+  const suggestFolder = async () => {
+    setSuggest({ folder: null });
+    try {
+      const r = await officeAi.organizePreview({ branch_id: f.branch_id, department_id: f.department_id ?? null, names: [f.name], keywords: f.keywords ?? [] });
+      const it = r.items[0];
+      const to = it && it.sorted ? it.folder.replace(/^\/+|\/+$/g, '') : '';
+      setSuggest({ folder: to && to !== (f.folder ?? '') ? to : '' });
+    } catch (e) {
+      setSuggest({ folder: '', error: e instanceof Error ? e.message : String(e) });
+    }
+  };
   const held = !!f.quarantined;
   const canSee = !held || canManage;
   const name = f.title || f.name;
@@ -250,13 +293,49 @@ function FileView({
               <PencilSimpleIcon size={16} aria-hidden="true" /> <span className="lib-hide-phone">Rename</span>
             </button>
           )}
-          {more && (
+          {ai.enabled && canSee && (
+            <span className="lib-menu-wrap">
+              <button type="button" className="btn btn-sm lib-ai-btn" aria-expanded={aiMenu} aria-haspopup="menu" onClick={() => setAiMenu((m) => !m)}>
+                <SparkleIcon size={16} weight="fill" aria-hidden="true" /> AI
+              </button>
+              {aiMenu && (
+                <Menu onClose={() => setAiMenu(false)}>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() =>
+                      ai.ask({ question: 'Summarise this file in a few short points: what it is, the key facts, dates and amounts, and anything that needs action.', scope: aboutThis, send: true })
+                    }
+                  >
+                    <SparkleIcon size={16} aria-hidden="true" /> Summarise
+                  </button>
+                  <button type="button" role="menuitem" onClick={() => ai.ask({ scope: aboutThis })}>
+                    <SparkleIcon size={16} aria-hidden="true" /> Ask about this file
+                  </button>
+                  <button type="button" role="menuitem" onClick={() => ai.findSimilar([f.title || f.name.replace(/\.[^.]+$/, ''), ...(f.keywords ?? []).slice(0, 3)].join(' '))}>
+                    <MagnifyingGlassIcon size={16} aria-hidden="true" /> Find similar files
+                  </button>
+                  {canEdit && (
+                    <button type="button" role="menuitem" onClick={() => void suggestFolder()}>
+                      <FolderSimpleDashedIcon size={16} aria-hidden="true" /> Suggest a folder
+                    </button>
+                  )}
+                </Menu>
+              )}
+            </span>
+          )}
+          {(more || onReveal) && (
             <span className="lib-menu-wrap">
               <button type="button" className="btn btn-ghost btn-sm" aria-label="More actions" aria-expanded={menu} onClick={() => setMenu((m) => !m)}>
                 <DotsThreeIcon size={18} weight="bold" />
               </button>
               {menu && (
                 <Menu onClose={() => setMenu(false)}>
+                  {onReveal && (
+                    <button type="button" role="menuitem" onClick={() => onReveal(f)}>
+                      <FolderOpenIcon size={16} aria-hidden="true" /> Show in its folder
+                    </button>
+                  )}
                   {canEdit && f.source === 'upload' && !held && (
                     <button
                       type="button"
@@ -407,6 +486,7 @@ function FileView({
               values={f.labels ?? []}
               disabled={!canEdit || act.busy}
               placeholder="Add a label, then Enter"
+              suggestions={labelSuggestions.data ?? undefined}
               onAdd={(v) => void change(() => library.changeLabels([f.id], [v], []), 'Label added.')}
               onRemove={(v) => void change(() => library.changeLabels([f.id], [], [v]), 'Label taken off.')}
             />
@@ -419,6 +499,7 @@ function FileView({
               disabled={!canEdit || act.busy}
               placeholder="Add a keyword, then Enter"
               max={60}
+              suggestions={(keywordSuggestions.data ?? []).filter((k) => !(f.keywords ?? []).includes(k))}
               onAdd={(v) => void change(() => library.changeKeywords([f.id], [v], []), 'Keyword added.')}
               onRemove={(v) => void change(() => library.changeKeywords([f.id], [], [v]), 'Keyword taken off.')}
             />
@@ -527,6 +608,33 @@ function FileView({
             onClose();
           }}
           onClose={() => setDialog(null)}
+        />
+      )}
+      {suggest && (
+        <ConfirmDialog
+          title="Suggest a folder"
+          body={
+            suggest.folder === null ? (
+              'Checking the sorting rules…'
+            ) : suggest.error ? (
+              suggest.error
+            ) : suggest.folder ? (
+              <>
+                The sorting rules would put this file in <b data-no-translate>{suggest.folder}</b>. Move it there?
+              </>
+            ) : (
+              'The sorting rules have no better folder for this file. It can stay where it is.'
+            )
+          }
+          confirmLabel={suggest.folder ? 'Move it there' : 'OK'}
+          run={async () => {
+            if (suggest.folder) {
+              await library.move([f.id], suggest.folder);
+              void act.run(async () => undefined, `Moved to ${suggest.folder}.`);
+              reload();
+            }
+          }}
+          onClose={() => setSuggest(null)}
         />
       )}
       {(dialog === 'release' || dialog === 'hold') && (

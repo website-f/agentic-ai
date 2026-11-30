@@ -7,6 +7,7 @@ import {
   BookOpenTextIcon,
   FileTextIcon,
   FlowArrowIcon,
+  FolderOpenIcon,
   LifebuoyIcon,
   MagnifyingGlassIcon,
   SparkleIcon,
@@ -55,6 +56,8 @@ export function useAskMyAi() {
 
 interface Shortcut {
   to?: AppPath;
+  /** P154: a Prima screen (the part after # on /prima). */
+  hash?: string;
   tab?: DeskTab;
   label: string;
   hint: string;
@@ -83,12 +86,13 @@ export function DeskShortcuts({ desk, onTab }: { desk: Desk; onTab: (tab: DeskTa
   const all: (Shortcut | null)[] = [
     page("/tasks", "info", t("Every task as a board, from new to done"), { count: open }),
     page("/approvals", "warn", t("Decisions your AI waits on"), { count: waiting, attention: waiting > 0 }),
-    { tab: "files", label: t("My files"), hint: t("Search, open or ask about any file"), icon: navItemFor("/files")!.icon, tone: "accent", count: desk.file_counts.total + desk.document_total },
+    { tab: "files", label: t("My files"), hint: t("Search, open or ask about any file"), icon: FolderOpenIcon, tone: "accent", count: desk.file_counts.total + desk.document_total },
     { tab: "procedures", label: t("Workflows & SOPs"), hint: t("How each job is done here"), icon: FlowArrowIcon, tone: "violet", count: desk.procedures.workflow_total + desk.procedures.sop_total },
     page("/my-worker", "ok", t("Your AI twin: chat, teach and follow it")),
     page("/chat", "neutral", t("Talk to any agent")),
     page("/mail", "info", t("Mail and what the AI did with it")),
-    page("/files", "accent", t("The company's documents, in folders")),
+    // P154: the Library is in Prima now (its full-screen Library screen).
+    { to: "/prima", hash: "library", label: t("Library"), hint: t("The company's documents, in folders, in Prima"), icon: FolderOpenIcon, tone: "accent" },
     page("/computers", "neutral", t("Your own PC, from anywhere")),
   ];
   const items = all.filter((x): x is Shortcut => !!x);
@@ -112,11 +116,11 @@ export function DeskShortcuts({ desk, onTab }: { desk: Desk; onTab: (tab: DeskTa
           );
           const cls = "flex h-full min-h-14 min-w-0 items-center gap-2.5 rounded-[var(--radius-md)] border border-border bg-surface px-3 py-2.5 text-left transition-colors hover:border-accent/50 hover:bg-accent-soft/20 focus-visible:border-accent focus-visible:outline-none";
           return (
-            <li key={s.to ?? s.tab}>
+            <li key={s.hash ?? s.to ?? s.tab}>
               {s.tab ? (
                 <button type="button" title={s.hint} className={cn(cls, "w-full")} onClick={() => onTab(s.tab!)}>{body}</button>
               ) : (
-                <Link to={s.to!} title={s.hint} className={cls}>{body}</Link>
+                <Link to={s.to!} hash={s.hash} title={s.hint} className={cls}>{body}</Link>
               )}
             </li>
           );

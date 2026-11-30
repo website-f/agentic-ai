@@ -114,7 +114,7 @@ export function stepView(key: StepKey, perms: string[]): StepView {
     case "prima_map":
       return { title: msg("Match your companies to Prima"), why: msg("Tell Prima which of its companies each office company is, so people open the right one."), to: "/prima", search: { people: 1 }, action: msg("Open Prima settings"), tour: "prima" };
     case "library_sources":
-      return { title: msg("Check the Library and its sources"), why: msg("Link SharePoint or OneDrive folders and upload your SOPs; your AI reads the Library before it works."), to: "/library", action: msg("Open the Library"), tour: "library" };
+      return { title: msg("Check the Library and its sources"), why: msg("Link SharePoint or OneDrive folders and upload your SOPs; your AI reads the Library before it works."), to: "/library", action: msg("Open the Library") };
     case "members":
       return { title: msg("Invite your people and set their roles"), why: msg("Add each person by email with their role, company and department. They get a sign-in email."), to: "/settings/members", search: { add: 1 }, action: msg("Add people"), tour: "members" };
     case "roles":
@@ -134,7 +134,7 @@ export function stepView(key: StepKey, perms: string[]): StepView {
         ? { title: msg("Customise your AI"), why: msg("Set its working hours, how it speaks and what it may do for you."), to: "/my-worker", action: msg("Open My AI"), tour: "my-ai" }
         : { title: msg("Customise your assistant"), why: msg("Connect your mail and calendar, and tell it what matters to you."), to: "/assistants", action: msg("Open My assistants"), tour: "assistants" };
     case "library":
-      return { title: msg("Look through the Library"), why: msg("Your company's files, SOPs and guidelines in folders. Your AI reads them before it works."), to: "/files", action: msg("Open the Library"), tour: "library" };
+      return { title: msg("Look through the Library"), why: msg("Your company's files, SOPs and guidelines in folders. Your AI reads them before it works."), to: "/files", action: msg("Open the Library") };
     case "first_task":
       return { title: msg("Give your first task"), why: msg("To a colleague or to your AI, in your own words, with a due date."), to: "compose", action: msg("Give a task"), tour: "tasks" };
     case "approvals":

@@ -353,4 +353,12 @@ export const TOURS: Record<string, string> = {
     "Ejen dan rakan sekerja bertanya sebelum apa-apa yang penting. Luluskan sekali, sentiasa, atau tolak.",
   "Open Approvals": "Buka Kelulusan",
   "Answer approvals and your AI from anywhere.": "Jawab kelulusan dan AI anda dari mana-mana.",
+  // P154: the Library is in Prima now.
+  "Clock in and do your daily Prima work, and open the Library: the company's files, SOPs and guidelines your AI reads. It opens with this same sign-in.":
+    "Daftar masuk dan buat kerja harian Prima anda, dan buka Pustaka: fail, SOP dan garis panduan syarikat yang dibaca oleh AI anda. Ia dibuka dengan log masuk yang sama.",
+  "Prima and the Library": "Prima dan Pustaka",
+  "Prima, the group's operations app. The group's files, SOPs, guidelines and forms are in its Library.":
+    "Prima, aplikasi operasi kumpulan. Fail, SOP, garis panduan dan borang kumpulan ada dalam Pustakanya.",
+  "Prima, the group's operations app. The group's files, SOPs and guidelines, and the SharePoint folders they read, are in its Library.":
+    "Prima, aplikasi operasi kumpulan. Fail, SOP dan garis panduan kumpulan, serta folder SharePoint yang dibacanya, ada dalam Pustakanya.",
 };

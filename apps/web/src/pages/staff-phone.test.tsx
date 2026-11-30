@@ -1,40 +1,15 @@
-/** P92: staff pages on a phone: report tables as cards, and Prima's Microsoft step with the
- * screen (#clock) carried through. */
+/** P92: Prima's Microsoft step on a phone, with the screen (#clock) carried through. (The report
+ * tables moved to Prima with AI reports, P154.) */
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { primaScreen } from "@/lib/prima-screen";
 import { ConnectMicrosoft } from "@/pages/prima";
-import { CsvTable } from "@/pages/reports";
-
-const TABLE = {
-  title: "Claims",
-  columns: ["Date", "Claimant", "What it was for", "Amount (RM)"],
-  rows: [
-    ["2026-10-01", "Guard One", "Transport to the site for the night shift", 12.5],
-    ["2026-10-02", "Guard Two", "Meal allowance", 8],
-  ],
-};
 
 afterEach(() => {
   vi.unstubAllGlobals();
   window.location.hash = "";
-});
-
-describe("report tables on a phone", () => {
-  it("shows each row as a card of label and value, and keeps the table for wider screens", () => {
-    const { container } = render(<CsvTable reportId="rp_1" table={TABLE} n={0} />);
-    const cards = screen.getByTestId("report-cards");
-    expect(cards.className).toContain("md:hidden");
-    const items = within(cards).getAllByRole("listitem");
-    expect(items).toHaveLength(2);
-    expect(within(items[0]!).getByText("Claimant")).toBeInTheDocument();
-    expect(within(items[0]!).getByText("Guard One")).toBeInTheDocument();
-    expect(within(items[0]!).getByText("12.5")).toBeInTheDocument();
-    const table = container.querySelector("table");
-    expect(table?.parentElement?.className).toContain("max-md:hidden");
-  });
 });
 
 describe("Prima's screen in the address", () => {

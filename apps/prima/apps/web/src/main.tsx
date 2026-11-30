@@ -8,6 +8,8 @@ import './styles/ux.css';
 import './styles/mobile.css';
 // P151b: Fauzan's Apple-style look (upstream f070747d), last so it settles the layers above.
 import './styles/apple.css';
+// P154: the Library full screen (App.tsx .shell-full).
+import './styles/shell-full.css';
 import { startMobile } from './mobile';
 
 declare const __DEMO__: boolean;

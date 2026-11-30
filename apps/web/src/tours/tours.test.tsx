@@ -245,10 +245,11 @@ describe("the Getting started page", () => {
 describe("the tours", () => {
   it("has a welcome tour for every role group and a tour for each main page", () => {
     for (const g of ["owner", "admin", "branch", "hod", "staff"] as const) expect(welcomeTour(g).welcome).toBe(g);
-    for (const p of ["/workspace", "/my-worker", "/tasks", "/approvals", "/chat", "/explorer", "/handoffs", "/forms", "/reports", "/settings/members", "/organization", "/mail", "/settings", "/channels", "/getting-started"]) {
+    for (const p of ["/workspace", "/my-worker", "/tasks", "/approvals", "/chat", "/settings/members", "/organization", "/mail", "/settings", "/channels", "/getting-started"]) {
       expect(tourFor(p, ["office.view", "agents.own", "members.manage", "assistants.use"]), p).toBeDefined();
     }
-    expect(tourFor("/files", [])?.id).toBe("library");
+    // P154: the Library, For other companies and Forms are in Prima now: no office tour.
+    expect(tourFor("/files", [])).toBeUndefined();
     expect(tourFor("/settings/members", ["members.manage"])?.id).toBe("members");
     expect(tourFor("/settings/members", ["read"])?.id).toBe("settings"); // without Members: the Settings tour
     expect(pageTours(ME.permissions).map((t) => t.id)).not.toContain("members");

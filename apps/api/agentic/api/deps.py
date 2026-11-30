@@ -9,7 +9,7 @@ from fastapi import Depends, HTTPException, Request, Response, status
 from sqlalchemy import and_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from ..core.access import is_prima_only, prima_only_allows
+from ..core.access import docs_allows, docs_given, is_prima_only, prima_only_allows
 from ..core.config import settings
 from ..core.db import get_db
 from ..core.security import (
@@ -257,7 +257,16 @@ async def _load_principal(request: Request, db: AsyncSession) -> Principal:
         )
     _remember_lang(request, user)
     prima_only = is_prima_only(m.access, m.role)
-    if prima_only and not prima_only_allows(request.method, request.url.path):
+    if (
+        prima_only
+        and not prima_only_allows(request.method, request.url.path)
+        # P154: and the calls of the Library, Forms and AI reports when they were given them.
+        and not docs_allows(
+            request.method,
+            request.url.path,
+            docs_given(m.access, m.role, m.prima_modules, m.prima_screens),
+        )
+    ):
         # P99: Prima only: the office's API answers only what Prima needs (core/access.py).
         raise api_error(
             status.HTTP_403_FORBIDDEN,

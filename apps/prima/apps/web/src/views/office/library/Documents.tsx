@@ -11,6 +11,8 @@
 import { useEffect, useState } from 'react';
 import {
   ArrowCounterClockwiseIcon,
+  FlowArrowIcon,
+  ListChecksIcon,
   EyeIcon,
   PencilSimpleLineIcon,
   PlusIcon,
@@ -18,7 +20,8 @@ import {
   SparkleIcon,
   WarningCircleIcon,
 } from '@phosphor-icons/react';
-import { DataTable, type DtColumn } from '../../../DataTable';
+import { DataTable, useTableState, type DtColumn } from '../../../DataTable';
+import { SearchSelect } from '../../../SearchSelect';
 import { Empty, Stat, Stats } from '../../../kit';
 import { ErrorNotice, useLoad, useToast } from '../../../ui';
 import { docOrigin, docsApi, type DocStatus, type DocSummary } from '../../../api/office-docs';
@@ -75,9 +78,57 @@ export function LibraryDocuments(props: { docId?: string; reviewOnly?: boolean }
   return <DocumentList key={tick} reviewOnly={!!reviewOnly} onOpen={setOpen} />;
 }
 
+/** P154: the office's links from a document to the task or workflow run it came from (the office's own pages). */
+function WorkLinks({ d }: { d: DocSummary }) {
+  if (!d.task_id && !d.workflow_run_id) return null;
+  return (
+    <span className="od-work-links small" data-no-row-click>
+      {d.task_id && (
+        <a href={`/tasks?task=${encodeURIComponent(d.task_id)}`} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()}>
+          <ListChecksIcon size={13} aria-hidden="true" />{' '}
+          {d.task_title ? (
+            <>
+              Task: <span data-no-translate>{d.task_title}</span>
+            </>
+          ) : (
+            'Open the task'
+          )}
+        </a>
+      )}
+      {d.workflow_run_id && (
+        <a href={`/workflows?run=${encodeURIComponent(d.workflow_run_id)}`} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()}>
+          <FlowArrowIcon size={13} aria-hidden="true" />{' '}
+          {d.workflow_run_title ? (
+            <>
+              Workflow: <span data-no-translate>{d.workflow_run_title}</span>
+            </>
+          ) : (
+            'Open the workflow run'
+          )}
+        </a>
+      )}
+    </span>
+  );
+}
+
+/** The table's search, sent to the office once typing pauses (it searches every document's title and number). */
+function useServerQuery(q: string): string {
+  const [asked, setAsked] = useState('');
+  useEffect(() => {
+    const v = q.trim();
+    const t = setTimeout(() => setAsked(v.length >= 2 ? v : ''), 350);
+    return () => clearTimeout(t);
+  }, [q]);
+  return asked;
+}
+
 function DocumentList({ reviewOnly, onOpen }: { reviewOnly: boolean; onOpen: (id: string) => void }) {
   const me = useMe();
   const companies = useLoad(loadCompanies, []);
+  const agentsAll = useLoad(() => docsApi.agents().catch(() => []), []);
+  const [agentId, setAgentId] = useState('');
+  const listControl = useTableState('library.documents');
+  const queueControl = useTableState('library.documents.review');
   const [view, setView] = useState<View>(reviewOnly ? 'review' : 'all');
   const [status, setStatus] = useState<StatusPick>('');
   const [origin, setOrigin] = useState<'' | 'agent' | 'person'>('');
@@ -87,18 +138,38 @@ function DocumentList({ reviewOnly, onOpen }: { reviewOnly: boolean; onOpen: (id
   const canWrite = can(me.data, 'work.write');
   const canApprove = can(me.data, 'approvals.decide');
   const shownView: View = reviewOnly ? 'review' : view;
+  // Agents of the company picked (not their helper copies); picking one means "made by AI".
+  const agents = (agentsAll.data ?? []).filter((a) => !a.clone_of && (!branch || a.branch_id === branch));
+  const agent = agents.some((a) => a.id === agentId) ? agentId : '';
+  const who: '' | 'agent' | 'person' = agent ? 'agent' : origin;
+  // The search goes to the office too, so documents on pages not loaded yet are found (the table filters what it has).
+  const q = useServerQuery(listControl.state.q);
 
-  const stats = useLoad(() => docsApi.documentStats({ branchId: branch || undefined, origin: origin || undefined }), [branch, origin, version]);
+  const stats = useLoad(
+    () => docsApi.documentStats({ branchId: branch || undefined, origin: who || undefined, agentId: agent || undefined, q: q || undefined }),
+    [branch, who, agent, q, version],
+  );
   const list = usePaged(
     (cursor) =>
       shownView === 'all'
-        ? docsApi.documents({ status: status === 'fix' ? '' : status, fix: status === 'fix', branchId: branch || undefined, origin, cursor })
+        ? docsApi.documents({
+            status: status === 'fix' ? '' : status,
+            fix: status === 'fix',
+            branchId: branch || undefined,
+            origin: who,
+            agentId: agent || undefined,
+            q,
+            cursor,
+          })
         : Promise.resolve({ rows: [], total: 0, next: null }),
-    [shownView, status, branch, origin, version],
+    [shownView, status, branch, who, agent, q, version],
   );
   const queue = usePaged(
-    (cursor) => (shownView === 'review' ? docsApi.reviewQueue({ branchId: branch || undefined, cursor }) : Promise.resolve({ rows: [], total: 0, next: null })),
-    [shownView, branch, version],
+    (cursor) =>
+      shownView === 'review'
+        ? docsApi.reviewQueue({ branchId: branch || undefined, agentId: agent || undefined, cursor })
+        : Promise.resolve({ rows: [], total: 0, next: null }),
+    [shownView, branch, agent, version],
   );
   const refresh = () => setVersion((v) => v + 1);
   const s = stats.data;
@@ -182,13 +253,9 @@ function DocumentList({ reviewOnly, onOpen }: { reviewOnly: boolean; onOpen: (id
       render: (d) => (
         <span className="od-stack-tight">
           {docCol.render!(d)}
-          {(d.task_title || d.review_note) && (
+          {(d.task_id || d.workflow_run_id || d.review_note) && (
             <span className="od-queue-note small muted">
-              {d.task_title && (
-                <span>
-                  From <span data-no-translate>{d.task_title}</span>
-                </span>
-              )}
+              <WorkLinks d={d} />
               {d.review_note && (
                 <span>
                   <ArrowCounterClockwiseIcon size={12} aria-hidden="true" /> Revised after: <span data-no-translate>{d.review_note}</span>
@@ -205,12 +272,39 @@ function DocumentList({ reviewOnly, onOpen }: { reviewOnly: boolean; onOpen: (id
     updated,
   ];
 
-  const companyPick =
-    (companies.data?.length ?? 0) > 1 ? (
-      <div className="od-toolbar-pick">
-        <CompanyField value={branch} onChange={setBranch} companies={companies.data ?? []} allowNone="All companies" />
-      </div>
-    ) : null;
+  const companyPick = (
+    <>
+      {(companies.data?.length ?? 0) > 1 && (
+        <div className="od-toolbar-pick">
+          <CompanyField
+            value={branch}
+            onChange={(v) => {
+              setBranch(v);
+              setAgentId('');
+            }}
+            companies={companies.data ?? []}
+            allowNone="All companies"
+          />
+        </div>
+      )}
+      {agents.length > 0 && (
+        <div className="od-toolbar-pick">
+          <div className="field">
+            <span className="label">Agent</span>
+            <SearchSelect
+              value={agent}
+              onChange={(v) => {
+                setAgentId(v);
+                if (v) setOrigin('agent');
+              }}
+              options={[{ value: '', label: 'Any agent' }, ...agents.map((a) => ({ value: a.id, label: a.name }))]}
+              aria-label="Agent"
+            />
+          </div>
+        </div>
+      )}
+    </>
+  );
 
   return (
     <div className="od-stack">
@@ -265,8 +359,11 @@ function DocumentList({ reviewOnly, onOpen }: { reviewOnly: boolean; onOpen: (id
             />
             <Seg<'' | 'agent' | 'person'>
               label="Made by"
-              value={origin}
-              onChange={setOrigin}
+              value={who}
+              onChange={(v) => {
+                setOrigin(v);
+                if (v !== 'agent') setAgentId('');
+              }}
               options={[
                 { value: '', label: 'Anyone' },
                 { value: 'agent', label: 'Made by AI', ...(s?.agent !== undefined ? { count: s.agent } : {}) },
@@ -280,8 +377,8 @@ function DocumentList({ reviewOnly, onOpen }: { reviewOnly: boolean; onOpen: (id
             rows={list.rows}
             rowKey={(d) => d.id}
             columns={columns}
-            searchPlaceholder="Search title, number or company"
-            searchText={(d) => `${d.branch_name ?? ''} ${d.template_name ?? ''}`}
+            searchPlaceholder="Search title or number"
+            control={listControl}
             toolbar={companyPick}
             loading={list.loading && !list.rows}
             loadingWhat="documents"
@@ -292,9 +389,9 @@ function DocumentList({ reviewOnly, onOpen }: { reviewOnly: boolean; onOpen: (id
             exportName="documents"
             empty={
               <Empty
-                title={status || origin || branch ? 'No documents match.' : 'No documents yet.'}
+                title={status || who || branch || q ? 'No documents match.' : 'No documents yet.'}
                 action={
-                  canWrite && !status && !origin ? (
+                  canWrite && !status && !who && !q ? (
                     <button type="button" className="btn btn-primary" onClick={() => setCreating(true)}>
                       <PlusIcon size={16} weight="bold" aria-hidden="true" /> New document
                     </button>
@@ -328,6 +425,7 @@ function DocumentList({ reviewOnly, onOpen }: { reviewOnly: boolean; onOpen: (id
             rowKey={(d) => d.id}
             columns={queueColumns}
             searchPlaceholder="Search title or number"
+            control={queueControl}
             toolbar={companyPick}
             loading={queue.loading && !queue.rows}
             loadingWhat="the review queue"

@@ -25,7 +25,9 @@ const WORK = 'Office and daily work';
 const AI = 'AI team and knowledge';
 const PEOPLE = 'People and organisation';
 const SYSTEM = 'System and connections';
-export const SECTIONS = [WORK, AI, PEOPLE, SYSTEM];
+// P154: Forms are a Prima screen now (Library and forms); their two permissions still come with the office role.
+const DOCS = 'Library and forms (in Prima)';
+export const SECTIONS = [WORK, DOCS, AI, PEOPLE, SYSTEM];
 
 export const AREAS: Area[] = [
   {
@@ -37,18 +39,18 @@ export const AREAS: Area[] = [
   },
   { key: 'work', section: WORK, label: 'Give work to the AI', hint: 'Tasks, chat and workflows.', perms: ['work.write'] },
   { key: 'approvals', section: WORK, label: 'Approvals', hint: 'Decide what agents ask before they act.', perms: ['approvals.decide'] },
-  // P150: Forms & reports, its own two permissions (seeing and handing in; adding and reviewing forms).
+  // P150: Forms, its own two permissions (seeing and handing in; adding and reviewing forms).
   {
     key: 'forms-see',
-    section: WORK,
-    label: 'Forms & reports: see and hand in',
-    hint: 'Open Forms & reports, download the forms meant for them and hand them in.',
+    section: DOCS,
+    label: 'Forms: see and hand in',
+    hint: 'Open Forms, download the forms meant for them and hand them in.',
     perms: ['forms.view'],
   },
   {
     key: 'forms-manage',
-    section: WORK,
-    label: 'Forms & reports: create and review forms',
+    section: DOCS,
+    label: 'Forms: create and review forms',
     hint: 'Add and change their company’s forms, see who handed in, and accept or return them.',
     perms: ['forms.manage'],
   },

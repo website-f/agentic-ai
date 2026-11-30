@@ -6,25 +6,37 @@
  * the whole pack; a person checks it and submits it.
  *
  * `packId` opens that pack (the Library's address `#library/p:<id>`).
+ *
+ * P154 (owner, 1 Dec 2026: "make sure we got all from agentic library side must have in the prima side"): opening a
+ * pack puts it in the address (the office's ?p=), so a pack can be linked and reopened; links to an attached file or
+ * document go through Prima's router (the hash link alone did not change the screen); a file can be uploaded right
+ * from an item (the office's file picker had an upload box); "Choose a document" can write a new one and attach it;
+ * the agent's task opens in the office; the pack's title and description and each item can be edited (the office's
+ * API allows both); AI's checklist adds to what was typed instead of replacing it.
  */
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, type MouseEvent as ReactMouseEvent } from 'react';
 import {
   ArrowLeftIcon,
+  ArrowSquareOutIcon,
   CheckCircleIcon,
   CircleDashedIcon,
   DownloadSimpleIcon,
   FilePdfIcon,
+  FilePlusIcon,
   FileTextIcon,
   FolderOpenIcon,
   MagicWandIcon,
   MinusCircleIcon,
+  PencilSimpleIcon,
   PlusIcon,
   RobotIcon,
   StackIcon,
   TrashIcon,
+  UploadSimpleIcon,
   WarningIcon,
   XIcon,
 } from '@phosphor-icons/react';
+import { useApp } from '../../../App';
 import { holdBack } from '../../../back-close';
 import { DataTable, type DtColumn, type DtFilter } from '../../../DataTable';
 import { Empty, Stat, Stats } from '../../../kit';
@@ -33,28 +45,48 @@ import {
   docsApi,
   fileUrl,
   itemsIn,
+  uploadOfficeFile,
   type DocSummary,
   type DocTemplate,
   type DraftItem,
   type Pack,
   type PackItem,
 } from '../../../api/office-docs';
+import { NewDocumentDrawer } from './docs-new';
 import {
   CompanyField,
   Confirm,
   DocStatusChip,
   FilePickerDrawer,
   MenuButton,
+  Modal,
   ago,
   can,
   errText,
   libraryHref,
   loadCompanies,
-  openLibrary,
   useMe,
 } from './docs-shared';
 
 const pctOf = (p: Pack['progress']) => (p.required ? Math.round(((p.required - p.missing) / p.required) * 100) : 100);
+
+/**
+ * Runs the next step once the sheet that just closed has taken its own Back step off the history (back-close.ts does
+ * that a moment later); opening the next sheet or screen at once would leave a step that Back has to undo twice.
+ */
+const later = (fn: () => void) => window.setTimeout(fn, 80);
+
+/** Opens another part of the Library through Prima's router (`#library/<part>`). */
+function useLibraryGo() {
+  const { go } = useApp();
+  return useCallback((part: string) => go({ view: 'library', tab: part }), [go]);
+}
+
+/** A plain click on a Library link goes through the router; a click with a key held (new tab) is left to the browser. */
+const plainClick = (e: ReactMouseEvent) => e.button === 0 && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey;
+
+/** The office's task page, where an agent's work on a pack is followed. */
+const taskHref = (taskId: string) => `/tasks?task=${encodeURIComponent(taskId)}`;
 
 function Ring({ p, size = 40 }: { p: Pack['progress']; size?: number }) {
   const pct = pctOf(p);
@@ -84,11 +116,15 @@ function Ring({ p, size = 40 }: { p: Pack['progress']; size?: number }) {
 
 export function LibraryPacks(props: { packId?: string }) {
   const { packId } = props;
+  const libraryGo = useLibraryGo();
   const [open, setOpen] = useState<string | null>(packId ?? null);
-  useEffect(() => {
-    if (packId) setOpen(packId);
-  }, [packId]);
+  // The address decides: a pack's address opens it, the tab's own address shows the list.
+  useEffect(() => setOpen(packId ?? null), [packId]);
   const [tick, setTick] = useState(0);
+  const show = (id: string) => {
+    setOpen(id);
+    libraryGo(`p:${id}`);
+  };
   if (open)
     return (
       <PackDetail
@@ -97,10 +133,12 @@ export function LibraryPacks(props: { packId?: string }) {
         onBack={() => {
           setOpen(null);
           setTick((t) => t + 1);
+          libraryGo('packs');
         }}
+        onLeave={libraryGo}
       />
     );
-  return <PackList key={tick} onOpen={setOpen} />;
+  return <PackList key={tick} onOpen={show} />;
 }
 
 // ---------- The list ----------
@@ -120,7 +158,7 @@ function PackList({ onOpen }: { onOpen: (id: string) => void }) {
       render: (p) => (
         <span className="od-doc-cell-text">
           <b data-no-translate>{p.title}</b>
-          <small>{p.progress.total} items</small>
+          <small>{p.progress.total === 1 ? '1 item' : `${p.progress.total} items`}</small>
         </span>
       ),
     },
@@ -234,7 +272,7 @@ function PackList({ onOpen }: { onOpen: (id: string) => void }) {
           </Empty>
         }
       />
-      {creating && <NewPackDrawer onClose={() => setCreating(false)} onCreated={onOpen} />}
+      {creating && <NewPackDrawer onClose={() => setCreating(false)} onCreated={(id) => later(() => onOpen(id))} />}
     </div>
   );
 }
@@ -247,8 +285,8 @@ function ChecklistEditor({ items, onChange }: { items: DraftItem[]; onChange: (i
     <div className="od-stack-tight">
       {items.map((it, i) => (
         <div key={i} className="od-checklist-row">
-          <input className="input" value={it.label} placeholder="e.g. Bank statement" aria-label="Item" onChange={(e) => set(i, { label: e.target.value })} />
-          <input className="input" value={it.hint ?? ''} placeholder="What exactly (optional)" aria-label="Detail" onChange={(e) => set(i, { hint: e.target.value })} />
+          <input className="input" value={it.label} maxLength={200} placeholder="e.g. Bank statement" aria-label="Item" onChange={(e) => set(i, { label: e.target.value })} />
+          <input className="input" value={it.hint ?? ''} maxLength={300} placeholder="What exactly (optional)" aria-label="Detail" onChange={(e) => set(i, { hint: e.target.value })} />
           <label className="od-check">
             <input type="checkbox" checked={it.required ?? true} onChange={(e) => set(i, { required: e.target.checked })} /> Required
           </label>
@@ -281,8 +319,12 @@ function NewPackDrawer({ onClose, onCreated }: { onClose: () => void; onCreated:
     setError(null);
     try {
       const r = await docsApi.draftChecklist(about);
-      setItems(r.items);
-      toast(`${r.items.length} items proposed. Edit them before creating.`);
+      // What was typed already stays; AI's items that are not on the list yet come after it.
+      const typed = items.filter((i) => i.label.trim());
+      const have = new Set(typed.map((i) => i.label.trim().toLowerCase()));
+      const added = r.items.filter((i) => i.label.trim() && !have.has(i.label.trim().toLowerCase()));
+      setItems([...typed, ...added]);
+      toast(added.length === 1 ? '1 item proposed. Edit it before creating.' : `${added.length} items proposed. Edit them before creating.`);
     } catch (e) {
       setError(errText(e));
     } finally {
@@ -294,8 +336,8 @@ function NewPackDrawer({ onClose, onCreated }: { onClose: () => void; onCreated:
     setError(null);
     try {
       const p = await docsApi.createPack({ title: title.trim(), description, branch_id: company || null, items: items.filter((i) => i.label.trim()) });
-      onCreated(p.id);
       onClose();
+      onCreated(p.id);
     } catch (e) {
       setError(errText(e));
     } finally {
@@ -331,10 +373,11 @@ function NewPackDrawer({ onClose, onCreated }: { onClose: () => void; onCreated:
         <div className="field">
           <div className="od-row">
             <span className="label od-grow">Checklist</span>
-            <button type="button" className="btn btn-sm" disabled={about.length < 5 || !!busy} onClick={() => void draft()}>
+            <button type="button" className="btn btn-sm" disabled={about.length < 5 || !!busy} title={about.length < 5 ? 'Write the title or what it is for first' : undefined} onClick={() => void draft()}>
               <MagicWandIcon size={15} aria-hidden="true" /> {busy === 'draft' ? 'Drafting…' : 'Draft it with AI'}
             </button>
           </div>
+          {!items.length && <p className="small muted">Add the items yourself, or let AI draft them from the title and what it is for.</p>}
           <ChecklistEditor items={items} onChange={setItems} />
         </div>
         <ErrorNotice error={error} />
@@ -353,7 +396,19 @@ function NewPackDrawer({ onClose, onCreated }: { onClose: () => void; onCreated:
 
 // ---------- Pickers ----------
 
-function DocumentPickerDrawer({ branchId, onPick, onClose }: { branchId: string | null; onPick: (d: DocSummary) => void; onClose: () => void }) {
+function DocumentPickerDrawer({
+  branchId,
+  canWrite,
+  onPick,
+  onNew,
+  onClose,
+}: {
+  branchId: string | null;
+  canWrite: boolean;
+  onPick: (d: DocSummary) => void;
+  onNew: () => void;
+  onClose: () => void;
+}) {
   const docs = useLoad(() => docsApi.documents({ branchId: branchId ?? undefined, limit: 300 }), [branchId]);
   const [q, setQ] = useState('');
   const words = q.trim().toLowerCase();
@@ -361,6 +416,18 @@ function DocumentPickerDrawer({ branchId, onPick, onClose }: { branchId: string 
   return (
     <Drawer title="Choose a document" sub="A document prepared for this company." onClose={onClose}>
       <div className="od-stack">
+        {canWrite && (
+          <button
+            type="button"
+            className="btn od-fit"
+            onClick={() => {
+              onClose();
+              onNew();
+            }}
+          >
+            <FilePlusIcon size={16} aria-hidden="true" /> Write a new one
+          </button>
+        )}
         <label className="field">
           <span className="label">Search documents</span>
           <input className="input" type="search" value={q} autoFocus placeholder="Title or number" onChange={(e) => setQ(e.target.value)} />
@@ -369,7 +436,7 @@ function DocumentPickerDrawer({ branchId, onPick, onClose }: { branchId: string 
         {docs.loading && !docs.data ? (
           <p className="muted">Loading…</p>
         ) : !rows.length ? (
-          <p className="muted">No documents for this company yet. Write one in the Documents tab.</p>
+          <p className="muted">{words ? 'No document matches.' : 'No documents for this company yet.'}</p>
         ) : (
           <ul className="od-pick-list">
             {rows.map((d) => (
@@ -399,8 +466,7 @@ function DocumentPickerDrawer({ branchId, onPick, onClose }: { branchId: string 
   );
 }
 
-function AskAgentDrawer({ pack, onClose, onDone }: { pack: Pack; onClose: () => void; onDone: () => void }) {
-  const toast = useToast();
+function AskAgentDrawer({ pack, onClose, onDone }: { pack: Pack; onClose: () => void; onDone: (taskId: string) => void }) {
   const agents = useLoad(() => docsApi.agents(), []);
   const [agentId, setAgentId] = useState('');
   const [note, setNote] = useState('');
@@ -414,9 +480,8 @@ function AskAgentDrawer({ pack, onClose, onDone }: { pack: Pack; onClose: () => 
     setBusy(true);
     setError(null);
     try {
-      await docsApi.delegate(pack.id, agentId, note);
-      toast('On it. The agent works on the pack as a task; follow it in the office.');
-      onDone();
+      const r = await docsApi.delegate(pack.id, agentId, note);
+      onDone(r.task_id);
       onClose();
     } catch (e) {
       setError(errText(e));
@@ -467,6 +532,101 @@ function AskAgentDrawer({ pack, onClose, onDone }: { pack: Pack; onClose: () => 
   );
 }
 
+// ---------- Small edits ----------
+
+function EditPackModal({ pack, onClose, onSaved }: { pack: Pack; onClose: () => void; onSaved: (p: Pack) => void }) {
+  const [title, setTitle] = useState(pack.title);
+  const [description, setDescription] = useState(pack.description);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const save = async () => {
+    if (!title.trim() || busy) return;
+    setBusy(true);
+    setError(null);
+    try {
+      onSaved(await docsApi.updatePack(pack.id, { title: title.trim(), description }));
+      onClose();
+    } catch (e) {
+      setError(errText(e));
+      setBusy(false);
+    }
+  };
+  return (
+    <Modal
+      title="Edit the pack"
+      wide
+      onClose={() => !busy && onClose()}
+      actions={
+        <>
+          <button type="button" className="btn" disabled={busy} onClick={onClose}>
+            Cancel
+          </button>
+          <button type="button" className="btn btn-primary" disabled={busy || !title.trim()} onClick={() => void save()}>
+            {busy ? 'Saving…' : 'Save'}
+          </button>
+        </>
+      }
+    >
+      <div className="od-stack">
+        <label className="field">
+          <span className="label">Title</span>
+          <input className="input" value={title} maxLength={200} autoFocus data-no-translate onChange={(e) => setTitle(e.target.value)} />
+        </label>
+        <label className="field">
+          <span className="label">What is it for?</span>
+          <textarea className="textarea" rows={4} value={description} maxLength={1000} data-no-translate onChange={(e) => setDescription(e.target.value)} />
+        </label>
+        <ErrorNotice error={error} />
+      </div>
+    </Modal>
+  );
+}
+
+function EditItemModal({ item, onClose, onSave }: { item: PackItem; onClose: () => void; onSave: (p: Partial<PackItem>) => void }) {
+  const [label, setLabel] = useState(item.label);
+  const [hint, setHint] = useState(item.hint);
+  const [required, setRequired] = useState(item.required);
+  const ok = !!label.trim();
+  return (
+    <Modal
+      title="Edit the item"
+      onClose={onClose}
+      actions={
+        <>
+          <button type="button" className="btn" onClick={onClose}>
+            Cancel
+          </button>
+          <button
+            type="button"
+            className="btn btn-primary"
+            disabled={!ok}
+            onClick={() => {
+              onSave({ label: label.trim(), hint: hint.trim(), required });
+              onClose();
+            }}
+          >
+            Save
+          </button>
+        </>
+      }
+    >
+      <div className="od-stack">
+        <label className="field">
+          <span className="label">Item</span>
+          <input className="input" value={label} maxLength={200} autoFocus data-no-translate onChange={(e) => setLabel(e.target.value)} />
+        </label>
+        <label className="field">
+          <span className="label">What exactly (optional)</span>
+          <input className="input" value={hint} maxLength={300} data-no-translate onChange={(e) => setHint(e.target.value)} />
+        </label>
+        <label className="od-check">
+          <input type="checkbox" checked={required} onChange={(e) => setRequired(e.target.checked)} /> Required
+        </label>
+      </div>
+    </Modal>
+  );
+}
+
 // ---------- One pack ----------
 
 /** Items that are documents we write ourselves map to a starter template. */
@@ -488,24 +648,35 @@ function templateFor(label: string, templates: DocTemplate[]): DocTemplate | und
 function ItemRow({
   it,
   canWrite,
+  busy,
   onChange,
   onPickFile,
   onPickDoc,
+  onUpload,
+  onEdit,
+  onOpen,
   draftWith,
   onDraft,
-  drafting,
 }: {
   it: PackItem;
   canWrite: boolean;
+  /** What the pack is doing now ("upload:<item id>", "draft:<item id>"), or null. */
+  busy: string | null;
   onChange: (p: Partial<PackItem> | null) => void;
   onPickFile: () => void;
   onPickDoc: () => void;
+  onUpload: () => void;
+  onEdit: () => void;
+  /** Opens the attached file or document in the Library. */
+  onOpen: (part: string) => void;
   draftWith?: DocTemplate;
   onDraft: () => void;
-  drafting: boolean;
 }) {
   const attached = it.file_name ?? it.document_title;
+  const part = it.file_id ? `f:${it.file_id}` : it.document_id ? `d:${it.document_id}` : '';
   const tone = it.status === 'ready' ? (it.expired ? 'crit' : 'ok') : it.status === 'waived' ? 'muted' : it.required ? 'warn' : 'muted';
+  const drafting = busy === `draft:${it.id}`;
+  const uploading = busy === `upload:${it.id}`;
   return (
     <li className="od-pack-item" data-status={it.status}>
       <span className="od-pack-mark" data-tone={tone} aria-hidden="true">
@@ -531,9 +702,22 @@ function ItemRow({
         {attached && (
           <p className="od-pack-attached small">
             {it.file_id ? <FolderOpenIcon size={14} aria-hidden="true" /> : <FileTextIcon size={14} aria-hidden="true" />}
-            <a href={it.file_id ? libraryHref('f', it.file_id) : libraryHref('d', it.document_id ?? '')} data-no-translate>
+            <a
+              href={it.file_id ? libraryHref('f', it.file_id) : libraryHref('d', it.document_id ?? '')}
+              data-no-translate
+              onClick={(e) => {
+                if (!plainClick(e) || !part) return;
+                e.preventDefault();
+                onOpen(part);
+              }}
+            >
               {attached}
             </a>
+            {it.file_id && (
+              <a className="od-pack-open" href={fileUrl(it.file_id, true)} target="_blank" rel="noreferrer noopener" aria-label={`Open ${attached} in a new tab`} title="Open in a new tab">
+                <ArrowSquareOutIcon size={14} aria-hidden="true" />
+              </a>
+            )}
             {it.auto && (
               <span className="chip" data-tone="info">
                 matched, confirm
@@ -555,24 +739,32 @@ function ItemRow({
       {canWrite && (
         <div className="od-pack-actions">
           {it.auto && it.status === 'ready' && (
-            <button type="button" className="btn btn-sm btn-ghost" onClick={() => onChange({ auto: false, note: '' })}>
+            <button type="button" className="btn btn-sm btn-ghost" disabled={!!busy} onClick={() => onChange({ auto: false, note: '' })}>
               Confirm
             </button>
           )}
           {it.status === 'missing' && draftWith ? (
-            <button type="button" className="btn btn-sm" disabled={drafting} title={`Start from the ${draftWith.name} template`} onClick={onDraft}>
+            <button type="button" className="btn btn-sm" disabled={!!busy} title={`Start from the ${draftWith.name} template`} onClick={onDraft}>
               <FileTextIcon size={15} aria-hidden="true" /> {drafting ? 'Starting…' : 'Draft it'}
             </button>
           ) : it.status === 'missing' ? (
-            <button type="button" className="btn btn-sm" onClick={onPickFile}>
-              Add file
+            <button type="button" className="btn btn-sm" disabled={!!busy} onClick={onPickFile}>
+              {uploading ? 'Uploading…' : 'Add file'}
             </button>
           ) : null}
           <MenuButton
             label={`Options for ${it.label}`}
             items={[
-              { label: 'Choose a file', icon: <FolderOpenIcon size={16} aria-hidden="true" />, onClick: onPickFile },
-              { label: 'Choose a document', icon: <FileTextIcon size={16} aria-hidden="true" />, onClick: onPickDoc },
+              { label: 'Choose a file', icon: <FolderOpenIcon size={16} aria-hidden="true" />, onClick: onPickFile, disabled: !!busy },
+              { label: 'Upload a file', icon: <UploadSimpleIcon size={16} aria-hidden="true" />, onClick: onUpload, disabled: !!busy },
+              { label: 'Choose a document', icon: <FileTextIcon size={16} aria-hidden="true" />, onClick: onPickDoc, disabled: !!busy },
+              {
+                label: draftWith ? `Draft from ${draftWith.name}` : 'Draft it',
+                icon: <FilePlusIcon size={16} aria-hidden="true" />,
+                hidden: !draftWith || it.status === 'missing',
+                onClick: onDraft,
+                disabled: !!busy,
+              },
               {
                 label: 'Clear',
                 icon: <XIcon size={16} aria-hidden="true" />,
@@ -584,6 +776,7 @@ function ItemRow({
                 icon: <MinusCircleIcon size={16} aria-hidden="true" />,
                 onClick: () => onChange({ status: it.status === 'waived' ? 'missing' : 'waived' }),
               },
+              { label: 'Edit item', icon: <PencilSimpleIcon size={16} aria-hidden="true" />, onClick: onEdit },
               { label: 'Remove from checklist', icon: <TrashIcon size={16} aria-hidden="true" />, danger: true, onClick: () => onChange(null) },
             ]}
           />
@@ -593,7 +786,7 @@ function ItemRow({
   );
 }
 
-function PackDetail({ id, onBack }: { id: string; onBack: () => void }) {
+function PackDetail({ id, onBack, onLeave }: { id: string; onBack: () => void; onLeave: (part: string) => void }) {
   const me = useMe();
   const toast = useToast();
   const loaded = useLoad(() => docsApi.pack(id), [id]);
@@ -601,6 +794,9 @@ function PackDetail({ id, onBack }: { id: string; onBack: () => void }) {
   const [pack, setPack] = useState<Pack | null>(null);
   const [fileFor, setFileFor] = useState<string | null>(null);
   const [docFor, setDocFor] = useState<string | null>(null);
+  const [newDocFor, setNewDocFor] = useState<string | null>(null);
+  const [editItem, setEditItem] = useState<PackItem | null>(null);
+  const [editing, setEditing] = useState(false);
   const [asking, setAsking] = useState(false);
   const [adding, setAdding] = useState('');
   const [removing, setRemoving] = useState(false);
@@ -608,13 +804,44 @@ function PackDetail({ id, onBack }: { id: string; onBack: () => void }) {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const canWrite = can(me.data, 'work.write');
+  const packRef = useRef<Pack | null>(null);
+  packRef.current = pack;
+  const uploadInput = useRef<HTMLInputElement>(null);
+  const uploadFor = useRef<string | null>(null);
   useEffect(() => {
     if (loaded.data) setPack(loaded.data);
   }, [loaded.data]);
-  // The phone's Back returns to the list.
+
+  // The phone's Back returns to the list. Leaving by a button or a link takes the pack's Back step off first, then goes
+  // where it was asked (so Back is never pressed twice and the address stays right).
   const backRef = useRef(onBack);
   backRef.current = onBack;
-  useEffect(() => holdBack(() => backRef.current()), []); // eslint-disable-line react-hooks/exhaustive-deps
+  const leaveRef = useRef(onLeave);
+  leaveRef.current = onLeave;
+  const target = useRef<string | null>(null);
+  const pushed = useRef(false);
+  const deleted = useRef(false);
+  useEffect(() => {
+    const release = holdBack(() => {
+      const to = target.current;
+      target.current = null;
+      if (to) leaveRef.current(to);
+      else backRef.current();
+    });
+    try {
+      pushed.current = !!(history.state as { primaSheet?: string } | null)?.primaSheet;
+    } catch {
+      pushed.current = false;
+    }
+    return release;
+  }, []);
+  const leave = (to?: string) => {
+    if (pushed.current) {
+      target.current = to ?? null;
+      history.back();
+    } else if (to) onLeave(to);
+    else onBack();
+  };
 
   const act = async <T,>(what: string, fn: () => Promise<T>, done?: (r: T) => void) => {
     if (busy) return;
@@ -630,11 +857,38 @@ function PackDetail({ id, onBack }: { id: string; onBack: () => void }) {
     }
   };
   const update = (items: DraftItem[]) => act('update', () => docsApi.updatePack(id, { items }), setPack);
+  /** One item changed (null: taken off the list), from the pack as it is now. */
+  const change = (itemId: string, p: Partial<PackItem> | null) => {
+    const now = packRef.current;
+    if (!now) return;
+    void update(itemsIn(p === null ? now.items.filter((i) => i.id !== itemId) : now.items.map((i) => (i.id === itemId ? { ...i, ...p } : i))));
+  };
+  const attachFile = (itemId: string, fileId: string) => change(itemId, { file_id: fileId, document_id: null, auto: false, note: '', status: 'ready' });
+  const attachDoc = (itemId: string, docId: string) => change(itemId, { document_id: docId, file_id: null, auto: false, note: '', status: 'ready' });
+  const upload = (itemId: string, f: File) =>
+    act(
+      `upload:${itemId}`,
+      async () => {
+        const up = await uploadOfficeFile(f, { branchId: packRef.current?.branch_id ?? null });
+        const now = packRef.current;
+        if (!now) return null;
+        const items = itemsIn(now.items).map((i) => (i.id === itemId ? { ...i, file_id: up.id, document_id: null, status: 'ready', auto: false, note: '' } : i));
+        return docsApi.updatePack(id, { items });
+      },
+      (p) => {
+        if (p) setPack(p);
+        toast('Uploaded and attached.');
+      },
+    );
+  const askUpload = (itemId: string) => {
+    uploadFor.current = itemId;
+    uploadInput.current?.click();
+  };
 
   if (loaded.error && !pack)
     return (
       <div className="od-stack">
-        <button type="button" className="btn btn-ghost od-fit" onClick={onBack}>
+        <button type="button" className="btn btn-ghost od-fit" onClick={() => leave()}>
           <ArrowLeftIcon size={16} aria-hidden="true" /> All packs
         </button>
         <ErrorNotice error={loaded.error} />
@@ -642,8 +896,6 @@ function PackDetail({ id, onBack }: { id: string; onBack: () => void }) {
     );
   if (!pack) return <div className="empty is-loading">Loading the pack…</div>;
 
-  const change = (itemId: string, p: Partial<PackItem> | null) =>
-    void update(itemsIn(p === null ? pack.items.filter((i) => i.id !== itemId) : pack.items.map((i) => (i.id === itemId ? { ...i, ...p } : i))));
   const missingAny = pack.items.some((i) => i.status === 'missing');
   const match = () =>
     act('match', () => docsApi.autoMatch(id), (r) => {
@@ -653,7 +905,7 @@ function PackDetail({ id, onBack }: { id: string; onBack: () => void }) {
   const compile = () =>
     act('compile', () => docsApi.compile(id), (r) => {
       setPack(r.pack);
-      toast(`Compiled: ${r.pages} pages.`);
+      toast(r.pages === 1 ? 'Compiled: 1 page.' : `Compiled: ${r.pages} pages.`);
       setNotice(r.skipped.length ? `Left out: ${r.skipped.join('; ')}` : null);
     });
   const draft = (item: PackItem, template: DocTemplate) =>
@@ -661,21 +913,23 @@ function PackDetail({ id, onBack }: { id: string; onBack: () => void }) {
       `draft:${item.id}`,
       async () => {
         const doc = await docsApi.createDocument({ template_id: template.id, branch_id: pack.branch_id, title: `${item.label} – ${pack.title}`.slice(0, 200) });
-        const items = itemsIn(pack.items).map((i) => (i.id === item.id ? { ...i, document_id: doc.id, file_id: null, status: 'ready', auto: false, note: '' } : i));
+        const now = packRef.current ?? pack;
+        const items = itemsIn(now.items).map((i) => (i.id === item.id ? { ...i, document_id: doc.id, file_id: null, status: 'ready', auto: false, note: '' } : i));
         await docsApi.updatePack(id, { items });
         return doc;
       },
       (doc) => {
         toast(`${doc.title} started. Fill it in, then come back.`);
-        openLibrary('d', doc.id);
+        leave(`d:${doc.id}`);
       },
     );
   const p = pack.progress;
   const pct = pctOf(p);
+  const labelOf = (itemId: string | null) => pack.items.find((i) => i.id === itemId)?.label ?? '';
 
   return (
     <div className="od-stack od-pack">
-      <button type="button" className="btn btn-ghost od-fit" onClick={onBack}>
+      <button type="button" className="btn btn-ghost od-fit" onClick={() => leave()}>
         <ArrowLeftIcon size={16} aria-hidden="true" /> All packs
       </button>
       <div className="od-pack-head">
@@ -687,7 +941,7 @@ function PackDetail({ id, onBack }: { id: string; onBack: () => void }) {
                 <span data-no-translate>{pack.branch_name}</span> ·{' '}
               </>
             )}
-            {p.total} items · updated {ago(pack.updated_at)}
+            {p.total === 1 ? '1 item' : `${p.total} items`} · updated {ago(pack.updated_at)}
           </p>
           {pack.description && (
             <p className="od-pack-about" data-no-translate>
@@ -697,7 +951,7 @@ function PackDetail({ id, onBack }: { id: string; onBack: () => void }) {
         </div>
         {canWrite && (
           <div className="od-pack-buttons">
-            <button type="button" className="btn" disabled={!missingAny || !!busy} onClick={() => void match()}>
+            <button type="button" className="btn" disabled={!missingAny || !!busy} title={missingAny ? undefined : 'Nothing is missing'} onClick={() => void match()}>
               <MagicWandIcon size={16} aria-hidden="true" /> {busy === 'match' ? 'Matching…' : 'Auto-fill from files'}
             </button>
             <button type="button" className="btn" onClick={() => setAsking(true)}>
@@ -706,7 +960,13 @@ function PackDetail({ id, onBack }: { id: string; onBack: () => void }) {
             <button type="button" className="btn btn-primary" disabled={!!busy} onClick={() => void compile()}>
               <StackIcon size={16} aria-hidden="true" /> {busy === 'compile' ? 'Compiling…' : 'Compile PDF'}
             </button>
-            <MenuButton label="More" items={[{ label: 'Delete pack', icon: <TrashIcon size={16} aria-hidden="true" />, danger: true, onClick: () => setRemoving(true) }]} />
+            <MenuButton
+              label="More"
+              items={[
+                { label: 'Edit title and description', icon: <PencilSimpleIcon size={16} aria-hidden="true" />, onClick: () => setEditing(true) },
+                { label: 'Delete pack', icon: <TrashIcon size={16} aria-hidden="true" />, danger: true, onClick: () => setRemoving(true) },
+              ]}
+            />
           </div>
         )}
       </div>
@@ -731,9 +991,27 @@ function PackDetail({ id, onBack }: { id: string; onBack: () => void }) {
             <a className="btn btn-sm btn-ghost" href={fileUrl(pack.compiled_file_id)} download>
               <DownloadSimpleIcon size={15} aria-hidden="true" /> Download
             </a>
+            <a
+              className="btn btn-sm btn-ghost"
+              href={libraryHref('f', pack.compiled_file_id)}
+              onClick={(e) => {
+                if (!plainClick(e) || !pack.compiled_file_id) return;
+                e.preventDefault();
+                leave(`f:${pack.compiled_file_id}`);
+              }}
+            >
+              <FolderOpenIcon size={15} aria-hidden="true" /> Show in files
+            </a>
           </div>
         )}
-        {pack.task_id && <p className="small muted">An agent is preparing this pack as a task in the office.</p>}
+        {pack.task_id && (
+          <p className="small od-row-tight">
+            <span className="muted">An agent is preparing this pack as a task.</span>
+            <a className="od-pack-task" href={taskHref(pack.task_id)} target="_blank" rel="noreferrer noopener">
+              Open its task <ArrowSquareOutIcon size={13} aria-hidden="true" />
+            </a>
+          </p>
+        )}
       </section>
       {notice && (
         <div className="notice" data-tone="warn" role="status">
@@ -748,11 +1026,14 @@ function PackDetail({ id, onBack }: { id: string; onBack: () => void }) {
             key={it.id}
             it={it}
             canWrite={canWrite}
+            busy={busy}
             onChange={(c) => change(it.id, c)}
             onPickFile={() => setFileFor(it.id)}
             onPickDoc={() => setDocFor(it.id)}
+            onUpload={() => askUpload(it.id)}
+            onEdit={() => setEditItem(it)}
+            onOpen={(part) => leave(part)}
             draftWith={templateFor(it.label, templates.data ?? [])}
-            drafting={busy === `draft:${it.id}`}
             onDraft={() => {
               const tpl = templateFor(it.label, templates.data ?? []);
               if (tpl) void draft(it, tpl);
@@ -772,7 +1053,7 @@ function PackDetail({ id, onBack }: { id: string; onBack: () => void }) {
                 }
               }}
             >
-              <input className="input od-grow" value={adding} placeholder="Add an item to the checklist" aria-label="New item" onChange={(e) => setAdding(e.target.value)} />
+              <input className="input od-grow" value={adding} maxLength={200} placeholder="Add an item to the checklist" aria-label="New item" onChange={(e) => setAdding(e.target.value)} />
               <button className="btn" disabled={!adding.trim() || !!busy}>
                 <PlusIcon size={15} aria-hidden="true" /> Add
               </button>
@@ -782,22 +1063,76 @@ function PackDetail({ id, onBack }: { id: string; onBack: () => void }) {
       </ul>
       <p className="small muted">The office prepares the pack; a person checks it and submits it.</p>
 
+      <input
+        ref={uploadInput}
+        type="file"
+        hidden
+        onChange={(e) => {
+          const f = e.target.files?.[0];
+          const itemId = uploadFor.current;
+          e.target.value = '';
+          uploadFor.current = null;
+          if (f && itemId) void upload(itemId, f);
+        }}
+      />
       {fileFor && (
         <FilePickerDrawer
-          title={`File for “${pack.items.find((i) => i.id === fileFor)?.label ?? ''}”`}
+          title={`File for “${labelOf(fileFor)}”`}
           branchId={pack.branch_id}
+          note={
+            <span className="od-pick-upload">
+              Not here yet?{' '}
+              <button
+                type="button"
+                className="btn btn-sm"
+                onClick={() => {
+                  const itemId = fileFor;
+                  setFileFor(null);
+                  askUpload(itemId);
+                }}
+              >
+                <UploadSimpleIcon size={14} aria-hidden="true" /> Upload a file
+              </button>
+            </span>
+          }
           onClose={() => setFileFor(null)}
-          onPick={(f) => change(fileFor, { file_id: f.id, document_id: null, auto: false, note: '', status: 'ready' })}
+          onPick={(f) => attachFile(fileFor, f.id)}
         />
       )}
       {docFor && (
         <DocumentPickerDrawer
           branchId={pack.branch_id}
+          canWrite={canWrite}
           onClose={() => setDocFor(null)}
-          onPick={(d) => change(docFor, { document_id: d.id, file_id: null, auto: false, note: '', status: 'ready' })}
+          onNew={() => {
+            const itemId = docFor;
+            later(() => setNewDocFor(itemId));
+          }}
+          onPick={(d) => attachDoc(docFor, d.id)}
         />
       )}
-      {asking && <AskAgentDrawer pack={pack} onClose={() => setAsking(false)} onDone={loaded.reload} />}
+      {newDocFor && (
+        <NewDocumentDrawer
+          branchId={pack.branch_id}
+          onClose={() => setNewDocFor(null)}
+          onCreated={(docId) => {
+            attachDoc(newDocFor, docId);
+            toast('Written and attached. Open it from the checklist to check it.');
+          }}
+        />
+      )}
+      {editItem && <EditItemModal item={editItem} onClose={() => setEditItem(null)} onSave={(c) => change(editItem.id, c)} />}
+      {editing && <EditPackModal pack={pack} onClose={() => setEditing(false)} onSaved={setPack} />}
+      {asking && (
+        <AskAgentDrawer
+          pack={pack}
+          onClose={() => setAsking(false)}
+          onDone={() => {
+            toast('On it. The agent works on the pack as a task; open it from the pack to follow along.');
+            loaded.reload();
+          }}
+        />
+      )}
       {removing && (
         <Confirm
           title="Delete this pack?"
@@ -806,10 +1141,14 @@ function PackDetail({ id, onBack }: { id: string; onBack: () => void }) {
           danger
           run={async () => {
             await docsApi.deletePack(id);
+            deleted.current = true;
             toast('Pack deleted.');
-            onBack();
           }}
-          onClose={() => setRemoving(false)}
+          onClose={() => {
+            setRemoving(false);
+            // After the dialog's own Back step is taken off (it closes first), leave the deleted pack.
+            if (deleted.current) later(() => leave());
+          }}
         />
       )}
     </div>

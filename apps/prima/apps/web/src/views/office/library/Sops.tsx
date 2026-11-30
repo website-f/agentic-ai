@@ -5,14 +5,16 @@
  * as a draft until a person approves it. Not Prima's own "SOP & workflows" guide (views/Sop*.tsx).
  * Owners and admins (org.manage) write, change, approve and delete them; everyone else reads them.
  */
-import { useState } from 'react';
-import { CheckCircleIcon, PlusIcon } from '@phosphor-icons/react';
+import { useEffect, useMemo, useState } from 'react';
+import { CheckCircleIcon, FolderOpenIcon, PlusIcon } from '@phosphor-icons/react';
+import { useApp } from '../../../App';
+import type { OfficeCompany } from '../../../api/office';
 import { DataTable, type DtColumn, type DtFilter } from '../../../DataTable';
 import { Empty } from '../../../kit';
 import { Drawer, ErrorNotice, useLoad, useToast } from '../../../ui';
 import { docsApi, type AiSop, type SopScope } from '../../../api/office-docs';
 import { Markdown } from './docs-markdown';
-import { CompanyField, Confirm, Seg, ago, can, errText, libraryHref, loadCompanies, useMe } from './docs-shared';
+import { CompanyField, Confirm, LibLink, Seg, ago, can, errText, loadCompanies, useMe } from './docs-shared';
 
 export const SOP_SCOPES: { value: SopScope; label: string; hint: string }[] = [
   { value: 'workspace', label: 'Every company', hint: 'Every agent in every company follows it.' },
@@ -37,14 +39,40 @@ What this procedure is for, in one sentence.
 ## Output
 What the finished work must look like.`;
 
-export function LibrarySops() {
+/** The SOPs that apply to a company: every company's, that company's and its departments', and the ones attached to
+ * agents (the office's sopsForCompany). */
+function sopsForCompany(sops: AiSop[], company: OfficeCompany | null): AiSop[] {
+  if (!company) return sops;
+  const depts = new Set(company.departments.map((d) => d.id));
+  return sops.filter(
+    (s) =>
+      s.scope === 'workspace' ||
+      s.scope === 'library' ||
+      (s.scope === 'branch' && s.scope_id === company.id) ||
+      (s.scope === 'department' && !!s.scope_id && depts.has(s.scope_id)),
+  );
+}
+
+/** `sopId` opens that SOP (a link such as `#library/sop:<id>`, or a search result). */
+export function LibrarySops(props: { sopId?: string } = {}) {
   const me = useMe();
+  const { go } = useApp();
+  const companies = useLoad(loadCompanies, []);
   const sops = useLoad(() => docsApi.sops(), []);
-  const [openId, setOpenId] = useState<string | null>(null);
+  const [openId, setOpenId] = useState<string | null>(props.sopId ?? null);
+  useEffect(() => {
+    if (props.sopId) setOpenId(props.sopId);
+  }, [props.sopId]);
   const [creating, setCreating] = useState(0);
+  const [companyId, setCompanyId] = useState('');
   const canManage = can(me.data, 'org.manage');
-  const list = sops.data;
-  const open = list?.find((s) => s.id === openId) ?? null;
+  const all = sops.data;
+  const company = (companies.data ?? []).find((c) => c.id === companyId) ?? null;
+  const list = useMemo(() => (all ? sopsForCompany(all, company) : null), [all, company]);
+  const open = all?.find((s) => s.id === openId) ?? null;
+  const drafts = (all ?? []).filter((s) => s.status === 'draft').length;
+  // A link to an SOP that is gone (or not theirs to read) says so instead of doing nothing.
+  const missing = !!openId && !!all && !open;
 
   const columns: DtColumn<AiSop>[] = [
     {
@@ -81,7 +109,9 @@ export function LibrarySops() {
   ];
   const filters: DtFilter<AiSop>[] = [
     { id: 'scope', label: 'Who follows it', value: (s) => s.scope, optionLabel: (v) => scopeKind(v as SopScope), allLabel: 'Every scope' },
-    {
+  ];
+  if (drafts)
+    filters.push({
       id: 'status',
       label: 'Status',
       value: (s) => s.status ?? 'active',
@@ -90,19 +120,42 @@ export function LibrarySops() {
         { value: 'draft', label: 'Drafts' },
       ],
       allLabel: 'All statuses',
-    },
-  ];
+    });
+  const companyPick =
+    (companies.data?.length ?? 0) > 1 ? (
+      <div className="od-toolbar-pick">
+        <CompanyField value={companyId} onChange={setCompanyId} companies={companies.data ?? []} allowNone="All companies" />
+      </div>
+    ) : null;
 
   return (
     <div className="od-stack">
       <div className="od-tab-head">
         <p className="muted od-tab-sub">The written procedures the office's AI agents read before every step, so they follow them without being reminded.</p>
-        {canManage && (
-          <button type="button" className="btn btn-primary" onClick={() => setCreating((n) => n + 1)}>
-            <PlusIcon size={16} weight="bold" aria-hidden="true" /> New AI SOP
+        <div className="od-row-tight">
+          <button type="button" className="btn btn-ghost" title="Upload documents in Files; the AI can write SOP drafts from them" onClick={() => go({ view: 'library' })}>
+            <FolderOpenIcon size={16} aria-hidden="true" /> Upload in Files
           </button>
-        )}
+          {canManage && (
+            <button type="button" className="btn btn-primary" onClick={() => setCreating((n) => n + 1)}>
+              <PlusIcon size={16} weight="bold" aria-hidden="true" /> New AI SOP
+            </button>
+          )}
+        </div>
       </div>
+      {drafts > 0 && canManage && (
+        <div className="od-banner" data-tone="warn">
+          <p className="small">
+            <b>{drafts === 1 ? '1 draft written by AI waits for approval.' : `${drafts} drafts written by AI wait for approval.`}</b> Agents do not follow a draft until someone approves it. Pick
+            Drafts under Status to see them.
+          </p>
+        </div>
+      )}
+      {missing && (
+        <div className="od-banner" data-tone="warn">
+          <p className="small">That SOP is not here any more, or it is not yours to read.</p>
+        </div>
+      )}
       <DataTable
         label="AI SOPs"
         stateKey="library.aisops"
@@ -112,6 +165,7 @@ export function LibrarySops() {
         filters={filters}
         defaults={{ sort: 'scope' }}
         searchText={(s) => s.scope_label}
+        toolbar={companyPick}
         searchPlaceholder="Search AI SOPs"
         loading={sops.loading && !list}
         loadingWhat="AI SOPs"
@@ -213,9 +267,9 @@ export function SopDrawer({ sop, canManage, onClose, onSaved }: { sop: AiSop | n
             {sop.source_files.map((f, i) => (
               <span key={f.id}>
                 {i > 0 && ', '}
-                <a href={libraryHref('f', f.id)} data-no-translate>
-                  {f.name}
-                </a>
+                <LibLink kind="f" id={f.id}>
+                  <span data-no-translate>{f.name}</span>
+                </LibLink>
               </span>
             ))}
           </p>

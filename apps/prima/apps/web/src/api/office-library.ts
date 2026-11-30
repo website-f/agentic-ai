@@ -481,7 +481,7 @@ export const KINDS: { key: string; label: string }[] = [
 ];
 export function kindLabel(kind: string | null | undefined): string {
   const k = (kind ?? '').trim();
-  return KINDS.find((x) => x.key === k.toLowerCase())?.label ?? (k || 'Other');
+  return KINDS.find((x) => x.key === k.toLowerCase())?.label ?? (k ? k.charAt(0).toUpperCase() + k.slice(1) : 'Other');
 }
 
 export function fileSize(n: number | null | undefined): string {
