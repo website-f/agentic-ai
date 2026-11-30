@@ -1,5 +1,5 @@
-import { useEffect, type ReactNode } from 'react';
-import { GlobeIcon, IdentificationCardIcon, ProhibitIcon, UsersThreeIcon } from '@phosphor-icons/react';
+import { useEffect, useState, type ReactNode } from 'react';
+import { CaretDownIcon, GlobeIcon, IdentificationCardIcon, ProhibitIcon, UsersThreeIcon } from '@phosphor-icons/react';
 import { api } from '../api';
 import { useApp, useRouteTab } from '../App';
 import { SopHelp } from '../sop/SopHelp';
@@ -38,21 +38,36 @@ const GROUPS: { id: string; title: string; sub: string }[] = [
 
 /** Scrolls to a group; the app keeps its own view in the address, so these are buttons, not # links. */
 function jump(id: string) {
-  document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  window.dispatchEvent(new CustomEvent('hr-open', { detail: id }));
+  requestAnimationFrame(() => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
 }
+
+/** P152 (Fitri, 30 Nov 2026: "super mobile friendly"): on a phone each group opens closed under its heading (the page
+ * was 50 screens long); the queue buttons above and #hr/<group> links open the one asked for. Computers show all. */
+const phoneNow = () => typeof window !== 'undefined' && !!window.matchMedia?.('(max-width: 860px)').matches;
 
 /** P121: a link can open the page at one group (#hr/move, from the SOP guide); the page stays one long list. */
 type HrSection = 'papers' | 'pay' | 'move' | 'cases' | 'grow' | 'leave' | 'att';
 const SECTIONS: HrSection[] = ['papers', 'pay', 'move', 'cases', 'grow', 'leave', 'att'];
 
 function Group({ id, title, sub, children }: { id: string; title: string; sub: string; children: ReactNode }) {
+  const [open, setOpen] = useState(() => !phoneNow());
+  useEffect(() => {
+    const on = (e: Event) => (e as CustomEvent<string>).detail === id && setOpen(true);
+    window.addEventListener('hr-open', on);
+    return () => window.removeEventListener('hr-open', on);
+  }, [id]);
   return (
-    <section className="hr-group" id={id} aria-labelledby={`${id}-h`}>
+    <section className="hr-group" id={id} aria-labelledby={`${id}-h`} data-closed={open ? undefined : ''}>
       <div className="hr-group-head">
         <h2 id={`${id}-h`}>{title}</h2>
         <p>{sub}</p>
+        <button type="button" className="hr-group-toggle" aria-expanded={open} aria-controls={`${id}-b`} onClick={() => setOpen((o) => !o)}>
+          {open ? 'Close' : 'Open'}
+          <CaretDownIcon size={14} weight="bold" aria-hidden="true" />
+        </button>
       </div>
-      <div className="hr-group-body">{children}</div>
+      <div className="hr-group-body" id={`${id}-b`}>{children}</div>
     </section>
   );
 }

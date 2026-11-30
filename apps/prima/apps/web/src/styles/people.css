@@ -516,3 +516,40 @@
   align-items: flex-start;
   gap: 6px;
 }
+
+/* P152: on a phone each HR group folds under its heading (views/Hr.tsx Group); computers always show it open. */
+.hr-group-toggle {
+  display: none;
+}
+@media (max-width: 860px) {
+  .hr-group-head {
+    grid-template-columns: minmax(0, 1fr) auto;
+    column-gap: 12px;
+    align-items: center;
+  }
+  .hr-group-head > :not(.hr-group-toggle) {
+    grid-column: 1;
+  }
+  .hr-group-toggle {
+    display: inline-flex;
+    grid-column: 2;
+    grid-row: 1 / span 2;
+    align-items: center;
+    gap: 6px;
+    min-height: 44px;
+    padding: 0 14px;
+    border: 0;
+    border-radius: 999px;
+    background: var(--fill, var(--surface-2));
+    color: var(--accent);
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .hr-group-toggle[aria-expanded='true'] svg {
+    transform: rotate(180deg);
+  }
+  .hr-group[data-closed] > .hr-group-body {
+    display: none;
+  }
+}

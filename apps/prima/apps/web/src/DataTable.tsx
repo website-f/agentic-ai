@@ -77,6 +77,7 @@ import {
   CaretUpIcon,
   DotsThreeVerticalIcon,
   DownloadSimpleIcon,
+  FunnelSimpleIcon,
   PlusIcon,
   TrashIcon,
   UploadSimpleIcon,
@@ -483,7 +484,15 @@ export function DataTable<T>(props: DataTableProps<T>) {
     [rows, filters, state.f],
   );
 
-  const view = useMemo(() => viewRows(rows, columns, filters, state, hay), [rows, columns, filters, state, hay]);
+  // P152 (Fitri, 30 Nov 2026: "make it super mobile friendly"): on a phone a list shows 10 cards a page unless the
+  // screen or the person chose a size, and its filters fold behind one Filters button, so the rows come first.
+  const [phoneSized, setPhoneSized] = useState(false);
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const shownState = useMemo(
+    () => (cards && !phoneSized && defaults?.size == null && state.size === DEFAULT_STATE.size ? { ...state, size: 10 } : state),
+    [cards, phoneSized, defaults?.size, state],
+  );
+  const view = useMemo(() => viewRows(rows, columns, filters, shownState, hay), [rows, columns, filters, shownState, hay]);
   const { page } = view;
   const searched = !!state.q.trim() || Object.values(state.f).some(Boolean);
 
@@ -707,17 +716,27 @@ export function DataTable<T>(props: DataTableProps<T>) {
   }
 
   const sortChoices = columns.filter(sortable);
-  const sizes = [...new Set([...pageSizes, state.size])].sort((a, b) => a - b);
+  const sizes = [...new Set([...pageSizes, shownState.size])].sort((a, b) => a - b);
+  const pickers = rows.length > 0 ? filterChoices.length + (cards && rows.length > 1 && sortChoices.length > 0 ? 1 : 0) : 0;
+  const fold = cards && pickers >= 2;
+  const chosenCount = filterChoices.filter((x) => x.chosen).length + (state.sort ? 1 : 0);
   const showPager = !loading && view.matched > Math.min(...sizes);
 
   return (
     <div className={['dt', className].filter(Boolean).join(' ')} data-layout={cards ? 'cards' : 'table'}>
       {(rows.length > 0 || hasTools) && (!noSearch || filterChoices.length > 0 || hasTools || (cards && sortChoices.length > 0)) && (
-        <div className="dt-bar">
+        <div className="dt-bar" data-fold={fold || undefined} data-open={(fold && filtersOpen) || undefined}>
           {!noSearch && rows.length > 0 && (
             <div className="dt-search">
               <SearchBox q={state.q} onSearch={(q) => set({ q })} placeholder={searchPlaceholder} />
             </div>
+          )}
+          {fold && (
+            <button type="button" className="btn dt-filter-toggle" aria-expanded={filtersOpen} onClick={() => setFiltersOpen((o) => !o)}>
+              <FunnelSimpleIcon size={16} weight="bold" aria-hidden="true" />
+              {filtersOpen ? 'Hide filters' : 'Filters'}
+              {chosenCount > 0 && <span className="dt-filter-count">{chosenCount}</span>}
+            </button>
           )}
           {rows.length > 0 && filterChoices.map(({ f, options, chosen }) => (
             <label key={f.id} className="dt-filter" data-on={chosen ? '' : undefined}>
@@ -839,7 +858,7 @@ export function DataTable<T>(props: DataTableProps<T>) {
             <div className="dt-pager">
               <label className="dt-size">
                 <span>Rows</span>
-                <SearchSelect className="select" aria-label="Rows per page" value={String(state.size)} onChange={(v) => set({ size: Number(v) })} options={sizes.map((n) => ({ value: String(n), label: String(n) }))} />
+                <SearchSelect className="select" aria-label="Rows per page" value={String(shownState.size)} onChange={(v) => (setPhoneSized(true), set({ size: Number(v) }))} options={sizes.map((n) => ({ value: String(n), label: String(n) }))} />
               </label>
               <button type="button" className="btn btn-sm dt-page" disabled={page.page <= 1} onClick={() => set({ page: page.page - 1 })} aria-label="Previous page" title="Previous page">
                 <CaretLeftIcon size={14} weight="bold" aria-hidden="true" />

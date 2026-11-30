@@ -17,11 +17,30 @@ export function PageHead({ title, sub, actions, children }: { title: ReactNode; 
     <header className="k-head">
       <div className="k-head-text">
         <h1>{title}</h1>
-        {sub && <p className="k-head-sub">{sub}</p>}
+        {sub && <HeadSub sub={sub} />}
       </div>
       {actions && <div className="k-head-actions">{actions}</div>}
       {children && <div className="k-head-more">{children}</div>}
     </header>
+  );
+}
+
+/** P152 (Fitri, 30 Nov 2026: "super mobile friendly"): on a phone a long page introduction shows three lines and a
+ * More button, so the screen's own content starts on the first screen; a computer always shows all of it. */
+function HeadSub({ sub }: { sub: ReactNode }) {
+  const [open, setOpen] = useState(false);
+  const long = typeof sub === 'string' && sub.length > 150;
+  return (
+    <>
+      <p className="k-head-sub" data-fold={long && !open ? '' : undefined}>
+        {sub}
+      </p>
+      {long && (
+        <button type="button" className="k-head-more-btn" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
+          {open ? 'Less' : 'More'}
+        </button>
+      )}
+    </>
   );
 }
 

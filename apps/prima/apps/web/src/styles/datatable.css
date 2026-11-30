@@ -641,3 +641,43 @@ th[data-align='right'] .dt-sort {
   color: var(--crit);
   font-weight: 600;
 }
+
+/* ---------- P152: phones put the rows first ---------- */
+/* Two or more pick-lists fold behind one Filters button (DataTable `fold`); a number shows how many are set. */
+.dt-filter-toggle {
+  display: none;
+}
+.dt[data-layout='cards'] .dt-bar[data-fold] .dt-filter-toggle {
+  display: inline-flex;
+  grid-column: 1 / -1;
+  justify-content: center;
+  gap: 8px;
+}
+.dt[data-layout='cards'] .dt-bar[data-fold]:not([data-open]) .dt-filter {
+  display: none;
+}
+.dt-filter-count {
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--primary);
+  color: var(--on-primary);
+  font-size: 0.75rem;
+  line-height: 20px;
+  text-align: center;
+}
+/* Shorter cards: less padding and closer facts, so more rows fit on one screen. */
+.dt[data-layout='cards'] .dt-cards {
+  gap: 6px;
+}
+.dt[data-layout='cards'] .dt-card {
+  gap: 6px;
+  padding: 10px 12px;
+}
+.dt[data-layout='cards'] .dt-card-facts {
+  gap: 4px 12px;
+}
+.dt[data-layout='cards'] .dt-card-open {
+  min-height: 36px;
+}

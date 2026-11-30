@@ -470,6 +470,59 @@ th {
   min-width: 160px;
 }
 
+/* ---------- P152 phones: the screen's tools are one short row, not five squeezed boxes ---------- */
+@media (max-width: 720px) {
+  .screen-tools {
+    flex-wrap: nowrap;
+    justify-content: flex-start;
+    overflow-x: auto;
+    scrollbar-width: none;
+    gap: 6px;
+    padding-top: 8px;
+  }
+  .screen-tools::-webkit-scrollbar {
+    display: none;
+  }
+  .screen-tools > .btn {
+    flex: 0 0 auto;
+    min-height: 40px;
+    padding-inline: 12px;
+    border-radius: 999px;
+    white-space: nowrap;
+    font-size: 0.8rem;
+  }
+  .screen-tools > .btn:first-of-type,
+  .screen-tools > .btn:last-of-type {
+    border-radius: 999px;
+  }
+}
+
+/* P152: a long page introduction folds to three lines on a phone (kit HeadSub); computers show it whole. */
+.k-head-more-btn {
+  display: none;
+}
+@media (max-width: 720px) {
+  .k-head-sub[data-fold] {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+    line-clamp: 3;
+    overflow: hidden;
+  }
+  .k-head-more-btn {
+    display: inline-flex;
+    align-items: center;
+    min-height: 32px;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--accent);
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+  }
+}
+
 /* ---------- Phones ---------- */
 @media (max-width: 860px) {
   .k-head h1,

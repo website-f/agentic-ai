@@ -4208,7 +4208,8 @@ table[data-clip='on'] > tbody > tr:nth-child(n + 21) {
     padding: 6px 0;
     background: var(--surface);
   }
-  .main table[data-cards='1'][data-clip='on'] > tbody > tr:nth-child(n + 21) {
+  .main table[data-cards='1'][data-clip='on'] > tbody > tr:nth-child(n + 21),
+  .main table[data-clip='on'][data-show='6'] > tbody > tr:nth-child(n + 7) {
     display: none;
   }
   .main table[data-cards='1'] > tbody > tr > td {
@@ -4243,4 +4244,10 @@ table[data-clip='on'] > tbody > tr:nth-child(n + 21) {
   .long-more {
     display: none;
   }
+}
+
+/* P152: long lists fold like long tables (long-tables.ts): the first 20, or 6 on a phone, then Show all. */
+:is(ul.hx-rows, ul.list)[data-clip='on'][data-show='20'] > li:nth-child(n + 21),
+:is(ul.hx-rows, ul.list)[data-clip='on'][data-show='6'] > li:nth-child(n + 7) {
+  display: none;
 }
