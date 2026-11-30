@@ -56,7 +56,7 @@ import { seesCompanyOverview } from "./access";
 import { AccessDenied } from "./access";
 import { holdsCompanyAdd } from "./company-add";
 import { ProblemReportService } from "./problem-reports";
-import { ArchiveService, type ArchiveBytes } from "./archive";
+import { ARCHIVE_FOLDERS, ARCHIVE_FOLDER_LABELS, ARCHIVE_KEEP_DEFAULT, ArchiveService, type ArchiveBytes, type ArchiveFolder, type ArchiveKeepYears } from "./archive";
 import { DataCleanupService } from "./data-cleanup";
 import { ExportService } from "./screen-tools";
 import { AssistantService } from "./assistant-service";
@@ -343,6 +343,8 @@ import { staffPayInputsKey } from "./payroll";
 import { staffPayStatutoryKey } from "./payroll";
 import { isBoardPayment } from "./payroll";
 import { BOARD_PAY_POSTS } from "./payroll";
+import { BOARD_PAY_DEFAULT, BOARD_POST_KEYS, BOARD_POST_LABELS, boardPayChangedFields, boardPayChangedWords, boardPayFor, boardPayProblem, boardPaySummary, type BoardPaySettings, type BoardPayVersion } from "./board-pay";
+import { boardPayLineKey } from "./payroll";
 import { postOf } from "./staff-posts";
 import { minimumWageFor } from "./hr-payroll-checks";
 import { minimumWageShort } from "./hr-payroll-checks";
@@ -12445,7 +12447,11 @@ export class PrimaService {
     const claims = (await this.store.list('socsoClaims', { companyId: person.companyId, personId: person.id })).sort((a, b) =>
       b.openedAt.localeCompare(a.openedAt),
     );
+    const boardPost = await this.boardPostOf(person.id);
+    const boardSocsoOff = !!(await this.boardNoSocso(person.id));
     return {
+      // Reporting stays open for a board member too (review, 30 Nov 2026): cover is checked on the accident date, and
+      // PERKESO wants a work accident reported within 48 hours, so a payroll setting never blocks the report.
       canStart: access.start,
       canManage: access.manage,
       // HR records a Malaysian's LINDUNG 24 Jam choice (Fauzan, 29 Nov 2026).
@@ -12453,10 +12459,7 @@ export class PrimaService {
       lindungChoice: person.lindungChoice ? { optOut: person.lindungChoice.optOut, signedOn: person.lindungChoice.signedOn, by: person.lindungChoice.by, at: person.lindungChoice.at, hasForm: !!person.lindungChoice.docId } : null,
       // Group board pay (Fauzan, 29 Nov 2026): EPF borne by the company; "directors no need socso", so no SOCSO, EIS or
       // LINDUNG is worked out for them.
-      board: await (async () => {
-        const post = await this.boardPostOf(person.id);
-        return post ? { post } : null;
-      })(),
+      board: boardPost ? { post: boardPost, socso: !boardSocsoOff } : null,
       lindung:
         person.nationality === 'NP'
           ? ('covered' as const)
@@ -12602,6 +12605,14 @@ export class PrimaService {
     if (toMs(input.toldAt) < toMs(input.incidentAt)) throw new BadRequest('The company cannot be told before it happened.');
     const description = (input.description ?? '').trim().slice(0, 1000);
     if (description.length < 10) throw new BadRequest('Describe what happened and the injury.');
+    // Group board pay (Fauzan, 29 Nov 2026: "directors no need socso"). Review, 30 Nov 2026: the report is never refused
+    // on a payroll setting (PERKESO wants a work accident reported within 48 hours); the claim carries a note for HR to
+    // verify cover on the accident date, using the board pay settings of the accident's month.
+    const accidentMonth = dateOf(input.incidentAt).slice(0, 7);
+    const boardPost = await this.boardNoSocso(person.id, accidentMonth);
+    const coverageNote = boardPost
+      ? `On ${accidentMonth} board pay settings, ${person.name} (${BOARD_POST_LABELS[boardPost as keyof typeof BOARD_POST_LABELS] ?? boardPost}) had no SOCSO contributions. Verify SOCSO cover on the accident date with PERKESO before filing.`
+      : undefined;
     if (input.type === 'NON_WORK_ACCIDENT' && person.nationality === 'MY' && person.lindungOptOut === true)
       throw new BadRequest(`${person.name} opted out of LINDUNG 24 Jam, so an accident outside work is not covered by SOCSO.`);
     if (input.caseId) {
@@ -12632,7 +12643,8 @@ export class PrimaService {
       amountPaid: null,
       returnToWork: null,
       closedAt: null,
-      history: [{ at: now, by: user.name, what: `Claim started: ${SOCSO_TYPE_LABEL[input.type]}` }],
+      ...(coverageNote ? { coverageNote } : {}),
+      history: [{ at: now, by: user.name, what: `Claim started: ${SOCSO_TYPE_LABEL[input.type]}` }, ...(coverageNote ? [{ at: now, by: 'Prima', what: coverageNote }] : [])],
     };
     if (existing.some((x) => x.id === claim.id)) throw new BadRequest('A claim was just started. Wait a moment.');
     return this.store.transaction(async (tx) => {
@@ -18504,23 +18516,135 @@ export class PrimaService {
   }
 
   /** Each board member's person id and board post (BOARD_PAY_POSTS), from the accounts' posts. */
-  private async boardPostsOf(): Promise<Map<Id, string>> {
+  private async boardPostsOf(month: string = this.today().slice(0, 7)): Promise<Map<Id, string>> {
+    const s = await this.boardPaySettingsFor(month);
     const out = new Map<Id, string>();
+    if (!s.on) return out;
     for (const u of await this.store.list('users', {})) {
       if (!u.personId || u.integration) continue;
       const post = postOf(u);
-      if (post && (BOARD_PAY_POSTS as readonly string[]).includes(post)) out.set(u.personId, post);
+      if (post && (BOARD_PAY_POSTS as readonly string[]).includes(post) && (s.posts as string[]).includes(post)) out.set(u.personId, post);
     }
     return out;
   }
 
-  /** One person's board post, reading only their own accounts. */
-  private async boardPostOf(personId: Id): Promise<string | null> {
+  /** One person's board post under this month's board pay settings, reading only their own accounts. */
+  private async boardPostOf(personId: Id, month: string = this.today().slice(0, 7)): Promise<string | null> {
+    const s = await this.boardPaySettingsFor(month);
+    if (!s.on) return null;
     for (const u of await this.store.list('users', { personId: [personId] })) {
       const post = !u.integration ? postOf(u) : null;
-      if (post && (BOARD_PAY_POSTS as readonly string[]).includes(post)) return post;
+      if (post && (BOARD_PAY_POSTS as readonly string[]).includes(post) && (s.posts as string[]).includes(post)) return post;
     }
     return null;
+  }
+
+  /** A board member with no SOCSO this month (board pay on, their post covered, SOCSO off in the settings). */
+  private async boardNoSocso(personId: Id, month: string = this.today().slice(0, 7)): Promise<string | null> {
+    const post = await this.boardPostOf(personId, month);
+    return post && !(await this.boardPaySettingsFor(month)).socso ? post : null;
+  }
+
+  /** The Finance Director's board pay settings for a wage month (the 29 Nov 2026 default when none is set). */
+  private async boardPaySettingsFor(month: string): Promise<BoardPaySettings> {
+    const row = await this.store.get('finStatus', `fin-${GROUP_EMPLOYER_ID}`).catch(() => null);
+    return boardPayFor(row?.boardPay, month);
+  }
+
+  private boardPaySetter(user: User): boolean {
+    return !user.integration && (user.leadership === 'finance_director' || user.opsTier === 'ceo');
+  }
+
+  /**
+   * The board pay settings screen (Fauzan, 29 Nov 2026: "FD have button to on or off about board pay. Can change the
+   * amount or formula"): what is in force, the versions, and whether this user may change them.
+   */
+  async boardPayBoard(user: User) {
+    if (!this.boardPaySetter(user) && !this.staffPayRoleOf(user)) throw new AccessDenied('hr.pay', '(board pay settings)');
+    const month = this.today().slice(0, 7);
+    const row = await this.store.get('finStatus', `fin-${GROUP_EMPLOYER_ID}`).catch(() => null);
+    const inForce = boardPayFor(row?.boardPay, month);
+    // The month a change starts from unless the Finance Director picks another: this month, or the month after the
+    // last one already sent for approval or paid.
+    let startFrom = month;
+    for (const m of await this.boardPayLockedMonths()) if (m >= startFrom) startFrom = this.nextPeriod(m);
+    return {
+      month,
+      startFrom,
+      inForce,
+      summary: boardPaySummary(inForce),
+      defaults: BOARD_PAY_DEFAULT,
+      posts: BOARD_POST_KEYS.map((k) => ({ key: k, label: BOARD_POST_LABELS[k] })),
+      // All kept versions (at most 60): the screen works out the settings for the month picked from them.
+      versions: [...(row?.boardPay ?? [])].sort((a, b) => b.effectiveFrom.localeCompare(a.effectiveFrom) || b.at.localeCompare(a.at)),
+      canSet: this.boardPaySetter(user) && !!row,
+    };
+  }
+
+  /** Wage months whose staff pay paying a board post holder is past draft (sent for approval or paid), oldest first. */
+  private async boardPayLockedMonths(store: Pick<Store, 'list'> = this.store): Promise<string[]> {
+    const holders = new Set<Id>();
+    for (const u of await store.list('users', {})) {
+      const post = u.personId && !u.integration ? postOf(u) : null;
+      if (post && (BOARD_PAY_POSTS as readonly string[]).includes(post)) holders.add(u.personId!);
+    }
+    const runs = (await store.list('staffPayRuns', {})).filter((r) => r.stage !== 'draft' && r.lines.some((l) => holders.has(l.personId)));
+    return [...new Set(runs.map((r) => r.period))].sort();
+  }
+
+  /** The Finance Director (or the CEO) changes board pay from a wage month, with a reason. */
+  async setBoardPay(user: User, input: { effectiveFrom?: string; settings?: Partial<BoardPaySettings>; reason?: string }) {
+    if (!this.boardPaySetter(user)) throw new AccessDenied('hr.pay', '(only the Finance Director or the CEO sets board pay)');
+    const month = String(input.effectiveFrom ?? '');
+    if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) throw new BadRequest('Pick the month the change starts (YYYY-MM).');
+    if (month < this.prevPeriod(this.today().slice(0, 7))) throw new BadRequest('A change can start from last month at the earliest.');
+    const reason = String(input.reason ?? '').trim().slice(0, 500);
+    if (reason.length < 5) throw new BadRequest('Say why board pay changes.');
+    // Only the fields sent are changed (review, 30 Nov 2026): a change of the EPF share alone for December keeps the
+    // SOCSO, EIS and LINDUNG setting already scheduled for December, and every later scheduled change keeps its own.
+    const raw = input.settings ?? {};
+    const patch: Partial<BoardPaySettings> = {};
+    if (raw.on !== undefined) patch.on = raw.on;
+    if (raw.posts !== undefined) patch.posts = (Array.isArray(raw.posts) ? [...new Set(raw.posts)] : raw.posts) as BoardPaySettings['posts'];
+    if (raw.epfMode !== undefined) patch.epfMode = raw.epfMode as BoardPaySettings['epfMode'];
+    if (raw.epfValue !== undefined) patch.epfValue = Number(raw.epfValue);
+    if (raw.socso !== undefined) patch.socso = raw.socso;
+    const at = this.now();
+    const rowId = `fin-${GROUP_EMPLOYER_ID}`;
+    return this.store.transaction(async (tx) => {
+      await tx.lock?.('finStatus', rowId);
+      const row = await tx.get('finStatus', rowId);
+      if (!row) throw new BadRequest("PWVSB's Finance record is not set up yet, so board pay cannot be saved.");
+      const before = boardPayFor(row.boardPay, month);
+      const settings: BoardPaySettings = { ...before, ...patch };
+      const problem = boardPayProblem(settings);
+      if (problem) throw new BadRequest(problem);
+      const changed = boardPayChangedFields(before, patch);
+      if (!changed.length) throw new BadRequest('Nothing changed for that month.');
+      // Gap round 2 (29 Nov 2026): a month already sent for approval or paid is not changed under it.
+      const months = (await this.boardPayLockedMonths(tx)).filter((m) => m >= month);
+      if (months.length) throw new BadRequest(`Staff pay for ${months.join(', ')} is already sent for approval or paid. Start the change from ${this.nextPeriod(months[months.length - 1])}, or have that pay run sent back first.`);
+      const version: BoardPayVersion = { id: `bp-${month}-${sha256Hex(`${user.id}|${at}`).slice(0, 8)}`, effectiveFrom: month, ...settings, posts: [...settings.posts], changed, reason, by: user.name, byId: user.id, at };
+      const versions = [...(row.boardPay ?? []), version];
+      // A later scheduled change still sets its own fields; this one carries into it for the fields it leaves alone. Each
+      // later start month must still be a valid setting.
+      const later = [...new Set(versions.filter((v) => v.effectiveFrom > month).map((v) => v.effectiveFrom))].sort();
+      for (const m of later) {
+        const p = boardPayProblem(boardPayFor(versions, m));
+        if (p) throw new BadRequest(`From ${m} (a change already scheduled): ${p}`);
+      }
+      await tx.update('finStatus', rowId, { boardPay: versions.slice(-60) });
+      await tx.audit({
+        at,
+        actor: user.name,
+        companyId: null,
+        action: 'payroll.board_pay',
+        entity: 'fin_status',
+        entityId: rowId,
+        summary: `From ${month}, changed ${boardPayChangedWords(changed)}: ${boardPaySummary(settings)}. Was: ${boardPaySummary(before)}.${later.length ? ` Changes already scheduled from ${later.join(', ')} keep their own settings.` : ''} Reason: ${reason}`,
+      });
+      return version;
+    });
   }
 
   /** The PDPA officer files a driver's written consent to dashcam and health monitoring. */
@@ -31444,6 +31568,11 @@ export class PrimaService {
     return m === 1 ? `${y - 1}-12` : `${y}-${String(m - 1).padStart(2, '0')}`;
   }
 
+  private nextPeriod(period: string): string {
+    const [y, m] = period.split('-').map(Number);
+    return m === 12 ? `${y + 1}-01` : `${y}-${String(m + 1).padStart(2, '0')}`;
+  }
+
   /** The staff payroll screen: each employer's runs, what waits on whom, and the user's own payslips. */
   async staffPayroll(user: User) {
     const role = this.staffPayRoleOf(user);
@@ -31816,7 +31945,8 @@ export class PrimaService {
       for (const rv of (await this.store.list('payReviews', { companyId })).filter((x) => x.effectivePeriod === period && (x.status === 'consented' || x.status === 'applied')))
         for (const l of rv.lines.filter((x) => x.bonus > 0)) bonusMap.set(l.personId, [...(bonusMap.get(l.personId) ?? []), { id: `${rv.id}-${l.personId}`, label: `Bonus ${rv.year}`, amount: l.bonus }]);
     // Group board pay (Fauzan, 29 Nov 2026): the person's board post, from their account's post.
-    const boardPosts = await this.boardPostsOf();
+    const boardPosts = await this.boardPostsOf(period);
+    const boardPay = await this.boardPaySettingsFor(period);
     const lines = people
       .filter((p) => this.paidInPeriod(p, period))
       .sort((a, b) => a.staffNo.localeCompare(b.staffNo))
@@ -31854,6 +31984,7 @@ export class PrimaService {
           arrears: arrearsMap.get(p.id),
           bonus: bonusMap.get(p.id),
           boardPost: boardPosts.get(p.id) ?? null,
+          boardPay,
         });
         if (ot?.flags.length) built.flags = [...built.flags, ...ot.flags];
         return built;
@@ -32271,7 +32402,8 @@ export class PrimaService {
       rows = [
         header('PERKESO code', nos?.socso),
         ['Staff no', 'Name', 'IC / passport', 'SOCSO no', 'Wages', 'SOCSO employer', 'SOCSO employee', 'LINDUNG 24 Jam employee', 'EIS employer', 'EIS employee'],
-        ...run.lines.map((l) => [
+        // Group board pay: no SOCSO, EIS or LINDUNG, so not on the PERKESO list.
+        ...run.lines.filter((l) => !l.socsoOff).map((l) => [
           l.staffNo,
           l.name,
           member.ic(l.personId),
@@ -36927,6 +37059,13 @@ export class PrimaService {
       if (l.inputs !== staffPayInputsKey(p, run.period, types, unpaid)) moved.push(l.name);
     }
     if (moved.length && !changed) out.push(`Pay, allowances or unpaid leave changed for ${moved.join(', ')} since this month was calculated. Recalculate it first.`);
+    // Board pay settings changed by the Finance Director since this month was calculated.
+    {
+      const posts = await this.boardPostsOf(run.period);
+      const bp = await this.boardPaySettingsFor(run.period);
+      const boardMoved = run.lines.filter((l) => (l.board ?? '') !== boardPayLineKey(posts.get(l.personId) ?? null, bp)).map((l) => l.name);
+      if (boardMoved.length) out.push(`Board pay settings changed for ${boardMoved.join(', ')} since this month was calculated. Recalculate it first.`);
+    }
     // A one-off keeps the EPF, SOCSO, PCB and HRD ticks it was entered with; if HR changed the type since, the line is
     // stale (Arisha main retest, 4 Nov 2026). A submitted month is never changed: only drafts are checked and rebuilt.
     const ticks = (a: { epf?: boolean; socso?: boolean; pcb?: boolean; hrd?: boolean }) => [a.epf, a.socso, a.pcb, a.hrd].map((x) => (x === false ? 0 : 1)).join('');
@@ -36997,7 +37136,8 @@ export class PrimaService {
     const problems: string[] = [];
     if (!employerCode) problems.push('the PERKESO employer code (Staff payroll, Employer numbers)');
     const lines: string[] = [];
-    for (const l of run.lines) {
+    // Group board pay: directors have no SOCSO, EIS or LINDUNG, so they are left out of the PERKESO file.
+    for (const l of run.lines.filter((x) => !x.socsoOff)) {
       const p = people.get(l.personId);
       const foreign = l.nationality !== 'MY';
       const id = foreign ? p?.socsoNo ?? '' : full.get(l.personId) ?? '';
@@ -53774,7 +53914,59 @@ export class PrimaService {
   /** Where the data and file manager keeps bytes: the private file storage in the API, memory in the demo; null = off. */
   archiveBytes: ArchiveBytes | null = null;
   /** Data and file manager for old records (Fauzan, 23 Nov 2026). */
-  get archive(): ArchiveService { return new ArchiveService(this.store, () => this.now(), this.archiveBytes); }
+  get archive(): ArchiveService { return new ArchiveService(this.store, () => this.now(), this.archiveBytes, () => this.archiveKeepYears()); }
+
+  /** The keep periods in force: the PDPA officer's, or rule ARCHIVE-KEEP's proposals until set or installed. */
+  private async archiveKeepYears(): Promise<ArchiveKeepYears> {
+    if (this.store.hasTable && !(await this.store.hasTable('archiveKeep'))) return ARCHIVE_KEEP_DEFAULT();
+    const row = await this.store.get('archiveKeep', 'keep').catch(() => null);
+    return { ...ARCHIVE_KEEP_DEFAULT(), ...(row?.years ?? {}) };
+  }
+
+  private archiveKeepSetter(user: User): boolean {
+    return !user.integration && (this.pdpaRoleOf(user) === 'officer' || user.leadership === 'cos');
+  }
+
+  /** Keep periods for the file manager's folders (rule ARCHIVE-KEEP): what is in force and who may change it. */
+  async archiveKeepBoard(user: User) {
+    const installed = !this.store.hasTable || (await this.store.hasTable('archiveKeep'));
+    const row = installed ? await this.store.get('archiveKeep', 'keep').catch(() => null) : null;
+    return {
+      installed,
+      years: await this.archiveKeepYears(),
+      proposed: ARCHIVE_KEEP_DEFAULT(),
+      label: RULES.archiveKeep.label,
+      setBy: row ? { by: row.by, at: row.at } : null,
+      history: (row?.history ?? []).slice(-20).reverse(),
+      canSet: installed && this.archiveKeepSetter(user),
+    };
+  }
+
+  /** The PDPA officer or the Chief of Staff changes a folder's keep period, with a reason. */
+  async setArchiveKeep(user: User, input: { folder?: unknown; years?: unknown }, reason: unknown) {
+    if (!this.archiveKeepSetter(user)) throw new AccessDenied('view', '(the PDPA officer or the Chief of Staff sets keep periods)');
+    if (this.store.hasTable && !(await this.store.hasTable('archiveKeep'))) throw new BadRequest('Keep periods for papers are not installed in this database yet (module archive-keep-v1, run by the CEO).');
+    const folder = String(input.folder ?? '') as ArchiveFolder;
+    if (!(ARCHIVE_FOLDERS as readonly string[]).includes(folder)) throw new BadRequest('Choose a folder from the list.');
+    const { minYears, maxYears } = RULES.archiveKeep.value;
+    const years = input.years === null || input.years === '' ? null : Number(input.years);
+    if (years !== null && (!Number.isInteger(years) || years < minYears || years > maxYears)) throw new BadRequest(`Keep ${minYears} to ${maxYears} whole years, or with no end.`);
+    const why = String(reason ?? '').trim().slice(0, 300);
+    if (why.length < 5) throw new BadRequest('Give the reason for the change (for example, the law it follows).');
+    const at = this.now();
+    return this.store.transaction(async (tx) => {
+      await tx.lock?.('archiveKeep', 'keep');
+      const row = await tx.get('archiveKeep', 'keep');
+      const cur = { ...ARCHIVE_KEEP_DEFAULT(), ...(row?.years ?? {}) };
+      if (cur[folder] === years) throw new BadRequest('Nothing changed.');
+      const what = `${ARCHIVE_FOLDER_LABELS[folder].en}: ${cur[folder] == null ? 'no end' : `${cur[folder]} years`} to ${years == null ? 'no end' : `${years} years`}`;
+      const next = { id: 'keep' as const, years: { ...cur, [folder]: years }, by: user.name, byId: user.id, at, history: [...(row?.history ?? []), { at, by: user.name, what, reason: why }].slice(-100) };
+      if (row) await tx.update('archiveKeep', 'keep', next);
+      else await tx.insert('archiveKeep', next);
+      await tx.audit({ at, actor: user.name, companyId: null, action: 'archive.keep_period', entity: 'archive_keep', entityId: 'keep', summary: `Keep period changed: ${what}. Reason: ${why}` });
+      return next;
+    });
+  }
   /** Part AG, AG15: fixed rules for duplicates, gaps and clashes in staff, site and contract records. */
   get dataCleanup(): DataCleanupService { return new DataCleanupService(this.store, () => this.now()); }
   /** Upload, Key in and Download on every screen (Fauzan, 23 Nov 2026): every download is logged first. */

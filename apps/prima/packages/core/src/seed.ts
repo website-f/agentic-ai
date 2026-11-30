@@ -789,6 +789,7 @@ export function generateDataset(opts: SeedOptions): Dataset {
     actingHeads: [],
     siteKeys: [],
     webSessions: [],
+    archiveKeep: [],
     lostItems: [],
     mandatoryLeave: [],
     warrantyClaims: [],

@@ -1,5 +1,6 @@
 import { isLocked, markLocked, resetUse, takeLockedFlag, webSessionHeaders } from './web-session';
 import { invalidateDutyContext } from '../duty/context';
+import { setPostChoice, setViewAsTarget } from './view-as';
 import { type ExtractionStatus, type ExtractionRequest, type ExtractionPreview } from './it-extraction';
 import { type SharePointStatus, type SharePointCheck, type SharePointLibraries, type SharePointItems } from './connections';
 import { type Home, type User, type ClientLostReason, type EvidenceDoc, type ProofInput, type ReportDef, type FinCloseAction, type FinPackKind, type FinPaymentAction, type FinRequestAction, type CmsServiceKind, type GrowthMargin, type GrowthPanel, type FwPaper, type TenderAttendanceKind } from '@prima/core';
@@ -150,6 +151,8 @@ export class HttpApi implements Api {
 
   async signOut() {
     invalidateDutyContext();
+    setViewAsTarget(null, false);
+    setPostChoice(null, false);
     // In the office, signing out of Prima is signing out of the office (P99 for Prima-only people; P123 for everyone:
     // Prima is the app people open first, with the Agentic Office inside it).
     if (this.office) {
@@ -339,6 +342,12 @@ export class HttpApi implements Api {
 
   listUsers() {
     return this.call<User[]>('GET', '/auth/users');
+  }
+  viewAsStatus() {
+    return this.call<{ allowed: boolean; viewerId: string | null; viewingId: string | null }>('GET', '/view-as');
+  }
+  viewAsPeople() {
+    return this.call<Awaited<ReturnType<NonNullable<Api['viewAsPeople']>>>>('GET', '/view-as/people');
   }
   async signIn(userId: string): Promise<Me> {
     invalidateDutyContext();
@@ -1501,6 +1510,18 @@ export class HttpApi implements Api {
   archiveSetAside(id: string, reason: string) {
     return this.call<unknown>('POST', `/archive/files/${encodeURIComponent(id)}/set-aside`, { reason });
   }
+  archiveKeepLonger(id: string, until: string, reason: string) {
+    return this.call<unknown>('POST', `/archive/files/${encodeURIComponent(id)}/keep-longer`, { until, reason });
+  }
+  archiveTakeOut(id: string, reason: string) {
+    return this.call<unknown>('POST', `/archive/files/${encodeURIComponent(id)}/take-out`, { reason });
+  }
+  archiveKeepBoard() {
+    return this.call<Awaited<ReturnType<Api['archiveKeepBoard']>>>('GET', '/archive/keep');
+  }
+  setArchiveKeep(folder: string, years: number | null, reason: string) {
+    return this.call<unknown>('POST', '/archive/keep', { folder, years, reason });
+  }
   archiveAboutSearch(q: string) {
     return this.call<Awaited<ReturnType<Api['archiveAboutSearch']>>>('GET', `/archive/about?q=${encodeURIComponent(q)}`);
   }
@@ -2387,6 +2408,12 @@ export class HttpApi implements Api {
   }
   recordPayConsent(personId: string, body: Parameters<Api['recordPayConsent']>[1]) {
     return this.call<unknown>('POST', `/guard-pay/consent/${encodeURIComponent(personId)}`, body);
+  }
+  boardPayBoard() {
+    return this.call<Awaited<ReturnType<Api['boardPayBoard']>>>('GET', '/staff-pay/board-pay');
+  }
+  setBoardPay(body: Parameters<Api['setBoardPay']>[0]) {
+    return this.call<unknown>('POST', '/staff-pay/board-pay', body);
   }
   statutoryBoard() {
     return this.call<Awaited<ReturnType<Api['statutoryBoard']>>>('GET', '/statutory');

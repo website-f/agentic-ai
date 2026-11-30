@@ -40,6 +40,7 @@ const step = (name, ok) => { if (!ok) failed++; console.log(`${ok ? 'PASS' : 'FA
       const visible = async () => { for (const x of await p.getByRole('button', { name, exact: true }).all()) if (await x.isVisible()) return x; return null; };
       let btn = await visible();
       if (!btn) { const more = p.getByRole('button', { name: 'More', exact: true }); if (await more.count()) { await more.last().click(); await p.waitForTimeout(600); } btn = await visible(); }
+      if (!btn) for (const h of await p.locator('[data-nav-section][aria-expanded="false"]').all()) { if (!(await h.isVisible())) continue; await h.click(); await p.waitForTimeout(200); btn = await visible(); if (btn) break; }
       if (!btn) { await p.screenshot({ path: `${S}/nav-missing-${name.replace(/\W+/g, '-')}.png` }); throw new Error('No visible button ' + name); }
       await btn.click({ timeout: 3000 }).catch(() => btn.evaluate((e) => e.click()));
       await p.waitForTimeout(1500);

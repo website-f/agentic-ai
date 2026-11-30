@@ -34,6 +34,9 @@ COPY apps/api/src/connections-mail/job-email-v2.sql apps/api/src/connections-mai
 COPY ops/base-transition ops/base-transition
 COPY ops/existing-admin ops/existing-admin
 COPY ops/combined-upgrade ops/combined-upgrade
+COPY ops/staging-catch-up ops/staging-catch-up
+COPY ops/staging-test-guard ops/staging-test-guard
+COPY ops/staging-office-account ops/staging-office-account
 USER node
 EXPOSE 3000
 WORKDIR /app/apps/api

@@ -41,7 +41,7 @@ jobs:
         with:
           node-version: 22
           cache: npm
-      - run: node --test scripts/staging-schema-gate.test.mjs scripts/release-workflow-contract.test.mjs scripts/arisha-readiness.test.mjs scripts/arisha-wording.test.mjs scripts/arisha-screens.test.mjs
+      - run: node --test scripts/staging-schema-gate.test.mjs scripts/release-workflow-contract.test.mjs scripts/arisha-readiness.test.mjs scripts/arisha-wording.test.mjs scripts/arisha-screens.test.mjs scripts/guard-phone-staging.test.mjs
       - run: npm ci
       - name: Test item readiness gate and scanner cancellation (mock APIs, no camera hardware)
         run: |
@@ -309,6 +309,13 @@ jobs:
       - run: node --test ops/combined-upgrade/cli.test.cjs
       - name: Rehearse the stage 2 upgrade command on fresh disposable PostgreSQL only
         run: node --test ops/combined-upgrade/combined-upgrade.pg.test.cjs
+      - run: node --test ops/staging-catch-up/catch-up.test.cjs
+      - name: Rehearse the whole staging catch-up (owner handover, base, every module) on fresh disposable PostgreSQL only
+        run: node --test --test-concurrency=1 ops/staging-catch-up/catch-up.pg.test.cjs
+      - name: Rehearse the staging test guard step as the restricted owner on fresh disposable PostgreSQL only
+        run: node --test --test-concurrency=1 ops/staging-test-guard/test-guard.pg.test.cjs
+      - name: Rehearse the staging office account step as the restricted owner on fresh disposable PostgreSQL only
+        run: node --test --test-concurrency=1 ops/staging-office-account/office-account.pg.test.cjs
 
   combined_script_regressions:
     runs-on: ubuntu-24.04

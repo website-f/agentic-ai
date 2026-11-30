@@ -1393,6 +1393,8 @@ export interface SocsoClaim {
   status: SocsoStatus;
   /** When it happened, and when the company was told: the 48-hour clock for Form 34 starts at toldAt. */
   incidentAt: IsoDateTime;
+  /** Set when board pay settings for the accident's month took no SOCSO: HR verifies cover before filing. */
+  coverageNote?: string;
   toldAt: IsoDateTime;
   place: string;
   description: string;
@@ -3828,6 +3830,8 @@ export interface Dataset {
   siteKeys: SiteKey[];
   /** Signed-in computers (Fauzan, 29 Nov 2026; module web-sessions-v1): one line per signed-in browser tab. */
   webSessions: import('./web-sessions').WebSession[];
+  /** Keep periods for the data and file manager's folders (rule ARCHIVE-KEEP; module archive-keep-v1). One row, id 'keep'. */
+  archiveKeep: { id: 'keep'; years: import('./archive').ArchiveKeepYears; by: string; byId: Id; at: IsoDateTime; history: { at: IsoDateTime; by: string; what: string; reason: string }[] }[];
   lostItems: LostItem[];
   mandatoryLeave: MandatoryLeaveSetting[];
   warrantyClaims: import('./warranty-claims').WarrantyClaim[];
@@ -4699,6 +4703,8 @@ export interface StaffPayLine {
   epfEeBorne?: number;
   /** Group board pay: directors need no SOCSO, so no SOCSO, EIS or LINDUNG (Fauzan, 29 Nov 2026). */
   socsoOff?: boolean;
+  /** Group board pay: the post and settings the line was worked out with (boardPayLineKey). */
+  board?: string;
   socsoEe: number;
   socsoEr: number;
   /** LINDUNG 24 Jam, employee only, kept apart from normal SOCSO (Fauzan, 27 Oct 2026). */
@@ -5543,6 +5549,8 @@ export interface FinStatus {
   employerNos?: { epf: string | null; socso: string | null; lhdnE: string | null; hrd: string | null; set: { by: string; byId: Id; at: IsoDateTime } } | null;
   /** P128: contribution files made from an uploaded salary sheet (PERKESO text file and converter, EPF list), newest first. */
   contributionFiles?: import('./contribution-files').ContribFileRecord[];
+  /** Group board pay settings set by the Finance Director (kept on PWVSB's own row only; board-pay.ts). */
+  boardPay?: import('./board-pay').BoardPayVersion[];
   /** Insurance guarantees (IG) and bank guarantees (BG) with their cash collateral (Fauzan, 2 Nov 2026). */
   guarantees?: FinGuarantee[];
   /** Deposits and retention sums held by clients (Fauzan, 2 Nov 2026: suggestion 3). */

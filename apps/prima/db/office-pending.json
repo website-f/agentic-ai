@@ -132,6 +132,11 @@
     {
       "file": "web-sessions-v1.sql",
       "marker": "to_regclass('prima.web_sessions') IS NOT NULL"
+    },
+    {
+      "file": "archive-keep-v1.sql",
+      "marker": "to_regclass('prima.archive_keep') IS NOT NULL",
+      "why": "P153 (Fitri, 30 Nov 2026: upstream 77e42969 merged, 'make sure all is intact, wired up'): keep periods per Old files folder (rule ARCHIVE-KEEP); after archive-v1."
     }
   ]
 }

@@ -10,9 +10,10 @@ import * as metrics from '../src/it-workflow-metrics-readiness';
 import * as mail from '../src/connections-mail/pg-job-email-store';
 import * as centralAdmin from '../src/central-admin-readiness';
 import * as items from '../src/item-register-readiness';
-import {releaseCatalogState,moduleCatalogProblems,fingerprintProblems,RELEASE_MODULE_IDS} from '../src/release-catalog';
+import {releaseCatalogState,moduleCatalogProblems,RELEASE_MODULE_IDS} from '../src/release-catalog';
+import {FINGERPRINT_QUERY,MODULE_FINGERPRINTS,MODULE_OVERLAYS} from '../src/release-module-fingerprints';
+import {fingerprintProblems} from '../src/release-catalog';
 import {OFFICE_PENDING_ALLOWANCES} from '../src/office-module-allowances';
-import {FINGERPRINT_QUERY,MODULE_FINGERPRINTS} from '../src/release-module-fingerprints';
 const allFingerprints=()=>Object.values(MODULE_FINGERPRINTS).flatMap(f=>Object.entries(f).map(([k,v])=>({k,v})));
 const hash='a'.repeat(64);
 afterEach(()=>mock.restoreAll());
@@ -60,6 +61,23 @@ it('a fingerprinted module with one missing or changed catalogue entry fails onl
     const f=fixture({catalog});const r=await releaseCatalogState(f.pool,{baseSha256:hash});assert.equal(r.ready,false);assert.equal(r.modules.time_slip.ready,false);
     assert.deepEqual(r.codes,['RELEASE_TIME_SLIP_NOT_READY']);assert(!JSON.stringify(r).includes(drop));
   }
+});
+// Staging catch-up (Fauzan, 30 Nov 2026): a reviewed off-list module that changes a release module's walls is accepted
+// whole, never part-applied, and never lets an unrelated extra policy through.
+const withOverlay=(file:string,drop?:string)=>{const o=MODULE_OVERLAYS[file];const m=new Map(allFingerprints().map(r=>[r.k,r.v] as [string,string|null]));for(const [k,v] of Object.entries(o))if(k!==drop)m.set(k,v);return [...m].filter(([,v])=>v!==null).map(([k,v])=>({k,v:v as string}));};
+const touched=(file:string)=>Object.keys(MODULE_FINGERPRINTS).filter(id=>Object.keys(MODULE_OVERLAYS[file]).some(k=>{const t=Object.keys(MODULE_FINGERPRINTS[id]).filter(x=>x.startsWith('table:')).map(x=>x.slice(6));return k in MODULE_FINGERPRINTS[id]||t.includes(k.split(':')[1].split('.')[0]);}));
+it('the reviewed wall overlays are the four expected modules and each touches a release module',()=>{
+  assert.deepEqual(Object.keys(MODULE_OVERLAYS),['db/modules/arms-keeper-v1.sql','db/modules/bulk-load-ok-v1.sql','db/modules/business-walls-v1.sql','db/modules/cos-cover-v1.sql']);
+  for(const f of Object.keys(MODULE_OVERLAYS))assert(touched(f).length>0,f);
+});
+for(const file of Object.keys(MODULE_OVERLAYS))it('overlay applied whole passes, part-applied fails: '+file,async()=>{
+  const ids=touched(file);
+  for(const id of ids)assert.deepEqual(await fingerprintProblems(fixture({catalog:withOverlay(file)}).client as never,id),[],id);
+  const keys=Object.keys(MODULE_OVERLAYS[file]);
+  if(keys.length>1)for(const drop of keys){const probs=(await Promise.all(ids.map(id=>fingerprintProblems(fixture({catalog:withOverlay(file,drop)}).client as never,id)))).flat();assert(probs.length>0,drop);}
+  const own=ids.flatMap(id=>Object.keys(MODULE_FINGERPRINTS[id]).filter(x=>x.startsWith('table:')));if(!own.length)return; // policies only on base tables (special_ops)
+  const extra=withOverlay(file);const t=own[0].slice(6);extra.push({k:`policy:${t}.allow_all`,v:'*,permissive,roles=public,using=x,check=x'});
+  assert((await Promise.all(ids.map(id=>fingerprintProblems(fixture({catalog:extra}).client as never,id)))).flat().some(p=>p.includes('allow_all')));
 });
 
 // Agentic Office (P151): the go-ahead modules change release entries (arms-keeper-v1 restates arms_wall, cos-cover-v1 adds

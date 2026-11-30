@@ -3,6 +3,8 @@
  * person last used it. Every request to the Prima API carries both, so the server can lock a tab left alone and sign a
  * tab out from another device. Only a key press, click, touch or scroll counts as use; background refreshes do not.
  */
+import { viewAsHeaders } from './view-as';
+
 const ID_KEY = 'prima-web-session';
 const LOCKED_KEY = 'prima-web-locked';
 let lastUse = Date.now();
@@ -46,7 +48,8 @@ export function idleSeconds(): number {
 }
 
 export function webSessionHeaders(): Record<string, string> {
-  return { 'x-prima-session': webSessionId(), 'x-prima-idle': String(idleSeconds()), 'x-prima-device': browserLabel() };
+  // Staging View as (api/view-as.ts) rides with the same headers, so every request of the tab carries it.
+  return { 'x-prima-session': webSessionId(), 'x-prima-idle': String(idleSeconds()), 'x-prima-device': browserLabel(), ...viewAsHeaders() };
 }
 
 /** After a lock or a remote sign-out: forget this tab's id, and ask Microsoft for the password at the next sign-in. */

@@ -95,6 +95,14 @@ describe('API over HTTP with Microsoft sign-in', () => {
     assert.equal((await call('/api/auth/dev-login', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{"userId":"u-fauzan"}' })).status, 403);
   });
 
+  it('refuses a file whose contents are not what its label says, before any screen sees it (security review, 30 Nov 2026)', async () => {
+    const page = Buffer.from('<html><script>alert(1)</script></html>').toString('base64');
+    const r = await call('/api/me', { method: 'POST', as: token(CEO), headers: { 'content-type': 'application/json' }, body: JSON.stringify({ proof: [{ name: 'slip.pdf', data: `data:application/pdf;base64,${page}` }] }) });
+    assert.equal(r.status, 400);
+    assert.match(r.body.message, /says it is a PDF but its contents are not/);
+    assert.doesNotMatch(r.text, /script/);
+  });
+
   it('refuses every screen without a valid Microsoft sign-in', async () => {
     assert.equal((await call('/api/me')).status, 401);
     assert.equal((await call('/api/group/overview')).status, 401);

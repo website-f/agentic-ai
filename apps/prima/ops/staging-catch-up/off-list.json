@@ -1,0 +1,231 @@
+{
+  "version": 1,
+  "note": "Off-list modules (not in db/release-manifest.json) the staging catch-up job installs after the base and the release list, in this order. Each file's sha256 is pinned; scripts/staging-catch-up check keeps this list complete.",
+  "install": [
+    {
+      "file": "db/modules/accounts-access-v1.sql",
+      "sha256": "9aee8b0569ef16a1098c64500249c7dcdf6803b40338b92efe269a3fe6f11b59"
+    },
+    {
+      "file": "db/modules/act-investigation-wall-v1.sql",
+      "sha256": "61232a03c6585d233577958be62f4fef6864daf3292490f156156faf4147842f"
+    },
+    {
+      "file": "db/modules/act-timings-published-v1.sql",
+      "sha256": "134f9ad996469513f43b4b6a31755137c646dc9cbe0549111680f6c056cf984d"
+    },
+    {
+      "file": "db/modules/ai-budget-v1.sql",
+      "sha256": "f67d6a10a17325f4ac4729cb522bc1f705dd2e775965011a061e72d456f207be"
+    },
+    {
+      "file": "db/modules/am-rental-v1.sql",
+      "sha256": "d7cc6509b92f89a7d00995d6e64d43d68bdd3d29a7906d328f1da0c894cd4322"
+    },
+    {
+      "file": "db/modules/archive-v1.sql",
+      "sha256": "fa6c7b695491f9a97d0984506fac6ea2b67a50904762c9e52f2c89d132444d25"
+    },
+    {
+      "file": "db/modules/archive-keep-v1.sql",
+      "sha256": "6d72ad057c7568b1b1d53a5f061837a009c123bd13d4ea63aa30477fc8bb003b"
+    },
+    {
+      "file": "db/modules/arms-policies-v1.sql",
+      "sha256": "532683b3b071295c3c5ed0335266651afa192a55fee0fa15a37ac00637e865fb"
+    },
+    {
+      "file": "db/modules/assistant-v1.sql",
+      "sha256": "fda83cbb631a0f2cdf52447baa3b4a5031c66bc851e340610bfd12630b7115d6"
+    },
+    {
+      "file": "db/modules/auto-reports-v1.sql",
+      "sha256": "cdc1910f44dc47f6b9b9cc54e689a82aac2958ee5376ec91bd7f562e10d9beb8"
+    },
+    {
+      "file": "db/modules/central-admin-legal-holds-v2.sql",
+      "sha256": "58812d1a33d48181301c0edbffc067c0fb2876e414427f2446f655df89dcd1af"
+    },
+    {
+      "file": "db/modules/company-add-v1.sql",
+      "sha256": "84c4526ffd2a33b64f91a02f6ec3909a420291d0cf90f16230f602e87045d9d5"
+    },
+    {
+      "file": "db/modules/company-names-v1.sql",
+      "sha256": "51081deb8ab00520ad7639b8cb67fed03691878a65d912fceb215a424f248ddb"
+    },
+    {
+      "file": "db/modules/company-papers-v1.sql",
+      "sha256": "8140d6ea1390eb96a0d1bf2a1b89a6728922486b746810e783cdd26aa6ab42d7"
+    },
+    {
+      "file": "db/modules/duty-registers-v1.sql",
+      "sha256": "da5c8af99826286f023b8a02c0887526e88bf63c62b8a33ec1d7037bc5190d08"
+    },
+    {
+      "file": "db/modules/fin-payments-v1.sql",
+      "sha256": "4828f0ff41a46497778541afe2cd8610ca16ff16d6f01447fd5f46187b74deb5"
+    },
+    {
+      "file": "db/modules/five-gaps-v1.sql",
+      "sha256": "bcbfb00286069ce42cac8ebdf4e87b0b0a130b91e968b8b1c22002313e12ef4d"
+    },
+    {
+      "file": "db/modules/fleet-records-v1.sql",
+      "sha256": "c62f846a5abc4172629d33b91ae9b53cf638fe31a2765ad9fff471109c733ae7"
+    },
+    {
+      "file": "db/modules/fw-gaps-v1.sql",
+      "sha256": "0f988d7bae6968e72483e3c735a2cdcb6d6ca75a22d2c9b246148e16b7a3a70b"
+    },
+    {
+      "file": "db/modules/fw-moves-v1.sql",
+      "sha256": "1e30ccd17a0f5f078ea35e90373fba49854fbe7ab759d45b3f180a654cfd5b5b"
+    },
+    {
+      "file": "db/modules/group-monthly-v1.sql",
+      "sha256": "94dc55213f6eafa9ab15c821f9b2dcaf524113a8b11c321e7e07e4291a1d871b"
+    },
+    {
+      "file": "db/modules/hr-lists-v1.sql",
+      "sha256": "0c5f505892453b9c4c68eb028aece7dfdbee41de0882f9f04a0ade08e9c5fc77"
+    },
+    {
+      "file": "db/modules/integrity-v1.sql",
+      "sha256": "862f86db1616d8f8ec1710da54218380afbfd81575bab4c362ace1de52585ff7"
+    },
+    {
+      "file": "db/modules/inventory-control-v1.sql",
+      "sha256": "49e79ff57835e9b2e097fda4033b3b97b61c533c85d1519d635b54cc3ccabaa1"
+    },
+    {
+      "file": "db/modules/it-gaps-v1.sql",
+      "sha256": "52e76537a6c78f6ceb259486abbfb9f0ca0c5fcd3dab91039876c3ea0c93a748"
+    },
+    {
+      "file": "db/modules/it-policies-v1.sql",
+      "sha256": "d0e85a474925d0b58a4b1a35c431e1ada74cf7e2ff107f1abb5bbcb179799459"
+    },
+    {
+      "file": "db/modules/kdn-renewal-v1.sql",
+      "sha256": "a75e2e678e2fe5d41c514cda38b0599e078e9964f5eadd33c926d7069c90a7f0"
+    },
+    {
+      "file": "db/modules/m365-usage-v1.sql",
+      "sha256": "3c15d6cfbca061ef2a9433bfca5c979fc051f7be26f14d2eaf507d04f45f3518"
+    },
+    {
+      "file": "db/modules/marketing-accounts-v1.sql",
+      "sha256": "745e31b7ba6e211cc10347da8b6304354fb0119d7571de4f61e9575f82bd21f2"
+    },
+    {
+      "file": "db/modules/finance-account-manager-v1.sql",
+      "sha256": "a6e75800a5c38aaefef7b62d0ca2983ce3541030787bf07a4507ffc811624fb6"
+    },
+    {
+      "file": "db/modules/office-am-v1.sql",
+      "sha256": "63b80b222214cbe54899a13ca25bc22cf9423117f81654ffb2ab96e4b32271a7"
+    },
+    {
+      "file": "db/modules/office-am-buy-v1.sql",
+      "sha256": "598c0342ca5fca08dd4d807846ea6d72658922cec4c152204f706f7cc3799210"
+    },
+    {
+      "file": "db/modules/org-lines-v1.sql",
+      "sha256": "f49f8ac08fe6f25a1bd135204c1eadaa96cbb35edadcc1cebb8567f644dfccc3"
+    },
+    {
+      "file": "db/modules/paper-consent-v1.sql",
+      "sha256": "f2683039f40234e8ef8c130b02555eef5ccf1c3a535f8a1ccafac232fb92939d"
+    },
+    {
+      "file": "db/modules/pay-review-v1.sql",
+      "sha256": "cde59a0457d1188d3928b2dbd821fe9d2874d7df876540f2dc434c4fa6ea8e53"
+    },
+    {
+      "file": "db/modules/pdpa-officer-v1.sql",
+      "sha256": "5110a248b697ba9b140c2c50843e4360be70f76ff45409e7e555ee2f0080a6e7"
+    },
+    {
+      "file": "db/modules/problem-reports-v1.sql",
+      "sha256": "dcef407b4f7a72906c9c496373f53b9bd77907ab60217a5a240eda96a766f60b"
+    },
+    {
+      "file": "db/modules/request-types-v1.sql",
+      "sha256": "fd1231aa34bdaa54ee16bb9b586038447aba38a1667881620c0b329d008d7e16"
+    },
+    {
+      "file": "db/modules/shared-logins-v1.sql",
+      "sha256": "dd551c2137e3d7275e05a6905526096f1f961437388f3f6848c3d5e59332b192"
+    },
+    {
+      "file": "db/modules/short-stays-v1.sql",
+      "sha256": "673f19b39eaa6058b8d391e48fa5013a192aa8b0e6acf93862a29c94a1d4f69e"
+    },
+    {
+      "file": "db/modules/site-pnl-v1.sql",
+      "sha256": "ac8cbf3caa687a7cdeb1c892ab30151a4b7f4477bf6d03380740a284bc25bed7"
+    },
+    {
+      "file": "db/modules/staff-ot-claims-v1.sql",
+      "sha256": "b5a12d5fd0ec0c2499fb9822ea4d5581405f655b6a55ab0441c3a69aa6ffd8f6"
+    },
+    {
+      "file": "db/modules/staff-posts-v1.sql",
+      "sha256": "3aea24f9bfe44e2b76d93e2df77ddd7727dd39f8a388e50143bdb1ba98f371ae"
+    },
+    {
+      "file": "db/modules/team-training-v1.sql",
+      "sha256": "82799431b6201ccb19492c2bf40aaaebddb6a3e044d41636e8a94e3b9ecac0e6"
+    },
+    {
+      "file": "db/modules/toolbox-v1.sql",
+      "sha256": "e34fd01d8198362a3b1d0b6b1d68426078fbaba2c76dcb2b33054c93e4d49786"
+    },
+    {
+      "file": "db/modules/uniform-requests-v1.sql",
+      "sha256": "01f13ea814e72d0940bf5767ff9e530d2edc088090c566579f700265fa374103"
+    },
+    {
+      "file": "db/modules/warranty-claims-v1.sql",
+      "sha256": "746ad3132ecebea5723284d8a72806894bc01f4c925a3a055847ca65bdc5fbcb"
+    },
+    {
+      "file": "db/modules/web-sessions-v1.sql",
+      "sha256": "6a111bb1377016842443ddc1665f0f2060af9508396e5af7a04bcc3929a6e464"
+    },
+    {
+      "file": "db/modules/arms-keeper-v1.sql",
+      "sha256": "dffdbb508a38ddbe9e757e0363df5dcfbacc6843a40f8ac1ded41ef2e8d35fe2"
+    },
+    {
+      "file": "db/modules/bulk-load-ok-v1.sql",
+      "sha256": "a1fee716579af2b66a5621bef97eb74d5bc391b349f0e2a28bdee650632d07d6"
+    },
+    {
+      "file": "db/modules/business-walls-v1.sql",
+      "sha256": "5f0e1363dd3fd5ebf03e59a85caee69923c3911b27bc46b184b5e048dedb13f8"
+    },
+    {
+      "file": "db/modules/cos-cover-v1.sql",
+      "sha256": "a47c7ada6f11d255e77596354e636aea8d633fb0257c1d0f4454b26d2c3c61fa"
+    },
+    {
+      "file": "db/modules/more-walls-v1.sql",
+      "sha256": "55326eff9f5a3ae9ce4dcfa8aa34b6c34d5fc4712e6db13d27748299ac88cb4a"
+    },
+    {
+      "file": "db/modules/guard-roster-v1.sql",
+      "sha256": "9b6c06e56a293533c76645e457e93b9b53865b666213c58926d4508307bf5a4e"
+    },
+    {
+      "file": "db/modules/guard-pay-preparers-v1.sql",
+      "sha256": "97c0dc0016fe2e5d1221b63666bc6ef760ea9659314b216a848e9d0ad54445eb"
+    },
+    {
+      "file": "db/modules/sql-posting-v1.sql",
+      "sha256": "67b1d38baa7b3317f3bb7d79dc3f4cd1e4276e84652b65439907424245872e50"
+    }
+  ],
+  "heldBack": []
+}

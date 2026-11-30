@@ -1,4 +1,5 @@
 import { staffZakatPreview, staffZakatInputKey } from './staff-zakat-guards';
+import { boardEpfBorne, type BoardPaySettings } from './board-pay';
 import { RULES } from "./rules";
 import { minimumWageFor } from "./hr-payroll-checks";
 import { minimumWageShort } from "./hr-payroll-checks";
@@ -213,6 +214,8 @@ export interface StaffPayInput {
   recoveries?: number;
   /** Group board pay (BOARD_PAY_POSTS): the company pays the EPF employee share instead of deducting it. */
   epfBorne?: boolean;
+  /** How much of it the company pays (the Finance Director's board pay settings); the whole share when not given. */
+  epfBorneRule?: Pick<BoardPaySettings, 'epfMode' | 'epfValue'>;
   /** Group board pay (Fauzan, 29 Nov 2026: "directors no need socso"): no SOCSO, EIS or LINDUNG is worked out. */
   socsoOff?: boolean;
 }
@@ -238,8 +241,10 @@ export function staffPaySums(i: StaffPayInput) {
   const others = otherShares(st, gross, 0, i.age, i.nationality);
   const othersEe = r2(others.reduce((n, o) => n + o.ee, 0));
   // Board pay: the EPF employee share is still the member's share at KWSP, but the company pays it.
-  const epfEeBorne = i.epfBorne ? epf.ee : 0;
-  const pcbBeforeZakat = i.pcbEntered ?? pcbEstimate(taxable, epf.ee, socso.ee + eis.ee, i.period);
+  const epfEeBorne = i.epfBorne ? boardEpfBorne(epf.ee, i.epfBorneRule ?? { epfMode: 'full', epfValue: 100 }) : 0;
+  // LHDN counts an employee share the employer pays as the employee's income (gap round, 29 Nov 2026), so the PCB
+  // estimate is worked on it too. The real PCB still comes from e-PCB.
+  const pcbBeforeZakat = i.pcbEntered ?? pcbEstimate(r2(taxable + epfEeBorne), epf.ee, socso.ee + eis.ee, i.period);
   const zakat = r2(Math.max(0, gross) * Math.max(0, i.zakatPercent ?? 0) / 100);
   const pcb = r2(Math.max(0, pcbBeforeZakat - zakat));
   const deductions = r2(epf.ee - epfEeBorne + socso.ee + lindung.ee + eis.ee + pcb + zakat + othersEe + Math.max(0, i.recoveries ?? 0));
@@ -286,6 +291,12 @@ export function periodEnd(period: string): string {
  * their types, the days employed in the month, unpaid leave days, and the facts the contribution rates depend on. A draft
  * whose lines no longer match is stale and must be recalculated before it is submitted.
  */
+/** What a board line was worked out with, so a draft made before the Finance Director changed the settings is redone. */
+export function boardPayLineKey(post: string | null, s: BoardPaySettings | null): string {
+  if (!post || !s || !s.on || !(s.posts as string[]).includes(post)) return '';
+  return JSON.stringify([post, s.epfMode, s.epfValue, s.socso]);
+}
+
 export function staffPayInputsKey(p: Person, period: string, types: AllowanceType[] | undefined, unpaidDays: number): string {
   const end = periodEnd(period);
   const start = `${period}-01`;
@@ -377,6 +388,8 @@ export function buildStaffPayLine(args: {
   bonus?: { id: string; label: string; amount: number }[];
   /** Group board pay (BOARD_PAY_POSTS, Fauzan 29 Nov 2026): the person's post, when it is a board post. */
   boardPost?: string | null;
+  /** The Finance Director's board pay settings for the month (used only with boardPost). */
+  boardPay?: BoardPaySettings;
 }): StaffPayLine {
   const { person: p, period } = args;
   const zakatChoice = staffZakatPreview(p, period);
@@ -438,7 +451,8 @@ export function buildStaffPayLine(args: {
     statutory: args.statutory,
     zakatPercent: zakatChoice.percent,
     epfBorne: !!args.boardPost,
-    socsoOff: !!args.boardPost,
+    epfBorneRule: args.boardPay ? { epfMode: args.boardPay.epfMode, epfValue: args.boardPay.epfValue } : undefined,
+    socsoOff: !!args.boardPost && args.boardPay?.socso !== true,
   };
   // Review B2 (Fauzan, 11 Nov 2026 round 3 Q3): employer recoveries (stay damage, item damage or loss) together never
   // take more than half of gross pay; EPF, SOCSO, EIS, PCB and zakat are outside that limit. Recoveries are taken in
@@ -510,6 +524,7 @@ export function buildStaffPayLine(args: {
   // the flag on my view only"); staffPayRun shows it as ceoChecks, never on the line's flags.
   return {
     personId: p.id,
+    ...(args.boardPost && args.boardPay ? { board: boardPayLineKey(args.boardPost, args.boardPay) } : {}),
     staffNo: p.staffNo,
     name: p.name,
     ...(parts.some((r) => r.amount > 0)

@@ -80,6 +80,7 @@ export * from './fw';
 export * from './clients';
 export * from './crm';
 export * from './payroll';
+export * from './board-pay';
 export * from './statutory';
 export * from './pay-formulas';
 export * from './site-hours';

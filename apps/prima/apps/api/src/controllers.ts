@@ -38,6 +38,7 @@ import { ItemPdfError, readItemReportPdf } from './item-report-pdf';
 import { ContribFileError, contribFileGrids } from './contrib-file-read';
 import type { PayKey } from '@prima/core';
 import { Db, schemaState } from './db';
+import { viewAsOf } from './view-as';
 import { FaceEngine, faceEngineConfig, issueFaceChallenge, openFaceChallenge } from './face-engine';
 import { BadRequest as CoreBadRequest } from '@prima/core';
 import { shareBase, shareCsp, shareGonePage, shareReportPage, shareSecret, shareSentPage, signShare, verifyShare } from './share-links';
@@ -3728,6 +3729,24 @@ export class AppController {
     );
   }
 
+  // Group board pay settings: the Finance Director (or the CEO) sets them by month (Fauzan, 29 Nov 2026).
+  @Get('staff-pay/board-pay')
+  boardPayBoard(@UserId() uid: string) {
+    return this.db.asUser(uid, (svc, u) => svc.boardPayBoard(u));
+  }
+
+  @Post('staff-pay/board-pay')
+  setBoardPay(@UserId() uid: string, @Body() b: Record<string, unknown>) {
+    if (JSON.stringify(b ?? {}).length > 4000) throw new BadRequestException('too large');
+    return this.db.asUser(uid, (svc, u) =>
+      svc.setBoardPay(u, {
+        effectiveFrom: str(b.effectiveFrom, 'effectiveFrom', 7),
+        settings: b.settings as Parameters<typeof svc.setBoardPay>[1]['settings'],
+        reason: b.reason == null ? '' : str(b.reason, 'reason', 500),
+      }),
+    );
+  }
+
   // Statutory rates and new contribution types: the CEO sets them by month (Fauzan, 6 Nov 2026).
   @Get('statutory')
   statutoryBoard(@UserId() uid: string) {
@@ -4512,7 +4531,7 @@ export class AppController {
         folder: q?.folder ? str(q.folder, 'folder', 20) : undefined,
         year: q?.year && /^\d{4}$/.test(q.year) ? Number(q.year) : undefined,
         q: q?.q ? str(q.q, 'q', 80) : undefined,
-        status: status === 'filed' || status === 'to_check' || status === 'set_aside' || status === 'mine' || status === 'to_sort' ? status : undefined,
+        status: status === 'filed' || status === 'to_check' || status === 'set_aside' || status === 'mine' || status === 'to_sort' || status === 'past_keep' ? status : undefined,
         about: q?.about && /^(person|company|site|vehicle|policy|licence):[A-Za-z0-9_.:-]{1,100}$/.test(q.about) ? q.about : undefined,
         page: q?.page && /^\d{1,4}$/.test(q.page) ? Number(q.page) : 0,
       }),
@@ -4568,6 +4587,27 @@ export class AppController {
   @Get('archive/files/:id/proposals')
   archiveProposals(@UserId() uid: string, @Param('id') id: string) {
     return this.db.asUser(uid, (svc, u) => svc.archive.proposals(u, id.slice(0, 80)));
+  }
+
+  // Keep periods (rule ARCHIVE-KEEP, Fauzan 29 Nov 2026): keep a paper longer, or take it out after its period.
+  @Post('archive/files/:id/keep-longer')
+  archiveKeepLonger(@UserId() uid: string, @Param('id') id: string, @Body() b: Record<string, unknown>) {
+    return this.db.asUser(uid, (svc, u) => svc.archive.keepLonger(u, id.slice(0, 80), { until: b?.until, reason: b?.reason }));
+  }
+
+  @Post('archive/files/:id/take-out')
+  archiveTakeOut(@UserId() uid: string, @Param('id') id: string, @Body() b: Record<string, unknown>) {
+    return this.db.asUser(uid, (svc, u) => svc.archive.takeOutPastKeep(u, id.slice(0, 80), b?.reason));
+  }
+
+  @Get('archive/keep')
+  archiveKeepBoard(@UserId() uid: string) {
+    return this.db.asUser(uid, (svc, u) => svc.archiveKeepBoard(u));
+  }
+
+  @Post('archive/keep')
+  setArchiveKeep(@UserId() uid: string, @Body() b: Record<string, unknown>) {
+    return this.db.asUser(uid, (svc, u) => svc.setArchiveKeep(u, { folder: b?.folder, years: b?.years }, b?.reason));
   }
 
   @Post('archive/files/:id/set-aside')
@@ -6152,7 +6192,12 @@ export class AppController {
   }
 
   @Get('me/confidentiality')
-  confidentiality(@UserId() uid: string) {
+  async confidentiality(@UserId() uid: string, @Req() req: object) {
+    // Staging View as (view-as.ts): the confidentiality rule is the viewer's own, never the person viewed (Fauzan, 30
+    // Nov 2026: the viewed person's prompt left the viewer stuck, since agreeing on their behalf is refused). The
+    // viewer's own agreement decides, and viewAs tells the screen to send them back to themself to agree.
+    const mark = viewAsOf(req);
+    if (mark) return { ...(await this.db.asUser(mark.viewerId, (svc, u) => svc.confidentiality(u))), viewAs: true };
     return this.db.asUser(uid, (svc, u) => svc.confidentiality(u));
   }
 

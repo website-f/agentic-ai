@@ -58,7 +58,7 @@ The three tables use the company wall. A guard or officer sees and writes only t
 3. Choose the face engine. `FACE_ENGINE=server` (PR #76) is stronger, because the phone sends pictures only.
 4. Each guard's sign-in user must exist (role `guard`, linked by `personId`). IT makes them in bulk per company with `guard-logins.ts` (A12).
 5. Run the daily location clean-up (`npm run locations:purge -w @prima/api -- --by "<job>" --apply`, `apps/api/src/purge-locations.ts`). It deletes readings older than the keep days and needs the PDPA officer's weekly OK.
-6. The guards leave the IT pilot (`PILOT-IT`) or a rollout admits them. Until then every guard phone call is refused.
+6. The guards leave the IT pilot (`PILOT-IT`) or a rollout admits them. For the staging phone test add `guard_phone_trial` to `PRIMA_ROLLOUTS`: it admits only the synthetic test guard made by `ops/staging-test-guard` (TEST-GUARD-1), and every other guard stays out (Fauzan's review, 30 Nov 2026). `guard_phones` admits every guard and site supervisor and is for the later pilot with real guards, with its own go-ahead. Note that `all_office` already admits site supervisors. Until a rollout admits them, every guard phone call is refused.
 
 ## CMS map (Fauzan, 28 Nov 2026: "Ok")
 

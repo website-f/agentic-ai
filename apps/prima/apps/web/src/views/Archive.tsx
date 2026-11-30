@@ -47,6 +47,14 @@ const T = {
   toCheck: { ms: 'Belum disemak', en: 'To check' },
   mine: { ms: 'Saya masukkan', en: 'Added by me' },
   toSort: { ms: 'Untuk disusun', en: 'To sort' },
+  pastKeep: { ms: 'Lepas tempoh simpan', en: 'Past keep period' },
+  pastIntro: {
+    ms: 'Kertas ini sudah lepas tempoh simpan foldernya. Simpan lebih lama dengan sebab, atau keluarkan. Prima tidak memadam apa-apa sendiri.',
+    en: 'These papers are past their folder\'s keep period. Keep each longer with a reason, or take it out. Prima deletes nothing itself.',
+  },
+  keepLonger: { ms: 'Simpan lebih lama', en: 'Keep longer' },
+  takeOut: { ms: 'Keluarkan', en: 'Take out' },
+  keepPeriods: { ms: 'Tempoh simpan setiap folder', en: 'Keep period of each folder' },
   sortIntro: {
     ms: 'Prima memfailkan setiap kertas sendiri. Kertas di sini belum pasti: pilih folder, atau sahkan siapa atau apa kertas itu.',
     en: 'Prima files every paper itself. The papers here it is not sure of: choose the folder, or confirm who or what the paper is about.',
@@ -94,7 +102,7 @@ export function ArchiveView() {
   const t = (k: keyof typeof T) => (lang === 'en' ? T[k].en : lang === 'ms' ? T[k].ms : `${T[k].ms} / ${T[k].en}`);
   const folderName = (f: ArchiveFolder) => (lang === 'en' ? ARCHIVE_FOLDER_LABELS[f].en : ARCHIVE_FOLDER_LABELS[f].bm);
   const [folder, setFolder] = useState('');
-  const [status, setStatus] = useState<'filed' | 'to_check' | 'mine' | 'set_aside' | 'to_sort'>('filed');
+  const [status, setStatus] = useState<'filed' | 'to_check' | 'mine' | 'set_aside' | 'to_sort' | 'past_keep'>('filed');
   const [about, setAbout] = useState<{ key: string; label: string } | null>(null);
   const [q, setQ] = useState('');
   const [asked, setAsked] = useState('');
@@ -125,7 +133,9 @@ export function ArchiveView() {
             <Kpi label={lang === 'en' ? 'Files kept' : 'Fail disimpan'} value={total} />
             <Kpi label={t('toCheck')} value={data.toCheck} tone={data.toCheck ? 'warn' : 'ok'} />
             <Kpi label={t('toSort')} value={data.toSort} tone={data.toSort ? 'warn' : 'ok'} />
+            {data.installed && <Kpi label={t('pastKeep')} value={data.pastKeep ?? 0} tone={data.pastKeep ? 'warn' : 'ok'} />}
           </div>
+          {data.installed && <KeepPeriods t={t} folderName={folderName} />}
         </div>
       </section>
 
@@ -137,15 +147,17 @@ export function ArchiveView() {
         </div>
         <div className="panel-body" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
           <div className="tabbar" role="tablist" aria-label="File lists">
-            {(['filed', 'to_sort', 'to_check', 'mine', 'set_aside'] as const).map((s) => (
+            {(['filed', 'to_sort', 'to_check', 'mine', 'past_keep', 'set_aside'] as const).map((s) => (
               <button key={s} role="tab" aria-selected={status === s} onClick={() => (setStatus(s), setPage(0))}>
-                {s === 'filed' ? t('all') : s === 'to_sort' ? t('toSort') : s === 'to_check' ? t('toCheck') : s === 'mine' ? t('mine') : t('aside')}
+                {s === 'filed' ? t('all') : s === 'to_sort' ? t('toSort') : s === 'to_check' ? t('toCheck') : s === 'mine' ? t('mine') : s === 'past_keep' ? t('pastKeep') : t('aside')}
+                {s === 'past_keep' && (data.pastKeep ?? 0) > 0 && <span className="tab-count">{data.pastKeep}</span>}
                 {s === 'to_check' && data.toCheck > 0 && <span className="tab-count">{data.toCheck}</span>}
                 {s === 'to_sort' && data.toSort > 0 && <span className="tab-count">{data.toSort}</span>}
               </button>
             ))}
           </div>
           {status === 'to_sort' && <p className="muted small">{t('sortIntro')}</p>}
+          {status === 'past_keep' && <p className="muted small">{t('pastIntro')}</p>}
           <AboutPicker label={t('fileOf')} onPick={(a) => (setAbout({ key: aboutKey(a), label: `${ARCHIVE_ABOUT_LABELS[a.kind][lang === 'en' ? 'en' : 'bm']}: ${a.label}` }), setPage(0))} />
           {about && (
             <div className="row" style={{ gap: 6 }} data-file-of>
@@ -183,7 +195,7 @@ export function ArchiveView() {
           <div className="list">
             {data.files.length === 0 && <p className="muted small">{t('none')}</p>}
             {data.files.map((f) => (
-              <FileRow key={f.id} f={f} t={t} folderName={folderName} onChanged={reload} onAbout={(a) => (setAbout({ key: aboutKey(a), label: `${ARCHIVE_ABOUT_LABELS[a.kind][lang === 'en' ? 'en' : 'bm']}: ${a.label}` }), setStatus('filed'), setPage(0))} />
+              <FileRow key={f.id} pastKeep={status === 'past_keep'} f={f} t={t} folderName={folderName} onChanged={reload} onAbout={(a) => (setAbout({ key: aboutKey(a), label: `${ARCHIVE_ABOUT_LABELS[a.kind][lang === 'en' ? 'en' : 'bm']}: ${a.label}` }), setStatus('filed'), setPage(0))} />
             ))}
           </div>
           {data.pages > 1 && (
@@ -371,10 +383,11 @@ function AddFiles({ owners, t, folderName, onSaved, screenFolder, files: chosen 
   );
 }
 
-function FileRow({ f, t, folderName, onChanged, onAbout }: { f: ArchiveFileView; t: Tr; folderName: (f: ArchiveFolder) => string; onChanged: () => void; onAbout: (a: ArchiveAbout) => void }) {
+function FileRow({ f, t, folderName, onChanged, onAbout, pastKeep = false }: { f: ArchiveFileView; t: Tr; folderName: (f: ArchiveFolder) => string; onChanged: () => void; onAbout: (a: ArchiveAbout) => void; pastKeep?: boolean }) {
   const act = useAction();
   const { lang } = useLang();
-  const [mode, setMode] = useState<'edit' | 'aside' | 'sort' | 'fill' | null>(null);
+  const [mode, setMode] = useState<'edit' | 'aside' | 'sort' | 'fill' | 'keep' | 'out' | null>(null);
+  const [until, setUntil] = useState('');
   const [d, setD] = useState({ folder: f.folder, title: f.title, docDate: f.docDate ?? '', ref: f.ref ?? '' });
   const [reason, setReason] = useState('');
   const [progress, setProgress] = useState('');
@@ -459,6 +472,16 @@ function FileRow({ f, t, folderName, onChanged, onAbout }: { f: ArchiveFileView;
             <button className="btn btn-sm btn-ghost" aria-expanded={mode === 'aside'} onClick={() => setMode(mode === 'aside' ? null : 'aside')}>
               {t('setAside')}
             </button>
+            {pastKeep && (
+              <>
+                <button className="btn btn-sm" data-keep-longer aria-expanded={mode === 'keep'} onClick={() => setMode(mode === 'keep' ? null : 'keep')}>
+                  {t('keepLonger')}
+                </button>
+                <button className="btn btn-sm btn-ghost" data-take-out aria-expanded={mode === 'out'} onClick={() => setMode(mode === 'out' ? null : 'out')}>
+                  {t('takeOut')}
+                </button>
+              </>
+            )}
           </>
         )}
       </div>
@@ -485,6 +508,23 @@ function FileRow({ f, t, folderName, onChanged, onAbout }: { f: ArchiveFileView;
       )}
       {mode === 'sort' && <SortPanel f={f} t={t} folderName={folderName} onDone={() => (setMode(null), onChanged())} />}
       {mode === 'fill' && <FillPanel id={f.id} />}
+      {mode === 'keep' && (
+        <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
+          <Named label="Keep to"><input className="input" style={{ width: 'auto' }} type="date" aria-label="Keep to" value={until} onChange={(e) => setUntil(e.target.value)} /></Named>
+          <Named label="Reason to keep longer"><input className="input" style={{ flex: '1 1 240px' }} aria-label="Reason to keep longer" value={reason} onChange={(e) => setReason(e.target.value)} /></Named>
+          <button className="btn btn-sm btn-primary" disabled={act.busy || !until || reason.trim().length < 5} onClick={() => act.run(() => api.archiveKeepLonger(f.id, until, reason), 'Kept longer.').then((x) => x && (setMode(null), onChanged()))}>
+            {t('keepLonger')}
+          </button>
+        </div>
+      )}
+      {mode === 'out' && (
+        <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
+          <Named label="Why it is no longer needed"><input className="input" style={{ flex: '1 1 240px' }} aria-label="Why it is no longer needed" placeholder="It is set aside for good and never opened again." value={reason} onChange={(e) => setReason(e.target.value)} /></Named>
+          <button className="btn btn-sm" disabled={act.busy || reason.trim().length < 5} onClick={() => act.run(() => api.archiveTakeOut(f.id, reason), 'Taken out.').then((x) => x && (setMode(null), onChanged()))}>
+            {t('takeOut')}
+          </button>
+        </div>
+      )}
       {mode === 'aside' && (
         <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
           <Named label="Reason to set aside"><input className="input" style={{ flex: '1 1 240px' }} aria-label="Reason to set aside" placeholder="Why (needed). The file stays on record." value={reason} onChange={(e) => setReason(e.target.value)} /></Named>
@@ -598,5 +638,44 @@ function FillPanel({ id }: { id: string }) {
         <RecordButton key={i} kind={p.kind as RecordKind} id={p.id} companyId={p.companyId} prefill={p.values} label={lang === 'en' ? p.what.en : p.what.bm} primary />
       ))}
     </div>
+  );
+}
+
+/** Keep periods per folder (rule ARCHIVE-KEEP): everyone sees them; the PDPA officer or the Chief of Staff changes them. */
+function KeepPeriods({ t, folderName }: { t: Tr; folderName: (f: ArchiveFolder) => string }) {
+  const { data, error, reload } = useLoad(() => api.archiveKeepBoard(), []);
+  const act = useAction();
+  const [folder, setFolder] = useState<ArchiveFolder>('finance');
+  const [years, setYears] = useState('');
+  const [reason, setReason] = useState('');
+  if (error || !data) return null;
+  return (
+    <details data-keep-periods>
+      <summary className="small">{t('keepPeriods')}{data.label === 'Unverified' ? ' (proposed)' : ''}</summary>
+      <div className="row small" style={{ gap: 8, flexWrap: 'wrap', marginTop: 6 }}>
+        {ARCHIVE_FOLDERS.map((f) => (
+          <span key={f}>
+            {folderName(f)}: {data.years[f] == null ? 'no end' : `${data.years[f]} y`}
+          </span>
+        ))}
+      </div>
+      {data.canSet && (
+        <div className="row" style={{ gap: 6, flexWrap: 'wrap', marginTop: 6 }}>
+          <Named label="Keep folder"><select className="input" style={{ width: 'auto' }} aria-label="Keep folder" value={folder} onChange={(e) => setFolder(e.target.value as ArchiveFolder)}>
+            {ARCHIVE_FOLDERS.map((f) => (
+              <option key={f} value={f}>
+                {folderName(f)}
+              </option>
+            ))}
+          </select></Named>
+          <Named label="Years (empty = no end)"><input className="input" style={{ width: 90 }} inputMode="numeric" aria-label="Years to keep" value={years} onChange={(e) => setYears(e.target.value.replace(/\D/g, '').slice(0, 2))} /></Named>
+          <Named label="Reason"><input className="input" style={{ flex: '1 1 200px' }} aria-label="Reason for the keep period" value={reason} onChange={(e) => setReason(e.target.value)} /></Named>
+          <button className="btn btn-sm btn-primary" disabled={act.busy || reason.trim().length < 5} onClick={() => act.run(() => api.setArchiveKeep(folder, years ? Number(years) : null, reason), 'Keep period saved.').then((x) => x && (setReason(''), reload()))}>
+            Save
+          </button>
+        </div>
+      )}
+      <ErrorNotice error={act.error} />
+    </details>
   );
 }

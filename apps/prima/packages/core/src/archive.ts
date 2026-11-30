@@ -7,6 +7,25 @@ import { BadRequest, NotFound } from './service';
 import type { Store } from './store';
 import type { Id, IsoDate, IsoDateTime, Person, User } from './types';
 import { registerWall } from './walls';
+import { RULES } from './rules';
+
+/** Keep periods in years per folder; null keeps the folder's papers with no end (rule ARCHIVE-KEEP). */
+export type ArchiveKeepYears = Record<ArchiveFolder, number | null>;
+export const ARCHIVE_KEEP_DEFAULT = (): ArchiveKeepYears => ({ ...(RULES.archiveKeep.value.years as ArchiveKeepYears) });
+
+const addYears = (d: IsoDate, n: number): IsoDate => {
+  const y = Number(d.slice(0, 4)) + n;
+  const md = d.slice(5) === '02-29' ? '02-28' : d.slice(5);
+  return `${String(y).padStart(4, '0')}-${md}`;
+};
+
+/** The last day a paper is kept: its date (or the day it was added) plus the folder's years, or the keep-longer date. */
+export function archiveKeepEnds(f: Pick<ArchiveFile, 'folder' | 'docDate' | 'at' | 'keepUntil'>, years: ArchiveKeepYears): IsoDate | null {
+  const y = years[f.folder];
+  if (y == null) return null;
+  const end = addYears(f.docDate ?? f.at.slice(0, 10), y);
+  return f.keepUntil && f.keepUntil.until > end ? f.keepUntil.until : end;
+}
 
 /**
  * Data and file manager, "Fail lama" (Fauzan, 23 Nov 2026: "Do also a data and file manager. As staff upload all old
@@ -121,6 +140,10 @@ export interface ArchiveFile {
    * person's or company's file. Older files have none.
    */
   about?: ArchiveAbout[];
+  /** A paper past its keep period that the unit chose to keep longer, with the reason (rule ARCHIVE-KEEP). */
+  keepUntil?: { until: IsoDate; by: string; byId: Id; at: IsoDateTime; reason: string } | null;
+  /** Taken out after its keep period: set aside for good, never opened again (rule ARCHIVE-KEEP). */
+  disposed?: { by: string; byId: Id; at: IsoDateTime; reason: string } | null;
   /** Prima could not file it surely (no folder, or a tag a person must confirm): it waits in the unit's To sort list. */
   toSort?: boolean;
 }
@@ -320,7 +343,7 @@ export interface ArchiveQuery {
   folder?: string;
   year?: number;
   q?: string;
-  status?: 'filed' | 'to_check' | 'set_aside' | 'mine' | 'to_sort';
+  status?: 'filed' | 'to_check' | 'set_aside' | 'mine' | 'to_sort' | 'past_keep';
   /** "kind:id": only papers confirmed as about this person, company, site, vehicle, policy or licence (their file). */
   about?: string;
   page?: number;
@@ -331,7 +354,18 @@ export class ArchiveService {
     private store: Store,
     private now: () => IsoDateTime,
     private bytes: ArchiveBytes | null,
+    /** The keep periods in force (the PDPA officer's, or rule ARCHIVE-KEEP's proposals). */
+    private keepYears: () => Promise<ArchiveKeepYears> = async () => ARCHIVE_KEEP_DEFAULT(),
   ) {}
+
+  private async years(): Promise<ArchiveKeepYears> {
+    return this.keepYears().catch(() => ARCHIVE_KEEP_DEFAULT());
+  }
+
+  private pastKeep(f: ArchiveFile, years: ArchiveKeepYears, today: IsoDate): boolean {
+    const end = archiveKeepEnds(f, years);
+    return f.status === 'filed' && !!end && end < today;
+  }
 
   private async ready() {
     if (this.store.hasTable && !(await this.store.hasTable('archiveFiles')))
@@ -462,7 +496,11 @@ export class ArchiveService {
     for (const f of live) counts[f.folder] = (counts[f.folder] ?? 0) + 1;
     const toCheck = live.filter((f) => !f.checked && f.uploadedById === user.id).length;
     const toSort = live.filter((f) => f.toSort && this.view(user, f).mayEdit).length;
+    const years = await this.years();
+    const today = this.now().slice(0, 10);
+    const pastKeep = live.filter((f) => this.pastKeep(f, years, today) && this.view(user, f).mayEdit).length;
     const hit = pool.filter((f) => {
+      if (query.status === 'past_keep' && !(this.pastKeep(f, years, today) && this.view(user, f).mayEdit)) return false;
       if (query.status === 'set_aside' ? f.status !== 'set_aside' : f.status !== 'filed') return false;
       if (query.status === 'to_check' && (f.checked || f.uploadedById !== user.id)) return false;
       if (query.status === 'mine' && f.uploadedById !== user.id) return false;
@@ -488,6 +526,8 @@ export class ArchiveService {
       counts,
       toCheck,
       toSort,
+      pastKeep,
+      keepYears: years,
     };
   }
 
@@ -499,6 +539,7 @@ export class ArchiveService {
     if (!f || !archiveMaySee(user, f) || f.status === 'uploading') throw new NotFound('File');
     const src = f.status === 'duplicate' && f.sameAs ? await this.store.get('archiveFiles', f.sameAs) : f;
     if (!src || !archiveMaySee(user, src)) throw new NotFound('File');
+    if (src.disposed) throw new BadRequest('This paper was taken out after its keep period, so it is not opened any more.');
     return src;
   }
 
@@ -547,6 +588,62 @@ export class ArchiveService {
       if (!what) return this.view(user, f);
       const row = await tx.update('archiveFiles', id, { ...d, toSort: archiveUnsure({ folder: d.folder, about: f.about }), history: [...f.history, { at, by: user.name, what }].slice(-30) });
       await tx.audit({ at, actor: user.name, companyId: f.owner.startsWith('company:') ? f.owner.slice(8) : null, action: 'archive.details', entity: 'archive_file', entityId: id, summary: `${what}${f.folder !== d.folder ? ` Folder ${f.folder} to ${d.folder}.` : ''}` });
+      return this.view(user, row);
+    });
+  }
+
+  /** A paper past its keep period is kept longer, to a date, with the reason (rule ARCHIVE-KEEP). */
+  async keepLonger(user: User, id: Id, input: { until?: unknown; reason?: unknown }) {
+    this.must(user);
+    await this.ready();
+    const why = text(input.reason, 300);
+    if (why.length < 5) throw new BadRequest('Say why the paper is kept longer (a few words).');
+    const until = isoDate(input.until);
+    const today = this.now().slice(0, 10);
+    if (!until || until <= today) throw new BadRequest('Give a date after today to keep it to.');
+    if (until > addYears(today, RULES.archiveKeep.value.maxYears)) throw new BadRequest(`Keep it at most ${RULES.archiveKeep.value.maxYears} years from today.`);
+    const years = await this.years();
+    return this.store.transaction(async (tx) => {
+      await tx.lock?.('archiveFiles', id);
+      const f = await tx.get('archiveFiles', id);
+      if (!f || !archiveMaySee(user, f)) throw new NotFound('File');
+      if (f.status !== 'filed') throw new BadRequest('Only a kept file can be kept longer.');
+      if (!this.view(user, f).mayEdit) throw new AccessDenied('view', 'changing this file');
+      if (!this.pastKeep(f, years, today)) throw new BadRequest('This paper is still inside its keep period.');
+      const at = this.now();
+      const row = await tx.update('archiveFiles', id, { keepUntil: { until, by: user.name, byId: user.id, at, reason: why }, history: [...f.history, { at, by: user.name, what: `Kept to ${until}: ${why}` }].slice(-30) });
+      await tx.audit({ at, actor: user.name, companyId: f.owner.startsWith('company:') ? f.owner.slice(8) : null, action: 'archive.keep_longer', entity: 'archive_file', entityId: id, summary: `Paper past its keep period kept to ${until}: ${why}` });
+      return this.view(user, row);
+    });
+  }
+
+  /**
+   * A paper past its keep period is taken out: set aside for good with the reason and never opened again (PDPA 2010
+   * s.10). The stored copy stays in the write-once file store until IT clears it there; Prima deletes nothing itself.
+   */
+  async takeOutPastKeep(user: User, id: Id, reason: unknown) {
+    this.must(user);
+    await this.ready();
+    const why = text(reason, 280);
+    if (why.length < 5) throw new BadRequest('Say why the paper is no longer needed (a few words).');
+    const years = await this.years();
+    const today = this.now().slice(0, 10);
+    return this.store.transaction(async (tx) => {
+      await tx.lock?.('archiveFiles', id);
+      const f = await tx.get('archiveFiles', id);
+      if (!f || !archiveMaySee(user, f)) throw new NotFound('File');
+      if (f.status !== 'filed') throw new BadRequest('Only a kept file can be taken out.');
+      if (!this.view(user, f).mayEdit) throw new AccessDenied('view', 'taking this file out');
+      if (!this.pastKeep(f, years, today)) throw new BadRequest('This paper is still inside its keep period, so it is not taken out.');
+      const at = this.now();
+      const text2 = `Past its keep period: ${why}`;
+      const row = await tx.update('archiveFiles', id, {
+        status: 'set_aside',
+        setAside: { byId: user.id, by: user.name, at, reason: text2 },
+        disposed: { by: user.name, byId: user.id, at, reason: why },
+        history: [...f.history, { at, by: user.name, what: `Taken out after its keep period: ${why}` }].slice(-30),
+      });
+      await tx.audit({ at, actor: user.name, companyId: f.owner.startsWith('company:') ? f.owner.slice(8) : null, action: 'archive.disposed', entity: 'archive_file', entityId: id, summary: `Paper in ${f.folder} taken out after its keep period: ${why}` });
       return this.view(user, row);
     });
   }
@@ -692,6 +789,12 @@ export class ArchiveService {
     return [
       ...(n ? [{ tone: 'info' as const, tag: 'Files', title: `${n} old file(s) waiting for your check`, detail: 'Open the data and file manager and confirm the folder, date and title.', go: { view: 'archive' as const } }] : []),
       ...(sort ? [{ tone: 'info' as const, tag: 'Files', title: `${sort} paper(s) Prima could not file surely`, detail: 'Fail & data lama > Untuk disusun: say who or what each paper is about.', go: { view: 'archive' as const } }] : []),
+      ...(await (async () => {
+        const years = await this.years();
+        const today = this.now().slice(0, 10);
+        const past = (await this.store.list('archiveFiles', {})).filter((f) => this.pastKeep(f, years, today) && archiveMaySee(user, f) && (owners.includes(f.owner) || (f.restricted && holdsArchiveHr(user)))).length;
+        return past ? [{ tone: 'info' as const, tag: 'Files', title: `${past} paper(s) past their keep period`, detail: 'Fail & data lama > Lepas tempoh simpan: keep each longer with a reason, or take it out.', go: { view: 'archive' as const } }] : [];
+      })()),
     ];
   }
 }

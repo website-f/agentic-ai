@@ -1212,6 +1212,16 @@ export const RULES = {
     'Policy',
     'Fauzan, 29 Nov 2026 (gap review round 3, item 3 "Yes"; decision card "Remote sign-out and lock"): a Prima tab left with no use locks and needs a new Microsoft sign-in, after 15 minutes for money and HR jobs (group leaders, Finance, HR, company heads) and 60 minutes for everyone else. Each person sees the computers they are signed in on and can sign any out from another device; the CEO or the IT Manager can sign out anyone\'s with a reason (only the CEO a group leader\'s). Full remote control of company PCs is done with Microsoft Intune (Fauzan, 29 Nov 2026: "Yes intune"), not in Prima.',
   ),
+  archiveKeep: rule(
+    'ARCHIVE-KEEP',
+    {
+      years: { finance: 7, clients: 7, tenders: 7, licences: 7, staff: 7, pay: 7, company: null, insurance: 7, assets: 7, operations: 7, letters: 7, other: 7 } as Record<string, number | null>,
+      minYears: 1,
+      maxYears: 30,
+    },
+    'Policy',
+    'Fauzan, 29 Nov 2026 (gap round, "Build all for"): papers in the data and file manager get a keep period per folder, counted from the date on the paper (or the day it was added). PDPA 2010 s.10 says personal data is not kept longer than needed. Proposed: 7 years for every folder (Income Tax Act 1967 s.82 keeps tax and pay records 7 years), and company and board papers kept with no end. Confirmed by Fauzan, 29 Nov 2026 ("Yes proceed" on PR #204). The PDPA officer or the Chief of Staff changes them in the app. Prima only lists papers past their period for the unit to keep longer with a reason or take out; it never deletes anything itself.',
+  ),
   fiveGaps: rule(
     'FIVE-GAPS',
     { actingMaxDays: 30, actingAheadDays: 60, splitWindowDays: 14, keyOutWarnDays: 30, lostHoldDays: 90, mandatoryMinDays: 3, mandatoryMaxDays: 15 },

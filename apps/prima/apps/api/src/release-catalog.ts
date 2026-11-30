@@ -10,7 +10,7 @@ import {jobEmailCatalogReadiness} from './connections-mail/pg-job-email-store';
 import {itemRegisterProblems,itemRegisterV2Problems} from './item-register-readiness';
 import {centralAdminDelegationsProblems,centralAdminLegalHoldsProblems,centralAdminPanelProblems,centralAdminWallsProblems} from './central-admin-readiness';
 import {MODULE_SPECS} from './release-artifact';
-import {FINGERPRINT_QUERY,MODULE_FINGERPRINTS} from './release-module-fingerprints';
+import {FINGERPRINT_QUERY,MODULE_FINGERPRINTS,MODULE_OVERLAYS} from './release-module-fingerprints';
 import {OFFICE_ABSENT,OFFICE_MODULE_ALLOWANCES,OFFICE_PENDING_ALLOWANCES} from './office-module-allowances';
 
 /** Every module on the release list (A3, Fauzan 11 Nov 2026: all database parts installed), in install order. */
@@ -31,22 +31,28 @@ const moduleCode=(id:ReleaseModuleId)=>`RELEASE_${id.toUpperCase()}_NOT_READY`;
  * must be present exactly as generated from the pinned SQL on a disposable database, and no other policy or trigger may
  * sit on the module's tables. Names and definitions only; reads no rows. */
 export async function fingerprintProblems(client:CatalogClient,id:string):Promise<string[]>{
-  const want=MODULE_FINGERPRINTS[id];if(!want)return ['RELEASE_UNKNOWN_MODULE'];
+  const base=MODULE_FINGERPRINTS[id];if(!base)return ['RELEASE_UNKNOWN_MODULE'];
   const have=new Map((await client.query(FINGERPRINT_QUERY)).rows.map((r:{k:string;v:string})=>[r.k,r.v]));
-  // Agentic Office (P105): the approved modules off the release list (db/office-non-release.json) change a few release
-  // entries; exactly the values they leave (office-module-allowances.ts, generated) are accepted, nothing else.
-  // P151 (Fitri, 30 Nov 2026): the go-ahead modules (db/office-pending.json) too: arms-keeper-v1 restates arms_wall on the
-  // arms tables and cos-cover-v1 adds the Chief of Staff's cover policies on company_run_links. Exactly those values.
+  const tables=new Set(Object.keys(base).filter(k=>k.startsWith('table:')).map(k=>k.slice(6)));
+  const onModule=(k:string)=>{const m=/^(policy|trigger):([^.]+)\./.exec(k);return k in base||!!(m&&tables.has(m[2]));};
+  // A reviewed off-list module that changes this module's walls (MODULE_OVERLAYS) counts only when every change it makes
+  // here is present exactly; then its entries replace the released ones. A part-applied overlay matches neither.
+  const want:Record<string,string|null>={...base};
+  for(const overlay of Object.values(MODULE_OVERLAYS)){
+    const mine=Object.entries(overlay).filter(([k])=>onModule(k));
+    if(mine.length&&mine.every(([k,v])=>(have.get(k)??null)===v))for(const [k,v] of mine)want[k]=v;
+  }
+  // Agentic Office (P105, P151): the approved off-list modules (db/office-non-release.json, db/office-pending.json) change
+  // a few release entries; exactly the generated values they leave (office-module-allowances.ts) are accepted too.
   const pendingAllowed=(k:string)=>k in OFFICE_PENDING_ALLOWANCES&&(OFFICE_PENDING_ALLOWANCES[k]===OFFICE_ABSENT?!have.has(k):have.get(k)===OFFICE_PENDING_ALLOWANCES[k]);
   const allowed=(k:string)=>(k in OFFICE_MODULE_ALLOWANCES&&have.get(k)===OFFICE_MODULE_ALLOWANCES[k])||pendingAllowed(k);
-  const out=Object.entries(want).filter(([k,v])=>have.get(k)!==v&&!allowed(k)).map(([k])=>`Catalogue entry ${k} is missing or changed.`);
+  const out=Object.entries(want).filter(([k,v])=>(have.get(k)??null)!==v&&!allowed(k)).map(([k])=>`Catalogue entry ${k} is missing or changed.`);
   // Fauzan's audit of 4b708ae (P1): a policy or trigger on one of the module's tables that the pinned SQL does not
   // create (an extra allow-all policy, say) is refused too, not only a changed expected entry.
-  const tables=new Set(Object.keys(want).filter(k=>k.startsWith('table:')).map(k=>k.slice(6)));
   for(const k of have.keys()){
     const m=/^(policy|trigger):([^.]+)\./.exec(k);
-    // A later module may add its own policy or trigger to this module's table: that is in its fingerprint.
-    if(m&&tables.has(m[2])&&!Object.values(MODULE_FINGERPRINTS).some(f=>k in f)&&!allowed(k))out.push(`Catalogue entry ${k} is not part of the release.`);
+    // A later release module may add its own policy or trigger to this module's table: that is in its fingerprint.
+    if(m&&tables.has(m[2])&&!(k in want)&&!Object.values(MODULE_FINGERPRINTS).some(f=>k in f)&&!allowed(k))out.push(`Catalogue entry ${k} is not part of the release.`);
   }
   return out;
 }

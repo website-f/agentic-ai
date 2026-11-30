@@ -128,3 +128,20 @@ they have, then prima can automaticly put in places from data uploaded".
 No new module: the tags live in the archive-v1 rows (jsonb) under the same database walls.
 Checks: core `test/archive-desk.test.ts`, PostgreSQL `apps/api/test/archive-desk-pg.test.ts`, browser
 `scripts/archive-desk-browser-uat.cjs`.
+
+
+## Keep periods (Fauzan, 29 Nov 2026, gap round "Build all for")
+
+PDPA 2010 s.10 says personal data is not kept longer than needed. Each folder has a keep period in years, counted from
+the date on the paper (or the day it was added). Rule ARCHIVE-KEEP proposes 7 years for every folder (the Income Tax
+Act 1967 s.82 keeps tax and pay records 7 years) and no end for company and board papers. Fauzan confirmed them on 29 Nov
+2026 ("Yes proceed"); the PDPA officer or the Chief of Staff can change them in the app (Keep period of each folder, on the file
+manager), with a reason; that needs module `db/modules/archive-keep-v1.sql`.
+
+- A paper past its period shows in the unit's **Past keep period** list and on the home page of the people who keep
+  that unit's papers.
+- They either **keep it longer** to a date with a reason (a dispute, an audit, a claim), or **take it out** with a
+  reason. Taking out sets the paper aside for good: it leaves every list and is never opened again. Both are logged.
+- Prima deletes nothing itself. The file store is write-once, so the stored bytes stay until IT clears them in storage
+  from the taken-out list.
+- Another unit never sees or touches the list, under the same database walls as the papers.

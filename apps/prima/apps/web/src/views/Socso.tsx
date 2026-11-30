@@ -731,6 +731,11 @@ export function SocsoClaimBody({ id }: { id: string }) {
           <section className="sx-sec">
             <h3>What happened</h3>
             <p className="sx-text">{c.description}</p>
+            {c.coverageNote && (
+              <p className="sx-text" data-coverage-note style={{ color: 'var(--warn, #9a6700)' }}>
+                Check cover: {c.coverageNote}
+              </p>
+            )}
             <div className="sx-facts">
               <Facts items={dates} />
             </div>
@@ -1407,7 +1412,7 @@ function RehabPanel({ d }: { d: SocsoClaimDetail }) {
 function BoardSocso() {
   return (
     <div className="muted small" data-board-socso>
-      Group board pay: EPF is paid by the company, nothing is deducted. Directors need no SOCSO, so no SOCSO, EIS or LINDUNG is worked out.
+      Group board pay: EPF is paid by the company, nothing is deducted. Directors need no SOCSO, so no SOCSO, EIS or LINDUNG is worked out. An accident is still reported here within 48 hours; HR checks the cover on the accident date.
     </div>
   );
 }

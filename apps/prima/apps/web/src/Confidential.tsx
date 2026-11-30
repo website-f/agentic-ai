@@ -1,5 +1,6 @@
 import { api } from './api';
 import { ErrorNotice, useAction, useLoad } from './ui';
+import { setViewAsTarget } from './api/view-as';
 
 /**
  * Fauzan, 28 Oct 2026: "Enforce secrecy in company." Before using Prima each person accepts the confidentiality rule
@@ -20,9 +21,16 @@ export function ConfidentialityGate({ userId }: { userId: string }) {
           ))}
         </ol>
         <ErrorNotice error={act.error} />
+        {data.viewAs ? (
+          // Staging View as: the rule is the viewer's own; it is agreed as yourself, never for the person viewed.
+          <button className="btn btn-primary" onClick={() => setViewAsTarget(null)}>
+            Back to me to agree
+          </button>
+        ) : (
         <button className="btn btn-primary" disabled={act.busy} onClick={() => act.run(() => api.acceptConfidentiality(), 'Thank you. Recorded.')}>
           I agree and will keep it confidential
         </button>
+        )}
         <p className="muted small">Rule {data.ruleId}, version {data.version}. Your agreement is recorded with the time.</p>
       </div>
     </div>

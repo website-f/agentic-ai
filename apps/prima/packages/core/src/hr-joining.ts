@@ -192,7 +192,8 @@ export function eaFigures(runs: StaffPayRun[], companyId: Id, year: string) {
         pcb: 0,
         months: 0,
       };
-      x.gross += l.gross;
+      // Group board pay: the EPF employee share the company paid is income on the EA form (gap round, 29 Nov 2026).
+      x.gross += l.gross + (l.epfEeBorne ?? 0);
       x.epf += l.epfEe;
       x.socsoEis += l.socsoEe + l.eisEe;
       x.pcb += l.pcb;

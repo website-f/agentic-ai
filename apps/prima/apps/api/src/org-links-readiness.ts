@@ -22,6 +22,12 @@ export const ORG_LINKS_POLICIES = [
   'org_imports.org_imports_add',
 ];
 const POLICIES = ORG_LINKS_POLICIES;
+// A reviewed add-on module may add its own policy on these tables (staging catch-up, Fauzan 30 Nov 2026). It is accepted
+// only with exactly this wording; any other extra policy is still drift.
+export const ORG_LINKS_ADDON_POLICIES: Record<string, string> = {
+  // db/modules/bulk-load-ok-v1.sql: the CEO reads every load to OK it.
+  'org_imports.org_imports_ceo_read': "org_imports.org_imports_ceo_read|SELECT|PERMISSIVE|public|prima.has_wall('bulk_load_ok'::text)|",
+};
 
 export async function orgLinksProblems(pool: Pick<Pool, 'query'>): Promise<string[]> {
   const out: string[] = [];
@@ -76,13 +82,16 @@ export async function orgLinksProblems(pool: Pick<Pool, 'query'>): Promise<strin
   );
   const have = new Set(pol.rows.map((x) => x.name as string));
   for (const want of POLICIES) if (!have.has(want)) out.push(`Policy ${want} is missing.`);
-  for (const extra of [...have].filter((x) => !POLICIES.includes(x))) out.push(`Unexpected policy ${extra}.`);
+  for (const extra of [...have].filter((x) => !POLICIES.includes(x) && !(x in ORG_LINKS_ADDON_POLICIES))) out.push(`Unexpected policy ${extra}.`);
   // Not names only: every policy's command, mode, roles and wording, every trigger's table, function, timing and
   // firing mode, and every function's body, settings and owner-run flag must equal the reviewed install.
   const live = await orgLinksCatalog(pool);
   for (const kind of ['policies', 'triggers', 'functions'] as const) {
     const want = new Map(ORG_LINKS_CATALOG[kind].map((x) => [x.split('|')[0], x]));
     const got = new Map(live[kind].map((x) => [x.split('|')[0], x]));
+    if (kind === 'policies')
+      for (const [k, x] of Object.entries(ORG_LINKS_ADDON_POLICIES))
+        if (got.has(k)) { if (got.get(k) !== x) out.push(`Policy ${k} differs from the reviewed add-on module.`); got.delete(k); }
     for (const [k, x] of got) {
       if (!want.has(k)) out.push(`Unexpected ${CATALOG_LABEL[kind].toLowerCase()} ${k}.`);
       else if (want.get(k) !== x) out.push(`${CATALOG_LABEL[kind]} ${k} differs from the reviewed module.`);

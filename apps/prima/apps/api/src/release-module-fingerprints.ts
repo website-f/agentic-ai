@@ -660,3 +660,25 @@ export const MODULE_FINGERPRINTS: Record<string, Record<string, string>> = {
   "table:speak_up_handlers": "kind=r,rls=false,force=false,app=S"
  }
 };
+// What each reviewed off-list module changes on release tables (null: removed). Accepted only whole.
+export const MODULE_OVERLAYS: Record<string, Record<string, string | null>> = {
+ "db/modules/arms-keeper-v1.sql": {
+  "policy:ammo_stocks.arms_wall": "*,restrictive,roles=public,using=de7acfb46b4adc2d568e75c68a60a695,check=de7acfb46b4adc2d568e75c68a60a695",
+  "policy:arms_movements.arms_wall": "*,restrictive,roles=public,using=de7acfb46b4adc2d568e75c68a60a695,check=de7acfb46b4adc2d568e75c68a60a695",
+  "policy:firearms.arms_wall": "*,restrictive,roles=public,using=de7acfb46b4adc2d568e75c68a60a695,check=de7acfb46b4adc2d568e75c68a60a695",
+  "policy:vaults.arms_wall": "*,restrictive,roles=public,using=6967d7b013878ba0ebddc58873501cd3,check=6967d7b013878ba0ebddc58873501cd3"
+ },
+ "db/modules/bulk-load-ok-v1.sql": {
+  "policy:org_imports.org_imports_ceo_read": "r,permissive,roles=public,using=c0642896f46a4bc67af09cf38d2f42f4,check=none"
+ },
+ "db/modules/business-walls-v1.sql": {
+  "policy:tender_opportunities.bw_wall": "*,permissive,roles=public,using=0f9425765066a96e619233f9af950c64,check=0f9425765066a96e619233f9af950c64",
+  "policy:tender_sources.bw_wall": "*,permissive,roles=public,using=cc554713b4261f318a74e5451d3d3a19,check=cc554713b4261f318a74e5451d3d3a19",
+  "table:tender_opportunities": "kind=r,rls=true,force=true,app=SIU",
+  "table:tender_sources": "kind=r,rls=true,force=true,app=SIU"
+ },
+ "db/modules/cos-cover-v1.sql": {
+  "policy:company_run_links.run_links_cover_insert": "a,permissive,roles=public,using=none,check=748aca9f58944d176139d7c4e4fcce2a",
+  "policy:company_run_links.run_links_cover_update": "w,permissive,roles=public,using=37daaa5e01236a840b577358d05ebe6e,check=748aca9f58944d176139d7c4e4fcce2a"
+ }
+};

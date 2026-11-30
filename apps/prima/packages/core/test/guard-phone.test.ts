@@ -348,3 +348,39 @@ describe('whereOnSite (CMS map)', () => {
     expect(whereOnSite({ lat: 3.1, lng: 101.6, accuracyM: null }, { ...site, lat: 0, lng: 0 }).site).toBeNull();
   });
 });
+
+describe('guard phones rollout (Fauzan, 30 Nov 2026)', () => {
+  it('admits guards and site supervisors only when PRIMA_ROLLOUTS has guard_phones', async () => {
+    const { rolloutAdmits, rolloutsOn, inPilot } = await import('../src');
+    const guard = { id: 'u-g', name: 'G', role: 'guard', personId: 'p-g' } as unknown as import('../src').User;
+    const sup = { id: 'u-s', name: 'S', role: 'supervisor', personId: 'p-s' } as unknown as import('../src').User;
+    const feed = { id: 'u-f', name: 'F', role: 'guard', integration: 'ja' } as unknown as import('../src').User;
+    const office = { id: 'u-o', name: 'O', role: 'pwvsb_officer', department: 'finance' } as unknown as import('../src').User;
+    expect(inPilot(guard)).toBe(false);
+    expect(rolloutAdmits(guard, rolloutsOn({}))).toBe(false);
+    const on = rolloutsOn({ PRIMA_ROLLOUTS: 'guard_phones' });
+    expect(rolloutAdmits(guard, on)).toBe(true);
+    expect(rolloutAdmits(sup, on)).toBe(true);
+    expect(rolloutAdmits(feed, on)).toBe(false);
+    expect(rolloutAdmits(office, on)).toBe(false);
+  });
+
+  it('guard_phone_trial admits only the synthetic test guard; an ordinary guard and a supervisor stay out', async () => {
+    const { rolloutAdmits, rolloutsOn, inPilot, guardLoginFor } = await import('../src');
+    const on = rolloutsOn({ PRIMA_ROLLOUTS: 'all_office,guard_phone_trial' });
+    const person = (id: string, staffNo: string, role = 'guard') => ({ id, companyId: 'co-sasa', name: 'N', staffNo, role, status: 'active' }) as unknown as import('../src').Person;
+    const test = guardLoginFor(person('p-test-guard-co-sasa', 'TEST-GUARD-1'));
+    const ordinary = guardLoginFor(person('p-ja-co-sasa-G123', 'G123'));
+    const sameNumber = guardLoginFor(person('p-ja-co-sasa-TEST-GUARD-1', 'TEST-GUARD-1'));
+    const supervisor = guardLoginFor(person('p-test-guard-co-sasa', 'TEST-GUARD-1', 'supervisor'));
+    expect(inPilot(test)).toBe(false);
+    expect(rolloutAdmits(test, on)).toBe(true);
+    expect(rolloutAdmits(ordinary, on)).toBe(false);
+    expect(rolloutAdmits(sameNumber, on)).toBe(false);
+    // all_office itself lets site supervisors in (its own rule), so the trial alone is checked for them.
+    expect(rolloutAdmits(supervisor, rolloutsOn({ PRIMA_ROLLOUTS: 'guard_phone_trial' }))).toBe(false);
+    expect(rolloutAdmits({ ...test, integration: 'ja' } as typeof test, on)).toBe(false);
+    expect(rolloutAdmits({ ...test, companyIds: ['co-sasa', 'co-inas'] }, on)).toBe(false);
+    expect(rolloutAdmits(test, rolloutsOn({ PRIMA_ROLLOUTS: 'all_office' }))).toBe(false);
+  });
+});

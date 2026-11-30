@@ -1,5 +1,5 @@
 import { Injectable, OnModuleDestroy } from '@nestjs/common';
-import { AccessClosed, DEMO_PIN_KEY, PrimaService, accessClosed, dataWalls, dateOf, fromMs, isGroupRole, pinKeeper, tenantCompanyIds, RefusedAfterSave, type AuthorityGrant, type PinKeeper, type User, type Store, orgLinksEnabled, withOrgLinks, withFinPayments, withRunCompanies, overlayOne, withActing, type ActingHead, idLinker, type IdLinker } from '@prima/core';
+import { AccessClosed, DEMO_PIN_KEY, PrimaService, accessClosed, dataWalls, dateOf, fromMs, isGroupRole, pinKeeper, tenantCompanyIds, RefusedAfterSave, type AuthorityGrant, type PinKeeper, type User, type Store, orgLinksEnabled, withOrgLinks, withFinPayments, withRunCompanies, overlayOne, withActing, type ActingHead, GROUP_EMPLOYER_ID, idLinker, type IdLinker } from '@prima/core';
 import { Pool } from 'pg';
 import { PgStore, TABLE } from './pg-store';
 import { withReadSnapshots } from './read-cache';
@@ -8,6 +8,7 @@ import { FileStore, archiveDiskFromEnv, fileBackendFromEnv } from './file-store'
 import { BackendArchiveBytes } from './archive-bytes';
 import { migrationSha } from './schema';
 import { timeQueries, timedConnect } from './server-timing';
+import { readOnlyRequest } from './view-as';
 
 export function nowMyt(): string {
   return fromMs(Date.now());
@@ -128,7 +129,8 @@ export class Db implements OnModuleDestroy {
     // P148d: counted for the Server-Timing header (server-timing.ts); the connection itself is unchanged.
     const client = timeQueries(await timedConnect(() => this.pool.connect()));
     try {
-      await client.query('BEGIN');
+      // A staging View as request (view-as.ts) can read only, whatever the route does.
+      await client.query(readOnlyRequest() ? 'BEGIN READ ONLY' : 'BEGIN');
       const u = await client.query('SELECT data FROM prima.users WHERE id = $1', [userId]);
       if (u.rowCount === 0) throw new UnknownUser();
       const stored = u.rows[0].data as User;
@@ -137,11 +139,18 @@ export class Db implements OnModuleDestroy {
       const grants = g.rows.map((r) => r.data as AuthorityGrant);
       // Acting head (Fauzan, 29 Nov 2026; module five-gaps-v1): a line a head named for this person, read before the
       // walls so the acting person carries the head's job fields for the dates. Before the module is installed, nothing.
-      const actingTable = await client.query(`SELECT to_regclass('prima.acting_heads') IS NOT NULL AS ok`);
-      const actingLines = actingTable.rows[0]?.ok
-        ? (await client.query(`SELECT data FROM prima.acting_heads WHERE data->>'actingId' = $1 AND data->'ended' = 'null'::jsonb`, [userId])).rows.map((r) => r.data as ActingHead)
-        : [];
+      // The sign-in login (prima_api) may read only users, grants and schema_info, so the line is read as prima_app:
+      // only the person's own lines (acting_heads_people), in their own companies or the group employer's.
       await client.query('SET LOCAL ROLE prima_app');
+      const actingTable = await client.query(`SELECT to_regclass('prima.acting_heads') IS NOT NULL AS ok`);
+      let actingLines: ActingHead[] = [];
+      if (actingTable.rows[0]?.ok) {
+        const own = [...new Set([...(stored.companyIds ?? []), GROUP_EMPLOYER_ID])];
+        await client.query(`SELECT set_config('app.company_ids', $1, true)`, [own.join(',')]);
+        await client.query(`SELECT set_config('app.user_id', $1, true)`, [userId]);
+        await client.query(`SELECT set_config('app.group_user', 'off', true)`);
+        actingLines = (await client.query(`SELECT data FROM prima.acting_heads WHERE data->>'actingId' = $1 AND data->'ended' = 'null'::jsonb`, [userId])).rows.map((r) => r.data as ActingHead);
+      }
       const pgStore = new PgStore(client);
       // The org chart's named heads and lines (module org-lines-v1) are part of who the person is for this request,
       // so department walls (e.g. a named head's shared logins) follow them. Readable to the app role before any wall.

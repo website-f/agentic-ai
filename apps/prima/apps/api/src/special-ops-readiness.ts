@@ -60,7 +60,11 @@ export async function specialOpsModuleProblems(client: Pick<PoolClient, 'query'>
       r.polcmd === '*' && JSON.stringify(r.polroles) === JSON.stringify([0]) && norm(r.qual) === norm(`prima.has_wall('${wall}')`) && norm(r.chk) === norm(`prima.has_wall('${wall}')`);
     for (const t of SPECIAL_OPS_ARMS_TABLES) {
       const rows = pol.rows.filter((r) => r.relname === t && r.polname === 'arms_wall');
-      if (rows.length !== 1 || rows[0].polpermissive || !ok(rows[0], 'arms')) out.push(`SPECIAL_OPS_ARMS_WALL:${t}`);
+      // db/modules/arms-keeper-v1.sql (reviewed, staging 30 Nov 2026) widens the wall to the vault keeper, with exactly this wording.
+      const keeper = t === 'vaults' ? `prima.has_wall('arms') OR prima.keeps_vault_row(company_id, data)` : `prima.has_wall('arms') OR prima.keeps_vault(data->>'vaultId')`;
+      const kept = (r: { polcmd: string; polroles: unknown; qual: string; chk: string }) =>
+        r.polcmd === '*' && JSON.stringify(r.polroles) === JSON.stringify([0]) && norm(r.qual) === norm(keeper) && norm(r.chk) === norm(keeper);
+      if (rows.length !== 1 || rows[0].polpermissive || !(ok(rows[0], 'arms') || kept(rows[0]))) out.push(`SPECIAL_OPS_ARMS_WALL:${t}`);
     }
     for (const [t, wall] of Object.entries(SPECIAL_OPS_DEPT_TABLES)) {
       const rows = pol.rows.filter((r) => r.relname === t && r.polname === 'dept_wall');

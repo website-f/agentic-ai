@@ -10,6 +10,8 @@ import { Db, assertRestrictedLogin, assertSchemaCurrent } from './db';
 import { DomainErrors } from './errors';
 import { hideSecrets, rateLimit, securityHeaders } from './security';
 import { serverTiming } from './server-timing';
+import { uploadCheck } from './upload-check';
+import { viewAsConfig, viewAsScope } from './view-as';
 
 export async function createApp() {
   // The container image runs with NODE_ENV=production: the test sign-in can never be switched on there.
@@ -18,6 +20,8 @@ export async function createApp() {
   faceEngineConfig();
   // GUARD_PHONE=on without its own token secret stops the API here.
   guardPhoneConfig();
+  // VIEW_AS=on anywhere but staging stops the API here (view-as.ts).
+  viewAsConfig();
   const app = await NestFactory.create<NestExpressApplication>(AppModule, { logger: ['error', 'warn', 'log'], rawBody: true });
   // Stamped photos from the in-app camera are sent as JPEG data URLs (rule EVID-GEO caps one at 700 KB).
   app.useBodyParser('json', { limit: '3mb' });
@@ -26,19 +30,23 @@ export async function createApp() {
   app.set('trust proxy', 1);
   app.disable('x-powered-by');
   app.set('json replacer', hideSecrets);
+  // Each request's own scope first, so a View as request's transactions open READ ONLY (view-as.ts).
+  app.use(viewAsScope);
   // P148d: where each request's time went (Server-Timing: the API, its database queries, the wait for a connection).
   app.use(serverTiming);
   app.use(securityHeaders);
   // Client report links are public: a tighter limit per address on top of the general one.
   app.use('/api/share', rateLimit(Number(process.env.SHARE_RATE_LIMIT_PER_MIN ?? 30)));
   app.use(rateLimit(undefined, undefined, undefined, undefined, rateIdentity));
+  // A file inside a request must be what its label says: a disguised web page or program is refused (upload-check.ts).
+  app.use(uploadCheck);
   // On Azure the website (Static Web Apps) and the API (Container Apps) have different addresses: only the
   // website named in WEB_ORIGIN may call the API from a browser. Unset in development, where Vite proxies /api.
   const origins = (process.env.WEB_ORIGIN ?? '')
     .split(',')
     .map((o) => o.trim().replace(/\/+$/, ''))
     .filter(Boolean);
-  if (origins.length) app.enableCors({ origin: origins, methods: ['GET', 'POST'], allowedHeaders: ['authorization', 'content-type', 'x-prima-session', 'x-prima-idle', 'x-prima-device'], maxAge: 600 });
+  if (origins.length) app.enableCors({ origin: origins, methods: ['GET', 'POST'], allowedHeaders: ['authorization', 'content-type', 'x-prima-session', 'x-prima-idle', 'x-prima-device', 'x-prima-view-as', 'x-prima-post'], maxAge: 600 });
   app.enableShutdownHooks();
   // On Azure the API must run as its own restricted login (prima_api), never as the database administrator, and only
   // on a database already set up for this build.

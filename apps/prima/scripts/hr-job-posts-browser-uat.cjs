@@ -65,6 +65,7 @@ const TAG = 'UAT synthetic';
         }
         btn = await visible();
       }
+      if (!btn) for (const h of await p.locator('[data-nav-section][aria-expanded="false"]').all()) { if (!(await h.isVisible())) continue; await h.click(); await p.waitForTimeout(200); btn = await visible(); if (btn) break; }
       if (!btn) throw new Error('No visible button ' + names.join('/'));
       await btn.scrollIntoViewIfNeeded().catch(() => {});
       await btn.click({ timeout: 3000 }).catch(() => btn.evaluate((e) => e.click()));

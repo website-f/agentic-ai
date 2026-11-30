@@ -19,7 +19,8 @@ process.env.DATABASE_URL = URL_;
 const SECRET = 'guard-phone-test-secret-0123456789abcdef';
 const me = Array.from({ length: 128 }, (_, i) => Math.sin(i + 1) / 10);
 const other = me.map((x, i) => x + (i % 2 ? 0.12 : -0.12));
-const photo = 'data:image/jpeg;base64,' + Buffer.from('synthetic').toString('base64');
+// Synthetic, but it starts like a real JPEG: the API refuses a picture whose bytes are not a picture (upload-check.ts).
+const photo = 'data:image/jpeg;base64,' + Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.from('synthetic')]).toString('base64');
 const PIN = '4826';
 
 describe('Guard phone over HTTP', () => {

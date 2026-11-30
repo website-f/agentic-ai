@@ -7,6 +7,7 @@ import { judgeFaceFrames } from "./face";
 import { faceScore } from "./face";
 import { validFaceDescriptor } from "./face";
 import { RULES } from "./rules";
+import { registerRollout } from "./rollouts";
 import { BadRequest } from "./service";
 import { NotFound } from "./service";
 import { isOwnRecord } from "./service";
@@ -760,3 +761,28 @@ export function whereOnSite(
 export function guardFaceScore(registered: number[], descriptor: number[] | null): number {
   return validFaceDescriptor(descriptor) && validFaceDescriptor(registered) ? faceScore(registered, descriptor) : 0;
 }
+/**
+ * Guard phones rollout (Fauzan, 30 Nov 2026: "ok" to let a test guard past the IT pilot for the phone test): with
+ * PRIMA_ROLLOUTS=guard_phones, guards and site supervisors with their own sign-in (made by guard-logins.ts) may use
+ * their own phone. Off by default; start it on staging for the phone test, and in production only when guards move
+ * from the JA app. Office screens stay refused to them as before (own view only, no grants).
+ */
+export function inGuardPhonesRollout(user: User): boolean {
+  return !user.integration && (user.role === 'guard' || user.role === 'supervisor');
+}
+registerRollout('guard_phones', 'Guard phones (guards and site supervisors on their own phones)', inGuardPhonesRollout);
+
+/**
+ * Guard phone trial (Fauzan's review, 30 Nov 2026: "Restrict the trial to the test account and confirm an ordinary
+ * guard stays out"): with PRIMA_ROLLOUTS=guard_phone_trial only the synthetic test guard made by
+ * ops/staging-test-guard (person p-test-guard-<company>, sign-in u-guard-<company>-TEST-GUARD-1) gets past the IT
+ * pilot. Every other guard and supervisor stays out. Use this for the staging phone test; guard_phones is for the
+ * later pilot with real guards and needs its own go-ahead.
+ */
+export const TEST_GUARD_STAFF_NO = 'TEST-GUARD-1';
+export function inGuardPhoneTrial(user: User): boolean {
+  if (user.integration || user.role !== 'guard' || typeof user.personId !== 'string') return false;
+  const m = /^p-test-guard-([A-Za-z0-9][A-Za-z0-9_-]{0,79})$/.exec(user.personId);
+  return !!m && user.id === `u-guard-${m[1]}-${TEST_GUARD_STAFF_NO}` && (user.companyIds ?? []).length === 1 && user.companyIds[0] === m[1];
+}
+registerRollout('guard_phone_trial', 'Guard phone trial (only the synthetic staging test guard TEST-GUARD-1)', inGuardPhoneTrial);

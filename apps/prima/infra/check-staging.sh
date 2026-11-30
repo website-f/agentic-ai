@@ -75,7 +75,21 @@ case "$pin_status" in
 esac
 [ "$(envv PRIMA_API_DB_USER)" = "" ] || [ "$(envv PRIMA_API_DB_USER)" = prima_api ] && ok "API database login is prima_api (checked again by the API at start-up)" ||
   no "PRIMA_API_DB_USER on the API is $(envv PRIMA_API_DB_USER), not prima_api"
-[ "$(envv WEB_ORIGIN)" = "$WEB_ORIGIN" ] && ok "only $WEB_ORIGIN may call the API from a browser" || no "WEB_ORIGIN on the API is '$(envv WEB_ORIGIN)', expected $WEB_ORIGIN"
+# The guard phone trial (infra/guard-phone-staging-on.sh) adds only the test app's origins after the website and sets
+# GUARD_PHONE=on; that is allowed here, with a reminder. App origins left behind with guard phones off are not.
+# shellcheck source=infra/guard-phone-origins.sh
+. "$(dirname "$0")/guard-phone-origins.sh"
+case "$(guard_origin_state "$WEB_ORIGIN" "$(envv WEB_ORIGIN)" "$(envv GUARD_PHONE)")" in
+  web-only) ok "only $WEB_ORIGIN may call the API from a browser" ;;
+  trial)
+    ok "$WEB_ORIGIN and the Prima Guard test app (${GUARD_APP_ORIGINS[*]}) may call the API"
+    warn "the guard phone trial is on in staging; switch it off with: infra/guard-phone-staging-on.sh --off --apply"
+    [[ "$(envv GUARD_PHONE_SECRET)" == secretref:* ]] && ok "guard phone token key comes from a secret" ||
+      no "GUARD_PHONE=on but GUARD_PHONE_SECRET is not a Key Vault secret reference"
+    ;;
+  leftover) no "WEB_ORIGIN on the API still lets the guard test app in ('$(envv WEB_ORIGIN)') with guard phones off; run infra/guard-phone-staging-on.sh --off --apply" ;;
+  *) no "WEB_ORIGIN on the API is '$(envv WEB_ORIGIN)', expected $WEB_ORIGIN" ;;
+esac
 [ "$(envv ENTRA_TENANT_ID)" = "$ENTRA_TENANT_ID" ] && ok "Microsoft tenant" || no "ENTRA_TENANT_ID on the API differs from staging.env"
 [ "$(envv ENTRA_SPA_CLIENT_ID)" = "$ENTRA_SPA_CLIENT_ID" ] && ok "website registration" || no "ENTRA_SPA_CLIENT_ID on the API differs from staging.env"
 [ "$(envv ENTRA_API_CLIENT_ID)" = "$ENTRA_API_CLIENT_ID" ] && ok "API registration" || no "ENTRA_API_CLIENT_ID on the API differs from staging.env"

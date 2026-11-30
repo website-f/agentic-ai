@@ -30,6 +30,7 @@ import { SopHelp } from "../sop/SopHelp";
 import { PayChangesPanel } from "./PayChanges";
 import { PayReviewPanel } from "./PayReview";
 import { StatTablesView } from "./StatTables";
+import { BoardPayPanel } from "./BoardPay";
 import { AdvancesOverdue } from "./FinanceCash";
 import {
   Chip,
@@ -96,7 +97,7 @@ function runSteps(stage: StaffPayStage, late: boolean) {
   });
 }
 
-type PayTab = 'runs' | 'mine' | 'tables' | 'review';
+type PayTab = 'runs' | 'mine' | 'tables' | 'review' | 'board';
 
 export function StaffPayView() {
   const { me, go } = useApp();
@@ -118,7 +119,7 @@ export function StaffPayView() {
     isGroupLeader(me.user) ||
     me.user.department === "finance";
   // P121: a link may open a tab (#staffpay/tables); staff without a payroll role only have their payslips.
-  const [tab, setTab] = useRouteTab<PayTab | ''>('', ['runs', 'mine', 'tables', 'review']);
+  const [tab, setTab] = useRouteTab<PayTab | ''>('', ['runs', 'mine', 'tables', 'review', 'board']);
   // Flow gap 7: the yearly pay review is HR's, the HR Director's and the leaders' (not Finance, not the company manager).
   const seesReview = !!data && !!data.role && data.role !== "finance" && me.user.role !== "company_manager";
   const [open, setOpen] = useState<string | null>(null);
@@ -172,6 +173,13 @@ export function StaffPayView() {
             >
               EPF and SOCSO tables
             </button>
+            <button
+              role="tab"
+              aria-selected={current === "board"}
+              onClick={() => setTab("board")}
+            >
+              Board pay
+            </button>
             {seesReview && (
               <button
                 role="tab"
@@ -188,6 +196,8 @@ export function StaffPayView() {
         <Runs data={data} onOpen={setOpen} seesPayChanges={seesPayChanges} />
       ) : current === "tables" ? (
         <StatTablesView />
+      ) : current === "board" ? (
+        <BoardPayPanel />
       ) : current === "review" && seesReview ? (
         <PayReviewPanel data={data} />
       ) : (

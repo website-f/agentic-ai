@@ -7,6 +7,8 @@ import { EntraTokenError, entraConfig, microsoftKeys, verifyEntraToken, type Ent
 import { leadershipOnboardingPermits } from './arisha-pilot';
 import { isOfficeCall, verifyOffice, type OfficeCall } from './office';
 import { GUARD_TOKEN_PREFIX, guardPhoneConfig, verifyGuardToken } from './guard-phone';
+import { applyViewAs, viewAsAsked } from './view-as';
+import { choosePost, manyPostsAllowed } from './posts';
 
 // Office staff sign in with Microsoft Entra ID (entra.ts). The HMAC tokens below are for development and the test
 // build only, and are accepted only while ALLOW_DEV_LOGIN=true. Shared site devices use enrolment plus PIN (plan 6.4).
@@ -86,12 +88,32 @@ export async function webSessionGate(db: Db, req: AuthedRequest, userId: string,
   if (!WEB_SESSION_ID.test(id)) throw new UnauthorizedException({ message: 'Reload Prima to sign in again.', code: 'session_locked' });
   const user = known ?? ((await db.pool.query('SELECT data FROM prima.users WHERE id = $1', [userId])).rows[0]?.data as User | undefined);
   if (!user) throw new UnauthorizedException('Sign in again.');
-  const existing = ((await db.pool.query('SELECT data FROM prima.web_sessions WHERE id = $1', [id])).rows[0]?.data as WebSession | undefined) ?? null;
-  const c = checkWebSession({ existing, user, id, label: header1(req, 'x-prima-device'), idleSeconds: Number(header1(req, 'x-prima-idle')), nowMs: Date.now() });
-  if (c.kind === 'new') {
-    await db.pool.query('INSERT INTO prima.web_sessions (id, company_id, data) VALUES ($1, $2, $3) ON CONFLICT (id) DO NOTHING', [id, c.session.companyId, c.session]);
-  } else if (c.patch) {
-    await db.pool.query('UPDATE prima.web_sessions SET data = data || $2::jsonb WHERE id = $1', [id, JSON.stringify(c.patch)]);
+  // The sign-in login (prima_api) may read only users, grants and schema_info; the tab's line is the person's own row
+  // under web_sessions_people, so it is read and written as prima_app with app.user_id set, in one transaction.
+  const client = await db.pool.connect();
+  let c: ReturnType<typeof checkWebSession>;
+  try {
+    await client.query('BEGIN');
+    await client.query('SET LOCAL ROLE prima_app');
+    await client.query(`SELECT set_config('app.user_id', $1, true)`, [user.id]);
+    await client.query(`SELECT set_config('app.group_user', 'off', true)`);
+    const existing = ((await client.query('SELECT data FROM prima.web_sessions WHERE id = $1', [id])).rows[0]?.data as WebSession | undefined) ?? null;
+    c = checkWebSession({ existing, user, id, label: header1(req, 'x-prima-device'), idleSeconds: Number(header1(req, 'x-prima-idle')), nowMs: Date.now() });
+    if (c.kind === 'new') {
+      const ins = await client.query('INSERT INTO prima.web_sessions (id, company_id, data) VALUES ($1, $2, $3) ON CONFLICT (id) DO NOTHING', [id, c.session.companyId, c.session]);
+      // A line id already held by someone else's tab (hidden by the row wall) is never shared.
+      if (ins.rowCount === 0) {
+        throw new UnauthorizedException({ message: WEB_SESSION_MESSAGES.ended_remotely, code: 'session_locked' });
+      }
+    } else if (c.patch) {
+      await client.query('UPDATE prima.web_sessions SET data = data || $2::jsonb WHERE id = $1', [id, JSON.stringify(c.patch)]);
+    }
+    await client.query('COMMIT');
+  } catch (e) {
+    await client.query('ROLLBACK').catch(() => undefined);
+    throw e;
+  } finally {
+    client.release();
   }
   if (c.kind === 'locked') throw new UnauthorizedException({ message: WEB_SESSION_MESSAGES[c.reason], code: 'session_locked' });
   req.webSessionId = id;
@@ -149,16 +171,19 @@ export function resetEntraSetup(): void {
  * The Prima staff record a verified Microsoft account is linked to. Linking is by object ID only (User.entraOid,
  * recorded by IT); an unlinked account, a system feed or someone outside the pilot is refused.
  */
-export async function userForEntra(db: Db, who: EntraIdentity): Promise<User> {
+export async function userForEntra(db: Db, who: EntraIdentity, req?: Request): Promise<User> {
   const res = await db.pool.query(`SELECT data FROM prima.users WHERE lower(data->>'entraOid') = $1`, [who.oid]);
-  if (res.rowCount !== 1) {
+  if (res.rowCount === 0)
+    throw new ForbiddenException(`This Microsoft account is not linked to a Prima staff record yet. Ask IT to link account ID ${who.oid}.`);
+  // Staging post switch (posts.ts): only a View as account on staging may hold several posts; anyone else is refused.
+  const user = res.rowCount === 1 ? (res.rows[0].data as User) : choosePost(req, res.rows.map((r) => r.data as User), who.oid);
+  if (!user)
     throw new ForbiddenException(
-      res.rowCount === 0
-        ? `This Microsoft account is not linked to a Prima staff record yet. Ask IT to link account ID ${who.oid}.`
+      req && manyPostsAllowed(who.oid)
+        ? 'Choose one of your own posts.'
         : 'This Microsoft account is linked to more than one staff record. IT must fix the link before you can sign in.',
     );
-  }
-  return admitted(res.rows[0].data as User);
+  return admitted(user);
 }
 
 /** The sign-in rules every way in applies, before anything is shown: no system feed, no closed account, the pilot. */
@@ -268,6 +293,7 @@ export class AuthGuard implements CanActivate {
     const token = header.startsWith('Bearer ') ? header.slice(7) : '';
     // A guard's own phone (GUARD_PHONE=on): the signed token, then the session must still be open in the database.
     if (token.startsWith(GUARD_TOKEN_PREFIX)) {
+      if (viewAsAsked(req)) throw new ForbiddenException('View as needs a Microsoft sign-in.');
       const gp = guardPhoneConfig();
       const who = gp.on && gp.secret ? verifyGuardToken(gp.secret, token) : null;
       if (!who) throw new UnauthorizedException('Sign in again on your phone.');
@@ -284,13 +310,17 @@ export class AuthGuard implements CanActivate {
     if (c.kind === 'unavailable') throw new ServiceUnavailableException('Microsoft sign-in cannot be checked right now. Try again in a minute.');
     if (c.kind === 'invalid' && c.microsoft) throw new UnauthorizedException('Sign in again with Microsoft.');
     if (c.kind === 'entra') {
-      const user = await userForEntra(this.db, c.who);
+      const user = await userForEntra(this.db, c.who, req);
       await webSessionGate(this.db, req, user.id, user);
-      req.userId = user.id;
-      verifiedEntraAssertions.set(req, Object.freeze({ userId: req.userId, oid: c.who.oid, tenantId: c.who.tid, accessToken: c.token }));
+      // Staging View as (view-as.ts): a listed viewer may read as another person; read only, logged, no Microsoft
+      // assertion for the person viewed.
+      const runAs = await applyViewAs(this.db, req, user, c.who.oid);
+      req.userId = runAs;
+      if (runAs === user.id) verifiedEntraAssertions.set(req, Object.freeze({ userId: req.userId, oid: c.who.oid, tenantId: c.who.tid, accessToken: c.token }));
       return true;
     }
     if (c.kind !== 'dev') throw new UnauthorizedException('Sign in again.');
+    if (viewAsAsked(req)) throw new ForbiddenException('View as needs a Microsoft sign-in.');
     const userId = c.userId;
     if (process.env.LEADERSHIP_ONBOARDING_ONLY === 'true') {
       const user = await this.db.asUser(userId, async (_svc, u) => u);

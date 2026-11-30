@@ -1,0 +1,38 @@
+# Security checklist review (30 Nov 2026)
+
+Fauzan, 30 Nov 2026: check Prima against the 18-item "vibe coded website" security checklist and fix what fails. This
+is a review of the source on main at `9274476` plus this change. It is not a live security certification, and it says
+nothing about what is deployed on staging: nothing here was deployed, migrated or switched on.
+
+How it was checked: reading the code, a full local test run, `npm audit`, and a real PostgreSQL 16 database with the
+base schema and all 88 database modules installed, asked which tables have row-level security.
+
+| # | Item | Result | Evidence |
+| --- | --- | --- | --- |
+| 1 | Row-level security (RLS) | Pass, with a known list | 325 of 353 tables have RLS, all of them forced (so even the table owner is walled). The 28 without it are group lists and settings the application checks: `users`, `grants` and `schema_info` (read-only for the API login, writes only through checked database functions), the IT tables, the website tables, memos, products, report and CMS settings, `ja_syncs` and `m365_usage_days`; `ai_spend` is reachable only through its own functions. They were listed on purpose in `docs/STAFF_DATA_SECURITY.md` after the 29 Nov penetration test. Walling the IT and website tables is the next slice and needs its own module. |
+| 2 | Parameterised SQL | Pass | Every value goes in as a `$1` parameter. The only text built into SQL is table names from fixed lists, role names checked against a plain-name pattern, and passwords quoted by PostgreSQL's own `quote_literal`. |
+| 3 | Protect admin routes | Pass | Every screen route sits behind `AuthGuard` (Microsoft sign-in, checked on the server). System feeds use their own signed guards. View as runs only on staging and is read only. Note: the `/api/health/*` routes answer without sign-in; they give names and versions only, never data, and the deploy job reads them. |
+| 4 | API secrets on the server | Pass | The website bundle carries only three `VITE_` settings (the API address and two switches). All keys come from Azure Key Vault on the API. No keys found in the repository or its history. |
+| 5 | Tokens out of local storage | Pass for staff, accepted for guard phones | Staff sign-in is kept in `sessionStorage` (one tab, gone when it closes) by Microsoft's own library. The shared guard phone keeps its sign-in in `localStorage` so it survives a restart; that sign-in lasts 14 hours, is checked against the database on every call, ends at once when the office retires the phone or the guard signs out, and the site's strict script policy blocks injected scripts. |
+| 6 | `.env` out of Git | Pass | `.gitignore` drops `.env` and `.env.*`; only the example files are tracked, with no real values. |
+| 7 | Validate form inputs | Pass | Every action checks its inputs in the core service (lengths, dates, amounts, allowed choices) before any write. |
+| 8 | Validate file uploads | **Fixed here** | Each screen checked the file type only from the label the browser wrote. Now every request is also checked by its first bytes (`apps/api/src/upload-check.ts`): a file labelled a picture, PDF or video that is really something else (for example a web page renamed to `.pdf`) is refused. |
+| 9 | Verify email addresses | Not applicable | Nobody signs up with an email. Staff sign in with company Microsoft accounts, linked by their Microsoft account ID; guards enrol a phone with a one-time code from their office. |
+| 10 | Tighten CORS | Pass | Only the website addresses named in `WEB_ORIGIN` may call the API, with GET and POST only, and no cookies. With nothing set, no other site may call it at all. |
+| 11 | Block cross-site scripting | Pass | React escapes every value. The website's script policy allows only its own scripts. The client report pages run no script and escape every value. The one raw HTML spot draws a barcode Prima made itself. |
+| 12 | Rate-limit requests | Pass | 600 calls a minute per signed-in person, a per-address limit, a tighter limit on public client report links, and lock-outs after wrong PINs, faces and enrolment codes. |
+| 13 | Hash passwords | Pass | Staff have no Prima password (Microsoft holds it). Guard PINs are kept only as a salted, keyed hash (HMAC-SHA256) with a secret from Key Vault; in production without that secret, PINs are switched off rather than kept weakly. A 4-6 digit PIN is short, so the lock-outs in item 12 matter as much as the hash. |
+| 14 | Verify webhook signatures | Pass | WhatsApp checks Meta's signature on the exact bytes received. Every system feed (JA, doors, CMS, tracker, Asset Management, SQL connector, Planner) needs a key plus a signature over the time and body, and refuses calls older than 5 minutes. |
+| 15 | Enforce permissions on the server | Pass | Every action checks the person's role and companies on the server, and the database walls check again. The tests include refusals for the wrong person and the wrong company. |
+| 16 | Debugging off in production | Pass | The test sign-in cannot be switched on in production (the API stops). Errors show a fixed message, never a stack. The website ships without source maps. |
+| 17 | Sensitive data out of logs | Pass | Errors are logged as fixed categories only. AI prompts and answers, PINs and tokens are never logged. |
+| 18 | Update dependencies | **Fixed here** | `npm audit`: 0 known vulnerabilities in the main app and the guard app. NestJS moved to its latest 11.2 fix release (11.2.12). Dependabot now opens one grouped update a month and security fixes as they come (`.github/dependabot.yml`). Major upgrades (React 19, NestJS 12, Vite 8) are planned separately. |
+
+The two red crosses in the video (tokens in local storage, and permission checks only in the browser) are items 5
+and 15: Prima passes both for staff.
+
+## What still needs a decision
+
+- Database walls for the IT and website tables (item 1). Needs a new module and a careful check of who reads each
+  table, because the IT pilot uses them.
+- Whether the `/api/health/*` details (item 3) should need a deploy key. The deploy job reads them today.

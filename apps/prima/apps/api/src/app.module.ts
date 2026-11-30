@@ -7,6 +7,7 @@ import { StaffDirectoryController } from './staff-directory.controller';
 import { jobEmailRuntimeModule } from './connections-mail/controllers';
 import { Module } from '@nestjs/common';
 import { AnalyticsFeedController, AppController, InhouseFeedController, AuthController, DoorFeedController, HealthController, JaFeedController, OfficeController, PlannerFeedController, ShareController } from './controllers';
+import { ViewAsController } from './view-as.controller';
 import { Db } from './db';
 import { GuardPhoneController, GuardPhoneOpenController } from './guard-phone.controller';
 import { CleaningController } from './cleaning.controller';
@@ -34,7 +35,7 @@ const usage = usageModule();
 const m365 = m365ConnectionsModule();
 
 @Module({
-  controllers: [HealthController, AttendanceReportsController, AuthController, CheckinController, OfficeController, AppController, JaFeedController, DoorFeedController, PlannerFeedController, AnalyticsFeedController, InhouseFeedController, ConnectionsController, ItExtractionController, ItImportReviewController, ...jobEmail.controllers, ...teamsEvidence.controllers, OfflineController, ...SPECIAL_OPS_CONTROLLERS, ...WHATSAPP_CONTROLLERS, OrgHealthController, OrgController, ...m365.controllers, ShareController, StaffDirectoryController, CleaningController, RosterController, ...alerts.controllers, DraftHelpController, KeyInController, GuardPhoneOpenController, GuardPhoneController, ...usage.controllers],
+  controllers: [HealthController, AttendanceReportsController, AuthController, CheckinController, OfficeController, AppController, JaFeedController, DoorFeedController, PlannerFeedController, AnalyticsFeedController, InhouseFeedController, ConnectionsController, ItExtractionController, ItImportReviewController, ...jobEmail.controllers, ...teamsEvidence.controllers, OfflineController, ...SPECIAL_OPS_CONTROLLERS, ...WHATSAPP_CONTROLLERS, OrgHealthController, OrgController, ...m365.controllers, ShareController, StaffDirectoryController, CleaningController, RosterController, ...alerts.controllers, DraftHelpController, KeyInController, GuardPhoneOpenController, GuardPhoneController, ViewAsController, ...usage.controllers],
   providers: [Db, { provide: SharePointConnections, useFactory: () => new SharePointConnections() }, { provide: AttendanceUploads, useFactory: () => new AttendanceUploads() }, ...jobEmail.providers, ...teamsEvidence.providers, WhatsAppRunner, TenderWatcherRunner, TeamsApprovalsRunner, AutoReportsRunner, ...m365.providers, ...alerts.providers, ...usage.providers],
 })
 export class AppModule {}

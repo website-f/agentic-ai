@@ -144,6 +144,8 @@ describe('hand-over module packaging proposal (throwaway database)', () => {
       ["CREATE OR REPLACE FUNCTION prima.org_flow_target_ok(flow text, desk text, kind text, task text) RETURNS boolean LANGUAGE sql IMMUTABLE SET search_path = pg_catalog AS $$ SELECT true $$", /Function org_flow_target_ok\(flow text, desk text, kind text, task text\) differs/],
       ["CREATE FUNCTION prima.org_extra() RETURNS boolean LANGUAGE sql AS $$ SELECT true $$", /Unexpected function org_extra\(\)/],
       ['ALTER FUNCTION prima.org_task_matches_event(jsonb) SECURITY INVOKER', /org_task_matches_event does not run as the owner/],
+      // The reviewed bulk-load-ok add-on policy is accepted only with its exact wording.
+      ["CREATE POLICY org_imports_ceo_read ON prima.org_imports FOR SELECT USING (true)", /Policy org_imports\.org_imports_ceo_read differs from the reviewed add-on/],
     ] as const;
     for (const [sql, want] of drift) {
       await owner(async (c) => {
@@ -158,5 +160,11 @@ describe('hand-over module packaging proposal (throwaway database)', () => {
       });
     }
     assert.deepEqual(await owner(orgLinksProblems), []);
+    // Staging catch-up (30 Nov 2026): with bulk-load-ok's own policy, exactly as that module writes it, nothing is drift.
+    const addon = /CREATE POLICY org_imports_ceo_read[^;]*;/.exec(read('db/modules/bulk-load-ok-v1.sql').toString())![0];
+    await owner(async (c) => {
+      await c.query('BEGIN');
+      try { await c.query(addon); assert.deepEqual(await orgLinksProblems(c), []); } finally { await c.query('ROLLBACK'); }
+    });
   });
 });

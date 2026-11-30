@@ -1,0 +1,33 @@
+# Dependency updates (security checklist review, 30 Nov 2026: "update dependencies").
+# GitHub opens at most one grouped pull request a month per area, and a security fix as soon as one is published.
+# Nothing merges by itself: each pull request still needs the usual review and full test run before Fauzan merges it.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: monthly
+    open-pull-requests-limit: 2
+    groups:
+      patch-and-minor:
+        update-types: [minor, patch]
+    # Major versions (React 19, NestJS 12, Vite 8, TypeScript 7) change how code is written: planned separately.
+    ignore:
+      - dependency-name: '*'
+        update-types: [version-update:semver-major]
+  - package-ecosystem: npm
+    directory: /apps/guard-app
+    schedule:
+      interval: monthly
+    open-pull-requests-limit: 1
+    groups:
+      patch-and-minor:
+        update-types: [minor, patch]
+    ignore:
+      - dependency-name: '*'
+        update-types: [version-update:semver-major]
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    open-pull-requests-limit: 1

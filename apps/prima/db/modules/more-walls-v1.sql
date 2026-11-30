@@ -41,6 +41,12 @@ ALTER TABLE prima.it_access_requests ENABLE ROW LEVEL SECURITY;
 ALTER TABLE prima.it_access_requests FORCE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS mw_wall ON prima.it_access_requests;
 CREATE POLICY mw_wall ON prima.it_access_requests USING (prima.mw_group()) WITH CHECK (prima.mw_group());
+-- The IT clean-up, procurement and rental checks read access requests through their own owner-run functions, which must
+-- still see every request (rehearsal, 30 Nov 2026): the owner keeps its read, as the other owner-read policies do.
+DROP POLICY IF EXISTS mw_owner_read ON prima.it_access_requests;
+DO $$ BEGIN
+  EXECUTE format('CREATE POLICY mw_owner_read ON prima.it_access_requests FOR SELECT TO %I USING (true)', current_user);
+END $$;
 
 DO $$
 DECLARE

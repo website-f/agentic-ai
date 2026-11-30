@@ -351,6 +351,15 @@
  },
  {
   "method": "POST",
+  "path": "api/archive/files/:id/keep-longer",
+  "name": "archiveKeepLonger",
+  "params": [
+   "id"
+  ],
+  "body": "Record<string, unknown>"
+ },
+ {
+  "method": "POST",
   "path": "api/archive/files/:id/parts/:n",
   "name": "archivePart",
   "params": [
@@ -374,6 +383,26 @@
   "params": [
    "id"
   ],
+  "body": "Record<string, unknown>"
+ },
+ {
+  "method": "POST",
+  "path": "api/archive/files/:id/take-out",
+  "name": "archiveTakeOut",
+  "params": [
+   "id"
+  ],
+  "body": "Record<string, unknown>"
+ },
+ {
+  "method": "GET",
+  "path": "api/archive/keep",
+  "name": "archiveKeepBoard"
+ },
+ {
+  "method": "POST",
+  "path": "api/archive/keep",
+  "name": "setArchiveKeep",
   "body": "Record<string, unknown>"
  },
  {
@@ -7859,6 +7888,17 @@
  },
  {
   "method": "GET",
+  "path": "api/staff-pay/board-pay",
+  "name": "boardPayBoard"
+ },
+ {
+  "method": "POST",
+  "path": "api/staff-pay/board-pay",
+  "name": "setBoardPay",
+  "body": "Record<string, unknown>"
+ },
+ {
+  "method": "GET",
   "path": "api/staff-pay/contribution-files",
   "name": "contributionFiles"
  },
@@ -8412,6 +8452,16 @@
    "id"
   ],
   "body": "Record<string, unknown>"
+ },
+ {
+  "method": "GET",
+  "path": "api/view-as",
+  "name": "status"
+ },
+ {
+  "method": "GET",
+  "path": "api/view-as/people",
+  "name": "people"
  },
  {
   "method": "POST",
