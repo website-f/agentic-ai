@@ -352,6 +352,45 @@ function csrf(): string {
   const m = /(?:^|;\s*)agentic_csrf=([^;]+)/.exec(document.cookie);
   return m ? decodeURIComponent(m[1]) : '';
 }
+/** P153: the office's CSRF token, for calls that are not JSON (uploads). */
+export const officeCsrf = csrf;
+
+/**
+ * P153: send a multipart form (files) to the office, with upload progress (0..1). Same cookie and CSRF token as
+ * officeFetch; the answer is read as JSON and a refusal is an OfficeError with the office's own words.
+ */
+export function officeUpload<T>(
+  path: string,
+  form: FormData,
+  opts: { method?: 'POST' | 'PUT'; onProgress?: (part: number) => void; signal?: AbortSignal } = {},
+): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open(opts.method ?? 'POST', path);
+    xhr.withCredentials = true;
+    xhr.setRequestHeader('accept', 'application/json');
+    xhr.setRequestHeader('x-csrf-token', csrf());
+    xhr.setRequestHeader('x-lang', savedLang() === 'en' ? 'en' : 'ms');
+    if (opts.onProgress) xhr.upload.onprogress = (e) => e.lengthComputable && opts.onProgress!(e.loaded / e.total);
+    opts.signal?.addEventListener('abort', () => xhr.abort());
+    xhr.onerror = () => reject(new OfficeError('Could not reach the office. Check your connection and try again.', 0, 'network'));
+    xhr.onabort = () => reject(new OfficeError('Upload stopped.', 0, 'aborted'));
+    xhr.onload = () => {
+      let data: (Record<string, unknown> & { message?: unknown; code?: unknown; detail?: unknown }) | null = null;
+      try {
+        data = xhr.responseText ? JSON.parse(xhr.responseText) : null;
+      } catch {
+        data = null;
+      }
+      if (xhr.status >= 200 && xhr.status < 300) return resolve(data as T);
+      let message = typeof data?.message === 'string' ? data.message : typeof data?.detail === 'string' ? data.detail : '';
+      if (!message && xhr.status === 413) message = 'This file is too big to upload.';
+      if (!message && xhr.status === 403) message = 'The office does not allow you to do this.';
+      reject(new OfficeError(message || `The office refused (${xhr.status}).`, xhr.status, typeof data?.code === 'string' ? data.code : ''));
+    };
+    xhr.send(form);
+  });
+}
 
 type Method = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 

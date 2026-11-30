@@ -128,6 +128,10 @@ export const SCREEN_TOOLS: Record<string, ScreenTools> = {
   orgchart: s('staff', { records: ['officeStaff'] }),
   // P134 (office): Members and organization, opened from the office; who signs in is kept by the office.
   members: s('staff', { sensitive: 'personal' }),
+  // P153 (office): the office's Library, Forms and AI reports, drawn in Prima; their files stay in the office's file store.
+  library: s('other', { readOnly: 'Upload, download and search files with the Library’s own buttons on this screen.' }),
+  forms: s('other', { readOnly: 'Download a blank and hand it in with the form’s own buttons on this screen.' }),
+  aireports: s('other', { readOnly: 'Reports are written by your AI team; download each table as CSV on this screen.' }),
   posts: s('staff'),
   training: s('staff'),
   accounts: s('other', { sensitive: 'personal' }),

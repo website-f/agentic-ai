@@ -17,6 +17,8 @@ import {
   HandCoinsIcon, CurrencyCircleDollarIcon, ScrollIcon, CashRegisterIcon, PiggyBankIcon, TargetIcon, IdentificationCardIcon,
   UserGearIcon, BarcodeIcon, BooksIcon, FunctionIcon, ClockCountdownIcon, CalculatorIcon, ListChecksIcon, MedalIcon,
   SealCheckIcon, HandHeartIcon, MegaphoneSimpleIcon, TreeStructureIcon, KeyIcon, MagicWandIcon, ArchiveIcon, EraserIcon,
+  // P153: the office's Library, Forms and AI reports inside Prima.
+  FolderOpenIcon, NotepadIcon, ChartLineIcon,
 } from '@phosphor-icons/react';
 import { Icon } from './ui';
 
@@ -114,6 +116,9 @@ const BY_VIEW: Record<string, PhosphorIcon> = {
   assistant: MagicWandIcon,
   archive: ArchiveIcon,
   'data-cleanup': EraserIcon,
+  library: FolderOpenIcon,
+  forms: NotepadIcon,
+  aireports: ChartLineIcon,
 };
 
 /** The icon of a screen (its view name); the screen's own line icon when there is none. */

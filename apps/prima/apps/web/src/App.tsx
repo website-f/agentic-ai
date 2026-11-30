@@ -6,6 +6,7 @@ import { isNativeApp } from './native-guard';
 import { Component, createContext, lazy, Suspense, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ComponentType, type ReactNode } from 'react';
 import { type Company, type User, RULES, archiveAllowed, assistantAllowed, dataCleanupAllowed, hasOwnStaffRecord, isActHead, isGroupLeader, isOwnerAdmin, jaOwns, seesArmsDetail, workKpiScope, finRequestInMenu, canSeeJaSwitch, staffPayStepper, fromMs, idleMinutesFor } from '@prima/core';
 import { DemoAdminBar, DemoAdminCard, demoAdminOn } from './DemoAdmin';
+import { StaffViewAsBar } from './StaffViewAs';
 import { ApiError, api, type Me } from './api';
 import { CaretRightIcon, ChatCircleDotsIcon, HouseIcon, MagnifyingGlassIcon, SquaresFourIcon, XIcon } from '@phosphor-icons/react';
 import { publishPage, rulesFor } from './prima-page';
@@ -66,6 +67,10 @@ const ItMetrics = lazyView(() => import('./views/ItMetrics'), 'ItMetrics');
 const WorkKpiView = lazyView(() => import('./views/WorkKpi'), 'WorkKpiView');
 const ItProcurement = lazyView(() => import('./views/ItProcurement'), 'ItProcurement');
 const OfficeMembersView = lazyView(() => import('./views/OfficeMembers'), 'OfficeMembersView');
+// P153: the office's Library, Forms and AI reports, drawn by Prima (views/office/*).
+const OfficeLibraryView = lazyView(() => import('./views/OfficeLibrary'), 'OfficeLibraryView');
+const OfficeFormsView = lazyView(() => import('./views/office/Forms'), 'OfficeFormsView');
+const OfficeReportsView = lazyView(() => import('./views/office/Reports'), 'OfficeReportsView');
 const HrItIntake = lazyView(() => import('./views/HrItIntake'), 'HrItIntake');
 const StaffDirectory = lazyView(() => import('./views/StaffDirectory'), 'StaffDirectory');
 const AccountsAccess = lazyView(() => import('./views/AccountsAccess'), 'AccountsAccess');
@@ -308,7 +313,7 @@ function prefetchMenuScreens(views: ViewName[]): () => void {
 
 
 
-export type ViewName = 'home' | 'overview' | 'company' | 'sites' | 'roster' | 'guardroster' | 'cleaning' | 'duty' | 'sitestock' | 'people' | 'attendance' | 'cases' | 'compliance' | 'commercial' | 'ops' | 'hr' | 'insurance' | 'arms' | 'cms' | 'cmsready' | 'audit' | 'device' | 'mine' | 'clock' | 'staffclock' | 'work' | 'branchwork' | 'socso' | 'fwm' | 'doa' | 'reports' | 'meetings' | 'hostels' | 'fwcost' | 'fwstat' | 'claims' | 'memos' | 'pdpa' | 'fleet' | 'clients' | 'office' | 'requests' | 'payreq' | 'ja' | 'jaswitch' | 'assets' | 'staffpay' | 'contribfiles' | 'guardpay' | 'advances' | 'statutory' | 'arrivalcash' | 'loans' | 'finance' | 'contracts' | 'branches' | 'it' | 'it-metrics' | 'work-kpi' | 'it-procurement' | 'hr-it-intake' | 'staff-directory' | 'accounts' | 'websites' | 'corporate' | 'renewals' | 'credit' | 'purchasing' | 'items' | 'governance' | 'grc' | 'registers' | 'act' | 'payformulas' | 'sitehours' | 'salarycalc' | 'continuity' | 'connections' | 'it-extraction' | 'surveys' | 'handovers' | 'quality' | 'selfaudit' | 'rba' | 'marketing' | 'orgchart' | 'shared-logins' | 'assistant' | 'archive' | 'data-cleanup' | 'sop' | 'equiprequests' | 'members' | 'posts' | 'training' | 'integrity';
+export type ViewName = 'home' | 'overview' | 'company' | 'sites' | 'roster' | 'guardroster' | 'cleaning' | 'duty' | 'sitestock' | 'people' | 'attendance' | 'cases' | 'compliance' | 'commercial' | 'ops' | 'hr' | 'insurance' | 'arms' | 'cms' | 'cmsready' | 'audit' | 'device' | 'mine' | 'clock' | 'staffclock' | 'work' | 'branchwork' | 'socso' | 'fwm' | 'doa' | 'reports' | 'meetings' | 'hostels' | 'fwcost' | 'fwstat' | 'claims' | 'memos' | 'pdpa' | 'fleet' | 'clients' | 'office' | 'requests' | 'payreq' | 'ja' | 'jaswitch' | 'assets' | 'staffpay' | 'contribfiles' | 'guardpay' | 'advances' | 'statutory' | 'arrivalcash' | 'loans' | 'finance' | 'contracts' | 'branches' | 'it' | 'it-metrics' | 'work-kpi' | 'it-procurement' | 'hr-it-intake' | 'staff-directory' | 'accounts' | 'websites' | 'corporate' | 'renewals' | 'credit' | 'purchasing' | 'items' | 'governance' | 'grc' | 'registers' | 'act' | 'payformulas' | 'sitehours' | 'salarycalc' | 'continuity' | 'connections' | 'it-extraction' | 'surveys' | 'handovers' | 'quality' | 'selfaudit' | 'rba' | 'marketing' | 'orgchart' | 'shared-logins' | 'assistant' | 'archive' | 'data-cleanup' | 'sop' | 'equiprequests' | 'members' | 'posts' | 'training' | 'integrity' | 'library' | 'forms' | 'aireports';
 
 export interface Route {
   view: ViewName;
@@ -454,7 +459,7 @@ function AgenticEntries({ sheet, top, onPick }: { sheet?: boolean; top?: boolean
         sheet={sheet}
         mark="A"
         title="Agentic Office"
-        sub="AI team, tasks, Library, Microsoft 365"
+        sub="AI team, tasks, Microsoft 365"
         onOpen={() => {
           onPick?.();
           openAgentic();
@@ -665,6 +670,11 @@ const NAV: { view: ViewName; label: string; icon: string; roles: User['role'][];
   { view: 'accounts', label: 'Accounts and access', icon: 'audit', roles: ['director', 'pwvsb_officer'] },
   // P135: the office's Members and organization screens; shown to whoever the office lets run them (me.office.people).
   { view: 'members', label: 'Members and organization', icon: 'people', roles: [] },
+  // P153 (Fitri, 30 Nov 2026: "move library ... same with form and reports, all in prima"): the office's Library, Forms
+  // and AI reports as Prima screens; shown to whoever the office gives them (me.office.docs), whatever their Prima role.
+  { view: 'library', label: 'Library', icon: 'library', roles: [] },
+  { view: 'forms', label: 'Forms', icon: 'forms', roles: [] },
+  { view: 'aireports', label: 'AI reports', icon: 'aireports', roles: [] },
   // Data and file manager for old records (Fauzan, 23 Nov 2026): every office staff member, for their own unit.
   { view: 'archive', label: 'Old files and data', icon: 'audit', roles: ['director', 'pwvsb_officer', 'company_manager', 'admin_exec', 'supervisor'] },
   { view: 'data-cleanup', label: 'Data clean-up', icon: 'audit', roles: ['director', 'pwvsb_officer', 'company_manager', 'admin_exec'] },
@@ -798,6 +808,9 @@ const VIEW_TOKENS: ViewName[] = [
   'staff-directory',
   'orgchart',
   'members',
+  'library',
+  'forms',
+  'aireports',
   'posts',
   'training',
   'accounts',
@@ -1354,7 +1367,11 @@ function Shell({ me, onSignOut, onReset, onSwitch }: { me: Me; onSignOut: () => 
   const narrowedRole = officeNarrowed(roleNav, me.office);
   // P135: the office's Members and organization screens for whoever may run them there, whatever their Prima role.
   const membersItem = NAV.find((n) => n.view === 'members');
-  const narrowed = me.office?.people && membersItem && !narrowedRole.some((n) => n.view === 'members') ? [...narrowedRole, membersItem] : narrowedRole;
+  const withMembers = me.office?.people && membersItem && !narrowedRole.some((n) => n.view === 'members') ? [...narrowedRole, membersItem] : narrowedRole;
+  // P153: the Library, Forms and AI reports the office gives this person, right after their own first screens.
+  const docs = me.office?.docs;
+  const docItems = NAV.filter((n) => (n.view === 'library' && docs?.library) || (n.view === 'forms' && docs?.forms) || (n.view === 'aireports' && docs?.reports));
+  const narrowed = docItems.length ? [...withMembers.filter((n) => !docItems.includes(n)), ...docItems] : withMembers;
   const nav = narrowed.length ? narrowed : [{ view: 'home' as ViewName, label: 'Home', icon: 'company', roles: [] as User['role'][] }];
   const initialView = (): ViewName => {
     const h = splitHash(location.hash).view as ViewName;
@@ -1690,6 +1707,12 @@ function Shell({ me, onSignOut, onReset, onSwitch }: { me: Me; onSignOut: () => 
         return <OrgChart />;
       case 'members':
         return <OfficeMembersView />;
+      case 'library':
+        return <OfficeLibraryView />;
+      case 'forms':
+        return <OfficeFormsView formId={route.tab} />;
+      case 'aireports':
+        return <OfficeReportsView reportId={route.tab} />;
       case 'posts':
         return <StaffPosts />;
       case 'training':
@@ -1896,6 +1919,7 @@ function Shell({ me, onSignOut, onReset, onSwitch }: { me: Me; onSignOut: () => 
         <div className="main">
           {!me.user.integration && <CleanupReceiptRecovery key={`crr:${me.user.id}:${route.view}`} owner={me.user.id}/>}
           {api.mode === 'demo' && demoAdminOn() && <DemoAdminBar me={me} onSwitch={onSwitch} />}
+          {api.mode === 'server' && !inOffice && <StaffViewAsBar me={me} />}
           {api.mode === 'demo' && (
             <div className="demo-band">
               <strong>Test version.</strong>

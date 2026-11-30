@@ -1,0 +1,20 @@
+/* P153: the Library screen's own frame (views/OfficeLibrary.tsx). The tabs scroll sideways on a phone, never the page. */
+.libx-page .lib-tabs {
+  max-width: 100%;
+  overflow-x: auto;
+  scrollbar-width: none;
+  flex-wrap: nowrap;
+}
+.libx-page .lib-tabs::-webkit-scrollbar {
+  display: none;
+}
+.libx-page .lib-tabs button {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+.libx-page {
+  min-width: 0;
+}
+.libx-page > * {
+  min-width: 0;
+}

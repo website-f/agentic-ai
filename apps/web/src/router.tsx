@@ -21,6 +21,7 @@ import { useT } from "@/i18n";
 import { ApiError, errorMessage, readCookie } from "@/lib/api";
 import { meQuery, setupStatusQuery } from "@/lib/queries";
 import { inOffice, setInOffice, startsInPrima } from "@/lib/start-in-prima";
+import { primaDocsHash } from "@/lib/prima-library";
 import { assistantsFallback, canAssist, TWIN_TABS, type TwinTab } from "@/lib/my-ai";
 import { staffOnly, twinQuery } from "@/lib/twin";
 import type { AppPath } from "@/nav";
@@ -301,6 +302,9 @@ const libraryFrameRoute = createRoute({
     if (me.access === "prima_only") throw redirect({ to: "/prima-only" });
     // Browse (/explorer) is the Library's own page: the same rule as /files.
     if (!pathAllowed(location.pathname === "/explorer" ? "/files" : location.pathname, me.permissions)) throw redirect({ to: "/workspace" });
+    // P153: the Library is a Prima screen now; its addresses open it inside Prima.
+    const toPrima = primaDocsHash(location.pathname, location.search as Record<string, unknown>);
+    if (toPrima) throw redirect({ to: "/prima", hash: toPrima, replace: true });
     return { me };
   },
   component: page.libraryFrame,
@@ -582,6 +586,11 @@ const reportsRoute = createRoute({
   getParentRoute: () => appRoute,
   path: "/reports",
   validateSearch: (s: Record<string, unknown>): { r?: string } => ({ r: str(s.r) }),
+  // P153: AI reports are a Prima screen now.
+  beforeLoad: ({ location }) => {
+    const toPrima = primaDocsHash(location.pathname, location.search as Record<string, unknown>);
+    if (toPrima) throw redirect({ to: "/prima", hash: toPrima, replace: true });
+  },
   component: page.reports,
 });
 const loginsRoute = createRoute({ getParentRoute: () => appRoute, path: "/logins", component: page.logins });
@@ -715,6 +724,11 @@ const formsRoute = createRoute({
     tab: FORM_TABS.find((t) => t === s.tab),
     form: typeof s.form === "string" ? s.form : undefined,
   }),
+  // P153: Forms is a Prima screen now.
+  beforeLoad: ({ location }) => {
+    const toPrima = primaDocsHash(location.pathname, location.search as Record<string, unknown>);
+    if (toPrima) throw redirect({ to: "/prima", hash: toPrima, replace: true });
+  },
   component: page.forms,
 });
 

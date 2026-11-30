@@ -585,6 +585,17 @@ def _with_office(
         "people": any(
             can(principal.role, p) for p in ("members.manage", "team.manage", "org.manage")
         ),
+        # P153 (Fitri, 30 Nov 2026: "move library ... same with form and reports, all in prima"):
+        # Prima draws the office's Library, Forms and AI reports itself; these say which to show.
+        # The office's own rules: the Library and reports for everyone with the office (a
+        # Prima-only person is refused every office call), Forms for forms.view or forms.manage.
+        "docs": {
+            "library": principal.access != "prima_only",
+            "forms": principal.access != "prima_only"
+            and any(can(principal.role, p) for p in ("forms.view", "forms.manage")),
+            "formsManage": principal.access != "prima_only" and can(principal.role, "forms.manage"),
+            "reports": principal.access != "prima_only",
+        },
     }
     return json.dumps(data, separators=(",", ":"), ensure_ascii=False).encode()
 

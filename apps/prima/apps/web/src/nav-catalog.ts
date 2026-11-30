@@ -45,6 +45,8 @@ export const NAV_SECTIONS: NavSection[] = [
       { title: 'My work', views: ['mine', 'clock', 'work', 'meetings', 'memos', 'assistant', 'archive'] },
       // P121: every SOP and workflow, with links to where each step is done.
       { title: 'Guides', views: ['sop'] },
+      // P153 (Fitri, 30 Nov 2026): the office's Library, Forms and AI reports, now Prima screens.
+      { title: 'Library and forms', views: ['library', 'forms', 'aireports'] },
     ],
   },
   {
@@ -203,6 +205,9 @@ export const NAV_INFO: Record<ViewName, { blurb: string; words: string }> = {
   integrity: { blurb: 'Checks against ways to fool Prima: bank results, first pay, samples, office codes.', words: 'integrity integriti checks semakan fraud penipuan bank first pay gaji pertama sample sampel office code kod pejabat exit' },
   marketing: { blurb: 'The central Marketing desk: tenders, papers and bids.', words: 'marketing pemasaran tender bid bida company papers kertas syarikat' },
   'shared-logins': { blurb: 'Which shared logins exist and who keeps them (no passwords).', words: 'shared login log masuk kongsi account akaun system sistem vault' },
+  library: { blurb: 'Every company file and document: folders, upload, search inside files, templates and packs.', words: 'library pustaka files fail documents dokumen folder upload muat naik templates templat packs sop guidelines garis panduan' },
+  forms: { blurb: 'Forms to hand in by a deadline: download the blank, hand it in, see who handed in.', words: 'forms borang claim tuntutan deadline tarikh akhir submit hantar' },
+  aireports: { blurb: 'Reports your AI team wrote up: summaries and tables you can sort and download.', words: 'ai reports laporan summary ringkasan table jadual csv' },
   archive: { blurb: 'Upload and find old files and scanned records for your unit.', words: 'old files fail lama archive arkib scan imbas upload muat naik record rekod' },
   'data-cleanup': { blurb: 'Find and fix duplicate or incomplete records.', words: 'data clean cleanup bersih duplicate pendua incomplete tidak lengkap' },
   assistant: { blurb: 'Helper fills the forms of your jobs; you check and send.', words: 'helper pembantu assistant form borang fill isi key in ai' },
@@ -443,6 +448,8 @@ export function spaceLayout<T extends { view: ViewName }>(items: T[], id: SpaceI
  */
 export const PRIMA_SIDEBAR: { id: string; title: string; views: ViewName[] }[] = [
   { id: 'me', title: 'My work', views: ['mine', 'clock', 'work', 'claims', 'memos', 'meetings', 'handovers', 'sop'] },
+  // P153: the Library and its forms and reports, for everyone the office gives them.
+  { id: 'docs', title: 'Library and forms', views: ['library', 'forms', 'aireports'] },
   {
     id: 'ops',
     title: 'Operations',

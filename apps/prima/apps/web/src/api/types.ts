@@ -523,6 +523,8 @@ export interface Me {
     people?: boolean;
     /** P101: they open Prima as its shared top record (owners and the developer), so `user` is not them. */
     asTop?: boolean;
+    /** P153: the office's Library, Forms and AI reports, drawn by Prima: which this person has. */
+    docs?: { library: boolean; forms: boolean; formsManage: boolean; reports: boolean };
   };
 }
 
@@ -575,6 +577,10 @@ export interface Api extends ConnectionsClient, ExtractionClient, DraftHelpClien
   demoWitnesses?(companyId: string): Promise<{ name: string; staffNo: string; pin: string }[]>;
   listUsers(): Promise<User[]>;
   signIn(userId: string): Promise<Me>;
+  /** Server only, staging View as: whether this Microsoft account may view as others, and who it is viewing. */
+  viewAsStatus?(): Promise<{ allowed: boolean; viewerId: string | null; viewingId: string | null; posts?: { id: string; name: string; title: string }[] }>;
+  /** Server only, staging View as: everyone the viewer may choose. */
+  viewAsPeople?(): Promise<Pick<User, 'id' | 'name' | 'title' | 'role' | 'department' | 'companyIds' | 'leadership' | 'opsTier'>[]>;
   /** Server only: which sign-in ways this server offers (Microsoft 365 and/or the development picker). */
   signInOptions?(): Promise<{ microsoft: boolean; devLogin: boolean; guardPhone?: boolean; office?: boolean }>;
   /** Server only: go to the Microsoft 365 sign-in page; the app reopens signed in. */
@@ -594,7 +600,7 @@ export interface Api extends ConnectionsClient, ExtractionClient, DraftHelpClien
   myDuty(): Promise<MyDuty>;
   myStaffClock(): Promise<MyStaffClock>;
   /** Sign-in clocks staff in and sign-out clocks them out (Fauzan, 27 Oct 2026). */
-  confidentiality(): ReturnType<PrimaService['confidentiality']>;
+  confidentiality(): Promise<Awaited<ReturnType<PrimaService['confidentiality']>> & { viewAs?: boolean }>;
   acceptConfidentiality(): Promise<unknown>;
   staffSessionStart(): Promise<unknown>;
   staffSessionEnd(): Promise<unknown>;
@@ -989,6 +995,10 @@ export interface Api extends ConnectionsClient, ExtractionClient, DraftHelpClien
   archiveOpenPart(id: string, index: number, pass: string): Promise<{ base64: string }>;
   archiveDetails(id: string, input: Record<string, unknown>): Promise<unknown>;
   archiveSetAside(id: string, reason: string): Promise<unknown>;
+  archiveKeepLonger(id: string, until: string, reason: string): Promise<unknown>;
+  archiveTakeOut(id: string, reason: string): Promise<unknown>;
+  archiveKeepBoard(): Promise<R<'archiveKeepBoard'>>;
+  setArchiveKeep(folder: string, years: number | null, reason: string): Promise<unknown>;
   archiveAboutSearch(q: string): Promise<Awaited<ReturnType<PrimaService['archive']['aboutSearch']>>>;
   archiveSetAbout(id: string, about: { kind: string; id: string }[]): Promise<unknown>;
   archiveProposals(id: string): Promise<Awaited<ReturnType<PrimaService['archive']['proposals']>>>;
@@ -1210,6 +1220,8 @@ export interface Api extends ConnectionsClient, ExtractionClient, DraftHelpClien
   recordPayConsent(personId: string, body: PayConsentInput): Promise<unknown>;
   payConsentsWaiting(): Promise<R<'payConsentsWaiting'>>;
   statutoryBoard(): Promise<R<'statutoryBoard'>>;
+  boardPayBoard(): Promise<R<'boardPayBoard'>>;
+  setBoardPay(body: Parameters<PrimaService['setBoardPay']>[1]): Promise<unknown>;
   setStatutory(body: Parameters<PrimaService['setStatutory']>[1]): Promise<unknown>;
   approvePayConsent(personId: string, note: string): Promise<unknown>;
   guardAdvances(input: { companyId?: string | null; period?: string | null }): Promise<GuardAdvanceBoard>;
