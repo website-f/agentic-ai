@@ -337,6 +337,12 @@ from .routers import org_structure as org_structure_router  # noqa: E402
 
 app.include_router(org_structure_router.router)
 
+# P155: Sign-in and usage (/api/members/usage...) before members' /api/members/{user_id}, and the
+# screen-time heartbeat (/api/activity/beat).
+from .routers import signin_usage as signin_usage_router  # noqa: E402
+
+app.include_router(signin_usage_router.router)
+
 for r in (
     system.router,
     auth.router,

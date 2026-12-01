@@ -520,6 +520,10 @@ async def _forward(
     request: Request, path: str, principal: Principal, db: AsyncSession, started: float = 0.0
 ) -> Response:
     body = await request.body() if request.method == "POST" else b""
+    # P155: one Prima call for the Sign-in and usage report (a Valkey count; never fails).
+    from ...usage import activity
+
+    await activity.count_call(principal.workspace_id, principal.user.id, "prima")
     try:
         ans = await client.call(
             db,

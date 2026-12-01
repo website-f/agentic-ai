@@ -69,6 +69,10 @@ export type AttendanceAlerts = R<'attendanceAlerts'>;
 export type DisciplineHistory = R<'disciplineHistory'>;
 export type GuardProfile = R<'guardProfile'>;
 export type MyDuty = R<'myDuty'>;
+/** My HR (1 Dec 2026): the person's own payslips, contributions and clock-in records. */
+export type MyPayslips = R<'myPayslips'>;
+export type MyContributions = R<'myContributions'>;
+export type MyClockRecords = R<'myClockRecords'>;
 type G<K extends keyof import('@prima/core').GuardPhoneService> = import('@prima/core').GuardPhoneService[K] extends (...args: never[]) => Promise<infer T> ? T : never;
 export type GuardPhoneCode = G<'issueCode'>;
 export type GuardPhoneList = G<'phones'>;
@@ -599,6 +603,9 @@ export interface Api extends ConnectionsClient, ExtractionClient, DraftHelpClien
   person(personId: string): Promise<PersonDetail>;
   guardProfile(personId: string): Promise<GuardProfile>;
   myDuty(): Promise<MyDuty>;
+  myPayslips(): Promise<MyPayslips>;
+  myContributions(year?: string): Promise<MyContributions>;
+  myClockRecords(month?: string): Promise<MyClockRecords>;
   myStaffClock(): Promise<MyStaffClock>;
   /** Sign-in clocks staff in and sign-out clocks them out (Fauzan, 27 Oct 2026). */
   confidentiality(): Promise<Awaited<ReturnType<PrimaService['confidentiality']>> & { viewAs?: boolean }>;
@@ -1207,6 +1214,8 @@ export interface Api extends ConnectionsClient, ExtractionClient, DraftHelpClien
   setStaffPayLine(runId: string, personId: string, patch: StaffPayLinePatch): Promise<unknown>;
   staffPayStep(runId: string, action: StaffPayAction, body: StaffPayStepBody): Promise<unknown>;
   staffPayExport(runId: string, kind: StaffPayFile): Promise<{ filename: string; body: string; note: string; encoding?: 'base64' }>;
+  /** My HR: HR records a submission to KWSP, PERKESO, LHDN or the zakat body (with the portal's reference). */
+  staffPayFiled(runId: string, input: { body: import('@prima/core').StaffPayFilingBody; reference: string; date: string; note?: string; reason?: string }): Promise<unknown>;
   guardPayroll(): Promise<GuardPayBoard>;
   guardPayRun(runId: string): Promise<GuardPayRunView>;
   myGuardPayslips(): Promise<GuardPaySlips>;

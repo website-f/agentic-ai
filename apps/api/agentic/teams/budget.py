@@ -91,13 +91,19 @@ class BudgetState:
         }
 
 
+def _charged():  # noqa: ANN202 - P155: own-server calls never count (teams/allowance.charged)
+    from .allowance import charged
+
+    return charged()
+
+
 async def state(db: AsyncSession, agent: Agent, tz: str) -> BudgetState:
     p = periods(tz)
     tokens = (
         await db.scalar(
             select(
                 func.coalesce(func.sum(LLMCall.prompt_tokens + LLMCall.completion_tokens), 0)
-            ).where(LLMCall.agent_id == agent.id, LLMCall.ts >= p.day_start)
+            ).where(LLMCall.agent_id == agent.id, LLMCall.ts >= p.day_start, _charged())
         )
         or 0
     )
@@ -143,7 +149,7 @@ async def states(db: AsyncSession, agents: list[Agent], tz: str) -> dict[str, Bu
                     LLMCall.agent_id,
                     func.coalesce(
                         func.sum(LLMCall.prompt_tokens + LLMCall.completion_tokens).filter(
-                            LLMCall.ts >= p.day_start
+                            LLMCall.ts >= p.day_start, _charged()
                         ),
                         0,
                     ),

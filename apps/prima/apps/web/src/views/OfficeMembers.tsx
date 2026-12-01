@@ -9,6 +9,7 @@ import { MembersTab } from './office/Members';
 import { OfficeAccessTab } from './office/OfficeAccess';
 import { OrganizationTab } from './office/Organization';
 import { RolesAccessTab } from './office/RolesAccess';
+import { SigninUsageTab } from './office/SigninUsage';
 import { backToMembers, forgetPushed, forgetReturn, isReturnAddress, memberIdOf, memberReturn } from './office/member-route';
 import { PowersCtx, powersOf } from './office/shared';
 import '../styles/office-admin.css';
@@ -27,6 +28,8 @@ const TABS = [
   { id: 'members', label: 'Members and roles' },
   { id: 'roles', label: 'Roles and access' },
   { id: 'access', label: 'Office access' },
+  // P155 (Fitri, 1 Dec 2026): who signed in, who uses the system, their screen time and log, who has trouble.
+  { id: 'usage', label: 'Sign-in and usage', members: true },
 ] as const;
 type Tab = (typeof TABS)[number]['id'];
 
@@ -39,6 +42,8 @@ export function OfficeMembersView() {
   const memberId = memberIdOf(route?.view === 'members' ? route.tab : undefined);
   const me = useLoad(() => office.me(), []);
   const powers = me.data ? powersOf(me.data) : null;
+  // P155: Sign-in and usage only for the people who manage every member (members.manage).
+  const tabs = TABS.filter((t) => !('members' in t) || !!powers?.members);
   // P145b: the phone's or browser's Back from a member's page comes back to the list (and Forward opens it again).
   useEffect(() => {
     const onPop = (e: PopStateEvent) => {
@@ -96,7 +101,7 @@ export function OfficeMembersView() {
         sub="Everyone who signs in, their role and company, the companies and departments, what each role may do, and who runs the office."
       >
         <div className="tabbar" role="tablist" aria-label="Members and organization">
-          {TABS.map((t) => (
+          {tabs.map((t) => (
             <button key={t.id} type="button" role="tab" aria-selected={t.id === tab} onClick={() => setTab(t.id)}>
               {t.label}
             </button>
@@ -112,6 +117,7 @@ export function OfficeMembersView() {
             {tab === 'members' && <MembersTab />}
             {tab === 'roles' && <RolesAccessTab />}
             {tab === 'access' && <OfficeAccessTab />}
+            {tab === 'usage' && (powers.members ? <SigninUsageTab /> : <MembersTab />)}
           </div>
         </PowersCtx.Provider>
       )}

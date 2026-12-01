@@ -525,6 +525,7 @@ async def test_staff_watch_colleague_agents_not_their_work(client, llm, temporal
 
 # Writes a staff member makes with an empty body that may succeed: their own things only.
 STAFF_WRITE_OK = {
+    ("POST", "/api/activity/beat"),  # P155: their own screen time (one minute at most)
     ("POST", "/api/m365/refresh"),  # P148: re-read their own Microsoft 365 answers
     ("DELETE", "/api/search/recent"),  # their own recent searches
     ("POST", "/api/me/needs/seen"),  # their own "seen" mark
@@ -582,6 +583,7 @@ PRIMA_ONLY_OK = {
 PRIMA_ONLY_WRITE_OK = {
     ("PUT", "/api/me/prefs"), ("POST", "/api/auth/2fa/setup"), ("POST", "/api/auth/logout"),
     ("POST", "/api/integrations/microsoft/notify"),  # Microsoft's webhook (its own secret)
+    ("POST", "/api/activity/beat"),  # P155: their own screen time in Prima
 }  # fmt: skip
 
 

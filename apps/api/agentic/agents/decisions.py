@@ -36,6 +36,7 @@ async def decide(
     scope: str | None = "once",
     answer: str | None = None,
     via: str = "dashboard",
+    system: bool = False,
 ) -> Approval:
     # P29: lock the row and read its current state; a second decider waits, then sees it.
     locked = await db.scalar(
@@ -51,7 +52,8 @@ async def decide(
             "already_decided",
             Msg("This was already {status}.", status=decision_status_label(a.status)),
         )
-    if a.kind == "budget" and not await _may_grant(db, a, actor):
+    # P155: the system itself releases a budget ask that no longer applies (teams/free_resume.py).
+    if a.kind == "budget" and not system and not await _may_grant(db, a, actor):
         raise DecisionError(
             403,
             "manager_decides",

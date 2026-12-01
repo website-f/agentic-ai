@@ -390,6 +390,15 @@ export class HttpApi implements Api {
   myDuty() {
     return this.call<Awaited<ReturnType<Api['myDuty']>>>('GET', '/me/duty');
   }
+  myPayslips() {
+    return this.call<Awaited<ReturnType<Api['myPayslips']>>>('GET', '/me/payslips');
+  }
+  myContributions(year?: string) {
+    return this.call<Awaited<ReturnType<Api['myContributions']>>>('GET', `/me/contributions${year ? `?year=${encodeURIComponent(year)}` : ''}`);
+  }
+  myClockRecords(month?: string) {
+    return this.call<Awaited<ReturnType<Api['myClockRecords']>>>('GET', `/me/clock-records${month ? `?month=${encodeURIComponent(month)}` : ''}`);
+  }
   myStaffClock() {
     return this.call<Awaited<ReturnType<Api['myStaffClock']>>>('GET', '/me/clock');
   }
@@ -2369,6 +2378,9 @@ export class HttpApi implements Api {
   }
   staffPayStep(runId: string, action: Parameters<Api['staffPayStep']>[1], body: Parameters<Api['staffPayStep']>[2]) {
     return this.call<unknown>('POST', `/staff-pay/${encodeURIComponent(runId)}/${action}`, body);
+  }
+  staffPayFiled(runId: string, input: Parameters<Api['staffPayFiled']>[1]) {
+    return this.call<unknown>('POST', `/staff-pay/${encodeURIComponent(runId)}/filed`, input);
   }
   staffPayExport(runId: string, kind: Parameters<Api['staffPayExport']>[1]) {
     return this.call<Awaited<ReturnType<Api['staffPayExport']>>>('POST', `/staff-pay/${encodeURIComponent(runId)}/files/${kind}`, {});

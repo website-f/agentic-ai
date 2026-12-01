@@ -1,0 +1,188 @@
+/**
+ * P155 (Fitri, 1 Dec 2026): Sign-in and usage. Typed calls to the office's report of who can sign in, who signed in
+ * and really uses the system (screen time), who has not used it yet and who has trouble signing in
+ * (apps/api/agentic/api/routers/signin_usage.py). Owners, global admins, IT support, management and HR (members.manage).
+ */
+import { savedLang } from '../i18n';
+import { OfficeError, officeFetch, type OfficeAccessKind, type OfficeRole } from './office';
+
+export type UsagePeriod = 'today' | '7d' | '30d' | 'month' | 'last_month' | 'custom';
+export type UsageState = 'active' | 'signed_in_idle' | 'never_signed_in' | 'cannot_sign_in' | 'has_issues';
+export type UsageIssue = 'failed_signins' | 'locked' | 'microsoft_error' | 'password_not_used' | 'twofa_due' | 'prima_relink';
+export type UsageStatus = 'can_sign_in' | 'never_signed_in' | 'signed_in_not_active' | 'active' | 'issues' | 'locked' | 'disabled';
+export type TwoFactorState = 'on' | 'required_not_set' | 'off';
+
+export interface UsageRow {
+  user_id: string;
+  name: string;
+  email: string;
+  role: OfficeRole;
+  company_id: string | null;
+  company: string | null;
+  department_id: string | null;
+  department: string | null;
+  job_title: string | null;
+  access: OfficeAccessKind;
+  is_active: boolean;
+  microsoft_linked: boolean;
+  email_code: boolean;
+  own_password: boolean;
+  two_factor: TwoFactorState;
+  last_login_at: string | null;
+  last_seen_at: string | null;
+  active_seconds: number;
+  days_active: number;
+  prima_calls: number;
+  office_calls: number;
+  first_prima_at: string | null;
+  failed_attempts: number;
+  last_failure_reason: string | null;
+  last_failure_at: string | null;
+  last_ok_attempt_at: string | null;
+  locked: boolean;
+  microsoft_status: string | null;
+  microsoft_error: string | null;
+  state: UsageState;
+  issues: UsageIssue[];
+  statuses: UsageStatus[];
+}
+
+export interface UsageSummary {
+  everyone: number;
+  can_sign_in: number;
+  active: number;
+  signed_in_not_active: number;
+  never_signed_in: number;
+  issues: number;
+  locked: number;
+  disabled: number;
+  active_seconds: number;
+}
+
+export interface UsagePeriodOut {
+  key: UsagePeriod;
+  start: string;
+  end: string;
+  days: number;
+  timezone: string;
+}
+
+export interface UnknownTry {
+  email: string;
+  attempts: number;
+  last_at: string;
+  reason: string;
+}
+
+export interface UsageOut {
+  period: UsagePeriodOut;
+  summary: UsageSummary;
+  items: UsageRow[];
+  total: number;
+  page: number;
+  page_size: number;
+  unknown: UnknownTry[];
+  /** Each sign-in reason code in plain English. */
+  reasons: Record<string, string>;
+}
+
+export interface UsageAttempt {
+  id: number;
+  ts: string;
+  method: 'password' | 'code' | '2fa' | 'microsoft' | 'reset';
+  ok: boolean;
+  reason: string;
+  reason_text: string;
+  ip: string | null;
+  user_agent: string | null;
+}
+
+export interface UsageAuditRow {
+  id: number;
+  ts: string;
+  action: string;
+  actor: string;
+  note: string | null;
+}
+
+export interface UsageDay {
+  day: string;
+  active_seconds: number;
+  beats: number;
+  first_at: string | null;
+  last_at: string | null;
+  prima_calls: number;
+  office_calls: number;
+}
+
+export interface UsageLog {
+  period: UsagePeriodOut;
+  person: UsageRow;
+  attempts: UsageAttempt[];
+  attempts_total: number;
+  page: number;
+  page_size: number;
+  audit: UsageAuditRow[];
+  days: UsageDay[];
+}
+
+/** The report's filters, as the office takes them (empty values are left out). */
+export interface UsageFilters {
+  period: UsagePeriod;
+  from?: string;
+  to?: string;
+  q?: string;
+  company?: string;
+  department?: string;
+  role?: string;
+  access?: string;
+  status?: string;
+  state?: string;
+  issue?: string;
+  twofa?: string;
+  microsoft?: string;
+  seen?: string;
+  sort?: string;
+  dir?: 'asc' | 'desc';
+}
+
+/** Everyone in one call: the screen's table searches, filters, sorts and pages them itself. */
+export const ALL = 1000;
+
+function query(f: UsageFilters & { page?: number; page_size?: number }): string {
+  const p = new URLSearchParams();
+  for (const [k, v] of Object.entries(f)) if (v !== undefined && v !== null && v !== '') p.set(k, String(v));
+  return p.toString();
+}
+
+export const usage = {
+  list: (f: UsageFilters, page = 1, pageSize = ALL) => officeFetch<UsageOut>('GET', `/api/members/usage?${query({ ...f, page, page_size: pageSize })}`),
+  log: (userId: string, f: Pick<UsageFilters, 'period' | 'from' | 'to'>, page = 1) =>
+    officeFetch<UsageLog>('GET', `/api/members/usage/${encodeURIComponent(userId)}/log?${query({ ...f, page, page_size: 50 })}`),
+  /** The Excel or CSV file of the rows the filters find (every page), saved by the browser. */
+  download: async (kind: 'xlsx' | 'csv', f: UsageFilters): Promise<void> => {
+    let res: Response;
+    try {
+      res = await fetch(`/api/members/usage/report.${kind}?${query(f)}`, {
+        credentials: 'same-origin',
+        headers: { 'x-lang': savedLang() === 'en' ? 'en' : 'ms' },
+      });
+    } catch {
+      throw new OfficeError('Could not reach the office. Check your connection and try again.', 0, 'network');
+    }
+    if (!res.ok) {
+      const data = (await res.json().catch(() => null)) as { message?: unknown; code?: unknown } | null;
+      const message = typeof data?.message === 'string' && data.message ? data.message : `The office refused (${res.status}).`;
+      throw new OfficeError(message, res.status, typeof data?.code === 'string' ? data.code : '');
+    }
+    const name = /filename="([^"]+)"/.exec(res.headers.get('content-disposition') ?? '')?.[1] ?? `sign-in-and-usage.${kind}`;
+    const url = URL.createObjectURL(await res.blob());
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = name;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 10_000);
+  },
+};

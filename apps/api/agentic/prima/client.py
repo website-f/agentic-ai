@@ -68,7 +68,14 @@ _QUERY = re.compile(r"^[A-Za-z0-9_\-.~%=&+:,]{0,1000}$")
 _CLOSED = ("api/integrations/", "api/auth/dev-login", "api/auth/users", "api/office/")
 # The AI's Prima tools (agents/prima_tools.py): offered only when enabled() for the workspace.
 TOOL_NAMES = frozenset(
-    {"prima_find", "prima_read", "prima_record", "prima_contributions_check", "prima_contributions"}
+    {
+        "prima_find",
+        "prima_read",
+        "prima_record",
+        "prima_contributions_check",
+        "prima_contributions",
+        "prima_attendance_summary",  # P155
+    }
 )
 PROMPT_NOTE = (
     "Prima Secure (the group's operations app: attendance, leave, claims, staff pay, rosters, "
@@ -78,7 +85,9 @@ PROMPT_NOTE = (
     "matching Prima procedure from the library. If Prima refuses, say why; never try another "
     "way round its rules. Prepare and record what the person asks; decisions on pay, "
     "deductions, discipline and contracts stay with the people Prima names. EPF, SOCSO, EIS or "
-    "PCB from a salary file: prima_contributions (Prima counts; never work them out yourself)."
+    "PCB from a salary file: prima_contributions (Prima counts; never work them out yourself). "
+    "An attendance summary or report for a site, zone or period: prima_attendance_summary (one "
+    "call; never read the attendance sheet day by day)."
 )
 MAX_BODY = 3 * 1024 * 1024  # Prima's own JSON limit (photos and proofs as data URLs)
 # P75: office accounts (office-accounts.ts) are always "u-off-<office user id>".

@@ -16,12 +16,15 @@ import '../styles/selfservice.css';
 import { MyGuardPayslips } from './GuardPay';
 import { PoliciesPanel } from './HrDevelop';
 import { MyOfficeName } from './office/MyOfficeName';
+import { MyClockRecordsTab, MyContributionsTab, MyPayslipsTab, PayslipReady } from './my-hr/MyHr';
 
 const PERSON_ROLE: Record<string, string> = { guard: 'Guard', supervisor: 'Officer', patrol_officer: 'Patrolling officer', office: 'Office staff' };
 
 type Tab = 'roster' | 'clock' | 'patrol' | 'me';
-type MeTab = 'work' | 'training' | 'hours' | 'leave' | 'socso' | 'warnings' | 'benefits';
-const ME_TABS: MeTab[] = ['work', 'training', 'hours', 'leave', 'socso', 'warnings', 'benefits'];
+type MeTab = 'work' | 'training' | 'hours' | 'leave' | 'socso' | 'warnings' | 'benefits' | 'payslips' | 'contributions' | 'clockins';
+// My HR (Fitri, 1 Dec 2026): office staff also see their payslips, contributions and clock-in records here.
+const HR_TABS: MeTab[] = ['payslips', 'contributions', 'clockins'];
+const ME_TABS: MeTab[] = ['work', 'training', 'hours', 'leave', 'socso', 'warnings', 'benefits', ...HR_TABS];
 
 const CLOCK: Record<Duty['clockRecord'][number]['status'], { label: string; tone: Tone }> = {
   on_time: { label: 'On time', tone: 'ok' },
@@ -64,7 +67,7 @@ export function MyDuty() {
   // P141: an office account (Prima id u-off-…) changes the name the office shows on My details.
   const officeAccount = me?.user.id.startsWith('u-off-') ?? false;
   const [tab, setTab] = useRouteTab<Tab>('roster', ['roster', 'clock', 'patrol', 'me']);
-  const [meTab, setMeTab] = useRouteTab<MeTab>('work', ME_TABS);
+  const [askedMeTab, setMeTab] = useRouteTab<MeTab>('work', ME_TABS);
   useEffect(() => {
     if (route?.tab && ME_TABS.includes(route.tab as MeTab)) setTab('me');
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -86,6 +89,8 @@ export function MyDuty() {
     );
   const d = data;
   const view: Tab = staff ? 'me' : tab;
+  // Guards keep their screen as it was: their payslips are under it (MyGuardPayslips), not in My HR.
+  const meTab: MeTab = !staff && HR_TABS.includes(askedMeTab) ? 'work' : askedMeTab;
   const late = d.clockRecord.filter((c) => c.status === 'late').length;
   const absent = d.clockRecord.filter((c) => c.status === 'no_show').length;
   const shift = d.onNow ? d.roster.find((r) => r.id === d.onNow?.id) : d.next ? d.roster.find((r) => r.id === d.next?.id) : undefined;
@@ -263,9 +268,17 @@ export function MyDuty() {
       {view === 'me' && (
         <>
           {officeAccount && <MyOfficeName />}
+          {staff && <PayslipReady onOpen={() => setMeTab('payslips')} />}
           <div className="tabbar ss-tabs" role="tablist" aria-label="My details sections">
             {(
               [
+                ...(staff
+                  ? [
+                      ['payslips', 'Payslips'],
+                      ['contributions', 'Contributions'],
+                      ['clockins', 'Clock-in records'],
+                    ]
+                  : []),
                 ['work', 'Papers'],
                 ['training', 'Training'],
                 ['hours', jaOwns('payroll') ? 'Hours' : 'Hours and pay'],
@@ -288,6 +301,9 @@ export function MyDuty() {
             {meTab === 'socso' && <SocsoTab d={d.profile} personId={d.person.id} />}
             {meTab === 'warnings' && <WarningsTab d={d.profile} self onChange={reload} />}
             {meTab === 'benefits' && <BenefitsTab d={d.profile} self />}
+            {staff && meTab === 'payslips' && <MyPayslipsTab />}
+            {staff && meTab === 'contributions' && <MyContributionsTab />}
+            {staff && meTab === 'clockins' && <MyClockRecordsTab />}
           </Card>
         </>
       )}
@@ -297,7 +313,7 @@ export function MyDuty() {
 
       <Help className="ss-note">
         {staff
-          ? 'Your own record. Ask for leave under Leave; your clock in and out is under Clock.'
+          ? 'Your own record: payslips, contributions and clock-in records are here. Ask for leave under Leave; you clock in and out on the Clock screen.'
           : 'View only. To ask for leave or give a reason for an absence, use the site device or inform your Operations Manager (OM).'}
       </Help>
     </div>

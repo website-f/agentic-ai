@@ -55,7 +55,16 @@ PREFIX = "mslogin:"
 
 
 class SignInError(MicrosoftError):
-    pass
+    """P155: with a short reason code, the email Microsoft gave and the workspace, when known (the
+    callback keeps them in signin_attempts for the Sign-in and usage report)."""
+
+    def __init__(
+        self, message: object, status: int = 0, *, reason: str = "", email: str = "", ws: str = ""
+    ) -> None:
+        super().__init__(message, status)
+        self.reason = reason
+        self.email = email
+        self.ws = ws
 
 
 class EmailNeeded(SignInError):
@@ -229,13 +238,16 @@ async def finish(db: AsyncSession, state: str, code: str) -> SignedIn:
     raw = await valkey().getdel(PREFIX + state) if state else None
     if not raw:
         raise SignInError(
-            Msg("That Microsoft sign-in expired. Press Sign in with Microsoft again.")
+            Msg("That Microsoft sign-in expired. Press Sign in with Microsoft again."),
+            reason="ms_expired",
         )
     st = json.loads(raw)
     ws_id = st["ws"]
     cfg = await app.load(db, ws_id)
     if not (cfg.configured and cfg.sign_in):
-        raise SignInError(Msg("Sign in with Microsoft is not set up here yet."))
+        raise SignInError(
+            Msg("Sign in with Microsoft is not set up here yet."), reason="ms_not_set_up", ws=ws_id
+        )
     status, tok = await auth._token_call(  # noqa: SLF001 - same module family
         str(st.get("authority") or cfg.tenant),
         {
@@ -250,11 +262,17 @@ async def finish(db: AsyncSession, state: str, code: str) -> SignedIn:
     )
     if status >= 400 or not tok.get("access_token"):
         raise SignInError(
-            Msg("Microsoft refused the sign-in: {why}", why=auth._why(tok, status))  # noqa: SLF001
+            Msg("Microsoft refused the sign-in: {why}", why=auth._why(tok, status)),  # noqa: SLF001
+            reason="ms_refused",
+            ws=ws_id,
         )
     claims = auth._claims(str(tok.get("id_token") or ""))  # noqa: SLF001
     if not claims or claims.get("nonce") != st["nonce"] or claims.get("aud") != cfg.client_id:
-        raise SignInError(Msg("Microsoft's answer could not be checked. Try again."))
+        raise SignInError(
+            Msg("Microsoft's answer could not be checked. Try again."),
+            reason="ms_refused",
+            ws=ws_id,
+        )
     tid, oid = str(claims.get("tid") or ""), str(claims.get("oid") or "")
     own = not cfg.multi_tenant or tid in await allowed_tenants(db, ws_id, cfg)
     if not own and not open_to_all(cfg):
@@ -262,7 +280,9 @@ async def finish(db: AsyncSession, state: str, code: str) -> SignedIn:
             Msg(
                 "This Microsoft organisation is not linked to the office. An admin links it on "
                 "Channels > Microsoft 365 (Grant company-wide access)."
-            )
+            ),
+            reason="ms_other_org",
+            ws=ws_id,
         )
     profile = await auth.profile_of(tok)
     oid = str(profile.get("id") or oid)
@@ -306,7 +326,10 @@ async def finish(db: AsyncSession, state: str, code: str) -> SignedIn:
                     "{email} is a shared Microsoft account: several people here connected it, so "
                     "it cannot tell who you are. Sign in with your own email and password.",
                     email=shown or "This Microsoft account",
-                )
+                ),
+                reason="ms_shared",
+                email=shown,
+                ws=ws_id,
             )
         if holders:
             user = await db.get(User, holders[0])
@@ -316,10 +339,15 @@ async def finish(db: AsyncSession, state: str, code: str) -> SignedIn:
                 "No one with {email} is in this office yet. Ask your admin to add you, then sign "
                 "in with Microsoft again.",
                 email=shown or "this Microsoft account",
-            )
+            ),
+            reason="ms_not_member",
+            email=shown,
+            ws=ws_id,
         )
     if not user.is_active:
-        raise SignInError(Msg("This account is disabled."))
+        raise SignInError(
+            Msg("This account is disabled."), reason="disabled", email=user.email, ws=ws_id
+        )
     membership = await db.get(Membership, (ws_id, user.id))
     assert membership is not None
 

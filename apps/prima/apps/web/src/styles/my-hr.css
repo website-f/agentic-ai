@@ -1,0 +1,274 @@
+/* My HR (1 Dec 2026): the staff member's payslips, contributions and clock-in records on My details, and the
+   submissions checklist on a staff pay run. Phone first: nothing here is wider than the screen at 360 px.
+   Colours come only from the theme variables in styles.css. */
+
+.hr-tab {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+}
+
+/* ---------- Payslip ready ---------- */
+.hr-ready {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 14px;
+  padding: 12px 16px;
+  border: 1px solid color-mix(in srgb, var(--accent) 35%, var(--line));
+  border-radius: var(--r-md);
+  background: var(--accent-soft);
+}
+.hr-ready-icon {
+  flex: none;
+  color: var(--accent);
+}
+.hr-ready-text {
+  display: grid;
+  gap: 2px;
+  flex: 1 1 200px;
+  min-width: 0;
+}
+
+/* ---------- Payslips ---------- */
+.hr-year-h,
+.hr-ytd-h {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--muted);
+  margin: 0 0 6px;
+}
+.hr-list {
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  overflow: hidden;
+}
+
+/* ---------- Contributions ---------- */
+.hr-years {
+  flex-wrap: wrap;
+}
+.hr-ytd {
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  background: var(--surface-2);
+}
+.hr-figs {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: 12px 16px;
+  margin: 0;
+}
+.hr-fig {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.hr-fig dt {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--muted);
+}
+.hr-fig dd {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 6px;
+  margin: 0;
+}
+.hr-figs-sm .hr-fig dd {
+  font-size: 0.88rem;
+}
+.hr-months {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 12px;
+}
+.hr-month {
+  display: grid;
+  gap: 12px;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  background: var(--surface);
+  min-width: 0;
+}
+.hr-month-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+.hr-month-title {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.hr-subs {
+  list-style: none;
+  margin: 0;
+  padding: 10px 0 0;
+  border-top: 1px solid var(--line);
+  display: grid;
+  gap: 4px;
+  font-size: 0.84rem;
+  overflow-wrap: anywhere;
+}
+.hr-subs li {
+  padding-left: 18px;
+  position: relative;
+  color: var(--muted);
+}
+.hr-subs li::before {
+  content: '';
+  position: absolute;
+  left: 2px;
+  top: 0.5em;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  border: 1.5px solid var(--muted);
+}
+.hr-subs li[data-state='done'] {
+  color: var(--ink);
+}
+.hr-subs li[data-state='done']::before {
+  background: var(--ok);
+  border-color: var(--ok);
+}
+
+/* ---------- Clock-in records ---------- */
+.hr-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 10px;
+}
+.hr-month-pick {
+  flex: 1 1 180px;
+  max-width: 280px;
+}
+.hr-sum {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin: 0;
+}
+.hr-sum > div {
+  display: grid;
+  gap: 2px;
+  padding: 10px 12px;
+  border-radius: var(--r-md);
+  background: var(--surface-2);
+  min-width: 0;
+}
+.hr-sum dt {
+  font-size: 0.74rem;
+  color: var(--muted);
+}
+.hr-sum dd {
+  overflow-wrap: anywhere;
+  margin: 0;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+.hr-sum > div[data-tone='warn'] dd {
+  color: var(--warn);
+}
+.hr-days {
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  overflow: hidden;
+}
+.hr-day-side {
+  font-size: 0.86rem;
+  white-space: nowrap;
+}
+
+/* ---------- Submissions checklist (Staff payroll run) ---------- */
+.hr-check {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.hr-check-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 4px 12px;
+  align-items: start;
+  padding: 12px 18px;
+}
+.hr-check-row + .hr-check-row {
+  border-top: 1px solid var(--line);
+}
+.hr-check-mark {
+  display: inline-flex;
+  color: var(--muted);
+  padding-top: 1px;
+}
+.hr-check-row[data-state='done'] .hr-check-mark {
+  color: var(--ok);
+}
+.hr-check-row[data-state='late'] .hr-check-mark {
+  color: var(--crit);
+}
+.hr-check-row[data-state='late'] {
+  box-shadow: inset 0 0 0 100vmax color-mix(in oklab, var(--crit) 6%, transparent);
+}
+.hr-check-main {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+.hr-check-title {
+  font-weight: 600;
+}
+.hr-check-meta {
+  font-size: 0.82rem;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+.hr-file-form {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 8px;
+}
+.hr-file-wide,
+.hr-file-form > .notice,
+.hr-file-actions {
+  grid-column: 1 / -1;
+}
+.hr-file-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+@media (max-width: 520px) {
+  .hr-file-form {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .hr-check-row {
+    grid-template-columns: auto minmax(0, 1fr);
+    padding: 12px 14px;
+  }
+  .hr-check-side {
+    grid-column: 2;
+  }
+  .hr-figs {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .hr-sum dd {
+    font-size: 0.9rem;
+  }
+  .hr-month,
+  .hr-ytd {
+    padding: 12px;
+  }
+}

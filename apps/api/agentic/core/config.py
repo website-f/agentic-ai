@@ -100,6 +100,10 @@ class Settings(BaseSettings):
     # P149: the same for background work (task steps, routines): a model that has not answered
     # in this many seconds is left for the next one in the group, when there is one. 0 = wait.
     ai_task_answer_timeout: float = Field(default=150.0, ge=0, le=900)
+    # P155 (Fitri, 1 Dec 2026: "do smart AI router where when use grey if too much using it make it
+    # auto change models or change providers"): answers one model on the group's own AI server is
+    # already writing at once; at this many, new work goes to another free model, else on.
+    ai_local_busy_at: int = Field(default=3, ge=1, le=64)
     ai_chat_max_wait: float = Field(default=20.0, ge=0, le=60)
 
     # Where people open the app (P16): Google sign-in returns here, links in messages point here.

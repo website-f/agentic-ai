@@ -31,3 +31,28 @@ def person(user_id: str | None) -> Iterator[None]:
         yield
     finally:
         _person.reset(token)
+
+
+# ---------------------------------------------------------------- P155: free AI only
+#
+# Fitri (1 Dec 2026): "the AI shouldn't have limits from just making reports, if used Grey AI it's
+# totally free cause it's self hosted, only use other than GREY AI considered as quota". Calls to
+# the group's own AI servers (provider tier "local") never count toward a person's allowance, the
+# office pool or an agent's daily tokens (teams/allowance.py, teams/budget.py). When a person (or
+# the office pool) has used the allowance for the other providers, their work goes on with the
+# own servers only: the allowance check marks it here and the gateway then asks only local-tier
+# members. It is marked for that person (or the pool), so it never carries over to someone else's
+# work that runs later in the same context.
+_free_for: ContextVar[str | None] = ContextVar("agentic_free_only_for", default=None)
+POOL = "office"  # the office pool's marker (work nobody asked for)
+
+
+def set_free_only(who: str | None) -> None:
+    """Mark the rest of this request or step as free-AI-only for `who` (None: unmark)."""
+    _free_for.set(who)
+
+
+def free_only() -> bool:
+    """Whether the work now running may use only the group's own AI servers."""
+    who = _free_for.get()
+    return who is not None and who == (_person.get() or POOL)

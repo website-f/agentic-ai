@@ -324,6 +324,45 @@ async def cooling_many(members: list[tuple[str, str]]) -> list[tuple[int, int]]:
     return [(max(int(got[i]), 0), max(int(got[i + 1]), 0)) for i in range(0, len(got), 2)]
 
 
+# ---------------------------------------------------------------- P155 busy models
+#
+# How many answers each model on the group's own AI servers is writing right now (across the
+# api, worker and Prima containers), so the gateway sends new work to a free model instead of
+# queueing it behind a busy one. A counter per model in Valkey; it expires on its own if a
+# process dies mid-call.
+BUSY_TTL = 900
+
+
+def _busy_key(provider_id: str, model: str) -> str:
+    return f"ai_busy:{provider_id}:{model}"
+
+
+async def busy_start(provider_id: str, model: str) -> None:
+    try:
+        pipe = valkey().pipeline(transaction=False)
+        pipe.incr(_busy_key(provider_id, model))
+        pipe.expire(_busy_key(provider_id, model), BUSY_TTL)
+        await pipe.execute()
+    except Exception:  # noqa: BLE001 - no Valkey: no busy count, the call still runs
+        return
+
+
+async def busy_end(provider_id: str, model: str) -> None:
+    try:
+        left = await valkey().decr(_busy_key(provider_id, model))
+        if int(left) <= 0:
+            await valkey().delete(_busy_key(provider_id, model))
+    except Exception:  # noqa: BLE001 - no Valkey: nothing was counted
+        return
+
+
+async def busy_of(provider_id: str, model: str) -> int:
+    try:
+        return max(int(await valkey().get(_busy_key(provider_id, model)) or 0), 0)
+    except Exception:  # noqa: BLE001
+        return 0
+
+
 async def is_reasoning(provider_id: str, model: str) -> bool:
     return bool(await valkey().exists(f"ai_reasoning:{provider_id}:{model}"))
 

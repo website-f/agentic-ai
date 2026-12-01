@@ -24,12 +24,13 @@ from datetime import UTC, datetime, timedelta
 from typing import Any, Literal
 from zoneinfo import ZoneInfo
 
-from sqlalchemy import func, select
+from sqlalchemy import ColumnElement, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..core.valkey import valkey
+from ..engine import acting
 from ..i18n import Msg, tr
-from ..models import Agent, LLMCall, Membership, Schedule, Task, User, Workspace
+from ..models import Agent, AIProvider, LLMCall, Membership, Schedule, Task, User, Workspace
 from .budget import periods
 
 log = logging.getLogger(__name__)
@@ -56,6 +57,52 @@ MAX_DAILY_TOKENS = 50_000_000
 GRANT_SHARE = 0.5  # a manager approving more adds half the allowance again, for today
 # Learning and housekeeping the office does by itself: never charged to a person.
 NOT_CHARGED = ("brain.", "skill.", "routine.")
+
+
+# P155 (Fitri, 1 Dec 2026: "if used Grey AI it's totally free cause it's self hosted, only use other
+# than GREY AI considered as quota"): the group's own AI servers (provider tier "local": Grey AI and
+# the local backup) cost nothing, so their calls never count toward a person's allowance, the office
+# pool or an agent's daily tokens. When the quota for the other providers is used up, the work goes
+# on with the own servers only (check() below, engine/acting.free_only, the gateway).
+FREE_TIER = "local"
+
+
+def charged() -> ColumnElement[bool]:
+    """SQL on LLMCall: a call that counts (not to one of the group's own AI servers)."""
+    return or_(
+        LLMCall.provider_id.is_(None),
+        LLMCall.provider_id.not_in(select(AIProvider.id).where(AIProvider.tier == FREE_TIER)),
+    )
+
+
+_FREE_READY: dict[str, tuple[float, bool]] = {}
+FREE_READY_TTL = 30.0  # seconds a "the own server is up" answer is kept
+
+
+async def free_ready(db: AsyncSession, workspace_id: str) -> bool:
+    """Whether one of the group's own AI servers can take real work now (on, keyed, not down;
+    the tiny local backup alone does not count). Kept for a few seconds per workspace."""
+    import time
+
+    from ..engine import store  # late: the engine builds on teams for budgets
+
+    hit = _FREE_READY.get(workspace_id)
+    now = time.monotonic()
+    if hit is not None and now - hit[0] < FREE_READY_TTL:
+        return hit[1]
+    rows = (
+        await db.scalars(
+            select(AIProvider).where(
+                AIProvider.workspace_id == workspace_id,
+                AIProvider.tier == FREE_TIER,
+                AIProvider.enabled.is_(True),
+                AIProvider.name != store.LOCAL_PROVIDER,
+            )
+        )
+    ).all()
+    ok = any(p.api_key_enc and p.health != "down" for p in rows)
+    _FREE_READY[workspace_id] = (now, ok)
+    return ok
 
 
 def policy(ws: Workspace) -> tuple[int, tuple[str, ...]]:
@@ -184,6 +231,7 @@ async def used_today(db: AsyncSession, ws: Workspace, user_id: str) -> int:
         LLMCall.workspace_id == ws.id,
         LLMCall.user_id == user_id,
         LLMCall.ts >= p.day_start,
+        charged(),
     )
     for prefix in NOT_CHARGED:
         q = q.where(~LLMCall.task.startswith(prefix))
@@ -199,6 +247,7 @@ async def used_by_person(db: AsyncSession, ws: Workspace) -> dict[str, int]:
             LLMCall.workspace_id == ws.id,
             LLMCall.user_id.is_not(None),
             LLMCall.ts >= p.day_start,
+            charged(),
         )
         .group_by(LLMCall.user_id)
     )
@@ -222,11 +271,19 @@ async def state(db: AsyncSession, ws: Workspace, user_id: str) -> Allowance:
 
 async def check(db: AsyncSession, ws: Workspace, user_id: str | None) -> Allowance | None:
     """The person's allowance when they are over it, else None (no person, no limit, or
-    some left)."""
+    some left). P155: over it with one of the group's own AI servers up, the work goes on with
+    those only (marked for this person: engine/acting.free_only), so None too."""
     if not user_id:
         return None
     st = await state(db, ws, user_id)
-    return st if st.over else None
+    if not st.over:
+        if acting.free_only():
+            acting.set_free_only(None)
+        return None
+    if await free_ready(db, ws.id):
+        acting.set_free_only(user_id)
+        return None
+    return st
 
 
 async def grant(db: AsyncSession, ws: Workspace, user_id: str) -> int:
@@ -261,13 +318,19 @@ async def office_check(db: AsyncSession, ws: Workspace) -> Allowance | None:
         return None
     p = periods(ws.timezone)
     q = select(func.coalesce(func.sum(LLMCall.prompt_tokens + LLMCall.completion_tokens), 0)).where(
-        LLMCall.workspace_id == ws.id, LLMCall.user_id.is_(None), LLMCall.ts >= p.day_start
+        LLMCall.workspace_id == ws.id,
+        LLMCall.user_id.is_(None),
+        LLMCall.ts >= p.day_start,
+        charged(),
     )
     for prefix in NOT_CHARGED:
         q = q.where(~LLMCall.task.startswith(prefix))
     used = int(await db.scalar(q) or 0)
     extra = await _granted(ws.id, OFFICE, p.day)
     if used < base + extra:
+        return None
+    if await free_ready(db, ws.id):  # P155: on with the own servers only
+        acting.set_free_only(acting.POOL)
         return None
     resets = (p.day_start + timedelta(days=1)).isoformat()
     return Allowance(OFFICE, used, base + extra, extra, p.day, resets)

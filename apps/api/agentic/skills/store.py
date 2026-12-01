@@ -33,7 +33,7 @@ from ..models import (
     Workspace,
 )
 from ..services import audit, events
-from . import eperolehan, payroll_contributions
+from . import attendance_report, eperolehan, payroll_contributions
 from . import format as fmt
 from .office_pack import OFFICE_SKILLS
 from .scan import blocked, scan
@@ -299,6 +299,8 @@ BUILTIN += [
         payroll_contributions.BODY,
     )
 ]
+# P155: guard attendance summaries from Prima, counted by Prima (prima_attendance_summary).
+BUILTIN += [(attendance_report.NAME, attendance_report.DESCRIPTION, attendance_report.BODY)]
 
 BUILTIN_CASES: dict[str, list[dict[str, Any]]] = {
     "cash-flow-forecast": [

@@ -36,6 +36,7 @@ import { PrimaHost, PrimaWarm } from "@/components/prima-host";
 import { MyAiSheet } from "@/components/my-ai-sheet";
 import { PrimaNav } from "@/components/prima-nav";
 import { usePrima } from "@/lib/prima-embed";
+import { useActivityBeat } from "@/lib/activity-beat";
 import { setInOffice, startsInPrima } from "@/lib/start-in-prima";
 import { useBackClose } from "@/lib/back-close";
 import { inPrimaEmbed, useLiveEvents } from "@/lib/live";
@@ -937,6 +938,7 @@ export function AppShell() {
   useEffect(() => bindUser(me.user.id), [bindUser, me.user.id]);
   useLiveEvents();
   useDeviceSync();
+  useActivityBeat(); // P155: screen time for Sign-in and usage
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {

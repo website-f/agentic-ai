@@ -71,6 +71,9 @@ class User(Timestamps, Base):
     signin_code_hash: Mapped[str | None] = mapped_column(Text)
     signin_code_expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     signin_code_sent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # P155 (migration 0093): the last time their screen was in use (a heartbeat from the office or
+    # Prima, api/routers/signin_usage.py), kept at most every few minutes.
+    last_seen_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
 class Membership(Timestamps, Base):
@@ -2470,3 +2473,6 @@ from ..sharepoint.models import LinkedFile, LinkedSource  # noqa: E402, F401
 
 # P109: tasks for people: assignees and watchers, checklists, linked files (teams/task_models.py).
 from ..teams.task_models import TaskAttachment, TaskChecklistItem, TaskPerson  # noqa: E402, F401
+
+# P155: sign-in attempts and screen time per day (usage/models.py).
+from ..usage.models import SigninAttempt, UserActivityDay  # noqa: E402, F401

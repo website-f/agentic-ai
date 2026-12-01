@@ -29,7 +29,18 @@ from ..core.config import settings
 from ..core.db import release_idle
 from ..models import AIModel, AIProvider, ModelGroup
 from ..obs import langfuse
-from . import client, compliance, copilot_first, media, privacy, rotation, store, stream, timing
+from . import (
+    acting,
+    client,
+    compliance,
+    copilot_first,
+    media,
+    privacy,
+    rotation,
+    store,
+    stream,
+    timing,
+)
 from .client import Usage
 from .errors import Failure
 
@@ -194,6 +205,10 @@ async def _chat(
     # P105: shared members take turns (sticky per agent or task), then the rest in order.
     with timing.step("gateway.rotation"):
         members = await rotation.order(g.id, g.members, agent_id, task_id)
+    # P155: free AI only (the allowance for the other providers is used up), and the other free
+    # models on the own servers to hand work to when one is busy.
+    free_only = acting.free_only()
+    members = spill_order(g.name, members, _ROWS.pop(id(g), []), providers, free_only)
     for i, member in enumerate(members):
         t_member = time.perf_counter()
         p = providers.get(member["provider_id"])
@@ -210,6 +225,10 @@ async def _chat(
             continue
         if not p.enabled:
             attempts.append({"member": label, "skipped": "provider is turned off"})
+            continue
+        if free_only and p.tier != "local":
+            # P155: the allowance for the other providers is used up; the own servers are free.
+            attempts.append({"member": label, "skipped": "free AI only (allowance used up)"})
             continue
         if not privacy.is_local(p) and not await compliance.allowed(
             db, workspace_id, f"ai:{p.id}", p.name, f"{task}: {model_id}"
@@ -251,6 +270,16 @@ async def _chat(
         if model_row is not None and model_row.stale:
             attempts.append({"member": label, "skipped": "model no longer offered"})
             continue
+        if _free(p):
+            # P155: a model on the own server already writing several answers: hand this one to
+            # another model that can take it now, else wait a moment and try again.
+            busy = await store.busy_of(p.id, model_id)
+            if busy >= settings.ai_local_busy_at:
+                if await _another(
+                    members[i + 1 :], providers, _skip | failed, guard, group, task, free_only
+                ):
+                    attempts.append({"member": label, "skipped": f"busy ({busy} answers)"})
+                    continue
 
         known = ms.quirks | client.local_quirks(p.tier, model_id)
         thinker = "no_think" not in known and (client.thinks(model_id) or ms.reasoning)
@@ -267,7 +296,9 @@ async def _chat(
         deadline = (
             limit
             if limit
-            and await _another(members[i + 1 :], providers, _skip | failed, guard, group, task)
+            and await _another(
+                members[i + 1 :], providers, _skip | failed, guard, group, task, free_only
+            )
             else None
         )
         timing.record("gateway.member_checks", t_member)
@@ -291,18 +322,25 @@ async def _chat(
             extra_body=privacy.zdr_body() if p.require_zdr else None,
             on_delta=on_delta,
         )
-        with timing.step("gateway.provider"):
-            if deadline is None:
-                r = await pending
-            elif on_delta is not None:
-                # Streaming: the deadline is for the model to start answering; once the
-                # words come, a long answer is read to its end.
-                r = await _first_within(pending, first, deadline)
-            else:
-                try:
-                    r = await asyncio.wait_for(pending, deadline)
-                except TimeoutError:
-                    r = _slow(deadline)
+        counted = _free(p)
+        if counted:
+            await store.busy_start(p.id, model_id)
+        try:
+            with timing.step("gateway.provider"):
+                if deadline is None:
+                    r = await pending
+                elif on_delta is not None:
+                    # Streaming: the deadline is for the model to start answering; once the
+                    # words come, a long answer is read to its end.
+                    r = await _first_within(pending, first, deadline)
+                else:
+                    try:
+                        r = await asyncio.wait_for(pending, deadline)
+                    except TimeoutError:
+                        r = _slow(deadline)
+        finally:
+            if counted:
+                await store.busy_end(p.id, model_id)
         t_after = time.perf_counter()
         if masker is not None:
             privacy.unmask_result(r, masker.mapping, json_mode=json_mode)
@@ -483,6 +521,7 @@ async def _setup(
             f"The {g.label} group has no models yet. Add some in AI Engine > Model groups.", []
         )
     provider_ids = {m["provider_id"] for m in g.members}
+    provider_ids |= {m["provider_id"] for r in rows if r.name not in media.NAMES for m in r.members}
     providers = {
         p.id: p
         for p in (
@@ -495,7 +534,52 @@ async def _setup(
     }
     guard = guard or await _guard_for(db, workspace_id, branch_id, agent_id, task_id)
     guard.check(g.members, providers)
+    _ROWS[id(g)] = rows
     return g, providers, guard
+
+
+# P155: the workspace's groups _setup read, for the spill (no second query); by the group row.
+_ROWS: dict[int, list[ModelGroup]] = {}
+
+
+def _free(p: AIProvider | None) -> bool:
+    """P155: one of the group's own AI servers (free; never counted, teams/allowance.charged)."""
+    return p is not None and p.tier == "local" and p.name != store.LOCAL_PROVIDER
+
+
+def spill_order(
+    name: str,
+    members: list[dict[str, Any]],
+    rows: list[ModelGroup],
+    providers: dict[str, AIProvider],
+    free_only: bool,
+) -> list[dict[str, Any]]:
+    """P155 (Fitri, 1 Dec 2026: "when use grey if too much using it make it auto change models or
+    change providers"): the group's members, plus the other chat models on the group's own AI
+    servers (from the other chat groups), so a busy or resting own model hands the work to
+    another free model. With free AI only they come right after the group's own free models
+    (before nothing else: the rest are skipped anyway); otherwise they come last, after the
+    paid providers, as the last free hope."""
+    have = {(m["provider_id"], m["model_id"]) for m in members}
+    extra: list[dict[str, Any]] = []
+    for r in rows:
+        if r.name == name or r.name in media.NOT_CHAT or r.name in ("local", "vision"):
+            continue
+        for m in r.members:
+            k = (m["provider_id"], m["model_id"])
+            if k in have or not _free(providers.get(m["provider_id"])):
+                continue
+            have.add(k)
+            extra.append(
+                {"provider_id": m["provider_id"], "model_id": m["model_id"], "spill": True}
+            )
+    if not extra:
+        return list(members)
+    if not free_only:
+        return [*members, *extra]
+    own = [m for m in members if _free(providers.get(m["provider_id"]))]
+    rest = [m for m in members if not _free(providers.get(m["provider_id"]))]
+    return [*own, *extra, *rest]
 
 
 def _slow(deadline: float) -> client.ChatResult:
@@ -579,9 +663,11 @@ async def _another(
     guard: _Guard,
     group: str,
     task: str,
+    free_only: bool = False,
 ) -> bool:
     """P105: some later member could take the work right now (on, keyed, allowed, not
-    resting), so a slow answer may be cut short. The last hope is always waited for."""
+    resting), so a slow answer may be cut short. The last hope is always waited for.
+    P155: with free AI only, only the own servers' models count."""
     able = []
     for m in later:
         p = providers.get(m["provider_id"])
@@ -592,6 +678,7 @@ async def _another(
             or (m["provider_id"], m["model_id"]) in skip
             or not privacy.allowed(p, guard.level)
             or (p.name == store.LOCAL_PROVIDER and group != "local" and task not in TINY_TASKS)
+            or (free_only and p.tier != "local")
         ):
             continue
         able.append((p.id, m["model_id"]))

@@ -5752,6 +5752,15 @@
   "name": "myClock"
  },
  {
+  "method": "GET",
+  "path": "api/me/clock-records",
+  "name": "myClockRecords",
+  "doc": "My HR: the person's own clock-ins and clock-outs for one month (YYYY-MM).",
+  "query": [
+   "month"
+  ]
+ },
+ {
   "method": "POST",
   "path": "api/me/clock/face",
   "name": "staffFaceCheck",
@@ -5800,6 +5809,15 @@
   "method": "POST",
   "path": "api/me/confidentiality",
   "name": "acceptConfidentiality"
+ },
+ {
+  "method": "GET",
+  "path": "api/me/contributions",
+  "name": "myContributions",
+  "doc": "My HR: the person's own EPF, SOCSO, EIS, PCB and zakat by month and year to date, and what HR recorded as submitted.",
+  "query": [
+   "year"
+  ]
  },
  {
   "method": "GET",
@@ -5863,6 +5881,12 @@
   "params": [
    "id"
   ]
+ },
+ {
+  "method": "GET",
+  "path": "api/me/payslips",
+  "name": "myPayslips",
+  "doc": "My HR (Fitri, 1 Dec 2026): the person's own paid payslips, from every group employer they were paid by."
  },
  {
   "method": "GET",
@@ -7864,6 +7888,16 @@
   "params": [
    "id",
    "action"
+  ],
+  "body": "Record<string, unknown>"
+ },
+ {
+  "method": "POST",
+  "path": "api/staff-pay/:id/filed",
+  "name": "staffPayFiled",
+  "doc": "My HR (1 Dec 2026): HR records a submission to KWSP, PERKESO, LHDN or the zakat body. Before 'staff-pay/:id/:action'.",
+  "params": [
+   "id"
   ],
   "body": "Record<string, unknown>"
  },

@@ -4779,6 +4779,25 @@ export interface StaffPayRun {
   afterPay?: StaffPayFix[];
   /** Flow gap 2: arrears from earlier months paid in this run (their ids), marked paid when this run is paid. */
   arrearsIds?: Id[];
+  /**
+   * My HR (Fitri, 1 Dec 2026): HR's record of each submission to KWSP, PERKESO, LHDN or the zakat body, by body, with
+   * the portal's reference. Prima never submits; HR does it on the portal and records it here (my-hr.ts).
+   */
+  filings?: Partial<Record<StaffPayFilingBody, StaffPayFiling>>;
+}
+
+/** The bodies a staff pay run is submitted to: KWSP (EPF), PERKESO (SOCSO and EIS), LHDN (PCB) and the zakat body. */
+export type StaffPayFilingBody = 'epf' | 'socso' | 'eis' | 'pcb' | 'zakat';
+
+/** One recorded submission; a correction keeps the record it replaced under earlier, with the reason. */
+export interface StaffPayFiling {
+  reference: string;
+  date: IsoDate;
+  by: string;
+  byId: Id;
+  at: IsoDateTime;
+  note: string;
+  earlier?: { reference: string; date: IsoDate; by: string; at: IsoDateTime; note: string; replacedBy: string; replacedAt: IsoDateTime; reason: string }[];
 }
 
 /**

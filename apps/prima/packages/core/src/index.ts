@@ -365,4 +365,5 @@ export * from './kwsp-ecaruman';
 export * from './hlb-payroll';
 export * from './maybank-m2u-biz';
 export * from './web-sessions';
+export * from './my-hr';
 export * from './it-microsoft-guide';

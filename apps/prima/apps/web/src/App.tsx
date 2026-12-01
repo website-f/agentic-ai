@@ -34,6 +34,7 @@ import { framed as inFrame, isShown, onOfficeAccess, onOfficeGo, onShown, tellOf
 import { LaunchpadView, SpaceRoute } from './views/SpaceRoute';
 import { appsOf, rememberView, sidebarLayout, spaceLayout, spaceOf, usesApps, type SpaceId } from './nav-catalog';
 import { asTop, myName, officeNarrowed, primaOnly } from './office-access';
+import { useActivityBeat } from './activity-beat';
 
 /**
  * P103 (speed): each screen's code is its own file, fetched when the screen first opens, so Prima opens with only the
@@ -1135,6 +1136,7 @@ function Shell({ me, onSignOut, onReset, onSwitch }: { me: Me; onSignOut: () => 
   const { bump } = useContext(RefreshContext);
   // P123: the Agentic Office entry: everyone who has the office (not Prima-only people, not the menu probe).
   const agentic = inOffice && !primaOnly(me) && !menuProbe;
+  useActivityBeat(!!me.office && !menuProbe); // P155: screen time for Sign-in and usage
   // P122: opened ahead by the office (office-embed.ts, ?warm=1), Prima waits to be shown before it does any of this.
   const shown = useSyncExternalStore(onShown, isShown);
   // Opening the system signed in clocks staff in; the clock runs until they sign out, idle or asleep (Fauzan, 27 Oct 2026).

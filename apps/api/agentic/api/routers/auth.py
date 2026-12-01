@@ -13,6 +13,7 @@ from ...models import AuthSession, Membership, PushSubscription, User, Workspace
 from ...prima import client as prima_client
 from ...services import audit, loginguard, signin_mail, two_factor
 from ...services.text import slugify
+from ...usage import signins
 from ..deps import (
     DEVELOPER_PERMISSION,
     Principal,
@@ -187,6 +188,8 @@ async def _signed_in(
     user: User,
     membership: Membership,
     note: str = "",
+    method: str = "password",
+    reason: str = "ok",
 ) -> MeOut:
     user.last_login_at = datetime.now(UTC)
     await start_session(db, response, request, user, membership.workspace_id)
@@ -199,6 +202,16 @@ async def _signed_in(
         note=f"ip {client_ip(request)}{note}",
     )
     await db.commit()
+    # P155: the Sign-in and usage report (never the password or code).
+    await signins.record(
+        user.email,
+        method,
+        True,
+        reason,
+        request=request,
+        user_id=user.id,
+        workspace_id=membership.workspace_id,
+    )
     return await _me(db, user, membership.workspace_id, membership.role)
 
 
@@ -210,6 +223,7 @@ async def login(
     ip = client_ip(request)
     wait = await loginguard.locked_for(email, ip)
     if wait:
+        await signins.record(email, "password", False, "locked", request=request)
         minutes = max(1, round(wait / 60))
         raise api_error(
             status.HTTP_429_TOO_MANY_REQUESTS,
@@ -226,19 +240,30 @@ async def login(
     code_ok = not password_ok and verify_password(code_hash, body.password)
     if not (password_ok or code_ok) or not user:
         await loginguard.register_failure(email, ip)
+        await signins.record(
+            email,
+            "password",
+            False,
+            "unknown_email" if user is None else "bad_password",
+            request=request,
+            user_id=user.id if user else None,
+        )
         # P92: someone who never signed in gets a temporary password by email. Decided and
         # sent in the background for every failure, so the answer is the same for all.
         signin_mail.spawn(signin_mail.after_failed_login(email, ip))
         raise api_error(
             status.HTTP_401_UNAUTHORIZED, "bad_credentials", "Email or password is incorrect."
         )
+    method = "code" if code_ok else "password"
     if not user.is_active:
+        await signins.record(email, method, False, "disabled", request=request, user_id=user.id)
         raise api_error(status.HTTP_403_FORBIDDEN, "account_disabled", "This account is disabled.")
 
     membership = await db.scalar(
         select(Membership).where(Membership.user_id == user.id).order_by(Membership.created_at)
     )
     if membership is None:
+        await signins.record(email, method, False, "no_workspace", request=request, user_id=user.id)
         raise api_error(
             status.HTTP_403_FORBIDDEN, "no_workspace", "This account is not in any workspace yet."
         )
@@ -259,7 +284,9 @@ async def login(
         return TwoFactorChallengeOut(
             challenge=await two_factor.new_challenge(user.id, membership.workspace_id)
         )
-    return await _signed_in(db, request, response, user, membership, note)
+    return await _signed_in(
+        db, request, response, user, membership, note, method, "ok_code" if code_ok else "ok"
+    )
 
 
 @router.post("/login/2fa")
@@ -269,6 +296,7 @@ async def login_code(
     """P57: the second step of signing in: the challenge from /login and a code."""
     ch = await two_factor.read_challenge(body.challenge)
     if ch is None:
+        await signins.record("", "2fa", False, "2fa_expired", request=request)
         raise api_error(
             status.HTTP_401_UNAUTHORIZED,
             "challenge_expired",
@@ -277,6 +305,7 @@ async def login_code(
     wait = await two_factor.locked_for(ch["user_id"])
     if wait:
         await two_factor.drop_challenge(body.challenge)
+        await signins.record("", "2fa", False, "2fa_locked", request=request, user_id=ch["user_id"])
         raise api_error(
             status.HTTP_429_TOO_MANY_REQUESTS,
             "too_many_codes",
@@ -292,6 +321,9 @@ async def login_code(
     membership = await db.get(Membership, (ch["workspace_id"], ch["user_id"]))
     if user is None or membership is None or not user.is_active:
         await two_factor.drop_challenge(body.challenge)
+        await signins.record(
+            "", "2fa", False, "access_removed", request=request, user_id=ch["user_id"]
+        )
         raise api_error(
             status.HTTP_401_UNAUTHORIZED,
             "access_removed",
@@ -299,7 +331,7 @@ async def login_code(
         )
     if not two_factor.enabled(user):  # turned off (an owner reset it) since the password step
         await two_factor.drop_challenge(body.challenge)
-        return await _signed_in(db, request, response, user, membership)
+        return await _signed_in(db, request, response, user, membership, method="2fa")
 
     if body.recovery_code:
         ok = two_factor.use_recovery_code(user, body.recovery_code)
@@ -309,6 +341,15 @@ async def login_code(
         user_id = user.id  # read before the rollback expires the row
         await db.rollback()
         await two_factor.register_failure(user_id)
+        await signins.record(
+            "",
+            "2fa",
+            False,
+            "bad_recovery" if body.recovery_code else "bad_2fa",
+            request=request,
+            user_id=user_id,
+            workspace_id=ch["workspace_id"],
+        )
         left = await two_factor.challenge_failed(body.challenge)
         if left <= 0:
             raise api_error(
@@ -330,9 +371,9 @@ async def login_code(
 
     await two_factor.drop_challenge(body.challenge)
     await two_factor.clear_failures(user.id)
-    note = ", two-step"
+    note, reason = ", two-step", "ok_2fa"
     if body.recovery_code:
-        note = ", recovery code"
+        note, reason = ", recovery code", "ok_recovery"
         await audit.record(
             db,
             membership.workspace_id,
@@ -341,7 +382,7 @@ async def login_code(
             target=user.id,
             after={"left": len(user.recovery_codes or [])},
         )
-    return await _signed_in(db, request, response, user, membership, note)
+    return await _signed_in(db, request, response, user, membership, note, "2fa", reason)
 
 
 # ---------------------------------------------------------------- P63 Sign in with Microsoft

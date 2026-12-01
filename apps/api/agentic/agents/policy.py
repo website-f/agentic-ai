@@ -66,6 +66,7 @@ OUTSIDE_CONTENT = frozenset(
         # P66: Prima's records (what staff typed).
         "prima_read",
         "prima_record",
+        "prima_attendance_summary",  # P155: guard names and Prima records
         "email_read",
         "email_search",
         "web_fetch",

@@ -73,18 +73,25 @@ async def password_reset(body: EmailSigninIn, request: Request) -> dict[str, boo
 
 @router.post("/api/auth/password-reset/confirm")
 async def password_reset_confirm(body: ResetConfirmIn, request: Request) -> dict[str, bool]:
+    from ...usage import signins
+
+    email = body.email.lower()
     if not await signin_mail._ip_ok(client_ip(request)):  # noqa: SLF001
+        await signins.record(email, "reset", False, "rate_limited", request=request)
         raise api_error(
             status.HTTP_429_TOO_MANY_REQUESTS,
             "too_many",
             "Too many tries from here. Wait an hour and try again.",
         )
-    if not await password_reset_svc.confirm(body.email.lower(), body.code, body.new_password):
+    if not await password_reset_svc.confirm(email, body.code, body.new_password):
+        # P155: the Sign-in and usage report (never the code or the new password).
+        await signins.record(email, "reset", False, "bad_reset_code", request=request)
         raise api_error(
             status.HTTP_400_BAD_REQUEST,
             "bad_code",
             "That code is wrong or has expired. Check the newest email, or ask for a new code.",
         )
+    await signins.record(email, "reset", True, "ok_reset", request=request)
     return {"ok": True}
 
 

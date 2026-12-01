@@ -1,0 +1,249 @@
+/* P155: Members and organization > Sign-in and usage (views/office/SigninUsage.tsx). Prima's tokens only. */
+.su-page {
+  min-width: 0;
+}
+
+/* The period bar */
+.su-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 10px 12px;
+  min-width: 0;
+}
+.su-bar .field {
+  margin: 0;
+  min-width: 0;
+}
+.su-period {
+  flex: 0 1 200px;
+}
+.su-date {
+  flex: 0 1 170px;
+}
+.su-bar-end {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-left: auto;
+  flex-wrap: wrap;
+}
+
+/* The table's tools: columns, Excel, CSV, print */
+.su-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.su-tools .btn,
+.su-cols summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.su-cols {
+  position: relative;
+}
+.su-cols summary {
+  list-style: none;
+  cursor: pointer;
+}
+.su-cols summary::-webkit-details-marker {
+  display: none;
+}
+.su-cols-menu {
+  position: absolute;
+  z-index: 30;
+  top: calc(100% + 6px);
+  left: 0;
+  display: grid;
+  gap: 4px;
+  min-width: 220px;
+  max-width: min(320px, calc(100vw - 32px));
+  padding: 10px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--r);
+  box-shadow: var(--shadow);
+}
+.su-check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 32px;
+  font-size: 0.9rem;
+  cursor: pointer;
+}
+.su-check input {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--primary);
+}
+
+.su-chips {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 6px;
+  min-width: 0;
+}
+.su-bad {
+  color: var(--crit);
+  font-weight: 600;
+}
+
+/* Lists: unknown emails, sign-in tries, history */
+.su-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+}
+.su-list > li {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 4px 12px;
+  padding: 10px 0;
+  border-top: 1px solid var(--line);
+  min-width: 0;
+}
+.su-list > li:first-child {
+  border-top: 0;
+}
+.su-list-main,
+.su-list-side {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.su-list-main {
+  flex: 1 1 auto;
+}
+.su-list-side {
+  flex: 0 0 auto;
+  align-items: flex-end;
+  text-align: right;
+  font-size: 0.85rem;
+}
+
+/* One person's log */
+.su-log .su-help {
+  margin: 0;
+  padding-left: 18px;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+.su-actions {
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.su-actions .btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.su-days {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.su-days > li {
+  display: grid;
+  grid-template-columns: 4.2rem minmax(0, 1fr) 5.6rem;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.85rem;
+}
+.su-day {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.su-day-time {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.su-track {
+  height: 10px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--line) 70%, transparent);
+  overflow: hidden;
+}
+.su-fill {
+  display: block;
+  height: 100%;
+  min-width: 0;
+  border-radius: 999px;
+  background: var(--primary);
+}
+
+/* Phones: lists stack, no sideways scroll at 360 px */
+@media (max-width: 600px) {
+  .su-bar-end {
+    margin-left: 0;
+    width: 100%;
+    justify-content: space-between;
+  }
+  .su-period,
+  .su-date {
+    flex: 1 1 140px;
+  }
+  .su-list > li {
+    flex-direction: column;
+  }
+  .su-list-side {
+    align-items: flex-start;
+    text-align: left;
+  }
+  .su-cols-menu {
+    position: fixed;
+    left: 16px;
+    right: 16px;
+    top: auto;
+    bottom: 16px;
+    max-width: none;
+  }
+}
+
+/* The printed report (window.print): only this sheet prints (styles.css hides the rest) */
+.su-print {
+  display: none;
+}
+@media print {
+  .su-print {
+    display: block;
+    color: #000;
+    background: #fff;
+  }
+  .su-print h1 {
+    font-size: 14pt;
+    margin: 0 0 4pt;
+  }
+  .su-print p {
+    margin: 0 0 6pt;
+  }
+  .su-print table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 0 0 8pt;
+  }
+  .su-print th,
+  .su-print td {
+    border: 0.5pt solid #999;
+    padding: 2pt 4pt;
+    text-align: left;
+    vertical-align: top;
+  }
+  .su-print thead {
+    display: table-header-group;
+  }
+  .su-print tr {
+    break-inside: avoid;
+  }
+}

@@ -1050,6 +1050,8 @@ async def _budget_gate(
     """Over budget: stop and ask a person for more. Near it: warn once. P36: the daily AI
     allowance of the person the task is for comes first; a manager decides on more."""
     person = acting.current()
+    # P155: each step decides afresh whether it may use only the group's own (free) AI servers.
+    acting.set_free_only(None)
     if (left := await allowance.check(db, ws, person)) is not None:
         call_id = f"allowance:{left.day}:{left.limit}"
         prior = await db.scalar(
@@ -2443,6 +2445,7 @@ class _Gate:
     limits: budget.BudgetState | None = None
     allowance: Any = None  # allowance.Allowance when the person is over theirs
     verdict: scope_guard.Verdict | None = None
+    free_only: bool = False  # P155: over the allowance, on with the own (free) AI servers only
 
 
 async def _gate_lane(agent_id: str, user_id: str | None, text: str) -> _Gate:
@@ -2455,11 +2458,22 @@ async def _gate_lane(agent_id: str, user_id: str | None, text: str) -> _Gate:
             return _Gate(verdict=scope_guard.Verdict(True))
         with timing.step("limits"):
             st = await budget.state(db, a, ws.timezone)
+            acting.set_free_only(None)
             left = await allowance.check(db, ws, user_id)
+            # P155: this lane runs as a task of its own; the chat applies the answer itself.
+            free = acting.free_only() or (user_id is not None and _free_for_user(user_id))
         if st.over or left is not None:
             return _Gate(st, left)
         with timing.step("scope_check"):
-            return _Gate(st, None, await scope_guard.check(db, ws, user_id, text, "chat"))
+            return _Gate(
+                st, None, await scope_guard.check(db, ws, user_id, text, "chat"), free_only=free
+            )
+
+
+def _free_for_user(user_id: str) -> bool:
+    """Whether allowance.check just marked this person (the lane may run with no person set)."""
+    with acting.person(user_id):
+        return acting.free_only()
 
 
 async def _prompt_lane(agent_id: str, snapshot: str | None) -> str | None:
@@ -2565,6 +2579,7 @@ async def _chat_turn(
             window_size = await context.group_window(db, ws.id, agent.model_group)
         with timing.step("wait.gate"):
             gate = await gate_job
+        acting.set_free_only(session.user_id if gate.free_only else None)
         if gate.verdict is None:  # over the agent's budget or the person's allowance
             _cancel(recall_job, prompt_job)
             st, left = gate.limits, gate.allowance

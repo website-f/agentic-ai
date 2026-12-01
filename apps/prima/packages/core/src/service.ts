@@ -121,6 +121,7 @@ import { isHrAdmin, isChiefOfStaff, cosActs, COS_COVER_ITEMS, COS_COVER_KEYS, co
 import { staffClockUser } from "./hr";
 import { staffPayRole } from "./hr";
 import { staffPayStepper } from "./hr";
+import { checkFiling, filingChecklist, myClockDays, myContributions, myPaidSlips, nextFiling, payMonthName, FILING_BODY_LABEL, type MyPayslip } from "./my-hr";
 import { CONTRIB_RULE, contribPersonOf, contribRow, contribTotals, employerCodeProblem, trimContribRecords } from "./contribution-files";
 import type { ContribFileRecord, ContribPerson } from "./contribution-files";
 import { contribPreview, readContribSheet } from "./contrib-read";
@@ -31653,6 +31654,95 @@ export class PrimaService {
     };
   }
 
+  /**
+   * My HR (Fitri, 1 Dec 2026): the signed-in person's own paid payslips from every group employer they were paid by. A
+   * transfer starts a new staff record (the old one points to it with movedTo), so earlier records are followed back.
+   * Only the person's own lines, never anyone else's; the company wall still decides which runs can be read.
+   */
+  async myPayslips(user: User): Promise<MyPayslip[]> {
+    if (!user.personId) throw new BadRequest('Your sign-in is not linked to a staff record yet. Ask HR to link it.');
+    const me = await this.store.get('people', user.personId);
+    if (!me || !isOwnRecord(user, me)) throw new AccessDenied('view', user.companyIds[0] ?? '');
+    const ids = new Set<Id>([me.id]);
+    const companies = new Set<Id>([me.companyId]);
+    const left = (await this.store.list('people', { role: 'office', status: 'left' })).filter((p) => p.movedTo?.personId);
+    for (let grew = true; grew; ) {
+      grew = false;
+      for (const p of left)
+        if (!ids.has(p.id) && ids.has(p.movedTo!.personId)) {
+          ids.add(p.id);
+          companies.add(p.companyId);
+          grew = true;
+        }
+    }
+    const runs = (await this.store.list('staffPayRuns', { companyId: [...companies] })).filter((r) => r.stage === 'paid');
+    const named = await this.store.list('companies', { id: [...companies].filter((c) => !isCentralEmployer(c)) });
+    const nameOf = (id: Id) => (isCentralEmployer(id) ? (centralEmployerName(id) ?? centralStaffName(id)) : (named.find((c) => c.id === id)?.name ?? id));
+    return myPaidSlips(runs, ids, nameOf);
+  }
+
+  /** My HR: the person's own EPF, SOCSO, EIS, PCB and zakat by month and year to date, and what HR recorded as submitted. */
+  async myContributions(user: User, year?: string) {
+    const slips = await this.myPayslips(user);
+    const y = year && /^\d{4}$/.test(year) ? year : (slips[0]?.period.slice(0, 4) ?? this.today().slice(0, 4));
+    return myContributions(slips, y, this.today());
+  }
+
+  /** My HR: the person's own clock-ins and clock-outs for one month (their Prima sign-in's staff clock), by day. */
+  async myClockRecords(user: User, month?: string) {
+    const m = month && /^\d{4}-(0[1-9]|1[0-2])$/.test(month) ? month : this.today().slice(0, 7);
+    const clocks = await this.store.list('staffClocks', { userId: user.id });
+    const months = [...new Set([this.today().slice(0, 7), ...clocks.map((c) => dateOf(c.in.receivedAt).slice(0, 7))])].sort().reverse();
+    return { ...myClockDays(clocks, m, dateOf, hhmmOf), months, name: user.name };
+  }
+
+  /**
+   * My HR: HR records a submission to KWSP, PERKESO, LHDN or the zakat body for this month, with the portal's reference,
+   * once the COO has approved it. Whoever may take the EPF and SOCSO files may record it. A recorded one is corrected
+   * only with a reason; the earlier record is kept. Prima never submits anything itself.
+   */
+  async staffPayFiled(user: User, runId: Id, input: { body?: unknown; reference?: unknown; date?: unknown; note?: unknown; reason?: unknown }) {
+    const view = await this.staffPayRun(user, runId);
+    if (!view.can.file) throw new BadRequest('Submissions are recorded by HR or Finance once the COO has approved the month.');
+    const at = this.now();
+    return this.store.transaction(async (tx) => {
+      await tx.lock?.('staffPayRuns', runId);
+      const cur = await tx.get('staffPayRuns', runId);
+      if (!cur || cur.stage !== view.run.stage) throw new BadRequest('This month changed while you were working. Open it again.');
+      const existing = typeof input.body === 'string' ? cur.filings?.[input.body as keyof NonNullable<StaffPayRun['filings']>] : undefined;
+      const v = checkFiling(input, cur.period, this.today(), existing);
+      if (typeof v === 'string') throw new BadRequest(v);
+      const filing = nextFiling(existing, v, { name: user.name, id: user.id, at });
+      await tx.update('staffPayRuns', runId, { filings: { ...(cur.filings ?? {}), [v.body]: filing } });
+      const label = FILING_BODY_LABEL[v.body];
+      await tx.audit({
+        at,
+        actor: user.name,
+        companyId: cur.companyId === GROUP_EMPLOYER_ID ? null : cur.companyId,
+        action: 'payroll.filed',
+        entity: 'staff_pay_run',
+        entityId: runId,
+        summary: `Staff payroll ${cur.period} (${view.companyName}): ${label.what} submitted to ${label.to} on ${v.date}, reference ${v.reference}${existing ? ` (corrected: ${v.reason})` : ''}.`,
+      });
+      return (await tx.get('staffPayRuns', runId))!.filings ?? {};
+    });
+  }
+
+  /** My HR: the bell tells each person on a paid month that their payslip is ready, for 7 days after Finance pays. */
+  private async myPayslipAlerts(user: User): Promise<HomeItem[]> {
+    if (!user.personId || user.integration) return [];
+    const since = addDays(this.today(), -7);
+    return (await this.myPayslips(user))
+      .filter((s) => s.paidOn >= since)
+      .map((s) => ({
+        tone: 'info' as const,
+        tag: 'Payslip',
+        title: `Your payslip for ${payMonthName(s.period)} is ready`,
+        detail: `${s.companyName} · paid ${s.paidOn}. Open My details, then Payslips.`,
+        go: { view: 'mine' as const },
+      }));
+  }
+
   private async staffPayRunFor(user: User, runId: Id) {
     const run = await this.store.get('staffPayRuns', runId);
     if (!run || !(await this.staffPayEmployers(user)).includes(run.companyId)) throw new NotFound('Payroll run');
@@ -31693,6 +31783,8 @@ export class PrimaService {
       totals: this.staffPayTotals(run.lines),
       waitingOn: this.staffPayWaiting(run.stage),
       late: this.staffPayLate(run, run.period, this.today(), await this.staffPayDay()),
+      // My HR (1 Dec 2026): payslips released, and each submission to KWSP, PERKESO and LHDN with its due date.
+      filing: filingChecklist(run, this.today()),
       role,
       ownLine,
       /** What stops HR submitting a draft month (part-month pay, staff changes, open movements). */
@@ -31716,6 +31808,8 @@ export class PrimaService {
           (role === 'coo' && run.stage === 'approved') ||
           (role === 'finance' && run.stage === 'coo_approved'),
         export: (role === 'finance' || this.staffPayMaker(user)) && (run.stage === 'coo_approved' || run.stage === 'paid'),
+        // My HR (1 Dec 2026): whoever takes the EPF and SOCSO files records the submission to KWSP, PERKESO and LHDN.
+        file: (role === 'finance' || this.staffPayMaker(user)) && (run.stage === 'coo_approved' || run.stage === 'paid'),
         bankFile: role === 'finance' && (run.stage === 'coo_approved' || run.stage === 'paid'),
         // Flow gap 2: after payday, HR records arrears and Finance records a salary the bank did not pay.
         raiseArrears: role === 'hr' && run.stage === 'paid',
@@ -60362,6 +60456,8 @@ export class PrimaService {
       await add(() => this.autoReports.homeItems(user));
     }
     if (user.department === 'it') await add(() => this.itJobAlertItems(user));
+    // My HR (1 Dec 2026): whoever was paid in a staff pay run is told their payslip is ready.
+    await add(() => this.myPayslipAlerts(user));
     return items;
   }
 

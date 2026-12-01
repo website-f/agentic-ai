@@ -295,17 +295,36 @@ async def _sign_in(
             "/login?" + urllib.parse.urlencode({"sso_error": msg[:200]}), status_code=303
         )
 
+    from ...services import signin_mail
+    from ...usage import signins
+
+    async def failed(reason: str, email: str = "", ws: str = "") -> None:
+        # P155: kept for the Sign-in and usage report; never breaks the sign-in page.
+        await signins.record(
+            email, "microsoft", False, reason, request=request, workspace_id=ws or None
+        )
+        if reason == "ms_not_member" and email:
+            await signin_mail.note_unknown(email)
+
     if error:
         await signin.drop(state)
         if error == "access_denied":
+            await failed("ms_cancelled")
             return to_login(tr("Microsoft sign-in was cancelled."))
+        await failed("ms_refused")
         return to_login((error_description or error).split("\n")[0])
     try:
         got = await signin.finish(db, state, code)
     except MicrosoftError as e:
+        await failed(
+            getattr(e, "reason", "") or "ms_error",
+            getattr(e, "email", ""),
+            getattr(e, "ws", ""),
+        )
         return to_login(_say(e))
     except Exception:  # noqa: BLE001 - Microsoft unreachable and the like
         log.warning("Microsoft sign-in failed", exc_info=True)
+        await failed("ms_unreachable")
         return to_login(tr("Could not reach Microsoft. Try again."))
     user = got.user
     if user.must_change_password:  # an invited person's first password: Microsoft instead
@@ -322,7 +341,7 @@ async def _sign_in(
     q = {"sso": "done", **({"next": got.next} if got.next else {})}
     resp = RedirectResponse("/login?" + urllib.parse.urlencode(q), status_code=303)
     note = ", Microsoft" + (" (multi-factor)" if got.mfa else "")
-    await _signed_in(db, request, resp, user, got.membership, note)
+    await _signed_in(db, request, resp, user, got.membership, note, "microsoft", "ok_microsoft")
     return resp
 
 

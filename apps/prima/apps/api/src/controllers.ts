@@ -800,6 +800,26 @@ export class AppController {
     return this.db.asUser(uid, (svc, u) => svc.myDuty(u));
   }
 
+  /** My HR (Fitri, 1 Dec 2026): the person's own paid payslips, from every group employer they were paid by. */
+  @Get('me/payslips')
+  myPayslips(@UserId() uid: string) {
+    return this.db.asUser(uid, (svc, u) => svc.myPayslips(u));
+  }
+
+  /** My HR: the person's own EPF, SOCSO, EIS, PCB and zakat by month and year to date, and what HR recorded as submitted. */
+  @Get('me/contributions')
+  myContributions(@UserId() uid: string, @Query('year') year?: string) {
+    if (year != null && !/^\d{4}$/.test(year)) throw new BadRequestException('year must be like 2026');
+    return this.db.asUser(uid, (svc, u) => svc.myContributions(u, year));
+  }
+
+  /** My HR: the person's own clock-ins and clock-outs for one month (YYYY-MM). */
+  @Get('me/clock-records')
+  myClockRecords(@UserId() uid: string, @Query('month') month?: string) {
+    if (month != null && !/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) throw new BadRequestException('month must be like 2026-12');
+    return this.db.asUser(uid, (svc, u) => svc.myClockRecords(u, month));
+  }
+
   @Get('socso')
   socsoClaims(@UserId() uid: string) {
     return this.db.asUser(uid, (svc, u) => svc.socsoClaims(u));
@@ -4018,6 +4038,23 @@ export class AppController {
         note: b.note == null ? undefined : str(b.note, 'note', 500),
         bankRef: b.bankRef == null ? undefined : str(b.bankRef, 'bankRef', 60),
         paidOn: b.paidOn == null ? undefined : date(b.paidOn, 'paidOn'),
+      }),
+    );
+  }
+
+  /** My HR (1 Dec 2026): HR records a submission to KWSP, PERKESO, LHDN or the zakat body. Before 'staff-pay/:id/:action'. */
+  @Post('staff-pay/:id/filed')
+  staffPayFiled(@UserId() uid: string, @Param('id') id: string, @Body() b: Record<string, unknown>) {
+    if (!b || typeof b !== 'object') throw new BadRequestException('Send the submission as an object');
+    const body = (['epf', 'socso', 'eis', 'pcb', 'zakat'] as const).find((x) => x === b.body);
+    if (!body) throw new BadRequestException('body must be epf, socso, eis, pcb or zakat');
+    return this.db.asUser(uid, (svc, u) =>
+      svc.staffPayFiled(u, id.slice(0, 120), {
+        body,
+        reference: str(b.reference, 'reference', 80),
+        date: date(b.date, 'date'),
+        note: b.note == null ? '' : str(b.note, 'note', 300),
+        reason: b.reason == null ? '' : str(b.reason, 'reason', 300),
       }),
     );
   }

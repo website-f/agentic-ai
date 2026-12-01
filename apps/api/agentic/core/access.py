@@ -31,6 +31,8 @@ _OPEN: tuple[tuple[frozenset[str], re.Pattern[str]], ...] = tuple(
         ("GET POST", r"/api/prima/api/.*"),
         ("GET", r"/api/feedback/(config|mine)"),
         ("POST", r"/api/feedback"),
+        # P155: their screen time (Prima's web sends a heartbeat while they use it).
+        ("POST", r"/api/activity/beat"),
     )
 )
 
