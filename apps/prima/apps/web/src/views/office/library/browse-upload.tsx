@@ -4,10 +4,12 @@
  * folders automatically" at the top of a company or unit; then a progress bar per file (the first file starts the
  * upload, the rest join it three at a time), and the upload's processing report: unpacking, reading, sorting, then
  * what was kept, added to the guidelines, held back and skipped. Files go to the office's file store, as before.
+ * P156: files over the person's upload limit are named before anything is sent; and "How should these be sorted?" (their
+ * own words) skips the rules: once the upload is read, "Sort with AI: preview" shows the AI's plan to confirm (ai-sort.tsx).
  */
 import { useContext, useEffect, useRef, useState, type DragEvent } from 'react';
-import { CheckCircleIcon, CloudArrowUpIcon, DownloadSimpleIcon, FileIcon, FileZipIcon, FolderOpenIcon, ShieldWarningIcon, WarningIcon, XIcon } from '@phosphor-icons/react';
-import { RefreshContext, useToast } from '../../../ui';
+import { CheckCircleIcon, CloudArrowUpIcon, DownloadSimpleIcon, FileIcon, FileZipIcon, FolderOpenIcon, ShieldWarningIcon, SparkleIcon, WarningIcon, XIcon } from '@phosphor-icons/react';
+import { RefreshContext, useLoad, useToast } from '../../../ui';
 import { OfficeError } from '../../../api/office';
 import {
   ACCEPT,
@@ -26,9 +28,20 @@ import {
   type Space,
 } from '../../../api/office-library';
 import { ChipInput, ago } from './browse-common';
+import { AiSortDialog, SORT_PLACEHOLDER } from './ai-sort';
+import { useLibAi } from './ask-ai';
 
 /** Files sent at once after the first (which starts the upload). */
 const PARALLEL = 3;
+/** P156: a zip may be this large (the office's intake/unpack.MAX_ZIP_BYTES), or the person's own limit when larger. */
+const ZIP_MB = 200;
+const MB = 1024 * 1024;
+
+/** P156: files larger than the person may upload (a zip is checked against the zip limit; its files on the office). */
+export function tooBig(files: PickedFile[], limitMb: number | null | undefined): PickedFile[] {
+  if (!limitMb) return [];
+  return files.filter((p) => p.file.size > (/\.zip$/i.test(p.path) ? Math.max(ZIP_MB, limitMb) : limitMb) * MB);
+}
 
 type ItemState = 'waiting' | 'sending' | 'sent' | 'failed';
 interface Item {
@@ -77,10 +90,18 @@ export function UploadBox({ space, spaceName, folder, unit, departments, incomin
   const [dept, setDept] = useState('');
   const [items, setItems] = useState<Item[]>([]);
   const [running, setRunning] = useState(false);
-  const [staged, setStaged] = useState<{ files: PickedFile[]; into: string } | null>(null);
+  const [staged, setStaged] = useState<{ files: PickedFile[]; into: string; big: PickedFile[] } | null>(null);
   const [keywords, setKeywords] = useState<string[]>([]);
   const [autoSort, setAutoSort] = useState<boolean>(unit);
   const [batches, setBatches] = useState<string[]>([]);
+  // P156: how to sort these, in the person's own words (the AI plans, they preview and confirm).
+  const [sortWords, setSortWords] = useState('');
+  const [sortFor, setSortFor] = useState<Record<string, { words: string; into: string }>>({});
+  const [aiSort, setAiSort] = useState<{ batchId: string; words: string; into: string } | null>(null);
+  // P156: the largest file this person may upload (an older office does not say: no check here).
+  const me = useLoad(() => library.me().catch(() => null), []);
+  const limitMb = me.data?.upload_limit_mb ?? null;
+  const ai = useLibAi();
 
   const update = (i: number, patch: Partial<Item>) => setItems((xs) => xs.map((x, j) => (j === i ? { ...x, ...patch } : x)));
 
@@ -91,7 +112,8 @@ export function UploadBox({ space, spaceName, folder, unit, departments, incomin
       return;
     }
     if (running) return;
-    setStaged({ files, into });
+    const big = tooBig(files, limitMb);
+    setStaged({ files: files.filter((p) => !big.includes(p)), into, big });
   };
 
   const lastIncoming = useRef(0);
@@ -128,7 +150,8 @@ export function UploadBox({ space, spaceName, folder, unit, departments, incomin
                 batch,
                 folder: into || null,
                 keywords,
-                autoSort: autoSort && !into,
+                // P156: sorting words given: the AI sorts them after reading (with a preview), not the rules.
+                autoSort: autoSort && !into && !sortWords.trim(),
               },
               progress,
               ctrl.signal,
@@ -161,6 +184,8 @@ export function UploadBox({ space, spaceName, folder, unit, departments, incomin
     else if (sent === files.length) toast(files.length === 1 ? 'Uploaded. Reading and sorting it now.' : `${sent} files uploaded. Reading and sorting them now.`);
     else toast(`${files.length - sent} of ${files.length} files could not be uploaded.`);
     if (batch) setBatches((bs) => [batch!, ...bs.filter((x) => x !== batch)].slice(0, 3));
+    const words = sortWords.trim();
+    if (batch && words) setSortFor((m) => ({ ...m, [batch!]: { words, into } }));
     if (sent === files.length) setTimeout(() => setItems([]), 1500);
   };
 
@@ -250,6 +275,23 @@ export function UploadBox({ space, spaceName, folder, unit, departments, incomin
         <div className="lib-staged k-card">
           <div className="k-card-body">
             <h3>{staged.files.length === 1 ? '1 file ready to upload' : `${staged.files.length} files ready to upload`}</h3>
+            {staged.big.length > 0 && (
+              <div className="notice" data-tone="warn">
+                <b>
+                  {staged.big.length === 1 ? '1 file is too big to upload' : `${staged.big.length} files are too big to upload`}
+                  {limitMb ? ` (your limit is ${limitMb} MB per file)` : ''}
+                </b>
+                <ul className="lib-too-big" data-no-translate>
+                  {staged.big.slice(0, 8).map((p) => (
+                    <li key={p.path}>
+                      {p.path} <span className="muted">{fileSize(p.file.size)}</span>
+                    </li>
+                  ))}
+                  {staged.big.length > 8 && <li className="muted">and {staged.big.length - 8} more</li>}
+                </ul>
+                <span className="small">They are left out. Ask an owner or admin to raise your upload limit.</span>
+              </div>
+            )}
             <p className="muted small">
               {staged.into ? (
                 <>
@@ -272,6 +314,13 @@ export function UploadBox({ space, spaceName, folder, unit, departments, incomin
               <ChipInput values={keywords} placeholder="e.g. payroll, nov 2026" max={60} onAdd={(v) => setKeywords((k) => [...k, v])} onRemove={(v) => setKeywords((k) => k.filter((x) => x !== v))} />
               <span className="muted small">Added to every file in this upload, so you can find and filter them later.</span>
             </div>
+            {ai.enabled && (
+              <label className="field">
+                <span className="label">How should these be sorted? (optional)</span>
+                <textarea className="input" rows={2} maxLength={1000} value={sortWords} placeholder={SORT_PLACEHOLDER} onChange={(e) => setSortWords(e.target.value)} />
+                <span className="muted small">The AI reads the files after they upload and shows you where each one would go. Nothing moves until you confirm.</span>
+              </label>
+            )}
             {!unit && departments.length > 0 && (
               <label className="field">
                 <span className="label">Department</span>
@@ -285,7 +334,11 @@ export function UploadBox({ space, spaceName, folder, unit, departments, incomin
                 </select>
               </label>
             )}
-            {!staged.into ? (
+            {sortWords.trim() ? (
+              <p className="muted small">
+                {staged.into ? 'The files go into the folder you chose; the AI sorts them inside it once you confirm.' : 'The files stay at the top until you confirm the AI’s sorting.'}
+              </p>
+            ) : !staged.into ? (
               <label className="lib-check">
                 <input type="checkbox" checked={autoSort} onChange={(e) => setAutoSort(e.target.checked)} />
                 <span>
@@ -303,6 +356,7 @@ export function UploadBox({ space, spaceName, folder, unit, departments, incomin
                 onClick={() => {
                   setStaged(null);
                   setKeywords([]);
+                  setSortWords('');
                 }}
               >
                 Cancel
@@ -310,10 +364,14 @@ export function UploadBox({ space, spaceName, folder, unit, departments, incomin
               <button
                 type="button"
                 className="btn btn-primary"
+                disabled={!staged.files.length}
                 onClick={() => {
                   const s = staged;
                   setStaged(null);
-                  void run(s.files, s.into).then(() => setKeywords([]));
+                  void run(s.files, s.into).then(() => {
+                    setKeywords([]);
+                    setSortWords('');
+                  });
                 }}
               >
                 <CloudArrowUpIcon size={16} aria-hidden="true" /> {staged.files.length === 1 ? 'Upload 1 file' : `Upload ${staged.files.length} files`}
@@ -370,8 +428,23 @@ export function UploadBox({ space, spaceName, folder, unit, departments, incomin
       )}
 
       {batches.map((b) => (
-        <BatchReport key={b} batchId={b} departments={departments} onShow={onShowBatch} onDismiss={() => setBatches((bs) => bs.filter((x) => x !== b))} />
+        <BatchReport
+          key={b}
+          batchId={b}
+          departments={departments}
+          onShow={onShowBatch}
+          onAiSort={sortFor[b] ? () => setAiSort({ batchId: b, ...sortFor[b]! }) : undefined}
+          onDismiss={() => setBatches((bs) => bs.filter((x) => x !== b))}
+        />
       ))}
+      {aiSort && (
+        <AiSortDialog
+          what={{ batchId: aiSort.batchId, folder: aiSort.into, branchId: space.branchId, departmentId: space.departmentId ?? null }}
+          spaceName={spaceName}
+          initial={aiSort.words}
+          onClose={() => setAiSort(null)}
+        />
+      )}
     </section>
   );
 }
@@ -384,7 +457,20 @@ const STAGES = [
 ] as const;
 
 /** One upload: live progress while the office works through it (every 2 seconds), then a short report. */
-export function BatchReport({ batchId, departments, onDismiss, onShow }: { batchId: string; departments: { id: string; name: string }[]; onDismiss: () => void; onShow?: (batchId: string) => void }) {
+export function BatchReport({
+  batchId,
+  departments,
+  onDismiss,
+  onShow,
+  onAiSort,
+}: {
+  batchId: string;
+  departments: { id: string; name: string }[];
+  onDismiss: () => void;
+  onShow?: (batchId: string) => void;
+  /** P156: the upload came with sorting words: preview the AI's sorting once it is read. */
+  onAiSort?: () => void;
+}) {
   const [b, setB] = useState<IntakeBatch | null>(null);
   const [error, setError] = useState<string | null>(null);
   const { bump } = useContext(RefreshContext);
@@ -430,6 +516,11 @@ export function BatchReport({ batchId, departments, onDismiss, onShow }: { batch
           <b data-no-translate>{b.name || 'Upload'}</b>
           <span className="muted small">Uploaded {ago(b.created_at)}</span>
         </span>
+        {b.status === 'ready' && onAiSort && (
+          <button type="button" className="btn btn-primary btn-sm" onClick={onAiSort}>
+            <SparkleIcon size={14} aria-hidden="true" /> Sort with AI: preview
+          </button>
+        )}
         {b.status === 'ready' && onShow && (
           <button type="button" className="btn btn-sm" onClick={() => onShow(b.id)}>
             Show these files

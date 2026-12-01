@@ -72,13 +72,15 @@ async def add_upload(
     department_id: str | None = None,
     keywords: list[str] | None = None,
     auto_sort: bool = False,
+    file_limit: int | None = None,
 ) -> int:
     """Store one upload's files in the batch (the caller commits). Returns how many files
     were added; skipped zip entries go to the batch report. Raises unpack.UnpackError for a
     zip that cannot be opened at all. `data` may be the upload's buffer (a zip is read from
     it in place, P29). P149c: every file gets the uploader's `keywords`; with `auto_sort`, a
     file that lands in `folder` itself (not in a sub-folder of a folder or zip upload, which
-    keeps its own folders) is sorted into a proposed folder once read (knowledge/organize)."""
+    keeps its own folders) is sorted into a proposed folder once read (knowledge/organize).
+    P156: `file_limit` (bytes) is the uploader's own upload limit for each file of a zip."""
     added = 0
     skipped: list[dict[str, str]] = []
     skipped_more = 0
@@ -109,7 +111,7 @@ async def add_upload(
 
     head = data.getbuffer()[:4096].tobytes() if isinstance(data, io.BytesIO) else data[:4096]
     if unpack.is_zip(head, name):
-        gen = unpack.entries(data, name, base=folder)
+        gen = unpack.entries(data, name, base=folder, file_limit=file_limit)
         first = True
         while True:
             try:

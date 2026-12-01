@@ -65,6 +65,11 @@ class Report:
     total: int = 0
     skipped_more: int = 0  # P29: skips past MAX_SKIPPED, counted, not listed
     junk_seen: set[str] = field(default_factory=set)
+    file_limit: int = MAX_FILE_BYTES  # P156: the uploader's own limit for one file
+
+    @property
+    def total_limit(self) -> int:
+        return max(MAX_TOTAL, self.file_limit)
 
     def skip(self, path: str, reason: str) -> None:
         if len(self.skipped) >= MAX_SKIPPED:
@@ -194,13 +199,17 @@ def _read(zf: zipfile.ZipFile, info: zipfile.ZipInfo, limit: int) -> bytes:
     return data
 
 
-def entries(data: bytes | io.BytesIO, zip_name: str, base: str = "") -> Iterator[Entry | Report]:
-    """Yield each document in the zip, then the Report (always last).
+def entries(
+    data: bytes | io.BytesIO, zip_name: str, base: str = "", file_limit: int | None = None
+) -> Iterator[Entry | Report]:
+    """Yield each document in the zip, then the Report (always last). P156: `file_limit` is
+    the uploader's own limit for each file (default MAX_FILE_BYTES); the whole upload's
+    uncompressed total is MAX_TOTAL, or that limit when it is larger.
 
     Folders: the zip's own name is the top folder unless everything already sits in one
     top folder. `base` is a folder to put it all under. Lazy, so a caller can store one
     file at a time instead of holding the whole upload in memory twice."""
-    report = Report()
+    report = Report(file_limit=file_limit or MAX_FILE_BYTES)
     zf = _open(data)
     with zf:
         infos = zf.infolist()
@@ -245,7 +254,7 @@ def _one(
         report.skip(path, REASON_EMPTY)
         return
     nested = name.lower().endswith(".zip")
-    limit = MAX_ZIP_BYTES if nested else MAX_FILE_BYTES
+    limit = MAX_ZIP_BYTES if nested else report.file_limit
     if info.file_size > limit:
         report.skip(path, REASON_TOO_BIG.format(mb=limit // (1024 * 1024)))
         return
@@ -255,8 +264,8 @@ def _one(
     if not nested and report.files >= MAX_ENTRIES:
         report.skip(path, REASON_TOO_MANY.format(n=MAX_ENTRIES))
         return
-    if report.total + info.file_size > MAX_TOTAL:
-        report.skip(path, REASON_TOTAL.format(mb=MAX_TOTAL // (1024 * 1024)))
+    if report.total + info.file_size > report.total_limit:
+        report.skip(path, REASON_TOTAL.format(mb=report.total_limit // (1024 * 1024)))
         return
     try:
         data = _read(zf, info, limit)

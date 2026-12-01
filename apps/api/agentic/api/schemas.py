@@ -127,6 +127,8 @@ class MeOut(BaseModel):
     prima_modules: PrimaModules = None
     # P123: Prima is set up for this workspace: the app opens on Prima after signing in.
     prima: bool = False
+    # P156: the largest file this person may upload, in MB (documents/limits.py).
+    upload_limit_mb: int = 100
 
 
 class DepartmentRef(BaseModel):

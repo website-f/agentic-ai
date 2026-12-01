@@ -8,6 +8,7 @@
  *   - Forms: none, see and hand in (forms.view), or also create and review (forms.manage), on top of their office role
  *     (PUT /api/members/{id}/permissions, the P150 per-person permissions).
  *   - What of the Library they read: their company or their own department, units and companies given (LibraryAccess).
+ *   - P156 Largest file they may upload: the default or their own (UploadLimits.tsx).
  */
 import { useState } from 'react';
 import { BooksIcon, ChartLineIcon, NotepadIcon, type Icon } from '@phosphor-icons/react';
@@ -16,6 +17,7 @@ import { Card } from '../../kit';
 import { ErrorNotice, Loading, useAction, useLoad } from '../../ui';
 import { LibraryAccess } from './Members';
 import { usePowers } from './shared';
+import { MemberUploadLimit } from './UploadLimits';
 
 const SCREENS: { id: DocsScreen; label: string; line: string; icon: Icon }[] = [
   { id: 'library', label: 'Library', line: 'Company files and documents: folders, upload, search, templates and packs.', icon: BooksIcon },
@@ -37,6 +39,8 @@ export function DocsAccessCard({ member, companies, isMe, mayLibrary }: { member
       <div className="oa-stack">
         <DocsScreens key={k(member.docs_screens, member.access, member.role)} member={member} isMe={isMe} />
         <FormsLevelPicker key={k(member.role, member.permission_grant, member.permission_revoke)} member={member} isMe={isMe} />
+        {/* P156: their own upload size limit */}
+        <MemberUploadLimit member={member} isMe={isMe} />
         <section className="mp-sub" aria-labelledby="mp-lib-read">
           <h3 className="oa-h3" id="mp-lib-read">
             What of the Library they read

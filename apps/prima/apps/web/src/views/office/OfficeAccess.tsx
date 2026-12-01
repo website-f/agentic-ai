@@ -5,6 +5,7 @@
  *   - helping someone sign in: find them, fix their email, email a sign-in password, reset their Microsoft link, and
  *     the emails that asked for a password but nobody has (/api/prima-master/unknown-signins);
  *   - Sign in as a role (/api/role-preview): a practice account; the page starts again as that role.
+ *   - P156 Upload size limit: the default for everyone and the people with their own (UploadLimits.tsx).
  */
 import { useEffect, useState } from 'react';
 import { ArrowsClockwiseIcon, EnvelopeSimpleIcon, PencilSimpleIcon, SignInIcon, UserMinusIcon, UserPlusIcon } from '@phosphor-icons/react';
@@ -14,6 +15,7 @@ import { Card, Search } from '../../kit';
 import { SearchSelect } from '../../SearchSelect';
 import { Chip, Drawer, ErrorNotice, Loading, useAction, useLoad } from '../../ui';
 import { EmailSignin, ResetMicrosoft } from './Members';
+import { UploadLimitCard } from './UploadLimits';
 import { ConfirmDialog, Field, NEEDS_DEPARTMENT, PLACED, allowedCompanies, assignableRoles, placementBody, roleLabel, sortedCompanies, useChange, usePowers, when } from './shared';
 
 const OFFICE_ROLES: OfficeRole[] = ['owner', 'admin', 'it_support'];
@@ -35,6 +37,8 @@ export function OfficeAccessTab() {
       <PrimaMasterPanel />
       {p.runsOffice && <WhoRunsOffice />}
       {p.runsOffice && <SignInHelp />}
+      {/* P156: how large a file people may upload */}
+      <UploadLimitCard />
       <RolePreviewCard />
       {!p.runsOffice && (
         <p className="notice" data-tone="info">

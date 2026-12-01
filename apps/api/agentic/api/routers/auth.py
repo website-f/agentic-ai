@@ -31,6 +31,7 @@ router = APIRouter(prefix="/api/auth", tags=["auth"])
 
 async def _me(db: AsyncSession, user: User, workspace_id: str, role: str) -> MeOut:
     from ...core.security import member_effective, member_role
+    from ...documents import limits
     from ...models import Branch, Department, Membership
     from ..schemas import BranchRef, ScopeOut
     from ..scope import Scope
@@ -99,6 +100,7 @@ async def _me(db: AsyncSession, user: User, workspace_id: str, role: str) -> MeO
         access="prima_only" if m and is_prima_only(m.access, role) else "agentic",
         prima_modules=m.prima_modules if m and role != "owner" else None,
         prima=prima_client.enabled(ws.id),
+        upload_limit_mb=limits.limit_mb(ws.settings, user.id),
     )
 
 

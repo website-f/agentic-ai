@@ -672,6 +672,38 @@ export interface IntakeParams extends Space {
   autoSort?: boolean;
 }
 
+/** P156: the AI's plan for sorting files by the person's own instructions (POST /api/library/organize/plan). */
+export interface AiSortPlan {
+  instructions: string;
+  /** New folders go under it ("" the top). */
+  base: string;
+  branch_id: string | null;
+  department_id: string | null;
+  items: { file_id: string; name: string; from: string; to: string; why: string; new_folder: boolean }[];
+  folders: { path: string; count: number; new: boolean }[];
+  /** Files that stay where they are, and why. */
+  left: { file_id: string; name: string; why: string }[];
+  /** Folders already under the base (relative to it). */
+  existing: string[];
+  note: string;
+  model: string;
+}
+
+/** Which files to sort: some files, one upload, or the files lying in a folder of a company or unit. */
+export interface AiSortWhat {
+  fileIds?: string[];
+  batchId?: string | null;
+  branchId?: string | null;
+  departmentId?: string | null;
+  folder?: string;
+}
+
+export interface AiSortApplied {
+  moved: number;
+  folders: number;
+  skipped: { file_id: string; why: string }[];
+}
+
 /** Not on this office server yet (an older office): fall back. */
 export const notThere = (e: unknown) => e instanceof OfficeError && (e.status === 404 || e.status === 405);
 
@@ -800,6 +832,19 @@ export const library = {
   uploadPlain: (file: File, p: Pick<IntakeParams, 'branchId' | 'name'>, onProgress?: (part: number) => void, signal?: AbortSignal) =>
     postRaw<LibFile>(`/api/files${qs({ name: (p.name.split('/').pop() || file.name).slice(0, 200), branch_id: p.branchId })}`, file, onProgress, signal),
   batch: (id: string) => officeFetch<IntakeBatch>('GET', `/api/intake/${enc(id)}`),
+
+  // P156: sorting by the person's own instructions, with a preview first
+  aiSortPlan: (instructions: string, w: AiSortWhat) =>
+    officeFetch<AiSortPlan>('POST', '/api/library/organize/plan', {
+      instructions: instructions.trim(),
+      file_ids: w.fileIds ?? [],
+      batch_id: w.batchId ?? null,
+      branch_id: w.branchId ?? null,
+      department_id: w.departmentId ?? null,
+      folder: w.folder ? cleanFolder(w.folder) : '',
+    }),
+  aiSortApply: (moves: { file_id: string; folder: string }[]) =>
+    officeFetch<AiSortApplied>('POST', '/api/library/organize/apply', { moves: moves.map((m) => ({ file_id: m.file_id, folder: cleanFolder(m.folder) })) }),
 
   // Search inside files
   search: (f: SearchFilters, cursor?: string | null, limit = 20) =>

@@ -168,6 +168,15 @@ class MoveOut(BaseModel):
     folder: str
 
 
+async def move_one(db: AsyncSession, principal: Principal, file_id: str, folder: str) -> DocFile:
+    """One file into `folder` (already cleaned): a file this person may change, else 404.
+    P156: shared with the Library's AI sorting (library.organize_apply)."""
+    f = await get_file(db, principal, file_id)  # 404 for anything this person cannot see
+    f.folder = folder
+    f.folder_by = "person"  # P149c: a person placed it; the sorter leaves it there
+    return f
+
+
 @router.post("/move")
 async def move(
     body: MoveIn,
@@ -177,9 +186,7 @@ async def move(
     folder = clean_folder(body.folder)
     ids = list(dict.fromkeys(body.ids))
     for fid in ids:
-        f = await get_file(db, principal, fid)  # 404 for anything this person cannot see
-        f.folder = folder
-        f.folder_by = "person"  # P149c: a person placed it; the sorter leaves it there
+        await move_one(db, principal, fid, folder)
     await audit.record(
         db,
         principal.workspace_id,

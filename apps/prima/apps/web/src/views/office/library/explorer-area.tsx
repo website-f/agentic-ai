@@ -93,6 +93,8 @@ import {
 import { anyReading, useDebounced, usePaged } from './explorer-paged';
 import type { ExplorerOps } from './explorer-ops';
 import { useLibAi, type AiFileRef, type AiHere } from './ask-ai';
+import { AiSortDialog } from './ai-sort';
+import type { AiSortWhat } from '../../../api/office-library';
 
 export interface FlatSource {
   view: string;
@@ -264,6 +266,11 @@ export function ExplorerArea(p: ExplorerAreaProps) {
   const [notEmpty, setNotEmpty] = useState<{ name: string; path: string; files: number } | null>(null);
   const [suggest, setSuggest] = useState<{ file: LibFile; folder: string | null; error?: string } | null>(null);
   const [menu, setMenu] = useState<{ at: MenuAt; acts: Act[]; label: string } | null>(null);
+  // P156: sorting by the person's own words (asks for them, then a preview to confirm).
+  const [aiSort, setAiSort] = useState<AiSortWhat | null>(null);
+  const maySortAi = ai.enabled && canEdit && !isFlat && !!space;
+  const sortFiles = (fs: LibFile[]) => space && setAiSort({ fileIds: fs.map((f) => f.id), branchId: space.branchId, departmentId: space.departmentId ?? null, folder });
+  const sortFolder = (path: string) => space && setAiSort({ branchId: space.branchId, departmentId: space.departmentId ?? null, folder: path });
   const [dropOver, setDropOver] = useState<string | null>(null);
   const [areaOver, setAreaOver] = useState(false);
   const area = useRef<HTMLDivElement>(null);
@@ -395,9 +402,11 @@ export function ExplorerArea(p: ExplorerAreaProps) {
         );
       else acts.push({ id: 'ai-ask', sep: true, label: `Ask AI about these ${fs.length} files`, icon: <SparkleIcon />, run: () => ai.ask({ scope: { kind: 'files', files: fs.map(ref) } }) });
       if (one?.kind === 'file' && canEdit && !isFlat) acts.push({ id: 'ai-folder', label: 'Suggest a folder', icon: <FolderSimpleDashedIcon />, run: () => void suggestFolder(one.file) });
+      if (maySortAi) acts.push({ id: 'ai-sort', label: 'Sort with AI…', icon: <SparkleIcon />, run: () => sortFiles(fs) });
     }
     if (ai.enabled && one?.kind === 'folder')
       acts.push({ id: 'ai-folder-ask', sep: true, label: 'Ask AI about this folder', icon: <SparkleIcon />, run: () => ai.ask({ scope: { kind: 'folder', place: spaceName, folder: one.path, files: [] } }) });
+    if (maySortAi && one?.kind === 'folder') acts.push({ id: 'ai-sort', label: 'Sort with AI…', icon: <SparkleIcon />, run: () => sortFolder(one.path) });
     if (canEdit && one && !(isFlat && one.kind === 'folder')) acts.push({ id: 'rename', label: 'Rename', icon: <PencilSimpleIcon />, run: () => setRenaming(one.key), keys: 'F2', sep: true });
     acts.push({ id: 'copy', label: 'Copy', icon: <CopyIcon />, run: () => toClip('copy', its), keys: `${MOD}C`, sep: !(canEdit && one) });
     if (canEdit) {
@@ -436,6 +445,7 @@ export function ExplorerArea(p: ExplorerAreaProps) {
               scope: { kind: 'folder', place: spaceName, folder, files: files.slice(0, 30).map(ref) },
             }),
         });
+      if (maySortAi) acts.push({ id: 'ai-sort', label: 'Sort with AI…', icon: <SparkleIcon />, run: () => sortFolder(folder) });
     }
     if (order.length) acts.push({ id: 'all', label: 'Select all', icon: <CheckSquareIcon />, run: () => dispatch({ type: 'all', order }), keys: `${MOD}A`, sep: true });
     if (!isFlat && space) acts.push({ id: 'download', label: folder ? 'Download this folder' : 'Download everything', icon: <DownloadSimpleIcon />, run: () => download(zip(folder || null)) });
@@ -466,6 +476,7 @@ export function ExplorerArea(p: ExplorerAreaProps) {
     if (!t.path || !node) {
       const acts: Act[] = [];
       if (canEdit && clip) acts.push({ id: 'paste', label: `Paste into ${spaceName}`, icon: <ClipboardIcon />, run: () => void paste('') });
+      if (maySortAi) acts.push({ id: 'ai-sort', label: 'Sort with AI…', icon: <SparkleIcon />, run: () => sortFolder('') });
       acts.push({ id: 'dl', label: 'Download everything', icon: <DownloadSimpleIcon />, run: () => download(zip(null)) });
       setMenu({ at: t.at, acts, label: 'Folder actions' });
       return;
@@ -1040,6 +1051,11 @@ export function ExplorerArea(p: ExplorerAreaProps) {
                 <SparkleIcon size={15} aria-hidden="true" /> Ask AI
               </button>
             )}
+            {maySortAi && selFiles.length > 0 && (
+              <button type="button" className="btn btn-ghost btn-sm" onClick={() => sortFiles(selFiles)}>
+                <SparkleIcon size={15} aria-hidden="true" /> Sort with AI…
+              </button>
+            )}
             {canEdit && (
               <button type="button" className="btn btn-ghost btn-sm libx-danger" onClick={() => askDelete(selected)}>
                 <TrashIcon size={15} aria-hidden="true" /> Delete
@@ -1185,6 +1201,16 @@ export function ExplorerArea(p: ExplorerAreaProps) {
       )}
 
       {menu && <ActionMenu at={menu.at} acts={menu.acts} label={menu.label} onClose={() => setMenu(null)} />}
+      {aiSort && (
+        <AiSortDialog
+          what={aiSort}
+          spaceName={spaceName}
+          onClose={() => {
+            setAiSort(null);
+            dispatch({ type: 'clear' });
+          }}
+        />
+      )}
 
       {/* ---- dialogs */}
       {picker && space && (

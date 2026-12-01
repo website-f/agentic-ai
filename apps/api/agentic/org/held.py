@@ -91,6 +91,7 @@ HELD_PREFIXES: tuple[tuple[str, str], ...] = (
     ("/api/ai", "engine.manage"),
     ("/api/ai-engine", "engine.manage"),
     ("/api/storage", "storage.manage"),
+    ("/api/settings/upload-limits", "storage.manage"),  # P156: the default upload limit
     ("/api/mcp-servers", "mcp.manage"),
 )
 

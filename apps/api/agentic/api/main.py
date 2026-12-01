@@ -343,6 +343,11 @@ from .routers import signin_usage as signin_usage_router  # noqa: E402
 
 app.include_router(signin_usage_router.router)
 
+# P156: upload size limits (/api/settings/upload-limits, /api/members/{user_id}/upload-limit).
+from .routers import upload_limits as upload_limits_router  # noqa: E402
+
+app.include_router(upload_limits_router.router)
+
 for r in (
     system.router,
     auth.router,

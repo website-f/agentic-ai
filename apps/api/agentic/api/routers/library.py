@@ -19,7 +19,7 @@ from ...agents import dispatch
 from ...core.db import get_db
 from ...core.security import can
 from ...i18n import Msg, render
-from ...knowledge import indexer
+from ...knowledge import ai_sort, indexer
 from ...knowledge import library_units as units
 from ...knowledge import search as library
 from ...models import SOP, Branch, Department, DocFile
@@ -809,3 +809,277 @@ async def organize_preview(
             )
         )
     return PreviewOut(auto=rules.auto, keywords=keywords, items=items)
+
+
+# ---------------------------------------------------------------- P156 AI sorting by instructions
+
+
+class PlanIn(BaseModel):
+    """Which files: `file_ids`, or the files of one upload (`batch_id`), or (neither) the files
+    lying in `folder` itself of the company (and department) given."""
+
+    instructions: str = Field(min_length=1, max_length=1000)
+    file_ids: list[str] = Field(default_factory=list, max_length=500)
+    batch_id: str | None = Field(default=None, max_length=40)
+    branch_id: str | None = Field(default=None, max_length=40)
+    department_id: str | None = Field(default=None, max_length=40)
+    folder: str = Field(default="", max_length=300)  # the base: new folders go under it
+
+
+class PlanItem(BaseModel):
+    file_id: str
+    name: str
+    from_: str = Field(serialization_alias="from")
+    to: str
+    why: str
+    new_folder: bool
+
+
+class PlanLeft(BaseModel):
+    file_id: str
+    name: str
+    why: str
+
+
+class PlanFolder(BaseModel):
+    path: str
+    count: int
+    new: bool
+
+
+class PlanOut(BaseModel):
+    instructions: str
+    base: str
+    branch_id: str | None
+    department_id: str | None
+    items: list[PlanItem]
+    folders: list[PlanFolder]
+    left: list[PlanLeft]
+    existing: list[str]  # folders under the base (to pick another one in the preview)
+    note: str
+    model: str
+
+
+async def _plan_files(
+    db: AsyncSession, principal: Principal, body: PlanIn
+) -> tuple[list[DocFile], str | None, str | None, str]:
+    """The files to plan (only ones this person may move, as /api/files/move), their company
+    and department, and the base folder."""
+    from ...documents import service
+    from .files import check_branch, clean_folder
+    from .intake import get_batch
+
+    base = clean_folder(body.folder)
+    q = select(DocFile).where(DocFile.workspace_id == principal.workspace_id)
+    if body.batch_id:
+        b = await get_batch(db, principal, body.batch_id)  # 404 for an upload not theirs to see
+        q = q.where(DocFile.batch_id == b.id)
+    elif body.file_ids:
+        q = q.where(DocFile.id.in_(list(dict.fromkeys(body.file_ids))))
+    else:
+        if not body.branch_id:
+            raise api_error(
+                status.HTTP_422_UNPROCESSABLE_CONTENT,
+                "no_files",
+                "Pick the files to sort, or a folder of a company.",
+            )
+        branch_id, department_id = await _organize_place(
+            db, principal, body.branch_id, body.department_id
+        )
+        q = q.where(DocFile.branch_id == branch_id, DocFile.folder == base)
+        if department_id:
+            q = q.where(DocFile.department_id == department_id)
+    q = service.scoped(q, DocFile, principal).order_by(DocFile.name, DocFile.id)
+    files = list((await db.scalars(q.limit(ai_sort.MAX_FILES + 1))).all())
+    if len(files) > ai_sort.MAX_FILES:
+        raise api_error(
+            status.HTTP_422_UNPROCESSABLE_CONTENT,
+            "too_many_files",
+            "Sort up to {n} files at a time.",
+            n=ai_sort.MAX_FILES,
+        )
+    if not files:
+        raise api_error(
+            status.HTTP_404_NOT_FOUND, "no_files", "There are no files here you can move."
+        )
+    if len({f.branch_id for f in files}) > 1:
+        raise api_error(
+            status.HTTP_422_UNPROCESSABLE_CONTENT,
+            "mixed_companies",
+            "These files are in different companies. Sort one company at a time.",
+        )
+    branch_id = files[0].branch_id
+    await check_branch(db, principal, branch_id)
+    if body.department_id:
+        branch_id, department_id = await _organize_place(
+            db, principal, branch_id, body.department_id
+        )
+    else:  # the files' own department, when they share one (its folder names are offered)
+        depts = {f.department_id for f in files}
+        department_id = depts.pop() if len(depts) == 1 else None
+    return files, branch_id, department_id, base
+
+
+@router.post("/api/library/organize/plan")
+async def organize_plan(
+    body: PlanIn,
+    principal: Principal = Depends(require("work.write")),
+    db: AsyncSession = Depends(get_db),
+) -> PlanOut:
+    """P156: the AI's plan for sorting files by the person's own instructions ("a folder for
+    each person named in the files"; "by company, then by month"). A preview only: nothing
+    moves until the person confirms it (POST /api/library/organize/apply)."""
+    from ...engine import gateway
+    from ...knowledge import organize
+    from ..deps import ensure_allowance
+
+    instructions = " ".join(body.instructions.split())
+    if not instructions:
+        raise api_error(
+            status.HTTP_422_UNPROCESSABLE_CONTENT,
+            "no_instructions",
+            "Say how the files should be sorted.",
+        )
+    files, branch_id, department_id, base = await _plan_files(db, principal, body)
+    held = [f for f in files if f.quarantined]
+    files = [f for f in files if not f.quarantined]  # never described to the AI
+    paths = await organize.folder_paths(db, principal.workspace_id, branch_id, department_id)
+    existing = ai_sort.relative(paths, base)[: ai_sort.MAX_EXISTING]
+    await ensure_allowance(db, principal)
+    try:
+        res = (
+            await ai_sort.plan(
+                db, principal.workspace_id, files, instructions, base, paths, branch_id=branch_id
+            )
+            if files
+            else ai_sort.Result()
+        )
+    except gateway.GatewayUnavailable as e:
+        raise api_error(
+            status.HTTP_503_SERVICE_UNAVAILABLE,
+            "ai_unavailable",
+            "The AI is not available right now, so these files cannot be sorted by your "
+            "instructions. Try again in a few minutes.",
+        ) from e
+    known = set(paths)
+    items = [
+        PlanItem(
+            file_id=m.file.id,
+            name=m.file.name,
+            from_=m.file.folder or "",
+            to=m.to,
+            why=m.why,
+            new_folder=m.to not in known,
+        )
+        for m in res.moves
+    ]
+    counts: dict[str, int] = {}
+    for it in items:
+        counts[it.to] = counts.get(it.to, 0) + 1
+    left = [PlanLeft(file_id=f.id, name=f.name, why="Held back for review.") for f in held]
+    left += [PlanLeft(file_id=f.id, name=f.name, why=w) for f, w in res.left]
+    notes = list(res.notes)
+    if res.unplanned:
+        notes.append(f"The AI stopped part-way: {res.unplanned} files were not planned.")
+    await audit.record(
+        db,
+        principal.workspace_id,
+        principal.actor,
+        "library.ai_sort_planned",
+        target=department_id or branch_id,
+        after={
+            "files": len(files),
+            "moves": len(items),
+            "folders": len(counts),
+            "base": base,
+            "instructions": instructions[:300],
+        },
+    )
+    await db.commit()
+    return PlanOut(
+        instructions=instructions,
+        base=base,
+        branch_id=branch_id,
+        department_id=department_id,
+        items=items,
+        folders=[
+            PlanFolder(path=p, count=n, new=p not in known)
+            for p, n in sorted(counts.items(), key=lambda x: x[0].casefold())
+        ],
+        left=left,
+        existing=existing,
+        note=" ".join(notes)[:600],
+        model=res.model,
+    )
+
+
+class ApplyMove(BaseModel):
+    file_id: str = Field(min_length=1, max_length=40)
+    folder: str = Field(default="", max_length=300)
+
+
+class ApplyIn(BaseModel):
+    moves: list[ApplyMove] = Field(min_length=1, max_length=500)
+
+
+class ApplySkipped(BaseModel):
+    file_id: str
+    why: str
+
+
+class ApplyOut(BaseModel):
+    moved: int
+    folders: int
+    skipped: list[ApplySkipped]
+
+
+@router.post("/api/library/organize/apply")
+async def organize_apply(
+    body: ApplyIn,
+    principal: Principal = Depends(require("work.write")),
+    db: AsyncSession = Depends(get_db),
+) -> ApplyOut:
+    """P156: move files as the person confirmed in the preview (they may have changed any
+    row). Each file is checked again as /api/files/move does; folders are made by the files
+    going into them. One audit entry with the counts."""
+    from fastapi import HTTPException
+
+    from .company_files import move_one
+    from .files import clean_folder
+
+    moved: list[str] = []
+    per_folder: dict[str, int] = {}
+    skipped: list[ApplySkipped] = []
+    seen: set[str] = set()
+    for m in body.moves:
+        if m.file_id in seen:
+            continue
+        seen.add(m.file_id)
+        try:
+            folder = clean_folder(m.folder)
+        except HTTPException:
+            skipped.append(ApplySkipped(file_id=m.file_id, why="That folder name is not valid."))
+            continue
+        try:
+            await move_one(db, principal, m.file_id, folder)
+        except HTTPException:
+            skipped.append(ApplySkipped(file_id=m.file_id, why="That file is not here."))
+            continue
+        moved.append(m.file_id)
+        per_folder[folder] = per_folder.get(folder, 0) + 1
+    if moved:
+        await audit.record(
+            db,
+            principal.workspace_id,
+            principal.actor,
+            "file.moved",
+            after={
+                "by": "ai_sort",
+                "ids": moved[:50],
+                "count": len(moved),
+                "skipped": len(skipped),
+                "folders": dict(sorted(per_folder.items())[:50]),
+            },
+        )
+    await db.commit()
+    return ApplyOut(moved=len(moved), folders=len(per_folder), skipped=skipped)

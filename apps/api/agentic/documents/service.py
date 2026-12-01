@@ -42,7 +42,8 @@ from .starter import STARTERS, STARTERS_MS
 
 log = logging.getLogger("agentic.documents")
 
-MAX_FILE_BYTES = 20 * 1024 * 1024
+# P156: the default upload limit (100 MB); each person's own is documents/limits.py.
+MAX_FILE_BYTES = 100 * 1024 * 1024
 MAX_VERSIONS = 50
 
 

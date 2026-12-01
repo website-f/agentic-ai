@@ -19,12 +19,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from ...agents import dispatch
 from ...core.db import get_db
-from ...documents import service
+from ...documents import limits, service
 from ...intake import pipeline, unpack
 from ...knowledge import grants
 from ...models import Department, DocFile, IntakeBatch
 from ...services import audit
-from .. import paging
+from .. import paging, upload_limit
 from ..deps import Principal, api_error, require
 from .files import FileOut, check_branch, clean_folder, files_out, place_refused
 
@@ -148,32 +148,45 @@ async def upload(
                 "You can add documents to your department only.",
             )
     base = clean_folder(folder) if folder else ""
-    # P29: one buffer for the whole upload (up to 200 MB): a zip is read straight from it,
-    # never copied into a second bytes object.
+    # P156: the person's own upload limit (documents/limits.py) for one file and for each file
+    # of a zip; a zip itself may be up to 200 MB, or their limit when that is larger.
+    file_limit = await limits.upload_limit_bytes(db, principal)
+    zip_limit = max(unpack.MAX_ZIP_BYTES, file_limit)
+
+    def too_big(is_zip: bool) -> Exception:
+        if not is_zip:
+            return upload_limit.too_large(file_limit)
+        return api_error(
+            status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+            "upload_too_large",
+            "One upload can be up to {mb} MB. Split the zip into smaller ones.",
+            mb=zip_limit // (1024 * 1024),
+        )
+
+    announced = upload_limit.announced(request)
+    if announced is not None and announced > zip_limit:
+        raise too_big(name.lower().endswith(".zip"))
+    # P29: one buffer for the whole upload: a zip is read straight from it, never copied into
+    # a second bytes object. P156: what it is (a zip or one file) is known from its first
+    # bytes, so a file over the person's limit is refused as soon as it passes it.
     buf = io.BytesIO()
-    limit = unpack.MAX_ZIP_BYTES
+    is_zip: bool | None = None
     async for chunk in request.stream():
         buf.write(chunk)
+        if is_zip is None and buf.tell() >= 4096:
+            with buf.getbuffer() as view:
+                is_zip = unpack.is_zip(bytes(view[:4096]), name)
+        limit = file_limit if is_zip is False else zip_limit
         if buf.tell() > limit:
-            raise api_error(
-                status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
-                "upload_too_large",
-                "One upload can be up to {mb} MB. Split the zip into smaller ones.",
-                mb=limit // (1024 * 1024),
-            )
+            raise too_big(bool(is_zip))
     size = buf.tell()
     if not size:
         raise api_error(status.HTTP_400_BAD_REQUEST, "empty_file", "That file is empty.")
-    with buf.getbuffer() as view:
-        head = bytes(view[:4096])
-    is_zip = unpack.is_zip(head, name)
-    if not is_zip and size > service.MAX_FILE_BYTES:
-        raise api_error(
-            status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
-            "file_too_large",
-            "Files can be up to {mb} MB.",
-            mb=service.MAX_FILE_BYTES // (1024 * 1024),
-        )
+    if is_zip is None:
+        with buf.getbuffer() as view:
+            is_zip = unpack.is_zip(bytes(view[:4096]), name)
+    if not is_zip and size > file_limit:
+        raise too_big(False)
     b = existing
     if b is None:
         b = IntakeBatch(
@@ -201,6 +214,7 @@ async def upload(
             keywords=organize.clean_keywords(keywords),
             # Files put into a folder someone chose stay there: sorting is for the top only.
             auto_sort=auto_sort and not base,
+            file_limit=file_limit,
         )
     except unpack.UnpackError as e:
         await db.rollback()

@@ -97,6 +97,9 @@ def prefix_hash(messages: list[dict[str, Any]], tools: list[dict[str, Any]] | No
 # P29: failures that belong to one model, not the provider: cool that model only, so the
 # provider's other models keep answering.
 MODEL_SCOPED = frozenset({"forbidden", "rate_limited", "model_not_found"})
+# P155: on the group's own AI server a model that is slow or times out is busy with other work;
+# the server itself (and its other models) is fine.
+FREE_MODEL_SCOPED = frozenset({"timeout", "slow", "provider_error"})
 
 # The only jobs the tiny local backup model may do when reached through another group.
 TINY_TASKS = frozenset({"colleague.memory", "file.understand", "browser.digest"})
@@ -440,7 +443,9 @@ async def _chat(
         if f is not None:
             if f.error_class == "model_not_found":
                 await _mark_stale(db, p, model_id)
-            if f.error_class in MODEL_SCOPED:
+            if f.error_class in MODEL_SCOPED or (_free(p) and f.error_class in FREE_MODEL_SCOPED):
+                # P155: one busy model on the group's own server rests alone; its other
+                # models (free) stay in use.
                 await store.cool_model(p.id, model_id, f.cool_seconds)
             else:
                 await store.cool(p.id, f.cool_seconds)

@@ -32,6 +32,19 @@ export interface OfficeMe {
   permissions: string[];
   scope?: OfficeScope | null;
   assignable_roles?: OfficeRole[];
+  /** P156: the largest file they may upload, in MB (an older office: absent). */
+  upload_limit_mb?: number;
+}
+
+/** P156: GET /api/settings/upload-limits (routers/upload_limits.py). */
+export interface UploadLimits {
+  default_mb: number;
+  people: { user_id: string; name: string; email: string; mb: number }[];
+  built_in_mb: number;
+  min_mb: number;
+  max_mb: number;
+  can_edit_default: boolean;
+  can_edit_people: boolean;
 }
 
 export interface OfficeDepartment {
@@ -524,6 +537,14 @@ export const office = {
   rolePreview: () => officeFetch<RolePreview>('GET', '/api/role-preview'),
   startRolePreview: (body: { role: string; branch_id: string | null; department_id: string | null }) =>
     officeFetch<RolePreview>('POST', '/api/role-preview/start', body),
+
+  // Upload size limits (routers/upload_limits.py, P156)
+  uploadLimits: () => officeFetch<UploadLimits>('GET', '/api/settings/upload-limits'),
+  /** Owners, global admins and IT support (whose change waits for approval). */
+  setUploadDefault: (mb: number) => officeFetch<UploadLimits | Held>('PUT', '/api/settings/upload-limits', { default_mb: mb }),
+  /** One person's own limit; null takes them back to the default. */
+  setMemberUploadLimit: (userId: string, mb: number | null) =>
+    officeFetch<{ user_id: string; mb: number | null; effective_mb: number; default_mb: number } | Held>('PUT', `/api/members/${id(userId)}/upload-limit`, { mb }),
 
   // The signed-in person's own account (routers/account.py)
   /** P141: their own name, as everyone in the office sees it. */

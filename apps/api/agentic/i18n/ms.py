@@ -2159,3 +2159,8 @@ MS.update({k: v for k, v in MS_P150B.items() if k not in MS})
 from .ms_p150e import MS_P150E  # noqa: E402
 
 MS.update({k: v for k, v in MS_P150E.items() if k not in MS})
+
+# P156: upload size limits per person, and sorting files by the person's own instructions.
+from .ms_p156 import MS_P156  # noqa: E402
+
+MS.update({k: v for k, v in MS_P156.items() if k not in MS})

@@ -21,12 +21,13 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm.attributes import flag_modified
 
 from ...core.db import get_db
-from ...documents import service
+from ...documents import limits, service
 from ...i18n import Msg
 from ...models import Branch, DocFile, Task
 from ...org import handoffs as rules
 from ...org.models import FileHandoff
 from ...services import audit, notices
+from .. import upload_limit
 from ..deps import Principal, api_error, require
 from .files import INLINE_SAFE, check_task, start_reading
 
@@ -242,16 +243,8 @@ async def upload(
     for bid in ids:
         await _company(db, principal, bid)
     task = await check_task(db, principal, task_id)
-    data = bytearray()
-    async for chunk in request.stream():
-        data.extend(chunk)
-        if len(data) > service.MAX_FILE_BYTES:
-            raise api_error(
-                status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
-                "file_too_large",
-                "Files can be up to {mb} MB.",
-                mb=service.MAX_FILE_BYTES // (1024 * 1024),
-            )
+    # P156: the person's own upload limit (documents/limits.py), refused as soon as it is passed.
+    data = await upload_limit.read_capped(request, await limits.upload_limit_bytes(db, principal))
     if not data:
         raise api_error(status.HTTP_400_BAD_REQUEST, "empty_file", "That file is empty.")
     mime = request.headers.get("x-file-type", "")[:120]

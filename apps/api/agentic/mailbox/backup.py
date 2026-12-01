@@ -13,7 +13,7 @@ in the background itself.
 Each attachment goes through the files service like an upload (stored, scanned, read):
 "My workspace/Email backup/<account>/<yyyy-mm>" (the month the mail was sent), owned by the
 person. Skipped: inline pictures (logos, signatures), files over the upload limit
-(documents.service.MAX_FILE_BYTES, 20 MB), and content the person's backup already holds (same
+(documents.service.MAX_FILE_BYTES, 100 MB), and content the person's backup already holds (same
 SHA-256). When it is done the person is told in the app (and by email when the office's system
 mail is set up) that they can stop using the account, with a link to disconnect it.
 """
