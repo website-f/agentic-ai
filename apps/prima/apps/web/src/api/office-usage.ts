@@ -4,13 +4,15 @@
  * (apps/api/agentic/api/routers/signin_usage.py). Owners, global admins, IT support, management and HR (members.manage).
  */
 import { savedLang } from '../i18n';
-import { OfficeError, officeFetch, type OfficeAccessKind, type OfficeRole } from './office';
+import { OfficeError, officeFetch, type Held, type OfficeAccessKind, type OfficeRole } from './office';
 
 export type UsagePeriod = 'today' | '7d' | '30d' | 'month' | 'last_month' | 'custom';
 export type UsageState = 'active' | 'signed_in_idle' | 'never_signed_in' | 'cannot_sign_in' | 'has_issues';
 export type UsageIssue = 'failed_signins' | 'locked' | 'microsoft_error' | 'password_not_used' | 'twofa_due' | 'prima_relink';
 export type UsageStatus = 'can_sign_in' | 'never_signed_in' | 'signed_in_not_active' | 'active' | 'issues' | 'locked' | 'disabled';
 export type TwoFactorState = 'on' | 'required_not_set' | 'off';
+/** P158: a public mailbox (outlook.com, gmail.com ...: the office's PERSONAL_DOMAINS) or the company's own. */
+export type EmailKind = 'personal' | 'company';
 
 export interface UsageRow {
   user_id: string;
@@ -42,9 +44,43 @@ export interface UsageRow {
   locked: boolean;
   microsoft_status: string | null;
   microsoft_error: string | null;
+  /** P158: the sign-in email's domain ("outlook.com") and its kind. Older offices leave them out. */
+  email_domain?: string;
+  email_kind?: EmailKind;
+  /** P158b: their work email, their Microsoft 365 accounts (not the disconnected ones) and how many need reconnecting. */
+  work_email?: string | null;
+  ms_accounts?: number;
+  ms_trouble?: number;
   state: UsageState;
   issues: UsageIssue[];
   statuses: UsageStatus[];
+}
+
+/** P158b: one Microsoft 365 account a person connected. */
+export interface MsAccount {
+  id: string;
+  email: string;
+  display_name: string;
+  label: string;
+  /** Their main account (AI, Teams, Prima use it); the others are extras. */
+  main: boolean;
+  kind: EmailKind;
+  /** personal: a personal Microsoft account; organization: a work or school account; '' unknown. */
+  tenant: 'personal' | 'organization' | '';
+  status: string;
+  last_error: string | null;
+  last_sync_at: string | null;
+  connected_at: string | null;
+  signs_in: boolean;
+}
+
+/** P158b: what of Microsoft 365 a person is bound to. */
+export interface MsBindings {
+  signin_linked: boolean;
+  signin_tenant: 'personal' | 'organization' | '';
+  signin_email: string | null;
+  work_email: string | null;
+  accounts: MsAccount[];
 }
 
 export interface UsageSummary {
@@ -57,6 +93,8 @@ export interface UsageSummary {
   locked: number;
   disabled: number;
   active_seconds: number;
+  personal_email?: number;
+  company_email?: number;
 }
 
 export interface UsagePeriodOut {
@@ -84,6 +122,10 @@ export interface UsageOut {
   unknown: UnknownTry[];
   /** Each sign-in reason code in plain English. */
   reasons: Record<string, string>;
+  /** P158: each sign-in email domain in scope with how many people use it (most first). */
+  domains?: { domain: string; kind: EmailKind; count: number }[];
+  /** P158: the domains the office counts as personal email (one list, kept in the office). */
+  personal_domains?: string[];
 }
 
 export interface UsageAttempt {
@@ -124,6 +166,8 @@ export interface UsageLog {
   page_size: number;
   audit: UsageAuditRow[];
   days: UsageDay[];
+  /** P158b: their Microsoft 365 bindings (older offices leave it out). */
+  microsoft?: MsBindings | null;
 }
 
 /** The report's filters, as the office takes them (empty values are left out). */
@@ -142,6 +186,14 @@ export interface UsageFilters {
   twofa?: string;
   microsoft?: string;
   seen?: string;
+  /** P158: personal | company. */
+  email_kind?: string;
+  /** P158: email domains, a comma list ("outlook.com,gmail.com"). `company` and `department` take a comma list too. */
+  domain?: string;
+  /** P158b: has | none | trouble (accounts that need reconnecting). */
+  m365?: string;
+  /** P158b: set | none. */
+  work_email?: string;
   sort?: string;
   dir?: 'asc' | 'desc';
 }
@@ -156,6 +208,11 @@ function query(f: UsageFilters & { page?: number; page_size?: number }): string 
 }
 
 export const usage = {
+  /** P158b: a person's Microsoft 365 bindings, and an admin removing one (IT support's change is held: Held). */
+  microsoft: (userId: string) => officeFetch<MsBindings>('GET', `/api/members/${encodeURIComponent(userId)}/microsoft`),
+  removeMsAccount: (userId: string, accountId: string) =>
+    officeFetch<MsBindings | Held>('DELETE', `/api/members/${encodeURIComponent(userId)}/microsoft-accounts/${encodeURIComponent(accountId)}`),
+  removeWorkEmail: (userId: string) => officeFetch<MsBindings | Held>('DELETE', `/api/members/${encodeURIComponent(userId)}/work-email`),
   list: (f: UsageFilters, page = 1, pageSize = ALL) => officeFetch<UsageOut>('GET', `/api/members/usage?${query({ ...f, page, page_size: pageSize })}`),
   log: (userId: string, f: Pick<UsageFilters, 'period' | 'from' | 'to'>, page = 1) =>
     officeFetch<UsageLog>('GET', `/api/members/usage/${encodeURIComponent(userId)}/log?${query({ ...f, page, page_size: 50 })}`),

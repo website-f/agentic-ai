@@ -1,6 +1,23 @@
 """P156: upload size limits per person, and sorting files by the person's own instructions."""
 
 MS_P156 = {
+    # P158: Sign-in and usage: Microsoft 365 bindings and the email type filters.
+    "Change your own Microsoft 365 accounts on the Microsoft 365 page.": (
+        "Tukar akaun Microsoft 365 anda sendiri di halaman Microsoft 365."
+    ),
+    "That Microsoft account is not theirs.": "Akaun Microsoft itu bukan milik mereka.",
+    "Email domain": "Domain e-mel",
+    "Email type": "Jenis e-mel",
+    "Work email": "E-mel kerja",
+    "Microsoft 365 accounts": "Akaun Microsoft 365",
+    "Microsoft 365 accounts to reconnect": "Akaun Microsoft 365 untuk disambung semula",
+    "Personal email": "E-mel peribadi",
+    "Company email": "E-mel syarikat",
+    "Sign-in email": "E-mel log masuk",
+    "Microsoft 365": "Microsoft 365",
+    "Has accounts": "Ada akaun",
+    "Needs reconnecting": "Perlu disambung semula",
+    "Not set": "Belum ditetapkan",
     # P155: the sign-in log of someone no longer here; the attendance tool's label.
     "No such member.": "Tiada ahli sedemikian.",
     "Attendance summary from Prima": "Ringkasan kehadiran daripada Prima",

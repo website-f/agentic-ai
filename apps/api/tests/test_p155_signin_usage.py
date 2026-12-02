@@ -190,7 +190,7 @@ async def test_exports_follow_the_filters(client):
     assert r.status_code == 200 and r.headers["content-type"].startswith("text/csv")
     lines = list(csv.reader(io.StringIO(r.text.lstrip("﻿"))))
     assert lines[0][0] == "Name" and [x[1] for x in lines[1:]] == ["nadia@example.com"]
-    assert lines[1][7] == "Never signed in"
+    assert lines[1][lines[0].index("State")] == "Never signed in"
 
 
 async def test_only_people_who_manage_members_read_it_and_prima_only_may_beat(client):
@@ -242,3 +242,94 @@ async def test_a_reset_and_a_two_step_try_are_kept(client):
         ("2fa", False, "2fa_expired"),
     ]
     assert "123456" not in " ".join(str(a.reason) + str(a.email) for a in rows)
+
+
+async def test_email_type_and_domain_filters_combine_with_the_rest(client):
+    """P158: personal mailboxes (outlook.com, gmail.com ...) against company emails, each domain
+    with its count, and both as filters that combine with the others (and the exports follow)."""
+    await setup_owner(client)  # owner@example.com: a company email, active below
+    b = (
+        await client.post("/api/branches", json={"name": "Maju Sdn Bhd"}, headers=csrf(client))
+    ).json()
+    dept = b["departments"][0]["id"]
+    await member(client, "ali@outlook.com", "staff", branch_id=b["id"])  # never signs in
+    rina = await as_role(client, "rina@gmail.com", "admin")  # signs in and works
+    await member(client, "zul@pwvsb.com", "staff", branch_id=b["id"], department_id=dept)
+    try:
+        assert (await _beat(rina)).json()["counted"]
+        assert (await _beat(client)).json()["counted"]
+
+        out = (await client.get("/api/members/usage")).json()
+        kinds = {r["email"]: (r["email_domain"], r["email_kind"]) for r in out["items"]}
+        assert kinds == {
+            "owner@example.com": ("example.com", "company"),
+            "ali@outlook.com": ("outlook.com", "personal"),
+            "rina@gmail.com": ("gmail.com", "personal"),
+            "zul@pwvsb.com": ("pwvsb.com", "company"),
+        }
+        assert out["summary"]["personal_email"] == 2 and out["summary"]["company_email"] == 2
+        assert {(d["domain"], d["kind"], d["count"]) for d in out["domains"]} == {
+            ("example.com", "company", 1),
+            ("outlook.com", "personal", 1),
+            ("gmail.com", "personal", 1),
+            ("pwvsb.com", "company", 1),
+        }
+        personal = out["personal_domains"]
+        assert personal == sorted(personal)
+        assert {"outlook.com", "hotmail.com", "live.com", "gmail.com", "icloud.com"} <= set(
+            personal
+        )
+
+        async def emails(**params) -> list[str]:
+            r = await client.get("/api/members/usage", params=params)
+            assert r.status_code == 200, r.text
+            return sorted(x["email"] for x in r.json()["items"])
+
+        assert await emails(email_kind="personal") == ["ali@outlook.com", "rina@gmail.com"]
+        assert await emails(email_kind="company") == ["owner@example.com", "zul@pwvsb.com"]
+        # Personal email + never signed in; company email + never signed in; personal + active.
+        assert await emails(email_kind="personal", status="never_signed_in") == ["ali@outlook.com"]
+        assert await emails(email_kind="company", status="never_signed_in") == ["zul@pwvsb.com"]
+        assert await emails(email_kind="personal", state="active") == ["rina@gmail.com"]
+        assert await emails(email_kind="company", seen="never") == ["zul@pwvsb.com"]
+        # Domains: a comma list, any case; with a kind that rules them out, nobody.
+        assert await emails(domain="outlook.com, PWVSB.com") == ["ali@outlook.com", "zul@pwvsb.com"]
+        assert await emails(domain="outlook.com", email_kind="company") == []
+        assert await emails(domain="nowhere.example") == []
+        # Companies and departments take a list too ("none": not placed).
+        assert await emails(company=b["id"]) == ["ali@outlook.com", "zul@pwvsb.com"]
+        assert await emails(company="none") == ["owner@example.com", "rina@gmail.com"]
+        assert len(await emails(company=f"{b['id']},none")) == 4
+        assert await emails(department=dept) == ["zul@pwvsb.com"]
+        assert len(await emails(department=f"{dept},none")) == 4
+        assert await emails(company=b["id"], email_kind="personal") == ["ali@outlook.com"]
+        assert len(await emails(email_kind="nonsense")) == 4  # an unknown kind is no filter
+        got = (
+            await client.get("/api/members/usage", params={"sort": "email_kind", "dir": "asc"})
+        ).json()
+        assert [r["email_kind"] for r in got["items"]] == [
+            "personal",
+            "personal",
+            "company",
+            "company",
+        ]
+
+        # The files follow the same filters.
+        r = await client.get(
+            "/api/members/usage/report.csv",
+            params={"email_kind": "personal", "status": "never_signed_in"},
+        )
+        lines = list(csv.reader(io.StringIO(r.text.lstrip("﻿"))))
+        head = lines[0]
+        assert [x[1] for x in lines[1:]] == ["ali@outlook.com"]
+        assert lines[1][head.index("Email domain")] == "outlook.com"
+        assert lines[1][head.index("Email type")] == "Personal email"
+        r = await client.get("/api/members/usage/report.xlsx", params={"domain": "gmail.com"})
+        book = load_workbook(io.BytesIO(r.content))
+        people = list(book["People"].iter_rows(values_only=True))
+        assert [p[1] for p in people[1:]] == ["rina@gmail.com"]
+        summary = dict(list(book["Summary"].iter_rows(values_only=True))[1:])
+        assert summary["Personal email"] == 2 and summary["Company email"] == 2
+        assert summary["Filter: Email domain"] == "gmail.com"
+    finally:
+        await rina.aclose()

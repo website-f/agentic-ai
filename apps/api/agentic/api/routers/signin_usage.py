@@ -15,8 +15,10 @@ HR by default, and anyone an owner gives it to), within their scope:
 - GET /api/members/usage                one row per person for the period (?period=today|7d|30d|
                                         month|last_month|custom&from=&to=, q, company, department,
                                         role, access, status, state, issue, twofa, microsoft, seen,
-                                        sort, dir, page, page_size), the summary for the cards, and
-                                        the emails nobody here has that tried to sign in (unknown)
+                                        email_kind, domain, sort, dir, page, page_size), the summary
+                                        for the cards, the email domains found, the personal email
+                                        domains (PERSONAL_DOMAINS) and the emails nobody here has
+                                        that tried to sign in (unknown)
 - GET /api/members/usage/report.xlsx    the same rows (the same filters, every page) as Excel
 - GET /api/members/usage/report.csv     the same as CSV
 - GET /api/members/usage/{user_id}/log  one person's sign-in tries, their auth.* audit rows and
@@ -30,12 +32,37 @@ connection needs them), password_not_used (a sign-in password was emailed and th
 in), twofa_due (two-step sign-in is required of them and not set up), prima_relink (their Prima
 account waits to be brought up to date). Status filters (any number may hold): can_sign_in,
 never_signed_in, signed_in_not_active, active, issues, locked, disabled.
+
+P158 (Fitri, 2 Dec 2026: "add one more filter to see who's logged in that use @outlook.com so there
+we know who use company email to log in and who is not ... make this fully flexible"): each row has
+its sign-in email's domain (`email_domain`) and kind (`email_kind`: personal when the domain is a
+public mailbox in PERSONAL_DOMAINS, company otherwise). `email_kind` (personal|company) and
+`domain` (a comma list) filter the list and both exports; `company` and `department` take a comma
+list too. They combine with every other filter ("personal + never signed in" just works).
+
+P158b (Fitri, 2 Dec 2026: "track the users already bound to which work email / personal email in
+their Microsoft 365 ... so we admins have the right to remove them and to track and see which email
+they bind"): each row counts the person's Microsoft 365 accounts (`ms_accounts`, `ms_trouble`:
+the ones that need them to reconnect) and has their `work_email`; `m365` (has|none|trouble) and
+`work_email` (set|none) filter the list and the exports. The people who manage members, within
+their scope (never an owner unless they are one; IT support's changes are held, org/held.py):
+- GET    /api/members/{user_id}/microsoft                       their Microsoft 365 bindings: the
+                                                                 sign-in link, the work email and
+                                                                 every connected account (also in
+                                                                 the log's `microsoft`)
+- DELETE /api/members/{user_id}/microsoft-accounts/{account_id}  an extra account is disconnected
+                                                                 and removed, the main one is
+                                                                 disconnected (as the person's own
+                                                                 removal does, microsoft.py)
+- DELETE /api/members/{user_id}/work-email                       their work email is cleared
+The sign-in link itself is let go with POST /api/members/{user_id}/reset-microsoft (members.py).
 """
 
 import csv
 import io
 from dataclasses import dataclass
 from datetime import UTC, date, datetime
+from types import SimpleNamespace
 from typing import Any, Literal
 from zoneinfo import ZoneInfo
 
@@ -50,6 +77,8 @@ from ...core.config import settings
 from ...core.db import get_db
 from ...core.valkey import valkey
 from ...core.workspace_settings import system_mail
+from ...microsoft import swr, sync
+from ...microsoft.domains import CONSUMER_TENANT
 from ...models import (
     AuditLog,
     Branch,
@@ -60,6 +89,8 @@ from ...models import (
     User,
     Workspace,
 )
+from ...org import requests as asks
+from ...org import work_mail
 from ...services import audit, signin_mail, two_factor
 from ...teams.branches import member_in_branches
 from ...usage import activity
@@ -67,7 +98,12 @@ from ...usage.models import SigninAttempt, UserActivityDay
 from ...usage.signins import REASONS
 from ..deps import Principal, api_error, current_principal, require
 from .ai_people_usage import Window, window
-from .members import _scope_where  # the members list's own scope rule
+from .members import (  # the members list's own scope and "may touch" rules
+    _check_can_touch,
+    _member_in_scope,
+    _membership,
+    _scope_where,
+)
 
 router = APIRouter(tags=["members"])
 
@@ -116,8 +152,66 @@ SORTS: tuple[str, ...] = (
     "prima_calls",
     "failed",
     "first_prima",
+    "email_kind",
+    "domain",
+    "m365",
+    "work_email",
 )
 MS_TROUBLE = ("reconnect_needed", "error")
+LIST_MAX = 2000  # a comma list of ids or domains
+
+# P158: public mailboxes anyone can open. A sign-in email on one of these is "personal"; every other
+# domain is "company". The one list: the usage answer sends it to Prima's web so both agree.
+PERSONAL_DOMAINS: frozenset[str] = frozenset(
+    {
+        # Microsoft
+        "outlook.com",
+        "outlook.my",
+        "hotmail.com",
+        "hotmail.my",
+        "hotmail.co.uk",
+        "live.com",
+        "live.com.my",
+        "live.my",
+        "msn.com",
+        "passport.com",
+        # Google
+        "gmail.com",
+        "googlemail.com",
+        # Yahoo
+        "yahoo.com",
+        "yahoo.com.my",
+        "yahoo.co.uk",
+        "ymail.com",
+        "rocketmail.com",
+        # Apple
+        "icloud.com",
+        "me.com",
+        "mac.com",
+        # Others
+        "proton.me",
+        "protonmail.com",
+        "pm.me",
+        "aol.com",
+        "zoho.com",
+        "zohomail.com",
+        "mail.com",
+        "gmx.com",
+        "yandex.com",
+        "tutanota.com",
+        "tuta.io",
+        "fastmail.com",
+        "hey.com",
+        "qq.com",
+        "163.com",
+        "126.com",
+        "rediffmail.com",
+        "streamyx.com",
+        "tm.net.my",
+    }
+)
+EMAIL_KINDS: tuple[str, ...] = ("personal", "company")
+M365_FILTERS: tuple[str, ...] = ("has", "none", "trouble")
 
 STATE_TEXT = {
     "active": "Active",
@@ -134,6 +228,8 @@ ISSUE_TEXT = {
     "twofa_due": "Two-step sign-in not set up",
     "prima_relink": "Prima account waits to be updated",
 }
+EMAIL_KIND_TEXT = {"personal": "Personal email", "company": "Company email"}
+M365_TEXT = {"has": "Has accounts", "none": "None", "trouble": "Needs reconnecting"}
 ROLE_TEXT = {
     "owner": "Owner",
     "admin": "Global admin",
@@ -207,6 +303,14 @@ class UsageRow(BaseModel):
     locked: bool = False
     microsoft_status: str | None = None
     microsoft_error: str | None = None
+    # P158: the sign-in email's domain and whether it is a personal mailbox or the company's.
+    email_domain: str = ""
+    email_kind: Literal["personal", "company"] = "company"
+    # P158b: their work email (Membership.work_email) and their Microsoft 365 accounts (connected,
+    # waiting or needing them: not the disconnected ones), and how many need them to reconnect.
+    work_email: str | None = None
+    ms_accounts: int = 0
+    ms_trouble: int = 0
     state: State
     issues: list[str] = Field(default_factory=list)
     statuses: list[str] = Field(default_factory=list)
@@ -222,6 +326,8 @@ class UsageSummary(BaseModel):
     locked: int = 0
     disabled: int = 0
     active_seconds: int = 0
+    personal_email: int = 0
+    company_email: int = 0
 
 
 class UnknownSigninRow(BaseModel):
@@ -229,6 +335,12 @@ class UnknownSigninRow(BaseModel):
     attempts: int
     last_at: datetime
     reason: str
+
+
+class DomainCount(BaseModel):
+    domain: str
+    kind: Literal["personal", "company"]
+    count: int
 
 
 class UsageOut(BaseModel):
@@ -240,6 +352,9 @@ class UsageOut(BaseModel):
     page_size: int
     unknown: list[UnknownSigninRow]
     reasons: dict[str, str]
+    # P158: each sign-in email domain in scope (most people first) and the personal list.
+    domains: list[DomainCount] = Field(default_factory=list)
+    personal_domains: list[str] = Field(default_factory=list)
 
 
 class UsageQuery:
@@ -255,8 +370,8 @@ class UsageQuery:
         start: date | None = Query(default=None),
         end: date | None = Query(default=None),
         q: str = Query(default="", max_length=200),
-        company: str = Query(default="", max_length=40),
-        department: str = Query(default="", max_length=40),
+        company: str = Query(default="", max_length=LIST_MAX),
+        department: str = Query(default="", max_length=LIST_MAX),
         role: str = Query(default="", max_length=20),
         access: str = Query(default="", max_length=20),
         status_: str = Query(default="", alias="status", max_length=30),
@@ -265,6 +380,10 @@ class UsageQuery:
         twofa: str = Query(default="", max_length=20),
         microsoft: str = Query(default="", max_length=5),
         seen: str = Query(default="", max_length=10),
+        email_kind: str = Query(default="", max_length=10),
+        domain: str = Query(default="", max_length=LIST_MAX),
+        m365: str = Query(default="", max_length=10),
+        work_email: str = Query(default="", max_length=10),
         sort: str = Query(default="name", max_length=20),
         dir: str = Query(default="asc", max_length=4),
         page: int = Query(default=1, ge=1, le=100_000),
@@ -274,8 +393,8 @@ class UsageQuery:
         self.start = from_ or start
         self.end = to or end
         self.q = q.strip().lower()
-        self.company = company
-        self.department = department
+        self.company = _list(company)
+        self.department = _list(department)
         self.role = role
         self.access = access
         self.status = status_
@@ -284,6 +403,10 @@ class UsageQuery:
         self.twofa = twofa
         self.microsoft = microsoft
         self.seen = seen
+        self.email_kind = email_kind if email_kind in EMAIL_KINDS else ""
+        self.domains = _list(domain, lower=True)
+        self.m365 = m365 if m365 in M365_FILTERS else ""
+        self.work_email = work_email if work_email in ("set", "none") else ""
         self.sort = sort if sort in SORTS else "name"
         self.desc = dir == "desc"
         self.page = page
@@ -295,6 +418,26 @@ class _Ctx:
     ws: Workspace
     w: Window
     now: datetime
+
+
+def email_domain(email: str) -> str:
+    """The part after the last @, lower case ("" when there is none)."""
+    at = (email or "").rfind("@")
+    return email[at + 1 :].strip().lower() if at >= 0 else ""
+
+
+def email_kind(domain: str) -> Literal["personal", "company"]:
+    return "personal" if domain in PERSONAL_DOMAINS else "company"
+
+
+def _list(raw: str, lower: bool = False) -> list[str]:
+    """A comma list from the query: trimmed, no blanks, each once, in order."""
+    out: list[str] = []
+    for x in raw.split(","):
+        x = x.strip().lower() if lower else x.strip()
+        if x and x not in out:
+            out.append(x)
+    return out
 
 
 def _local(ws: Workspace) -> ZoneInfo:
@@ -342,14 +485,18 @@ def _member_where(principal: Principal, f: UsageQuery) -> list[Any]:
                 func.lower(func.coalesce(Membership.job_title, "")).like(like, escape="\\"),
             )
         )
-    if f.company == "none":
-        where.append(Membership.branch_id.is_(None))
-    elif f.company:
-        where.append(member_in_branches([f.company]))
-    if f.department == "none":
-        where.append(Membership.department_id.is_(None))
-    elif f.department:
-        where.append(Membership.department_id == f.department)
+    if f.company:  # any of them; "none": no company
+        ids = [c for c in f.company if c != "none"]
+        parts = [member_in_branches(ids)] if ids else []
+        if "none" in f.company:
+            parts.append(Membership.branch_id.is_(None))
+        where.append(or_(*parts))
+    if f.department:
+        ids = [d for d in f.department if d != "none"]
+        parts = [Membership.department_id.in_(ids)] if ids else []
+        if "none" in f.department:
+            parts.append(Membership.department_id.is_(None))
+        where.append(or_(*parts))
     if f.role:
         where.append(Membership.role == f.role)
     if f.access in ("agentic", "prima_only"):
@@ -449,6 +596,24 @@ async def _rows(
             )
         ).all()
     }
+    accounts = {
+        uid: (int(n or 0), int(bad or 0))
+        for uid, n, bad in (
+            await db.execute(
+                select(
+                    MicrosoftAccount.user_id,
+                    func.count(),
+                    func.count().filter(MicrosoftAccount.status.in_(MS_TROUBLE)),
+                )
+                .where(
+                    MicrosoftAccount.workspace_id == ws.id,
+                    MicrosoftAccount.user_id.in_(ids),
+                    MicrosoftAccount.status != "disconnected",
+                )
+                .group_by(MicrosoftAccount.user_id)
+            )
+        ).all()
+    }
     prima = {
         uid: (at, relink)
         for uid, at, relink in (
@@ -477,6 +642,7 @@ async def _rows(
         # Screen time or a heartbeat says they got in (the owner who set up the office never
         # "signed in"), whatever last_login_at says.
         never = u.last_login_at is None and u.last_seen_at is None and secs == 0
+        domain = email_domain(u.email)
 
         def in_w(x: datetime | None) -> bool:
             return x is not None and w.since <= x < w.until
@@ -555,6 +721,11 @@ async def _rows(
                 locked=locked,
                 microsoft_status=ms_st,
                 microsoft_error=ms_err if ms_st in MS_TROUBLE else None,
+                email_domain=domain,
+                email_kind=email_kind(domain),
+                work_email=m.work_email or None,
+                ms_accounts=accounts.get(u.id, (0, 0))[0],
+                ms_trouble=accounts.get(u.id, (0, 0))[1],
                 state=state,
                 issues=issues,
                 statuses=tags,
@@ -569,7 +740,22 @@ def _summary(rows: list[UsageRow]) -> UsageSummary:
         s.active_seconds += r.active_seconds
         for tag in r.statuses:  # each status tag is a field of the summary
             setattr(s, tag, getattr(s, tag) + 1)
+        if r.email_kind == "personal":
+            s.personal_email += 1
+        else:
+            s.company_email += 1
     return s
+
+
+def _domains(rows: list[UsageRow]) -> list[DomainCount]:
+    """Each sign-in email domain with how many people use it: most first, then A to Z."""
+    counts: dict[str, int] = {}
+    for r in rows:
+        counts[r.email_domain] = counts.get(r.email_domain, 0) + 1
+    return [
+        DomainCount(domain=d, kind=email_kind(d), count=n)
+        for d, n in sorted(counts.items(), key=lambda x: (-x[1], x[0]))
+    ]
 
 
 def _seen_ok(r: UsageRow, seen: str, ctx: _Ctx) -> bool:
@@ -604,6 +790,19 @@ def _filtered(rows: list[UsageRow], f: UsageQuery, ctx: _Ctx) -> list[UsageRow]:
         out = [r for r in out if r.microsoft_linked == (f.microsoft == "yes")]
     if f.seen in ("today", "7d", "30d", "older", "never"):
         out = [r for r in out if _seen_ok(r, f.seen, ctx)]
+    if f.email_kind:
+        out = [r for r in out if r.email_kind == f.email_kind]
+    if f.domains:
+        wanted = set(f.domains)
+        out = [r for r in out if r.email_domain in wanted]
+    if f.m365 == "has":
+        out = [r for r in out if r.ms_accounts > 0]
+    elif f.m365 == "none":
+        out = [r for r in out if r.ms_accounts == 0]
+    elif f.m365 == "trouble":
+        out = [r for r in out if r.ms_trouble > 0]
+    if f.work_email:
+        out = [r for r in out if bool(r.work_email) == (f.work_email == "set")]
     return out
 
 
@@ -623,6 +822,10 @@ def _sorted(rows: list[UsageRow], f: UsageQuery) -> list[UsageRow]:
             "prima_calls": r.prima_calls,
             "failed": r.failed_attempts,
             "first_prima": r.first_prima_at,
+            "email_kind": (EMAIL_KINDS.index(r.email_kind), r.email_domain),
+            "domain": r.email_domain or None,
+            "m365": r.ms_accounts or None,
+            "work_email": (r.work_email or "").lower() or None,
         }[f.sort]
 
     # Empty values (never signed in, no company) go last either way round; then by name.
@@ -717,6 +920,8 @@ async def members_usage(
         page_size=f.page_size,
         unknown=await _unknown(db, ctx.ws.id, ctx.w),
         reasons=REASONS,
+        domains=_domains(rows),
+        personal_domains=sorted(PERSONAL_DOMAINS),
     )
 
 
@@ -736,6 +941,8 @@ def _hm(secs: int) -> str:
 HEAD = [
     "Name",
     "Email",
+    "Email domain",
+    "Email type",
     "Role",
     "Company",
     "Department",
@@ -761,6 +968,9 @@ HEAD = [
     "Locked now",
     "Microsoft status",
     "Microsoft error",
+    "Work email",
+    "Microsoft 365 accounts",
+    "Microsoft 365 accounts to reconnect",
 ]
 
 
@@ -774,6 +984,8 @@ def _line(r: UsageRow, zone: ZoneInfo) -> list[Any]:
     return [
         r.name,
         r.email,
+        r.email_domain,
+        EMAIL_KIND_TEXT[r.email_kind],
         ROLE_TEXT.get(r.role, r.role),
         r.company or "",
         r.department or "",
@@ -799,6 +1011,9 @@ def _line(r: UsageRow, zone: ZoneInfo) -> list[Any]:
         yn(r.locked),
         r.microsoft_status or "",
         r.microsoft_error or "",
+        r.work_email or "",
+        r.ms_accounts,
+        r.ms_trouble,
     ]
 
 
@@ -879,8 +1094,8 @@ async def members_usage_xlsx(
         (label, value)
         for label, value in (
             ("Search", f.q),
-            ("Company", f.company),
-            ("Department", f.department),
+            ("Company", ", ".join(f.company)),
+            ("Department", ", ".join(f.department)),
             ("Role", ROLE_TEXT.get(f.role, f.role)),
             ("Access", f.access),
             ("Status", f.status),
@@ -889,6 +1104,10 @@ async def members_usage_xlsx(
             ("Two-step sign-in", f.twofa),
             ("Microsoft linked", f.microsoft),
             ("Last seen", f.seen),
+            ("Sign-in email", EMAIL_KIND_TEXT.get(f.email_kind, "")),
+            ("Email domain", ", ".join(f.domains)),
+            ("Microsoft 365", M365_TEXT.get(f.m365, "")),
+            ("Work email", {"set": "Set", "none": "Not set"}.get(f.work_email, "")),
         )
         if value
     ]
@@ -907,6 +1126,8 @@ async def members_usage_xlsx(
             ["Having issues", summary.issues],
             ["Locked now", summary.locked],
             ["Switched off", summary.disabled],
+            ["Personal email", summary.personal_email],
+            ["Company email", summary.company_email],
             ["Screen time (everyone)", _hm(summary.active_seconds)],
             ["People in this file", len(found)],
             *[[f"Filter: {label}", value] for label, value in chosen],
@@ -968,6 +1189,33 @@ class DayOut(BaseModel):
     office_calls: int
 
 
+class MsAccountOut(BaseModel):
+    id: str
+    email: str
+    display_name: str
+    label: str
+    main: bool
+    kind: Literal["personal", "company"]
+    # personal: a personal Microsoft account (outlook.com, hotmail.com ...); organization: a work
+    # or school account; "" when not known yet.
+    tenant: Literal["personal", "organization", ""]
+    status: str
+    last_error: str | None = None
+    last_sync_at: datetime | None = None
+    connected_at: datetime | None = None
+    signs_in: bool = False  # the account their Microsoft sign-in is linked to
+
+
+class MsBindingsOut(BaseModel):
+    """P158b: what of Microsoft 365 a person is bound to."""
+
+    signin_linked: bool
+    signin_tenant: Literal["personal", "organization", ""] = ""
+    signin_email: str | None = None
+    work_email: str | None = None
+    accounts: list[MsAccountOut] = Field(default_factory=list)
+
+
 class UsageLogOut(BaseModel):
     period: dict[str, Any]
     person: UsageRow
@@ -977,6 +1225,7 @@ class UsageLogOut(BaseModel):
     page_size: int
     audit: list[AuditOut]
     days: list[DayOut]
+    microsoft: MsBindingsOut | None = None
 
 
 @router.get("/api/members/usage/{user_id}/log")
@@ -988,7 +1237,7 @@ async def member_usage_log(
 ) -> UsageLogOut:
     """One person's sign-in tries (newest first, paged), their sign-in history from the audit
     log, and their screen time per day, for the period."""
-    f.q, f.company, f.department, f.role, f.access = "", "", "", "", ""  # the person only
+    f.q, f.company, f.department, f.role, f.access = "", [], [], "", ""  # the person only
     ctx, rows = await _rows(db, principal, f, user_id=user_id)
     if not rows:
         raise api_error(status.HTTP_404_NOT_FOUND, "not_found", "No such member.")
@@ -1072,4 +1321,160 @@ async def member_usage_log(
             )
             for d in days
         ],
+        microsoft=await _bindings(db, principal.workspace_id, user_id),
     )
+
+
+# ---------------------------------------------------------------- Microsoft 365 bindings (P158b)
+
+
+def _tenant(tid: str | None) -> Literal["personal", "organization", ""]:
+    if not tid:
+        return ""
+    return "personal" if tid.lower() == CONSUMER_TENANT else "organization"
+
+
+async def _bindings(db: AsyncSession, ws_id: str, user_id: str) -> MsBindingsOut:
+    m = await _membership(db, ws_id, user_id)
+    rows = (
+        await db.scalars(
+            select(MicrosoftAccount)
+            .where(MicrosoftAccount.workspace_id == ws_id, MicrosoftAccount.user_id == user_id)
+            .order_by(MicrosoftAccount.is_primary.desc(), MicrosoftAccount.created_at)
+        )
+    ).all()
+    linked = next((a for a in rows if m.ms_oid and a.ms_user_id == m.ms_oid), None)
+    return MsBindingsOut(
+        signin_linked=m.ms_oid is not None,
+        signin_tenant=_tenant(m.ms_tenant_id),
+        signin_email=linked.email if linked else None,
+        work_email=m.work_email or None,
+        accounts=[
+            MsAccountOut(
+                id=a.id,
+                email=a.email,
+                display_name=a.display_name,
+                label=a.label,
+                main=a.is_primary,
+                kind=email_kind(email_domain(a.email)),
+                tenant=_tenant(a.tenant_id),
+                status=a.status,
+                last_error=a.last_error,
+                last_sync_at=a.last_sync_at,
+                connected_at=a.created_at,
+                signs_in=linked is not None and a.id == linked.id,
+            )
+            for a in rows
+        ],
+    )
+
+
+async def _member_to_touch(db: AsyncSession, principal: Principal, user_id: str) -> Membership:
+    """A person the reader may change: in their scope, not themselves, never an owner unless
+    the reader is one (members.py's own rules)."""
+    if user_id == principal.user.id:
+        raise api_error(
+            status.HTTP_400_BAD_REQUEST,
+            "self_change",
+            "Change your own Microsoft 365 accounts on the Microsoft 365 page.",
+        )
+    m = await _membership(db, principal.workspace_id, user_id)
+    if not _member_in_scope(principal, m):
+        raise api_error(status.HTTP_404_NOT_FOUND, "member_not_found", "That member is not here.")
+    _check_can_touch(principal, m.role)
+    return m
+
+
+@router.get("/api/members/{user_id}/microsoft")
+async def member_microsoft(
+    user_id: str,
+    principal: Principal = Depends(require("members.manage")),
+    db: AsyncSession = Depends(get_db),
+) -> MsBindingsOut:
+    """The person's Microsoft 365 bindings: sign-in link, work email, connected accounts."""
+    m = await _membership(db, principal.workspace_id, user_id)
+    if not _member_in_scope(principal, m):
+        raise api_error(status.HTTP_404_NOT_FOUND, "member_not_found", "That member is not here.")
+    return await _bindings(db, principal.workspace_id, user_id)
+
+
+@router.delete("/api/members/{user_id}/microsoft-accounts/{account_id}")
+async def member_microsoft_remove(
+    user_id: str,
+    account_id: str,
+    principal: Principal = Depends(require("members.manage")),
+    db: AsyncSession = Depends(get_db),
+) -> MsBindingsOut:
+    """Remove one of a person's Microsoft 365 accounts, as their own removal does: an extra
+    account is disconnected (tokens and the mail it synced deleted) and removed; the main one is
+    disconnected (a waiting one is withdrawn). The admin is the actor, the person the target."""
+    await _member_to_touch(db, principal, user_id)
+    acct = await db.scalar(
+        select(MicrosoftAccount).where(
+            MicrosoftAccount.id == account_id,
+            MicrosoftAccount.workspace_id == principal.workspace_id,
+            MicrosoftAccount.user_id == user_id,
+        )
+    )
+    if acct is None:
+        raise api_error(
+            status.HTTP_404_NOT_FOUND, "account_not_found", "That Microsoft account is not theirs."
+        )
+    before = {
+        "account": acct.id,
+        "email": acct.email,
+        "main": acct.is_primary,
+        "status": acct.status,
+    }
+    # Their waiting work-mail request is cancelled as if they withdrew it (org/work_mail.py).
+    as_them = SimpleNamespace(
+        workspace_id=principal.workspace_id,
+        user=SimpleNamespace(id=user_id),
+        actor=principal.actor,
+    )
+    if acct.is_primary:
+        action = "member.microsoft_account_disconnected"
+        if acct.status == work_mail.PENDING:
+            r = await work_mail.pending_request(db, principal.workspace_id, acct.id)
+            if r is not None and r.requested_by == user_id:
+                await asks.cancel(db, as_them, r)  # the waiting account goes with it
+            else:
+                await db.delete(acct)
+            await db.flush()
+        elif acct.status != "disconnected":
+            await sync.disconnect_account(db, acct)  # commits
+    else:
+        action = "member.microsoft_account_removed"
+        if acct.status == work_mail.PENDING:
+            await work_mail.cancel_for_account(db, as_them, acct.id)
+        if acct.status != "disconnected":
+            await sync.disconnect_account(db, acct)  # commits
+        await db.delete(acct)
+    await audit.record(
+        db, principal.workspace_id, principal.actor, action, target=user_id, before=before
+    )
+    await db.commit()
+    await swr.bump(principal.workspace_id, user_id)
+    return await _bindings(db, principal.workspace_id, user_id)
+
+
+@router.delete("/api/members/{user_id}/work-email")
+async def member_work_email_remove(
+    user_id: str,
+    principal: Principal = Depends(require("members.manage")),
+    db: AsyncSession = Depends(get_db),
+) -> MsBindingsOut:
+    """Clear a person's work email (the mailbox the Microsoft 365 page knows them by)."""
+    m = await _member_to_touch(db, principal, user_id)
+    if m.work_email:
+        await audit.record(
+            db,
+            principal.workspace_id,
+            principal.actor,
+            "member.work_email_removed",
+            target=user_id,
+            before={"work_email": m.work_email},
+        )
+        m.work_email = None
+        await db.commit()
+    return await _bindings(db, principal.workspace_id, user_id)
