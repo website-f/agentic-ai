@@ -137,6 +137,8 @@ async def test_index_in_prompt_body_on_demand(client: httpx.AsyncClient, llm, te
         "report-quality-check",
         # P167: the monthly guard attendance report from JA's files
         "guard-attendance-files",
+        # P169: dashboard reports of any kind
+        "dashboard-report",
     }
     async with SessionLocal() as db:
         a = await db.get(Agent, agent["id"])

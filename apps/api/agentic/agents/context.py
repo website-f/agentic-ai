@@ -397,4 +397,51 @@ def render(
         out.append(d)
     if lead:  # a chat whose tail has no user message: the checkpoint goes first on its own
         out.insert(0, {"role": "user", "content": CHECKPOINT + (window.summary or "")})
+    return repair_pairs(out)
+
+
+INTERRUPTED = (
+    "[No result: this step was interrupted before it finished. Run it again if it is still needed.]"
+)
+
+
+def repair_pairs(msgs: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """P169: every assistant tool call is followed by one result per call id, and no result is
+    sent without its call. A run cut off between a call and its results (a stopped reply, a
+    restart) left a call waiting, and every provider then refused the whole conversation ("an
+    assistant message with 'tool_calls' must be followed by tool messages"), so the chat broke
+    for good and the fallback model was sent too much."""
+    out: list[dict[str, Any]] = []
+    i = 0
+    while i < len(msgs):
+        m = msgs[i]
+        calls = m.get("tool_calls") if m.get("role") == "assistant" else None
+        if calls:
+            ids = [str(c.get("id") or "") for c in calls if c.get("id")]
+            j = i + 1
+            results = []
+            while j < len(msgs) and msgs[j].get("role") == "tool":
+                results.append(msgs[j])
+                j += 1
+            out.append(m)
+            seen: set[str] = set()
+            for r in results:
+                cid = str(r.get("tool_call_id") or "")
+                if cid in ids and cid not in seen:
+                    out.append(r)
+                    seen.add(cid)
+            for c in calls:
+                cid = str(c.get("id") or "")
+                if cid and cid not in seen:
+                    name = str((c.get("function") or {}).get("name") or "tool")
+                    out.append(
+                        {"role": "tool", "tool_call_id": cid, "name": name, "content": INTERRUPTED}
+                    )
+            i = j
+            continue
+        if m.get("role") == "tool":  # a result with no call before it
+            i += 1
+            continue
+        out.append(m)
+        i += 1
     return out

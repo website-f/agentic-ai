@@ -34,6 +34,8 @@ MS_P156 = {
         "telah dibuang). Minta IT memberi lesen Exchange Online, atau sambungkan akaun yang "
         "mempunyai peti mel."
     ),
+    # P169: dashboard reports of any kind
+    "Dashboard report (one page)": "Laporan papan pemuka (satu halaman)",
     # P167: the guard attendance report from JA's files
     "Guard attendance report from JA files": "Laporan kehadiran pengawal daripada fail JA",
     # P165: SharePoint lists in the Library

@@ -1619,6 +1619,11 @@ from .guard_report_tools import GUARD_REPORT_TOOLS  # noqa: E402
 
 TOOLS.update({t.name: t for t in GUARD_REPORT_TOOLS})
 
+# P169: any report with figures as a one-page dashboard (the same layout).
+from .dashboard_report import DASHBOARD_TOOLS  # noqa: E402
+
+TOOLS.update({t.name: t for t in DASHBOARD_TOOLS})
+
 # P41: the Recruiter drafts agent blueprints from its research.
 from .recruiter import DRAFT_BLUEPRINT  # noqa: E402
 

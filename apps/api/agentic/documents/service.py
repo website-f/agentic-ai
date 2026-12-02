@@ -646,7 +646,7 @@ async def understand(db: AsyncSession, f: DocFile, text: str, hint: str = "") ->
             ],
             task="file.understand",
             accept=lambda raw: bool(parse_understanding(raw).get("kind")),
-            max_tokens=900,
+            max_tokens=1600,  # P169: 900 cut the JSON off on big files (Grey)
             temperature=0,
             json_mode=True,
             agent_id=f.agent_id,

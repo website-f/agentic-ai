@@ -113,6 +113,45 @@ INTERACTIVE_TASKS = frozenset({"agent.chat", "agent.api", "playground", "help.as
 SHORT_REST = 20
 # P105: failures that say nothing about the model's health (this one request was too big).
 NOT_HEALTH = frozenset({"too_large"})
+# P169: how long a provider's "request too large" limit is remembered.
+SIZE_CAP_FOR = 6 * 3600
+
+
+def request_tokens(messages: list[dict[str, Any]], tools: list[dict[str, Any]] | None) -> int:
+    """About how many tokens a request is (4 characters a token, as the context budget)."""
+    chars = sum(
+        len(str(m.get("content") or "")) + len(json.dumps(m.get("tool_calls") or []))
+        for m in messages
+    )
+    chars += len(json.dumps(tools or []))
+    return chars // 4
+
+
+async def size_cap(provider_id: str, model_id: str) -> int:
+    from ..core.valkey import valkey
+
+    try:
+        return int(await valkey().get(f"ai_size_cap:{provider_id}:{model_id}") or 0)
+    except Exception:  # noqa: BLE001 - no Valkey: every member is tried as before
+        return 0
+
+
+async def remember_size_cap(provider_id: str, model_id: str, detail: str) -> None:
+    """From "Limit 8000, Requested 21144": requests over about 90% of the limit skip it."""
+    import re
+
+    from ..core.valkey import valkey
+
+    m = re.search(r"Limit\s*:?\s*([\d,]+)", detail or "", re.I)
+    if not m:
+        return
+    limit = int(m.group(1).replace(",", ""))
+    if limit <= 0:
+        return
+    with contextlib.suppress(Exception):
+        await valkey().set(
+            f"ai_size_cap:{provider_id}:{model_id}", int(limit * 0.9), ex=SIZE_CAP_FOR
+        )
 
 
 @dataclass
@@ -284,6 +323,13 @@ async def _chat(
                     attempts.append({"member": label, "skipped": f"busy ({busy} answers)"})
                     continue
 
+        # P169: a member that said a request this size is too big for it is not asked again
+        # (the next member answers instead of the person getting "request too large").
+        cap = await size_cap(p.id, model_id)
+        if cap and request_tokens(messages, tools) > cap:
+            attempts.append({"member": label, "skipped": f"request over its {cap}-token limit"})
+            continue
+
         known = ms.quirks | client.local_quirks(p.tier, model_id)
         thinker = "no_think" not in known and (client.thinks(model_id) or ms.reasoning)
         budget = max(max_tokens, client.reasoning_floor(json_mode)) if thinker else max_tokens
@@ -391,6 +437,8 @@ async def _chat(
             branch_id=guard.branch_id,
             data_level=guard.level,
         )
+        if error_class == "too_large":
+            await remember_size_cap(p.id, model_id, client.error_detail(r.call) or "")
         if error_class not in NOT_HEALTH:
             # P105: how this model answers, for the turns; a good answer keeps the agent here.
             await rotation.note(

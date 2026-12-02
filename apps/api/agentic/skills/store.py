@@ -35,6 +35,7 @@ from ..models import (
 from ..services import audit, events
 from . import (
     attendance_report,
+    dashboard_report,
     eperolehan,
     guard_attendance_files,
     payroll_contributions,
@@ -318,6 +319,8 @@ BUILTIN += [
         guard_attendance_files.BODY,
     )
 ]
+# P169: dashboard reports of any kind (make_dashboard_report).
+BUILTIN += [(dashboard_report.NAME, dashboard_report.DESCRIPTION, dashboard_report.BODY)]
 
 BUILTIN_CASES: dict[str, list[dict[str, Any]]] = {
     "cash-flow-forecast": [
