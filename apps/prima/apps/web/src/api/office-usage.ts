@@ -51,6 +51,9 @@ export interface UsageRow {
   work_email?: string | null;
   ms_accounts?: number;
   ms_trouble?: number;
+  /** P161: the Microsoft 365 accounts they bound (lower case) and whether someone else here bound one of them. */
+  ms_emails?: string[];
+  ms_shared?: boolean;
   state: UsageState;
   issues: UsageIssue[];
   statuses: UsageStatus[];
@@ -126,6 +129,9 @@ export interface UsageOut {
   domains?: { domain: string; kind: EmailKind; count: number }[];
   /** P158: the domains the office counts as personal email (one list, kept in the office). */
   personal_domains?: string[];
+  /** P161: the domains of the bound Microsoft 365 accounts (people per domain) and each account with its people. */
+  ms_domains?: { domain: string; kind: EmailKind; count: number }[];
+  ms_bound?: { email: string; domain: string; count: number }[];
 }
 
 export interface UsageAttempt {
@@ -190,8 +196,11 @@ export interface UsageFilters {
   email_kind?: string;
   /** P158: email domains, a comma list ("outlook.com,gmail.com"). `company` and `department` take a comma list too. */
   domain?: string;
-  /** P158b: has | none | trouble (accounts that need reconnecting). */
+  /** P158b: has | none | trouble (accounts that need reconnecting); P161: shared (bound by someone else too). */
   m365?: string;
+  /** P161: the bound Microsoft 365 accounts' domains, and the accounts themselves (comma lists). */
+  ms_domain?: string;
+  ms_account?: string;
   /** P158b: set | none. */
   work_email?: string;
   sort?: string;

@@ -9131,6 +9131,15 @@ const ROWS: Row[] = [
   ['Work email set', 'E-mel kerja ditetapkan', null],
   ['Work or school account', 'Akaun kerja atau sekolah', null],
   ['their report', 'laporan mereka', null],
+  // P161: the Microsoft 365 accounts people bound, by domain and by account
+  ['Microsoft 365 work accounts', 'Akaun kerja Microsoft 365', null],
+  ['Microsoft 365 account domain', 'Domain akaun Microsoft 365', null],
+  ['Microsoft 365 account', 'Akaun Microsoft 365', null],
+  ['Find an account', 'Cari akaun', null],
+  ['Shared with others', 'Dikongsi dengan orang lain', null],
+  ['Domains of the bound accounts', 'Domain akaun yang diikat', null],
+  ['Accounts bound by more than one person', 'Akaun yang diikat oleh lebih daripada seorang', null],
+  ['Everyone sharing an account', 'Semua yang berkongsi akaun', null],
   // P160: a folder link from someone whose Microsoft 365 is blocked
   [
     'Cannot connect Microsoft 365? Paste the folder link anyway. The person you report to opens it with their own Microsoft 365 when they approve it, then its files join the Library.',
@@ -9829,6 +9838,11 @@ const PATTERNS: Pat[] = [
   [/^Add a role under (.+)$/, (m, x) => (x ? `Tambah role di bawah ${m[1]}` : `Tambah jawatan di bawah ${m[1]}`)],
   [/^(\d+) placed\.$/, (m, x) => (x ? `${m[1]} dah diletak.` : `${m[1]} diletakkan.`)],
   [/^(\d+) placed, (\d+) skipped\.$/, (m, x) => (x ? `${m[1]} dah diletak, ${m[2]} dilangkau.` : `${m[1]} diletakkan, ${m[2]} dilangkau.`)],
+  // P161: counted phrases on Sign-in and usage's Microsoft 365 work accounts
+  [/^(\d+) of (\d+) people bound a Microsoft 365 account\. Pick a domain or an account to see who bound it\.$/, (m) => `${m[1]} daripada ${m[2]} orang telah mengikat akaun Microsoft 365. Pilih domain atau akaun untuk melihat siapa yang mengikatnya.`],
+  [/^Accounts bound by more than one person \((\d+)\)$/, (m) => `Akaun yang diikat oleh lebih daripada seorang (${m[1]})`],
+  [/^Bound by (\d+) people$/, (m) => `Diikat oleh ${m[1]} orang`],
+  [/^All (\d+) domains$/, (m) => `Semua ${m[1]} domain`],
   // Staff ease recheck (29 Nov 2026): a known name with a count after it, e.g. a folded Home group. Kept last.
   [/^(.+) \((\d+)\)$/, (m, x) => (DICT.has(m[1]) ? `${tr(m[1], x ? 'mix' : 'ms')} (${m[2]})` : dates(m[0]))],
 ];

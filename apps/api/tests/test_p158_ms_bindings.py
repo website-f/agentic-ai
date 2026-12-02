@@ -228,3 +228,64 @@ async def test_who_may_see_and_remove_bindings(client):
     finally:
         for c in (staff, hr, it):
             await c.aclose()
+
+
+async def test_filter_by_the_bound_account_its_domain_and_who_shares_one(client):
+    """P161: who bound an account on a domain, who bound one account (and how many people did),
+    and who shares an account with someone else."""
+    await setup_owner(client)
+    bid = await _company(client)
+    for e in ("kel@gdempire.com", "sar@gdempire.com", "ali@pwvsb.com"):
+        await member(client, e, "staff", branch_id=bid)
+    ops = "operasi.jagroup@gdempire.com"
+    await _bind(
+        "kel@gdempire.com",
+        oid=None,
+        tenant=None,
+        work=None,
+        accounts=[(ops, True, "connected", "oid-ops", "tenant-gde")],
+    )
+    await _bind(
+        "sar@gdempire.com",
+        oid=None,
+        tenant=None,
+        work=None,
+        accounts=[("Operasi.JaGroup@gdempire.com", True, "connected", "oid-ops", "tenant-gde")],
+    )
+    await _bind(
+        "ali@pwvsb.com",
+        oid=None,
+        tenant=None,
+        work=None,
+        accounts=[
+            ("ali@pwvsb.com", True, "connected", "oid-ali", "tenant-pwvsb"),
+            ("old@gdempire.com", False, "disconnected", "oid-old", "tenant-gde"),
+        ],
+    )
+
+    out = (await client.get("/api/members/usage")).json()
+    assert [(d["domain"], d["count"]) for d in out["ms_domains"]] == [
+        ("gdempire.com", 2),
+        ("pwvsb.com", 1),
+    ]
+    assert [(a["email"], a["count"]) for a in out["ms_bound"]] == [(ops, 2), ("ali@pwvsb.com", 1)]
+    kel = next(r for r in out["items"] if r["email"] == "kel@gdempire.com")
+    assert kel["ms_emails"] == [ops] and kel["ms_shared"] is True
+
+    async def emails(**params) -> list[str]:
+        r = await client.get("/api/members/usage", params=params)
+        assert r.status_code == 200, r.text
+        return sorted(x["email"] for x in r.json()["items"])
+
+    both = ["kel@gdempire.com", "sar@gdempire.com"]
+    assert await emails(ms_domain="gdempire.com") == both  # a disconnected one does not count
+    assert await emails(ms_domain="GDEMPIRE.com,pwvsb.com") == sorted([*both, "ali@pwvsb.com"])
+    assert await emails(ms_account=ops) == both
+    assert await emails(m365="shared") == both
+    assert await emails(m365="shared", ms_domain="pwvsb.com") == []
+    r = await client.get("/api/members/usage/report.csv", params={"ms_account": ops})
+    lines = list(csv.reader(io.StringIO(r.text.lstrip("﻿"))))
+    head = lines[0]
+    assert sorted(x[1] for x in lines[1:]) == both
+    assert lines[1][head.index("Microsoft 365 accounts bound")] == ops
+    assert lines[1][head.index("Shares an account with others")] == "Yes"

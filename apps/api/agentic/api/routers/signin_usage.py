@@ -211,7 +211,8 @@ PERSONAL_DOMAINS: frozenset[str] = frozenset(
     }
 )
 EMAIL_KINDS: tuple[str, ...] = ("personal", "company")
-M365_FILTERS: tuple[str, ...] = ("has", "none", "trouble")
+# P161: "shared": an account someone else here bound too (a team mailbox, an operations login).
+M365_FILTERS: tuple[str, ...] = ("has", "none", "trouble", "shared")
 
 STATE_TEXT = {
     "active": "Active",
@@ -229,7 +230,12 @@ ISSUE_TEXT = {
     "prima_relink": "Prima account waits to be updated",
 }
 EMAIL_KIND_TEXT = {"personal": "Personal email", "company": "Company email"}
-M365_TEXT = {"has": "Has accounts", "none": "None", "trouble": "Needs reconnecting"}
+M365_TEXT = {
+    "has": "Has accounts",
+    "none": "None",
+    "trouble": "Needs reconnecting",
+    "shared": "Shared with others",
+}
 ROLE_TEXT = {
     "owner": "Owner",
     "admin": "Global admin",
@@ -311,6 +317,11 @@ class UsageRow(BaseModel):
     work_email: str | None = None
     ms_accounts: int = 0
     ms_trouble: int = 0
+    # P161 (Fitri, 2 Dec 2026: "filter the users that bind a certain domain as their work account
+    # ... this work account, how many people bind to it"): the Microsoft 365 accounts they bound
+    # (lower case, not the disconnected ones) and whether anyone else here bound one of them.
+    ms_emails: list[str] = Field(default_factory=list)
+    ms_shared: bool = False
     state: State
     issues: list[str] = Field(default_factory=list)
     statuses: list[str] = Field(default_factory=list)
@@ -343,6 +354,14 @@ class DomainCount(BaseModel):
     count: int
 
 
+class BoundAccount(BaseModel):
+    """P161: one Microsoft 365 account bound here, and how many people bound it."""
+
+    email: str
+    domain: str
+    count: int
+
+
 class UsageOut(BaseModel):
     period: dict[str, Any]
     summary: UsageSummary
@@ -355,6 +374,9 @@ class UsageOut(BaseModel):
     # P158: each sign-in email domain in scope (most people first) and the personal list.
     domains: list[DomainCount] = Field(default_factory=list)
     personal_domains: list[str] = Field(default_factory=list)
+    # P161: the domains of the bound Microsoft 365 accounts (people per domain) and each account.
+    ms_domains: list[DomainCount] = Field(default_factory=list)
+    ms_bound: list[BoundAccount] = Field(default_factory=list)
 
 
 WORK_EMAIL_TEXT = {"set": "Set", "none": "Not set"}
@@ -387,6 +409,8 @@ class UsageQuery:
         domain: str = Query(default="", max_length=LIST_MAX),
         m365: str = Query(default="", max_length=LIST_MAX),
         work_email: str = Query(default="", max_length=LIST_MAX),
+        ms_domain: str = Query(default="", max_length=LIST_MAX),
+        ms_account: str = Query(default="", max_length=LIST_MAX),
         sort: str = Query(default="name", max_length=20),
         dir: str = Query(default="asc", max_length=4),
         page: int = Query(default=1, ge=1, le=100_000),
@@ -413,6 +437,8 @@ class UsageQuery:
         self.domains = _list(domain, lower=True)
         self.m365 = [x for x in _list(m365) if x in M365_FILTERS]
         self.work_email = [x for x in _list(work_email) if x in ("set", "none")]
+        self.ms_domains = _list(ms_domain, lower=True)
+        self.ms_accounts = _list(ms_account, lower=True)
         self.sort = sort if sort in SORTS else "name"
         self.desc = dir == "desc"
         self.page = page
@@ -602,6 +628,24 @@ async def _rows(
             )
         ).all()
     }
+    # P161: which Microsoft 365 accounts each person bound (lower case, each once).
+    bound: dict[str, list[str]] = {}
+    for uid, mail in (
+        await db.execute(
+            select(MicrosoftAccount.user_id, MicrosoftAccount.email).where(
+                MicrosoftAccount.workspace_id == ws.id,
+                MicrosoftAccount.user_id.in_(ids),
+                MicrosoftAccount.status != "disconnected",
+            )
+        )
+    ).all():
+        mail = (mail or "").strip().lower()
+        if mail and mail not in bound.setdefault(uid, []):
+            bound[uid].append(mail)
+    holders: dict[str, int] = {}
+    for mails in bound.values():
+        for mail in mails:
+            holders[mail] = holders.get(mail, 0) + 1
     accounts = {
         uid: (int(n or 0), int(bad or 0))
         for uid, n, bad in (
@@ -732,6 +776,8 @@ async def _rows(
                 work_email=m.work_email or None,
                 ms_accounts=accounts.get(u.id, (0, 0))[0],
                 ms_trouble=accounts.get(u.id, (0, 0))[1],
+                ms_emails=sorted(bound.get(u.id, [])),
+                ms_shared=any(holders.get(x, 0) > 1 for x in bound.get(u.id, [])),
                 state=state,
                 issues=issues,
                 statuses=tags,
@@ -762,6 +808,27 @@ def _domains(rows: list[UsageRow]) -> list[DomainCount]:
         DomainCount(domain=d, kind=email_kind(d), count=n)
         for d, n in sorted(counts.items(), key=lambda x: (-x[1], x[0]))
     ]
+
+
+def _bound(rows: list[UsageRow]) -> tuple[list[DomainCount], list[BoundAccount]]:
+    """P161: each bound Microsoft 365 account's domain with how many people bound one there, and
+    each account with how many people bound it: most first, then A to Z."""
+    by_domain: dict[str, set[str]] = {}
+    by_account: dict[str, int] = {}
+    for r in rows:
+        for mail in r.ms_emails:
+            by_domain.setdefault(email_domain(mail), set()).add(r.user_id)
+            by_account[mail] = by_account.get(mail, 0) + 1
+    domains = [
+        DomainCount(domain=d, kind=email_kind(d), count=len(who))
+        for d, who in sorted(by_domain.items(), key=lambda x: (-len(x[1]), x[0]))
+        if d
+    ]
+    accounts = [
+        BoundAccount(email=m, domain=email_domain(m), count=n)
+        for m, n in sorted(by_account.items(), key=lambda x: (-x[1], x[0]))
+    ]
+    return domains, accounts
 
 
 def _seen_ok(r: UsageRow, seen: str, ctx: _Ctx) -> bool:
@@ -808,9 +875,17 @@ def _filtered(rows: list[UsageRow], f: UsageQuery, ctx: _Ctx) -> list[UsageRow]:
             got = {"has" if r.ms_accounts > 0 else "none"}
             if r.ms_trouble > 0:
                 got.add("trouble")
+            if r.ms_shared:
+                got.add("shared")
             return got
 
         out = [r for r in out if m365_of(r) & set(f.m365)]
+    if f.ms_domains:
+        want = set(f.ms_domains)
+        out = [r for r in out if {email_domain(x) for x in r.ms_emails} & want]
+    if f.ms_accounts:
+        want = set(f.ms_accounts)
+        out = [r for r in out if set(r.ms_emails) & want]
     if f.work_email:
         out = [r for r in out if ("set" if r.work_email else "none") in f.work_email]
     return out
@@ -921,6 +996,7 @@ async def members_usage(
     summary = _summary(rows)
     found = _sorted(_filtered(rows, f, ctx), f)
     start = (f.page - 1) * f.page_size
+    ms_domains, ms_bound = _bound(rows)
     return UsageOut(
         period=ctx.w.out(),
         summary=summary,
@@ -932,6 +1008,8 @@ async def members_usage(
         reasons=REASONS,
         domains=_domains(rows),
         personal_domains=sorted(PERSONAL_DOMAINS),
+        ms_domains=ms_domains,
+        ms_bound=ms_bound,
     )
 
 
@@ -981,6 +1059,8 @@ HEAD = [
     "Work email",
     "Microsoft 365 accounts",
     "Microsoft 365 accounts to reconnect",
+    "Microsoft 365 accounts bound",
+    "Shares an account with others",
 ]
 
 
@@ -1024,6 +1104,8 @@ def _line(r: UsageRow, zone: ZoneInfo) -> list[Any]:
         r.work_email or "",
         r.ms_accounts,
         r.ms_trouble,
+        ", ".join(r.ms_emails),
+        yn(r.ms_shared),
     ]
 
 
@@ -1118,6 +1200,8 @@ async def members_usage_xlsx(
             ("Email domain", ", ".join(f.domains)),
             ("Microsoft 365", ", ".join(M365_TEXT.get(x, x) for x in f.m365)),
             ("Work email", ", ".join(WORK_EMAIL_TEXT.get(x, x) for x in f.work_email)),
+            ("Microsoft 365 account domain", ", ".join(f.ms_domains)),
+            ("Microsoft 365 account", ", ".join(f.ms_accounts)),
         )
         if value
     ]

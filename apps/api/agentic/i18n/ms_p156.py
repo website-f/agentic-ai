@@ -21,6 +21,12 @@ MS_P156 = {
     "Has accounts": "Ada akaun",
     "Needs reconnecting": "Perlu disambung semula",
     "Not set": "Belum ditetapkan",
+    # P161: the Microsoft 365 accounts people bound, by domain and account
+    "Shared with others": "Dikongsi dengan orang lain",
+    "Microsoft 365 accounts bound": "Akaun Microsoft 365 yang diikat",
+    "Shares an account with others": "Berkongsi akaun dengan orang lain",
+    "Microsoft 365 account domain": "Domain akaun Microsoft 365",
+    "Microsoft 365 account": "Akaun Microsoft 365",
     # P155: the sign-in log of someone no longer here; the attendance tool's label.
     "No such member.": "Tiada ahli sedemikian.",
     "Attendance summary from Prima": "Ringkasan kehadiran daripada Prima",

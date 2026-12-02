@@ -137,7 +137,7 @@ const TWO_FACTOR_TEXT: Record<TwoFactorState, string> = { on: 'On', required_not
 const KIND_TEXT: Record<EmailKind, string> = { personal: 'Personal email', company: 'Company email' };
 const KIND_SHORT: Record<EmailKind, string> = { personal: 'Personal', company: 'Company' };
 const ACCESS_TEXT: Record<string, string> = { agentic: 'Office and Prima', prima_only: 'Prima only' };
-const M365_TEXT: Record<string, string> = { has: 'Has accounts', none: 'None', trouble: 'Needs reconnecting' };
+const M365_TEXT: Record<string, string> = { has: 'Has accounts', none: 'None', trouble: 'Needs reconnecting', shared: 'Shared with others' };
 const MS_STATUS: Record<string, { text: string; tone: Tone }> = {
   connected: { text: 'Connected', tone: 'ok' },
   reconnect_needed: { text: 'Needs reconnecting', tone: 'warn' },
@@ -274,6 +274,8 @@ interface Filters {
   microsoft: string[];
   m365: string[];
   work_email: string[];
+  ms_domain: string[];
+  ms_account: string[];
   twofa: string[];
   company: string[];
   department: string[];
@@ -282,7 +284,7 @@ interface Filters {
   issue: string[];
 }
 type Key = keyof Filters;
-const NO_FILTERS: Filters = { status: [], state: [], seen: [], email_kind: [], domain: [], microsoft: [], m365: [], work_email: [], twofa: [], company: [], department: [], role: [], access: [], issue: [] };
+const NO_FILTERS: Filters = { status: [], state: [], seen: [], email_kind: [], domain: [], microsoft: [], m365: [], work_email: [], ms_domain: [], ms_account: [], twofa: [], company: [], department: [], role: [], access: [], issue: [] };
 const KEYS = Object.keys(NO_FILTERS) as Key[];
 
 /** One person, with what the filters, search and sort read worked out once. */
@@ -310,9 +312,13 @@ function valuesOf(p: Person, k: Key): string[] {
     case 'microsoft':
       return [r.microsoft_linked ? 'yes' : 'no'];
     case 'm365':
-      return [(r.ms_accounts ?? 0) > 0 ? 'has' : 'none', ...((r.ms_trouble ?? 0) > 0 ? ['trouble'] : [])];
+      return [(r.ms_accounts ?? 0) > 0 ? 'has' : 'none', ...((r.ms_trouble ?? 0) > 0 ? ['trouble'] : []), ...(r.ms_shared ? ['shared'] : [])];
     case 'work_email':
       return [r.work_email ? 'set' : 'none'];
+    case 'ms_domain':
+      return [...new Set((r.ms_emails ?? []).map((e) => e.slice(e.lastIndexOf('@') + 1)))];
+    case 'ms_account':
+      return r.ms_emails ?? [];
     case 'twofa':
       return [r.two_factor];
     case 'company':
@@ -374,6 +380,8 @@ function serverFilters(base: Pick<UsageFilters, 'period' | 'from' | 'to'>, f: Fi
     microsoft: list(f.microsoft),
     m365: list(f.m365),
     work_email: list(f.work_email),
+    ms_domain: list(f.ms_domain),
+    ms_account: list(f.ms_account),
     twofa: list(f.twofa),
     company: list(f.company),
     department: list(f.department),
@@ -813,7 +821,7 @@ export function SigninUsageTab() {
           domain,
           kind: kindOf(r, personal),
           seen: seenBucket(r, Date.now()),
-          hay: fold([r.name, r.email, r.job_title, r.company, r.department].filter(Boolean).join(' ')),
+          hay: fold([r.name, r.email, r.job_title, r.company, r.department, r.work_email, ...(r.ms_emails ?? [])].filter(Boolean).join(' ')),
         };
       }),
     [rows, personal],
@@ -922,6 +930,8 @@ export function SigninUsageTab() {
   single('microsoft', (v) => (v === 'yes' ? 'Microsoft linked' : 'Microsoft not linked'));
   single('m365', (v) => `Microsoft 365: ${M365_TEXT[v] ?? v}`);
   single('work_email', (v) => (v === 'set' ? 'Work email set' : 'No work email'));
+  for (const d of f.ms_domain) chips.push({ key: 'ms_domain', value: d, label: `Microsoft 365 @${d}` });
+  for (const a of f.ms_account) chips.push({ key: 'ms_account', value: a, label: `Microsoft 365 ${a}` });
   single('twofa', (v) => `Two-step sign-in: ${TWO_FACTOR_TEXT[v as TwoFactorState] ?? v}`);
   for (const c of f.company) chips.push({ key: 'company', value: c, label: c === 'none' ? 'No company' : (companyName.get(c) ?? 'A company') });
   for (const d of f.department) chips.push({ key: 'department', value: d, label: d === 'none' ? 'No department' : (dept.get(d)?.name ?? 'A department') });
@@ -954,6 +964,29 @@ export function SigninUsageTab() {
     }
     return [...m.values()].sort((a, b) => b.count - a.count || a.domain.localeCompare(b.domain));
   }, [data.data, people]);
+
+  // P161: the bound Microsoft 365 accounts: people per domain and per account (most first).
+  const { msDomains, msBound } = useMemo(() => {
+    if (data.data?.ms_domains && data.data.ms_bound) return { msDomains: data.data.ms_domains, msBound: data.data.ms_bound };
+    const byDomain = new Map<string, Set<string>>();
+    const byAccount = new Map<string, number>();
+    for (const { r } of people) {
+      for (const e of r.ms_emails ?? []) {
+        const d = e.slice(e.lastIndexOf('@') + 1);
+        byDomain.set(d, (byDomain.get(d) ?? new Set()).add(r.user_id));
+        byAccount.set(e, (byAccount.get(e) ?? 0) + 1);
+      }
+    }
+    return {
+      msDomains: [...byDomain.entries()]
+        .map(([domain, who]) => ({ domain, kind: (personal.has(domain) ? 'personal' : 'company') as EmailKind, count: who.size }))
+        .sort((a, b) => b.count - a.count || a.domain.localeCompare(b.domain)),
+      msBound: [...byAccount.entries()].map(([email, count]) => ({ email, domain: email.slice(email.lastIndexOf('@') + 1), count })).sort((a, b) => b.count - a.count || a.email.localeCompare(b.email)),
+    };
+  }, [data.data, people, personal]);
+  const msShared = msBound.filter((a) => a.count > 1);
+  const nBound = people.filter((x) => (x.r.ms_emails ?? []).length > 0).length;
+  const flipIn = (k: 'ms_domain' | 'ms_account', v: string) => setF({ [k]: f[k].includes(v) ? f[k].filter((x) => x !== v) : [...f[k], v] } as Partial<Filters>);
 
   const download = async (kind: 'xlsx' | 'csv') => {
     setBusy(kind);
@@ -1107,6 +1140,46 @@ export function SigninUsageTab() {
         </section>
       )}
 
+      {rows && msDomains.length > 0 && (
+        <section className="su-split su-bound" aria-label="Microsoft 365 work accounts">
+          <div className="su-split-head">
+            <span className="su-split-title">Microsoft 365 work accounts</span>
+            <span className="muted small">{`${nBound} of ${people.length} people bound a Microsoft 365 account. Pick a domain or an account to see who bound it.`}</span>
+          </div>
+          <div className="su-domains" aria-label="Domains of the bound accounts">
+            {msDomains.slice(0, phone ? 4 : 8).map((d) => (
+              <button key={d.domain} type="button" className="su-domain-pill" data-kind={d.kind} aria-pressed={f.ms_domain.includes(d.domain)} onClick={() => flipIn('ms_domain', d.domain)} data-no-translate>
+                @{d.domain}
+                <span className="su-count">{d.count}</span>
+              </button>
+            ))}
+            {msDomains.length > (phone ? 4 : 8) && (
+              <button type="button" className="su-domain-more" onClick={() => setFiltersOpen(true)}>
+                {`All ${msDomains.length} domains`}
+              </button>
+            )}
+          </div>
+          {msShared.length > 0 && (
+            <>
+              <span className="su-bound-sub">{`Accounts bound by more than one person (${msShared.length})`}</span>
+              <div className="su-domains" aria-label="Accounts bound by more than one person">
+                {msShared.slice(0, phone ? 4 : 10).map((a) => (
+                  <button key={a.email} type="button" className="su-domain-pill" data-kind="shared" aria-pressed={f.ms_account.includes(a.email)} onClick={() => flipIn('ms_account', a.email)} title={a.email} data-no-translate>
+                    {a.email}
+                    <span className="su-count">{a.count}</span>
+                  </button>
+                ))}
+                {msShared.length > (phone ? 4 : 10) && (
+                  <button type="button" className="su-domain-more" onClick={() => setF({ m365: f.m365.includes('shared') ? f.m365 : [...f.m365, 'shared'] })}>
+                    {`Everyone sharing an account`}
+                  </button>
+                )}
+              </div>
+            </>
+          )}
+        </section>
+      )}
+
       <section className="su-table-card" aria-label="Sign-in and usage">
         <div className="su-toolbar">
           <div className="su-toolbar-main">
@@ -1159,7 +1232,7 @@ export function SigninUsageTab() {
         {chips.length > 0 && (
           <div className="su-active" role="group" aria-label="Filters on">
             {chips.map((c) => (
-              <span key={`${c.key}:${c.value}`} className="su-active-chip" data-no-translate={c.key === 'domain' || c.key === 'company' || c.key === 'department' || undefined}>
+              <span key={`${c.key}:${c.value}`} className="su-active-chip" data-no-translate={c.key === 'domain' || c.key === 'ms_domain' || c.key === 'ms_account' || c.key === 'company' || c.key === 'department' || undefined}>
                 <span className="su-active-text">{c.label}</span>
                 <button type="button" aria-label={`Remove filter: ${c.label}`} onClick={() => removeChip(c)}>
                   <XIcon size={12} weight="bold" aria-hidden="true" />
@@ -1478,6 +1551,8 @@ export function SigninUsageTab() {
             window.setTimeout(() => filterBtn.current?.focus(), 0);
           }}
           domains={topDomains}
+          msDomains={msDomains}
+          msBound={msBound}
           personalList={data.data?.personal_domains ?? []}
           companies={[...companyName.entries()].sort((a, b) => a[1].localeCompare(b[1]))}
           departments={[...dept.entries()].sort((a, b) => a[1].name.localeCompare(b[1].name) || a[1].company.localeCompare(b[1].company))}
@@ -1643,6 +1718,8 @@ function FilterSheet({
   onClear,
   onClose,
   domains,
+  msDomains,
+  msBound,
   personalList,
   companies,
   departments,
@@ -1656,6 +1733,8 @@ function FilterSheet({
   onClear: () => void;
   onClose: () => void;
   domains: { domain: string; kind: EmailKind; count: number }[];
+  msDomains: { domain: string; kind: EmailKind; count: number }[];
+  msBound: { email: string; domain: string; count: number }[];
   personalList: string[];
   companies: [string, string][];
   departments: [string, { name: string; company: string }][];
@@ -1728,7 +1807,30 @@ function FilterSheet({
               options={domains.map((d) => ({ value: d.domain, label: `@${d.domain}`, kind: d.kind }))}
             />
             <Options name="microsoft" label="Microsoft sign-in" value={f.microsoft} counts={counts.microsoft} onChange={(v) => setF({ microsoft: v })} options={[{ value: 'yes', label: 'Linked' }, { value: 'no', label: 'Not linked' }]} />
-            <Options name="m365" label="Microsoft 365 accounts" value={f.m365} counts={counts.m365} onChange={(v) => setF({ m365: v })} options={(['has', 'none', 'trouble'] as const).map((k) => ({ value: k, label: M365_TEXT[k] }))} />
+            <Options name="m365" label="Microsoft 365 accounts" value={f.m365} counts={counts.m365} onChange={(v) => setF({ m365: v })} options={(['has', 'none', 'trouble', 'shared'] as const).map((k) => ({ value: k, label: M365_TEXT[k] }))} />
+            {/* P161: who bound a Microsoft 365 account on a domain, or one account (and how many people bound it). */}
+            {msDomains.length > 0 && (
+              <MultiPick
+                label="Microsoft 365 account domain"
+                placeholder="Find a domain"
+                noTranslate
+                value={f.ms_domain}
+                counts={counts.ms_domain}
+                onChange={(v) => setF({ ms_domain: v })}
+                options={msDomains.map((d) => ({ value: d.domain, label: `@${d.domain}`, kind: d.kind }))}
+              />
+            )}
+            {msBound.length > 0 && (
+              <MultiPick
+                label="Microsoft 365 account"
+                placeholder="Find an account"
+                noTranslate
+                value={f.ms_account}
+                counts={counts.ms_account}
+                onChange={(v) => setF({ ms_account: v })}
+                options={msBound.map((a) => ({ value: a.email, label: a.email, sub: a.count > 1 ? `Bound by ${a.count} people` : undefined }))}
+              />
+            )}
             <Options name="work_email" label="Work email" value={f.work_email} counts={counts.work_email} onChange={(v) => setF({ work_email: v })} options={[{ value: 'set', label: 'Set' }, { value: 'none', label: 'Not set' }]} />
             <Options name="twofa" label="Two-step sign-in" value={f.twofa} counts={counts.twofa} onChange={(v) => setF({ twofa: v })} options={(['on', 'required_not_set', 'off'] as TwoFactorState[]).map((s) => ({ value: s, label: TWO_FACTOR_TEXT[s] }))} />
           </section>

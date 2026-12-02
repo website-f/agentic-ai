@@ -1758,3 +1758,16 @@ th[data-align='right'] .su-sort {
     max-width: 280px;
   }
 }
+
+/* P161: Microsoft 365 work accounts: who bound which domain, and accounts more than one person bound. */
+.su-domain-pill[data-kind='shared']::before {
+  background: var(--danger, #e5484d);
+}
+.su-bound .su-domain-pill[data-kind='shared'] {
+  max-width: min(100%, 340px);
+}
+.su-bound-sub {
+  color: var(--muted);
+  font-size: 0.82rem;
+  font-weight: 600;
+}
