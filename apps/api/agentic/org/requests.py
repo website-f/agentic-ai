@@ -322,7 +322,7 @@ async def _connect_unopened(
     """P160: the asker could not open the link (their Microsoft 365 is blocked). The approver
     opens it now with their own sign-in; it joins the Library synced in the approver's name."""
     from ..microsoft import access, graph
-    from ..microsoft.errors import Forbidden, MicrosoftError, NotFound
+    from ..microsoft.errors import Forbidden, GraphError, MicrosoftError, NotFound
     from ..sharepoint import library as linked
     from ..sharepoint import links
     from ..sharepoint.models import LinkedSource
@@ -338,7 +338,14 @@ async def _connect_unopened(
         )
     try:
         item = await links.resolve(await graph.for_account(db, acct), str(d.get("url") or ""))
-    except (Forbidden, NotFound) as e:
+    except (Forbidden, NotFound, GraphError) as e:
+        if isinstance(e, GraphError) and e.status not in (400, 403, 404):
+            raise RequestError(
+                502,
+                "microsoft_error",
+                "Microsoft did not answer as expected: {why}",
+                why=str(e)[:200],
+            ) from e
         raise RequestError(
             409,
             "approver_cannot_open",
@@ -349,7 +356,7 @@ async def _connect_unopened(
         raise RequestError(
             502, "microsoft_error", "Microsoft did not answer as expected: {why}", why=str(e)[:200]
         ) from e
-    if item.is_folder is False and not links.supported(item.name):
+    if item.is_folder is False and not item.is_list and not links.supported(item.name):
         raise RequestError(
             409,
             "link_not_supported",

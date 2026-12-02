@@ -396,7 +396,7 @@ async def connect_link(
         item = await links.resolve(g, url)
     except MicrosoftError as e:
         raise _graph_fail(e) from e
-    if item.is_folder is False and not links.supported(item.name):
+    if item.is_folder is False and not item.is_list and not links.supported(item.name):
         raise api_error(
             status.HTTP_400_BAD_REQUEST,
             "link_not_supported",
@@ -518,7 +518,7 @@ async def ask_for_link(
             raise _graph_fail(e) from e
     if item is None:
         return await _ask_unopened(db, principal, url, branch_id, body.note)
-    if item.is_folder is False and not links.supported(item.name):
+    if item.is_folder is False and not item.is_list and not links.supported(item.name):
         raise api_error(
             status.HTTP_400_BAD_REQUEST,
             "link_not_supported",

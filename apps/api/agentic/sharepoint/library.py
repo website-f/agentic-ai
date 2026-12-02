@@ -203,6 +203,8 @@ async def _sync(db: AsyncSession, source_id: str) -> SyncResult:
         return SyncResult("missing")
     src.status, src.sync_started_at = "syncing", datetime.now(UTC)
     await db.commit()
+    if src.provider == "sharepoint_list":
+        return await _sync_list(db, src)
     try:
         g = await graph_for(db, src)
         root = await links.get_item(g, src.drive_id, src.item_id)
@@ -282,6 +284,67 @@ async def _sync(db: AsyncSession, source_id: str) -> SyncResult:
         res.removed,
     )
     return res
+
+
+async def _sync_list(db: AsyncSession, src: LinkedSource) -> SyncResult:
+    """P165: a SharePoint list is one entry: its visible columns and rows as text, read again
+    only when the list changed."""
+    from ..intake import scan
+
+    try:
+        g = await graph_for(db, src)
+        root = await links.get_list(g, src.drive_id, src.item_id)
+        lf = await db.scalar(select(LinkedFile).where(LinkedFile.source_id == src.id))
+        if lf is not None and root.ctag and lf.ctag == root.ctag and lf.status == "indexed":
+            src.status, src.last_error, src.last_sync_at = "ready", None, datetime.now(UTC)
+            await db.commit()
+            return SyncResult("ready", unchanged=1)
+        text, rows, capped = await links.list_text(g, src.drive_id, src.item_id, root.name)
+    except (NeedsReconnect, ReconnectNeeded, Unauthorized) as e:
+        await _mark(db, src, "needs_reconnect", e)
+        return SyncResult("needs_reconnect", error=src.last_error)
+    except (NotFound, Forbidden) as e:
+        msg = Msg(
+            "SharePoint says this list is gone, or {name} can no longer open it. Check the list, "
+            "or disconnect it.",
+            name=src.connected_by_name or "the person who connected it",
+        )
+        log.info("linked list %s: %s", src.id, e)
+        await _mark(db, src, "error", render(msg))
+        return SyncResult("error", error=src.last_error)
+    except MicrosoftError as e:
+        await _mark(db, src, "error", e)
+        return SyncResult("error", error=src.last_error)
+    if root.name and root.name != src.name:
+        src.name = root.name[:300]
+    if lf is None:
+        lf = LinkedFile(workspace_id=src.workspace_id, source_id=src.id, item_id=src.item_id)
+        db.add(lf)
+        await db.flush()
+    lf.name, lf.path, lf.web_url = root.name or src.name, root.name or src.name, root.web_url
+    lf.etag, lf.ctag, lf.size, lf.error = root.etag, root.ctag, len(text), None
+    found = scan.scan(text)
+    if found.quarantine:  # P24: passwords or many IC numbers: never searchable
+        await indexer.remove(db, KIND, lf.id)
+        lf.status, lf.passages = "held", 0
+    else:
+        lf.passages = await indexer.index_text(
+            db,
+            workspace_id=src.workspace_id,
+            kind=KIND,
+            source_id=lf.id,
+            branch_id=src.branch_id,
+            title=title_of(root.name or src.name),
+            body=scan.mask(text, found),
+        )
+        lf.status = "indexed" if lf.passages and rows else "empty"
+    lf.indexed_at = datetime.now(UTC)
+    src.files_seen, src.capped = 1, capped
+    src.status, src.last_error = "ready", None
+    src.last_sync_at = datetime.now(UTC)
+    await db.commit()
+    log.info("synced linked list %s: %d rows", src.id, rows)
+    return SyncResult("ready", read=1)
 
 
 async def remove_source(db: AsyncSession, src: LinkedSource) -> int:

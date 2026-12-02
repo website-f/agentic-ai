@@ -21,6 +21,18 @@ MS_P156 = {
     "Has accounts": "Ada akaun",
     "Needs reconnecting": "Perlu disambung semula",
     "Not set": "Belum ditetapkan",
+    # P165: SharePoint lists in the Library
+    "That SharePoint list was not found, or you cannot open it.": (
+        "Senarai SharePoint itu tidak dijumpai, atau anda tidak boleh membukanya."
+    ),
+    "Microsoft did not say which list that link opens.": (
+        "Microsoft tidak menyatakan senarai mana yang dibuka oleh pautan itu."
+    ),
+    "SharePoint says this list is gone, or {name} can no longer open it. Check the list, or "
+    "disconnect it.": (
+        "SharePoint menyatakan senarai ini sudah tiada, atau {name} tidak lagi boleh membukanya. "
+        "Semak senarai itu, atau putuskan sambungannya."
+    ),
     # P163: shared mailboxes under a person's own Microsoft 365 sign-in
     "That shared mailbox is not added to your account here.": (
         "Peti mel kongsi itu belum ditambah ke akaun anda di sini."

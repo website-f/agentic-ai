@@ -77,6 +77,8 @@ def check_link(raw: str) -> str:
 
 
 def provider_of(url: str) -> str:
+    if is_list_link(url):
+        return "sharepoint_list"  # P165
     host = (urllib.parse.urlsplit(url).hostname or "").lower()
     if host in EXACT_HOSTS or host.endswith("-my.sharepoint.com"):
         return "onedrive"
@@ -120,6 +122,8 @@ class Item:
     etag: str = ""
     ctag: str = ""
     path: str = ""  # within the linked folder, e.g. "HR/Leave policy.docx"
+    # P165: a SharePoint list (drive_id is then its site's id, item_id the list's id).
+    is_list: bool = False
 
     @classmethod
     def of(cls, d: dict[str, Any], drive_id: str = "", path: str = "") -> "Item":
@@ -212,12 +216,185 @@ async def resolve_path(g: Graph, host: str, path: str) -> Item:
     return item
 
 
+# ---------------------------------------------------------------- P165: SharePoint lists
+#
+# Fitri, 2 Dec 2026: "Share url does not point to a drive item ... but I can open the SharePoint
+# link": people paste SharePoint Lists (/sites/X/Lists/Checklist/AllItems.aspx), which are rows,
+# not files. A list is read as one entry: its visible columns and rows as text.
+
+MAX_LIST_ROWS = 5000
+_LIST_SKIP = frozenset(
+    {
+        "contenttype",
+        "attachments",
+        "edit",
+        "linktitle",
+        "linktitlenomenu",
+        "docicon",
+        "itemchildcount",
+        "folderchildcount",
+        "_complianceflags",
+        "_compliancetag",
+        "_compliancetagwrittentime",
+        "_compliancetaguserid",
+        "_uiversionstring",
+        "appauthor",
+        "appeditor",
+        "_colortag",
+        "computedtitle",
+    }
+)
+
+
+def list_target(url: str) -> tuple[str, str, str] | None:
+    """(host, site path, list's address name) of a SharePoint list address: a list view
+    (.../sites/X/Lists/Checklist/AllItems.aspx) or a direct link (.../:l:/r/sites/X/Lists/...)."""
+    u = urllib.parse.urlsplit(url)
+    host = (u.hostname or "").lower()
+    if not _host_ok(host, LINK_HOSTS):
+        return None
+    path = urllib.parse.unquote(u.path)
+    if path.startswith("/:"):  # a direct link (/:l:/r/...) carries the real address after it
+        parts = path.split("/", 3)
+        if len(parts) < 4 or parts[2] != "r":
+            return None
+        path = "/" + parts[3]
+    low = path.lower()
+    cut = low.find("/lists/")
+    if cut < 0:
+        return None
+    seg = path[cut + len("/lists/") :].split("/", 1)[0].strip()
+    return (host, path[:cut].rstrip("/"), seg) if seg else None
+
+
+def is_list_link(url: str) -> bool:
+    """A list's address, or a list's sharing link (/:l:/...)."""
+    if list_target(url) is not None:
+        return True
+    return urllib.parse.urlsplit(url).path.startswith("/:l:/")
+
+
+def _list_item(d: dict[str, Any], site_id: str) -> Item:
+    return Item(
+        drive_id=site_id,
+        item_id=str(d.get("id") or ""),
+        name=str(d.get("displayName") or d.get("name") or "")[:300],
+        web_url=str(d.get("webUrl") or ""),
+        is_folder=False,
+        etag=str(d.get("lastModifiedDateTime") or "")[:200],
+        ctag=str(d.get("lastModifiedDateTime") or "")[:200],
+        is_list=True,
+    )
+
+
+async def resolve_list(g: Graph, host: str, site_path: str, seg: str) -> Item:
+    """The list at a site whose address ends with /Lists/<seg>."""
+    site = await g.request(
+        "GET",
+        f"/sites/{host}:{urllib.parse.quote(site_path)}" if site_path else f"/sites/{host}",
+        params={"$select": "id"},
+    )
+    site_id = str(site.get("id") or "")
+    want = "/lists/" + seg.lower()
+    url: str | None = f"/sites/{_q(site_id)}/lists"
+    params: dict[str, Any] | None = {"$select": "id,displayName,name,webUrl,lastModifiedDateTime"}
+    while url:
+        body = await g.request("GET", url, params=params)
+        for d in body.get("value") or []:
+            path = urllib.parse.unquote(urllib.parse.urlsplit(str(d.get("webUrl") or "")).path)
+            if (
+                path.lower().rstrip("/").endswith(want)
+                or str(d.get("name") or "").lower() == seg.lower()
+            ):
+                return _list_item(d, site_id)
+        url, params = body.get("@odata.nextLink"), None
+    raise GraphError(Msg("That SharePoint list was not found, or you cannot open it."), 404)
+
+
+async def get_list(g: Graph, site_id: str, list_id: str) -> Item:
+    body = await g.request(
+        "GET",
+        f"/sites/{_q(site_id)}/lists/{_q(list_id)}",
+        params={"$select": "id,displayName,name,webUrl,lastModifiedDateTime"},
+    )
+    return _list_item(body, site_id)
+
+
+def _cell(v: Any) -> str:
+    if v is None:
+        return ""
+    if isinstance(v, bool):
+        return "Yes" if v else "No"
+    if isinstance(v, dict):
+        for k in ("Description", "Url", "DisplayName", "displayName", "Label", "Email"):
+            if v.get(k):
+                return str(v[k])
+        return ", ".join(str(x) for x in v.values() if isinstance(x, str | int | float))
+    if isinstance(v, list):
+        return ", ".join(_cell(x) for x in v if x is not None)
+    return " ".join(str(v).split())
+
+
+async def list_text(g: Graph, site_id: str, list_id: str, name: str) -> tuple[str, int, bool]:
+    """The list as text (a heading, then one line per row with its visible columns), how many
+    rows, and whether there were more than MAX_LIST_ROWS."""
+    cols = await g.request(
+        "GET",
+        f"/sites/{_q(site_id)}/lists/{_q(list_id)}/columns",
+        params={"$select": "name,displayName,hidden,readOnly,columnGroup"},
+    )
+    shown: list[tuple[str, str]] = []
+    for c in cols.get("value") or []:
+        key = str(c.get("name") or "")
+        if not key or c.get("hidden") or key.lower() in _LIST_SKIP:
+            continue
+        if str(c.get("columnGroup") or "") == "_Hidden":
+            continue
+        if c.get("readOnly") and key not in ("Created", "Modified"):
+            continue
+        shown.append((key, str(c.get("displayName") or key)))
+    lines = [f"# {name} (SharePoint list)", ""]
+    rows, capped = 0, False
+    url: str | None = f"/sites/{_q(site_id)}/lists/{_q(list_id)}/items"
+    params: dict[str, Any] | None = {"expand": "fields", "$top": 200}
+    while url:
+        body = await g.request("GET", url, params=params)
+        for it in body.get("value") or []:
+            if rows >= MAX_LIST_ROWS:
+                capped = True
+                break
+            f = it.get("fields") or {}
+            parts = [f"{label}: {_cell(f.get(key))}" for key, label in shown if _cell(f.get(key))]
+            if parts:
+                rows += 1
+                lines.append(f"{rows}. " + " | ".join(parts))
+        if capped:
+            break
+        url, params = body.get("@odata.nextLink"), None
+    return "\n".join(lines), rows, capped
+
+
 async def resolve(g: Graph, url: str) -> Item:
     """What the link points to (a folder or a file). Raises GraphError subclasses.
 
     P80: a plain SharePoint address (the browser's address bar, including a library view
     opened on a folder) is found by its path; a sharing link through /shares. When the path
-    way cannot place it, /shares is tried as well."""
+    way cannot place it, /shares is tried as well. P165: a SharePoint list by its address, or
+    a list's sharing link through /shares/{id}/list."""
+    lt = list_target(url)
+    if lt is not None:
+        return await resolve_list(g, *lt)
+    if urllib.parse.urlsplit(url).path.startswith("/:l:/"):
+        body = await g.request(
+            "GET",
+            f"/shares/{share_id(url)}/list",
+            params={"$select": "id,displayName,name,webUrl,lastModifiedDateTime,parentReference"},
+            prefer=["redeemSharingLinkIfNecessary"],
+        )
+        site_id = str((body.get("parentReference") or {}).get("siteId") or "")
+        if not site_id or not body.get("id"):
+            raise GraphError(Msg("Microsoft did not say which list that link opens."), 404)
+        return _list_item(body, site_id)
     target = folder_path(url)
     if target is not None:
         try:
@@ -271,6 +448,10 @@ async def walk(
     max_depth = settings.sharepoint_max_depth if max_depth is None else max_depth
     max_folders = max_folders or settings.sharepoint_max_folders
     out = Walk()
+    if root.is_list:  # P165: a list is read as one entry
+        root.path = root.name
+        out.files.append(root)
+        return out
     if not root.is_folder:
         root.path = root.name
         if supported(root.name):
