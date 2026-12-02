@@ -21,6 +21,40 @@ MS_P156 = {
     "Has accounts": "Ada akaun",
     "Needs reconnecting": "Perlu disambung semula",
     "Not set": "Belum ditetapkan",
+    # P163: shared mailboxes under a person's own Microsoft 365 sign-in
+    "That shared mailbox is not added to your account here.": (
+        "Peti mel kongsi itu belum ditambah ke akaun anda di sini."
+    ),
+    "Allow shared mailboxes first: Microsoft asks you once to let this app open the shared "
+    "mailboxes you were given.": (
+        "Benarkan peti mel kongsi dahulu: Microsoft akan bertanya sekali untuk membenarkan "
+        "aplikasi ini membuka peti mel kongsi yang diberikan kepada anda."
+    ),
+    "That is this account's own mailbox.": "Itu peti mel akaun ini sendiri.",
+    "At most {n} shared mailboxes per account.": (
+        "Paling banyak {n} peti mel kongsi bagi setiap akaun."
+    ),
+    "{me} cannot open {address}. In Exchange, the mailbox must give {me} Full Access (an admin "
+    "does this in the Microsoft 365 admin centre: Teams & groups > Shared mailboxes > Members). "
+    "It can take up to an hour to work after it is given.": (
+        "{me} tidak dapat membuka {address}. Dalam Exchange, peti mel itu mesti memberi {me} Akses "
+        "Penuh (admin melakukannya di pusat pentadbir Microsoft 365: Teams & groups > Shared "
+        "mailboxes > Members). Ia boleh mengambil masa sehingga sejam untuk berfungsi selepas "
+        "diberikan."
+    ),
+    "You can read {address} but not send as it yet. An admin gives you Send As (Microsoft 365 "
+    "admin centre: Teams & groups > Shared mailboxes > {address} > Send as).": (
+        "Anda boleh membaca {address} tetapi belum boleh menghantar sebagai peti mel itu. Admin "
+        "perlu memberi anda Send As (pusat pentadbir Microsoft 365: Teams & groups > Shared "
+        "mailboxes > {address} > Send as)."
+    ),
+    "Shared mailboxes were not allowed. Your Microsoft 365 admin can grant Mail.ReadWrite.Shared "
+    "and Mail.Send.Shared to this app (Azure portal > App registrations > API permissions > Grant "
+    "admin consent). Your own mail keeps working.": (
+        "Peti mel kongsi tidak dibenarkan. Admin Microsoft 365 anda boleh memberi "
+        "Mail.ReadWrite.Shared dan Mail.Send.Shared kepada aplikasi ini (Azure portal > App "
+        "registrations > API permissions > Grant admin consent). Mel anda sendiri terus berfungsi."
+    ),
     # P161: the Microsoft 365 accounts people bound, by domain and account
     "Shared with others": "Dikongsi dengan orang lain",
     "Microsoft 365 accounts bound": "Akaun Microsoft 365 yang diikat",

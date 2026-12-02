@@ -99,12 +99,13 @@ async def scopes_for(
     files: bool,
     chats: bool = False,
     copilot: bool = False,
+    shared: bool = False,
 ) -> str:
     """P80: what a person's sign-in asks for: the office's scopes, plus file reading when they
     asked for it now (`files`) or granted it before (so it is never lost on a later sign-in).
     P102: the same for starting new Teams chats (`chats`, app.CHAT_CREATE). P147: and for
     Microsoft 365 Copilot (`copilot`, app.COPILOT_SCOPES)."""
-    if (not files or not chats or not copilot) and user_id:
+    if (not files or not chats or not copilot or not shared) and user_id:
         acct = await db.scalar(
             select(MicrosoftAccount).where(
                 MicrosoftAccount.workspace_id == workspace_id,
@@ -116,8 +117,10 @@ async def scopes_for(
         files = files or has_scope(granted, app.FILES_SCOPES[0])
         chats = chats or has_scope(granted, app.CHAT_CREATE)
         copilot = copilot or copilot_granted(granted)
+        shared = shared or has_scope(granted, app.SHARED_MAIL_SCOPES[0])
     scope = app.with_files(cfg.scopes) if files else cfg.scopes
     scope = app.with_new_chats(scope) if chats else scope
+    scope = app.with_shared_mail(scope) if shared else scope  # P163
     if cfg.multi_tenant and not await _in_consented_tenant(db, cfg, workspace_id, user_id):
         scope = app.without(scope, app.ADMIN_ONLY_SCOPES)
     # P147: added after the admin-only ones are taken out: Copilot needs an admin's consent in
@@ -177,6 +180,7 @@ async def auth_url(
     with_copilot: bool = False,
     another: bool = False,
     personal: bool = False,
+    with_shared_mail: bool = False,
 ) -> str:
     """Microsoft's sign-in page for this person. P118: `another` connects an extra account
     (personal or shared) beside their main one. `base` is the public address the callback
@@ -217,7 +221,14 @@ async def auth_url(
         authority = app.COMMON
     else:
         scope = await scopes_for(
-            db, cfg, workspace_id, user_id, with_files, with_new_chats, with_copilot
+            db,
+            cfg,
+            workspace_id,
+            user_id,
+            with_files,
+            with_new_chats,
+            with_copilot,
+            with_shared_mail,
         )
         authority = cfg.tenant
     state = secrets.token_urlsafe(24)
@@ -239,6 +250,7 @@ async def auth_url(
                 "files": with_files,
                 "chats": with_new_chats,
                 "copilot": with_copilot,
+                "shared_mail": with_shared_mail,
                 "another": another,
                 "authority": authority,
             }
@@ -301,6 +313,11 @@ async def started_another(state: str) -> bool:
 async def started_with_new_chats(state: str) -> bool:
     """P102: was this connect started by the Teams tab's "Allow new Teams chats"?"""
     return await _started(state, "chats")
+
+
+async def started_with_shared_mail(state: str) -> bool:
+    """P163: was this connect started by "Allow shared mailboxes"?"""
+    return await _started(state, "shared_mail")
 
 
 async def started_with_copilot(state: str) -> bool:
@@ -460,6 +477,9 @@ async def store(
     had_chats = has_scope(acct.scopes or "", app.CHAT_CREATE)
     if had_chats and not changed_mailbox and not has_scope(granted, app.CHAT_CREATE):
         granted = app.with_new_chats(granted)  # P102: the same for new Teams chats
+    had_shared = has_scope(acct.scopes or "", app.SHARED_MAIL_SCOPES[0])
+    if had_shared and not changed_mailbox and not has_scope(granted, app.SHARED_MAIL_SCOPES[0]):
+        granted = app.with_shared_mail(granted)  # P163: the same for shared mailboxes
     had_copilot = copilot_granted(acct.scopes or "")
     if had_copilot and not changed_mailbox and not copilot_granted(granted):
         granted = app.with_copilot(granted)  # P147: the same for Microsoft 365 Copilot
@@ -572,6 +592,8 @@ def refresh_scopes(asked: str, granted: str) -> str:
     if has_scope(granted, app.FILES_SCOPES[0]):
         asked = app.with_files(asked)
     asked = app.with_new_chats(asked) if has_scope(granted, app.CHAT_CREATE) else asked
+    if has_scope(granted, app.SHARED_MAIL_SCOPES[0]):  # P163
+        asked = app.with_shared_mail(asked)
     return app.with_copilot(asked) if copilot_granted(granted) else asked
 
 
@@ -618,6 +640,7 @@ async def access_token(db: AsyncSession, acct: MicrosoftAccount, force: bool = F
         {app.APPROVALS_SCOPE} if cfg.teams_approvals else set(),
         set(app.FILES_SCOPES),
         {app.CHAT_CREATE},
+        set(app.SHARED_MAIL_SCOPES),  # P163
     ):
         if str(tok.get("error") or "") not in RECONNECT_ERRORS or not drop & set(want.split()):
             continue

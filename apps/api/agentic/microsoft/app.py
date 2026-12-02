@@ -68,7 +68,12 @@ FILES_SCOPES = ("Files.Read.All", "Sites.Read.All")
 # refreshes (like FILES_SCOPES). Replying in a chat that already exists never needs it.
 CHAT_CREATE = "Chat.Create"
 # Scopes a person adds for themselves with a reconnect; kept only while they have them.
-OPT_IN_SCOPES = (*FILES_SCOPES, CHAT_CREATE)
+# P163 (Fitri, 2 Dec 2026: "I have a shared mailbox under my account ... add a button to add the
+# shared mailbox"): reading and sending from a shared mailbox the person was given access to in
+# Exchange, through their own sign-in (/users/{address}). Asked for only with "Allow shared
+# mailboxes", then kept like the others.
+SHARED_MAIL_SCOPES = ("Mail.ReadWrite.Shared", "Mail.Send.Shared")
+OPT_IN_SCOPES = (*FILES_SCOPES, CHAT_CREATE, *SHARED_MAIL_SCOPES)
 
 # P147 (owner, 28 Nov 2026: "Copilot first: it costs us nothing for licensed users"): what the
 # Microsoft 365 Copilot APIs need, exactly as Microsoft's docs list them (delegated, work or
@@ -129,6 +134,11 @@ def without(scopes: str, drop: tuple[str, ...]) -> str:
 def with_files(scopes: str) -> str:
     """The scopes plus the file-reading ones (once)."""
     return with_scopes(scopes, FILES_SCOPES)
+
+
+def with_shared_mail(scopes: str) -> str:
+    """P163: the scopes plus reading and sending from shared mailboxes (once)."""
+    return with_scopes(scopes, SHARED_MAIL_SCOPES)
 
 
 def with_new_chats(scopes: str) -> str:

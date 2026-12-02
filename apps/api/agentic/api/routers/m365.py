@@ -12,6 +12,8 @@ drafts (microsoft/assist.py): the draft fills the composer and the person edits 
 Send. Every send is audited (who, where; never the text).
 
 Mail:     GET /api/m365/mail, GET/POST /api/m365/mail/{id}[/read|/reply|/forward],
+          P163: X-M365-Mailbox (or ?mailbox=) opens a shared mailbox the person added
+          (GET/POST /api/m365/shared-mailboxes, DELETE .../{address}) with their own sign-in;
           GET /api/m365/mail/{id}/attachments/{aid}, POST .../save, POST /api/m365/mail/send
 Teams:    GET /api/m365/teams/chats, GET/POST /api/m365/teams/chats/{id}/messages,
           GET/POST /api/m365/teams/teams/{team}/channels/{channel}/posts,
@@ -47,11 +49,17 @@ from .microsoft import _channels_fail, _say, _teams_fail
 # P118: which of the person's own Microsoft accounts this request is for: the X-M365-Account
 # header (or ?account= on a plain link, e.g. an attachment); none means their main account.
 _PICKED: ContextVar[str] = ContextVar("m365_account", default="")
+# P163: a shared mailbox the person added under that account (X-M365-Mailbox, or ?mailbox=);
+# none: the account's own mailbox. Only the mail routes read it.
+_BOX: ContextVar[str] = ContextVar("m365_mailbox", default="")
+MAX_SHARED = 20
 
 
 async def _pick_account(request: Request) -> None:
     raw = request.headers.get("x-m365-account") or request.query_params.get("account") or ""
     _PICKED.set(raw.strip()[:40])
+    box = request.headers.get("x-m365-mailbox") or request.query_params.get("mailbox") or ""
+    _BOX.set(box.strip().lower()[:254])
 
 
 router = APIRouter(prefix="/api/m365", tags=["m365"], dependencies=[Depends(_pick_account)])
@@ -74,7 +82,47 @@ CHAT_FRESH, CHAT_KEEP = 8, 900  # one chat's latest messages (the page asks ever
 
 async def _mine(db: AsyncSession, principal: Principal) -> tuple[MicrosoftAccount, graph.Graph]:
     acct = await _own(db, principal)
-    return acct, await graph.for_account(db, acct)
+    return acct, _boxed(acct, await graph.for_account(db, acct))
+
+
+def shared_of(acct: MicrosoftAccount) -> list[dict[str, Any]]:
+    """P163: the shared mailboxes the person added under this account."""
+    got = (acct.prefs or {}).get("shared_mailboxes")
+    if not isinstance(got, list):
+        return []
+    return [b for b in got if isinstance(b, dict) and b.get("address")]
+
+
+def _shared_ok(acct: MicrosoftAccount) -> bool:
+    return auth.has_scope(acct.scopes or "", app.SHARED_MAIL_SCOPES[0])
+
+
+NOT_ALLOWED = (
+    "Allow shared mailboxes first: Microsoft asks you once to let this app open the shared "
+    "mailboxes you were given."
+)
+
+
+def _box_of(acct: MicrosoftAccount) -> str:
+    """P163: the shared mailbox this request is for ("" for the account's own), checked: one
+    the person added under this account, with shared mailboxes allowed."""
+    box = _BOX.get()
+    if not box or box == (acct.email or "").lower():
+        return ""
+    if box not in {str(b["address"]).lower() for b in shared_of(acct)}:
+        raise api_error(
+            status.HTTP_404_NOT_FOUND,
+            "mailbox_not_found",
+            "That shared mailbox is not added to your account here.",
+        )
+    if not _shared_ok(acct):
+        raise api_error(status.HTTP_409_CONFLICT, "shared_mail_not_allowed", NOT_ALLOWED)
+    return box
+
+
+def _boxed(acct: MicrosoftAccount, g: graph.Graph) -> graph.Graph:
+    box = _box_of(acct)
+    return g.at(box) if box else g
 
 
 async def _own(db: AsyncSession, principal: Principal) -> MicrosoftAccount:
@@ -154,6 +202,21 @@ def _fail(e: MicrosoftError) -> Exception:
     return api_error(status.HTTP_502_BAD_GATEWAY, "microsoft_error", _say(e))
 
 
+def _fail_send(e: MicrosoftError) -> Exception:
+    """P163: sending from a shared mailbox also needs Send As in Exchange (Full Access only
+    reads it)."""
+    box = _BOX.get()
+    if box and getattr(e, "status", 0) == 403:
+        return api_error(
+            status.HTTP_409_CONFLICT,
+            "send_as_needed",
+            "You can read {address} but not send as it yet. An admin gives you Send As (Microsoft "
+            "365 admin centre: Teams & groups > Shared mailboxes > {address} > Send as).",
+            address=box,
+        )
+    return _fail(e)
+
+
 async def _sent(
     db: AsyncSession, principal: Principal, action: str, target: str, **after: Any
 ) -> None:
@@ -193,8 +256,10 @@ async def mail_list(
         raise api_error(status.HTTP_400_BAD_REQUEST, "bad_folder", "That mail folder is not known.")
     acct = await _own(db, principal)
     query = q.strip()
+    box = _box_of(acct)  # P163: a shared mailbox, read with the same sign-in
 
     async def page(_a: MicrosoftAccount, gg: graph.Graph) -> dict[str, Any]:
+        gg = gg.at(box) if box else gg
         rows = await gg.folder_messages(folder, top=top, skip=skip, unread_only=unread, query=query)
         more = len(rows) >= top and not query
         return {
@@ -205,8 +270,10 @@ async def mail_list(
     try:
         if query:
             return {**await page(acct, await graph.for_account(db, acct)), "refreshing": False}
-        live = folder == "inbox" and await sync.webhooks_state(db, acct) == "live"
-        key = await _key(principal, "mail", acct, "mail", f"{folder}:{int(unread)}:{skip}:{top}")
+        live = not box and folder == "inbox" and await sync.webhooks_state(db, acct) == "live"
+        key = await _key(
+            principal, "mail", acct, "mail", f"{box}:{folder}:{int(unread)}:{skip}:{top}"
+        )
         await swr.release(db)
         got, stale = await swr.serve(
             key,
@@ -350,7 +417,7 @@ async def mail_reply(
         if body.send:
             await g.send_draft(str(d.get("id") or ""))
     except MicrosoftError as e:
-        raise _fail(e) from e
+        raise _fail_send(e) from e
     await changed(principal, acct, "mail")
     if body.send:
         await _sent(db, principal, "m365.mail_replied", message_id, reply_all=body.reply_all)
@@ -371,7 +438,7 @@ async def mail_forward(
         if body.send:
             await g.send_draft(str(d.get("id") or ""))
     except MicrosoftError as e:
-        raise _fail(e) from e
+        raise _fail_send(e) from e
     await changed(principal, acct, "mail")
     if body.send:
         await _sent(db, principal, "m365.mail_forwarded", message_id, to=len(to))
@@ -392,11 +459,141 @@ async def mail_send(
         if body.send:
             await g.send_draft(str(d.get("id") or ""))
     except MicrosoftError as e:
-        raise _fail(e) from e
+        raise _fail_send(e) from e
     await changed(principal, acct, "mail")
     if body.send:
         await _sent(db, principal, "m365.mail_sent", "new", to=len(to), cc=len(cc))
     return _draft_out(d, body.send)
+
+
+# ---------------------------------------------------------------- P163: shared mailboxes
+
+
+class SharedIn(BaseModel):
+    address: EmailStr
+
+
+def _shared_out(acct: MicrosoftAccount) -> dict[str, Any]:
+    return {
+        "account_id": acct.id,
+        "account_email": acct.email,
+        "allowed": _shared_ok(acct),
+        "items": [
+            {
+                "address": b["address"],
+                "name": b.get("name") or "",
+                "added_at": b.get("added_at"),
+                "unread": b.get("unread"),
+            }
+            for b in shared_of(acct)
+        ],
+    }
+
+
+@router.get("/shared-mailboxes")
+async def shared_mailboxes(
+    principal: Principal = Depends(require("read")),
+    db: AsyncSession = Depends(get_db),
+) -> dict[str, Any]:
+    """The shared mailboxes the person added under this account, and whether shared mailboxes
+    are allowed on its sign-in yet."""
+    return _shared_out(await _own(db, principal))
+
+
+@router.post("/shared-mailboxes", status_code=status.HTTP_201_CREATED)
+async def shared_mailbox_add(
+    body: SharedIn,
+    principal: Principal = Depends(require("read")),
+    db: AsyncSession = Depends(get_db),
+) -> dict[str, Any]:
+    """Add a shared mailbox the person was given access to in Exchange (Full Access). It is
+    opened at once with their own sign-in: kept only when Microsoft lets them read its inbox."""
+    acct = await _own(db, principal)
+    address = str(body.address).strip().lower()
+    if address == (acct.email or "").lower():
+        raise api_error(
+            status.HTTP_400_BAD_REQUEST, "own_mailbox", "That is this account's own mailbox."
+        )
+    if not _shared_ok(acct):
+        raise api_error(status.HTTP_409_CONFLICT, "shared_mail_not_allowed", NOT_ALLOWED)
+    have = shared_of(acct)
+    if any(str(b["address"]).lower() == address for b in have):
+        return _shared_out(acct)
+    if len(have) >= MAX_SHARED:
+        raise api_error(
+            status.HTTP_409_CONFLICT,
+            "too_many",
+            "At most {n} shared mailboxes per account.",
+            n=MAX_SHARED,
+        )
+    g = (await graph.for_account(db, acct)).at(address)
+    try:
+        inbox = await g.request(
+            "GET",
+            f"{g.root}/mailFolders/inbox",
+            params={"$select": "displayName,unreadItemCount,totalItemCount"},
+        )
+    except MicrosoftError as e:
+        if getattr(e, "status", 0) in (401, 403, 404):
+            raise api_error(
+                status.HTTP_400_BAD_REQUEST,
+                "no_access",
+                "{me} cannot open {address}. In Exchange, the mailbox must give {me} Full Access "
+                "(an admin does this in the Microsoft 365 admin centre: Teams & groups > Shared "
+                "mailboxes > Members). It can take up to an hour to work after it is given.",
+                me=acct.email,
+                address=address,
+            ) from e
+        raise _fail(e) from e
+    entry = {
+        "address": address,
+        "name": address.split("@", 1)[0],
+        "added_at": datetime.now(UTC).isoformat(),
+        "unread": int((inbox or {}).get("unreadItemCount") or 0),
+    }
+    acct.prefs = {**(acct.prefs or {}), "shared_mailboxes": [*have, entry]}
+    await audit.record(
+        db,
+        principal.workspace_id,
+        principal.actor,
+        "m365.shared_mailbox_added",
+        target=acct.id,
+        after={"address": address},
+    )
+    await db.commit()
+    await changed(principal, acct, "mail")
+    return _shared_out(acct)
+
+
+@router.delete("/shared-mailboxes/{address}")
+async def shared_mailbox_remove(
+    address: str,
+    principal: Principal = Depends(require("read")),
+    db: AsyncSession = Depends(get_db),
+) -> dict[str, Any]:
+    """Stop showing a shared mailbox here. Nothing changes in Exchange or in the mailbox."""
+    acct = await _own(db, principal)
+    want = address.strip().lower()
+    have = shared_of(acct)
+    keep = [b for b in have if str(b["address"]).lower() != want]
+    if len(keep) == len(have):
+        raise api_error(
+            status.HTTP_404_NOT_FOUND,
+            "mailbox_not_found",
+            "That shared mailbox is not added to your account here.",
+        )
+    acct.prefs = {**(acct.prefs or {}), "shared_mailboxes": keep}
+    await audit.record(
+        db,
+        principal.workspace_id,
+        principal.actor,
+        "m365.shared_mailbox_removed",
+        target=acct.id,
+        after={"address": want},
+    )
+    await db.commit()
+    await changed(principal, acct, "mail")
+    return _shared_out(acct)
 
 
 # ---------------------------------------------------------------- Teams chats

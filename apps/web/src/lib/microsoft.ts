@@ -284,6 +284,22 @@ export const myMailboxesQuery = queryOptions({
 
 /** "Add another Microsoft account": Microsoft's sign-in page, back on the Microsoft 365 page. */
 export const startAnotherConnect = () => api<{ url: string }>(`${MS_PATH}/connect`, "POST", { another: true });
+/** P163: allow opening shared mailboxes the person was given (Mail.ReadWrite.Shared, Mail.Send.Shared); back on the page. */
+export const startSharedMailConnect = () => api<{ url: string }>(`${MS_PATH}/connect`, "POST", { with_shared_mail: true });
+
+/** P163: the shared mailboxes the person added under the account shown (X-M365-Account). */
+export interface SharedMailboxes {
+  account_id: string;
+  account_email: string;
+  allowed: boolean;
+  items: { address: string; name: string; added_at: string | null; unread: number | null }[];
+}
+export const sharedMailboxesKey = (accountId: string | null) => ["microsoft", "shared-mailboxes", accountId ?? "main"] as const;
+export const getSharedMailboxes = () => api<SharedMailboxes>("/api/m365/shared-mailboxes");
+export const addSharedMailbox = (address: string) => api<SharedMailboxes>("/api/m365/shared-mailboxes", "POST", { address });
+export const removeSharedMailbox = (address: string) =>
+  api<SharedMailboxes>(`/api/m365/shared-mailboxes/${encodeURIComponent(address)}`, "DELETE");
+
 /** P142: connect a personal Microsoft account (Outlook.com, Hotmail, Live) as the main one. */
 export const startPersonalConnect = () => api<{ url: string }>(`${MS_PATH}/connect`, "POST", { personal: true });
 export const nameMsAccount = (id: string, label: string) => api<MsAccount>(`${MS_PATH}/accounts/${encodeURIComponent(id)}`, "PATCH", { label });

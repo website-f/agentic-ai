@@ -8,7 +8,7 @@
  */
 import { keepPreviousData, queryOptions, type QueryClient } from "@tanstack/react-query";
 
-import { api, m365AccountId } from "./api";
+import { api, m365AccountId, m365MailboxAddress } from "./api";
 import type { WorkMailApproval } from "./microsoft";
 
 // ------------------------------------------------------------------------------------- mail
@@ -92,7 +92,9 @@ export const markRead = (id: string, read = true) => api<{ read: boolean }>(`/ap
 export const attachmentUrl = (messageId: string, attachmentId: string) => {
   // P118: a plain link carries no header: the account picked goes in the address.
   const acct = m365AccountId();
-  return `/api/m365/mail/${enc(messageId)}/attachments/${enc(attachmentId)}${acct ? `?account=${enc(acct)}` : ""}`;
+  const box = m365MailboxAddress(); // P163: a shared mailbox picked
+  const q = [acct ? `account=${enc(acct)}` : "", box ? `mailbox=${enc(box)}` : ""].filter(Boolean).join("&");
+  return `/api/m365/mail/${enc(messageId)}/attachments/${enc(attachmentId)}${q ? `?${q}` : ""}`;
 };
 
 export const saveAttachment = (messageId: string, attachmentId: string) =>

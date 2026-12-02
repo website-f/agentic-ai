@@ -121,6 +121,12 @@ class Graph:
         self.tz = tz
         self.personal = personal
 
+    def at(self, address: str) -> "Graph":
+        """P163: the same sign-in on a shared mailbox it was given access to (/users/{address})."""
+        return Graph(
+            self._token, f"/users/{urllib.parse.quote(address)}", tz=self.tz, personal=False
+        )
+
     # ------------------------------------------------------------ plumbing
 
     def _url(self, path: str) -> str:

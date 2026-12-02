@@ -13,12 +13,30 @@ import { useEffect, useRef } from "react";
 import { toast } from "sonner";
 import { create } from "zustand";
 
-import { errorMessage, setM365Account } from "@/lib/api";
+import { errorMessage, setM365Account, setM365Mailbox } from "@/lib/api";
 import { m365Keys } from "@/lib/m365";
 import type { MailKind } from "@/lib/mail-kind";
 import { msAccountsQuery, myMailboxesQuery, startAnotherConnect, startMicrosoftConnect } from "@/lib/microsoft";
 
 const key = (userId: string) => `agentic.m365.account:${userId}`;
+const boxKey = (userId: string) => `agentic.m365.mailbox:${userId}`;
+
+function readBox(userId: string): string | null {
+  try {
+    return localStorage.getItem(boxKey(userId));
+  } catch {
+    return null;
+  }
+}
+
+function saveBox(userId: string, address: string | null) {
+  try {
+    if (address) localStorage.setItem(boxKey(userId), address);
+    else localStorage.removeItem(boxKey(userId));
+  } catch {
+    /* private mode: kept until the page reloads */
+  }
+}
 
 export function readPick(userId: string): string | null {
   try {
@@ -41,12 +59,15 @@ interface PickState {
   userId: string | null;
   /** An extra Microsoft account's id; null: the main account. */
   ms: string | null;
+  /** P163: a shared mailbox added under that account (its address); null: the account's own. */
+  box: string | null;
   /** Another email account shown (an IMAP account's id, or "google"); null: none. */
   other: string | null;
   /** The tab the person chose; null: the tab of what is shown. */
   tab: MailKind | null;
   load: (userId: string) => void;
   pickMs: (id: string | null) => void;
+  pickBox: (address: string | null) => void;
   pickOther: (id: string | null) => void;
   setTab: (tab: MailKind) => void;
 }
@@ -54,15 +75,24 @@ interface PickState {
 export const useMailboxPick = create<PickState>((set, get) => ({
   userId: null,
   ms: null,
+  box: null,
   other: null,
   tab: null,
   load: (userId) => {
-    if (get().userId !== userId) set({ userId, ms: readPick(userId), other: null, tab: null });
+    if (get().userId !== userId) set({ userId, ms: readPick(userId), box: readBox(userId), other: null, tab: null });
   },
   pickMs: (id) => {
     const { userId } = get();
-    if (userId) savePick(userId, id);
-    set({ ms: id, other: null, tab: null });
+    if (userId) {
+      savePick(userId, id);
+      saveBox(userId, null);
+    }
+    set({ ms: id, box: null, other: null, tab: null });
+  },
+  pickBox: (address) => {
+    const { userId } = get();
+    if (userId) saveBox(userId, address);
+    set({ box: address, other: null, tab: null });
   },
   pickOther: (id) => set({ other: id, tab: null }),
   setTab: (tab) => set({ tab }),
@@ -83,18 +113,26 @@ export function useM365Routing(userId: string, extraIds: string[] | undefined) {
   useEffect(() => load(userId), [load, userId]);
   // Until the accounts are known, the main account (an old pick may have been removed).
   const extraId = ms && extraIds?.includes(ms) ? ms : null;
+  const box = useMailboxPick((s) => s.box);
   const shown = useRef<string | null>(null);
   useEffect(() => {
     setM365Account(extraId);
-    if (shown.current === extraId) return; // the main account at first: nothing to reload
-    shown.current = extraId;
+    setM365Mailbox(box); // P163: a shared mailbox under that account, mail only
+    const now = `${extraId ?? ""}|${box ?? ""}`;
+    if (shown.current === null && now === "|") {
+      shown.current = now; // the main account at first: nothing to reload
+      return;
+    }
+    if (shown.current === now) return;
+    shown.current = now;
     void qc.resetQueries({ queryKey: m365Keys.all });
-  }, [extraId, qc]);
+  }, [extraId, box, qc]);
   // Speed: the main account's mail stays cached for the next visit; only an extra account's is
   // dropped (it must never show under the main account's keys elsewhere).
   useEffect(() => () => {
     setM365Account(null);
-    if (shown.current) void qc.resetQueries({ queryKey: m365Keys.all });
+    setM365Mailbox(null);
+    if (shown.current && shown.current !== "|") void qc.resetQueries({ queryKey: m365Keys.all });
   }, [qc]);
   return extraId;
 }

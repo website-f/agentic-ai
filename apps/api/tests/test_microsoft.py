@@ -423,6 +423,7 @@ async def test_connect_is_bound_to_the_starting_session(client, llm, temporal, m
         "channels_ok": False,  # P63: only once an admin turned on Teams channel posts
         "files_ok": False,  # P80: SharePoint reading (GRANTED has no Files.Read.All)
         "new_chats_ok": False,  # P102: new Teams chats (GRANTED has no Chat.Create)
+        "shared_mail_ok": False,  # P163: shared mailboxes (GRANTED has no Mail.ReadWrite.Shared)
         "channel_send_ok": False,  # P109: posting in channels (admin turns it on first)
         "approvals_ok": False,  # P109: Teams Approvals (admin consent first)
         "copilot_ok": False,  # P147: only after "Allow Microsoft 365 Copilot"

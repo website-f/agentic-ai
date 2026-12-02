@@ -226,6 +226,8 @@ class ConnectIn(BaseModel):
     another: bool = False
     # P142: connect a personal Microsoft account (Outlook.com, Hotmail, Live) as the main one.
     personal: bool = False
+    # P163: also allow reading and sending from shared mailboxes ("Allow shared mailboxes").
+    with_shared_mail: bool = False
 
 
 @router.post(f"{BASE}/connect")
@@ -257,6 +259,7 @@ async def microsoft_connect(
             with_copilot=bool(body and body.with_copilot),
             another=bool(body and body.another),
             personal=bool(body and body.personal),
+            with_shared_mail=bool(body and body.with_shared_mail),
         )
     except NotConfigured as e:
         raise api_error(status.HTTP_409_CONFLICT, "not_configured", str(e)) from e
@@ -362,12 +365,15 @@ async def microsoft_callback(
     files = await auth.started_with_files(state)
     chats = await auth.started_with_new_chats(state)
     copilot_ask = await auth.started_with_copilot(state)
+    shared_ask = await auth.started_with_shared_mail(state)
     another = await auth.started_another(state)
     extra: dict[str, str] = {}
     if copilot_ask:  # P147: "Allow Microsoft 365 Copilot" comes back to the Microsoft 365 page
         home, extra = "/mail", {"app": "mail"}
     elif files:  # P80: the Library's SharePoint reconnect comes back to the Library
         home = "/library"
+    elif shared_ask:  # P163: "Allow shared mailboxes" comes back to the Microsoft 365 page
+        home, extra = "/mail", {"app": "mail", "shared": "1"}
     elif chats:  # P102: "Allow new Teams chats" comes back to the Teams tab
         home, extra = "/mail", {"app": "teams"}
     elif another:  # P118: another account comes back to the Microsoft 365 page
@@ -402,6 +408,19 @@ async def microsoft_callback(
                 "Mail.Read, People.Read.All, OnlineMeetingTranscript.Read.All, Chat.Read, "
                 "ChannelMessage.Read.All, ExternalItem.Read.All) in the Azure portal > App "
                 "registrations > API permissions, then try again. Your sign-in and mail keep "
+                "working."
+            ),
+        )
+    if error and shared_ask:
+        # P163: shared mailboxes refused (often "Need admin approval"). Everything else keeps
+        # working as it was.
+        await auth.drop_state(state)
+        return back(
+            "error",
+            tr(
+                "Shared mailboxes were not allowed. Your Microsoft 365 admin can grant "
+                "Mail.ReadWrite.Shared and Mail.Send.Shared to this app (Azure portal > App "
+                "registrations > API permissions > Grant admin consent). Your own mail keeps "
                 "working."
             ),
         )
@@ -551,6 +570,7 @@ async def _account_answer(db: AsyncSession, principal: Any) -> dict[str, Any]:
             "channels_ok": False,
             "files_ok": False,
             "new_chats_ok": False,
+            "shared_mail_ok": False,
             "channel_send_ok": False,
             "approvals_ok": False,
             "copilot_ok": False,
@@ -587,6 +607,9 @@ async def _account_answer(db: AsyncSession, principal: Any) -> dict[str, Any]:
         # P102: may start a new Teams chat with anyone (a first message), after "Allow new
         # Teams chats" once. Replying in existing chats never needs it.
         "new_chats_ok": auth.has_scope(acct.scopes, app.CHAT_CREATE),
+        # P163: may open shared mailboxes they were given access to, after "Allow shared
+        # mailboxes" once.
+        "shared_mail_ok": auth.has_scope(acct.scopes, app.SHARED_MAIL_SCOPES[0]),
         # P109: may post and reply in Teams channels, and see Teams Approvals.
         "channel_send_ok": auth.has_scope(acct.scopes, app.CHANNEL_SEND_SCOPE),
         "approvals_ok": auth.has_scope(acct.scopes, app.APPROVALS_SCOPE),
@@ -898,7 +921,9 @@ async def microsoft_set_prefs(
     acct = await access.personal_account_of(db, principal.workspace_id, principal.user.id)
     if acct is None or acct.status == "disconnected":
         raise api_error(status.HTTP_404_NOT_FOUND, "not_connected", "Connect Outlook first.")
-    acct.prefs = body.model_dump()
+    # P163: the shared mailboxes kept beside the mail rules are not part of this form.
+    keep = {k: v for k, v in (acct.prefs or {}).items() if k == "shared_mailboxes"}
+    acct.prefs = {**body.model_dump(), **keep}
     await db.commit()
     return mail_rules.personal_effective(acct.prefs)
 

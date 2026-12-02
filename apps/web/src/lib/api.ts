@@ -39,6 +39,16 @@ export function m365AccountId(): string | null {
   return m365Account;
 }
 
+/** P163: a shared mailbox the person added under that account (its address; null: the account's
+ * own mailbox). Sent with every /api/m365 call as X-M365-Mailbox; only the mail routes read it. */
+let m365Mailbox: string | null = null;
+export function setM365Mailbox(address: string | null): void {
+  m365Mailbox = address;
+}
+export function m365MailboxAddress(): string | null {
+  return m365Mailbox;
+}
+
 export async function api<T>(path: string, method: Method = "GET", body?: unknown): Promise<T> {
   const init: RequestInit = { method, credentials: "same-origin", headers: langHeader() };
   if (method !== "GET") {
@@ -48,6 +58,9 @@ export async function api<T>(path: string, method: Method = "GET", body?: unknow
   }
   if (m365Account && path.startsWith("/api/m365/")) {
     init.headers = { ...(init.headers as Record<string, string>), "x-m365-account": m365Account };
+  }
+  if (m365Mailbox && path.startsWith("/api/m365/") && !path.startsWith("/api/m365/shared-mailboxes")) {
+    init.headers = { ...(init.headers as Record<string, string>), "x-m365-mailbox": m365Mailbox };
   }
 
   let res: Response;
