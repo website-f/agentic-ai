@@ -23,7 +23,7 @@ import {
   UsersThreeIcon,
   XIcon,
 } from '@phosphor-icons/react';
-import type { api } from '../api';
+import { api } from '../api';
 import { useApp } from '../App';
 import { office, officeFetch } from '../api/office';
 import { onStructureChanged, structure, structureChanged, type OrgUnitRow, type PositionRow, type Structure, type StructureMember, type UnitKind, type WorkGroup } from '../api/structure';
@@ -32,6 +32,7 @@ import { Avatar } from '../kit';
 import { Select } from '../SearchSelect';
 import { Chip, Drawer, ErrorNotice, useAction, useLoad } from '../ui';
 import { CompaniesTree } from './OrgCompanies';
+import { postKeyOf } from './StaffPostsChart';
 import { openMember } from './office/member-route';
 import { ROLES, roleLabel } from './office/shared';
 import type { ChartMemory } from './org-memory';
@@ -389,9 +390,12 @@ function baseName(s: string | null | undefined): string {
     .trim();
 }
 
-function matchPrima(prima: PrimaUnit[], m: Model): { byUnit: Map<string, PrimaUnit[]>; rest: PrimaUnit[] } {
+function matchPrima(prima: PrimaUnit[], m: Model): { byUnit: Map<string, PrimaUnit[]>; rest: PrimaUnit[]; loose: OrgUnitRow[] } {
   const byUnit = new Map<string, PrimaUnit[]>();
   const rest: PrimaUnit[] = [];
+  // P166: units found only by their name without a note or Sdn Bhd (the central companies): still shown under
+  // "Other Prima units" where people look for them, as full boxes.
+  const loose: OrgUnitRow[] = [];
   for (const pu of prima) {
     const names = [pu.label, pu.standardLabel ?? ''].map(norm).filter(Boolean);
     let hit = PRIMA_TO_UNIT[pu.key] ? m.byKey.get(PRIMA_TO_UNIT[pu.key]) : undefined;
@@ -404,12 +408,15 @@ function matchPrima(prima: PrimaUnit[], m: Model): { byUnit: Map<string, PrimaUn
       // without Sdn Bhd / Bhd / Berhad, and only when exactly one unit has that name.
       const bases = [pu.label, pu.standardLabel ?? ''].map(baseName).filter((b) => b.length >= 5);
       const found = m.s.units.filter((u) => bases.includes(baseName(u.name)) || (!!u.name_ms && bases.includes(baseName(u.name_ms))));
-      if (found.length === 1) hit = found[0];
+      if (found.length === 1) {
+        hit = found[0];
+        if (!loose.includes(hit)) loose.push(hit);
+      }
     }
     if (hit) push(byUnit, hit.id, pu);
     else rest.push(pu);
   }
-  return { byUnit, rest };
+  return { byUnit, rest, loose };
 }
 
 function hueOf(key: string): number {
@@ -483,7 +490,7 @@ function useTreeX(st: StructureState, prima: PrimaBridge) {
   const m = st.model!;
   const names = useNames();
   const act = useAction();
-  const { byUnit, rest } = useMemo(() => matchPrima(prima.units, m), [prima.units, m]);
+  const { byUnit, rest, loose } = useMemo(() => matchPrima(prima.units, m), [prima.units, m]);
   const x: X = {
     st,
     m,
@@ -530,12 +537,12 @@ function useTreeX(st: StructureState, prima: PrimaBridge) {
       void act.run(() => structure.updateGroup(g.id, { lead_user_id: userId }), 'Reporting line saved.');
     },
   };
-  return { x, act, rest };
+  return { x, act, rest, loose };
 }
 
 export function StructureTree({ st, prima }: { st: StructureState; prima: PrimaBridge }) {
   const m = st.model!;
-  const { x, act, rest } = useTreeX(st, prima);
+  const { x, act, rest, loose } = useTreeX(st, prima);
   const roots = m.subUnits.get('') ?? [];
   // P164: a Prima unit the chart has no box for gets one (a department under the group at the top), named the same
   // so it joins up: roles, people, adding members and reporting lines like every other department.
@@ -561,7 +568,7 @@ export function StructureTree({ st, prima }: { st: StructureState; prima: PrimaB
         {roots.map((u) => (
           <UnitTree key={u.id} u={u} depth={0} x={x} />
         ))}
-        {rest.length > 0 && (
+        {(rest.length > 0 || loose.length > 0) && (
           <div className="oc-node">
             <div className="oc-box oc-group" style={{ '--oc-h': 200 } as CSSProperties}>
               <span className="oc-band" aria-hidden="true" />
@@ -569,7 +576,7 @@ export function StructureTree({ st, prima }: { st: StructureState; prima: PrimaB
                 <div className="oc-box-text">
                   <strong className="oc-name">Other Prima units</strong>
                   <span className="oc-role">Departments and central companies kept in Prima</span>
-                  {x.edit && (
+                  {x.edit && rest.length > 0 && (
                     <button type="button" className="btn btn-sm btn-primary oc-setup" disabled={act.busy} aria-busy={act.busy || undefined} onClick={setUp}>
                       {act.busy ? 'Setting up…' : 'Set up like the other departments'}
                     </button>
@@ -584,6 +591,11 @@ export function StructureTree({ st, prima }: { st: StructureState; prima: PrimaB
             </div>
             <span className="oc-stem" aria-hidden="true" />
             <ul className="oc-kids oc-wrap">
+              {loose.map((u) => (
+                <li key={u.id}>
+                  <UnitTree u={u} depth={1} x={x} />
+                </li>
+              ))}
               {rest.map((u) => (
                 <li key={u.key}>{prima.renderUnit(u)}</li>
               ))}
@@ -1314,6 +1326,13 @@ function HoldersForm({ st, m, prima, pos, onClose }: { st: StructureState; m: Mo
   const boss = pos.reports_to_id ? m.pos.get(pos.reports_to_id) : undefined;
   const others = m.s.members.filter((x) => x.position_id !== pos.id).sort((a, b) => a.name.localeCompare(b.name));
   const unit = m.unit.get(pos.unit_id);
+  // P166: the Prima post this role is (Staff posts): its duties and what it approves, beside the role.
+  const posts = useLoad(() => api.orgPosts().catch(() => null), []);
+  const post = useMemo(() => {
+    const rows = posts.data?.rows ?? [];
+    const key = postKeyOf(pos, rows);
+    return key ? (rows.find((r) => r.key === key) ?? null) : null;
+  }, [posts.data, pos]);
   return (
     <div className="org-form">
       <ErrorNotice error={act.error} />
@@ -1348,6 +1367,20 @@ function HoldersForm({ st, m, prima, pos, onClose }: { st: StructureState; m: Mo
           <>
             <dt>Duties</dt>
             <dd className="oc-duties">{pos.duties}</dd>
+          </>
+        )}
+        {post && (
+          <>
+            <dt>Prima post</dt>
+            <dd>
+              <strong>{post.label}</strong>
+              <ul className="oc-post-duties">
+                {post.duties.map((d) => (
+                  <li key={d}>{d}</li>
+                ))}
+              </ul>
+              {post.approves.length > 0 && <p className="muted small">{`Approves or decides: ${post.approves.join('; ')}.`}</p>}
+            </dd>
           </>
         )}
       </dl>

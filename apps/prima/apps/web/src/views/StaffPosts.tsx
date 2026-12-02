@@ -12,6 +12,7 @@ import {
   useLoad,
 } from "../ui";
 import { Kpis } from '../kpis';
+import { OrgChartPosts, chartPeopleByPost, useChartHolders } from './StaffPostsChart';
 
 /**
  * Staff posts (Fauzan, 28 Nov 2026: "Staff mapping so we can set what staff for what post. What it need to do. What
@@ -55,6 +56,11 @@ export function StaffPosts() {
 }
 
 function Screen({ m, reload }: { m: Map; reload: () => void }) {
+  // P166: the org chart's roles and holders, beside Prima's posts.
+  const chart = useChartHolders();
+  const byPost = useMemo(() => chartPeopleByPost(chart.s, m.rows), [chart.s, m.rows]);
+  const onChart = (key: string) => (byPost.get(key) ?? []).map((p) => p.name);
+  const onChartOnly = (r: PostRow) => !r.filled && onChart(r.key).length > 0;
   const [group, setGroup] = useState<"all" | PostRow["group"]>("all");
   const [find, setFind] = useState("");
   const [open, setOpen] = useState<string | null>(null);
@@ -68,13 +74,14 @@ function Screen({ m, reload }: { m: Map; reload: () => void }) {
         (r) =>
           (group === "all" || r.group === group) &&
           (!q ||
-            `${r.label} ${r.unit} ${r.holders.map((h) => `${h.name} ${h.title}`).join(" ")}`
+            `${r.label} ${r.unit} ${r.holders.map((h) => `${h.name} ${h.title}`).join(" ")} ${onChart(r.key).join(" ")}`
               .toLowerCase()
               .includes(q)),
       ),
-    [m, group, q],
+    [m, group, q, byPost],
   );
-  const vacant = m.rows.filter((r) => r.status === "vacant").length;
+  const vacant = m.rows.filter((r) => r.status === "vacant" && !onChartOnly(r)).length;
+  const fromChart = m.rows.filter(onChartOnly).length;
   const short = m.rows.filter((r) => r.status === "short").length;
   return (
     <>
@@ -105,6 +112,7 @@ function Screen({ m, reload }: { m: Map; reload: () => void }) {
         <Kpis>
           <Kpi label="Posts" value={m.rows.length} />
           <Kpi label="Vacant" value={vacant} tone={vacant ? "crit" : "ok"} />
+          {fromChart > 0 && <Kpi label="Filled on the org chart" value={fromChart} tone="info" />}
           <Kpi
             label="Short of plan"
             value={short}
@@ -163,13 +171,14 @@ function Screen({ m, reload }: { m: Map; reload: () => void }) {
                     style={{ gap: 6, flexWrap: "wrap", alignItems: "center" }}
                   >
                     <strong>{r.label}</strong>{" "}
-                    <Chip tone={STATUS[r.status].tone}>
-                      {STATUS[r.status].text}
+                    <Chip tone={onChartOnly(r) ? "info" : STATUS[r.status].tone}>
+                      {onChartOnly(r) ? "On the org chart" : STATUS[r.status].text}
                     </Chip>
                   </div>
                   <div className="small muted">{`${r.unit} · reports to ${r.reportsTo.join(" or ") || "nobody (top)"} · planned ${r.planned ?? "not set"}`}</div>
                   <div className="small">
-                    {r.holders.map((h) => h.name).join(", ") || "Nobody"}
+                    {r.holders.map((h) => h.name).join(", ") ||
+                      (onChart(r.key).length ? `On the org chart: ${onChart(r.key).join(", ")}` : "Nobody")}
                     {r.hiddenHolders > 0
                       ? ` (+${r.hiddenHolders} outside your line)`
                       : ""}
@@ -219,8 +228,8 @@ function Screen({ m, reload }: { m: Map; reload: () => void }) {
                         >
                           {r.level > 0 && !q && group === "all" ? "└ " : ""}
                           <strong>{r.label}</strong>{" "}
-                          <Chip tone={STATUS[r.status].tone}>
-                            {STATUS[r.status].text}
+                          <Chip tone={onChartOnly(r) ? "info" : STATUS[r.status].tone}>
+                            {onChartOnly(r) ? "On the org chart" : STATUS[r.status].text}
                           </Chip>
                         </td>
                         <td>{r.unit}</td>
@@ -243,7 +252,20 @@ function Screen({ m, reload }: { m: Map; reload: () => void }) {
                           {r.hiddenHolders > 0 && (
                             <div className="muted">{`${r.hiddenHolders} outside your line`}</div>
                           )}
-                          {!r.filled && <span className="muted">Nobody</span>}
+                          {!r.filled &&
+                            (onChart(r.key).length ? (
+                              <div title="Placed in this role on the org chart; their Prima post is not set yet.">
+                                {(byPost.get(r.key) ?? []).map((p) => (
+                                  <div key={`${p.name}|${p.role}|${p.unit}`}>
+                                    {p.name}
+                                    <span className="muted">{` (${p.unit})`}</span>
+                                  </div>
+                                ))}
+                                <Chip tone="info">From the org chart</Chip>
+                              </div>
+                            ) : (
+                              <span className="muted">Nobody</span>
+                            ))}
                         </td>
                         <td>
                           {r.holders.reduce((n, h) => n + h.underCount, 0) ||
@@ -283,6 +305,7 @@ function Screen({ m, reload }: { m: Map; reload: () => void }) {
           )}
         </div>
       </section>
+      {chart.s && <OrgChartPosts s={chart.s} />}
       {m.checks.length > 0 && <Checks m={m} />}
       <Sectors m={m} onDone={reload} />
       <Raci m={m} />

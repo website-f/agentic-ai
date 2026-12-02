@@ -1782,3 +1782,9 @@ button.oc-team-open:focus-visible strong {
   justify-self: start;
   white-space: normal;
 }
+
+/* P166: the Prima post a role is, with its duties. */
+.oc-post-duties {
+  margin: 4px 0 2px;
+  padding-left: 18px;
+}

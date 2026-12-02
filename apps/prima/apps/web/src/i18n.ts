@@ -9131,6 +9131,19 @@ const ROWS: Row[] = [
   ['Work email set', 'E-mel kerja ditetapkan', null],
   ['Work or school account', 'Akaun kerja atau sekolah', null],
   ['their report', 'laporan mereka', null],
+  // P166: Staff posts and the org chart, linked
+  ['From the org chart', 'Daripada carta organisasi', null],
+  ['Who holds each role on the org chart, unit by unit, as it is now. Changes on the org chart show here at once. A Prima post (above) is set separately, because it changes what the person may do in Prima.', 'Siapa memegang setiap peranan dalam carta organisasi, unit demi unit, seperti sekarang. Perubahan dalam carta organisasi dipaparkan di sini serta-merta. Jawatan Prima (di atas) ditetapkan berasingan, kerana ia mengubah apa yang boleh dilakukan oleh orang itu dalam Prima.', null],
+  ['Roles on the chart', 'Peranan dalam carta', null],
+  ['Roles filled', 'Peranan diisi', null],
+  ['People placed', 'Orang yang diletakkan', null],
+  ['Find on the org chart', 'Cari dalam carta organisasi', null],
+  ['Find a unit, role or name', 'Cari unit, peranan atau nama', null],
+  ['Only roles someone holds', 'Hanya peranan yang dipegang seseorang', null],
+  ['Filled on the org chart', 'Diisi dalam carta organisasi', null],
+  ['On the org chart', 'Dalam carta organisasi', null],
+  ['Prima post', 'Jawatan Prima', null],
+  ['Placed in this role on the org chart; their Prima post is not set yet.', 'Diletakkan dalam peranan ini dalam carta organisasi; jawatan Prima mereka belum ditetapkan.', null],
   // P164: Prima units the chart had no box for
   ['Set up like the other departments', 'Sediakan seperti jabatan lain', null],
   ['Setting up…', 'Sedang menyediakan…', null],
@@ -9843,6 +9856,7 @@ const PATTERNS: Pat[] = [
   [/^(\d+) placed\.$/, (m, x) => (x ? `${m[1]} dah diletak.` : `${m[1]} diletakkan.`)],
   [/^(\d+) placed, (\d+) skipped\.$/, (m, x) => (x ? `${m[1]} dah diletak, ${m[2]} dilangkau.` : `${m[1]} diletakkan, ${m[2]} dilangkau.`)],
   [/^(\d+) units set up like the other departments\.$/, (m) => `${m[1]} unit disediakan seperti jabatan lain.`],
+  [/^On the org chart: (.+)$/, (m) => `Dalam carta organisasi: ${m[1]}`],
   // P161: counted phrases on Sign-in and usage's Microsoft 365 work accounts
   [/^(\d+) of (\d+) people bound a Microsoft 365 account\. Pick a domain or an account to see who bound it\.$/, (m) => `${m[1]} daripada ${m[2]} orang telah mengikat akaun Microsoft 365. Pilih domain atau akaun untuk melihat siapa yang mengikatnya.`],
   [/^Accounts bound by more than one person \((\d+)\)$/, (m) => `Akaun yang diikat oleh lebih daripada seorang (${m[1]})`],
