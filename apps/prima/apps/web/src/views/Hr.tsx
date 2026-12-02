@@ -24,6 +24,7 @@ import { AttendanceReportsSummary } from './AttendanceReports';
 import { hrKeeps, isOwnerAdmin, p91MayImport } from '@prima/core';
 import { AddImportMenu, jumpTo } from './AddImportMenu';
 import '../styles/people.css';
+import { FromLibraryPanel } from './office/library/FromLibraryPanel';
 
 /** The HR work queues, grouped; each group hides itself (and its jump link) when none of its panels apply to this user. */
 const GROUPS: { id: string; title: string; sub: string }[] = [
@@ -171,6 +172,8 @@ export function HrView() {
           </>
         }
       />
+      {/* P170 (Fitri, 2 Dec 2026): the papers already uploaded to the Library that belong on this page. */}
+      <FromLibraryPanel topic="staff" title="Staff papers in the Library" />
       <Stats>
         <Stat label="Staff (companies with data)" value={sum('staff')} icon={<UsersThreeIcon />} tone="info" />
         <Stat label="Cannot work today" value={sum('blocked')} tone={sum('blocked') ? 'crit' : 'ok'} note="A rule blocks them" icon={<ProhibitIcon />} />

@@ -457,7 +457,11 @@ async def library_places(
     g = grants.of(principal)
     if not sc.everything and not (g is not None and g.all_companies):
         given = sorted(g.companies) if g is not None else []
-        bq = bq.where(or_(sc.branch_col(Branch.id), Branch.id.in_(given)))
+        # P170: a Unit HOD finds the companies given to them, not their own (their units above).
+        own = grants.units_only(principal)
+        bq = bq.where(
+            Branch.id.in_(given) if own else or_(sc.branch_col(Branch.id), Branch.id.in_(given))
+        )
     branches = (await db.scalars(bq.order_by(Branch.name))).all()
     depts: dict[str, list[str]] = {}
     if branches:

@@ -844,6 +844,9 @@ export interface Api extends ConnectionsClient, ExtractionClient, DraftHelpClien
   saveContributionFile(input: { companyId: string; period: string; fileName: string; employerCode: string; mycoid: string; rows: unknown[] }): Promise<R<'saveContributionFile'>>;
   contributionFile(companyId: string, id: string): Promise<R<'contributionFile'>>;
   contributionFileDownloaded(companyId: string, id: string, kind: 'perkeso_txt' | 'perkeso_xlsm' | 'check_csv' | 'epf_csv'): Promise<unknown>;
+  /** P170: a processed (locked) file is only marked submitted, or withdrawn with a reason for a correction. */
+  contributionFileSubmitted(companyId: string, id: string, input: { to: 'perkeso' | 'epf'; ref: string }): Promise<unknown>;
+  withdrawContributionFile(companyId: string, id: string, reason: string): Promise<unknown>;
   finBoard(): Promise<FinBoard>;
   contracts(): Promise<ContractBoard>;
   branchBoard(): Promise<BranchBoard>;

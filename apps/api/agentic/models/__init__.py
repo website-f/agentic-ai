@@ -2501,6 +2501,9 @@ from ..org.models import DepartmentHead, FileHandoff, PersonRequest  # noqa: E40
 # P145: the group structure, units and positions (org/structure_models.py).
 from ..org.structure_models import OrgPosition, OrgUnit, OrgWorkGroup  # noqa: E402, F401
 
+# P170: each member's pay lines: salary, allowances, bonuses, deductions (pay/models.py).
+from ..pay.models import MemberPayItem  # noqa: E402, F401
+
 # P127: the organization hierarchy kept in step with Prima's org chart (prima/org_sync.py).
 from ..prima.org_sync_models import PrimaOrgSync, PrimaOrgSyncRun  # noqa: E402, F401
 

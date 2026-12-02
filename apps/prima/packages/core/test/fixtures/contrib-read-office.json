@@ -633,7 +633,7 @@
   "id": "cf-fixture",
   "companyId": "pwvsb",
   "period": "2026-11",
-  "fileName": "AI draft: gaji.csv",
+  "fileName": "AI: gaji.csv",
   "employerCode": "E12345678901",
   "mycoid": "",
   "by": "PWVSB HR",
@@ -656,6 +656,9 @@
   },
   "status": "checked",
   "downloads": [],
+  "lockedAt": "2026-11-24T10:00:00+08:00",
+  "submissions": [],
+  "withdrawn": null,
   "rows": [
    {
     "row": 4,

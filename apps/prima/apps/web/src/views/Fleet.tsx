@@ -15,6 +15,7 @@ import { VehicleRentalsPanel } from './VehicleRentals';
 import { FuelUsagePanel, MyFuel } from './FuelUsage';
 import '../styles/ops.css';
 import { FleetRecordsPanel, FleetToday } from './FleetRecords';
+import { FromLibraryPanel } from './office/library/FromLibraryPanel';
 
 /**
  * Fleet (Fauzan, 26 Oct 2026). The head of Transport monitors every company vehicle and is reminded of renewals,
@@ -129,6 +130,8 @@ export function FleetView() {
           </>
         }
       />
+      {/* P170 (Fitri, 2 Dec 2026): the papers already uploaded to the Library that belong on this page. */}
+      <FromLibraryPanel topic="vehicles" />
       {data.board.length > 0 && (
         <Stats>
           {full && (

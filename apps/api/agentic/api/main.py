@@ -133,7 +133,12 @@ async def _lifespan_parts():
     from ..org import structure as org_structure
 
     structure = asyncio.create_task(org_structure.run_at_startup())
+    # P170: the Library units the office makes itself (Warehouse Inventory, Asset Prisma, ...).
+    from ..knowledge import library_units
+
+    units = asyncio.create_task(library_units.run_at_startup())
     yield
+    units.cancel()
     structure.cancel()
     pack.cancel()
     await tunnel.stop()
@@ -622,6 +627,13 @@ from .routers import member_permissions as member_permissions_router  # noqa: E4
 
 app.include_router(member_permissions_router.router)
 
+# P170: one member's pay (salary, allowances, bonuses, deductions) and reading it from a file.
+from .routers import member_pay as member_pay_router  # noqa: E402
+
+RAW_UPLOAD_PATHS.add(member_pay_router.UPLOAD_PATH)  # the file is the body
+
+app.include_router(member_pay_router.router)
+
 # P112: a Prima person and the office's members (who they are here, or add them).
 from .routers import prima_members as prima_members_router  # noqa: E402
 
@@ -661,6 +673,16 @@ app.include_router(role_preview_router.router)
 from .routers import prima_master as prima_master_router  # noqa: E402
 
 app.include_router(prima_master_router.router)
+
+# P170: Library files for Prima's pages and Library files that look like Prima records.
+from .routers import library_topics as library_topics_router  # noqa: E402
+
+app.include_router(library_topics_router.router)
+
+# P170: a member's Library entry (the units and companies of the Library they reach).
+from .routers import library_entry as library_entry_router  # noqa: E402
+
+app.include_router(library_entry_router.router)
 
 # P94: only the API process holds the PC sockets (devices/hub.py); the worker reaches them
 # through /internal/devices/*. Set here, not when a module is imported.

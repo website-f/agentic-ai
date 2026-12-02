@@ -167,6 +167,10 @@ async def _read_file(ctx: ToolContext, args: dict[str, Any]) -> str:
     if f.status == "reading":
         return f"{f.name} is still being read. Try again in a minute."
     text = await ctx.db.scalar(select(DocFile.text).where(DocFile.id == f.id)) or ""
+    if f.sensitive:  # P170: nothing is held back; the values the scan found stay hidden
+        from ..intake import scan
+
+        text = scan.mask(text)
     head = service.file_line(f, service.today_in(ctx.workspace.timezone))
     if f.fields:
         head += "\nKey facts: " + "; ".join(f"{k}: {v}" for k, v in f.fields.items())

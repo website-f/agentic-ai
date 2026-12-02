@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import {
   ArrowLeftIcon,
+  ArrowLineUpIcon,
   ArrowsClockwiseIcon,
   ArrowsInIcon,
   ArrowsOutIcon,
@@ -25,6 +26,7 @@ import '../styles/org-canvas.css';
 import { CompaniesTree } from './OrgCompanies';
 import { MyPlaceView } from './OrgMyPlace';
 import { CompanyStructure, StructurePanels, StructureTree, useStructure, type PrimaBridge } from './OrgStructure';
+import { useOrgCamera } from './org-camera';
 import { canvas, clearChartReturn, saveChart, takeChartReturn } from './org-memory';
 
 /**
@@ -54,9 +56,6 @@ function membersOf(u: Unit, people: Person[]): Person[] {
 }
 
 const TEAM_BOX = 6;
-const MIN = 0.2;
-const MAX = 1.8;
-const clamp = (n: number, a: number, b: number) => Math.min(b, Math.max(a, n));
 
 const HOW: Record<Person['how'], { tone: 'ok' | 'info' | 'warn' | 'neutral'; text: string }> = {
   set: { tone: 'info', text: 'Set by a head' },
@@ -127,13 +126,12 @@ export function OrgCanvas({
   /** Drawers opened from the chart, drawn inside it so they sit above the canvas. */
   children?: ReactNode;
 }) {
-  const view = useRef<HTMLDivElement>(null);
-  const inner = useRef<HTMLDivElement>(null);
   // P146: back from a member's page opened here, the chart is where it was (view, zoom and pan, open boxes, Unsorted).
   const [memory] = useState(takeChartReturn);
-  const [t, setT] = useState(() => memory?.t ?? { s: 1, x: 0, y: 0 });
-  const tRef = useRef(t);
-  tRef.current = t;
+  // P170: "more like an advanced editor ... smooth and fast": the move and zoom live in the camera (org-camera.ts), written
+  // straight to the canvas, so moving never draws the tree again.
+  const snapshot = useRef<() => void>(() => undefined);
+  const camera = useOrgCamera(memory?.t ?? null, () => snapshot.current());
   const [focus, setFocus] = useState<string | null>(null);
   const [q, setQ] = useState('');
   // P129: Prima's own structure (its departments and central companies, each with its head and deputy) or the lines.
@@ -153,7 +151,8 @@ export function OrgCanvas({
     } catch {
       /* this browser only */
     }
-    requestAnimationFrame(() => requestAnimationFrame(() => fitWidth()));
+    // P170: the new view's top fitted before it is painted (and again while it settles), not on the old one.
+    camera.requestFit('roots', false);
   };
   const canAddUnder = useMemo(() => new Set(c.managerChoices.map((m) => m.id)), [c]);
   const movable = useMemo(() => c.people.some((p) => p.canMove), [c]);
@@ -188,12 +187,16 @@ export function OrgCanvas({
     else n.add(id);
     return n;
   });
+  // P170 (Fitri: "When I Open all or Close all ... make it automatically go to the root items"): once the new layout is
+  // drawn the chart glides to its top, fitted to the width when it can be.
   const openAll = () => {
+    camera.requestFit('roots', true);
     setClosed(new Set());
     setOpenUnits(new Set(c.units.map((u) => u.key)));
     st.openAll();
   };
   const closeAll = () => {
+    camera.requestFit('roots', true);
     setClosed(new Set(c.people.filter((p) => (kids.get(p.id) ?? []).length).map((p) => p.id)));
     setOpenUnits(new Set());
     st.closeAll();
@@ -202,130 +205,42 @@ export function OrgCanvas({
   const st = useStructure(memory);
 
   // ---------- moving and zooming ----------
-  const zoomAt = useCallback((factor: number, cx?: number, cy?: number) => {
-    const el = view.current;
-    if (!el) return;
-    const r = el.getBoundingClientRect();
-    const px = cx ?? r.width / 2;
-    const py = cy ?? r.height / 2;
-    setT((o) => {
-      const s = clamp(o.s * factor, MIN, MAX);
-      return { s, x: px - ((px - o.x) * s) / o.s, y: py - ((py - o.y) * s) / o.s };
-    });
-  }, []);
-
-  const fit = useCallback(() => {
-    const el = view.current;
-    const box = inner.current;
-    if (!el || !box) return;
-    const w = box.offsetWidth;
-    const h = box.offsetHeight;
-    const vw = el.clientWidth;
-    const vh = el.clientHeight;
-    const s = clamp(Math.min((vw - 48) / w, (vh - 48) / h, 1), MIN, 1);
-    setT({ s, x: (vw - w * s) / 2, y: Math.max(24, (vh - h * s) / 2) });
-  }, []);
-
-  /** Moves the canvas so this person's box is in view, a little above the middle. */
-  const centerOn = useCallback((id: string) => {
-    const el = view.current;
-    const box = inner.current;
-    const node = box?.querySelector<HTMLElement>(`[data-pid="${CSS.escape(id)}"]`);
-    if (!el || !box || !node) return;
-    const { s: old } = tRef.current;
-    const br = box.getBoundingClientRect();
-    const nr = node.getBoundingClientRect();
-    const x = (nr.left - br.left) / old;
-    const y = (nr.top - br.top) / old;
-    const s = Math.max(old, 0.85);
-    setT({ s, x: el.clientWidth / 2 - (x + nr.width / old / 2) * s, y: el.clientHeight * 0.35 - y * s });
-  }, []);
-
-  // Start: the top of the chart in the middle, at a size that shows the width (not smaller than 60%).
-  const fitWidth = useCallback(() => {
-    const el = view.current;
-    const box = inner.current;
-    if (!el || !box) return;
-    const s = clamp(Math.min((el.clientWidth - 48) / box.offsetWidth, 1), 0.6, 1);
-    setT({ s, x: (el.clientWidth - box.offsetWidth * s) / 2, y: 28 });
-  }, []);
-  const started = useRef(false);
+  // P170: a fresh chart opens at its top, fitted before it is painted; every render after a change keeps the box last
+  // touched on its spot (or runs the fit asked for) before the change is painted.
   useLayoutEffect(() => {
-    if (started.current) return;
-    started.current = true;
-    if (!memory) fitWidth();
-  }, [fitWidth, memory]);
+    if (!memory) camera.requestFit('roots', false);
+  }, [camera, memory]);
+  const ready = !!st.model;
+  useLayoutEffect(() => {
+    // The structure arrived after the view was fitted on "Loading the structure…": fit what is there now.
+    if (ready && (mode === 'units' || mode === 'companies')) camera.refitIfUntouched();
+  }, [ready]); // eslint-disable-line react-hooks/exhaustive-deps
+  useLayoutEffect(() => camera.afterCommit());
 
-  // The wheel zooms at the pointer (the page itself does not scroll under the canvas).
-  useEffect(() => {
-    const el = view.current;
-    if (!el) return;
-    const onWheel = (e: WheelEvent) => {
-      e.preventDefault();
-      const r = el.getBoundingClientRect();
-      if (e.ctrlKey || Math.abs(e.deltaY) >= Math.abs(e.deltaX)) zoomAt(Math.exp(-e.deltaY * (e.ctrlKey ? 0.01 : 0.0018)), e.clientX - r.left, e.clientY - r.top);
-      else setT((o) => ({ ...o, x: o.x - e.deltaX }));
-    };
-    el.addEventListener('wheel', onWheel, { passive: false });
-    return () => el.removeEventListener('wheel', onWheel);
-  }, [zoomAt]);
-
-  // Dragging the background moves; two fingers pinch to zoom.
-  const pts = useRef(new Map<number, { x: number; y: number }>());
-  const last = useRef<{ x: number; y: number; d: number } | null>(null);
-  const down = (e: ReactPointerEvent<HTMLDivElement>) => {
-    if ((e.target as HTMLElement).closest('button, a, input, select, textarea, .oc-menu, [draggable="true"]')) return;
-    if (e.pointerType === 'mouse' && e.button !== 0) return;
-    view.current?.setPointerCapture(e.pointerId);
-    pts.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
-    last.current = null;
-  };
-  const move = (e: ReactPointerEvent<HTMLDivElement>) => {
-    if (!pts.current.has(e.pointerId)) return;
-    pts.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
-    const ps = [...pts.current.values()];
-    const r = view.current!.getBoundingClientRect();
-    const cx = ps.reduce((a, p) => a + p.x, 0) / ps.length - r.left;
-    const cy = ps.reduce((a, p) => a + p.y, 0) / ps.length - r.top;
-    const d = ps.length > 1 ? Math.hypot(ps[0].x - ps[1].x, ps[0].y - ps[1].y) : 0;
-    const l = last.current;
-    if (l) {
-      setT((o) => {
-        let { s, x, y } = o;
-        if (d && l.d) {
-          const ns = clamp(s * (d / l.d), MIN, MAX);
-          x = cx - ((cx - x) * ns) / s;
-          y = cy - ((cy - y) * ns) / s;
-          s = ns;
-        }
-        return { s, x: x + (cx - l.x), y: y + (cy - l.y) };
-      });
-    }
-    last.current = { x: cx, y: cy, d };
-  };
-  const up = (e: ReactPointerEvent<HTMLDivElement>) => {
-    pts.current.delete(e.pointerId);
-    last.current = null;
-  };
-
-  // Keys: + and - zoom, 0 fits, arrows move, Escape goes back (when nothing else is open).
+  // Keys: + and - zoom, 0 or F fits, Home centers on the top, arrows move (Shift: further), Space + drag moves over the
+  // boxes, Escape goes back (when nothing else is open).
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const tag = (e.target as HTMLElement | null)?.tagName ?? '';
-      if (/^(INPUT|TEXTAREA|SELECT)$/.test(tag) || document.querySelector('.drawer, .oc-side')) return;
-      if (e.key === '+' || e.key === '=') zoomAt(1.2);
-      else if (e.key === '-') zoomAt(1 / 1.2);
-      else if (e.key === '0') fit();
-      else if (e.key.startsWith('Arrow')) {
-        const step = 60;
-        setT((o) => ({ ...o, x: o.x + (e.key === 'ArrowLeft' ? step : e.key === 'ArrowRight' ? -step : 0), y: o.y + (e.key === 'ArrowUp' ? step : e.key === 'ArrowDown' ? -step : 0) }));
-      } else if (e.key === 'Escape') onBack();
+      if (/^(INPUT|TEXTAREA|SELECT)$/.test(tag) || (e.target as HTMLElement | null)?.isContentEditable || document.querySelector('.drawer, .oc-side')) return;
+      // Ctrl/Cmd with + - 0 is the browser's own zoom.
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      const step = e.shiftKey ? 240 : 80;
+      if (e.key === '+' || e.key === '=') camera.zoom(1.2);
+      else if (e.key === '-' || e.key === '_') camera.zoom(1 / 1.2);
+      else if (e.key === '0' || e.key === 'f' || e.key === 'F') camera.fitAll();
+      else if (e.key === 'Home') camera.centerTop();
+      else if (e.key === 'ArrowLeft') camera.pan(step, 0);
+      else if (e.key === 'ArrowRight') camera.pan(-step, 0);
+      else if (e.key === 'ArrowUp') camera.pan(0, step);
+      else if (e.key === 'ArrowDown') camera.pan(0, -step);
+      else if (e.key === 'Escape') onBack();
       else return;
       e.preventDefault();
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [zoomAt, fit, onBack]);
+  }, [camera, onBack]);
 
   // ---------- finding a person ----------
   const hits = useMemo(() => {
@@ -339,8 +254,11 @@ export function OrgCanvas({
     setClosed((s) => new Set([...s].filter((x) => !up.includes(x))));
     setFocus(id);
     setQ('');
-    // After the boxes above have opened.
-    requestAnimationFrame(() => requestAnimationFrame(() => centerOn(id)));
+    // After the boxes above have opened (P170: measured once they are drawn, then a glide to the person).
+    camera.after(() => {
+      const node = camera.inner.current?.querySelector<HTMLElement>(`[data-pid="${CSS.escape(id)}"]`);
+      if (node) camera.centerOn(node);
+    });
   };
 
   const roots = kids.get('') ?? [];
@@ -379,11 +297,10 @@ export function OrgCanvas({
     return () => window.removeEventListener('keydown', key);
   }, [picked]);
   // P146: where the chart is, kept for this tab while it is shown (a member's page opened from it comes back here).
-  const snapshot = useRef<() => void>(() => undefined);
   snapshot.current = () =>
     saveChart({
       mode,
-      t,
+      t: { ...camera.cam.current },
       closed: [...closed],
       openUnits: [...openUnits],
       open: st.open ? [...st.open] : null,
@@ -402,7 +319,7 @@ export function OrgCanvas({
   useEffect(() => {
     const id = setTimeout(() => snapshot.current(), 250);
     return () => clearTimeout(id);
-  }, [mode, t, closed, openUnits, st.open, st.unsorted, st.unsortedCompany]);
+  }, [mode, closed, openUnits, st.open, st.unsorted, st.unsortedCompany]);
   const ctx: Ctx = { c, kids, byId, unitName, closed, toggle, focus, canAddUnder, onMove, onAddUnder, openUnits, toggleUnit, dragId, setDragId, canDrop, place, dnd: !!onPlace, picked, pick: setPicked, onUnit: c.canNameHeads ? onUnit : undefined, onUnitEdit: c.canEditUnits ? onUnitEdit : undefined, onPerson };
   const bridge: PrimaBridge = {
     units: c.units,
@@ -536,11 +453,8 @@ export function OrgCanvas({
       )}
       <div
         className="oc-view"
-        ref={view}
-        onPointerDown={down}
-        onPointerMove={move}
-        onPointerUp={up}
-        onPointerCancel={up}
+        ref={camera.view}
+        {...camera.bind}
         tabIndex={0}
         aria-label="Chart canvas: drag to move, wheel or pinch to zoom"
         onDragOver={(e) => {
@@ -555,9 +469,10 @@ export function OrgCanvas({
           if (who) onMove(who);
         }}
       >
-        <div className="oc-inner" ref={inner} style={{ transform: `translate(${t.x}px, ${t.y}px) scale(${t.s})` }}>
+        {/* P170: the transform is written by the camera (never by a render). */}
+        <div className="oc-inner" ref={camera.inner}>
           {mode === 'me' ? (
-            <MyPlaceView chart={c} onShown={() => requestAnimationFrame(() => requestAnimationFrame(() => fitWidth()))} />
+            <MyPlaceView chart={c} onShown={() => camera.requestFit('roots', false)} />
           ) : mode === 'companies' ? (
             // P146: the companies as the same structure editor as Departments (the office's list if it cannot be read).
             st.model ? (
@@ -587,17 +502,21 @@ export function OrgCanvas({
           )}
         </div>
         <div className="oc-zoom" role="group" aria-label="Zoom">
-          <button type="button" onClick={() => zoomAt(1 / 1.2)} aria-label="Zoom out" disabled={t.s <= MIN + 0.001}>
+          {/* P170: the size and the disabled ends are written by the camera as it zooms (no render per step). */}
+          <button type="button" ref={camera.zoomOutBtn} onClick={() => camera.zoom(1 / 1.2)} aria-label="Zoom out" title="Zoom out (-)">
             <MinusIcon size={16} aria-hidden="true" />
           </button>
-          <button type="button" className="oc-zoom-pct num" onClick={() => setT((o) => ({ ...o, s: 1 }))} title="Back to 100%">
-            {Math.round(t.s * 100)}%
+          <button type="button" className="oc-zoom-pct num" onClick={() => camera.zoomTo(1)} title="Back to 100%">
+            <span ref={camera.pct} />
           </button>
-          <button type="button" onClick={() => zoomAt(1.2)} aria-label="Zoom in" disabled={t.s >= MAX - 0.001}>
+          <button type="button" ref={camera.zoomInBtn} onClick={() => camera.zoom(1.2)} aria-label="Zoom in" title="Zoom in (+)">
             <PlusIcon size={16} aria-hidden="true" />
           </button>
-          <button type="button" onClick={fit} aria-label="Fit the chart to the screen" title="Fit (0)">
+          <button type="button" onClick={camera.fitAll} aria-label="Fit the chart to the screen" title="Fit (F)">
             <CornersOutIcon size={16} aria-hidden="true" />
+          </button>
+          <button type="button" onClick={camera.centerTop} aria-label="Center on the top of the chart" title="Center on the top (Home)">
+            <ArrowLineUpIcon size={16} aria-hidden="true" />
           </button>
         </div>
         <div className="oc-legend" aria-label="Key">
@@ -606,7 +525,7 @@ export function OrgCanvas({
           <span className="oc-dot" data-how="assumed" /> <span>Assumed</span>
           {movable && (
             <span className="muted hide-sm">
-              · <span>Drag to move</span> · <span>Wheel to zoom</span>
+              · <span>Drag to move</span> · <span>Wheel to zoom</span> · <span>Space + drag over boxes</span> · <span>F to fit</span>
             </span>
           )}
         </div>

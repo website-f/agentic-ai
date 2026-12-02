@@ -269,6 +269,9 @@ STAFF_OK = {
     # P149c: the keywords on the files they see (files._filtered), and the sorting rules of a
     # place they open (no file data: folder names and switches only).
     "/api/files/keywords", "/api/library/organize/rules",
+    # P170: Library files that look like Prima records, and the ones already handled: only
+    # files they may already see (documents.service.visible_files).
+    "/api/library/topics/candidates", "/api/library/topics/marks",
     "/api/agents", "/api/agents/templates", "/api/agents/tools", "/api/ai/groups",
     "/api/approvals", "/api/assistants", "/api/auth/2fa", "/api/auth/2fa/policy", "/api/auth/me",
     "/api/auth/setup-status", "/api/auth/sso", "/api/blueprints", "/api/branches",

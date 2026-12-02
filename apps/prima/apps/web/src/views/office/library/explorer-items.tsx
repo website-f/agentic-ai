@@ -4,7 +4,7 @@
  * Selection, dragging and menus are handled by the file area (explorer-area.tsx); this only draws.
  */
 import { useRef, useState, type HTMLAttributes, type ReactNode } from 'react';
-import { ArrowDownIcon, ArrowUpIcon, FolderSimpleIcon, RobotIcon, ShieldWarningIcon } from '@phosphor-icons/react';
+import { ArrowDownIcon, ArrowUpIcon, FolderSimpleIcon, RobotIcon } from '@phosphor-icons/react';
 import { FILE_TYPE_LABEL, fileDownloadUrl, fileOrigin, fileSize, fileType, kindLabel, type LibFile } from '../../../api/office-library';
 import { FileGlyph, FolderGlyph, ago } from './browse-common';
 import { labelTone, splitExt, type Item, type Layout, type SortDir, type SortField } from './explorer-logic';
@@ -73,6 +73,7 @@ function Pill({ tone, children, title }: { tone: 'ok' | 'warn' | 'crit' | 'info'
   );
 }
 
+/** P170 (owner, 2 Dec 2026): no "held back" marks: every file shows and opens as usual. */
 export function FileFlags({ f, maxTags = 3 }: { f: LibFile; maxTags?: number }) {
   const labels = f.labels ?? [];
   const keywords = f.keywords ?? [];
@@ -86,11 +87,6 @@ export function FileFlags({ f, maxTags = 3 }: { f: LibFile; maxTags?: number }) 
       )}
       {f.status === 'reading' && <Pill tone="info">Reading</Pill>}
       {f.status === 'failed' && <Pill tone="crit">Not read</Pill>}
-      {f.quarantined && (
-        <Pill tone="warn">
-          <ShieldWarningIcon size={11} weight="bold" aria-hidden="true" /> Held back
-        </Pill>
-      )}
       {f.library && <Pill tone="ok">Guideline</Pill>}
       {f.review_status === 'waiting' && <Pill tone="info">Review</Pill>}
       {f.expired && <Pill tone="crit">Expired</Pill>}
@@ -129,7 +125,8 @@ export interface ItemViewProps {
   canSee: boolean;
   renaming: boolean;
   onRename: (name: string | null) => void;
-  onToggle: () => void;
+  /** P170: `shift` when Shift was held (ticks a range). */
+  onToggle: (shift: boolean) => void;
   events: HTMLAttributes<HTMLDivElement>;
   menu: ReactNode;
 }
@@ -148,7 +145,7 @@ export function ItemView(p: ItemViewProps) {
       className="libx-check"
       checked={p.selected}
       tabIndex={-1}
-      onChange={p.onToggle}
+      onChange={(e) => p.onToggle((e.nativeEvent as MouseEvent).shiftKey === true)}
       onClick={(e) => e.stopPropagation()}
       onDoubleClick={(e) => e.stopPropagation()}
       onPointerDown={(e) => e.stopPropagation()}
@@ -222,9 +219,8 @@ export function ItemView(p: ItemViewProps) {
               </span>
             ) : null}
           </span>
-          {f?.quarantined ? <ShieldWarningIcon size={14} weight="bold" className="lib-crit" aria-label="Held back" /> : null}
         </span>
-        <span className="libx-cell-tags">{f ? <FileFlags f={f} maxTags={2} /> : item.kind === 'folder' && item.flagged ? <Pill tone="warn">{item.flagged} held</Pill> : null}</span>
+        <span className="libx-cell-tags">{f ? <FileFlags f={f} maxTags={2} /> : null}</span>
         <span className="libx-cell muted">{f ? typeLabel(f) : 'Folder'}</span>
         <span className="libx-cell libx-right muted lib-num">{f ? fileSize(f.size) : item.kind === 'folder' && item.size ? fileSize(item.size) : ''}</span>
         <span className="libx-cell muted lib-num" title={f ? new Date(f.created_at).toLocaleString('en-MY') : undefined}>
@@ -274,11 +270,6 @@ export function ItemView(p: ItemViewProps) {
             <FileFlags f={f} />
           </span>
         )}
-        {item.kind === 'folder' && item.flagged ? (
-          <span className="libx-flags">
-            <Pill tone="warn">{item.flagged === 1 ? '1 held back' : `${item.flagged} held back`}</Pill>
-          </span>
-        ) : null}
       </span>
       <span className="libx-cell-menu">{p.menu}</span>
     </div>

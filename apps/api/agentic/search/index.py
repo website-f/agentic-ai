@@ -288,6 +288,10 @@ async def index_source(db: AsyncSession, kind: str, source_id: str) -> int:
     file_id = src.id if kind == "file" else None
     if kind == "file":
         body, extra = src.text or "", _file_facts(src)
+        if src.sensitive:  # P170: nothing is held back; the values the scan found stay hidden
+            from ..intake import scan
+
+            body = scan.mask(body)
     elif kind == "sop":
         body, extra = src.body or "", ""
     elif kind == "document":

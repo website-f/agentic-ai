@@ -7963,6 +7963,26 @@
  },
  {
   "method": "POST",
+  "path": "api/staff-pay/contribution-files/:companyId/:id/submitted",
+  "name": "contributionFileSubmitted",
+  "params": [
+   "companyId",
+   "id"
+  ],
+  "body": "Record<string, unknown>"
+ },
+ {
+  "method": "POST",
+  "path": "api/staff-pay/contribution-files/:companyId/:id/withdraw",
+  "name": "withdrawContributionFile",
+  "params": [
+   "companyId",
+   "id"
+  ],
+  "body": "Record<string, unknown>"
+ },
+ {
+  "method": "POST",
   "path": "api/staff-pay/contribution-files/read",
   "name": "contributionFileRead",
   "doc": "Office P150e: a salary sheet sent by the Agentic Office's AI for the person it works for (as them, signed), read here the way the screen reads it on the device: column meanings, wage month, employer, each share and the PCB estimate. Nothing is kept; the draft is kept with POST staff-pay/contribution-files, which counts every share again.",

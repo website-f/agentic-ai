@@ -2373,6 +2373,12 @@ export class HttpApi implements Api {
   contributionFileDownloaded(companyId: string, id: string, kind: Parameters<Api['contributionFileDownloaded']>[2]) {
     return this.call<unknown>('POST', `/staff-pay/contribution-files/${encodeURIComponent(companyId)}/${encodeURIComponent(id)}/downloaded`, { kind });
   }
+  contributionFileSubmitted(companyId: string, id: string, input: Parameters<Api['contributionFileSubmitted']>[2]) {
+    return this.call<unknown>('POST', `/staff-pay/contribution-files/${encodeURIComponent(companyId)}/${encodeURIComponent(id)}/submitted`, input);
+  }
+  withdrawContributionFile(companyId: string, id: string, reason: string) {
+    return this.call<unknown>('POST', `/staff-pay/contribution-files/${encodeURIComponent(companyId)}/${encodeURIComponent(id)}/withdraw`, { reason });
+  }
   setStaffPayLine(runId: string, personId: string, patch: Parameters<Api['setStaffPayLine']>[2]) {
     return this.call<unknown>('POST', `/staff-pay/${encodeURIComponent(runId)}/lines/${encodeURIComponent(personId)}`, patch);
   }

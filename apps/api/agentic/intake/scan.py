@@ -25,6 +25,10 @@ not only the text the reader extracted. Files the office makes itself (generated
 run_python output) are scanned for the record (`scan_bytes` / `note`) but not held back.
 
 Same spirit as core/threats.py: compiled patterns, bounded gaps, no backtracking blow-ups.
+
+P170 (owner, 2 Dec 2026): files are never held back any more. `Findings.quarantine` only says
+how serious the findings are; the scan is kept on the file for the record and to mask the
+values in text the AI reads.
 """
 
 import bisect
@@ -211,14 +215,11 @@ REVIEW_KEYS = ("reviewed_by", "reviewed_at", "review_reason", "released", "held_
 
 
 def apply(f: Any, found: Findings) -> None:
-    """Record a scan on a file (a DocFile). Quarantines it when the findings say so, unless
-    a person already released it; never lifts a quarantine (only a person does that)."""
-    prev = dict(f.sensitive or {})
-    rec = found.record()
-    rec.update({k: prev[k] for k in REVIEW_KEYS if k in prev})
-    f.sensitive = rec
-    if found.quarantine and not prev.get("released"):
-        f.quarantined = True
+    """Record a scan on a file (a DocFile): kinds, counts and pages, for the record.
+    P170 (owner, 2 Dec 2026: "remove held back"): it never holds the file back any more. The
+    file shows, previews and joins the Library like any other; what the AI reads of it is
+    still masked (mask: the values become [hidden])."""
+    note(f, found)
 
 
 def note(f: Any, found: Findings) -> None:

@@ -243,15 +243,15 @@ def _scan(e: Entry, text: str) -> None:
             + ", ".join(t.replace("_", " ") for t in e.blocked)
             + ")"
         )
-    if personal.quarantine:
+    if personal.quarantine:  # P170: nothing is held back any more; the values are masked
         what = []
         if personal.credentials:
             what.append("a password or key")
         if personal.ic_count:
             what.append(f"{personal.ic_count} IC numbers")
-        raise LibraryImportError(
-            f"it holds {' and '.join(what)}: the office would hold it back for review, so "
-            "agents would never read it. Take them out of the document first"
+        e.warnings.append(
+            f"holds {' and '.join(what)} (hidden from the AI; take them out if they need "
+            "not be there)"
         )
     if DRAFT.search(e.summary) and not DRAFT.search(e.title):
         e.warnings.append(

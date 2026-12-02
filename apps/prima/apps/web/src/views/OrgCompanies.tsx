@@ -36,6 +36,7 @@ const ROLE: Record<string, string> = {
   hr: 'HR',
   branch_manager: 'Branch manager',
   group_hod: 'Group HOD',
+  unit_hod: 'Unit HOD',
   hod: 'Head of department',
   supervisor: 'Supervisor',
   staff: 'Staff',

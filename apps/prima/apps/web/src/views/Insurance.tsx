@@ -15,6 +15,7 @@ import { DataTable, useTableState, type DtColumn, type DtFilter } from '../DataT
 import '../styles/biz.css';
 import { ProofPicker } from './Proof';
 import type { ProofInput } from '@prima/core';
+import { FromLibraryPanel } from './office/library/FromLibraryPanel';
 
 type Tab = 'alerts' | 'policies' | 'premiums' | 'claims' | 'guarantees' | 'companies' | 'history';
 
@@ -98,6 +99,8 @@ export function InsuranceView() {
           </>
         }
       />
+      {/* P170 (Fitri, 2 Dec 2026): the papers already uploaded to the Library that belong on this page. */}
+      <FromLibraryPanel topic="insurance" />
       <Stats>
         <Stat
           label="Cover gaps"

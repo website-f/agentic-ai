@@ -132,6 +132,8 @@ export const SCREEN_TOOLS: Record<string, ScreenTools> = {
   library: s('other', { readOnly: 'Upload, download and search files with the Library’s own buttons on this screen.' }),
   forms: s('other', { readOnly: 'Download a blank and hand it in with the form’s own buttons on this screen.' }),
   aireports: s('other', { readOnly: 'Reports are written by your AI team; download each table as CSV on this screen.' }),
+  // P170: each paper opens its record’s own form (only for that record's keepers).
+  fromlibrary: s('other', { readOnly: 'Each paper opens its record’s own form, filled in from the paper; check it and save there.' }),
   posts: s('staff'),
   training: s('staff'),
   accounts: s('other', { sensitive: 'personal' }),

@@ -47,6 +47,7 @@ MANAGER_ROLES = frozenset(
         "hr",
         "branch_manager",
         "group_hod",
+        "unit_hod",  # P170
         "hod",
         "supervisor",
     }

@@ -15,6 +15,7 @@ ROLES: dict[str, str] = {  # the same names the app shows (lib/types ROLE_INFO)
     "branch_manager": "Branch manager",
     "hod": "Head of department",
     "group_hod": "Group HOD",
+    "unit_hod": "Unit HOD",  # P170
     "supervisor": "Supervisor",
     "staff": "Staff",
     "operator": "Operator",

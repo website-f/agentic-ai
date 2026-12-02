@@ -244,6 +244,7 @@ ROLE_TEXT = {
     "hr": "HR",
     "branch_manager": "Branch manager",
     "group_hod": "Group HOD",
+    "unit_hod": "Unit HOD",  # P170
     "hod": "Head of department",
     "supervisor": "Supervisor",
     "staff": "Staff",

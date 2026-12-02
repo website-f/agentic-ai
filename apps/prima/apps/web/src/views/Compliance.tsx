@@ -8,6 +8,7 @@ import { RecordButton } from './RecordForm';
 import { ImportButton } from './ImportDrawer';
 import { SopHelp } from '../sop/SopHelp';
 import '../styles/hrx.css';
+import { FromLibraryPanel } from './office/library/FromLibraryPanel';
 
 type Status = 'OK' | 'DUE' | 'OVERDUE' | 'UNKNOWN';
 
@@ -132,6 +133,8 @@ export function ComplianceView() {
           </>
         }
       />
+      {/* P170 (Fitri, 2 Dec 2026): the papers already uploaded to the Library that belong on this page. */}
+      <FromLibraryPanel topic="licences" />
       <Stats>
         <Stat
           label="Expired"

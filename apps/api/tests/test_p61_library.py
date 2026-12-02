@@ -5,6 +5,7 @@ import io
 
 import httpx
 
+from agentic.api.routers import company_files
 from agentic.documents import render_pdf, viewer
 
 from .conftest import csrf
@@ -152,7 +153,9 @@ def test_viewer_text_pdf_image_media_and_none():
 # ================================================================ copy
 
 
-async def test_copy_files_bytes_names_scope_and_held_back(client, llm, temporal, inline_reading):
+async def test_copy_files_bytes_names_scope_and_held_back(
+    client, llm, temporal, inline_reading, monkeypatch
+):
     o = await office(client)
     a = await post_file(client, "notes.txt", b"the notes")
     b = await post_file(client, "plan.txt", b"the plan")
@@ -195,7 +198,9 @@ async def test_copy_files_bytes_names_scope_and_held_back(client, llm, temporal,
         "notes (copy 2).txt"
     )
 
-    # Held back: refused and reported, the rest still copied.
+    # Held back: refused and reported, the rest still copied. P170: nothing is held back any more
+    # (holding back is switched on here only to keep the old files' rule checked).
+    monkeypatch.setattr(company_files, "HOLD_BACK", True)
     r = await client.post(
         f"/api/files/{b['id']}/quarantine", json={"reason": "check it"}, headers=csrf(client)
     )
@@ -372,7 +377,9 @@ async def test_labels_patch_bulk_filter_and_counts(client, llm, temporal, inline
 # ================================================================ view and inline downloads
 
 
-async def test_view_endpoint_and_inline_downloads(client, llm, temporal, inline_reading):
+async def test_view_endpoint_and_inline_downloads(
+    client, llm, temporal, inline_reading, monkeypatch
+):
     o = await office(client)
     xlsx = await post_file(client, "sales.xlsx", _xlsx())
     r = await client.get(f"/api/files/{xlsx['id']}/view")
@@ -426,7 +433,9 @@ async def test_view_endpoint_and_inline_downloads(client, llm, temporal, inline_
         assert dl.headers["x-content-type-options"] == "nosniff"
         assert "sandbox" in dl.headers["content-security-policy"]
 
-    # Held back: 403 for people who do not manage files, as /preview.
+    # Held back: 403 for people who do not manage files, as /preview (P170: only a file held back
+    # before; holding back is switched on here to check that rule).
+    monkeypatch.setattr(company_files, "HOLD_BACK", True)
     staff = await as_role(client, "staff@example.com", "staff", branch_id=o["branch"]["id"])
     mine = await post_file(staff, "secret.txt", b"pw")
     r = await staff.post(

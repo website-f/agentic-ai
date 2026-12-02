@@ -34,14 +34,33 @@ UNITS: tuple[tuple[str, str, str], ...] = (
     ("hr", "hr", Msg("Unit HR")),
     ("audit", "audit", Msg("Unit Audit")),
     ("finance", "finance", Msg("Unit Kewangan")),
+    # P170 (Fitri, 2 Dec 2026): four more units. Prima's chart has no department for them, so
+    # the office makes each one in the group employer when it is missing (`ensure`, at the API's
+    # start), named as below; found again by its slug or name like the first three.
+    ("warehouse_inventory", "warehouse_inventory", Msg("Warehouse Inventory")),
+    ("asset_prisma", "asset_prisma", Msg("Asset Prisma")),
+    ("logistic", "logistic", Msg("Logistic")),
+    ("ap_administrator", "ap_administrator", Msg("AP Administrator")),
 )
 UNIT_KEYS = tuple(u[0] for u in UNITS)
+
+# P170: the units the office makes itself when missing: key -> the department's name.
+MADE: dict[str, str] = {
+    "warehouse_inventory": "Warehouse Inventory",
+    "asset_prisma": "Asset Prisma",
+    "logistic": "Logistic",
+    "ap_administrator": "AP Administrator",
+}
 
 # Other names a unit's department goes by (slugs), besides the mirror's label and key.
 ALIASES: dict[str, set[str]] = {
     "hr": {"hr", "human-resources", "human-resource", "unit-hr", "sumber-manusia"},
     "audit": {"audit", "unit-audit", "act", "audit-compliance-and-transformation"},
     "finance": {"finance", "unit-kewangan", "kewangan"},
+    "warehouse_inventory": {"warehouse-inventory", "unit-warehouse-inventory", "inventori-gudang"},
+    "asset_prisma": {"asset-prisma", "unit-asset-prisma", "aset-prisma"},
+    "logistic": {"logistic", "logistics", "unit-logistic", "logistik"},
+    "ap_administrator": {"ap-administrator", "unit-ap-administrator", "ap-admin"},
 }
 GROUP_MARKS = ("pwvsb", "pw venture", "pw-venture")
 
@@ -53,7 +72,7 @@ def slugify(s: str) -> str:
 def _wanted(mirror_key: str) -> set[str]:
     from ..prima.mirror import DEPARTMENT_LABEL
 
-    label = DEPARTMENT_LABEL.get(mirror_key, "")
+    label = DEPARTMENT_LABEL.get(mirror_key, "") or MADE.get(mirror_key, "")
     out = set(ALIASES.get(mirror_key, set()))
     out.add(mirror_key.replace("_", "-"))
     if label:
@@ -133,6 +152,8 @@ def may_open(principal: object, d: Department) -> bool:
     g = grants.of(principal)
     if g is not None and g.department(d.id):
         return True
+    if grants.units_only(principal):  # P170: a Unit HOD opens the units given to them only
+        return False
     if not sc.in_branch(d.branch_id):
         return False
     if sc.kind == "branch":
@@ -151,3 +172,82 @@ async def file_count(db: AsyncSession, principal: object, d: Department) -> int:
     )
     q = service.visible_files(q, principal)
     return int(await db.scalar(select(func.count()).select_from(q.subquery())) or 0)
+
+
+# ---------------------------------------------------------------- P170 the units made here
+
+
+async def ensure(db: AsyncSession, workspace_id: str) -> list[str]:
+    """Make the units of MADE this workspace is missing, as departments of the company that
+    holds the units (the group employer, PWVSB; else the company holding most of them). Runs
+    again any time: a unit already there (by slug or name, anywhere in that company) is left
+    as it is. Nothing is made without such a company. The caller commits. Returns the keys
+    made."""
+    from ..core.ids import new_id
+
+    have = {u.key: u for u in await find(db, workspace_id)}
+    missing = [k for k in MADE if k not in have]
+    if not missing:
+        return []
+    home = next(iter(have.values())).branch if have else None
+    if home is None:
+        settings = await db.scalar(select(Workspace.settings).where(Workspace.id == workspace_id))
+        prima_ids = dict((settings or {}).get("prima_companies") or {})
+        groups = [
+            b
+            for b in (
+                await db.scalars(
+                    select(Branch).where(Branch.workspace_id == workspace_id).order_by(Branch.name)
+                )
+            ).all()
+            if _is_group(b, str(prima_ids.get(b.id) or ""))
+        ]
+        home = groups[0] if groups else None
+    if home is None:
+        return []
+    rows = list((await db.scalars(select(Department).where(Department.branch_id == home.id))).all())
+    slugs = {d.slug for d in rows}
+    position = max((d.position for d in rows), default=0)
+    made: list[str] = []
+    for key in missing:
+        if any(_matches(d, _wanted(key)) for d in rows):
+            continue
+        slug = key.replace("_", "-")
+        while slug in slugs:
+            slug += "-2"
+        position += 1
+        d = Department(
+            id=new_id("dp"),
+            workspace_id=workspace_id,
+            branch_id=home.id,
+            name=MADE[key],
+            slug=slug,
+            position=position,
+        )
+        db.add(d)
+        rows.append(d)
+        slugs.add(slug)
+        made.append(key)
+    if made:
+        await db.flush()
+    return made
+
+
+async def run_at_startup() -> None:
+    """At the API's start: every workspace gets the units it is missing. Never fails."""
+    import logging
+
+    from ..core.db import SessionLocal
+
+    log = logging.getLogger(__name__)
+    try:
+        async with SessionLocal() as db:
+            ids = list((await db.scalars(select(Workspace.id))).all())
+        for ws in ids:
+            async with SessionLocal() as db:
+                made = await ensure(db, ws)
+                await db.commit()
+                if made:
+                    log.info("library units: made %s in %s", ", ".join(made), ws)
+    except Exception:  # noqa: BLE001
+        log.warning("library units: start-up step failed", exc_info=True)

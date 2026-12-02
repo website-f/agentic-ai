@@ -1,8 +1,9 @@
 """P150e: EPF, SOCSO, EIS and PCB from a salary file, worked by Prima. A person gives the AI a
-salary sheet; Prima reads it as them (its own reader and statutory engine), keeps a draft in
-Contribution files, and a results workbook is saved with the task; the AI answers with totals,
-warnings and two links. Synthetic people only. Prima's answers here are Prima's own: the
-fixture is checked against Prima's counting by apps/prima/packages/core/test/contrib-read.test.ts.
+salary sheet; Prima reads it as them (its own reader and statutory engine), processes and locks
+it in Contribution files (P170), and a results workbook is saved with the task; the AI answers
+with totals, warnings and two links. Synthetic people only. Prima's answers here are Prima's own:
+the fixture is checked against Prima's counting by
+apps/prima/packages/core/test/contrib-read.test.ts.
 """
 
 import base64
@@ -188,7 +189,7 @@ async def test_the_ai_prepares_a_draft_in_prima_and_gives_the_links(client, fake
         sent = fake_prima["saved_bodies"][-1]
         assert sent["rows"] == READ["people"]  # Prima's own reading, untouched
         assert sent["companyId"] == "pwvsb" and sent["period"] == "2026-11"
-        assert sent["fileName"] == "AI draft: gaji.csv" and sent["employerCode"] == "E12345678901"
+        assert sent["fileName"] == "AI: gaji.csv" and sent["employerCode"] == "E12345678901"
         assert "submit" in out and "Do not list names" in out
         wb_id = out.split("/api/files/")[1].split("/")[0]
 

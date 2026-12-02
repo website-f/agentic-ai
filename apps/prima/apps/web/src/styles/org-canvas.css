@@ -121,9 +121,31 @@
   background-image: radial-gradient(circle, color-mix(in oklab, var(--muted) 35%, transparent) 1px, transparent 1.2px);
   background-size: 22px 22px;
   outline: none;
+  /* P170 (Fitri, 2 Dec 2026: "when I try to drag, the background gets auto-selected (random things get highlighted)"):
+     the canvas and its boxes are never selected or highlighted by a press or a drag; fields stay selectable. */
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
 }
-.oc-view:active {
-  cursor: grabbing;
+.oc-view input,
+.oc-view textarea,
+.oc-view select,
+.oc-view [contenteditable='true'] {
+  user-select: text;
+  -webkit-user-select: text;
+}
+/* P170: grab to move; while moving, the hand closes everywhere and the boxes take no hover (smooth). */
+.oc-view.is-space,
+.oc-view.is-space * {
+  cursor: grab !important;
+}
+.oc-view.is-panning,
+.oc-view.is-panning * {
+  cursor: grabbing !important;
+}
+.oc-view.is-panning .oc-inner {
+  pointer-events: none;
 }
 .oc-inner {
   position: absolute;
@@ -132,6 +154,9 @@
   transform-origin: 0 0;
   width: max-content;
   padding: 12px;
+}
+/* P170: one layer while it moves (fast), drawn sharp again at its size once it rests. */
+.oc-view.is-moving .oc-inner {
   will-change: transform;
 }
 .oc-roots {

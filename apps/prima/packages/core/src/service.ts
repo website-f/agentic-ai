@@ -122,8 +122,8 @@ import { staffClockUser } from "./hr";
 import { staffPayRole } from "./hr";
 import { staffPayStepper } from "./hr";
 import { checkFiling, filingChecklist, myClockDays, myContributions, myPaidSlips, nextFiling, payMonthName, FILING_BODY_LABEL, type MyPayslip } from "./my-hr";
-import { CONTRIB_RULE, contribPersonOf, contribRow, contribTotals, employerCodeProblem, trimContribRecords } from "./contribution-files";
-import type { ContribFileRecord, ContribPerson } from "./contribution-files";
+import { CONTRIB_LOCKED, CONTRIB_RULE, CONTRIB_SUBMIT_FILES, CONTRIB_SUBMIT_LABEL, contribLive, contribPersonOf, contribRow, contribTotals, employerCodeProblem, trimContribRecords } from "./contribution-files";
+import type { ContribFileRecord, ContribPerson, ContribSubmitTo } from "./contribution-files";
 import { contribPreview, readContribSheet } from "./contrib-read";
 import type { ColumnOverrides, ContribSheetRead } from "./contrib-read";
 import { vcConsents } from "./hr";
@@ -44361,6 +44361,15 @@ export class PrimaService {
     return staffPayStepper(user) || isOwnerAdmin(user);
   }
 
+  /**
+   * P170: who withdraws a processed (locked) contribution file for a correction: the Finance Director, the Chief of Staff
+   * or the CEO, the people who check the statutory tables. Not the person who processed it (a second pair of eyes),
+   * except the CEO.
+   */
+  private contribWithdrawer(user: User): boolean {
+    return this.statTableChecker(user);
+  }
+
   /** Office P129: the employers of a list of company ids: the companies that exist, and PWVSB for its central staff. */
   private contribEmployerIds(ids: Id[], companies: { id: Id }[]): Id[] {
     return [...new Set(ids)].filter((id) => id === GROUP_EMPLOYER_ID || companies.some((c) => c.id === id));
@@ -44416,7 +44425,16 @@ export class PrimaService {
       .filter((f) => ids.includes(f.companyId))
       .flatMap((f) => (f.contributionFiles ?? []).map(({ rows, ...r }) => ({ ...r, companyName: employers.find((e) => e.companyId === f.companyId)?.companyName ?? f.companyId, rowsKept: rows != null })))
       .sort((a, b) => b.at.localeCompare(a.at));
-    return { employers, records, period: this.today().slice(0, 7), rule: CONTRIB_RULE };
+    // P170: every record kept is locked; the screen shows it read-only and offers only View, Download and Submit (and
+    // Withdraw to the people who may withdraw one).
+    const withdrawer = this.contribWithdrawer(user);
+    return {
+      employers,
+      records: records.map((r) => ({ ...r, locked: true as const, canWithdraw: withdrawer && contribLive(r) && (r.byId !== user.id || isOwnerAdmin(user)) })),
+      period: this.today().slice(0, 7),
+      rule: CONTRIB_RULE,
+      lockedNote: CONTRIB_LOCKED,
+    };
   }
 
   /**
@@ -44471,6 +44489,10 @@ export class PrimaService {
     }
     const st = await this.statutorySettingsFor(period);
     const rows = people.map((p) => contribRow(p, period, st));
+    // P170: the file is locked once processed, so it cannot be given the employer code later: without it the PERKESO
+    // files could never be made from it.
+    if (!employerCode && rows.some((r) => r.inPerkeso))
+      throw new BadRequest("Give the employer's PERKESO employer code before processing: a processed file is locked and cannot be given it later.");
     const fileName = String(input.fileName ?? '').replace(/[\u0000-\u001f]/g, '').trim().slice(0, 160) || 'Pasted list';
     const record: ContribFileRecord = {
       id: `cf-${companyId}-${period}-${toMs(this.now()).toString(36)}-${globalThis.crypto.randomUUID().slice(0, 6)}`,
@@ -44485,6 +44507,10 @@ export class PrimaService {
       totals: contribTotals(rows),
       status: 'checked',
       downloads: [],
+      // P170: processed now, so locked now.
+      lockedAt: this.now(),
+      submissions: [],
+      withdrawn: null,
       rows,
     };
     return this.store.transaction(async (tx) => {
@@ -44493,8 +44519,17 @@ export class PrimaService {
       await tx.lock?.('finStatus', rowId);
       const row = await tx.get('finStatus', rowId);
       if (!row) throw new NotFound('Employer');
+      // P170: "none of it can be edited anymore": a second file for a month already processed (an edited copy of the
+      // download, the same sheet again, or the AI asked twice) never stands beside or over the locked one. It is
+      // refused until the locked one is withdrawn with a reason; the new upload is then processed and locked again.
+      const held = (row.contributionFiles ?? []).find((r) => r.period === period && contribLive(r));
+      if (held)
+        throw new BadRequest(
+          `The ${period} contribution file for this employer was processed on ${held.at.slice(0, 10)} by ${held.by} and is locked: it can only be viewed, downloaded and submitted (Saved files). To correct it, the Finance Director, the Chief of Staff or the CEO withdraws it with a reason; then upload the salary sheet again.`,
+        );
       await tx.update('finStatus', rowId, { contributionFiles: trimContribRecords([record, ...(row.contributionFiles ?? [])]) });
       const t = record.totals;
+      const leftOut = rows.filter((r) => !r.include).length;
       await tx.audit({
         at: this.now(),
         actor: user.name,
@@ -44502,7 +44537,7 @@ export class PrimaService {
         action: 'payroll.contrib_file.checked',
         entity: 'fin_status',
         entityId: rowId,
-        summary: `Contribution file for ${period} from "${fileName}": ${t.people} people, ${t.inPerkeso} in the PERKESO file, ${t.problems} to fix, ${t.differences} differ from the file's own figures.`,
+        summary: `Contribution file for ${period} from "${fileName}" processed and locked (${record.id}): ${t.people} people, ${t.inPerkeso} in the PERKESO file, ${leftOut} left out, ${t.problems} to fix, ${t.differences} differ from the file's own figures.`,
       });
       return record;
     });
@@ -44531,16 +44566,75 @@ export class PrimaService {
       const list = row?.contributionFiles ?? [];
       const rec = list.find((r) => r.id === id);
       if (!row || !rec) throw new NotFound('Contribution file');
+      // P170: a withdrawn file is not given out again (it is not the one to submit); it can still be viewed.
+      if (!contribLive(rec)) throw new BadRequest('This contribution file was withdrawn for a correction: it can be viewed, not downloaded or submitted. Use the file processed after it.');
       if (k === 'perkeso_txt' || k === 'perkeso_xlsm') {
         const p = employerCodeProblem(rec.employerCode);
         if (p) throw new BadRequest(p);
       }
       const at = this.now();
-      const next: ContribFileRecord = { ...rec, status: 'downloaded', downloads: [{ kind: k, by: user.name, byId: user.id, at }, ...rec.downloads].slice(0, CONTRIB_RULE.keepDownloads) };
+      // P170: only the status and the download log move; the people rows and totals stay as processed.
+      const next: ContribFileRecord = { ...rec, status: rec.status === 'submitted' ? 'submitted' : 'downloaded', downloads: [{ kind: k, by: user.name, byId: user.id, at }, ...rec.downloads].slice(0, CONTRIB_RULE.keepDownloads) };
       await tx.update('finStatus', rowId, { contributionFiles: list.map((r) => (r.id === id ? next : r)) });
       const label = { perkeso_txt: 'PERKESO text file', perkeso_xlsm: 'PERKESO converter workbook', check_csv: 'check sheet', epf_csv: 'EPF list' }[k];
-      await tx.audit({ at, actor: user.name, companyId: companyId === GROUP_EMPLOYER_ID ? null : companyId, action: 'payroll.contrib_file.download', entity: 'fin_status', entityId: rowId, summary: `${label} downloaded for ${rec.period} (${rec.totals.people} people, from "${rec.fileName}").` });
+      await tx.audit({ at, actor: user.name, companyId: companyId === GROUP_EMPLOYER_ID ? null : companyId, action: 'payroll.contrib_file.download', entity: 'fin_status', entityId: rowId, summary: `${label} downloaded for ${rec.period} (${rec.totals.people} people, from "${rec.fileName}", locked copy of ${rec.id}).` });
       return { status: next.status, downloads: next.downloads.length };
+    });
+  }
+
+  /**
+   * P170: a locked file marked submitted to PERKESO (ASSIST) or KWSP (i-Akaun), with the portal's reference when given.
+   * Only after its file for that body was downloaded, once per body; nothing else on the record changes.
+   */
+  async contributionFileSubmitted(user: User, companyId: Id, id: Id, input: { to?: unknown; ref?: unknown }) {
+    if (!this.contribMaker(user)) throw new AccessDenied('hr.pay', '(HR, the Chief of Staff, the COO or Finance make contribution files)');
+    if (!(await this.staffPayEmployers(user)).includes(companyId)) throw new NotFound('Employer');
+    const to = (['perkeso', 'epf'] as const).find((x) => x === input.to);
+    if (!to) throw new BadRequest('Say where it was submitted: PERKESO or KWSP.');
+    const ref = String(input.ref ?? '').replace(/[\u0000-\u001f]/g, '').trim().slice(0, 60);
+    return this.store.transaction(async (tx) => {
+      const rowId = `fin-${companyId}`;
+      await tx.lock?.('finStatus', rowId);
+      const row = await tx.get('finStatus', rowId);
+      const list = row?.contributionFiles ?? [];
+      const rec = list.find((r) => r.id === id);
+      if (!row || !rec) throw new NotFound('Contribution file');
+      if (!contribLive(rec)) throw new BadRequest('This contribution file was withdrawn for a correction: it cannot be submitted. Use the file processed after it.');
+      if ((rec.submissions ?? []).some((s) => s.to === to)) throw new BadRequest(`Already marked submitted to ${CONTRIB_SUBMIT_LABEL[to]}.`);
+      if (!rec.downloads.some((d) => CONTRIB_SUBMIT_FILES[to].includes(d.kind))) throw new BadRequest(`Download the ${to === 'perkeso' ? 'PERKESO file' : 'EPF list'} from this file first: that is the file submitted.`);
+      const at = this.now();
+      const next: ContribFileRecord = { ...rec, status: 'submitted', submissions: [...(rec.submissions ?? []), { to, ref, by: user.name, byId: user.id, at }] };
+      await tx.update('finStatus', rowId, { contributionFiles: list.map((r) => (r.id === id ? next : r)) });
+      await tx.audit({ at, actor: user.name, companyId: companyId === GROUP_EMPLOYER_ID ? null : companyId, action: 'payroll.contrib_file.submitted', entity: 'fin_status', entityId: rowId, summary: `Contribution file for ${rec.period} (${rec.id}, ${rec.totals.people} people) marked submitted to ${CONTRIB_SUBMIT_LABEL[to]}${ref ? `, reference ${ref}` : ''}.` });
+      return { status: next.status, submissions: next.submissions ?? [] };
+    });
+  }
+
+  /**
+   * P170: the one way to correct a processed file: the Finance Director, the Chief of Staff or the CEO withdraws it with
+   * a reason (not the person who processed it, except the CEO). Its rows stay as they were, to be viewed; it is no
+   * longer downloaded or submitted, and the salary sheet for that month may be uploaded and processed again.
+   */
+  async withdrawContributionFile(user: User, companyId: Id, id: Id, reason: unknown) {
+    if (!this.contribWithdrawer(user)) throw new AccessDenied('hr.pay', '(the Finance Director, the Chief of Staff or the CEO withdraws a processed contribution file)');
+    if (!(await this.staffPayEmployers(user)).includes(companyId) && !isOwnerAdmin(user)) throw new NotFound('Employer');
+    const why = String(reason ?? '').replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, 500);
+    if (why.length < 10) throw new BadRequest('Say why it is withdrawn (at least 10 characters): what is wrong in the processed file.');
+    return this.store.transaction(async (tx) => {
+      const rowId = `fin-${companyId}`;
+      await tx.lock?.('finStatus', rowId);
+      const row = await tx.get('finStatus', rowId);
+      const list = row?.contributionFiles ?? [];
+      const rec = list.find((r) => r.id === id);
+      if (!row || !rec) throw new NotFound('Contribution file');
+      if (!contribLive(rec)) throw new BadRequest('This contribution file is already withdrawn.');
+      if (rec.byId === user.id && !isOwnerAdmin(user)) throw new AccessDenied('hr.pay', '(someone other than the person who processed it withdraws it)');
+      const at = this.now();
+      const next: ContribFileRecord = { ...rec, status: 'withdrawn', withdrawn: { by: user.name, byId: user.id, at, reason: why } };
+      await tx.update('finStatus', rowId, { contributionFiles: list.map((r) => (r.id === id ? next : r)) });
+      const sent = (rec.submissions ?? []).map((s) => CONTRIB_SUBMIT_LABEL[s.to]);
+      await tx.audit({ at, actor: user.name, companyId: companyId === GROUP_EMPLOYER_ID ? null : companyId, action: 'payroll.contrib_file.withdrawn', entity: 'fin_status', entityId: rowId, summary: `Contribution file for ${rec.period} (${rec.id}, processed by ${rec.by}) withdrawn for a correction${sent.length ? ` after it was marked submitted to ${sent.join(' and ')}` : ''}. Reason: ${why}` });
+      return { status: next.status };
     });
   }
 

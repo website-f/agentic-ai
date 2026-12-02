@@ -27,6 +27,7 @@ import { ImportButton } from './ImportDrawer';
 import { DocList, ProofPicker } from './Proof';
 import { InstructionsSection } from './ClientQuality';
 import '../styles/biz.css';
+import { FromLibraryPanel } from './office/library/FromLibraryPanel';
 
 /**
  * Contracts and site mobilisation (V3, V6 amendment). A signed contract or letter of award opens mobilisation against
@@ -132,6 +133,8 @@ export function ContractsView() {
           </>
         }
       />
+      {/* P170 (Fitri, 2 Dec 2026): the papers already uploaded to the Library that belong on this page. */}
+      <FromLibraryPanel topic="contracts" />
       <Stats>
         <Stat
           label="Live contracts"

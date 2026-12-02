@@ -3,7 +3,7 @@
  * folders or a .zip; before sending, keywords for all of them, the department (or let the AI sort it) and "sort into
  * folders automatically" at the top of a company or unit; then a progress bar per file (the first file starts the
  * upload, the rest join it three at a time), and the upload's processing report: unpacking, reading, sorting, then
- * what was kept, added to the guidelines, held back and skipped. Files go to the office's file store, as before.
+ * what was kept, added to the guidelines and skipped (P170: nothing is held back). Files go to the office's file store, as before.
  * P156: files over the person's upload limit are named before anything is sent; and "How should these be sorted?" (their
  * own words) skips the rules: once the upload is read, "Sort with AI: preview" shows the AI's plan to confirm (ai-sort.tsx).
  * P159 (owner, 2 Dec 2026: "upload first, fast upload, and then AI reads it after that, not during"): "Upload fast, AI reads
@@ -12,7 +12,7 @@
  * every file stays where it was uploaded.
  */
 import { useContext, useEffect, useRef, useState, type DragEvent } from 'react';
-import { CheckCircleIcon, CloudArrowUpIcon, DownloadSimpleIcon, FileIcon, FileZipIcon, FolderOpenIcon, ShieldWarningIcon, SparkleIcon, WarningIcon, XIcon } from '@phosphor-icons/react';
+import { CheckCircleIcon, CloudArrowUpIcon, DownloadSimpleIcon, FileIcon, FileZipIcon, FolderOpenIcon, SparkleIcon, WarningIcon, XIcon } from '@phosphor-icons/react';
 import { RefreshContext, useLoad, useToast } from '../../../ui';
 import { OfficeError } from '../../../api/office';
 import {
@@ -22,7 +22,6 @@ import {
   fileSize,
   filesFromDrop,
   filesFromInput,
-  flagWords,
   isJunk,
   kindLabel,
   library,
@@ -537,7 +536,6 @@ export function BatchReport({
   // P159: uploaded with "AI reads later": waiting for the last file, then read in the background.
   const later = r.read_later ?? null;
   const background = !!later && active && b.status !== 'failed';
-  const flagged = r.flagged ?? [];
   const skipped = r.skipped ?? [];
   const at = b.status === 'failed' ? -1 : STAGES.findIndex((s) => s.key === b.status);
   const kinds = Object.entries(r.by_kind ?? {}).filter(([, n]) => n > 0).sort((a, z) => z[1] - a[1]);
@@ -600,9 +598,6 @@ export function BatchReport({
             <span>
               <b className="lib-num">{r.library ?? 0}</b> added to the guidelines
             </span>
-            <span data-tone={flagged.length ? 'warn' : undefined}>
-              <b className="lib-num">{flagged.length}</b> held back
-            </span>
             <span data-tone={skipped.length ? 'warn' : undefined}>
               <b className="lib-num">{skipped.length}</b> skipped
             </span>
@@ -626,22 +621,6 @@ export function BatchReport({
                 </span>
               ))}
             </p>
-          )}
-          {flagged.length > 0 && (
-            <div className="lib-card-soft" data-tone="warn">
-              <p className="lib-inline">
-                <ShieldWarningIcon size={16} aria-hidden="true" />
-                <b>{flagged.length === 1 ? '1 file held back from AI' : `${flagged.length} files held back from AI`}</b>
-              </p>
-              <p className="muted small">They are kept and you can download them, but agents cannot read them until a manager releases them.</p>
-              <ul className="small">
-                {flagged.slice(0, 8).map((f) => (
-                  <li key={f.file_id}>
-                    <span data-no-translate>{f.name}</span> <span className="muted">· {[...flagWords(f.reasons), f.detail].filter(Boolean).join(' · ')}</span>
-                  </li>
-                ))}
-              </ul>
-            </div>
           )}
           {skipped.length > 0 && (
             <details className="small">

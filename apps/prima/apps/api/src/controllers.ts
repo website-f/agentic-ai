@@ -3989,6 +3989,19 @@ export class AppController {
     return this.db.asUser(uid, (svc, u) => svc.contributionFileDownloaded(u, companyId.slice(0, 120), id.slice(0, 160), str(b?.kind, 'kind', 20)));
   }
 
+  // P170: a processed contribution file is locked: besides viewing and downloading, it is only marked submitted, or
+  // withdrawn with a reason (Finance Director, Chief of Staff or CEO) so the salary sheet can be uploaded again.
+  @Post('staff-pay/contribution-files/:companyId/:id/submitted')
+  contributionFileSubmitted(@UserId() uid: string, @Param('companyId') companyId: string, @Param('id') id: string, @Body() b: Record<string, unknown>) {
+    const ref = b?.ref == null || b.ref === '' ? '' : str(b.ref, 'ref', 60);
+    return this.db.asUser(uid, (svc, u) => svc.contributionFileSubmitted(u, companyId.slice(0, 120), id.slice(0, 160), { to: str(b?.to, 'to', 10), ref }));
+  }
+
+  @Post('staff-pay/contribution-files/:companyId/:id/withdraw')
+  withdrawContributionFile(@UserId() uid: string, @Param('companyId') companyId: string, @Param('id') id: string, @Body() b: Record<string, unknown>) {
+    return this.db.asUser(uid, (svc, u) => svc.withdrawContributionFile(u, companyId.slice(0, 120), id.slice(0, 160), str(b?.reason, 'reason', 500)));
+  }
+
   @Get('staff-pay/:id')
   staffPayRun(@UserId() uid: string, @Param('id') id: string) {
     return this.db.asUser(uid, (svc, u) => svc.staffPayRun(u, id.slice(0, 120)));

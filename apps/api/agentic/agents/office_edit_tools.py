@@ -82,6 +82,19 @@ async def _source(
         )
     if f.quarantined:
         return HELD_BACK.format(name=f.name)
+    from ..prima.contributions import PRIVATE_KINDS, RESULT_KIND
+
+    # P170 (Fitri, 2 Dec 2026: "once they upload the staff salary (gaji) file and it is processed,
+    # none of it can be edited anymore, even when they export and download via Excel"): no edited
+    # copy of a salary sheet or of Prima's results workbook is made by the AI.
+    if f.kind in PRIVATE_KINDS:
+        what = "Prima's results workbook" if f.kind == RESULT_KIND else "a salary sheet"
+        return (
+            f"Error: {f.name} is {what} (pay data). It is locked after processing: it can only be "
+            "viewed, downloaded and submitted, and no edited copy is made. To correct it, the "
+            "Finance Director, the Chief of Staff or the CEO withdraws the file in Prima "
+            "Contribution files with a reason, then the salary sheet is uploaded again."
+        )
     ext = _ext(f.name)
     if ext not in exts:
         return f"Error: {f.name} is not a {' or '.join('.' + e for e in exts)} file."

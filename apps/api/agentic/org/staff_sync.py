@@ -115,8 +115,8 @@ RAISE_TO = ("hod", "supervisor", "staff")  # higher first
 ROLE_ABOVE_HOD = {"head_of_company": frozenset({"branch_manager"})}
 MAX_EXTRA_ACCOUNTS = 5  # microsoft/auth.MAX_EXTRA_ACCOUNTS (P118), checked by the test
 RANK = (
-    "owner", "admin", "it_support", "management", "hr", "branch_manager", "group_hod", "hod",
-    "supervisor", "staff", "operator", "approver", "viewer",
+    "owner", "admin", "it_support", "management", "hr", "branch_manager", "group_hod", "unit_hod",
+    "hod", "supervisor", "staff", "operator", "approver", "viewer",
 )  # fmt: skip
 SURE = 0.9  # a match this good may move someone's company or change their sign-in email
 MIN_POSITION = 0.6

@@ -382,15 +382,13 @@ export function ExplorerArea(p: ExplorerAreaProps) {
     if (one?.kind === 'folder') acts.push({ id: 'open', label: 'Open', icon: <FolderOpenIcon />, run: () => openItem(one), keys: 'Enter' });
     if (one?.kind === 'file') {
       acts.push({ id: 'preview', label: 'Preview', icon: <EyeIcon />, run: () => openItem(one), keys: 'Enter' });
-      const canSee = !one.file.quarantined || canManage;
       const ty = fileType(one.file);
-      if (canSee)
-        acts.push({
-          id: 'tab',
-          label: 'Open in new tab',
-          icon: <ArrowSquareOutIcon />,
-          run: () => window.open(ty === 'pdf' || ty === 'word' || ty === 'sheet' || ty === 'slides' || ty === 'image' ? filePreviewUrl(one.file.id) : fileDownloadUrl(one.file.id, true), '_blank', 'noopener'),
-        });
+      acts.push({
+        id: 'tab',
+        label: 'Open in new tab',
+        icon: <ArrowSquareOutIcon />,
+        run: () => window.open(ty === 'pdf' || ty === 'word' || ty === 'sheet' || ty === 'slides' || ty === 'image' ? filePreviewUrl(one.file.id) : fileDownloadUrl(one.file.id, true), '_blank', 'noopener'),
+      });
       if (isFlat && p.onReveal) acts.push({ id: 'reveal', label: 'Show in its folder', icon: <FolderOpenIcon />, run: () => p.onReveal!(one.file) });
     }
     if (ai.enabled && fs.length && onlyFiles) {
@@ -418,7 +416,7 @@ export function ExplorerArea(p: ExplorerAreaProps) {
       }
       if (fs.length) acts.push({ id: 'labels', label: 'Labels…', icon: <TagIcon />, run: () => setTags({ kind: 'label', files: fs }), sep: isFlat });
       if (fs.length) acts.push({ id: 'keywords', label: 'Keywords…', icon: <HashIcon />, run: () => setTags({ kind: 'keyword', files: fs }) });
-      if (fs.some((f) => f.source === 'upload' && !f.library && !f.quarantined))
+      if (fs.some((f) => f.source === 'upload' && !f.library))
         acts.push({ id: 'guide', label: 'Add to guidelines', icon: <BooksIcon />, run: () => void ops.addToGuidelines(fs.filter((f) => f.source === 'upload' && !f.library)) });
     }
     acts.push({ id: 'download', label: onlyFiles && fs.length > 1 ? 'Download as zip' : 'Download', icon: <DownloadSimpleIcon />, run: () => downloadItems(its), sep: true });
@@ -655,20 +653,18 @@ export function ExplorerArea(p: ExplorerAreaProps) {
         else openItem(i);
         return;
       }
-      dispatch({ type: 'click', key: i.key, order, ctrl: e.ctrlKey || e.metaKey, shift: e.shiftKey });
-      // A file opens in the preview pane on a single click when the pane is on.
-      if (prefs.pane && i.kind === 'file' && !e.ctrlKey && !e.metaKey && !e.shiftKey && !phone) p.onOpenFile(i.file.id, fileIds);
-    },
-    onDoubleClick: (e) => {
-      if (e.ctrlKey || e.metaKey || e.shiftKey) return;
-      if (lastPointer.current === 'mouse') openItem(i);
+      // P170 (Fitri, 2 Dec 2026: a click or double-click selected rows and Download was hit by
+      // mistake): a row is selected only with its checkbox (or the keyboard, or select all). A
+      // click opens the folder or file; the second click of a double-click does nothing.
+      if (e.detail > 1 || e.ctrlKey || e.metaKey || e.shiftKey) return;
+      openItem(i);
     },
     onContextMenu: (e) => {
       e.preventDefault();
       e.stopPropagation();
       if (lastPointer.current !== 'mouse') return; // a long press selects instead
       setCursor(i.key);
-      dispatch({ type: 'context', key: i.key });
+      // P170: the menu acts on this row (or the ticked rows) without ticking it.
       openMenu({ x: e.clientX, y: e.clientY }, selectedSet.has(i.key) ? selected : [i]);
     },
     onPointerDown: (e) => {
@@ -696,8 +692,7 @@ export function ExplorerArea(p: ExplorerAreaProps) {
     onPointerLeave: cancelPress,
     draggable: canEdit && !coarse && renaming !== i.key && !isFlat,
     onDragStart: (e) => {
-      const its = selectedSet.has(i.key) ? selected : [i];
-      if (!selectedSet.has(i.key)) dispatch({ type: 'click', key: i.key, order });
+      const its = selectedSet.has(i.key) ? selected : [i]; // P170: dragging never ticks a row
       startDrag(e, its.map(toClipItem), spaceId, its.length === 1 ? i.name : itemsWord(its.filter((x) => x.kind === 'file').length, its.filter((x) => x.kind === 'folder').length));
     },
     onDragEnd: () => {
@@ -721,16 +716,16 @@ export function ExplorerArea(p: ExplorerAreaProps) {
       showPath={searching || filtering || isFlat}
       showCompany={isFlat && !p.companyId}
       selecting={selecting}
-      canSee={i.kind === 'file' ? !i.file.quarantined || canManage : true}
+      canSee
       renaming={renaming === i.key}
       onRename={(name) => void commitRename(i, name)}
-      onToggle={() => dispatch({ type: 'toggle', key: i.key })}
+      // P170: Shift with the checkbox ticks the rows from the last one ticked.
+      onToggle={(shift) => dispatch(shift ? { type: 'click', key: i.key, order, ctrl: true, shift: true } : { type: 'toggle', key: i.key })}
       events={events(i)}
       menu={
         <MoreButton
           label={`Actions for ${i.name}`}
           onOpen={(at) => {
-            dispatch({ type: 'context', key: i.key });
             setCursor(i.key);
             openMenu(at, selectedSet.has(i.key) ? selected : [i]);
           }}

@@ -43,6 +43,15 @@ async def run_python(ctx: ToolContext, args: dict[str, Any]) -> str:
             return f"Error: no such file {fid!r} for you."
         if f.quarantined:  # P24: held back for review (passwords or personal data)
             return f"Error: file {fid!r} is held back for review; a person must release it."
+        from ..prima.contributions import PRIVATE_KINDS
+
+        if f.kind in PRIVATE_KINDS:
+            # P170: a salary sheet or Prima's results workbook is pay data, locked after
+            # processing: no code reads or rewrites it (and its rows never reach the model).
+            return (
+                f"Error: {f.name} is pay data ({f.kind}), locked after processing: it can only be "
+                "viewed, downloaded and submitted. Use prima_contributions_check for its figures."
+            )
         from ..documents import storage  # P40: the bytes may live outside the database
 
         try:

@@ -466,7 +466,8 @@ async def test_header_secrets_hold_uploads_and_generated_files_are_noted(
     data = _docx_with_header("Portal password: Xy7#kLm9q", "An ordinary letter.")
     f = (await upload(client, "letter.docx", data, branch_id=bid)).json()
     got = (await client.get(f"/api/files/{f['id']}")).json()
-    assert got["quarantined"] and "password" in got["sensitive"]["credentials"]
+    # P170: recorded, never held back any more (the AI reads it masked).
+    assert not got["quarantined"] and "password" in got["sensitive"]["credentials"]
 
     agent = await new_agent(client, o, "Coder")
     async with SessionLocal() as db:

@@ -101,6 +101,18 @@ def scoped(q: Any, model: Any, principal: Any) -> Any:
             FileHandoff.file_id.is_not(None),
         )
         parts[0] = and_(parts[0], DocFile.id.not_in(handed))
+        from ..knowledge import grants
+
+        # P170: a Unit HOD manages the documents of their units (never someone's own desk).
+        depts, branches = grants.unit_areas(principal)
+        if depts:
+            parts.append(
+                and_(
+                    DocFile.department_id.in_(sorted(depts)),
+                    DocFile.branch_id.in_(sorted(branches)),
+                    ~personal_file(),
+                )
+            )
     if hasattr(model, "agent_id"):
         parts.append(model.agent_id.in_(agents))
     if hasattr(model, "task_id"):
@@ -208,13 +220,17 @@ def agent_files(agent: Any, task_id: str | None = None) -> ColumnElement[bool]:
         mine.append(DocFile.owner_user_id == agent.owner_user_id)
     not_personal = or_(~personal_file(), *mine)
     cond = and_(DocFile.workspace_id == agent.workspace_id, branch, dept, not_private, not_personal)
+    from ..knowledge import grants
+
+    # P170: a Unit HOD's agents read their units (below) and their own files, not the company's.
+    unit = grants.unit_owner(agent.workspace_id, agent.owner_user_id)
+    if unit is not None:
+        cond = and_(cond, or_(~unit, *mine))
     from ..knowledge import dept_scope
 
     narrow = dept_scope.agent_files(agent)  # P109: its owner reads their department only
     if narrow is not None:
         cond = and_(cond, narrow)
-    from ..knowledge import grants
-
     # P144: the units / companies its owner was given (never restricted, never personal).
     extra = grants.owner_files(agent.workspace_id, agent.owner_user_id)
     if extra is not None:

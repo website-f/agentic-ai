@@ -18,7 +18,7 @@ import re
 from dataclasses import dataclass, field
 from typing import Any
 
-from sqlalchemy import and_, func, or_, select, text
+from sqlalchemy import and_, false, func, or_, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..brain import embed
@@ -63,6 +63,8 @@ class Reader:
     grants: grants_.Grants | None = None
     grant_restricted: bool = False
     grant_owner: str | None = None
+    # P170: a Unit HOD reads their units only (the grants), nothing of a company's own Library.
+    units_only: bool = False
 
     @property
     def branch_ids(self) -> list[str]:
@@ -86,6 +88,15 @@ def for_person(principal: Any) -> Reader:
     sc = principal.scope
     if sc.everything:
         return Reader(principal.workspace_id, everything=True)
+    if grants_.units_only(principal):  # P170: a Unit HOD: their units, restricted files too
+        return Reader(
+            principal.workspace_id,
+            personal=True,
+            limit_user=principal.user.id,
+            grants=grants_.of(principal),
+            grant_restricted=True,
+            units_only=True,
+        )
     if sc.kind == "branch":
         return Reader(
             principal.workspace_id,
@@ -119,10 +130,15 @@ def scope_where(r: Reader) -> Any:
 
 
 def _scope_where(r: Reader) -> Any:
+    if r.units_only:  # P170: only the units' passages (scope_where ORs them in)
+        return false()
     conds = [KnowledgeChunk.workspace_id == r.workspace_id]
     narrow = dept_scope.chunk_cond(r.workspace_id, r.limit_user, r.dept_only)
     if narrow is not None:  # P109: own department only
         conds.append(narrow)
+    unit = grants_.unit_owner(r.workspace_id, r.grant_owner)
+    if unit is not None:  # P170: a Unit HOD's agents: their units only (scope_where ORs them)
+        conds.append(~unit)
     branch = KnowledgeChunk.branch_id
     mine = sorted({b for b in (r.branch_id, *r.more_branches) if b})
     conds.append(or_(branch.is_(None), branch.in_(mine)) if mine else branch.is_(None))
@@ -157,6 +173,8 @@ def sees(r: Reader, branch_id: str | None, department_id: str | None) -> bool:
     """scope_where for one source, in Python (lists, single reads)."""
     if r.everything:
         return True
+    if r.units_only:  # P170: a Unit HOD's units come through their grants only
+        return False
     if branch_id is not None and branch_id != r.branch_id and branch_id not in r.more_branches:
         return False
     return (

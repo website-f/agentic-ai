@@ -281,6 +281,17 @@
         "en": "Reports your AI team wrote up: summaries and tables you can sort and download.",
         "ms": "Laporan yang ditulis oleh pasukan AI anda: ringkasan dan jadual yang boleh diisih dan dimuat turun."
        }
+      },
+      {
+       "id": "fromlibrary",
+       "title": {
+        "en": "From the Library",
+        "ms": "Dari Pustaka"
+       },
+       "blurb": {
+        "en": "Library files that look like records: fill the record from the paper, check it and save.",
+        "ms": "Library files that look like records: fill the record from the paper, check it and save."
+       }
       }
      ]
     }
@@ -2163,6 +2174,8 @@
    "GET staff-pay/contribution-files/:/:",
    "POST staff-pay/contribution-files",
    "POST staff-pay/contribution-files/:/:/downloaded",
+   "POST staff-pay/contribution-files/:/:/submitted",
+   "POST staff-pay/contribution-files/:/:/withdraw",
    "POST staff-pay/contribution-files/read"
   ],
   "corporate": [
@@ -2450,6 +2463,13 @@
    "POST people/:/monitoring-consent"
   ],
   "forms": [],
+  "fromlibrary": [
+   "GET companies/:/people",
+   "GET companies/names",
+   "GET fleet",
+   "GET insurance",
+   "GET renewals"
+  ],
   "fwcost": [
    "GET fwm/cost",
    "GET fwm/cost/docs/:",
@@ -3156,6 +3176,7 @@
   ],
   "orgchart": [
    "GET org/chart",
+   "GET org/posts",
    "POST org/head",
    "POST org/line",
    "POST org/unit"

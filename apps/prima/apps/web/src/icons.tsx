@@ -119,6 +119,8 @@ const BY_VIEW: Record<string, PhosphorIcon> = {
   library: FolderOpenIcon,
   forms: NotepadIcon,
   aireports: ChartLineIcon,
+  // P170: Library files that look like records.
+  fromlibrary: BooksIcon,
 };
 
 /** The icon of a screen (its view name); the screen's own line icon when there is none. */

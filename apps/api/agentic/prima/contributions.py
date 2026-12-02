@@ -7,10 +7,11 @@ then to submit to EPF and so on").
 "Our previous one" is Prima's Staff payroll > Contribution files (P128/P129). By hand, a person
 uploads the salary sheet there; the screen reads it on their device (packages/core
 contribution-files.ts: the heading row in English or Malay, the column meanings, the people),
-works out SOCSO, EIS, SKBBK and EPF with Prima's statutory engine, and on the first download
-keeps the file with the employer (POST api/staff-pay/contribution-files, which counts every
-share again on the server) under Saved files, from where the PERKESO ASSIST text file, the
-converter workbook, the check sheet and the EPF list are downloaded and submitted by the person.
+works out SOCSO, EIS, SKBBK and EPF with Prima's statutory engine, and on "Process and lock"
+(P170; was the first download) keeps the file, locked, with the employer (POST
+api/staff-pay/contribution-files, which counts every share again on the server) under Saved
+files, from where the PERKESO ASSIST text file, the converter workbook, the check sheet and the
+EPF list are downloaded and submitted by the person.
 
 The AI does the same through Prima, as the person (prima/client.call: their link, their Prima
 role, its record rules):
@@ -19,8 +20,8 @@ role, its record rules):
 2. POST api/staff-pay/contribution-files/read (P150e, Prima's own reading on its server,
    packages/core contrib-read.ts): column meanings, wage month, employer, every share with the
    statutory settings in force and the PCB estimate (staff pay's pcbEstimate);
-3. POST api/staff-pay/contribution-files: the draft kept in Saved files ("AI draft: <file>"),
-   counted again by Prima.
+3. POST api/staff-pay/contribution-files: the file processed into Saved files ("AI: <file>"),
+   counted again by Prima, and locked (P170: viewed, downloaded and submitted only).
 Every figure is Prima's: the office copies them into a results workbook and adds none of its own.
 The model sees counts, totals, warnings and the links, never a name, an IC or a person's pay.
 The person checks in Prima, downloads the files and submits them: the AI never submits to KWSP
@@ -43,10 +44,11 @@ from openpyxl.utils import get_column_letter
 PAY_SHEET_KIND = "Salary sheet"
 RESULT_KIND = "Payroll contributions (Prima)"
 PRIVATE_KINDS = frozenset({PAY_SHEET_KIND, RESULT_KIND})
-# Prima's page with the kept drafts (Contribution files > Saved files).
+# Prima's page with the processed (locked) files (Contribution files > Saved files).
 PRIMA_PAGE = "/prima/#contribfiles/records"
 WHO_CAN = "HR, the Chief of Staff, the COO, Finance or the owner"
-DRAFT_PREFIX = "AI draft: "
+# P170: a processed file is locked, no longer a draft (was "AI draft: ").
+DRAFT_PREFIX = "AI: "
 
 # Heading words of a salary sheet, by what they name (English and Malay, Prima's own words).
 _GROUPS = (
@@ -80,7 +82,7 @@ def pay_sheet_understanding(name: str) -> dict[str, Any]:
         "summary": (
             "A salary sheet. Its pay rows are not read by the AI. To work out EPF, SOCSO, EIS "
             "and PCB, use prima_contributions_check, then prima_contributions (Prima counts "
-            "every figure and keeps a draft in Contribution files)."
+            "every figure, then processes and locks the file in Contribution files)."
         ),
         "fields": {},
         "expires_on": None,
@@ -229,7 +231,11 @@ def workbook(
         ("Prepared for", prepared_for),
         ("Prepared by", f"{agent} (AI), through Prima"),
         ("Prima record", saved.get("id", "")),
-        ("Status", "Draft kept in Prima Contribution files. NOT submitted to KWSP or PERKESO."),
+        (
+            "Status",
+            "Processed and LOCKED in Prima Contribution files: view, download and submit only. "
+            "NOT submitted to KWSP or PERKESO.",
+        ),
         ("Open in Prima", link),
         ("People", totals.get("people")),
         ("In the PERKESO file", totals.get("inPerkeso")),
@@ -260,8 +266,13 @@ def workbook(
         "month); this workbook adds none of its own.",
         "PCB is Prima's rough estimate (single, no children, as staff pay estimates it). The "
         "real PCB comes from LHDN e-PCB with the TP1/TP3 forms.",
-        "Next: open the Prima link, check the draft, then download the PERKESO file for ASSIST "
-        "(SOCSO, EIS and SKBBK) and the EPF list from Saved files, and submit them yourself.",
+        "Next: open the Prima link, view the locked file, then download the PERKESO file for "
+        "ASSIST (SOCSO, EIS and SKBBK) and the EPF list from Saved files, submit them yourself "
+        "and mark it submitted there.",
+        "P170: this workbook is a read-only copy. Changing it changes nothing in Prima, and a "
+        "changed copy is not the processed file; the AI does not edit it. To correct the file, "
+        "the Finance Director, the Chief of Staff or the CEO withdraws it in Prima with a "
+        "reason, then the salary sheet is uploaded again.",
         "Pay data: keep this file to the people who run payroll.",
     ]
     for note in notes:

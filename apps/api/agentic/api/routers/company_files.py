@@ -55,6 +55,8 @@ BANNER = (
     "read it. Do not share it."
 )
 TEXT_KINDS = ("text", "csv")
+# P170 (owner, 2 Dec 2026): files are never held back (the scan only records and masks).
+HOLD_BACK = False
 STORED = (".pdf", ".png", ".jpg", ".jpeg", ".gif", ".webp", ".zip", ".docx", ".xlsx", ".pptx")
 
 
@@ -116,16 +118,17 @@ async def tree(
     """Every folder path (parents included), sorted, with counts of what is under it.
     P143b: `department_id` gives one department's folders (a Library unit)."""
     q = _visible(principal, branch_id, department_id).with_only_columns(
-        DocFile.folder, DocFile.kind, DocFile.size, DocFile.sensitive, DocFile.quarantined
+        DocFile.folder, DocFile.kind, DocFile.size, DocFile.quarantined
     )
     folders: dict[str, dict[str, Any]] = {}
     total = size = root = 0
     for row in (await db.execute(q)).all():
         folder, kind, n = row.folder, row.kind, row.size
-        sensitive, held = row.sensitive, row.quarantined
+        held = row.quarantined
         total += 1
         size += n or 0
-        flagged = bool(held or scan.reasons(sensitive or {}))
+        # P170 (owner, 2 Dec 2026): no "N held back" marks; only a file still held back counts.
+        flagged = bool(held)
         parts = [p for p in (folder or "").split("/") if p]
         if not parts:
             root += 1
@@ -367,7 +370,11 @@ async def _save_folders(db: AsyncSession, workspace_id: str, entries: list[dict[
 
 
 def _company_ok(principal: Principal, branch_id: str | None) -> bool:
+    from ...knowledge import grants
+
     sc = principal.scope
+    if grants.units_only(principal):  # P170: a Unit HOD: their units' folders only (_granted)
+        return False
     return sc.everything or branch_id is None or sc.in_branch(branch_id)
 
 
@@ -843,7 +850,12 @@ async def preview(
         if f.quarantined:
             body = f"{BANNER}\n\n{body}"
         return Response(content=body, media_type="text/plain; charset=utf-8", headers=headers)
-    pdf = _text_pdf(f, text)
+    # P170: the PDF of a file's text is made once per version (off the event loop) and kept.
+    key = f"filepreview:{f.id}:{f.sha256}:{f.size}:{f.status}:{len(text)}:{int(f.quarantined)}"
+    pdf = await _cached_view(key)
+    if pdf is None:
+        pdf = await asyncio.to_thread(_text_pdf, f, text)
+        await _keep_view(key, pdf)
     headers["Content-Disposition"] = (
         f"inline; filename*=UTF-8''{quote(re.sub(r'[.][^.]+$', '', f.name) + '.pdf')}"
     )
@@ -863,10 +875,57 @@ async def view(
 
     f = await get_file(db, principal, file_id, library_ok=True)
     check_held_back(principal, f)
+    headers = {"Cache-Control": "private, no-store"}
+    # P170 (owner, 2 Dec 2026: "make sure file preview is fast"): a PDF, picture, audio or video
+    # is shown from the file itself, so only its first bytes are read here (it used to fetch the
+    # whole file, from the file server too, on every open); a Word, Excel or PowerPoint file's
+    # view is made once per version of the file and kept for a day.
+    try:
+        head = await storage.read_head(db, f)
+    except storage.StorageError:
+        head = b""
+    if head:
+        media = viewer.media_mime(f.name, f.mime)
+        kind = sniff(head, f.name, f.mime)
+        if kind in ("pdf", "image"):
+            return JSONResponse({"type": kind}, headers=headers)
+        if media:
+            return JSONResponse({"type": "media", "mime": media}, headers=headers)
+    key = f"fileview:{f.id}:{f.sha256}:{f.size}"
+    hit = await _cached_view(key)
+    if hit is not None:
+        return Response(content=hit, media_type="application/json", headers=headers)
     data = await storage.read_id(db, f.id)
     text = await db.scalar(select(DocFile.text).where(DocFile.id == f.id)) or ""
     out = await asyncio.to_thread(viewer.view, data, f.name, f.mime, text)
-    return JSONResponse(out, headers={"Cache-Control": "private, no-store"})
+    resp = JSONResponse(out, headers=headers)
+    if data and out.get("type") in ("table", "html"):
+        await _keep_view(key, bytes(resp.body))
+    return resp
+
+
+VIEW_TTL = 24 * 3600
+VIEW_MAX = 4 * 1024 * 1024  # a bigger view is made again each time
+
+
+async def _cached_view(key: str) -> bytes | None:
+    from ...core.valkey import valkey_bytes
+
+    try:
+        return await valkey_bytes().get(key)
+    except Exception:  # noqa: BLE001 - no Valkey: made again
+        return None
+
+
+async def _keep_view(key: str, body: bytes) -> None:
+    if len(body) > VIEW_MAX:
+        return
+    from ...core.valkey import valkey_bytes
+
+    try:
+        await valkey_bytes().set(key, body, ex=VIEW_TTL)
+    except Exception:  # noqa: BLE001 - not kept: made again next time
+        return
 
 
 # ---------------------------------------------------------------- archive
@@ -1088,8 +1147,12 @@ async def quarantine(
     db: AsyncSession = Depends(get_db),
 ) -> FileOut:
     """Hold a file back (again): agents stop seeing it and its library passages go at once.
-    Anyone who may change the file can do this; only managers release it."""
+    P170 (owner, 2 Dec 2026: "remove held back"): refused; nothing is held back any more."""
     f = await get_file(db, principal, file_id)
+    if not HOLD_BACK:
+        raise api_error(
+            status.HTTP_400_BAD_REQUEST, "hold_back_off", "Files are no longer held back."
+        )
     if f.quarantined:
         return await file_out(db, f)
     f.quarantined = True

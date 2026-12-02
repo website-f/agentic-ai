@@ -407,11 +407,72 @@ describe('the record kept with the employer', () => {
     expect(await svc.contributionFileDownloaded(fin, GROUP_EMPLOYER_ID, rec.id, 'perkeso_txt')).toEqual({ status: 'downloaded', downloads: 1 });
     expect(ds.audit.map((a) => a.action)).toEqual(expect.arrayContaining(['payroll.contrib_file.checked', 'payroll.contrib_file.download']));
     // The audit line says what left Prima, never a person's pay.
-    expect(ds.audit.at(-1)!.summary).toBe('PERKESO text file downloaded for 2026-11 (2 people, from "Gaji November.xlsx").');
-    // Without the employer code, the PERKESO files are refused (the check sheet is still fine).
-    const noCode = await svc.saveContributionFile(hr, body({ employerCode: '' }));
-    await expect(svc.contributionFileDownloaded(hr, GROUP_EMPLOYER_ID, noCode.id, 'perkeso_txt')).rejects.toThrow(/employer code/);
-    await svc.contributionFileDownloaded(hr, GROUP_EMPLOYER_ID, noCode.id, 'check_csv');
+    expect(ds.audit.at(-1)!.summary).toBe(`PERKESO text file downloaded for 2026-11 (2 people, from "Gaji November.xlsx", locked copy of ${rec.id}).`);
+    // P170: a file is locked when processed, so it is processed only with the employer code (the PERKESO files need it).
+    await expect(svc.saveContributionFile(hr, body({ employerCode: '', period: '2026-10' }))).rejects.toThrow(/employer code before processing/);
+  });
+
+  // P170 (Fitri, 2 Dec 2026: "to prevent fraud: once they upload the staff salary (gaji) file and it is processed, none of
+  // it can be edited anymore, even when they export and download via Excel: they can only submit and view").
+  it('locks a processed file: no second upload over it, only view, download and submit; a withdrawal with a reason reopens the month', async () => {
+    const { svc, ds } = fresh();
+    const [hr, fin, cos, guard] = await Promise.all(['u-pwvsb-hr', 'u-fin-t1-lead', 'u-cos', 'u-guard-sasa-1'].map((id) => svc.user(id)));
+    const rec = await svc.saveContributionFile(hr, body());
+    expect(rec).toMatchObject({ status: 'checked', lockedAt: NOW, submissions: [], withdrawn: null });
+    const kept = async () => (await svc.contributionFile(fin, GROUP_EMPLOYER_ID, rec.id)).rows;
+    const before = JSON.stringify(await kept());
+    const board = await svc.contributionFiles(hr);
+    expect(board.records[0]).toMatchObject({ id: rec.id, locked: true, canWithdraw: false });
+    expect(board.lockedNote).toMatch(/Locked after processing/);
+
+    // Re-upload over it: the downloaded sheet edited outside Prima (a wage changed, a person left out), the same sheet
+    // again, or another person: all refused while the processed file stands; nothing is added.
+    const edited = body({ fileName: 'SOCSO SKBBK SIP 2026-11 pwvsb (edited).xlsx', rows: [person({ socsoWage: 1000, epfWage: 1000 }), person({ name: 'SITI', id: '650301085556', age: 61, include: false })] });
+    for (const [who, b] of [[hr, edited], [hr, body()], [fin, edited]] as const) await expect(svc.saveContributionFile(who, b)).rejects.toThrow(/2026-11 contribution file for this employer was processed .* and is locked/);
+    const fins = () => ds.finStatus.find((f) => f.id === `fin-${GROUP_EMPLOYER_ID}`)!.contributionFiles!;
+    expect(fins().map((r) => r.id)).toEqual([rec.id]);
+    expect(JSON.stringify(await kept())).toBe(before);
+
+    // Download: a read-only copy; only the log moves, the rows and totals stay as processed.
+    await svc.contributionFileDownloaded(hr, GROUP_EMPLOYER_ID, rec.id, 'perkeso_txt');
+    expect(JSON.stringify(await kept())).toBe(before);
+    expect(fins()[0].totals).toEqual(rec.totals);
+
+    // Submit: after the matching download, once per body, by a maker; never by a guard.
+    await expect(svc.contributionFileSubmitted(guard, GROUP_EMPLOYER_ID, rec.id, { to: 'perkeso' })).rejects.toBeInstanceOf(AccessDenied);
+    await expect(svc.contributionFileSubmitted(hr, GROUP_EMPLOYER_ID, rec.id, { to: 'lhdn' })).rejects.toThrow(/PERKESO or KWSP/);
+    await expect(svc.contributionFileSubmitted(hr, GROUP_EMPLOYER_ID, rec.id, { to: 'epf' })).rejects.toThrow(/Download the EPF list/);
+    expect(await svc.contributionFileSubmitted(hr, GROUP_EMPLOYER_ID, rec.id, { to: 'perkeso', ref: 'ASSIST-123' })).toMatchObject({ status: 'submitted' });
+    await expect(svc.contributionFileSubmitted(fin, GROUP_EMPLOYER_ID, rec.id, { to: 'perkeso' })).rejects.toThrow(/Already marked submitted/);
+    await svc.contributionFileDownloaded(fin, GROUP_EMPLOYER_ID, rec.id, 'epf_csv');
+    expect(fins()[0].status).toBe('submitted'); // a later download does not undo the submission
+    expect(JSON.stringify(await kept())).toBe(before);
+
+    // Withdraw: not by HR (who processed it, and is no withdrawer), not without a reason; by the Chief of Staff with one.
+    await expect(svc.withdrawContributionFile(hr, GROUP_EMPLOYER_ID, rec.id, 'The wages were wrong')).rejects.toBeInstanceOf(AccessDenied);
+    await expect(svc.withdrawContributionFile(cos, GROUP_EMPLOYER_ID, rec.id, 'wrong')).rejects.toThrow(/at least 10 characters/);
+    expect((await svc.contributionFiles(cos)).records[0]).toMatchObject({ canWithdraw: true });
+    await svc.withdrawContributionFile(cos, GROUP_EMPLOYER_ID, rec.id, 'Overtime column was read as basic pay');
+    expect(fins()[0]).toMatchObject({ status: 'withdrawn', withdrawn: { by: cos.name, reason: 'Overtime column was read as basic pay' } });
+    expect(JSON.stringify(await kept())).toBe(before); // still there to view, unchanged
+    await expect(svc.withdrawContributionFile(cos, GROUP_EMPLOYER_ID, rec.id, 'Overtime column again')).rejects.toThrow(/already withdrawn/);
+    await expect(svc.contributionFileDownloaded(hr, GROUP_EMPLOYER_ID, rec.id, 'check_csv')).rejects.toThrow(/withdrawn/);
+    await expect(svc.contributionFileSubmitted(hr, GROUP_EMPLOYER_ID, rec.id, { to: 'epf' })).rejects.toThrow(/withdrawn/);
+
+    // The corrected upload is a new, separate file, processed and locked again.
+    const again = await svc.saveContributionFile(hr, edited);
+    expect(again.id).not.toBe(rec.id);
+    expect(again.rows![1].include).toBe(false);
+    await expect(svc.saveContributionFile(hr, body())).rejects.toThrow(/is locked/);
+    // The person who processed it cannot withdraw it themselves, even as Chief of Staff.
+    const own = await svc.saveContributionFile(cos, body({ period: '2026-10' }));
+    await expect(svc.withdrawContributionFile(cos, GROUP_EMPLOYER_ID, own.id, 'Processed the wrong month')).rejects.toThrow(/someone other than the person who processed it/);
+
+    // Everything is in the audit log.
+    const acts = ds.audit.filter((a) => a.action.startsWith('payroll.contrib_file.')).map((a) => a.action);
+    expect(acts).toEqual(expect.arrayContaining(['payroll.contrib_file.checked', 'payroll.contrib_file.download', 'payroll.contrib_file.submitted', 'payroll.contrib_file.withdrawn']));
+    expect(ds.audit.find((a) => a.action === 'payroll.contrib_file.withdrawn')!.summary).toMatch(/after it was marked submitted to PERKESO \(ASSIST\)\. Reason: Overtime column was read as basic pay$/);
+    expect(ds.audit.find((a) => a.action === 'payroll.contrib_file.submitted')!.summary).toMatch(/reference ASSIST-123/);
   });
 
   it('keeps the newest records and lets the oldest give up their people rows first', () => {

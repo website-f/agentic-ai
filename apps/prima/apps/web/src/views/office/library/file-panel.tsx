@@ -19,10 +19,8 @@ import {
   EyeIcon,
   FolderOpenIcon,
   InfoIcon,
-  LockSimpleIcon,
   PencilSimpleIcon,
   MagnifyingGlassIcon,
-  ShieldWarningIcon,
   SparkleIcon,
   FolderSimpleDashedIcon,
   TrashIcon,
@@ -40,7 +38,6 @@ import {
   filePreviewUrl,
   fileSize,
   fileType,
-  flagWords,
   kindLabel,
   library,
   sanitizeHtml,
@@ -189,7 +186,7 @@ function FileView({
   const act = useAction();
   const companies = useCompanies();
   const names = useMemberNames();
-  const [dialog, setDialog] = useState<'rename' | 'move' | 'delete' | 'release' | 'hold' | null>(null);
+  const [dialog, setDialog] = useState<'rename' | 'move' | 'delete' | null>(null);
   const [menu, setMenu] = useState(false);
   const [aiMenu, setAiMenu] = useState(false);
   const ai = useLibAi();
@@ -214,8 +211,8 @@ function FileView({
       setSuggest({ folder: '', error: e instanceof Error ? e.message : String(e) });
     }
   };
-  const held = !!f.quarantined;
-  const canSee = !held || canManage;
+  // P170 (owner, 2 Dec 2026): nothing is held back; every file previews and opens as usual.
+  const canSee = true;
   const name = f.title || f.name;
   const ty = fileType(f);
   const company = companies.data?.find((c) => c.id === f.branch_id) ?? null;
@@ -336,7 +333,7 @@ function FileView({
                       <FolderOpenIcon size={16} aria-hidden="true" /> Show in its folder
                     </button>
                   )}
-                  {canEdit && f.source === 'upload' && !held && (
+                  {canEdit && f.source === 'upload' && (
                     <button
                       type="button"
                       role="menuitem"
@@ -355,16 +352,6 @@ function FileView({
                       <ArrowClockwiseIcon size={16} aria-hidden="true" /> Read again
                     </button>
                   )}
-                  {canManage &&
-                    (held ? (
-                      <button type="button" role="menuitem" onClick={() => setDialog('release')}>
-                        <LockSimpleIcon size={16} aria-hidden="true" /> Release
-                      </button>
-                    ) : (
-                      <button type="button" role="menuitem" onClick={() => setDialog('hold')}>
-                        <LockSimpleIcon size={16} aria-hidden="true" /> Hold back
-                      </button>
-                    ))}
                   {canEdit && (
                     <button type="button" role="menuitem" className="lib-danger" onClick={() => setDialog('delete')}>
                       <TrashIcon size={16} aria-hidden="true" /> Delete
@@ -377,7 +364,6 @@ function FileView({
           <span className="lib-panel-chips">
             {f.status === 'reading' && <Chip tone="info">Reading</Chip>}
             {f.status === 'failed' && <Chip tone="crit">Could not be read</Chip>}
-            {held && <Chip tone="warn">Held back</Chip>}
             {f.library && <Chip tone="ok">Guideline</Chip>}
             {f.review_status === 'waiting' && <Chip tone="info">Waiting for review</Chip>}
             {f.expired && <Chip tone="crit">Expired</Chip>}
@@ -425,20 +411,6 @@ function FileView({
             )}
           </section>
 
-          {(held || flagWords([], f.sensitive).length > 0) && (
-            <section className="lib-card-soft" data-tone={held ? 'warn' : undefined}>
-              <h3 className="lib-inline">
-                <ShieldWarningIcon size={16} aria-hidden="true" /> {held ? 'Held back from AI' : 'Released for AI'}
-              </h3>
-              <ul className="small">
-                {flagWords([], f.sensitive).map((w) => (
-                  <li key={w}>{w}</li>
-                ))}
-              </ul>
-              <p className="muted small">{held ? 'Agents cannot read it and it stays out of the guidelines until a manager releases it.' : 'A manager checked it and let agents read it.'}</p>
-              {f.sensitive?.reason && <p className="muted small">Reason: {f.sensitive.reason}</p>}
-            </section>
-          )}
 
           <section className="lib-sec">
             <h3>What it is</h3>
@@ -637,23 +609,6 @@ function FileView({
           onClose={() => setSuggest(null)}
         />
       )}
-      {(dialog === 'release' || dialog === 'hold') && (
-        <TextDialog
-          title={dialog === 'release' ? 'Release this file?' : 'Hold this file back?'}
-          sub={dialog === 'release' ? 'Agents can read it again and it can go in the guidelines. Say why it is safe.' : 'Agents stop reading it and it leaves the guidelines until a manager releases it.'}
-          label="Reason"
-          multiline
-          placeholder="e.g. Checked: the passwords were already changed"
-          confirmLabel={dialog === 'release' ? 'Release' : 'Hold back'}
-          run={async (reason) => {
-            if (dialog === 'release') await library.release(f.id, reason);
-            else await library.hold(f.id, reason);
-            void act.run(async () => undefined, dialog === 'release' ? 'Released.' : 'Held back.');
-            reload();
-          }}
-          onClose={() => setDialog(null)}
-        />
-      )}
     </>
   );
 }
@@ -701,19 +656,6 @@ function Preview({ f, canSee, page, onDetails }: { f: LibFile; canSee: boolean; 
       <DownloadSimpleIcon size={16} aria-hidden="true" /> Download
     </a>
   );
-  if (!canSee) {
-    return (
-      <Note
-        action={
-          <button type="button" className="btn btn-sm" onClick={onDetails}>
-            <InfoIcon size={16} aria-hidden="true" /> See the details
-          </button>
-        }
-      >
-        This file is held back while a manager checks it. Ask a manager to release it.
-      </Note>
-    );
-  }
   if (f.status === 'reading' && (ty === 'word' || ty === 'sheet' || ty === 'slides')) return <Note>Reading the file… the preview shows once it is read.</Note>;
   if (view.loading && !view.data) return <div className="lib-skeleton" aria-busy="true" />;
   const pdfAt = ty === 'pdf' ? page : null;

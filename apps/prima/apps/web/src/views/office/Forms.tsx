@@ -57,6 +57,8 @@ import { Chip, Drawer, ErrorNotice, Loading, useAction, useLoad, useToast, type 
 import { splitHash } from '../../App';
 import { useBackClose } from '../../back-close';
 import { ConfirmDialog, Field, openOffice, when } from './shared';
+import { FromLibraryPanel } from './library/FromLibraryPanel';
+import { libraryTopics } from '../../api/office-library-topics';
 import '../../styles/office-forms.css';
 
 // ---------- Words ----------
@@ -198,6 +200,8 @@ function FormsScreen({ me, manager, formId }: { me: OfficeMe; manager: boolean; 
   const [roundOf, setRoundOf] = useState<CompanyForm | null>(null);
   const [archiving, setArchiving] = useState<CompanyForm | null>(null);
   const restore = useAction();
+  // P170: a form made from a Library file (FromLibraryPanel below).
+  const fromLib = useAction();
 
   // Rounds open and close by the clock: look again every minute while the screen is in view.
   const reload = forms.reload;
@@ -286,6 +290,33 @@ function FormsScreen({ me, manager, formId }: { me: OfficeMe; manager: boolean; 
         <Stat label="Handed in" value={forms.data ? handed : '…'} tone={handed ? 'ok' : undefined} />
         {manager ? <Stat label="Waiting for your review" value={forms.data ? waiting : '…'} tone={waiting ? 'info' : undefined} onClick={() => setTab('all')} /> : null}
       </Stats>
+      {/* P170 (Fitri, 2 Dec 2026: "why are Prima's pages still empty (Forms too)?"): the forms (borang) already in the Library. */}
+      <FromLibraryPanel
+        topic="forms"
+        title="Forms found in the Library"
+        actions={(file) =>
+          manager && !list.some((f) => f.template?.id === file.id) ? (
+            <button
+              type="button"
+              className="btn btn-sm"
+              disabled={fromLib.busy}
+              onClick={() =>
+                void fromLib
+                  .run(() => officeForms.add({ name: (file.title || file.name).slice(0, 160), kind: 'other', branch_id: file.branch_id, file_id: file.id, schedule: { every: 'none' } }), 'It is a form now. Set its deadline with Edit.')
+                  .then((f) => {
+                    if (f) {
+                      forms.reload();
+                      void libraryTopics.mark(file.id, 'saved', { kind: 'form', id: f.id }).catch(() => undefined);
+                    }
+                  })
+              }
+            >
+              Use as a form
+            </button>
+          ) : null
+        }
+      />
+      <ErrorNotice error={fromLib.error} />
 
       <div className="of-bar">
         <div className="tabbar" role="tablist" aria-label="Forms">

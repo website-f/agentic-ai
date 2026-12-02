@@ -12,6 +12,7 @@ Role = Literal[
     "branch_manager",
     "hod",
     "group_hod",
+    "unit_hod",  # P170
     "supervisor",
     "staff",
     "operator",
@@ -33,7 +34,11 @@ PrimaDepartment = Literal[
 # P109: what of the Library a member reads (knowledge/dept_scope.py).
 LibraryScope = Literal["company", "department"]
 # P144: the Library's units (knowledge/library_units.UNITS).
-UnitKey = Literal["hr", "audit", "finance"]
+UnitKey = Literal[
+    "hr", "audit", "finance",
+    # P170: the units the office makes itself (knowledge/library_units.MADE).
+    "warehouse_inventory", "asset_prisma", "logistic", "ap_administrator",
+]  # fmt: skip
 
 
 class LibraryGrants(BaseModel):

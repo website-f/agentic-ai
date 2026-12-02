@@ -307,8 +307,10 @@ export function useStructure(memory?: ChartMemory | null) {
   const isOpen = (id: string, depth: number) => (open === null ? depth === 0 : open.has(id));
   const toggle = (id: string, depth: number) =>
     setOpen((o) => {
+      // P170 ("when I expand: it is buggy"): open or closed as it is now (not as it was when this box was last drawn).
+      const was = o === null ? depth === 0 : o.has(id);
       const n = new Set(o ?? (model ? (model.subUnits.get('') ?? []).map((u) => u.id) : []));
-      if (isOpen(id, depth)) n.delete(id);
+      if (was) n.delete(id);
       else n.add(id);
       return n;
     });

@@ -123,7 +123,7 @@ describe('reading a salary sheet on the server (office P150e)', () => {
     const { svc } = fresh();
     const hr = await svc.user('u-pwvsb-hr');
     const read = await svc.contributionFileRead(hr, { grids: [parseCsv(CSV_MS)], fileName: 'gaji.csv', companyId: GROUP_EMPLOYER_ID });
-    const saved = await svc.saveContributionFile(hr, { companyId: GROUP_EMPLOYER_ID, period: read.period, fileName: 'AI draft: gaji.csv', employerCode: 'E12345678901', mycoid: '', rows: read.people });
+    const saved = await svc.saveContributionFile(hr, { companyId: GROUP_EMPLOYER_ID, period: read.period, fileName: 'AI: gaji.csv', employerCode: 'E12345678901', mycoid: '', rows: read.people });
     for (const [i, r] of saved.rows!.entries()) {
       const p = read.preview!.rows[i];
       for (const k of ['epfEe', 'epfEr', 'socsoEe', 'socsoEr', 'eisEe', 'eisEr', 'skbbk'] as const) expect(r[k]).toBe(p[k]);

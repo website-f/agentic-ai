@@ -55,6 +55,28 @@
 .cf-flow th.num {
   white-space: nowrap;
 }
+.cf-ro {
+  /* P170: a locked file's details, read-only */
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 10px;
+  margin: 12px 0;
+}
+.cf-ro dt {
+  font-size: 0.8rem;
+  color: var(--muted, #667085);
+}
+.cf-ro dd {
+  margin: 2px 0 0;
+  font-weight: 600;
+}
+.cf-view {
+  margin-top: 12px;
+}
+.cf-view summary {
+  cursor: pointer;
+  margin-bottom: 8px;
+}
 @media (max-width: 640px) {
   .cf-files,
   .cf-fields,

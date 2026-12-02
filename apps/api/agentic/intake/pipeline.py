@@ -107,12 +107,18 @@ async def add_upload(
             batch_id=batch.id,
             department_id=department_id,
         )
+        # P170 (Fitri, 2 Dec 2026: "what user A uploaded into a company folder, user B of the same
+        # company cannot see"): a company document joins the Library as it is stored, not once
+        # the AI has read it. Until then only its uploader saw it (a long read, a read that
+        # failed, "AI reads later" or a held-back file kept it out for everyone else). A name or
+        # folder that reads as confidential is restricted at once, as the read would make it.
+        f.library = True
+        f.restricted = sort.sensitive_words("", f.name, f.folder, f.title)
         if keywords:
             f.keywords = list(keywords)
         if auto_sort and entry.folder == folder:
             f.folder_by = "sort"
-        if keywords or f.folder_by:
-            await db.flush()  # before it leaves the session
+        await db.flush()  # before it leaves the session
         db.expunge(f)  # the bytes are written; do not hold every file in memory
         added += 1
 

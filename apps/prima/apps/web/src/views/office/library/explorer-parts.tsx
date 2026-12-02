@@ -1,7 +1,7 @@
 /**
  * P154: the explorer's toolbar pieces and small dialogs (the office's explorer/browser.tsx PathBar, FilterButton,
  * SortButton, ViewSwitch; dialogs.tsx NotEmptyDialog; components/file-labels + file-keywords dialogs): the path row
- * (each folder a drop target), the filter box (made by, file type, kind, labels, keywords, department, held back), the
+ * (each folder a drop target), the filter box (made by, file type, kind, labels, keywords, department), the
  * sort menu, the view switch (grid, list, details), the chips of the filters in use, the "folder is not empty" note,
  * and labels or keywords for many files at once.
  */
@@ -218,14 +218,6 @@ export function FilterButton({
             </div>
           </div>
         )}
-        <div className="libx-pop-sec">
-          <span className="libx-pop-head">Safety</span>
-          <div className="libx-fchips">
-            <FChip on={filters.held} onClick={() => setFilters({ ...filters, held: !filters.held })}>
-              Held back only
-            </FChip>
-          </div>
-        </div>
         <div className="libx-pop-foot">
           {n ? (
             <button type="button" className="btn btn-ghost btn-sm" onClick={() => setFilters(NO_FILTERS)}>
@@ -262,7 +254,6 @@ export function ActiveFilters({ filters, setFilters, departments, searching }: {
       {filters.keywords.map((k) => chip(`w:${k}`, <span data-no-translate>#{k}</span>, () => off({ keywords: filters.keywords.filter((x) => x !== k) })))}
       {filters.dept &&
         chip('d', filters.dept === 'none' ? 'No department' : <span data-no-translate>{departments.find((d) => d.id === filters.dept)?.name ?? 'Department'}</span>, () => off({ dept: null }))}
-      {filters.held && chip('h', 'Held back only', () => off({ held: false }))}
       {filters.batch && chip('b', 'From one upload', () => off({ batch: null }))}
       <button type="button" className="btn btn-ghost btn-sm" onClick={() => setFilters(NO_FILTERS)}>
         Clear filters
@@ -369,7 +360,7 @@ export function NotEmptyDialog({
       </p>
       {onDeleteAll && (
         <div className="lib-delete-all">
-          <p className="small">Deleted files cannot be brought back. Files you may not delete, and files held back for review, stay in the folder.</p>
+          <p className="small">Deleted files cannot be brought back. Files you may not delete stay in the folder.</p>
           {mustType && (
             <label className="field">
               <span className="label">

@@ -5,8 +5,10 @@
 import { useEffect, useState } from 'react';
 import { api } from './api';
 import { ApiError } from './api/types';
+import { OfficeError } from './api/office';
+import { libraryTopics } from './api/office-library-topics';
 
-export type QuietView = 'act' | 'integrity' | 'it-procurement' | 'requests' | 'websites';
+export type QuietView = 'act' | 'integrity' | 'it-procurement' | 'requests' | 'websites' | 'fromlibrary';
 
 const refused = (e: unknown) => e instanceof ApiError && (e.status === 403 || e.status === 401);
 
@@ -17,6 +19,8 @@ export const QUIET_PROBES: Record<QuietView, (userId: string) => Promise<boolean
   'it-procurement': (userId) => api.itProcurementAct(userId, 'procurementBoard', {}).then(() => false, (e) => refused(e)),
   requests: () => api.expenseBoard().then(() => false, (e) => refused(e)),
   websites: () => api.websiteBoard().then((b) => (b as { allowed?: boolean }).allowed === false, (e) => refused(e)),
+  // P170: no Library file the person sees looks like a record still to handle (the office refuses: no Library).
+  fromlibrary: () => libraryTopics.candidates({ limit: 1 }).then((r) => r.total === 0, (e) => e instanceof OfficeError && (e.status === 403 || e.status === 401)),
 };
 
 /** The screens to leave out of this person's menu; empty until the answers come back. */

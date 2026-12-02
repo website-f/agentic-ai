@@ -56,6 +56,7 @@ TRACK_OF_ROLE: dict[str, Track] = {
     "branch_manager": "management",
     "hod": "management",
     "group_hod": "management",
+    "unit_hod": "management",  # P170
     "supervisor": "management",
     "operator": "management",
     "staff": "staff",

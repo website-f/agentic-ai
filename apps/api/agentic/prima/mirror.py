@@ -56,8 +56,8 @@ PINNED = frozenset({"owner", "admin", "it_support"})
 PREVIEW_DOMAIN = "@role-preview.local"
 # Higher first: a change down this list is held for the owner.
 RANK = (
-    "owner", "admin", "it_support", "management", "hr", "branch_manager", "group_hod", "hod",
-    "supervisor", "staff", "operator", "approver", "viewer",
+    "owner", "admin", "it_support", "management", "hr", "branch_manager", "group_hod", "unit_hod",
+    "hod", "supervisor", "staff", "operator", "approver", "viewer",
 )  # fmt: skip
 # Prima's central departments, named as Prima names them (core org-structure.ts UNIT_LABEL).
 DEPARTMENT_LABEL = {

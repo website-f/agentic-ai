@@ -44,7 +44,7 @@ const SCREENS: { hash: string; label: string; what: string }[] = [
 
 const ROLE: Record<string, string> = {
   owner: "Owner", admin: "Global admin", it_support: "IT support", management: "Management", hr: "HR",
-  branch_manager: "Branch manager", group_hod: "Group HOD", hod: "Head of department", supervisor: "Supervisor", staff: "Staff",
+  branch_manager: "Branch manager", group_hod: "Group HOD", unit_hod: "Unit HOD", hod: "Head of department", supervisor: "Supervisor", staff: "Staff",
 };
 
 export function PrimaMasterPanel() {

@@ -40,6 +40,7 @@ export function RecordButton({
   label,
   primary = false,
   prefill,
+  onSaved,
 }: {
   kind: RecordKind;
   id?: string | null;
@@ -48,6 +49,8 @@ export function RecordButton({
   primary?: boolean;
   /** Values read from a paper (the document desk): shown filled in for the person to check before they save. */
   prefill?: RecordValues;
+  /** P170: called once the record is saved (the From the Library list then drops the paper it came from). */
+  onSaved?: (saved: unknown) => void;
 }) {
   const kinds = useRecordKinds();
   const [open, setOpen] = useState(false);
@@ -64,12 +67,12 @@ export function RecordButton({
         {primary && !id && <PlusIcon size={16} weight="bold" aria-hidden="true" />}
         {label ?? (id ? 'Edit' : 'Add')}
       </button>
-      {open && <RecordDrawer kind={kind} id={id} companyId={companyId} prefill={prefill} onClose={() => setOpen(false)} />}
+      {open && <RecordDrawer kind={kind} id={id} companyId={companyId} prefill={prefill} onClose={() => setOpen(false)} onSaved={onSaved} />}
     </>
   );
 }
 
-export function RecordDrawer({ kind, id, companyId: given, prefill, onClose }: { kind: RecordKind; id: string | null; companyId: string | null; prefill?: RecordValues; onClose: () => void }) {
+export function RecordDrawer({ kind, id, companyId: given, prefill, onClose, onSaved }: { kind: RecordKind; id: string | null; companyId: string | null; prefill?: RecordValues; onClose: () => void; onSaved?: (saved: unknown) => void }) {
   const [companyId, setCompanyId] = useState(given);
   const [form, setForm] = useState<RecordFormData | null>(null);
   const [loadError, setLoadError] = useState<Error | null>(null);
@@ -96,12 +99,12 @@ export function RecordDrawer({ kind, id, companyId: given, prefill, onClose }: {
           </Select>
         </label>
       )}
-      {form && !form.chooseCompany && <RecordFields form={prefill ? { ...form, values: { ...form.values, ...prefill } } : form} kind={kind} id={id} onDone={onClose} prefilled={!!prefill} />}
+      {form && !form.chooseCompany && <RecordFields form={prefill ? { ...form, values: { ...form.values, ...prefill } } : form} kind={kind} id={id} onDone={onClose} onSaved={onSaved} prefilled={!!prefill} />}
     </Drawer>
   );
 }
 
-function RecordFields({ form, kind, id, onDone, prefilled = false }: { form: RecordFormData; kind: RecordKind; id: string | null; onDone: () => void; prefilled?: boolean }) {
+function RecordFields({ form, kind, id, onDone, onSaved, prefilled = false }: { form: RecordFormData; kind: RecordKind; id: string | null; onDone: () => void; onSaved?: (saved: unknown) => void; prefilled?: boolean }) {
   const act = useAction();
   const [values, setValues] = useState<RecordValues>(form.values);
   // Finance's credit warning before a new post (suggestion 4): the reason to add it anyway is asked only when Prima warns.
@@ -183,7 +186,10 @@ function RecordFields({ form, kind, id, onDone, prefilled = false }: { form: Rec
             act
               .run(() => api.saveRecord(kind, id, form.companyId, creditReason ? { ...values, creditReason } : values), (id || kind === 'company') && !creating ? 'Saved.' : `${form.spec.label} added.`)
               .then((x) => {
-                if (x) onDone();
+                if (x) {
+                  onSaved?.(x);
+                  onDone();
+                }
               })
           }
         >

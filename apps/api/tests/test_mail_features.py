@@ -628,7 +628,7 @@ async def test_invoice_becomes_a_task_and_its_attachment_a_checked_company_file(
     assert f.source == "upload" and f.status == "reading" and f.branch_id == o["branch"]["id"]
     assert f.id in task.brief and outlook.extracts == [f.id]
     assert [a["kind"] for a in row.actions] == ["attachment_saved", "task"]
-    # Reading it runs the secrets scan: the AWS key holds the file back.
+    # Reading it runs the secrets scan: the AWS key is recorded (P170: never held back).
     from agentic.documents import service as doc_service
 
     async def no_summary(*a, **k):
@@ -637,7 +637,8 @@ async def test_invoice_becomes_a_task_and_its_attachment_a_checked_company_file(
     monkeypatch.setattr(doc_service, "understand", no_summary)
     async with SessionLocal() as db:
         await doc_service.process_file(db, f.id)
-    assert (await get(DocFile, f.id)).quarantined is True
+    checked = await get(DocFile, f.id)
+    assert checked.quarantined is False and "api_key" in checked.sensitive["credentials"]
     # Idempotent: a second run changes nothing.
     assert await features.process(item.id) == "skipped"
     assert await count(Task) == 1 and await count(DocFile) == 1 and len(ai.calls) == 1

@@ -32,6 +32,7 @@ import {
 import "../styles/biz.css";
 import { useRouteTab } from "../App";
 import { SopHelp } from "../sop/SopHelp";
+import { FromLibraryPanel } from './office/library/FromLibraryPanel';
 
 /**
  * Asset Management (Fauzan, 26 Oct 2026): 450 rental units, every non-electronic asset, 2 resorts, 6 orchards and the
@@ -134,6 +135,8 @@ export function AssetsView() {
           </>
         }
       />
+      {/* P170 (Fitri, 2 Dec 2026): the papers already uploaded to the Library that belong on this page. */}
+      <FromLibraryPanel topic="assets" />
       <Stats>
         <Stat
           label="Units let"

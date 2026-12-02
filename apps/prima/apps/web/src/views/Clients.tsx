@@ -12,6 +12,7 @@ import { ImportButton } from './ImportDrawer';
 import '../styles/biz.css';
 import { CRM_TABS, ClientFile, CrmView, type CrmTab } from './Crm';
 import { useRouteTab } from '../App';
+import { FromLibraryPanel } from './office/library/FromLibraryPanel';
 
 /**
  * Client board (Fauzan, 26 Oct 2026). Operations Managers, the Operations Director and officers act on clients:
@@ -130,6 +131,8 @@ export function ClientsView() {
           </>
         }
       />
+      {/* P170 (Fitri, 2 Dec 2026): the papers already uploaded to the Library that belong on this page. */}
+      <FromLibraryPanel topic="contracts" title="Client and contract papers in the Library" />
       {tabs}
       <ClientPortalPanel />
       <Stats>

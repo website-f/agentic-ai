@@ -132,6 +132,8 @@ def library_scope(r: library.Reader) -> ColumnElement[bool]:
     """knowledge.search.scope_where, on files."""
     if r.everything:
         return true()
+    if r.units_only:  # P170: a Unit HOD: their units only (grants.person_files)
+        return false()
     branch = (
         or_(DocFile.branch_id.is_(None), DocFile.branch_id.in_(r.branch_ids))
         if r.branch_id

@@ -43,6 +43,7 @@ DEFAULT_ROLES = (
     "branch_manager",
     "hod",
     "group_hod",
+    "unit_hod",  # P170
     "supervisor",
     "staff",
     "operator",

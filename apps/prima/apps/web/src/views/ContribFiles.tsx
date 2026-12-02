@@ -4,11 +4,19 @@
 // ready to submit: the ASSIST text file and the converter workbook, plus a check sheet and the EPF list. Three steps:
 // Upload, Check, Download. Each file made is kept with the employer (the server counts it again) so it can be
 // downloaded again; every download is in the audit log.
-import { useEffect, useMemo, useState } from 'react';
+//
+// P170 (Fitri, 2 Dec 2026: "to prevent fraud: once they upload the staff salary (gaji) file and it is processed, none of
+// it can be edited anymore, even when they export and download via Excel: they can only submit and view"). Step 3 now
+// processes the file (the server counts it again and keeps it) and locks it: from then on the screen shows it read-only
+// with View, Download and Submit only. A correction is a withdrawal with a reason (Finance Director, Chief of Staff or
+// CEO) and a new upload; the server refuses a second file for a month that has a locked one.
+import { Fragment, useEffect, useMemo, useState } from 'react';
 import { takeHandedFile, useScreenUploader } from '../upload-handlers';
 import { ocrPdfPieces } from '../pdf-ocr';
-import { CheckCircleIcon, DownloadSimpleIcon, FileArrowUpIcon, WarningCircleIcon } from '@phosphor-icons/react';
+import { CheckCircleIcon, DownloadSimpleIcon, FileArrowUpIcon, LockSimpleIcon, WarningCircleIcon } from '@phosphor-icons/react';
+import { tr, useLang } from '../i18n';
 import {
+  CONTRIB_SUBMIT_LABEL,
   FIGURE_LABEL,
   PAY_KEYS,
   cleanGrid,
@@ -234,6 +242,107 @@ async function giveFile(rec: ContribFileRecord, kind: ContribDownloadKind) {
   await api.contributionFileDownloaded(rec.companyId, rec.id, kind);
 }
 
+/** P170: a record's status as the screen says it. */
+function statusChip(status: ContribFileRecord['status']) {
+  const [tone, label] = ({ checked: ['info', 'Processed'], downloaded: ['ok', 'Downloaded'], submitted: ['ok', 'Submitted'], withdrawn: ['neutral', 'Withdrawn'] } as const)[status] ?? ['info', 'Processed'];
+  return <Chip tone={tone}>{label}</Chip>;
+}
+
+/** P170: the locked mark on a processed file. */
+function LockedChip() {
+  return (
+    <Chip tone="warn" title="Locked after processing: view, download and submit only">
+      Locked after processing
+    </Chip>
+  );
+}
+
+/**
+ * P170: Submit, the one step left on a locked file besides viewing and downloading: marks it submitted to PERKESO or
+ * KWSP, with the portal's reference when given. The server asks for the file to be downloaded first.
+ */
+function SubmitButtons({ rec, busy, run }: { rec: Pick<ContribFileRecord, 'companyId' | 'id' | 'status' | 'submissions'>; busy: boolean; run: ReturnType<typeof useAction>['run'] }) {
+  const { lang } = useLang();
+  if (rec.status === 'withdrawn') return null;
+  const done = rec.submissions ?? [];
+  return (
+    <div className="cf-again">
+      {(['perkeso', 'epf'] as const).map((to) => {
+        const s = done.find((x) => x.to === to);
+        if (s)
+          return (
+            <Chip key={to} tone="ok" title={`${s.by} · ${dateTimeLabel(s.at)}`}>
+              {to === 'perkeso' ? 'Submitted to PERKESO' : 'Submitted to KWSP'}
+              {s.ref ? ` · ${s.ref}` : ''}
+            </Chip>
+          );
+        return (
+          <button
+            key={to}
+            className="btn btn-sm"
+            disabled={busy}
+            onClick={() => {
+              const ref = window.prompt(`${tr('Mark as submitted to', lang)} ${CONTRIB_SUBMIT_LABEL[to]}. ${tr('Reference or receipt number from the portal (optional):', lang)}`, '');
+              if (ref === null) return;
+              void run(() => api.contributionFileSubmitted(rec.companyId, rec.id, { to, ref: ref.trim().slice(0, 60) }), 'Marked submitted.');
+            }}
+          >
+            {to === 'perkeso' ? 'Submit: PERKESO' : 'Submit: KWSP'}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+/** P170: the people of a locked file as the server counted them, read-only (View). */
+function LockedRows({ rows }: { rows: ContribRow[] }) {
+  return (
+    <div className="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Person</th>
+            <th className="num">Wages for SOCSO</th>
+            <th className="num">SOCSO employer</th>
+            <th className="num">SOCSO employee</th>
+            <th className="num">EIS employer</th>
+            <th className="num">EIS employee</th>
+            <th className="num">SKBBK employee</th>
+            <th className="num">Wages for EPF</th>
+            <th className="num">EPF employer</th>
+            <th className="num">EPF employee</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.slice(0, SHOW_ROWS).map((r, i) => (
+            <tr key={i} className={r.include ? undefined : 'muted'}>
+              <td>
+                <strong data-no-translate>{r.name || '-'}</strong>
+                <div className="muted small">
+                  <span data-no-translate>{r.id || '-'}</span>
+                  {!r.include && (
+                    <>
+                      {' '}
+                      · <span>Left out</span>
+                    </>
+                  )}
+                </div>
+              </td>
+              {(['socsoWage', 'socsoEr', 'socsoEe', 'eisEr', 'eisEe', 'skbbk', 'epfWage', 'epfEr', 'epfEe'] as const).map((k) => (
+                <td key={k} className="num">
+                  {r.include ? rm(r[k]) : '-'}
+                </td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      {rows.length > SHOW_ROWS && <p className="muted small">Showing the first {SHOW_ROWS}. Every person is in the files.</p>}
+    </div>
+  );
+}
+
 // ---------- New file: Upload, Check, Download ----------
 
 type Edit = Partial<Pick<ContribPerson, 'id' | 'name' | 'nationality' | 'age' | 'skbbkOptOut' | 'include'>>;
@@ -256,7 +365,11 @@ function NewFile({ board, handed, onHandedRead }: { board: ContribBoard; handed?
   const employer = board.employers.find((e) => e.companyId === companyId);
   const [code, setCode] = useState(employer?.socso?.replace(/[^A-Za-z0-9]/g, '') ?? '');
   const [mycoid, setMycoid] = useState('');
-  const [saved, setSaved] = useState<{ key: string; rec: ContribFileRecord } | null>(null);
+  // P170: the file once processed: locked, the server's own figures, read-only from here on.
+  const [saved, setSaved] = useState<ContribFileRecord | null>(null);
+  const { lang } = useLang();
+  // P170: a file already processed (locked) for this employer and month: a second one is refused by the server.
+  const held = board.records.find((r) => r.companyId === companyId && r.period === period && r.status !== 'withdrawn' && r.id !== saved?.id);
   // The employer's own PERKESO code, as kept in Staff payroll, when the employer changes.
   useEffect(() => setCode(employer?.socso?.replace(/[^A-Za-z0-9]/g, '').toUpperCase() ?? ''), [employer?.socso, companyId]);
 
@@ -276,7 +389,6 @@ function NewFile({ board, handed, onHandedRead }: { board: ContribBoard; handed?
   const totals = useMemo(() => contribTotals(rows), [rows]);
   const guesses: WageGuess[] = useMemo(() => (read && sheet ? guessWageTicks(read, cols, period).filter((g) => g.matches > g.lawMatches && g.matches >= g.of * 0.6) : []), [read, sheet, cols, period]);
   const fileTotals = useMemo(() => (read ? totalsCheck(read.people, read.totals) : []), [read]);
-  const saveKey = JSON.stringify([companyId, period, code.trim().toUpperCase(), mycoid.trim().toUpperCase(), source, people]);
 
   function load(grids: string[][][], name: string) {
     const s = bestSheet(grids);
@@ -348,19 +460,24 @@ function NewFile({ board, handed, onHandedRead }: { board: ContribBoard; handed?
     setCols((cur) => cur.map((c) => (c.key && payKeyInfo(c.key).kind === 'earning' ? { ...c, epf: payKeyInfo(c.key).epf ?? false, socso: payKeyInfo(c.key).socso ?? false } : c)));
   }
 
-  async function give(kind: ContribDownloadKind) {
-    const needsCode = kind === 'perkeso_txt' || kind === 'perkeso_xlsm';
-    if (needsCode && employerCodeProblem(code)) return setError(employerCodeProblem(code));
+  // P170: processing keeps the file with the employer (the server counts every share again) and locks it.
+  async function processAndLock() {
+    if (totals.inPerkeso > 0 && employerCodeProblem(code)) return setError(employerCodeProblem(code));
+    if (!window.confirm(tr('Process and lock this file? After processing nothing in it can be changed: it can only be viewed, downloaded and submitted. A correction needs the Finance Director, the Chief of Staff or the CEO to withdraw it with a reason, and a new upload.', lang))) return;
     setError(null);
     await act.run(async () => {
-      let rec = saved?.key === saveKey ? saved.rec : null;
-      if (!rec) {
-        rec = await api.saveContributionFile({ companyId, period, fileName: source, employerCode: code.trim().toUpperCase(), mycoid: mycoid.trim().toUpperCase(), rows: people });
-        setSaved({ key: saveKey, rec });
-      }
-      await giveFile(rec, kind);
+      const rec = await api.saveContributionFile({ companyId, period, fileName: source, employerCode: code.trim().toUpperCase(), mycoid: mycoid.trim().toUpperCase(), rows: people });
+      setSaved(rec);
+      setEditing(null);
       return rec;
-    }, 'Downloaded. The file is kept in Saved files.');
+    }, 'Processed and locked. It is kept in Saved files.');
+  }
+
+  // P170: downloads come only from the locked file (the server's figures), never from what is on the screen.
+  async function give(kind: ContribDownloadKind) {
+    if (!saved) return;
+    setError(null);
+    await act.run(() => giveFile(saved, kind), 'Downloaded. The file is kept in Saved files.');
   }
 
   const stepState = (s: Step): StepState => {
@@ -368,6 +485,8 @@ function NewFile({ board, handed, onHandedRead }: { board: ContribBoard; handed?
     return order.indexOf(s) < order.indexOf(step) ? 'done' : s === step ? 'now' : 'todo';
   };
   const shown = rows.map((r, i) => ({ r, i })).filter(({ r }) => (show === 'fix' ? r.include && r.problems.length > 0 : show === 'diff' ? r.include && r.diffs.length > 0 : true));
+  // P170: the locked file as the board has it now (status and submissions move; its figures never do).
+  const live = saved ? (board.records.find((r) => r.id === saved.id) ?? saved) : null;
 
   return (
     <div className="cf-flow">
@@ -375,11 +494,16 @@ function NewFile({ board, handed, onHandedRead }: { board: ContribBoard; handed?
         steps={[
           { label: 'Upload', state: stepState('upload'), note: source || undefined },
           { label: 'Check', state: stepState('check') },
-          { label: 'Download', state: stepState('download') },
+          { label: saved ? 'Locked: download and submit' : 'Process', state: saved ? 'done' : stepState('download') },
         ]}
       />
       {error && <ErrorNotice error={error} />}
       <ErrorNotice error={act.error} />
+      {held && step !== 'upload' && (
+        <div className="notice" data-tone="warn">
+          <LockSimpleIcon size={16} aria-hidden="true" /> <span>A file for this employer and month was already processed and is locked. It can only be viewed, downloaded and submitted in Saved files. To correct it, the Finance Director, the Chief of Staff or the CEO withdraws it with a reason; then upload again.</span>
+        </div>
+      )}
 
       {step === 'upload' && (
         <Card title="1. Upload the salary sheet">
@@ -533,15 +657,15 @@ function NewFile({ board, handed, onHandedRead }: { board: ContribBoard; handed?
                 Back
               </button>
               <button className="btn btn-primary" disabled={!totals.inPerkeso && !totals.epfWage} onClick={() => setStep('download')}>
-                Next: download
+                Next: process
               </button>
             </div>
           </Card>
         </>
       )}
 
-      {step === 'download' && (
-        <Card title="3. Download and submit" sub={`${employer?.companyName ?? ''} · ${monthLabel(period)}`}>
+      {step === 'download' && !saved && (
+        <Card title="3. Process and lock" sub={`${employer?.companyName ?? ''} · ${monthLabel(period)}`}>
           <div className="cf-fields">
             <label className="field">
               <span className="label">PERKESO employer code</span>
@@ -566,24 +690,76 @@ function NewFile({ board, handed, onHandedRead }: { board: ContribBoard; handed?
               <WarningCircleIcon size={16} aria-hidden="true" /> <span>Some people still have something to fix. People with no IC or SOCSO number are left out of the PERKESO file.</span>
             </div>
           )}
+          <div className="notice" data-tone="info">
+            <LockSimpleIcon size={16} aria-hidden="true" /> <span>Processing locks the file: after it, nothing in it can be changed (people, wages, shares, employer code). You can only view it, download it and submit it. Check everything above first.</span>
+          </div>
+          <div className="imp-actions">
+            <button className="btn btn-ghost" disabled={act.busy} onClick={() => setStep('check')}>
+              Back
+            </button>
+            <button className="btn btn-primary" disabled={act.busy || !!held || (totals.inPerkeso > 0 && !!employerCodeProblem(code))} onClick={() => void processAndLock()}>
+              <LockSimpleIcon size={16} aria-hidden="true" /> Process and lock
+            </button>
+          </div>
+        </Card>
+      )}
+
+      {saved && live && (
+        <Card title="3. Locked: download and submit" sub={`${employer?.companyName ?? ''} · ${monthLabel(saved.period)}`} actions={<LockedChip />}>
+          <div className="notice" data-tone="ok">
+            <CheckCircleIcon size={16} aria-hidden="true" /> <span>Processed and locked. It is kept in Saved files. Nothing in it can be changed: view it, download it and submit it.</span>
+          </div>
+          <dl className="cf-ro">
+            <div>
+              <dt>PERKESO employer code</dt>
+              <dd data-no-translate>{saved.employerCode || '-'}</dd>
+            </div>
+            <div>
+              <dt>MyCoID / SSM number (optional)</dt>
+              <dd data-no-translate>{saved.mycoid || '-'}</dd>
+            </div>
+            <div>
+              <dt>Status</dt>
+              <dd>{statusChip(live.status)}</dd>
+            </div>
+          </dl>
+          <Stats>
+            <Stat label="In the PERKESO file" value={saved.totals.inPerkeso} />
+            <Stat label="SOCSO (both shares)" value={rm(saved.totals.socsoEr + saved.totals.socsoEe)} />
+            <Stat label="EIS (both shares)" value={rm(saved.totals.eisEr + saved.totals.eisEe)} />
+            <Stat label="SKBBK" value={rm(saved.totals.skbbk)} />
+            <Stat label="EPF (both shares)" value={rm(saved.totals.epfEr + saved.totals.epfEe)} />
+          </Stats>
           <div className="cf-files">
             {FILES.map((f) => (
               <div key={f.kind} className="cf-file">
-                <button className={`btn${f.primary ? ' btn-primary' : ''}`} disabled={act.busy} onClick={() => void give(f.kind)}>
+                <button className={`btn${f.primary ? ' btn-primary' : ''}`} disabled={act.busy || live.status === 'withdrawn'} onClick={() => void give(f.kind)}>
                   <DownloadSimpleIcon size={16} aria-hidden="true" /> {f.label}
                 </button>
                 <span className="muted small">{f.note}</span>
               </div>
             ))}
           </div>
-          {saved && (
-            <div className="notice" data-tone="ok">
-              <CheckCircleIcon size={16} aria-hidden="true" /> <span>Kept in Saved files. You can download it again there.</span>
-            </div>
+          <p className="muted small">Downloads are read-only copies of the locked file. A copy changed outside Prima is not this file and cannot be brought back to change it.</p>
+          <SubmitButtons rec={live} busy={act.busy} run={act.run} />
+          {saved.rows && (
+            <details className="cf-view">
+              <summary>View the people</summary>
+              <LockedRows rows={saved.rows} />
+            </details>
           )}
           <div className="imp-actions">
-            <button className="btn btn-ghost" onClick={() => setStep('check')}>
-              Back
+            <button
+              className="btn btn-ghost"
+              onClick={() => {
+                setSaved(null);
+                setSheet(null);
+                setSource('');
+                setEdits({});
+                setStep('upload');
+              }}
+            >
+              Start another file
             </button>
           </div>
         </Card>
@@ -744,10 +920,13 @@ function PersonRow({ r, editing, onEdit, onChange }: { r: ContribRow; editing: b
 
 function Records({ board }: { board: ContribBoard }) {
   const act = useAction();
+  const { lang } = useLang();
+  // P170: View opens a locked file's people read-only, as the server counted them.
+  const [viewing, setViewing] = useState<{ id: string; rows: ContribRow[] | null } | null>(null);
   if (!board.records.length)
     return (
       <Empty title="No contribution files yet">
-        Upload a salary sheet in New file. Each file you download is kept here, so you can download it again.
+        Upload a salary sheet in New file. Each file you process is kept here, locked, so you can view, download and submit it.
       </Empty>
     );
   const again = (r: (typeof board.records)[number], kind: ContribDownloadKind) =>
@@ -757,8 +936,20 @@ function Records({ board }: { board: ContribBoard }) {
       if ((kind === 'perkeso_txt' || kind === 'perkeso_xlsm') && employerCodeProblem(rec.employerCode)) throw new Error('This file was kept without the PERKESO employer code. Upload the salary sheet again and give the code.');
       await giveFile(rec, kind);
     }, 'Downloaded.');
+  const view = (r: (typeof board.records)[number]) =>
+    viewing?.id === r.id
+      ? setViewing(null)
+      : act.run(async () => {
+          const rec = await api.contributionFile(r.companyId, r.id);
+          setViewing({ id: r.id, rows: rec.rows });
+        });
+  const withdraw = (r: (typeof board.records)[number]) => {
+    const reason = window.prompt(tr('Withdraw this processed file for a correction? It stays on record, read-only, and can no longer be downloaded or submitted; the salary sheet for the month can then be uploaded and processed again. Say why (at least 10 characters):', lang), '');
+    if (reason === null) return;
+    void act.run(() => api.withdrawContributionFile(r.companyId, r.id, reason.trim()), 'Withdrawn. The salary sheet for this month can be uploaded again.');
+  };
   return (
-    <Card title="Saved files" flush>
+    <Card title="Saved files" sub={board.lockedNote} flush>
       <ErrorNotice error={act.error} />
       <div className="table-wrap">
         <table>
@@ -772,43 +963,67 @@ function Records({ board }: { board: ContribBoard }) {
               <th className="num">SOCSO, EIS and SKBBK</th>
               <th className="num">EPF</th>
               <th>Status</th>
-              <th>Download again</th>
+              <th>View, download and submit</th>
             </tr>
           </thead>
           <tbody>
             {board.records.map((r) => (
-              <tr key={r.id}>
-                <td>{monthLabel(r.period)}</td>
-                <td>{r.companyName}</td>
-                <td className="small" data-no-translate>
-                  {r.fileName}
-                </td>
-                <td className="small">
-                  <span data-no-translate>{r.by}</span>
-                  <div className="muted">{dateTimeLabel(r.at)}</div>
-                </td>
-                <td className="num">
-                  {r.totals.inPerkeso}/{r.totals.people}
-                </td>
-                <td className="num">{rm(r.totals.socsoEr + r.totals.socsoEe + r.totals.eisEr + r.totals.eisEe + r.totals.skbbk)}</td>
-                <td className="num">{rm(r.totals.epfEr + r.totals.epfEe)}</td>
-                <td>
-                  <Chip tone={r.status === 'downloaded' ? 'ok' : 'info'}>{r.status === 'downloaded' ? 'Downloaded' : 'Checked'}</Chip>
-                </td>
-                <td>
-                  {r.rowsKept ? (
+              <Fragment key={r.id}>
+                <tr className={r.status === 'withdrawn' ? 'muted' : undefined}>
+                  <td>{monthLabel(r.period)}</td>
+                  <td>{r.companyName}</td>
+                  <td className="small" data-no-translate>
+                    {r.fileName}
+                  </td>
+                  <td className="small">
+                    <span data-no-translate>{r.by}</span>
+                    <div className="muted">{dateTimeLabel(r.at)}</div>
+                  </td>
+                  <td className="num">
+                    {r.totals.inPerkeso}/{r.totals.people}
+                  </td>
+                  <td className="num">{rm(r.totals.socsoEr + r.totals.socsoEe + r.totals.eisEr + r.totals.eisEe + r.totals.skbbk)}</td>
+                  <td className="num">{rm(r.totals.epfEr + r.totals.epfEe)}</td>
+                  <td>
                     <div className="cf-again">
-                      {FILES.map((f) => (
-                        <button key={f.kind} className="btn btn-ghost btn-sm" disabled={act.busy} onClick={() => void again(r, f.kind)}>
-                          {f.kind === 'perkeso_txt' ? '.txt' : f.kind === 'perkeso_xlsm' ? '.xlsm' : f.kind === 'check_csv' ? 'Check' : 'EPF'}
-                        </button>
-                      ))}
+                      {statusChip(r.status)}
+                      {r.status !== 'withdrawn' && <LockedChip />}
                     </div>
-                  ) : (
-                    <span className="muted small">Totals only</span>
-                  )}
-                </td>
-              </tr>
+                    {r.withdrawn && (
+                      <div className="muted small">
+                        <span data-no-translate>{r.withdrawn.by}</span> · {dateTimeLabel(r.withdrawn.at)}: <span data-no-translate>{r.withdrawn.reason}</span>
+                      </div>
+                    )}
+                  </td>
+                  <td>
+                    <div className="cf-again">
+                      {r.rowsKept && (
+                        <button className="btn btn-ghost btn-sm" disabled={act.busy} onClick={() => void view(r)}>
+                          {viewing?.id === r.id ? 'Close' : 'View'}
+                        </button>
+                      )}
+                      {r.rowsKept && r.status !== 'withdrawn'
+                        ? FILES.map((f) => (
+                            <button key={f.kind} className="btn btn-ghost btn-sm" disabled={act.busy} onClick={() => void again(r, f.kind)}>
+                              {f.kind === 'perkeso_txt' ? '.txt' : f.kind === 'perkeso_xlsm' ? '.xlsm' : f.kind === 'check_csv' ? 'Check' : 'EPF'}
+                            </button>
+                          ))
+                        : !r.rowsKept && <span className="muted small">Totals only</span>}
+                    </div>
+                    <SubmitButtons rec={r} busy={act.busy} run={act.run} />
+                    {r.canWithdraw && (
+                      <button className="btn btn-ghost btn-sm" disabled={act.busy} onClick={() => withdraw(r)}>
+                        Withdraw for a correction
+                      </button>
+                    )}
+                  </td>
+                </tr>
+                {viewing?.id === r.id && (
+                  <tr>
+                    <td colSpan={9}>{viewing.rows ? <LockedRows rows={viewing.rows} /> : <span className="muted small">Totals only</span>}</td>
+                  </tr>
+                )}
+              </Fragment>
             ))}
           </tbody>
         </table>

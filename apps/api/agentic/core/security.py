@@ -65,6 +65,10 @@ ROLES = (
     # manages several branches/companies"): a head of department over every company they are
     # added to. Sees and runs those companies like a branch manager, with an HOD's powers.
     "group_hod",
+    # P170 (Fitri, 2 Dec 2026: "Unit HOD"): like the group HOD, but over Library units instead of
+    # companies: given one or more units (their Library grants, knowledge/grants.py), they see and
+    # manage those units' documents only, not their company's or any other company's.
+    "unit_hod",
     "supervisor",
     "staff",
     "operator",
@@ -79,9 +83,11 @@ ROLES = (
 # Office roles (P9) see and act only inside their scope (api/scope.py): a branch manager
 # their branch, a HOD and a supervisor their department, staff their own agents. The
 # workspace roles (owner, admin, operator, approver, viewer) see the whole workspace.
-SCOPED_ROLES = frozenset({"branch_manager", "group_hod", "hod", "supervisor", "staff"})
+SCOPED_ROLES = frozenset({"branch_manager", "group_hod", "unit_hod", "hod", "supervisor", "staff"})
 # P120: the scoped roles that see and run whole companies (each company they are added to).
 COMPANY_ROLES = frozenset({"branch_manager", "group_hod"})
+# P170: the role whose Library is its units only (knowledge/grants.py units_only).
+UNIT_ROLES = frozenset({"unit_hod"})
 
 # P125: the roles above everyone else. IT support never gives (or changes someone in) one of
 # them; only owners and global admins approve what IT support asks (org/held.py).
@@ -158,6 +164,19 @@ PERMISSIONS: dict[str, frozenset[str]] = {
             "approvals.decide",
             "agents.manage",
             "vault.manage",
+            "team.manage",
+            "assistants.use",
+            "forms.view",
+            "forms.manage",
+        }
+    ),
+    # P170: an HOD's powers over the documents of their Library units (no company's agents).
+    "unit_hod": frozenset(
+        {
+            "read",
+            "office.view",
+            "work.write",
+            "approvals.decide",
             "team.manage",
             "assistants.use",
             "forms.view",

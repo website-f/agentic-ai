@@ -16,15 +16,33 @@
  *                  the Library they read, units and companies given (P144)   PUT /api/members/{id}/library (DocsAccess.tsx)
  *   Remove         DELETE /api/members/{id}
  * The office checks every change again; each card shows only what /api/auth/me says this person may do (as the drawer).
+ *
+ * P170 (Fitri, 2 Dec 2026: "enhance each user's profile page, like their permissions, into a full advanced UI with nicer
+ * UI/UX; same with their org and chart: show their visual chart there as well", and pay "in each user's profile page for
+ * their salary (can be manually edited), their bonuses and all"): the cards above sit in tabs under a fuller header:
+ *   Overview              who they are at a glance, Profile, Job role and place, Remove
+ *   Access & permissions  everything they may open at a glance (grouped chips), then the Agentic, Prima and Library cards
+ *   Org & chart           their line drawn as a small chart, their place in the group, who shares their manager (MemberOrg.tsx)
+ *   Pay                   salary, allowances, bonuses, deductions; typed in or read from a file or the Library (MemberPay.tsx).
+ *                         Only the person and people who manage members (owners, admins, management, HR).
+ * A tab opened once stays mounted (hidden), so an unsaved change survives switching tabs.
  */
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import {
   ArrowLeftIcon,
+  BuildingsIcon,
   CheckCircleIcon,
+  ClockIcon,
+  CurrencyCircleDollarIcon,
   EnvelopeSimpleIcon,
+  FileArrowUpIcon,
+  IdentificationCardIcon,
   MinusCircleIcon,
   PlusIcon,
+  ShieldCheckIcon,
+  TreeStructureIcon,
   TrashIcon,
+  UsersThreeIcon,
   WarningIcon,
 } from '@phosphor-icons/react';
 import { useApp } from '../../App';
@@ -44,10 +62,13 @@ import {
   type PrimaNeed,
 } from '../../api/office';
 import { structure, type OrgUnitRow, type PositionRow, type Structure } from '../../api/structure';
-import { Card, Facts } from '../../kit';
+import { Card, Facts, Stat, Stats } from '../../kit';
 import { SearchSelect, type SelectOption } from '../../SearchSelect';
 import { Chip, ErrorNotice, Loading, dateLabel, useAction, useLoad } from '../../ui';
 import { DocsAccessCard } from './DocsAccess';
+import { LibraryEntry } from './LibraryEntry';
+import { OrgPanel, lineOf } from './MemberOrg';
+import { PayPanel } from './MemberPay';
 import { customRoleChanges, customRoleScreens } from './CustomRoles';
 import { EmailSignin, PlaceFields, RemoveMember, ResetMicrosoft, STATUS_TONE, placeOf, placeProblem, samePlace, type Place } from './Members';
 import { AREAS as ALL_AREAS, SECTIONS as ALL_SECTIONS, type Area } from './RolesAccess';
@@ -71,14 +92,26 @@ import {
   when,
 } from './shared';
 import '../../styles/member-page.css';
+import '../../styles/member-profile.css';
 
-const SECTION_LINKS = [
-  { id: 'mp-profile', label: 'Profile' },
-  { id: 'mp-job', label: 'Job role and place' },
-  { id: 'mp-agentic', label: 'Agentic access' },
-  { id: 'mp-prima', label: 'Prima access' },
-  { id: 'mp-library', label: 'Library and forms' },
+/** P170: the page's tabs (Pay only for the person and people who manage members). */
+const PAGE_TABS = [
+  { id: 'overview', label: 'Overview', icon: IdentificationCardIcon },
+  { id: 'access', label: 'Access & permissions', icon: ShieldCheckIcon },
+  { id: 'org', label: 'Org & chart', icon: TreeStructureIcon },
+  { id: 'pay', label: 'Pay', icon: CurrencyCircleDollarIcon },
 ] as const;
+type PageTab = (typeof PAGE_TABS)[number]['id'];
+const TAB_KEY = 'prima.member-tab';
+
+function savedTab(): PageTab {
+  try {
+    const v = sessionStorage.getItem(TAB_KEY);
+    return PAGE_TABS.some((t) => t.id === v) ? (v as PageTab) : 'overview';
+  } catch {
+    return 'overview';
+  }
+}
 
 const validEmail = (v: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.trim());
 
@@ -99,6 +132,20 @@ export function MemberPage({ userId, onBack, backLabel }: { userId: string; onBa
   const companies = useLoad(() => office.companies(), []);
   const struct = useLoad(() => structure.get(), []);
   const m = member.data;
+  // P170: the open tab (kept for this browser tab, so Back from another member's page comes back to it) and the tabs
+  // opened once (kept mounted, hidden, so unsaved changes stay).
+  const [tab, setTabNow] = useState<PageTab>(savedTab);
+  const [opened, setOpened] = useState<PageTab[]>(() => [savedTab()]);
+  const [payAsk, setPayAsk] = useState(0);
+  const setTab = (t: PageTab) => {
+    setTabNow(t);
+    setOpened((xs) => (xs.includes(t) ? xs : [...xs, t]));
+    try {
+      sessionStorage.setItem(TAB_KEY, t);
+    } catch {
+      /* private mode: the tab is not remembered */
+    }
+  };
 
   const back = (
     <button type="button" className="btn btn-ghost btn-sm mp-back" onClick={onBack}>
@@ -133,56 +180,220 @@ export function MemberPage({ userId, onBack, backLabel }: { userId: string; onBa
   const mayLibrary = !isMe && (p.members || (p.team && m.reports_to_user_id === p.me.user.id));
   const position = struct.data?.positions.find((x) => x.id === (m.position_id ?? struct.data?.members.find((y) => y.user_id === m.user_id)?.position_id));
 
+  const mayPay = isMe || p.members;
+  const tabs = PAGE_TABS.filter((t) => t.id !== 'pay' || mayPay);
+  const shown: PageTab = tabs.some((t) => t.id === tab) ? tab : 'overview';
+  const line = lineOf(m, all.some((x) => x.user_id === m.user_id) ? all : [...all, m]);
+  const companyNames = companyNamesOf(m);
+  const panel = (id: PageTab) => ({
+    role: 'tabpanel' as const,
+    id: `mp-panel-${id}`,
+    'aria-labelledby': `mp-tab-${id}`,
+    hidden: shown !== id,
+    className: 'mp-panel',
+  });
+  const mounted = (id: PageTab) => shown === id || opened.includes(id);
+
   return (
     <div className="mp-page">
       {back}
-      <header className="mp-head">
-        <span className="mp-avatar" aria-hidden="true">
+      <header className="mp-head mp-hero">
+        <span className="mp-avatar mp-avatar-lg" aria-hidden="true" data-status={status}>
           {initials(m.name)}
         </span>
         <div className="mp-head-text">
           <h1 data-no-translate>{m.name}</h1>
           <p className="mp-head-sub">
-            <span data-no-translate>{m.email}</span>
             {(position?.title || m.job_title) && (
               <>
+                <b className="mp-head-title" data-no-translate>
+                  {position?.title || m.job_title}
+                </b>
                 {' · '}
-                <span data-no-translate>{position?.title || m.job_title}</span>
               </>
             )}
+            <span data-no-translate>{m.email}</span>
           </p>
           <div className="mp-chips">
             <Chip tone="info">{roleLabel(m.role)}</Chip>
             {m.custom_role_name && <Chip tone="info">{`Custom: ${m.custom_role_name}`}</Chip>}
             <Chip tone={STATUS_TONE[status]}>{STATUS_TEXT[status]}</Chip>
             {m.access === 'prima_only' && <Chip tone="neutral">Prima only</Chip>}
+            {m.heads_department && <Chip tone="ok">Heads the department</Chip>}
             {isMe && <Chip tone="info">You</Chip>}
           </div>
         </div>
+        <dl className="mp-hero-facts">
+          <div>
+            <dt>
+              <BuildingsIcon size={14} aria-hidden="true" /> Company
+            </dt>
+            <dd data-no-translate>{companyNames.join(', ') || '–'}</dd>
+          </div>
+          <div>
+            <dt>
+              <UsersThreeIcon size={14} aria-hidden="true" /> Department
+            </dt>
+            <dd data-no-translate>{m.department_name || '–'}</dd>
+          </div>
+          <div>
+            <dt>
+              <TreeStructureIcon size={14} aria-hidden="true" /> Reports to
+            </dt>
+            <dd data-no-translate>{m.reports_to_name || '–'}</dd>
+          </div>
+          <div>
+            <dt>
+              <ClockIcon size={14} aria-hidden="true" /> Last sign-in
+            </dt>
+            <dd>{when(m.last_login_at)}</dd>
+          </div>
+        </dl>
+        {p.members && !isMe && (
+          <div className="mp-hero-actions">
+            <button
+              type="button"
+              className="btn btn-sm"
+              onClick={() => {
+                setTab('pay');
+                setPayAsk((n) => n + 1);
+              }}
+            >
+              <FileArrowUpIcon size={15} aria-hidden="true" /> Upload a pay file
+            </button>
+          </div>
+        )}
       </header>
-      <nav className="mp-jump" aria-label="On this page">
-        {SECTION_LINKS.map((s) => (
-          <button key={s.id} type="button" onClick={() => document.getElementById(s.id)?.scrollIntoView({ behavior: 'smooth', block: 'start' })}>
-            {s.label}
-          </button>
-        ))}
-      </nav>
 
-      <ProfileCard key={k(m.name, m.email, m.work_email)} member={m} isMe={isMe} />
-      <JobCard
-        key={k(m.position_id, m.job_title, m.reports_to_user_id, m.department_id, m.branches, m.branch_id, m.role, struct.data ? 1 : 0)}
-        member={m}
-        members={all}
-        companies={comps}
-        struct={struct.data}
-        structError={struct.error}
-        isMe={isMe}
-      />
-      <AgenticCard key={k(m.role, m.custom_role_id, m.branch_id, m.department_id, m.permission_grant, m.permission_revoke)} member={m} companies={comps} isMe={isMe} />
-      <PrimaCard key={k(m.access, m.prima_modules, m.prima_department, m.role, m.prima_add, m.prima_hide)} member={m} isMe={isMe} />
-      <DocsAccessCard member={m} companies={comps} isMe={isMe} mayLibrary={mayLibrary} />
-      {p.people && !isMe && <DangerCard member={m} onRemoved={onBack} />}
+      <div className="tabbar mp-tabs" role="tablist" aria-label="Their page">
+        {tabs.map((t) => {
+          const TabIcon = t.icon;
+          return (
+            <button
+              key={t.id}
+              id={`mp-tab-${t.id}`}
+              type="button"
+              role="tab"
+              aria-selected={shown === t.id}
+              aria-controls={`mp-panel-${t.id}`}
+              onClick={() => setTab(t.id)}
+            >
+              <TabIcon size={16} aria-hidden="true" /> <span>{t.label}</span>
+            </button>
+          );
+        })}
+      </div>
+
+      <div {...panel('overview')}>
+        {mounted('overview') && (
+          <>
+            <Stats>
+              <Stat
+                label="Office role"
+                value={m.custom_role_name ? <span data-no-translate>{m.custom_role_name}</span> : roleLabel(m.role)}
+                onClick={() => setTab('access')}
+              />
+              <Stat label="What they open" value={m.access === 'prima_only' ? 'Prima only' : 'Agentic + Prima'} onClick={() => setTab('access')} />
+              <Stat
+                label="Report to them"
+                value={line.direct.length}
+                note={line.below > line.direct.length ? `${line.below} in their whole line` : undefined}
+                onClick={() => setTab('org')}
+              />
+              <Stat label="Member since" value={dateLabel(m.joined_at)} />
+            </Stats>
+            <ProfileCard key={k(m.name, m.email, m.work_email)} member={m} isMe={isMe} />
+            <JobCard
+              key={k(m.position_id, m.job_title, m.reports_to_user_id, m.department_id, m.branches, m.branch_id, m.role, struct.data ? 1 : 0)}
+              member={m}
+              members={all}
+              companies={comps}
+              struct={struct.data}
+              structError={struct.error}
+              isMe={isMe}
+            />
+            {/* P170: which Library units and companies this person opens */}
+            <LibraryEntry userId={m.user_id} />
+            {p.people && !isMe && <DangerCard member={m} onRemoved={onBack} />}
+          </>
+        )}
+      </div>
+
+      <div {...panel('access')}>
+        {mounted('access') && (
+          <>
+            <AccessGlance member={m} />
+            <AgenticCard key={k(m.role, m.custom_role_id, m.branch_id, m.department_id, m.permission_grant, m.permission_revoke)} member={m} companies={comps} isMe={isMe} />
+            <PrimaCard key={k(m.access, m.prima_modules, m.prima_department, m.role, m.prima_add, m.prima_hide)} member={m} isMe={isMe} />
+            <DocsAccessCard member={m} companies={comps} isMe={isMe} mayLibrary={mayLibrary} />
+          </>
+        )}
+      </div>
+
+      <div {...panel('org')}>{mounted('org') && <OrgPanel member={m} members={members.data} struct={struct.data} />}</div>
+
+      {mayPay && <div {...panel('pay')}>{mounted('pay') && <PayPanel member={m} isMe={isMe} ask={payAsk} />}</div>}
     </div>
+  );
+}
+
+// ---------- P170: everything they may open, at a glance ----------
+
+const DOCS_TEXT: Record<string, string> = { library: 'Library', forms: 'Forms', aireports: 'AI reports' };
+
+function AccessGlance({ member }: { member: OfficeMember }) {
+  const jump = (id: string) => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  const grant = member.permission_grant ?? [];
+  const revoke = member.permission_revoke ?? [];
+  const add = member.prima_add ?? [];
+  const hide = member.prima_hide ?? [];
+  const docs = member.docs_screens ?? [];
+  const g = member.library_grants;
+  const extraLibrary = !!g && (g.units === 'all' || g.units.length > 0 || g.companies === 'all' || g.companies.length > 0 || g.departments.length > 0);
+  const owner = member.role === 'owner';
+  return (
+    <Card title="At a glance" sub="What they may open and do. Open a group to change it below.">
+      <div className="mpa-groups">
+        <button type="button" className="mpa-group" onClick={() => jump('mp-agentic')}>
+          <span className="mpa-title">Agentic Office</span>
+          <span className="mpa-chips">
+            {member.access === 'prima_only' && !owner ? <Chip tone="neutral">No office: Prima only</Chip> : <Chip tone="info">{roleLabel(member.role)}</Chip>}
+            {member.custom_role_name && <Chip tone="info">{`Custom: ${member.custom_role_name}`}</Chip>}
+            {grant.length > 0 && <Chip tone="ok">{`+${grant.length} permissions`}</Chip>}
+            {revoke.length > 0 && <Chip tone="warn">{`−${revoke.length} permissions`}</Chip>}
+            {!grant.length && !revoke.length && !owner && <Chip tone="neutral">As their role</Chip>}
+            {owner && <Chip tone="ok">Everything</Chip>}
+          </span>
+        </button>
+        <button type="button" className="mpa-group" onClick={() => jump('mp-prima')}>
+          <span className="mpa-title">Prima</span>
+          <span className="mpa-chips">
+            {owner ? (
+              <Chip tone="ok">All of Prima</Chip>
+            ) : member.prima_modules == null ? (
+              <Chip tone="info">All their Prima role allows</Chip>
+            ) : (
+              <Chip tone="info">{`${member.prima_modules.length} screens chosen`}</Chip>
+            )}
+            {add.length > 0 && <Chip tone="ok">{`+${add.length} screens`}</Chip>}
+            {hide.length > 0 && <Chip tone="warn">{`−${hide.length} screens hidden`}</Chip>}
+            {member.prima_department && <Chip tone="neutral">{DEPARTMENT_LABELS[member.prima_department] ?? member.prima_department}</Chip>}
+          </span>
+        </button>
+        <button type="button" className="mpa-group" onClick={() => jump('mp-library')}>
+          <span className="mpa-title">Library, forms and reports</span>
+          <span className="mpa-chips">
+            {(['library', 'forms', 'aireports'] as const).map((x) => (
+              <Chip key={x} tone={docs.includes(x) || owner ? 'ok' : 'neutral'}>
+                {`${DOCS_TEXT[x]}: ${docs.includes(x) || owner ? 'on' : 'off'}`}
+              </Chip>
+            ))}
+            {member.library_scope === 'department' && <Chip tone="neutral">Own department’s files</Chip>}
+            {extraLibrary && <Chip tone="ok">Extra Library access</Chip>}
+          </span>
+        </button>
+      </div>
+    </Card>
   );
 }
 

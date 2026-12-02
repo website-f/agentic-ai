@@ -86,4 +86,24 @@ describe('contribution files on PostgreSQL', () => {
     // A guard cannot read it back.
     await assert.rejects(db.asUser('u-guard-sasa-1', (svc, u) => svc.contributionFile(u, GROUP_EMPLOYER_ID, rec.id)));
   });
+
+  // P170 (Fitri, 2 Dec 2026: "once they upload the staff salary (gaji) file and it is processed, none of it can be edited
+  // anymore, even when they export and download via Excel: they can only submit and view").
+  it('locks the processed file: a re-upload is refused, it is only submitted, and a withdrawal with a reason reopens the month', async () => {
+    const [first] = await files();
+    const edited = { companyId: GROUP_EMPLOYER_ID, period: thisMonth(), fileName: 'edited copy.xlsx', employerCode: 'E12345678901', mycoid: '', rows: [person({ socsoWage: 1000, epfWage: 1000 })] };
+    await assert.rejects(db.asUser('u-pwvsb-hr', (svc, u) => svc.saveContributionFile(u, edited)), /is locked/);
+    assert.equal((await files()).length, 1);
+    await db.asUser('u-pwvsb-hr', (svc, u) => svc.contributionFileSubmitted(u, GROUP_EMPLOYER_ID, first.id, { to: 'perkeso', ref: 'ASSIST-1' }));
+    assert.equal((await files())[0].status, 'submitted');
+    await assert.rejects(db.asUser('u-pwvsb-hr', (svc, u) => svc.withdrawContributionFile(u, GROUP_EMPLOYER_ID, first.id, 'Wrong wages in the sheet')), /Not allowed|withdraw/i);
+    await db.asUser('u-cos', (svc, u) => svc.withdrawContributionFile(u, GROUP_EMPLOYER_ID, first.id, 'Wrong wages in the sheet'));
+    assert.equal((await files())[0].status, 'withdrawn');
+    assert.equal((await files())[0].rows?.[0].socsoEr, 51.65, 'the withdrawn file keeps its rows as processed');
+    const again = await db.asUser('u-pwvsb-hr', (svc, u) => svc.saveContributionFile(u, edited));
+    assert.notEqual(again.id, first.id);
+    assert.equal((await files()).length, 2);
+    const audit = await owner.query(`SELECT data->>'action' AS action FROM prima.audit WHERE data->>'action' IN ('payroll.contrib_file.submitted', 'payroll.contrib_file.withdrawn')`);
+    assert.deepEqual(audit.rows.map((r) => r.action).sort(), ['payroll.contrib_file.submitted', 'payroll.contrib_file.withdrawn']);
+  });
 });

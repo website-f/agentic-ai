@@ -1231,6 +1231,27 @@ export function contribEpfCsv(rows: ContribRow[], period: string): string {
 
 export type ContribDownloadKind = 'perkeso_txt' | 'perkeso_xlsm' | 'check_csv' | 'epf_csv';
 
+// P170 (Fitri, 2 Dec 2026: "to prevent fraud: once they upload the staff salary (gaji) file and it is processed, none of
+// it can be edited anymore, even when they export and download via Excel: they can only submit and view"). A record is
+// processed when the server keeps it, and from then on it is locked: its people rows, totals, employer code and file
+// name never change. Only three things happen to it: it is viewed, downloaded (a read-only copy, audited) and marked
+// submitted. A correction is a withdrawal with a reason by the Finance Director, the Chief of Staff or the CEO (not the
+// person who processed it), and a new upload that is processed again; until then a second file for the same employer
+// and month is refused, so a sheet edited outside Prima cannot replace the processed one.
+
+/** Where a processed file is submitted: PERKESO's ASSIST (SOCSO, EIS and SKBBK together) or KWSP's i-Akaun (EPF). */
+export type ContribSubmitTo = 'perkeso' | 'epf';
+export const CONTRIB_SUBMIT_LABEL: Record<ContribSubmitTo, string> = { perkeso: 'PERKESO (ASSIST)', epf: 'KWSP (i-Akaun)' };
+/** The downloads that are the file submitted to each body: it is downloaded before it is marked submitted. */
+export const CONTRIB_SUBMIT_FILES: Record<ContribSubmitTo, ContribDownloadKind[]> = { perkeso: ['perkeso_txt', 'perkeso_xlsm'], epf: ['epf_csv', 'check_csv'] };
+
+/** P170: what a locked file allows, said to anyone who tries to change it. */
+export const CONTRIB_LOCKED =
+  'Locked after processing: this contribution file can only be viewed, downloaded and submitted. To correct it, the Finance Director, the Chief of Staff or the CEO withdraws it with a reason, then the salary sheet is uploaded again.';
+
+/** P170: a record still in force (not withdrawn) is locked; only a withdrawn one makes way for a new upload. */
+export const contribLive = (r: Pick<ContribFileRecord, 'status'>) => r.status !== 'withdrawn';
+
 export interface ContribFileRecord {
   id: string;
   companyId: string;
@@ -1243,8 +1264,15 @@ export interface ContribFileRecord {
   byId: string;
   at: string;
   totals: ContribTotals;
-  status: 'checked' | 'downloaded';
+  /** P170: "submitted" once marked submitted to PERKESO or KWSP; "withdrawn" when taken back for a correction. */
+  status: 'checked' | 'downloaded' | 'submitted' | 'withdrawn';
   downloads: { kind: ContribDownloadKind; by: string; byId: string; at: string }[];
+  /** P170: when it was processed and locked (records kept before P170 were locked when kept: `at`). */
+  lockedAt?: string;
+  /** P170: marked submitted, once per body, with the portal's reference when given. */
+  submissions?: { to: ContribSubmitTo; ref: string; by: string; byId: string; at: string }[];
+  /** P170: withdrawn for a correction: who, when and why. */
+  withdrawn?: { by: string; byId: string; at: string; reason: string } | null;
   /** The people as counted by the server; null once older records give way to newer ones (totals stay). */
   rows: ContribRow[] | null;
 }

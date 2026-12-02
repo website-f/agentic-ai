@@ -30,6 +30,7 @@ MANAGERS = {
     "it_support",  # P125: an admin's access
     "branch_manager",
     "group_hod",
+    "unit_hod",  # P170: heads Library units
     "hod",
     "supervisor",
     "management",

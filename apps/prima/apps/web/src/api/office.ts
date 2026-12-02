@@ -13,7 +13,7 @@ import { savedLang } from '../i18n';
 // ---------- Shapes ----------
 
 export type OfficeRole =
-  'owner' | 'admin' | 'it_support' | 'branch_manager' | 'hod' | 'group_hod' | 'supervisor' | 'staff' | 'operator' | 'approver' | 'viewer' | 'management' | 'hr';
+  'owner' | 'admin' | 'it_support' | 'branch_manager' | 'hod' | 'group_hod' | 'unit_hod' | 'supervisor' | 'staff' | 'operator' | 'approver' | 'viewer' | 'management' | 'hr';
 
 export interface OfficeScope {
   kind: 'all' | 'branch' | 'department' | 'own';
@@ -299,7 +299,8 @@ export interface MemberPermissions {
   grantable: string[];
 }
 
-export type OfficeUnitKey = 'hr' | 'audit' | 'finance';
+/** P170: four more units (Warehouse Inventory, Asset Prisma, Logistic, AP Administrator). */
+export type OfficeUnitKey = 'hr' | 'audit' | 'finance' | 'warehouse_inventory' | 'asset_prisma' | 'logistic' | 'ap_administrator';
 
 /** P144: extra Library access on top of a member's role and place: units ("all" or some), companies ("all" or some
  * ids) and departments (ids). */

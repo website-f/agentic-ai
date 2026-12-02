@@ -3,10 +3,16 @@
 - prima_contributions_check: Prima reads the salary file as the person (its own reader and
   statutory engine) and says what it found: columns read and not read, people, wage month,
   employer, totals and warnings. Nothing is kept.
-- prima_contributions: the same, then a draft is kept in Prima's Contribution files (Saved
-  files) for the employer and month, and a results workbook is saved with the task. The person
-  OKs it first (in chat, their request is the OK), checks it in Prima, downloads the files and
-  submits them.
+- prima_contributions: the same, then Prima processes the file into its Contribution files
+  (Saved files) for the employer and month, and a results workbook is saved with the task. The
+  person OKs it first (in chat, their request is the OK), views it in Prima, downloads the files
+  and submits them.
+
+P170 (Fitri, 2 Dec 2026: "once they upload the staff salary (gaji) file and it is processed, none
+of it can be edited anymore ... they can only submit and view"): a file Prima processed is locked.
+The AI never keeps a second file for a month that has one (Prima refuses it too), never processes
+one without the employer's PERKESO code (it could not be added later), and never edits the
+results workbook (office_edit_tools refuses it).
 
 Only figures Prima gives reach the person; the model sees counts, totals, warnings and links,
 never a name, an IC or a person's pay (agentic/prima/contributions.py has the whole flow).
@@ -27,6 +33,12 @@ from ..prima.client import PrimaError
 from .prima_tools import _person
 from .tools import Tool, ToolContext
 
+# P170: what a processed contribution file allows (Prima's own rule, said to the person).
+LOCKED = (
+    "locked after processing: it can only be viewed, downloaded and submitted. To correct it, "
+    "the Finance Director, the Chief of Staff or the CEO withdraws it in Prima with a reason, "
+    "then the salary sheet is uploaded again."
+)
 # Prima's JSON body is 3 MB; the file goes as base64 (4/3 larger).
 MAX_FILE = 2_200_000
 FILE_EXT = (".xlsx", ".xlsm", ".xls", ".csv", ".txt", ".tsv", ".docx", ".pdf")
@@ -228,7 +240,15 @@ async def _read(ctx: ToolContext, args: dict[str, Any]) -> dict[str, Any]:
         raise Stop("Error: Prima gave no reading of the file.")
     if company is None and read.get("companyId"):
         company = next((e for e in employers if e.get("companyId") == read["companyId"]), None)
-    return {"person": person, "file": f, "read": read, "company": company, "employers": employers}
+    records = [r for r in (board.get("records") or []) if isinstance(r, dict)]
+    return {
+        "person": person,
+        "file": f,
+        "read": read,
+        "company": company,
+        "employers": employers,
+        "records": records,
+    }
 
 
 def _rm(v: Any) -> str:
@@ -325,7 +345,8 @@ async def _check(ctx: ToolContext, args: dict[str, Any]) -> str:
     if q := _question(info):
         return f"{text}\n\n{q}"
     return (f"{text}\n\nIf the columns are right, call prima_contributions with the same file "
-            "(and company/period if the person gave them) to keep the draft in Prima.")  # fmt: skip
+            "(and company/period if the person gave them): Prima processes it and LOCKS it, so "
+            "settle the columns, month and employer first.")  # fmt: skip
 
 
 async def _prepare(ctx: ToolContext, args: dict[str, Any]) -> str:  # noqa: C901
@@ -341,8 +362,34 @@ async def _prepare(ctx: ToolContext, args: dict[str, Any]) -> str:  # noqa: C901
     assert company is not None
     if not read.get("people"):
         return "Error: Prima found no people with wages in this file. Nothing kept."
+    # P170: a file for this month that Prima already processed is locked: nothing new is kept.
+    held = next(
+        (
+            r for r in info["records"]
+            if r.get("companyId") == company["companyId"]
+            and r.get("period") == read["period"]
+            and r.get("status") != "withdrawn"
+        ),
+        None,
+    )  # fmt: skip
+    if held is not None:
+        return (
+            f"Nothing kept: Prima already processed the {read['period']} contribution file for "
+            f"{company.get('companyName')} (record {held.get('id')}, by {held.get('by')}). It is "
+            f"{LOCKED} Tell the person so and give the link {contributions.PRIMA_PAGE}. Do not "
+            "try again with another file or another name."
+        )
     code = re.sub(r"[^A-Za-z0-9]", "", str(args.get("employer_code") or "")).upper()
     code = code or re.sub(r"[^A-Za-z0-9]", "", str(company.get("socso") or "")).upper()
+    if not code:
+        # P170: the processed file is locked, so the code cannot be added afterwards.
+        return (
+            f"Nothing kept yet.\n{_summary(read, company)}\n\nQUESTION: the employer has no "
+            "PERKESO employer code kept in Prima, and a processed file is locked (the code "
+            "cannot be added later). Ask the person for the 12-character code (ask_human), then "
+            "call again with employer_code. Or they set the employer's SOCSO number in Prima "
+            "Staff payroll (employer numbers) first."
+        )
     try:
         saved = await _prima(
             ctx,
@@ -361,7 +408,7 @@ async def _prepare(ctx: ToolContext, args: dict[str, Any]) -> str:  # noqa: C901
     except Stop as s:
         return str(s)
     if not isinstance(saved, dict) or not saved.get("id"):
-        return "Error: Prima did not keep the draft."
+        return "Error: Prima did not process the file."
 
     # The results workbook, from Prima's figures only.
     m = await ctx.db.get(Membership, (ctx.workspace.id, person))
@@ -407,7 +454,8 @@ async def _prepare(ctx: ToolContext, args: dict[str, Any]) -> str:  # noqa: C901
     out.title = out.name.rsplit(".", 1)[0]
     out.summary = (
         f"EPF, SOCSO, EIS and PCB for {t.get('people')} people, {read['period']}, worked by "
-        f"Prima from {f.name}. Draft in Prima Contribution files (not submitted)."
+        f"Prima from {f.name}. Processed and locked in Prima Contribution files (not "
+        "submitted). A read-only copy: it cannot be edited."
     )[:1000]
     out.text = out.summary
     out.fields = {"Prima record": str(saved["id"]), "Salary file": f"{f.name} [{f.id}]"}
@@ -428,12 +476,12 @@ async def _prepare(ctx: ToolContext, args: dict[str, Any]) -> str:  # noqa: C901
         },
     )
     await ctx.db.commit()
-    no_code = not code
     return "\n".join(
         [
-            f"Done. Prima kept a DRAFT contribution file for {company.get('companyName')}, "
-            f'{read["period"]} (record {saved["id"]}, named "{saved.get("fileName")}"). '
-            "Nothing was submitted to KWSP or PERKESO and nothing was paid.",
+            f"Done. Prima processed and locked the contribution file for "
+            f"{company.get('companyName')}, {read['period']} (record {saved['id']}, named "
+            f'"{saved.get("fileName")}"). Nothing was submitted to KWSP or PERKESO and nothing '
+            "was paid.",
             _summary(read, company),
             "",
             "Links for your reply (give both):",
@@ -442,18 +490,11 @@ async def _prepare(ctx: ToolContext, args: dict[str, Any]) -> str:  # noqa: C901
             f"/api/files/{out.id}/download (file [{out.id}] {out.name}, folder {out.folder})",
             "",
             "Tell the person in a few lines: the totals and warnings above, the two links, and "
-            "that THEY check the draft in Prima, then download the PERKESO file for ASSIST "
-            "(.txt) and the EPF list from Saved files and submit them on ASSIST and i-Akaun "
-            "themselves. PCB here is Prima's estimate; the real PCB comes from LHDN e-PCB. "
-            "Do not list names, IC numbers or anyone's pay in your reply."
-            + (
-                "\nThe employer has no PERKESO employer code kept in Prima, so the PERKESO "
-                "files cannot be downloaded from this draft yet: ask the person to set the "
-                "employer's SOCSO number in Staff payroll (employer numbers), or give you the "
-                "12-character code (employer_code) to prepare it again."
-                if no_code
-                else ""
-            ),
+            "that THEY view it in Prima, then download the PERKESO file for ASSIST (.txt) and "
+            "the EPF list from Saved files, submit them on ASSIST and i-Akaun themselves and "
+            f"mark it submitted there. It is {LOCKED} PCB here is Prima's estimate; the real "
+            "PCB comes from LHDN e-PCB. Do not list names, IC numbers or anyone's pay in your "
+            "reply.",
         ]
     )
 
@@ -495,10 +536,11 @@ CONTRIBUTION_TOOLS = [
         "prima_contributions",
         "Prepare contribution files in Prima",
         "When a person asks to calculate EPF / KWSP, SOCSO / PERKESO, EIS or PCB for a salary "
-        "file: Prima counts every figure and keeps a draft in its Contribution files for that "
-        "employer and month, and a results workbook is saved with the task. Returns the totals, "
-        "warnings and the two links to give the person. The person checks, downloads and "
-        "submits; you never submit or pay.",
+        "file: Prima counts every figure and processes the file into its Contribution files for "
+        "that employer and month, LOCKED (nothing in it can be changed after), and a results "
+        "workbook is saved with the task. Run prima_contributions_check first. Returns the "
+        "totals, warnings and the two links to give the person. The person views, downloads "
+        "and submits; you never submit or pay.",
         _p(
             {
                 "file_id": {

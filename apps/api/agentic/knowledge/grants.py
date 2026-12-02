@@ -18,6 +18,11 @@ membership, so a change applies at once.
 
 The units' and departments' ids and their companies are worked out when the grant is saved
 (`area_depts`, `area_branches`), so a request reads them from the membership it loads anyway.
+
+P170 (Fitri, 2 Dec 2026: "Unit HOD"): for a Unit HOD (core/security.UNIT_ROLES) the units given
+here are their whole Library (`units_only`): their units' files, restricted ones too, and filing
+into them, managing them (documents.service.scoped), never their company's own Library or another
+company's. Their own agents read their units' files (never restricted ones) and their own files.
 """
 
 from dataclasses import dataclass
@@ -106,8 +111,41 @@ def of(principal: Any) -> Grants | None:
 
 
 def restricted_ok(principal: Any) -> bool:
-    """A restricted file of a granted department: as for its own people, never for staff."""
-    return principal.scope.kind != "own"
+    """A restricted file of a granted department: as for its own people, never for staff
+    (P170: a Unit HOD heads their units: theirs too)."""
+    return principal.scope.kind != "own" or units_only(principal)
+
+
+def units_only(principal: Any) -> bool:
+    """P170: a Unit HOD: their Library is the units given to them, nothing else."""
+    from ..core.security import UNIT_ROLES
+
+    return getattr(principal, "role", None) in UNIT_ROLES and not principal.scope.everything
+
+
+def unit_areas(principal: Any) -> tuple[frozenset[str], frozenset[str]]:
+    """P170: a Unit HOD's units as (department ids, company ids); empty for anyone else."""
+    if not units_only(principal):
+        return frozenset(), frozenset()
+    g = of(principal)
+    if g is None:
+        return frozenset(), frozenset()
+    return g.area_depts, g.area_branches
+
+
+def unit_owner(workspace_id: str, owner_user_id: str | None) -> ColumnElement[bool] | None:
+    """P170: SQL: the agent's owner is a Unit HOD (their agents read their units only)."""
+    if not owner_user_id:
+        return None
+    from ..core.security import UNIT_ROLES
+
+    return exists(
+        select(Membership.user_id).where(
+            Membership.workspace_id == workspace_id,
+            Membership.user_id == owner_user_id,
+            Membership.role.in_(sorted(UNIT_ROLES)),
+        )
+    )
 
 
 # ---------------------------------------------------------------- SQL

@@ -72,6 +72,8 @@ const OfficeMembersView = lazyView(() => import('./views/OfficeMembers'), 'Offic
 const OfficeLibraryView = lazyView(() => import('./views/OfficeLibrary'), 'OfficeLibraryView');
 const OfficeFormsView = lazyView(() => import('./views/office/Forms'), 'OfficeFormsView');
 const OfficeReportsView = lazyView(() => import('./views/office/Reports'), 'OfficeReportsView');
+// P170: Library files that look like Prima records, filled into each record's own form for a person to check.
+const FromLibraryView = lazyView(() => import('./views/FromLibrary'), 'FromLibraryView');
 const HrItIntake = lazyView(() => import('./views/HrItIntake'), 'HrItIntake');
 const StaffDirectory = lazyView(() => import('./views/StaffDirectory'), 'StaffDirectory');
 const AccountsAccess = lazyView(() => import('./views/AccountsAccess'), 'AccountsAccess');
@@ -314,7 +316,7 @@ function prefetchMenuScreens(views: ViewName[]): () => void {
 
 
 
-export type ViewName = 'home' | 'overview' | 'company' | 'sites' | 'roster' | 'guardroster' | 'cleaning' | 'duty' | 'sitestock' | 'people' | 'attendance' | 'cases' | 'compliance' | 'commercial' | 'ops' | 'hr' | 'insurance' | 'arms' | 'cms' | 'cmsready' | 'audit' | 'device' | 'mine' | 'clock' | 'staffclock' | 'work' | 'branchwork' | 'socso' | 'fwm' | 'doa' | 'reports' | 'meetings' | 'hostels' | 'fwcost' | 'fwstat' | 'claims' | 'memos' | 'pdpa' | 'fleet' | 'clients' | 'office' | 'requests' | 'payreq' | 'ja' | 'jaswitch' | 'assets' | 'staffpay' | 'contribfiles' | 'guardpay' | 'advances' | 'statutory' | 'arrivalcash' | 'loans' | 'finance' | 'contracts' | 'branches' | 'it' | 'it-metrics' | 'work-kpi' | 'it-procurement' | 'hr-it-intake' | 'staff-directory' | 'accounts' | 'websites' | 'corporate' | 'renewals' | 'credit' | 'purchasing' | 'items' | 'governance' | 'grc' | 'registers' | 'act' | 'payformulas' | 'sitehours' | 'salarycalc' | 'continuity' | 'connections' | 'it-extraction' | 'surveys' | 'handovers' | 'quality' | 'selfaudit' | 'rba' | 'marketing' | 'orgchart' | 'shared-logins' | 'assistant' | 'archive' | 'data-cleanup' | 'sop' | 'equiprequests' | 'members' | 'posts' | 'training' | 'integrity' | 'library' | 'forms' | 'aireports';
+export type ViewName = 'home' | 'overview' | 'company' | 'sites' | 'roster' | 'guardroster' | 'cleaning' | 'duty' | 'sitestock' | 'people' | 'attendance' | 'cases' | 'compliance' | 'commercial' | 'ops' | 'hr' | 'insurance' | 'arms' | 'cms' | 'cmsready' | 'audit' | 'device' | 'mine' | 'clock' | 'staffclock' | 'work' | 'branchwork' | 'socso' | 'fwm' | 'doa' | 'reports' | 'meetings' | 'hostels' | 'fwcost' | 'fwstat' | 'claims' | 'memos' | 'pdpa' | 'fleet' | 'clients' | 'office' | 'requests' | 'payreq' | 'ja' | 'jaswitch' | 'assets' | 'staffpay' | 'contribfiles' | 'guardpay' | 'advances' | 'statutory' | 'arrivalcash' | 'loans' | 'finance' | 'contracts' | 'branches' | 'it' | 'it-metrics' | 'work-kpi' | 'it-procurement' | 'hr-it-intake' | 'staff-directory' | 'accounts' | 'websites' | 'corporate' | 'renewals' | 'credit' | 'purchasing' | 'items' | 'governance' | 'grc' | 'registers' | 'act' | 'payformulas' | 'sitehours' | 'salarycalc' | 'continuity' | 'connections' | 'it-extraction' | 'surveys' | 'handovers' | 'quality' | 'selfaudit' | 'rba' | 'marketing' | 'orgchart' | 'shared-logins' | 'assistant' | 'archive' | 'data-cleanup' | 'sop' | 'equiprequests' | 'members' | 'posts' | 'training' | 'integrity' | 'library' | 'forms' | 'aireports' | 'fromlibrary';
 
 export interface Route {
   view: ViewName;
@@ -676,6 +678,8 @@ const NAV: { view: ViewName; label: string; icon: string; roles: User['role'][];
   { view: 'library', label: 'Library', icon: 'library', roles: [] },
   { view: 'forms', label: 'Forms', icon: 'forms', roles: [] },
   { view: 'aireports', label: 'AI reports', icon: 'aireports', roles: [] },
+  // P170 (Fitri, 2 Dec 2026: "why are Prima's pages still empty?"): Library files that look like records, for whoever has the Library.
+  { view: 'fromlibrary', label: 'From the Library', icon: 'fromlibrary', roles: [] },
   // Data and file manager for old records (Fauzan, 23 Nov 2026): every office staff member, for their own unit.
   { view: 'archive', label: 'Old files and data', icon: 'audit', roles: ['director', 'pwvsb_officer', 'company_manager', 'admin_exec', 'supervisor'] },
   { view: 'data-cleanup', label: 'Data clean-up', icon: 'audit', roles: ['director', 'pwvsb_officer', 'company_manager', 'admin_exec'] },
@@ -812,6 +816,7 @@ const VIEW_TOKENS: ViewName[] = [
   'library',
   'forms',
   'aireports',
+  'fromlibrary',
   'posts',
   'training',
   'accounts',
@@ -1372,7 +1377,7 @@ function Shell({ me, onSignOut, onReset, onSwitch }: { me: Me; onSignOut: () => 
   const withMembers = me.office?.people && membersItem && !narrowedRole.some((n) => n.view === 'members') ? [...narrowedRole, membersItem] : narrowedRole;
   // P153: the Library, Forms and AI reports the office gives this person, right after their own first screens.
   const docs = me.office?.docs;
-  const docItems = NAV.filter((n) => (n.view === 'library' && docs?.library) || (n.view === 'forms' && docs?.forms) || (n.view === 'aireports' && docs?.reports));
+  const docItems = NAV.filter((n) => (n.view === 'library' && docs?.library) || (n.view === 'forms' && docs?.forms) || (n.view === 'aireports' && docs?.reports) || (n.view === 'fromlibrary' && docs?.library));
   const narrowed = docItems.length ? [...withMembers.filter((n) => !docItems.includes(n)), ...docItems] : withMembers;
   const nav = narrowed.length ? narrowed : [{ view: 'home' as ViewName, label: 'Home', icon: 'company', roles: [] as User['role'][] }];
   const initialView = (): ViewName => {
@@ -1715,6 +1720,8 @@ function Shell({ me, onSignOut, onReset, onSwitch }: { me: Me; onSignOut: () => 
         return <OfficeFormsView formId={route.tab} />;
       case 'aireports':
         return <OfficeReportsView reportId={route.tab} />;
+      case 'fromlibrary':
+        return <FromLibraryView />;
       case 'posts':
         return <StaffPosts />;
       case 'training':

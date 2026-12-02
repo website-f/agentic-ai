@@ -46,7 +46,7 @@ export const NAV_SECTIONS: NavSection[] = [
       // P121: every SOP and workflow, with links to where each step is done.
       { title: 'Guides', views: ['sop'] },
       // P153 (Fitri, 30 Nov 2026): the office's Library, Forms and AI reports, now Prima screens.
-      { title: 'Library and forms', views: ['library', 'forms', 'aireports'] },
+      { title: 'Library and forms', views: ['library', 'forms', 'aireports', 'fromlibrary'] },
     ],
   },
   {
@@ -207,6 +207,8 @@ export const NAV_INFO: Record<ViewName, { blurb: string; words: string }> = {
   'shared-logins': { blurb: 'Which shared logins exist and who keeps them (no passwords).', words: 'shared login log masuk kongsi account akaun system sistem vault' },
   library: { blurb: 'Every company file and document: folders, upload, search inside files, templates and packs.', words: 'library pustaka files fail documents dokumen folder upload muat naik templates templat packs sop guidelines garis panduan' },
   forms: { blurb: 'Forms to hand in by a deadline: download the blank, hand it in, see who handed in.', words: 'forms borang claim tuntutan deadline tarikh akhir submit hantar' },
+  // P170: Library files that look like records, filled into each record's own form for a person to check.
+  fromlibrary: { blurb: 'Library files that look like records: fill the record from the paper, check it and save.', words: 'library pustaka records rekod fill isi licence lesen insurance insurans vehicle kenderaan road tax cukai jalan contract kontrak staff borang form detect kesan' },
   aireports: { blurb: 'Reports your AI team wrote up: summaries and tables you can sort and download.', words: 'ai reports laporan summary ringkasan table jadual csv' },
   archive: { blurb: 'Upload and find old files and scanned records for your unit.', words: 'old files fail lama archive arkib scan imbas upload muat naik record rekod' },
   'data-cleanup': { blurb: 'Find and fix duplicate or incomplete records.', words: 'data clean cleanup bersih duplicate pendua incomplete tidak lengkap' },
@@ -449,7 +451,7 @@ export function spaceLayout<T extends { view: ViewName }>(items: T[], id: SpaceI
 export const PRIMA_SIDEBAR: { id: string; title: string; views: ViewName[] }[] = [
   { id: 'me', title: 'My work', views: ['mine', 'clock', 'work', 'claims', 'memos', 'meetings', 'handovers', 'sop'] },
   // P153: the Library and its forms and reports, for everyone the office gives them.
-  { id: 'docs', title: 'Library and forms', views: ['library', 'forms', 'aireports'] },
+  { id: 'docs', title: 'Library and forms', views: ['library', 'forms', 'aireports', 'fromlibrary'] },
   {
     id: 'ops',
     title: 'Operations',

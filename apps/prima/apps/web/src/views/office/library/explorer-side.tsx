@@ -262,7 +262,6 @@ export function FolderTree({
             <span className="libx-side-label" data-no-translate>
               {c.name}
             </span>
-            {c.flagged > 0 && <span className="libx-side-flag" title={`${c.flagged} held back`} />}
             {c.files > 0 && <span className="libx-side-n lib-num">{c.files}</span>}
           </button>
         </div>,

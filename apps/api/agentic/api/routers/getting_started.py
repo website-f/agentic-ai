@@ -64,6 +64,7 @@ GROUP_OF_ROLE: dict[str, Group] = {
     "branch_manager": "branch",
     "hod": "hod",
     "group_hod": "branch",
+    "unit_hod": "hod",  # P170
     "supervisor": "hod",
     "staff": "staff",
     "approver": "staff",

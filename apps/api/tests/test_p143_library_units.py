@@ -149,7 +149,8 @@ async def test_upload_into_a_unit_sets_its_department(client, no_sorting):
     )
     assert [f["name"] for f in listed.json()] == ["Minit HR.txt"]
     assert (await units_of(client))["hr"]["files"] == 2
-    assert (await units_of(hr_staff))["hr"]["files"] == 1  # their own; nothing wider
+    # P170: the unit's files are its people's as soon as they are uploaded (not only their own).
+    assert (await units_of(hr_staff))["hr"]["files"] == 2
 
     # Staff of another department cannot file into Unit HR (nor make its folders).
     ops = await as_role(

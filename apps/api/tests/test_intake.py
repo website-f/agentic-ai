@@ -17,7 +17,7 @@ from agentic.agents import dispatch
 from agentic.core.db import SessionLocal
 from agentic.documents import extract
 from agentic.intake import pipeline, scan, sort, unpack
-from agentic.models import AuditLog, DocFile, IntakeBatch, KnowledgeChunk
+from agentic.models import DocFile, IntakeBatch, KnowledgeChunk
 
 from .conftest import csrf
 from .test_agents import llm, new_agent, office, temporal  # noqa: F401
@@ -302,17 +302,17 @@ def test_scan_bank_accounts_and_passports_flag_without_quarantine():
     assert "5141" not in scan.mask(text, found) and "A12345678" not in scan.mask(text, found)
 
 
-def test_scan_apply_keeps_a_release():
+def test_scan_apply_records_and_keeps_a_review():
     class F:
         sensitive: dict = {}
         quarantined = False
 
     f = F()
     scan.apply(f, scan.scan(TENDER_GUIDE))
-    assert f.quarantined is True
-    f.quarantined = False
+    # P170 (owner, 2 Dec 2026: "remove held back"): recorded, never held back.
+    assert f.quarantined is False and f.sensitive["credentials"]
     f.sensitive = {**f.sensitive, "released": True, "reviewed_by": "user:x"}
-    scan.apply(f, scan.scan(TENDER_GUIDE))  # a re-read does not hold it back again
+    scan.apply(f, scan.scan(TENDER_GUIDE))  # a re-read keeps who reviewed it
     assert f.quarantined is False and f.sensitive["reviewed_by"] == "user:x"
 
 
@@ -442,16 +442,16 @@ async def test_zip_upload_is_unpacked_read_scanned_sorted_and_reported(
     assert files["Borang Cuti.txt"]["folder"] == "OPERASI/inner"
     assert files["Borang Cuti.txt"]["kind"] == "form"
 
+    # P170: nothing is held back: in the library like the rest, the IC numbers masked.
     letters = files["Contoh Surat Amaran.docx"]
-    assert letters["quarantined"] is True and letters["library"] is False
+    assert letters["quarantined"] is False and letters["library"] is True
     assert letters["sensitive"]["personal_kinds"] == {"ic": 4}
-    assert await passages(letters["id"]) == 0
 
     report = detail["report"]
     assert report["by_kind"]["sop"] == 1 and sum(report["by_kind"].values()) == 5
     assert report["by_department"][ops_dept] == 5
-    # P36 one library: every document that is not held back joins it.
-    assert report["library"] == 4 and report["held_back"] == 1
+    # P36 one library: every document joins it (P170: none is held back).
+    assert report["library"] == 5 and report["held_back"] == 0
     assert [f["name"] for f in report["flagged"]] == ["Contoh Surat Amaran.docx"]
     assert report["flagged"][0]["reasons"] == ["personal_ids"]
     assert report["flagged"][0]["detail"] == "4 IC numbers"
@@ -462,7 +462,7 @@ async def test_zip_upload_is_unpacked_read_scanned_sorted_and_reported(
     tender = by_name((await batch_detail(client, td["id"]))["files"])
     guide = tender["Panduan Tender ePerolehan.txt"]
     assert guide["folder"] == "TENDER" and guide["kind"] == "guide"
-    assert guide["quarantined"] is True and guide["library"] is False
+    assert guide["quarantined"] is False and guide["library"] is True
     assert guide["sensitive"]["credentials"] == ["login_id", "password", "pin", "security_answer"]
     assert tender["Carta Alir Tender.png"]["folder"] == "TENDER/CARTA ALIR"
     assert tender["Carta Alir Tender.png"]["kind"] == "flowchart"
@@ -483,6 +483,10 @@ async def test_zip_upload_is_unpacked_read_scanned_sorted_and_reported(
         blob = json.dumps([b.report for b in rows])
         fl = (await db.scalars(select(DocFile))).all()
         blob += json.dumps([[f.sensitive, f.summary, f.title, f.fields] for f in fl])
+    # P170: nor in the library's passages (the values are masked before indexing).
+    async with SessionLocal() as db:
+        chunks = (await db.scalars(select(KnowledgeChunk.text))).all()
+    blob += json.dumps(list(chunks))
     for secret in (SECRET_PW, SECRET_LOGIN, SECRET_PIN, SECRET_ANSWER, *ICS, "5141 2345"):
         assert secret not in blob
 
@@ -521,7 +525,7 @@ async def test_tree_and_move(
         "TENDER/CARTA ALIR",
     ]
     top = next(f for f in tree["folders"] if f["path"] == "OPERASI")
-    assert top["files"] == 5 and top["direct"] == 1 and top["flagged"] == 1
+    assert top["files"] == 5 and top["direct"] == 1 and top["flagged"] == 0  # P170
     assert top["kinds"]["sop"] == 1 and top["size"] > 0
     assert tree["total_files"] == 10 and tree["root_files"] == 0 and tree["total_size"] > 0
 
@@ -661,8 +665,10 @@ async def test_the_model_sorts_unsure_files_in_the_same_call_and_never_sees_secr
     assert len(calls) == 1 and '"Operations"' in calls[0]["messages"][0]["content"]
 
     llm.say(json.dumps({"kind": "guide", "title": "Panduan", "summary": "A tender guide."}))
+    before = len(llm.requests)
     await intake(client, "Panduan Tender.txt", TENDER_GUIDE.encode(), branch_id=o["branch"]["id"])
-    sent = json.dumps(llm.requests[-1])
+    # P170: it joins the library now, so more than one model call may read it: none sees a secret.
+    sent = json.dumps(llm.requests[before:])
     for secret in (SECRET_PW, SECRET_LOGIN, SECRET_PIN, SECRET_ANSWER):
         assert secret not in sent
     assert "[hidden]" in sent
@@ -723,13 +729,15 @@ async def test_previews_for_every_kind_of_file(
     assert r.headers["content-type"] == "image/png" and r.content.startswith(b"\x89PNG")
 
 
-async def test_held_back_files_preview_archive_release_and_hold_again(
+async def test_nothing_is_held_back_preview_archive_release_and_hold(
     client,
     llm,  # noqa: F811
     temporal,  # noqa: F811
     intake_inline,
     indexing,  # noqa: F811
 ):
+    """P170 (owner, 2 Dec 2026: "remove held back"): files with passwords or IC numbers are
+    previewed, downloaded and zipped like any other; nothing is released or held back."""
     o, op, td = await two_zips(client)
     b = o["branch"]["id"]
     ops = by_name((await batch_detail(client, op["id"]))["files"])
@@ -737,82 +745,30 @@ async def test_held_back_files_preview_archive_release_and_hold_again(
     guide, sop = tender["Panduan Tender ePerolehan.txt"], ops["SOP Kawalan Pintu Masuk.pdf"]
     operator = await as_role(client, "op@example.com", "operator")  # sees all, manages nothing
     try:
-        # Managers preview it, with a banner; others are refused, and get no text.
-        r = await client.get(f"/api/files/{guide['id']}/preview")
-        assert r.status_code == 200 and r.text.startswith("HELD BACK FOR REVIEW")
+        r = await operator.get(f"/api/files/{guide['id']}/preview")
+        assert r.status_code == 200 and not r.text.startswith("HELD BACK FOR REVIEW")
+        assert (await operator.get(f"/api/files/{guide['id']}/download")).status_code == 200
+        assert (await operator.get(f"/api/files/{guide['id']}/view")).status_code == 200
         letters = ops["Contoh Surat Amaran.docx"]
         r = await client.get(f"/api/files/{letters['id']}/preview")
-        assert "HELD BACK FOR REVIEW" in extract.extract(r.content, "x.pdf").text
-        assert (await operator.get(f"/api/files/{guide['id']}/preview")).status_code == 403
-        assert (await operator.get(f"/api/files/{guide['id']}/download")).status_code == 403
-        assert (await operator.get(f"/api/files/{guide['id']}")).json()["text"] is None
-        assert SECRET_PW in (await client.get(f"/api/files/{guide['id']}")).json()["text"]
+        assert "HELD BACK FOR REVIEW" not in extract.extract(r.content, "x.pdf").text
 
-        # Archives: folders kept; held-back files only for managers.
-        r = await client.get("/api/files/archive", params={"branch_id": b})
-        assert r.status_code == 200 and r.headers["content-type"] == "application/zip"
-        assert r.headers["x-held-back"] == "0"
-        assert "MAJU%20SDN%20BHD%20-%20All%20files.zip" in r.headers["content-disposition"]
+        r = await operator.get("/api/files/archive", params={"branch_id": b})
+        assert r.status_code == 200 and r.headers["x-held-back"] == "0"
         names = set(zipfile.ZipFile(io.BytesIO(r.content)).namelist())
-        assert "OPERASI/SOP/SOP Kawalan Pintu Masuk.pdf" in names
-        assert "TENDER/CARTA ALIR/Carta Alir Tender.png" in names
         assert "TENDER/Panduan Tender ePerolehan.txt" in names and len(names) == 10
-        z = zipfile.ZipFile(io.BytesIO(r.content))
-        assert z.read("TENDER/Panduan Tender ePerolehan.txt") == TENDER_GUIDE.encode()
 
-        r = await operator.get(
-            "/api/files/archive", params={"branch_id": b, "folder": "OPERASI/SOP"}
-        )
-        assert r.status_code == 200 and r.headers["x-held-back"] == "1"
-        assert zipfile.ZipFile(io.BytesIO(r.content)).namelist() == [
-            "SOP/SOP Kawalan Pintu Masuk.pdf"
-        ]
-        r = await operator.get("/api/files/archive", params={"batch_id": td["id"]})
-        names = zipfile.ZipFile(io.BytesIO(r.content)).namelist()
-        assert len(names) == 4 and not any("Panduan" in n for n in names)
-        assert "TENDER.zip" in r.headers["content-disposition"]
-        r = await operator.get("/api/files/archive", params={"ids": f"{sop['id']},{guide['id']}"})
-        assert zipfile.ZipFile(io.BytesIO(r.content)).namelist() == [
-            "OPERASI/SOP/SOP Kawalan Pintu Masuk.pdf"
-        ]
-
-        # Release: managers only, audited, the scan record kept, then it joins the library.
-        r = await operator.post(
-            f"/api/files/{guide['id']}/release", json={"reason": "checked"}, headers=csrf(operator)
-        )
-        assert r.status_code == 403
         r = await client.post(
-            f"/api/files/{guide['id']}/release",
-            json={"reason": "Passwords changed already"},
-            headers=csrf(client),
+            f"/api/files/{guide['id']}/release", json={"reason": "checked"}, headers=csrf(client)
         )
-        assert r.status_code == 200, r.text
-        out = r.json()
-        assert out["quarantined"] is False and out["library"] is True
-        assert out["sensitive"]["credentials"] and out["sensitive"]["released"] is True
-        assert out["sensitive"]["reviewed_by"].startswith("user:")
-        assert out["sensitive"]["review_reason"] == "Passwords changed already"
-        assert await passages(guide["id"]) >= 1
-        again = await client.post(
-            f"/api/files/{guide['id']}/release", json={"reason": "again"}, headers=csrf(client)
-        )
-        assert again.status_code == 400
-
-        # Hold back again (anyone who may change it): its passages go at once.
+        assert r.status_code == 400 and r.json()["code"] == "not_held_back"
         r = await operator.post(
             f"/api/files/{sop['id']}/quarantine",
             json={"reason": "has a phone list"},
             headers=csrf(operator),
         )
-        assert r.status_code == 200 and r.json()["quarantined"] is True
-        assert await passages(sop["id"]) == 0
-        async with SessionLocal() as db:
-            actions = (
-                await db.scalars(
-                    select(AuditLog.action).where(AuditLog.target.in_([guide["id"], sop["id"]]))
-                )
-            ).all()
-        assert "file.released" in actions and "file.held_back" in actions
+        assert r.status_code == 400 and r.json()["code"] == "hold_back_off"
+        assert await passages(sop["id"]) >= 1
     finally:
         await operator.aclose()
 
@@ -846,12 +802,13 @@ async def test_agents_see_a_catalog_and_never_held_back_files(
         cat = await _company_documents(ctx, {})
         # P36: the catalog is what read_file may open: the bank statement is restricted to
         # Finance, so an Operations agent does not even see its name.
-        assert "Company documents of MAJU SDN BHD: 7 file(s)" in cat and "2 held back" in cat
+        # P170: nothing is held back: the guide and the letters are listed, their secrets never.
+        assert "Company documents of MAJU SDN BHD: 9 file(s)" in cat and "held back" not in cat
         assert "Penyata Bank" not in cat
-        assert "- OPERASI/SOP — 1: sop 1" in cat
+        assert "- OPERASI/SOP — 2: template 1, sop 1" in cat  # P170: the letters too
         assert f"[{sop['id']}] OPERASI/SOP/SOP Kawalan Pintu Masuk.pdf — sop · Operations" in cat
-        assert "2 file(s) held back for review" in cat
-        for hidden in ("Panduan Tender ePerolehan", "Contoh Surat Amaran", SECRET_PW, ICS[0]):
+        assert "Panduan Tender ePerolehan" in cat
+        for hidden in (SECRET_PW, ICS[0]):
             assert hidden not in cat
         sops = await _company_documents(ctx, {"kind": "sop"})
         assert "(1 of 1)" in sops and "Senarai Tugas" not in sops
@@ -859,27 +816,22 @@ async def test_agents_see_a_catalog_and_never_held_back_files(
         assert "Sijil SSM.pdf" in under and "Kontrak" not in under
 
         listed = await _list_files(ctx, {})
-        assert "Panduan Tender" not in listed and "held back for review" in listed
-        assert "held back for review" in await _read_file(ctx, {"file_id": guide["id"]})
-        assert "held back for review" in await _view_image(ctx, {"file_id": guide["id"]})
+        assert "Panduan Tender" in listed and "held back for review" not in listed
+        read = await _read_file(ctx, {"file_id": guide["id"]})
+        assert "PANDUAN TENDER" in read and SECRET_PW not in read and "[hidden]" in read
+        assert "held back" not in await _view_image(ctx, {"file_id": guide["id"]})
         assert "memeriksa" in await _read_file(ctx, {"file_id": sop["id"]})
         assert "SOP Kawalan" in await _search_library(
             ctx, {"query": "pengawal memeriksa pas pelawat"}
         )
 
-    # Held back after it was indexed: gone from search at once.
-    await client.post(
+    # P170: holding a file back is refused; it stays searchable.
+    r = await client.post(
         f"/api/files/{sop['id']}/quarantine", json={"reason": "check"}, headers=csrf(client)
     )
-    async with SessionLocal() as db:
-        a = await db.get(Agent, agent["id"])
-        ws = await db.get(Workspace, a.workspace_id)  # type: ignore[union-attr]
-        ctx = ToolContext(db=db, agent=a, workspace=ws, task=None)  # type: ignore[arg-type]
-        found = await _search_library(ctx, {"query": "pengawal memeriksa pas pelawat"})
-        assert "SOP Kawalan" not in found
-        assert "held back for review" in await _read_file(ctx, {"file_id": sop["id"]})
+    assert r.status_code == 400
     hits = (await client.get("/api/library/search", params={"q": "pengawal memeriksa pas"})).json()
-    assert all(h["source_id"] != sop["id"] for h in hits)
+    assert any(h["source_id"] == sop["id"] for h in hits)
 
 
 async def test_branch_managers_stay_inside_their_company(
@@ -915,7 +867,7 @@ async def test_branch_managers_stay_inside_their_company(
         r = await intake(bm, "x.txt", b"PANDUAN", batch=op["id"])
         assert r.status_code == 404
 
-        # Their own company works, and they release what is held back there.
+        # Their own company works (P170: nothing there is held back).
         r = await intake(bm, "TENDER.zip", tender_zip())
         assert r.status_code == 201, r.text
         mine = r.json()
@@ -926,10 +878,7 @@ async def test_branch_managers_stay_inside_their_company(
         held = by_name((await batch_detail(bm, mine["id"]))["files"])[
             "Panduan Tender ePerolehan.txt"
         ]
-        r = await bm.post(
-            f"/api/files/{held['id']}/release", json={"reason": "ok now"}, headers=csrf(bm)
-        )
-        assert r.status_code == 200 and r.json()["quarantined"] is False
+        assert held["quarantined"] is False and held["library"] is True
     finally:
         await bm.aclose()
 

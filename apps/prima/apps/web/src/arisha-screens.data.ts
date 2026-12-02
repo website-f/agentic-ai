@@ -5461,15 +5461,15 @@ export const SCREEN_GUIDES: ScreenGuide[] = [
     "view": "contribfiles",
     "title": "Contribution files",
     "what": "Upload any salary sheet (Excel, CSV, Word, PDF or pasted rows). Prima works out SOCSO, EIS, SKBBK and EPF for each person with its own statutory tables, and gives PERKESO's file for ASSIST, PERKESO's Excel converter, a check sheet and the EPF list, ready to submit.",
-    "who": "HR, the Chief of Staff, the COO and Finance's paying team, for the employers in their company access. Pay data: every download is kept in the audit log.",
+    "who": "HR, the Chief of Staff, the COO and Finance's paying team, for the employers in their company access. Pay data: every download is kept in the audit log. Once processed, a file is locked: it can only be viewed, downloaded and submitted; the Finance Director, the Chief of Staff or the CEO withdraws it with a reason for a correction.",
     "tabs": [
       {
         "name": "New file",
-        "what": "Three steps: Upload, Check, Download."
+        "what": "Three steps: Upload, Check, Process. Processing locks the file."
       },
       {
         "name": "Saved files",
-        "what": "Each file made, by month and employer, to download again."
+        "what": "Each file processed, by month and employer, locked: view, download again and submit."
       }
     ],
     "tasks": [
@@ -5479,8 +5479,9 @@ export const SCREEN_GUIDES: ScreenGuide[] = [
           "Open \"New file\", choose \"Employer\" and \"Wage month\".",
           "Press \"Choose the salary sheet\" and pick the file, or paste the rows and press \"Read the pasted rows\".",
           "Check the people. Press \"Change\" on a row to fix an IC, the age, nationality or the SKBBK opt-out.",
-          "Press \"Next: download\", type the \"PERKESO employer code\" and press \"PERKESO file for ASSIST (.txt)\".",
-          "Upload the .txt file in the PERKESO ASSIST portal."
+          "Press \"Next: process\", type the \"PERKESO employer code\" and press \"Process and lock\". After this nothing in the file can be changed.",
+          "Press \"PERKESO file for ASSIST (.txt)\" and upload the .txt file in the PERKESO ASSIST portal.",
+          "Press \"Submit: PERKESO\" and give the portal's reference."
         ]
       },
       {
@@ -5495,6 +5496,14 @@ export const SCREEN_GUIDES: ScreenGuide[] = [
         "steps": [
           "Open \"Saved files\".",
           "Press \".txt\", \".xlsm\", \"Check\" or \"EPF\" on the month."
+        ]
+      },
+      {
+        "task": "How to correct a processed file",
+        "steps": [
+          "A processed file is locked and a second upload for the month is refused.",
+          "The Finance Director, the Chief of Staff or the CEO (not the person who processed it) opens \"Saved files\" and presses \"Withdraw for a correction\" with the reason.",
+          "Upload the corrected salary sheet in \"New file\" and process it again."
         ]
       }
     ],

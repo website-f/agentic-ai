@@ -107,6 +107,7 @@ NOT_HELD: tuple[tuple[str, str], ...] = (
     (r"/api/integrations/microsoft/notify", "webhook"),
     # Checks that save nothing (reading a sheet, testing a key or a connection).
     (r"/api/members/import/(preview|check)", "check"),
+    (r"/api/members/pay/import/preview", "check"),  # P170: proposes, saves nothing
     (r"/api/ai/(playground|privacy/preview|providers/test|providers/discover)", "check"),
     (r"/api/ai-engine/privacy/preview", "check"),
     (r"/api/integrations/microsoft/mailboxes/[^/]+/test", "check"),

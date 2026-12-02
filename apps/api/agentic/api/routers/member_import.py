@@ -78,6 +78,8 @@ ROLE_WORDS: dict[str, str] = {
     "hod": "hod",
     "group hod": "group_hod",
     "hod kumpulan": "group_hod",
+    "unit hod": "unit_hod",  # P170
+    "hod unit": "unit_hod",
     "head": "hod",
     "head of dept": "hod",
     "ketua": "hod",
@@ -759,6 +761,7 @@ ROLE_BLURBS = {
     "branch_manager": "Runs one company: its agents, work and people.",
     "hod": "Runs one department.",
     "group_hod": "Heads a department across several companies: runs every company added.",
+    "unit_hod": "Heads one or more Library units: their documents only.",  # P170
     "supervisor": "Follows one department's work.",
     "staff": "Works with their own agents.",
 }

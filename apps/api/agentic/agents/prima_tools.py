@@ -108,7 +108,19 @@ async def _record(ctx: ToolContext, args: dict[str, Any]) -> str:
     if not isinstance(body, dict | list):
         return "Error: body must be a JSON object."
     raw = json.dumps(body, ensure_ascii=False, separators=(",", ":")).encode()
-    return await _ask(ctx, "POST", _path(args.get("path")), "", raw)
+    path = _path(args.get("path"))
+    # P170 (Fitri, 2 Dec 2026: a processed salary file "can only submit and view"): taking a
+    # locked contribution file back for a correction is the Finance Director's, the Chief of
+    # Staff's or the CEO's own act in Prima, with their own reason; the AI never does it.
+    if path.startswith("api/staff-pay/contribution-files/") and path.rstrip("/").endswith(
+        "/withdraw"
+    ):
+        return (
+            "Error: a processed contribution file is locked. Withdrawing it for a correction is "
+            "done by the Finance Director, the Chief of Staff or the CEO themselves in Prima "
+            "(Contribution files > Saved files), with a reason; you do not do it."
+        )
+    return await _ask(ctx, "POST", path, "", raw)
 
 
 PRIMA_TOOLS = [

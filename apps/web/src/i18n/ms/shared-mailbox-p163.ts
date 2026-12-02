@@ -26,6 +26,10 @@ export const SHARED_MAILBOX_P163: Record<string, string> = {
     "Tambah akaun kerja anda (akaun yang diberi akses kepada peti mel kongsi itu), kemudian tambah peti mel kongsi di bawahnya.",
   "Copilot needs a Microsoft 365 work account. If you sign in with a personal email, add your work account with Add another Microsoft account.":
     "Copilot memerlukan akaun kerja Microsoft 365. Jika anda log masuk dengan e-mel peribadi, tambah akaun kerja anda melalui Tambah akaun Microsoft lain.",
+  // P170: the Unit HOD role
+  "Unit HOD": "Ketua Unit",
+  "Heads one or more Library units: sees and manages the documents of those units only.":
+    "Mengetuai satu atau lebih unit Pustaka: melihat dan mengurus dokumen unit itu sahaja.",
   // An older Approvals line (P150g) that had no Malay yet.
   "Still reading {n} connected Microsoft accounts; their approvals appear here as they arrive.":
     "Masih membaca {n} akaun Microsoft yang disambungkan; kelulusan daripadanya dipaparkan di sini apabila tiba.",

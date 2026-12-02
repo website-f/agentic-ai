@@ -34,6 +34,51 @@ MS_P156 = {
         "telah dibuang). Minta IT memberi lesen Exchange Online, atau sambungkan akaun yang "
         "mempunyai peti mel."
     ),
+    # P170: pay, From the Library, Library units and Unit HOD, contribution lock
+    "Only the person, and people who manage members (owners, admins, management and HR), see "
+    "someone's pay.": (
+        "Hanya orang itu sendiri, dan mereka yang mengurus ahli (pemilik, pentadbir, pengurusan "
+        "dan HR), boleh melihat gaji seseorang."
+    ),
+    "Only an owner sees an owner's pay.": "Hanya pemilik boleh melihat gaji pemilik.",
+    "Nobody changes their own pay. Ask HR or an admin.": (
+        "Tiada siapa boleh mengubah gaji sendiri. Minta HR atau pentadbir."
+    ),
+    "Only people who manage members (owners, admins, management and HR) change pay.": (
+        "Hanya mereka yang mengurus ahli (pemilik, pentadbir, pengurusan dan HR) boleh mengubah "
+        "gaji."
+    ),
+    "That Library file is not here.": "Fail Pustaka itu tiada di sini.",
+    "Say which Library file the lines came from.": (
+        "Nyatakan fail Pustaka mana asal baris-baris itu."
+    ),
+    "That pay line is gone.": "Baris gaji itu sudah tiada.",
+    "Give the file's name.": "Berikan nama fail.",
+    "No table or text could be read from this file.": (
+        "Tiada jadual atau teks dapat dibaca daripada fail ini."
+    ),
+    "Say which files: a topic, words, kinds or a folder.": (
+        "Nyatakan fail yang mana: topik, perkataan, jenis atau folder."
+    ),
+    "That file is not there.": "Fail itu tiada.",
+    "That file is not set aside.": "Fail itu tidak diketepikan.",
+    "Processed and LOCKED in Prima Contribution files: view, download and submit only. NOT "
+    "submitted to KWSP or PERKESO.": (
+        "Telah diproses dan DIKUNCI dalam Fail caruman Prima: lihat, muat turun dan hantar "
+        "sahaja. BELUM dihantar ke KWSP atau PERKESO."
+    ),
+    "Files are no longer held back.": "Fail tidak lagi ditahan.",
+    "Only owners, admins, management, HR or their own manager see this.": (
+        "Hanya pemilik, pentadbir, pengurusan, HR atau pengurus mereka sendiri boleh melihat ini."
+    ),
+    "Unit HOD": "Ketua Unit",
+    "Warehouse Inventory": "Inventori Gudang",
+    "Asset Prisma": "Aset Prisma",
+    "Logistic": "Logistik",
+    "AP Administrator": "Pentadbir AP",
+    "Heads one or more Library units: their documents only.": (
+        "Mengetuai satu atau lebih unit Pustaka: dokumen unit itu sahaja."
+    ),
     # P169: dashboard reports of any kind
     "Dashboard report (one page)": "Laporan papan pemuka (satu halaman)",
     # P167: the guard attendance report from JA's files

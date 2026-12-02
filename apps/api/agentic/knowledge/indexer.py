@@ -174,6 +174,11 @@ async def index_file(db: AsyncSession, file_id: str) -> int:
     # P36 one library: the department is where a file is filed, not who may read it; only a
     # restricted file keeps it on its passages (knowledge.search.scope_where).
     scope = (f.branch_id, f.department_id if f.restricted else None, file_title(f))
+    body = f.text or ""
+    if f.sensitive:  # P170: nothing is held back; the values the scan found stay hidden
+        from ..intake import scan
+
+        body = scan.mask(body)
     for _ in range(3):
         n = await _write(
             db,
@@ -183,7 +188,7 @@ async def index_file(db: AsyncSession, file_id: str) -> int:
             branch_id=scope[0],
             department_id=scope[1],
             title=scope[2],
-            body=f.text or "",
+            body=body,
         )
         # P29: embedding takes a while; look again before committing, so a file taken out
         # of the library, held back, deleted or moved meanwhile never keeps stale passages.
