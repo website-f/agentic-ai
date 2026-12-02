@@ -45,7 +45,7 @@ const LOOK: Record<CopilotState, { pill: string; tone: "ok" | "warn" | "neutral"
   no_microsoft: {
     pill: msg("Not available"),
     tone: "neutral",
-    text: msg("Copilot needs your own Microsoft 365 work account connected here."),
+    text: msg("Copilot needs a Microsoft 365 work account. If you sign in with a personal email, add your work account with Add another Microsoft account."),
   },
 };
 
@@ -58,9 +58,10 @@ function clock(iso: string | null): string {
 export function CopilotStatusRow({ account }: { account: MicrosoftAccount }) {
   const t = useT();
   const qc = useQueryClient();
-  const status = useQuery({ ...copilotStatusQuery, enabled: !account.personal });
+  // P168: people whose main account is personal use the work account they connected beside it.
+  const status = useQuery(copilotStatusQuery);
   const allow = useMutation({
-    mutationFn: startCopilotConnect,
+    mutationFn: () => startCopilotConnect(status.data?.account_id),
     onSuccess: (r) => { window.location.href = r.url; },
     onError: (e) => toast.error(errorMessage(e)),
   });
@@ -69,8 +70,8 @@ export function CopilotStatusRow({ account }: { account: MicrosoftAccount }) {
     onSuccess: (d) => qc.setQueryData(copilotStatusQuery.queryKey, d),
     onError: (e) => toast.error(errorMessage(e)),
   });
-  if (account.personal) return null;
   if (status.isPending) return <Skeleton className="h-14" />;
+  if (account.personal && status.data?.state === "no_microsoft") return null;
   if (status.isError || !status.data.on) return null; // an older server, or the owner left it off
   const s = status.data;
   const look = LOOK[s.state] ?? LOOK.no_licence;

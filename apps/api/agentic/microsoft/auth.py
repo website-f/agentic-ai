@@ -181,6 +181,7 @@ async def auth_url(
     another: bool = False,
     personal: bool = False,
     with_shared_mail: bool = False,
+    account: MicrosoftAccount | None = None,
 ) -> str:
     """Microsoft's sign-in page for this person. P118: `another` connects an extra account
     (personal or shared) beside their main one. `base` is the public address the callback
@@ -191,6 +192,43 @@ async def auth_url(
     365 Copilot"): only for the person's own work account, never an extra or personal one."""
     cfg = await _configured(db, workspace_id)
     open_to_personal = cfg.personal_accounts and cfg.multi_tenant
+    # P168 (Fitri, 2 Dec 2026: "others cannot add a shared mailbox ... Copilot with a personal
+    # email should be able to connect"): "Allow shared mailboxes" and "Allow Copilot" sign in
+    # again THE account they are for: the main one, or an extra work account (people whose
+    # main account is personal connect their work account as an extra one).
+    from .domains import CONSUMER_TENANT
+
+    if account is not None and (with_copilot or with_shared_mail):
+        if (account.tenant_id or "").lower() == CONSUMER_TENANT:
+            raise MicrosoftError(
+                Msg(
+                    "Shared mailboxes and Microsoft 365 Copilot need a work account. Add your work "
+                    "account first (Add another Microsoft account), then allow them on it."
+                )
+            )
+        if not account.is_primary:
+            scope = app.EXTRA_SCOPES
+            if with_shared_mail or has_scope(account.scopes or "", app.SHARED_MAIL_SCOPES[0]):
+                scope = app.with_shared_mail(scope)
+            if with_copilot or copilot_granted(account.scopes or ""):
+                scope = app.with_copilot(scope)
+            if has_scope(account.scopes or "", app.FILES_SCOPES[0]):
+                scope = app.with_files(scope)
+            return await _authorize(
+                cfg,
+                workspace_id,
+                user_id,
+                session_id,
+                base,
+                scope=scope,
+                authority=account.tenant_id or cfg.tenant,
+                flags={
+                    "copilot": with_copilot,
+                    "shared_mail": with_shared_mail,
+                    "another": True,
+                },
+                login_hint=account.email,
+            )
     if with_copilot and (another or personal or await _personal_main(db, workspace_id, user_id)):
         raise MicrosoftError(
             Msg(
@@ -231,6 +269,38 @@ async def auth_url(
             with_shared_mail,
         )
         authority = cfg.tenant
+    return await _authorize(
+        cfg,
+        workspace_id,
+        user_id,
+        session_id,
+        base,
+        scope=scope,
+        authority=authority,
+        flags={
+            "files": with_files,
+            "chats": with_new_chats,
+            "copilot": with_copilot,
+            "shared_mail": with_shared_mail,
+            "another": another,
+        },
+        login_hint=account.email if account is not None else "",
+    )
+
+
+async def _authorize(
+    cfg: Any,
+    workspace_id: str,
+    user_id: str,
+    session_id: str,
+    base: str,
+    *,
+    scope: str,
+    authority: str,
+    flags: dict[str, bool],
+    login_hint: str = "",
+) -> str:
+    """Microsoft's sign-in address, with the state the callback reads back."""
     state = secrets.token_urlsafe(24)
     verifier = secrets.token_urlsafe(48)
     challenge = (
@@ -247,11 +317,11 @@ async def auth_url(
                 "verifier": verifier,
                 "redirect": redirect,
                 "scope": scope,
-                "files": with_files,
-                "chats": with_new_chats,
-                "copilot": with_copilot,
-                "shared_mail": with_shared_mail,
-                "another": another,
+                "files": bool(flags.get("files")),
+                "chats": bool(flags.get("chats")),
+                "copilot": bool(flags.get("copilot")),
+                "shared_mail": bool(flags.get("shared_mail")),
+                "another": bool(flags.get("another")),
                 "authority": authority,
             }
         ),
@@ -268,6 +338,8 @@ async def auth_url(
         "code_challenge_method": "S256",
         "prompt": "select_account",
     }
+    if login_hint:  # P168: the account being given more permissions, chosen already
+        q["login_hint"] = login_hint
     return f"{app.LOGIN}/{authority}/oauth2/v2.0/authorize?{urllib.parse.urlencode(q)}"
 
 
@@ -615,7 +687,12 @@ async def access_token(db: AsyncSession, acct: MicrosoftAccount, force: bool = F
             return str(cached)
     cfg = await _configured(db, acct.workspace_id)
     tenant = acct.tenant_id or cfg.tenant
-    want = refresh_scopes(cfg.scopes, acct.scopes)
+    # P168: an extra account or a personal one was asked for mail and calendar only (plus what
+    # it allowed since); its refresh asks for no more, so Microsoft never refuses it for Teams.
+    from .domains import CONSUMER_TENANT
+
+    small = not acct.is_primary or (acct.tenant_id or "").lower() == CONSUMER_TENANT
+    want = refresh_scopes(app.EXTRA_SCOPES if small else cfg.scopes, acct.scopes)
     status, tok = await _token_call(
         tenant,
         {

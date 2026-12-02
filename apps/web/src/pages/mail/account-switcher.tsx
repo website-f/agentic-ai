@@ -180,6 +180,8 @@ export function AccountSwitcher() {
         open={adding}
         onOpenChange={setAdding}
         accountEmail={current.email}
+        accountId={current.id}
+        personal={shared.data?.personal ?? !!current.consumer}
         allowed={shared.data?.allowed ?? false}
         onAdded={(address, fresh) => {
           qc.setQueryData(sharedMailboxesKey(current.id), fresh);
@@ -229,10 +231,13 @@ const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 /** P163: add a shared mailbox the person was given in Exchange (e.g. systemdeveloper@... under
  * system.dev@...). Microsoft is asked once to allow shared mailboxes; then the address is opened
  * with their own sign-in and kept only when it opens. */
-function SharedMailboxDialog({ open, onOpenChange, accountEmail, allowed, onAdded }: {
+function SharedMailboxDialog({ open, onOpenChange, accountEmail, accountId, personal, allowed, onAdded }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   accountEmail: string;
+  /** P168: the account shown: "Allow shared mailboxes" signs in again this one (main or extra). */
+  accountId: string;
+  personal: boolean;
   allowed: boolean;
   onAdded: (address: string, fresh: SharedMailboxes) => void;
 }) {
@@ -240,7 +245,12 @@ function SharedMailboxDialog({ open, onOpenChange, accountEmail, allowed, onAdde
   const [address, setAddress] = useState("");
   const [error, setError] = useState<string | null>(null);
   const allow = useMutation({
-    mutationFn: startSharedMailConnect,
+    mutationFn: () => startSharedMailConnect(accountId),
+    onSuccess: (r) => window.location.assign(r.url),
+    onError: (e) => setError(errorMessage(e)),
+  });
+  const addWork = useMutation({
+    mutationFn: startAnotherConnect,
     onSuccess: (r) => window.location.assign(r.url),
     onError: (e) => setError(errorMessage(e)),
   });
@@ -274,7 +284,12 @@ function SharedMailboxDialog({ open, onOpenChange, accountEmail, allowed, onAdde
       title={t("Add a shared mailbox")}
       description={t("A shared mailbox you were given in Microsoft 365, opened with your own sign-in ({email}).", { email: accountEmail })}
       footer={
-        allowed ? (
+        personal ? (
+          <>
+            <Button variant="outline" onClick={() => onOpenChange(false)}>{t("Cancel")}</Button>
+            <Button disabled={addWork.isPending} onClick={() => addWork.mutate()}>{t("Add your work account")}</Button>
+          </>
+        ) : allowed ? (
           <>
             <Button variant="outline" onClick={() => onOpenChange(false)}>{t("Cancel")}</Button>
             <Button type="submit" form="add-shared-mailbox" disabled={add.isPending || !address.trim()}>
@@ -289,7 +304,13 @@ function SharedMailboxDialog({ open, onOpenChange, accountEmail, allowed, onAdde
         )
       }
     >
-      {allowed ? (
+      {personal ? (
+        <div className="grid gap-2 text-[13.5px]">
+          <p>{t("{email} is a personal Microsoft account. A company's shared mailbox opens only with a work account.", { email: accountEmail })}</p>
+          <p className="text-muted">{t("Add your work account (the one the shared mailbox was given to), then add the shared mailbox under it.")}</p>
+          {error ? <p className="text-[12.5px] text-danger">{error}</p> : null}
+        </div>
+      ) : allowed ? (
         <form id="add-shared-mailbox" onSubmit={submit} className="grid gap-3">
           <Field
             label={t("Shared mailbox email")}

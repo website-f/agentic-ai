@@ -228,6 +228,34 @@ class ConnectIn(BaseModel):
     personal: bool = False
     # P163: also allow reading and sending from shared mailboxes ("Allow shared mailboxes").
     with_shared_mail: bool = False
+    # P168: which of the person's own accounts gets the shared mailboxes or Copilot (an extra
+    # work account too). None: the main one, or the work account beside a personal main one.
+    account_id: str | None = Field(default=None, max_length=40)
+
+
+async def _target_account(
+    db: AsyncSession, principal: Principal, body: "ConnectIn | None"
+) -> MicrosoftAccount | None:
+    """P168: the account "Allow shared mailboxes" / "Allow Copilot" is for: the one named (the
+    person's own, else 404); with none named, the main account when it is a work one, else
+    the first work account connected beside a personal main one."""
+    from ...microsoft import copilot as m365_copilot
+
+    if body is None or not (body.with_shared_mail or body.with_copilot):
+        return None
+    if body.account_id:
+        acct = await access.own_account(
+            db, principal.workspace_id, principal.user.id, body.account_id
+        )
+        if acct is None:
+            raise api_error(
+                status.HTTP_404_NOT_FOUND, "account_not_found", "That account is not yours here."
+            )
+        return acct
+    main = await access.personal_account_of(db, principal.workspace_id, principal.user.id)
+    if main is not None and not m365_copilot.is_personal(main):
+        return main
+    return await m365_copilot.account_of(db, principal.workspace_id, principal.user.id)
 
 
 @router.post(f"{BASE}/connect")
@@ -247,6 +275,7 @@ async def microsoft_connect(
             "connect Outlook.",
         )
     base = _base(request)
+    target = await _target_account(db, principal, body)
     try:
         url = await auth.auth_url(
             db,
@@ -260,6 +289,7 @@ async def microsoft_connect(
             another=bool(body and body.another),
             personal=bool(body and body.personal),
             with_shared_mail=bool(body and body.with_shared_mail),
+            account=target,
         )
     except NotConfigured as e:
         raise api_error(status.HTTP_409_CONFLICT, "not_configured", str(e)) from e
@@ -309,6 +339,25 @@ async def _sign_in(
         if reason == "ms_not_member" and email:
             await signin_mail.note_unknown(email)
 
+    if error and "AADSTS500202" in (error_description or ""):
+        # P168b (Fitri, 2 Dec 2026: "some users with their personal outlook.com cannot sign in
+        # with Microsoft, others can"): a personal Microsoft account was picked on the company's
+        # own sign-in page (no email typed first, or the work email typed). Back to Microsoft at
+        # once, on the page for any account, where personal accounts sign in.
+        st = await signin.peek(state)
+        await signin.drop(state)
+        if st and st.get("authority") != app.COMMON:
+            try:
+                url = await signin.start(
+                    db,
+                    _base(request),
+                    str(st.get("email") or ""),
+                    str(st.get("next") or ""),
+                    any_account=True,
+                )
+            except MicrosoftError as e:
+                return to_login(_say(e))
+            return RedirectResponse(url, status_code=303)
     if error:
         await signin.drop(state)
         if error == "access_denied":

@@ -40,6 +40,7 @@ import json
 import secrets
 import urllib.parse
 from dataclasses import dataclass
+from typing import Any
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -120,8 +121,17 @@ def _pkce() -> tuple[str, str]:
     return verifier, base64.urlsafe_b64encode(digest).rstrip(b"=").decode()
 
 
-async def start(db: AsyncSession, base: str, email: str = "", next_path: str = "") -> str:
-    """Microsoft's sign-in page for this office."""
+async def start(
+    db: AsyncSession,
+    base: str,
+    email: str = "",
+    next_path: str = "",
+    *,
+    any_account: bool = False,
+) -> str:
+    """Microsoft's sign-in page for this office. P168b: `any_account` uses Microsoft's page for
+    any account ("common"), as for an outside address: the retry after a personal account was
+    picked on the company's own page (AADSTS500202)."""
     ws_id, cfg = await _office_for(db, email)
     # P80: a person who allowed SharePoint for the Library keeps it (asked for again here); no
     # one else is ever asked for file reading at sign-in.
@@ -133,7 +143,9 @@ async def start(db: AsyncSession, base: str, email: str = "", next_path: str = "
     scope = await auth.scopes_for(db, cfg, ws_id, known, False)
     authority = cfg.tenant
     domain = email.strip().lower().rsplit("@", 1)[-1] if "@" in email else ""
-    if open_to_all(cfg) and domain and domain not in await own_domains(db, ws_id, cfg):
+    if open_to_all(cfg) and (
+        any_account or (domain and domain not in await own_domains(db, ws_id, cfg))
+    ):
         # P133: outside the company's own organisation (another company, or @outlook.com).
         scope, authority = SIGN_IN_ONLY, app.COMMON
     state, nonce = secrets.token_urlsafe(24), secrets.token_urlsafe(16)
@@ -150,6 +162,7 @@ async def start(db: AsyncSession, base: str, email: str = "", next_path: str = "
                 "next": next_path,
                 "scope": scope,
                 "authority": authority,
+                "email": email.strip().lower(),
             }
         ),
         ex=STATE_TTL,
@@ -208,6 +221,15 @@ async def is_sign_in(state: str) -> bool:
 
 async def drop(state: str) -> None:
     await valkey().delete(PREFIX + state)
+
+
+async def peek(state: str) -> dict[str, Any]:
+    """What a sign-in in progress remembered (its office, where to go next, its authority)."""
+    raw = await valkey().get(PREFIX + state) if state else None
+    try:
+        return json.loads(raw) if raw else {}
+    except ValueError:
+        return {}
 
 
 async def slow_down(ip: str) -> bool:

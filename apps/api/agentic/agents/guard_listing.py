@@ -100,6 +100,7 @@ def _lines(page: Any, tol: float = 4.5, gap: float = 1.9) -> list[Line]:
             continue
         left, bottom, right, top = tp.get_charbox(i)
         chars.append((ch, left, right, (bottom + top) / 2))
+    tp.close()
     chars.sort(key=lambda c: -c[3])
     rows: list[list[Any]] = []
     for c in chars:
@@ -129,7 +130,12 @@ def _pages(data: bytes) -> list[list[Line]]:
     except Exception as e:  # noqa: BLE001 - a damaged or non-PDF file
         raise ListingError("This file could not be opened as a PDF.") from e
     try:
-        return [_lines(pdf[i]) for i in range(len(pdf))]
+        out = []
+        for i in range(len(pdf)):
+            page = pdf[i]
+            out.append(_lines(page))
+            page.close()
+        return out
     finally:
         pdf.close()
 

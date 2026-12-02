@@ -18,6 +18,14 @@ export const SHARED_MAILBOX_P163: Record<string, string> = {
   "First allow this app to open the shared mailboxes you were given. Microsoft asks you once, then you come back here to type the address.":
     "Benarkan aplikasi ini membuka peti mel kongsi yang diberikan kepada anda dahulu. Microsoft akan bertanya sekali, kemudian anda kembali ke sini untuk menaip alamatnya.",
   "Your own mail keeps working as it is.": "Mel anda sendiri terus berfungsi seperti biasa.",
+  // P168: shared mailboxes and Copilot need a work account
+  "Add your work account": "Tambah akaun kerja anda",
+  "{email} is a personal Microsoft account. A company's shared mailbox opens only with a work account.":
+    "{email} ialah akaun Microsoft peribadi. Peti mel kongsi syarikat hanya boleh dibuka dengan akaun kerja.",
+  "Add your work account (the one the shared mailbox was given to), then add the shared mailbox under it.":
+    "Tambah akaun kerja anda (akaun yang diberi akses kepada peti mel kongsi itu), kemudian tambah peti mel kongsi di bawahnya.",
+  "Copilot needs a Microsoft 365 work account. If you sign in with a personal email, add your work account with Add another Microsoft account.":
+    "Copilot memerlukan akaun kerja Microsoft 365. Jika anda log masuk dengan e-mel peribadi, tambah akaun kerja anda melalui Tambah akaun Microsoft lain.",
   // An older Approvals line (P150g) that had no Malay yet.
   "Still reading {n} connected Microsoft accounts; their approvals appear here as they arrive.":
     "Masih membaca {n} akaun Microsoft yang disambungkan; kelulusan daripadanya dipaparkan di sini apabila tiba.",

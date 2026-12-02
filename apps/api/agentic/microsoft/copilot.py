@@ -192,6 +192,9 @@ class Status:
             "licensed": self.licensed,
             "checked_at": record.get("checked_at"),
             "scope_ok": self.state not in (NO_MICROSOFT, NO_SCOPE),
+            # P168: the work account Copilot uses (an extra one when the main one is personal).
+            "account_id": self.account.id if self.account is not None else None,
+            "email": self.account.email if self.account is not None else None,
         }
 
 
@@ -200,11 +203,25 @@ def is_personal(acct: MicrosoftAccount) -> bool:
 
 
 async def account_of(db: AsyncSession, workspace_id: str, user_id: str) -> MicrosoftAccount | None:
-    """The person's own MAIN work account, connected; never a waiting, broken or personal one."""
+    """The person's own work account for Copilot, connected: their main one; P168: or, when their
+    main account is personal (Outlook.com) or missing, the work account they connected beside
+    it (the first one). Never a waiting, broken or personal account."""
+    from sqlalchemy import select
+
     acct = await access.personal_account_of(db, workspace_id, user_id)
-    if acct is None or acct.status != "connected" or is_personal(acct):
-        return None
-    return acct
+    if acct is not None and acct.status == "connected" and not is_personal(acct):
+        return acct
+    extras = await db.scalars(
+        select(MicrosoftAccount)
+        .where(
+            MicrosoftAccount.workspace_id == workspace_id,
+            MicrosoftAccount.user_id == user_id,
+            MicrosoftAccount.is_primary.is_(False),
+            MicrosoftAccount.status == "connected",
+        )
+        .order_by(MicrosoftAccount.created_at)
+    )
+    return next((a for a in extras.all() if not is_personal(a)), None)
 
 
 async def busy_until(account_id: str) -> datetime | None:

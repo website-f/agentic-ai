@@ -205,7 +205,9 @@ export const startNewChatsConnect = () => api<{ url: string }>(`${MS_PATH}/conne
 
 /** P147: the same, also allowing Microsoft 365 Copilot (needs the admin's consent); back on the
  * Microsoft 365 page. */
-export const startCopilotConnect = () => api<{ url: string }>(`${MS_PATH}/connect`, "POST", { with_copilot: true });
+/** P168: for the work account Copilot uses (an extra one when the main account is personal). */
+export const startCopilotConnect = (accountId?: string | null) =>
+  api<{ url: string }>(`${MS_PATH}/connect`, "POST", { with_copilot: true, ...(accountId ? { account_id: accountId } : {}) });
 
 /** P147: the person's own Microsoft 365 Copilot. ready: their plain questions to their AI go to
  * Copilot first (free with their licence); no_scope: "Allow Microsoft 365 Copilot" first;
@@ -218,6 +220,9 @@ export interface CopilotStatus {
   licensed: boolean | null;
   checked_at: string | null;
   scope_ok: boolean;
+  /** P168: the work account Copilot uses (an extra one when the main account is personal). */
+  account_id?: string | null;
+  email?: string | null;
   /** The owner switched "Microsoft 365 Copilot first" on (AI Engine > Settings). */
   on: boolean;
   use_retrieval: boolean;
@@ -285,13 +290,17 @@ export const myMailboxesQuery = queryOptions({
 /** "Add another Microsoft account": Microsoft's sign-in page, back on the Microsoft 365 page. */
 export const startAnotherConnect = () => api<{ url: string }>(`${MS_PATH}/connect`, "POST", { another: true });
 /** P163: allow opening shared mailboxes the person was given (Mail.ReadWrite.Shared, Mail.Send.Shared); back on the page. */
-export const startSharedMailConnect = () => api<{ url: string }>(`${MS_PATH}/connect`, "POST", { with_shared_mail: true });
+/** P168: for the account the shared mailboxes are added under (the main one or an extra work one). */
+export const startSharedMailConnect = (accountId?: string | null) =>
+  api<{ url: string }>(`${MS_PATH}/connect`, "POST", { with_shared_mail: true, ...(accountId ? { account_id: accountId } : {}) });
 
 /** P163: the shared mailboxes the person added under the account shown (X-M365-Account). */
 export interface SharedMailboxes {
   account_id: string;
   account_email: string;
   allowed: boolean;
+  /** P168: a personal account (Outlook.com) cannot open a company's shared mailbox. */
+  personal?: boolean;
   items: { address: string; name: string; added_at: string | null; unread: number | null }[];
 }
 export const sharedMailboxesKey = (accountId: string | null) => ["microsoft", "shared-mailboxes", accountId ?? "main"] as const;

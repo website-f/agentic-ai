@@ -252,10 +252,22 @@ async def release(db: AsyncSession, r: PersonRequest) -> str:
         )
     if isinstance(acct, MicrosoftAccount):
         acct.status = "connected" if acct.token_enc else "reconnect_needed"
+        if acct.is_primary and acct.status == "connected":
+            # P168: an approved main account is linked like one that never waited (Prima,
+            # their own Microsoft sign-in), so everything that uses it works at once.
+            from ..microsoft import auth
+            from ..models import Membership
+
+            member = await db.get(Membership, (acct.workspace_id, acct.user_id))
+            await auth.link_member(db, member, acct, [(acct.email or "").strip().lower()])
     else:
         acct.status = "ok" if acct.secret_enc else "error"
     acct.last_error = None
     await db.flush()
+    if isinstance(acct, MicrosoftAccount):
+        from ..microsoft import swr
+
+        await swr.bump(acct.workspace_id, acct.user_id)  # the page reads the new account fresh
     return acct.id
 
 
@@ -282,8 +294,12 @@ async def remove(db: AsyncSession, actor: str, r: PersonRequest, why: str) -> No
         before={"email": acct.email},
         after={"request": r.id, "why": why},
     )
+    owner = (acct.workspace_id, acct.user_id)
     await db.delete(acct)
     await db.flush()
+    from ..microsoft import swr
+
+    await swr.bump(*owner)  # P168: the person's page stops showing it at once
 
 
 async def cancel_for_account(db: AsyncSession, principal: Any, account_id: str) -> None:

@@ -21,6 +21,19 @@ MS_P156 = {
     "Has accounts": "Ada akaun",
     "Needs reconnecting": "Perlu disambung semula",
     "Not set": "Belum ditetapkan",
+    # P168: shared mailboxes and Copilot on a work account; an account with no mailbox
+    "Shared mailboxes and Microsoft 365 Copilot need a work account. Add your work account "
+    "first (Add another Microsoft account), then allow them on it.": (
+        "Peti mel kongsi dan Microsoft 365 Copilot memerlukan akaun kerja. Tambah akaun kerja "
+        "anda dahulu (Tambah akaun Microsoft lain), kemudian benarkannya pada akaun itu."
+    ),
+    "Microsoft says this account has no mailbox (no Exchange Online licence, or the mailbox was "
+    "removed). Ask IT to give it an Exchange Online licence, or connect the account that has the "
+    "mailbox.": (
+        "Microsoft menyatakan akaun ini tiada peti mel (tiada lesen Exchange Online, atau peti mel "
+        "telah dibuang). Minta IT memberi lesen Exchange Online, atau sambungkan akaun yang "
+        "mempunyai peti mel."
+    ),
     # P167: the guard attendance report from JA's files
     "Guard attendance report from JA files": "Laporan kehadiran pengawal daripada fail JA",
     # P165: SharePoint lists in the Library

@@ -189,6 +189,16 @@ async def changed(principal: Principal, acct: MicrosoftAccount, *areas: str) -> 
 
 def _fail(e: MicrosoftError) -> Exception:
     st = getattr(e, "status", 0)
+    if "MailboxNotEnabledForRESTAPI" in str(e):
+        # P168: a work account with no mailbox at Microsoft (no Exchange Online licence, or the
+        # mailbox was removed): it signs in, but there is no mail to show.
+        return api_error(
+            status.HTTP_409_CONFLICT,
+            "no_mailbox",
+            "Microsoft says this account has no mailbox (no Exchange Online licence, or the "
+            "mailbox was removed). Ask IT to give it an Exchange Online licence, or connect the "
+            "account that has the mailbox.",
+        )
     if st == 404:
         return api_error(
             status.HTTP_404_NOT_FOUND, "not_found", "That was not found in Microsoft 365."
@@ -474,9 +484,13 @@ class SharedIn(BaseModel):
 
 
 def _shared_out(acct: MicrosoftAccount) -> dict[str, Any]:
+    from ...microsoft.copilot import is_personal
+
     return {
         "account_id": acct.id,
         "account_email": acct.email,
+        # P168: a personal account (Outlook.com) cannot open a company's shared mailbox.
+        "personal": is_personal(acct),
         "allowed": _shared_ok(acct),
         "items": [
             {
