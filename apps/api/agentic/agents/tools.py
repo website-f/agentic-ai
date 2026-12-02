@@ -1614,6 +1614,11 @@ from .report_tools import REPORT_TOOLS  # noqa: E402
 
 TOOLS.update({t.name: t for t in REPORT_TOOLS})
 
+# P167: JA's attendance listing (and clocking deductions) -> the Batu Pahat style report, by code.
+from .guard_report_tools import GUARD_REPORT_TOOLS  # noqa: E402
+
+TOOLS.update({t.name: t for t in GUARD_REPORT_TOOLS})
+
 # P41: the Recruiter drafts agent blueprints from its research.
 from .recruiter import DRAFT_BLUEPRINT  # noqa: E402
 

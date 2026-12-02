@@ -33,7 +33,13 @@ from ..models import (
     Workspace,
 )
 from ..services import audit, events
-from . import attendance_report, eperolehan, payroll_contributions, report_pack
+from . import (
+    attendance_report,
+    eperolehan,
+    guard_attendance_files,
+    payroll_contributions,
+    report_pack,
+)
 from . import format as fmt
 from .office_pack import OFFICE_SKILLS
 from .scan import blocked, scan
@@ -304,6 +310,14 @@ BUILTIN += [(attendance_report.NAME, attendance_report.DESCRIPTION, attendance_r
 # P159: reports, drafts, data summaries and minutes that small models do as well as large ones
 # (find_relevant_files, make_report, make_document), and the check before handing work over.
 BUILTIN += report_pack.REPORT_SKILLS
+# P167: the monthly guard attendance report from JA's files (guard_attendance_report).
+BUILTIN += [
+    (
+        guard_attendance_files.NAME,
+        guard_attendance_files.DESCRIPTION,
+        guard_attendance_files.BODY,
+    )
+]
 
 BUILTIN_CASES: dict[str, list[dict[str, Any]]] = {
     "cash-flow-forecast": [

@@ -21,6 +21,8 @@ MS_P156 = {
     "Has accounts": "Ada akaun",
     "Needs reconnecting": "Perlu disambung semula",
     "Not set": "Belum ditetapkan",
+    # P167: the guard attendance report from JA's files
+    "Guard attendance report from JA files": "Laporan kehadiran pengawal daripada fail JA",
     # P165: SharePoint lists in the Library
     "That SharePoint list was not found, or you cannot open it.": (
         "Senarai SharePoint itu tidak dijumpai, atau anda tidak boleh membukanya."
