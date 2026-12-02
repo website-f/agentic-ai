@@ -19,7 +19,7 @@ import {
   UserFocusIcon,
   WarningIcon,
 } from '@phosphor-icons/react';
-import { RULES, type ProofInput, type PurCategory } from '@prima/core';
+import { RULES, purFlow, purFlowDraft, purStoreItemText, type ProofInput, type PurCategory, type PurCeoWhy, type PurFlow, type PurFlowStep, type PurStoreChoice } from '@prima/core';
 import { api, type PurBoard, type PurRequestInput, type UniformRequests } from '../api';
 import { ProofPicker } from './Proof';
 import { DeliveryProofPanel } from './DeliveryProof';
@@ -92,6 +92,130 @@ function flowStates(status: ReqRow['req']['status']): StepState[] {
   return FLOW.map((_, i) => (i < at || status === 'posted' ? 'done' : i === at ? 'now' : 'todo'));
 }
 const mismatch = (r: ReqRow) => !!r.req.match && !r.req.match.ok && r.req.status === 'received';
+
+// Fitri, 2 Dec 2026 ("it must show the proper flow: what's next, who needs to approve, and after approval what's next"):
+// the chain itself comes from purFlow in core, the same rules purStep's submit uses; these are only its words.
+const FLOW_WHO: Record<PurFlowStep['key'], string> = {
+  quotes: 'Procurement',
+  inventory: 'Inventory Manager',
+  manager: 'Company manager',
+  coo: 'COO',
+  ceo: 'CEO',
+  ceo_seen: 'CEO',
+  pay_online: 'Finance',
+  order: 'Procurement',
+  receive: 'Storekeeper',
+  match: 'Finance',
+  post: 'Finance',
+};
+const FLOW_DOES: Record<PurFlowStep['key'], string> = {
+  quotes: 'Collects the supplier quotes and the online price, then sends it for approval',
+  inventory: 'Checks it, with a comment',
+  manager: 'Approves it, with a comment',
+  coo: 'Approves it, with a comment',
+  ceo: 'Approves it, with a comment',
+  ceo_seen: 'Sees the urgent purchase the COO approved alone',
+  pay_online: 'Approves paying the online platform',
+  order: 'Orders from the chosen supplier with a purchase order',
+  receive: "Receives the goods with the supplier's delivery order",
+  match: 'Matches the order, the goods and the e-Invoice',
+  post: 'Enters it in SQL Account, then pays the supplier',
+};
+const FLOW_STATE: Record<PurFlowStep['state'], ['ok' | 'warn' | 'info' | 'crit', string]> = {
+  done: ['ok', 'Done'],
+  now: ['warn', 'Waiting now'],
+  next: ['info', 'Next'],
+  later: ['info', 'Later'],
+  stopped: ['crit', 'Stopped here'],
+};
+const CEO_WHY: Record<PurCeoWhy, string> = {
+  over_limit: "Over the CEO's purchase limit, so the CEO approves after the COO.",
+  no_limit: 'No purchase limit is set yet, so the COO and then the CEO approve.',
+  split: 'Together with other purchases in the last 14 days it is over the limit, so the CEO approves too.',
+  within_limit: "Within the CEO's purchase limit, so the COO approves alone.",
+  urgent: 'Urgent: the COO approves alone, and the CEO sees it afterwards.',
+  owner_raised: "Raised by the CEO, so the COO approves in the CEO's place.",
+};
+
+/** Why the chain is what it is: the CEO's limit, the Inventory Manager check, and whether it is still worked out from the estimate. */
+function FlowNotes({ flow }: { flow: PurFlow }) {
+  return (
+    <ul className="bz-pu-flow-why">
+      <li>
+        <span>{CEO_WHY[flow.ceo]}</span>
+        {flow.limit != null && (
+          <span className="bz-sub">
+            {' '}
+            <span>Limit</span> {rm(flow.limit)}
+          </span>
+        )}
+      </li>
+      {flow.split && (
+        <li>
+          <span>With</span> {flow.split.refs.join(', ')}: {rm(flow.split.together)}
+        </li>
+      )}
+      {flow.noInventoryCheck === 'involved' && <li>No Inventory Manager check: the Inventory Manager raised or sent it.</li>}
+      {flow.noInventoryCheck === 'none' && <li>No Inventory Manager check: there is no Inventory Manager yet.</li>}
+      {!flow.fixed && !flow.stopped && (
+        <li>
+          <span>Worked out from</span> {rm(flow.amount)} <span>{flow.estimated ? '(estimate)' : '(lowest quote)'}</span>{' '}
+          <span>The approvers are fixed when Procurement sends it for approval with the chosen quote.</span>
+        </li>
+      )}
+      <li>
+        <span>Supplier quotes needed</span> {flow.quotesNeeded} · <span>Online prices needed</span> {flow.onlineNeeded}
+      </li>
+    </ul>
+  );
+}
+
+/** Every step of one purchase in order: who acts (post and names), what they do, and its state. */
+function FlowChain({ flow, compact }: { flow: PurFlow; compact?: boolean }) {
+  return (
+    <ol className="bz-pu-flow">
+      {flow.steps.map((s, i) => {
+        const [tone, label] = FLOW_STATE[s.state];
+        return (
+          <li key={`${s.key}-${i}`} data-state={s.state}>
+            <span className="bz-pu-flow-n" aria-hidden="true">
+              {s.state === 'done' ? '✓' : i + 1}
+            </span>
+            <span className="bz-row-main">
+              <span className="bz-row-title">
+                <span>{FLOW_WHO[s.key]}</span>
+                {s.names.length > 0 && <span className="bz-sub"> · {s.names.join(', ')}</span>}
+              </span>
+              <span className="bz-row-meta">{FLOW_DOES[s.key]}</span>
+              {s.done && s.done.by && (
+                <span className="bz-row-meta">
+                  <span>{s.state === 'stopped' ? (flow.stopped?.kind === 'rejected' ? 'Rejected by' : 'Cancelled by') : 'Done by'}</span> {s.done.by}, {dateTimeLabel(s.done.at)}
+                  {s.done.note ? ` (${s.done.note})` : ''}
+                </span>
+              )}
+              {s.nobody && <span className="bz-row-meta bz-pu-flow-warn">Nobody else holds this post, so no one can give this approval as it stands.</span>}
+            </span>
+            {!compact && <Chip tone={tone}>{label}</Chip>}
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
+
+/** Store item picker groups: the company's own store first (received into it), then the Goodwill store, then Items. */
+const STORE_GROUPS: [PurStoreChoice['source'], string][] = [
+  ['own', "This company's store"],
+  ['goodwill', 'Goodwill store'],
+  ['type', 'Item types in Items'],
+];
+const PRICE_FROM: Record<NonNullable<PurStoreChoice['priceFrom']>, string> = {
+  last_paid: 'Last paid',
+  unit_cost: 'Store unit cost',
+  old_cost: 'Cost in the old system',
+};
+const choiceLabel = (c: PurStoreChoice) =>
+  `${c.name}${c.size ? ` ${c.size}` : ''} · ${c.code}${c.onHand != null ? ` · ${c.onHand}${c.unit ? ` ${c.unit}` : ''}` : ''}${c.price != null ? ` · ${rm(c.price)}` : ''}`;
 
 /** A labelled control. */
 function F({ label, children, span }: { label: string; children: ReactNode; span?: boolean }) {
@@ -489,8 +613,6 @@ function RequestDetail({ r: row, data }: { r: ReqRow; data: PurBoard }) {
     ['Status', <Chip key="s" tone={row.canApprove ? 'warn' : row.tone}>{purStatusText(row)}</Chip>],
   ];
   if (row.waiting) facts.push(['Waiting for', row.waiting]);
-  if (r.tiers.length > 0)
-    facts.push(['Approvals needed', r.tiers.map((t) => ({ inventory: 'Inventory Manager check', manager: 'company manager', coo: 'COO', ceo: 'CEO' })[t]).join(', then ')]);
   if (r.po) facts.push(['Purchase order', `PO ${r.po.ref} ${rm(r.po.amount)}${r.po.expectedOn ? `, delivery promised by ${dateLabel(r.po.expectedOn)}` : ''}`]);
   if (r.grn)
     facts.push([
@@ -528,6 +650,11 @@ function RequestDetail({ r: row, data }: { r: ReqRow; data: PurBoard }) {
       <div className="bz-facts">
         <Facts items={facts} />
       </div>
+      <section className="bz-sec" aria-label="Who acts, step by step">
+        <h3>Who acts, step by step</h3>
+        <FlowNotes flow={row.flow} />
+        <FlowChain flow={row.flow} />
+      </section>
       {r.chosenOnline != null && (r.online ?? [])[r.chosenOnline] && (
         <p className="bz-note">
           <strong>Buying online:</strong> {(r.online ?? [])[r.chosenOnline]!.source} {rm((r.online ?? [])[r.chosenOnline]!.amount)} ({(r.online ?? [])[r.chosenOnline]!.ref})
@@ -1029,24 +1156,50 @@ function NewRequest({ data, onDone, initial }: { data: PurBoard; onDone: () => v
   const [companyId, setCompanyId] = useState(initial?.companyId ?? companies[0]?.id ?? '');
   const [title, setTitle] = useState(initial ? `Restock ${initial.item}` : '');
   const [category, setCategory] = useState<PurCategory>('UNIFORM');
-  const [lines, setLines] = useState<{ item: string; stockItemId: string; qty: string; unitPrice: string }[]>([
+  // choice: the picked store item ('stk:<id>' or 'sku:<id>'); stockItemId only when it is the company's own store item.
+  const blank = { item: '', stockItemId: '', choice: '', qty: '', unitPrice: '' };
+  const [lines, setLines] = useState<(typeof blank)[]>([
     initial
-      ? { item: initial.item, stockItemId: initial.stockItemId, qty: initial.qty == null ? '' : String(initial.qty), unitPrice: initial.unitPrice == null ? '' : String(initial.unitPrice) }
-      : { item: '', stockItemId: '', qty: '', unitPrice: '' },
+      ? { item: initial.item, stockItemId: initial.stockItemId, choice: `stk:${initial.stockItemId}`, qty: initial.qty == null ? '' : String(initial.qty), unitPrice: initial.unitPrice == null ? '' : String(initial.unitPrice) }
+      : blank,
   ]);
-  const stock = data.stock.filter((s) => s.item.companyId === companyId);
+  // Fitri, 2 Dec 2026 ("why does the Store item dropdown have no options?"): the list comes from the server for the chosen
+  // company: its own store, the Goodwill store (for those who may see it) and the item types in Items.
+  const storeLoad = useLoad(() => (companyId ? api.purStoreItems(companyId) : Promise.resolve(null)), [companyId]);
+  const choices = storeLoad.data && storeLoad.data.companyId === companyId ? storeLoad.data.choices : [];
   const input: PurRequestInput = {
     title,
     category,
     lines: lines.map((l) => ({ item: l.item, stockItemId: l.stockItemId || null, qty: Number(l.qty), unitPrice: Number(l.unitPrice) })),
   };
   const estimate = lines.reduce((s, l) => s + (Number(l.qty) || 0) * (Number(l.unitPrice) || 0), 0);
+  // The chain after raising, from the same function the server uses (purFlow on a draft of this form).
+  const fp = data.flowPreview;
+  const priced = input.lines.filter((l) => l.qty > 0 && l.unitPrice > 0);
+  const preview =
+    companyId && priced.length
+      ? purFlow(purFlowDraft(companyId, fp.meId, priced), {
+          today: fp.today,
+          purchasesMax: fp.purchasesMax,
+          posts: fp.posts,
+          raiserIsOwner: fp.raiserIsOwner,
+          recent: data.requests.filter((x) => x.req.companyId === companyId).map((x) => x.req),
+        })
+      : null;
   return (
     <>
       <div className="bz-form">
         {companies.length > 1 && (
           <F label="Company" span>
-            <Select className="select" value={companyId} onChange={(e) => setCompanyId(e.target.value)}>
+            <Select
+              className="select"
+              value={companyId}
+              onChange={(e) => {
+                setCompanyId(e.target.value);
+                // Another company's own store items do not carry over; the typed item and price stay.
+                setLines(lines.map((l) => ({ ...l, choice: '', stockItemId: '' })));
+              }}
+            >
               {companies.map((c) => (
                 <option key={c.id} value={c.id}>
                   {c.name}
@@ -1071,12 +1224,13 @@ function NewRequest({ data, onDone, initial }: { data: PurBoard; onDone: () => v
       <section className="bz-sec">
         <div className="bz-sec-head">
           <h3>Items</h3>
-          <button className="btn btn-sm" onClick={() => setLines([...lines, { item: '', stockItemId: '', qty: '', unitPrice: '' }])}>
+          <button className="btn btn-sm" onClick={() => setLines([...lines, blank])}>
             Add line
           </button>
         </div>
         {lines.map((l, i) => {
           const set = (patch: Partial<typeof l>) => setLines(lines.map((x, j) => (j === i ? { ...x, ...patch } : x)));
+          const chosen = choices.find((c) => c.key === l.choice) ?? null;
           return (
             <div key={i} className="bz-act bz-pu-line">
               <span className="bz-sub">Line {i + 1}</span>
@@ -1084,19 +1238,30 @@ function NewRequest({ data, onDone, initial }: { data: PurBoard; onDone: () => v
                 <F label="Store item">
                   <Select
                     className="select"
-                    value={l.stockItemId}
+                    value={chosen ? l.choice : ''}
                     onChange={(e) => {
-                      const it = stock.find((s) => s.item.id === e.target.value)?.item;
-                      set({ stockItemId: e.target.value, item: it ? `${it.name}${it.size ? ` ${it.size}` : ''}` : l.item });
+                      const c = choices.find((x) => x.key === e.target.value) ?? null;
+                      set({
+                        choice: c ? c.key : '',
+                        stockItemId: c?.stockItemId ?? '',
+                        item: c ? purStoreItemText(c) : l.item,
+                        unitPrice: c?.price != null ? String(c.price) : l.unitPrice,
+                      });
                     }}
                   >
                     <option value="">Not a store item</option>
-                    {stock.map((s) => (
-                      <option key={s.item.id} value={s.item.id}>
-                        {s.item.name}
-                        {s.item.size ? ` ${s.item.size}` : ''}
-                      </option>
-                    ))}
+                    {STORE_GROUPS.map(([src, label]) => {
+                      const xs = choices.filter((c) => c.source === src);
+                      return xs.length ? (
+                        <optgroup key={src} label={label}>
+                          {xs.map((c) => (
+                            <option key={c.key} value={c.key}>
+                              {choiceLabel(c)}
+                            </option>
+                          ))}
+                        </optgroup>
+                      ) : null;
+                    })}
                   </Select>
                 </F>
                 <F label="Item">
@@ -1109,10 +1274,37 @@ function NewRequest({ data, onDone, initial }: { data: PurBoard; onDone: () => v
                   <input className="input num" placeholder="Est. unit price" inputMode="decimal" value={l.unitPrice} onChange={(e) => set({ unitPrice: e.target.value })} />
                 </F>
               </div>
+              {chosen && (
+                <p className="bz-note">
+                  <span>Code</span> {chosen.code} · <span>Unit</span> {chosen.unit ?? '-'} · <span>In store</span> {chosen.onHand ?? '-'}
+                  {chosen.price != null && chosen.priceFrom && (
+                    <>
+                      {' '}
+                      · <span>{PRICE_FROM[chosen.priceFrom]}</span> {rm(chosen.price)}
+                      {chosen.priceRef ? ` (${chosen.priceRef})` : ''}
+                    </>
+                  )}
+                  {chosen.source !== 'own' && (
+                    <>
+                      <br />
+                      <span>Named from the list only: receiving this line does not change a store count.</span>
+                    </>
+                  )}
+                </p>
+              )}
             </div>
           );
         })}
+        {storeLoad.error && <p className="bz-note">The store item list could not be loaded. Type the item.</p>}
+        {!storeLoad.loading && !storeLoad.error && storeLoad.data && !choices.length && <p className="bz-note">No store items for this company yet. Type the item.</p>}
       </section>
+      {preview && (
+        <section className="bz-sec" aria-label="After you raise it">
+          <h3>After you raise it</h3>
+          <FlowNotes flow={preview} />
+          <FlowChain flow={preview} compact />
+        </section>
+      )}
       {initial && <p className="bz-note">Filled from the low-stock row. Check the quantity and price; nothing is bought until it is quoted and approved.</p>}
       <ErrorNotice error={act.error} />
       <div className="bz-form-foot">

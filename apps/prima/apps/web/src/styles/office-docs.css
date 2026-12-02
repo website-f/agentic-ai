@@ -2154,3 +2154,62 @@
     min-height: 40px;
   }
 }
+
+/* ---------- P171: SharePoint and OneDrive from the Documents and Files tabs (Linked.tsx) ---------- */
+.od-tab-head-actions {
+  gap: 8px;
+  justify-content: flex-end;
+}
+.od-linked-kind {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+.od-linked-kind[data-kind='onedrive_personal'] {
+  color: var(--ink);
+}
+.od-linked-help {
+  border: 1px solid var(--line);
+  border-radius: var(--r-md, var(--r));
+  background: var(--surface-2);
+  padding: 8px 12px;
+}
+.od-linked-help > summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  font-weight: 600;
+  min-height: 32px;
+}
+.od-linked-help p {
+  margin: 6px 0;
+}
+.od-linked-examples {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding-left: 18px;
+}
+.od-linked-examples .muted {
+  display: block;
+  font-size: 0.78rem;
+  overflow-wrap: anywhere;
+}
+.lib-dialog-wide:has(.od-linked-dialog) {
+  width: min(760px, calc(100% - 24px));
+}
+.od-linked-dialog {
+  min-width: 0;
+}
+@media (max-width: 640px) {
+  .od-tab-head-actions {
+    width: 100%;
+  }
+  .od-tab-head-actions > .btn {
+    flex: 1 1 auto;
+    min-height: 42px;
+  }
+}

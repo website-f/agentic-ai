@@ -79,6 +79,44 @@ MS_P156 = {
     "Heads one or more Library units: their documents only.": (
         "Mengetuai satu atau lebih unit Pustaka: dokumen unit itu sahaja."
     ),
+    # P171: OneDrive links and deleting a folder with everything in it
+    "This is a personal OneDrive link (onedrive.live.com or 1drv.ms). Your work Microsoft 365 "
+    "sign-in cannot open it. Connect your personal Microsoft account (Outlook.com, Hotmail or "
+    "Live) and allow OneDrive, then paste the link again.": (
+        "Ini pautan OneDrive peribadi (onedrive.live.com atau 1drv.ms). Log masuk Microsoft 365 "
+        "kerja anda tidak dapat membukanya. Sambungkan akaun Microsoft peribadi anda "
+        "(Outlook.com, Hotmail atau Live) dan benarkan OneDrive, kemudian tampal pautan itu "
+        "semula."
+    ),
+    "Personal OneDrive needs a personal Microsoft account, and personal Microsoft accounts are "
+    "switched off here. An owner turns them on in Settings, Microsoft 365. Or share the folder "
+    "to your work account and link it from there.": (
+        "OneDrive peribadi memerlukan akaun Microsoft peribadi, dan akaun Microsoft peribadi "
+        "dimatikan di sini. Pemilik menghidupkannya di Tetapan, Microsoft 365. Atau kongsi "
+        "folder itu ke akaun kerja anda dan pautkannya dari sana."
+    ),
+    "{name} needs to connect their personal Microsoft account again and allow OneDrive, then "
+    "sync again.": (
+        "{name} perlu menyambung semula akaun Microsoft peribadinya dan membenarkan OneDrive, "
+        "kemudian segerakkan semula."
+    ),
+    "Nothing was deleted. {n} files in this folder are not yours to delete: {names}, and "
+    "{hidden} more you cannot see. Ask whoever manages them, or move your own files out "
+    "instead.": (
+        "Tiada apa-apa yang dipadam. {n} fail dalam folder ini bukan milik anda untuk dipadam: "
+        "{names}, dan {hidden} lagi yang anda tidak dapat lihat. Minta pengurusnya, atau alihkan "
+        "fail anda sendiri keluar."
+    ),
+    "Nothing was deleted. {n} files in this folder are not yours to delete: {names}. Ask "
+    "whoever manages them, or move your own files out instead.": (
+        "Tiada apa-apa yang dipadam. {n} fail dalam folder ini bukan milik anda untuk dipadam: "
+        "{names}. Minta pengurusnya, atau alihkan fail anda sendiri keluar."
+    ),
+    "Nothing was deleted. This folder holds {hidden} files you cannot see, so it cannot be "
+    "deleted with everything in it. Ask whoever manages them.": (
+        "Tiada apa-apa yang dipadam. Folder ini mengandungi {hidden} fail yang anda tidak dapat "
+        "lihat, jadi ia tidak boleh dipadam bersama semua kandungannya. Minta pengurusnya."
+    ),
     # P169: dashboard reports of any kind
     "Dashboard report (one page)": "Laporan papan pemuka (satu halaman)",
     # P167: the guard attendance report from JA's files

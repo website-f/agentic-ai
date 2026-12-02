@@ -20,7 +20,7 @@ import {
 } from '@phosphor-icons/react';
 import { ErrorNotice, useLoad } from '../../../ui';
 import { FILE_TYPE_LABEL, KINDS, baseName, folderChain, library, type FileType, type LibFile } from '../../../api/office-library';
-import { DialogShell } from './browse-common';
+import { DialogShell, itemsWord } from './browse-common';
 import { ActionMenu, type Act, type MenuAt } from './explorer-menu';
 import { NO_FILTERS, ORIGINS, filterCount, type Filters, type Layout, type SortDir, type SortField } from './explorer-logic';
 import { Tag } from './explorer-items';
@@ -317,95 +317,165 @@ export function ViewSwitch({ layout, onChange, phone }: { layout: Layout; onChan
 
 // ---------- dialogs ----------
 
-/** Folders with more files than this ask for the folder's name to be typed before everything in it is deleted. */
-export const TYPE_TO_DELETE_OVER = 20;
+/** P171: a folder with something in it, as the delete dialog shows it (files and sub-folders under it, all levels). */
+export interface FullFolder {
+  name: string;
+  path: string;
+  files: number;
+  folders: number;
+}
+
+/** "3 files and 2 sub-folders" (what is under one folder, or several). */
+export function contentsWord(files: number, folders: number): string {
+  const f = files === 1 ? '1 file' : `${files} files`;
+  if (!folders) return f;
+  return `${f} and ${folders === 1 ? '1 sub-folder' : `${folders} sub-folders`}`;
+}
+
+/** What the second confirmation asks to be typed (or the folder's own name, when there is one). */
+export const DELETE_WORD = 'DELETE';
 
 /**
- * A folder with files in it is not deleted by the plain Delete: say why and what to do. P159 (owner, 2 Dec 2026: "add
- * one more button 'confirm delete' so they won't need to go in and delete one by one the files"): "Delete the folder and
- * its files" deletes every file in it the person may delete, then the folder; over TYPE_TO_DELETE_OVER files the
- * folder's name is typed first. What they may not delete stays, and the message says so.
+ * Deleting what is selected when a folder in it still holds files. P159 (owner, 2 Dec 2026: "add one more button 'confirm
+ * delete' so they won't need to go in and delete one by one the files"); P171 (Fitri, 2 Dec 2026: "deleting a folder that
+ * has items fails ... they must open it and delete everything first"): the dialog says how many files and sub-folders are
+ * in it, and "Delete the folder and everything in it" is a separate option with its own warning that needs a second
+ * confirmation (typing DELETE or the folder's name). The office deletes all of it or nothing: when a file inside is not
+ * the person's to delete, nothing goes and the message names it. Without that option only the files and empty folders
+ * picked are deleted; folders with files stay.
  */
-export function NotEmptyDialog({
-  folder,
+export function DeleteItemsDialog({
+  files,
+  empty,
+  full,
   onClose,
   onOpen,
-  onDeleteAll,
+  onDelete,
 }: {
-  folder: { name: string; path: string; files: number };
+  /** Files picked (deleted as before). */
+  files: { name: string }[];
+  /** Empty folders picked (deleted as before). */
+  empty: string[];
+  /** Folders picked that still hold files. */
+  full: FullFolder[];
   onClose: () => void;
-  onOpen: (path: string) => void;
-  /** Delete everything (absent: the person may not change files here). Resolves false when nothing was done. */
-  onDeleteAll?: () => Promise<boolean>;
+  onOpen?: (path: string) => void;
+  /** Delete; `everything`: the full folders too, with all that is in them (absent: the person may not change files here).
+   * Resolves false when the dialog should stay open. */
+  onDelete?: (everything: boolean) => Promise<boolean>;
 }) {
+  const [all, setAll] = useState(false);
   const [typed, setTyped] = useState('');
   const [busy, setBusy] = useState(false);
-  const mustType = folder.files > TYPE_TO_DELETE_OVER;
-  const typedOk = !mustType || typed.trim().toLowerCase() === folder.name.trim().toLowerCase();
-  const n = folder.files;
+  const one = full.length === 1 ? full[0]! : null;
+  const plain = files.length + empty.length;
+  const nFiles = full.reduce((n, f) => n + f.files, 0);
+  const nFolders = full.reduce((n, f) => n + f.folders, 0);
+  const word = typed.trim();
+  const typedOk = word.toUpperCase() === DELETE_WORD || (!!one && word.toLowerCase() === one.name.trim().toLowerCase());
+  const run = async (everything: boolean) => {
+    if (!onDelete) return;
+    setBusy(true);
+    const ok = await onDelete(everything);
+    setBusy(false);
+    if (ok) onClose();
+  };
   return (
     <DialogShell
       title={
-        <>
-          <span data-no-translate>{folder.name}</span> is not empty
-        </>
+        one && !plain ? (
+          <>
+            <span data-no-translate>{one.name}</span> is not empty
+          </>
+        ) : (
+          `Delete ${itemsWord(files.length, empty.length + full.length)}?`
+        )
       }
       busy={busy}
       onClose={onClose}
     >
-      <p className="muted small">
-        {n === 1
-          ? 'It still holds 1 file. Move it elsewhere first, or delete the folder with the file in it.'
-          : `It still holds ${n} files. Move them elsewhere first, or delete the folder with everything in it.`}
-      </p>
-      {onDeleteAll && (
-        <div className="lib-delete-all">
-          <p className="small">Deleted files cannot be brought back. Files you may not delete stay in the folder.</p>
-          {mustType && (
-            <label className="field">
-              <span className="label">
-                Type <b data-no-translate>{folder.name}</b> to confirm
+      {one && !plain ? (
+        <p className="muted small">{`It holds ${contentsWord(one.files, one.folders)}. Move them elsewhere first, or delete the folder with everything in it.`}</p>
+      ) : (
+        <>
+          <p className="muted small">
+            {full.length === 1 ? 'This folder still holds files:' : `${full.length} of these folders still hold files:`}
+          </p>
+          <ul className="lib-delete-list">
+            {full.slice(0, 8).map((f) => (
+              <li key={f.path}>
+                <FolderOpenIcon size={15} aria-hidden="true" /> <b data-no-translate>{f.name}</b> <span className="muted small lib-num">{contentsWord(f.files, f.folders)}</span>
+              </li>
+            ))}
+            {full.length > 8 && <li className="muted small">and {full.length - 8} more</li>}
+          </ul>
+          {plain > 0 && <p className="muted small">{`Delete keeps them and deletes only the ${itemsWord(files.length, empty.length)} without files in them.`}</p>}
+        </>
+      )}
+      {onDelete && (
+        <div className="lib-delete-all" data-armed={all || undefined}>
+          <label className="lib-check">
+            <input
+              type="checkbox"
+              checked={all}
+              disabled={busy}
+              onChange={(e) => {
+                setAll(e.target.checked);
+                setTyped('');
+              }}
+            />
+            <span>
+              <b>{one ? 'Delete the folder and everything in it' : 'Also delete these folders and everything in them'}</b>
+              <span className="small lib-warn-text">
+                {' '}
+                {`${contentsWord(nFiles, nFolders)} are deleted for good, with what the AI read from them. This cannot be undone.`}
               </span>
+            </span>
+          </label>
+          {all && (
+            <label className="field">
+              <span className="label">{one ? `Type ${DELETE_WORD} or ${one.name} to confirm` : `Type ${DELETE_WORD} to confirm`}</span>
               <input
                 className="input"
                 value={typed}
                 autoComplete="off"
                 spellCheck={false}
+                autoFocus
                 aria-invalid={typed.length > 0 && !typedOk ? true : undefined}
                 onChange={(e) => setTyped(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' && typedOk && !busy) {
+                    e.preventDefault();
+                    void run(true);
+                  }
+                }}
               />
             </label>
           )}
+          <p className="small muted">If any file inside is not yours to delete, nothing is deleted and you are told which files.</p>
         </div>
       )}
       <div className="dt-dialog-actions">
         <button type="button" className="btn" disabled={busy} onClick={onClose}>
           Cancel
         </button>
-        <button
-          type="button"
-          className="btn"
-          disabled={busy}
-          onClick={() => {
-            onOpen(folder.path);
-            onClose();
-          }}
-        >
-          <FolderOpenIcon size={15} aria-hidden="true" /> Open the folder
-        </button>
-        {onDeleteAll && (
+        {one && onOpen && !plain && (
           <button
             type="button"
-            className="btn btn-danger"
-            disabled={busy || !typedOk}
-            onClick={async () => {
-              setBusy(true);
-              const ok = await onDeleteAll();
-              setBusy(false);
-              if (ok) onClose();
+            className="btn"
+            disabled={busy}
+            onClick={() => {
+              onOpen(one.path);
+              onClose();
             }}
           >
-            <TrashIcon size={15} aria-hidden="true" /> {busy ? 'Deleting…' : n === 1 ? 'Delete the folder and its file' : `Delete the folder and its ${n} files`}
+            <FolderOpenIcon size={15} aria-hidden="true" /> Open the folder
+          </button>
+        )}
+        {onDelete && (all || plain > 0) && (
+          <button type="button" className="btn btn-danger" disabled={busy || (all && !typedOk)} onClick={() => void run(all)}>
+            <TrashIcon size={15} aria-hidden="true" />{' '}
+            {busy ? 'Deleting…' : all ? (one && !plain ? 'Delete the folder and everything in it' : 'Delete all of it') : `Delete ${itemsWord(files.length, empty.length)}`}
           </button>
         )}
       </div>

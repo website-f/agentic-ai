@@ -7,6 +7,9 @@
  * checks every change again.
  *
  * `docId` opens that document (the Library's address `#library/d:<id>`); `reviewOnly` shows only the review queue.
+ *
+ * P171 (Fitri, 2 Dec 2026: "why is it not in the Documents tab?"): "Link SharePoint or OneDrive" beside New document
+ * opens the SharePoint and OneDrive card (Linked.tsx) with the folders already linked.
  */
 import { useEffect, useState } from 'react';
 import {
@@ -28,6 +31,7 @@ import { docOrigin, docsApi, type DocStatus, type DocSummary } from '../../../ap
 import { DocView, SendBackModal } from './docs-editor';
 import { NewDocumentDrawer } from './docs-new';
 import { ChecksChip, CompanyField, DocStatusChip, KindTile, STATUS_TEXT, Seg, ago, can, errText, loadCompanies, useMe } from './docs-shared';
+import { LinkedButton } from './Linked';
 
 type View = 'all' | 'review';
 type StatusPick = DocStatus | 'fix' | '';
@@ -322,11 +326,14 @@ function DocumentList({ reviewOnly, onOpen }: { reviewOnly: boolean; onOpen: (id
         ) : (
           <span />
         )}
-        {canWrite && (
-          <button type="button" className="btn btn-primary" onClick={() => setCreating(true)}>
-            <PlusIcon size={16} weight="bold" aria-hidden="true" /> New document
-          </button>
-        )}
+        <span className="od-row-tight od-tab-head-actions">
+          {!reviewOnly && <LinkedButton />}
+          {canWrite && (
+            <button type="button" className="btn btn-primary" onClick={() => setCreating(true)}>
+              <PlusIcon size={16} weight="bold" aria-hidden="true" /> New document
+            </button>
+          )}
+        </span>
       </div>
 
       {shownView === 'all' ? (

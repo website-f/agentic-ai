@@ -6856,6 +6856,14 @@
   "body": "{ title?: unknown; category?: unknown; lines?: unknown; forOffice?: unknown }"
  },
  {
+  "method": "GET",
+  "path": "api/purchasing/:companyId/store-items",
+  "name": "purStoreItems",
+  "params": [
+   "companyId"
+  ]
+ },
+ {
   "method": "POST",
   "path": "api/purchasing/:companyId/suppliers",
   "name": "addPurSupplier",

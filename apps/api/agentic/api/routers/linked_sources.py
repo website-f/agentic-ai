@@ -258,6 +258,41 @@ async def _my_files_graph(db: AsyncSession, principal: Principal) -> Any:
     return await graph.for_account(db, acct)
 
 
+PERSONAL_NEEDED = "personal_onedrive_needed"
+
+
+async def personal_files_account(db: AsyncSession, workspace_id: str, user_id: str) -> Any:
+    """P171: the person's personal Microsoft account (Outlook.com, Hotmail, Live: their main one
+    or one added beside it) that may read files, else None. Only such an account opens a
+    personal OneDrive (onedrive.live.com, 1drv.ms)."""
+    from ...microsoft.graph import is_personal_account
+
+    for acct in await access.accounts_of(db, workspace_id, user_id):
+        if is_personal_account(acct) and linked.files_ok(acct):
+            return acct
+    return None
+
+
+async def _files_graph(db: AsyncSession, principal: Principal, url: str) -> Any:
+    """The Graph a link is opened with: the person's main Microsoft 365 sign-in; P171: for a
+    personal OneDrive link, their personal Microsoft account instead (a work sign-in can never
+    open one), or a clear refusal that offers to connect it."""
+    from ...microsoft import graph
+
+    if not links.is_personal_link(url):
+        return await _my_files_graph(db, principal)
+    acct = await personal_files_account(db, principal.workspace_id, principal.user.id)
+    if acct is None:
+        raise api_error(
+            status.HTTP_409_CONFLICT,
+            PERSONAL_NEEDED,
+            "This is a personal OneDrive link (onedrive.live.com or 1drv.ms). Your work Microsoft "
+            "365 sign-in cannot open it. Connect your personal Microsoft account (Outlook.com, "
+            "Hotmail or Live) and allow OneDrive, then paste the link again.",
+        )
+    return await graph.for_account(db, acct)
+
+
 def _link(url: str) -> str:
     try:
         return links.check_link(url)
@@ -350,7 +385,7 @@ async def resolve_link(
     if not may_connect(principal):
         raise _forbid()
     url = _link(body.url)
-    g = await _my_files_graph(db, principal)
+    g = await _files_graph(db, principal, url)
     try:
         item = await links.resolve(g, url)
         # P80: a preview answers within the proxies' patience; the import walks it all.
@@ -391,7 +426,7 @@ async def connect_link(
             raise api_error(status.HTTP_400_BAD_REQUEST, "bad_branch", "Pick a company.")
     if not may_manage(principal, body.branch_id):
         raise _forbid()
-    g = await _my_files_graph(db, principal)
+    g = await _files_graph(db, principal, url)
     try:
         item = await links.resolve(g, url)
     except MicrosoftError as e:
@@ -497,7 +532,7 @@ async def ask_for_link(
     # SharePoint consent) still sends the link. It is opened when approved, with the approver's
     # own sign-in, and synced in the approver's name (org/requests._connect_folder).
     try:
-        g = await _my_files_graph(db, principal)
+        g = await _files_graph(db, principal, url)
     except HTTPException as e:
         if (e.detail or {}).get("code") not in UNOPENED_CODES:
             raise

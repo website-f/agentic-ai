@@ -5,6 +5,14 @@ else is refused before Microsoft is asked. A link (a sharing link or a plain fol
 is resolved with GET /shares/{u!base64url(link)}/driveItem using the person's own delegated
 token, so it opens exactly what that person may already open, nothing more.
 
+P171 (Fitri, 2 Dec 2026: "SharePoint links are detected, but OneDrive links are not ... make it so
+they can link files/folders from OneDrive directly"): OneDrive for Business addresses (onedrive.aspx
+or /my with `id=`, "Shared" views whose folder lives on another site (`listurl`), someone's
+OneDrive top, "/:w:/r/" real-path links) are read by their path like SharePoint's, and a folder
+whose owner's whole OneDrive the person may not list is asked for by its own address through
+/shares. Personal OneDrive (onedrive.live.com, 1drv.ms) is opened only with a personal Microsoft
+account (linked_sources picks it): a work sign-in can never open it.
+
 A folder is walked breadth-first (sorted by name, so a capped walk always keeps the same
 files), down to settings.sharepoint_max_depth and up to sharepoint_max_files supported files
 and sharepoint_max_folders folders. Only Word, Excel, PowerPoint, PDF, text, Markdown and CSV
@@ -13,6 +21,7 @@ pre-signed address Graph redirects to; that address must be https on Microsoft's
 """
 
 import base64
+import re
 import time
 import urllib.parse
 from collections import deque
@@ -151,6 +160,50 @@ class Walk:
 
 
 SITE_ROOTS = frozenset({"sites", "teams", "personal"})
+# P171: personal OneDrive's drive ids ("cid"): 16 hex characters (business drives are "b!...").
+_PERSONAL_DRIVE = re.compile(r"[0-9A-Fa-f]{12,20}")
+
+
+def is_personal_link(url: str) -> bool:
+    """P171: a personal OneDrive link (onedrive.live.com, 1drv.ms): only a personal Microsoft
+    account opens it, never a work one."""
+    return (urllib.parse.urlsplit(url).hostname or "").lower().rstrip(".") in EXACT_HOSTS
+
+
+def is_personal_source(drive_id: str, web_url: str) -> bool:
+    """P171: a linked item that lives in a personal OneDrive (its address, or its drive's id)."""
+    if is_personal_link(web_url or ""):
+        return True
+    return bool(_PERSONAL_DRIVE.fullmatch(drive_id or ""))
+
+
+def _one(q: dict[str, list[str]], key: str) -> str:
+    """A query value by its name, whatever its case (onedrive.live.com writes id, cid, resid)."""
+    for k, v in q.items():
+        if k.lower() == key and v:
+            return v[0].strip()
+    return ""
+
+
+def _list_host(q: dict[str, list[str]]) -> str:
+    """P171: OneDrive's "Shared" views open another site's folder on the -my host and name the
+    folder's own library in `listurl` (https://contoso.sharepoint.com/sites/HQ/Shared Documents)."""
+    lu = _one(q, "listurl")
+    if not lu:
+        return ""
+    host = (urllib.parse.urlsplit(lu).hostname or "").lower()
+    return host if _host_ok(host, LINK_HOSTS) else ""
+
+
+def is_my_root(url: str) -> bool:
+    """P171: the person's own OneDrive for Business at its top (https://contoso-my.sharepoint.com/my
+    without an `id`): opened as their own drive."""
+    u = urllib.parse.urlsplit(url)
+    host = (u.hostname or "").lower()
+    if not host.endswith("-my.sharepoint.com"):
+        return False
+    q = urllib.parse.parse_qs(u.query)
+    return u.path.rstrip("/").lower() in ("", "/my") and not _one(q, "id").startswith("/")
 
 
 def folder_path(url: str) -> tuple[str, str] | None:
@@ -161,25 +214,68 @@ def folder_path(url: str) -> tuple[str, str] | None:
       folder is the `id` (a library view opened on a folder);
     - ".../Shared Documents/Forms/AllItems.aspx": the library itself;
     - ".../sites/X/Shared Documents/2026/SOP": the path as it is.
-    None for sharing links ("/:f:/s/...", "/:w:/r/...") and personal OneDrive: those go
+    P171, OneDrive for Business: ".../_layouts/15/onedrive.aspx?id=/personal/u/Documents/X" and
+    ".../my?id=..." are the `id` (on the site `listurl` names, when there is one); a OneDrive's
+    top ".../personal/u/_layouts/15/onedrive.aspx" is its Documents; a real-path link
+    "/:w:/r/personal/u/Documents/a.docx" is the path after /r/.
+    None for sharing links ("/:f:/s/...", "/:f:/g/...") and personal OneDrive: those go
     through /shares."""
     u = urllib.parse.urlsplit(url)
     host = (u.hostname or "").lower()
-    if not _host_ok(host, LINK_HOSTS) or u.path.startswith("/:"):
+    if not _host_ok(host, LINK_HOSTS):
         return None
+    path = urllib.parse.unquote(u.path)
+    if path.startswith("/:"):
+        parts = path.split("/", 3)  # ["", ":w:", "r", "personal/u/Documents/a.docx"]
+        if len(parts) < 4 or parts[2] != "r" or not parts[3].strip("/"):
+            return None
+        path = "/" + parts[3]
     q = urllib.parse.parse_qs(u.query)
     for key in ("id", "RootFolder"):
         if q.get(key) and q[key][0].startswith("/"):
-            return host, q[key][0].rstrip("/")
-    path = urllib.parse.unquote(u.path)
+            return _list_host(q) or host, q[key][0].rstrip("/")
     low = path.lower()
+    if low.endswith("/_layouts/15/onedrive.aspx"):
+        site = path[: low.index("/_layouts/")].rstrip("/")
+        bits = [b for b in site.split("/") if b]
+        if len(bits) == 2 and bits[0].lower() == "personal":
+            return host, f"{site}/Documents"
+        return None
     if low.endswith(".aspx"):
         cut = low.find("/forms/")
         if cut <= 0:
             return None  # a page (SitePages/Home.aspx), not a library
         path = path[:cut]
     path = path.rstrip("/")
+    if host.endswith("-my.sharepoint.com") and path.lower() in ("", "/my"):
+        return None  # P171: someone's own OneDrive top (is_my_root)
     return (host, path) if path else None
+
+
+def personal_target(url: str) -> tuple[str, str, str] | None:
+    """P171: (drive id, item id, path in the drive) of a personal OneDrive address
+    (onedrive.live.com/?id=ABC!123&cid=ABC, ...?resid=ABC!123, ...?id=/personal/abc/Documents/X):
+    the item id or the path is empty. None for 1drv.ms short links and anything else (those go
+    through /shares)."""
+    u = urllib.parse.urlsplit(url)
+    if (u.hostname or "").lower() != "onedrive.live.com":
+        return None
+    q = urllib.parse.parse_qs(u.query)
+    rid = _one(q, "resid") or _one(q, "id")
+    cid = _one(q, "cid")
+    if rid.startswith("/"):
+        bits = [b for b in rid.split("/") if b]
+        if len(bits) >= 2 and bits[0].lower() == "personal":
+            return bits[1], "", "/".join(bits[3:])  # after the drive's own top ("Documents")
+        return None
+    if "!" in rid:
+        return (cid or rid.split("!", 1)[0]), rid, ""
+    return None
+
+
+def address_of(host: str, path: str) -> str:
+    """P171: the plain https address of a server-relative path (what /shares understands)."""
+    return f"https://{host}{urllib.parse.quote(path)}"
 
 
 async def resolve_path(g: Graph, host: str, path: str) -> Item:
@@ -374,13 +470,59 @@ async def list_text(g: Graph, site_id: str, list_id: str, name: str) -> tuple[st
     return "\n".join(lines), rows, capped
 
 
+async def _shared(g: Graph, url: str) -> Item:
+    body = await g.request(
+        "GET",
+        f"/shares/{share_id(url)}/driveItem",
+        params={"$select": ITEM_FIELDS},
+        prefer=["redeemSharingLinkIfNecessary"],
+    )
+    item = Item.of(body)
+    if not item.drive_id or not item.item_id:
+        raise GraphError(Msg("Microsoft did not say which folder that link opens."), 404)
+    return item
+
+
+async def _my_root(g: Graph) -> Item:
+    """P171: the person's own OneDrive at its top."""
+    item = Item.of(await g.request("GET", "/me/drive/root", params={"$select": ITEM_FIELDS}))
+    if not item.drive_id:
+        drive = await g.request("GET", "/me/drive", params={"$select": "id"})
+        item.drive_id = str(drive.get("id") or "")
+    if item.name.lower() in ("", "root"):
+        item.name = "OneDrive"
+    if not item.drive_id or not item.item_id:
+        raise GraphError(Msg("Microsoft did not say which folder that link opens."), 404)
+    return item
+
+
+async def _personal_item(g: Graph, drive_id: str, item_id: str, rel: str) -> Item:
+    """P171: an item of a personal OneDrive by its ids, or by its path in the drive."""
+    if item_id:
+        where = f"/drives/{_q(drive_id)}/items/{_q(item_id)}"
+    else:
+        where = f"/drives/{_q(drive_id)}/root" + (f":/{urllib.parse.quote(rel)}:" if rel else "")
+    item = Item.of(await g.request("GET", where, params={"$select": ITEM_FIELDS}), drive_id)
+    if not item.item_id:
+        raise GraphError(Msg("Microsoft did not say which folder that link opens."), 404)
+    return item
+
+
+# P171: answers after which another way to open a link is still worth trying.
+_RETRY = (400, 403, 404)
+
+
 async def resolve(g: Graph, url: str) -> Item:
     """What the link points to (a folder or a file). Raises GraphError subclasses.
 
     P80: a plain SharePoint address (the browser's address bar, including a library view
     opened on a folder) is found by its path; a sharing link through /shares. When the path
     way cannot place it, /shares is tried as well. P165: a SharePoint list by its address, or
-    a list's sharing link through /shares/{id}/list."""
+    a list's sharing link through /shares/{id}/list. P171: OneDrive for Business addresses by
+    their path (folder_path); when the owner's whole OneDrive is closed to the person (403),
+    the folder by its own plain address through /shares; personal OneDrive by its drive and
+    item ids. A refusal (403) is what is raised when nothing opened it: it says more than a
+    later "not found"."""
     lt = list_target(url)
     if lt is not None:
         return await resolve_list(g, *lt)
@@ -395,23 +537,41 @@ async def resolve(g: Graph, url: str) -> Item:
         if not site_id or not body.get("id"):
             raise GraphError(Msg("Microsoft did not say which list that link opens."), 404)
         return _list_item(body, site_id)
+    if is_my_root(url):
+        return await _my_root(g)
+    refused: GraphError | None = None
+    tries: list[str] = []
+    pt = personal_target(url)
+    if pt is not None:
+        try:
+            return await _personal_item(g, *pt)
+        except GraphError as e:
+            if e.status not in _RETRY:
+                raise
+            refused = e if e.status == 403 else refused
     target = folder_path(url)
     if target is not None:
         try:
             return await resolve_path(g, *target)
         except GraphError as e:
-            if getattr(e, "status", 0) not in (400, 404):
+            if e.status not in _RETRY:
                 raise
-    body = await g.request(
-        "GET",
-        f"/shares/{share_id(url)}/driveItem",
-        params={"$select": ITEM_FIELDS},
-        prefer=["redeemSharingLinkIfNecessary"],
-    )
-    item = Item.of(body)
-    if not item.drive_id or not item.item_id:
-        raise GraphError(Msg("Microsoft did not say which folder that link opens."), 404)
-    return item
+            refused = e if e.status == 403 else refused
+        tries.append(address_of(*target))
+    tries.append(url)
+    last: GraphError | None = None
+    for link in dict.fromkeys(tries):
+        try:
+            return await _shared(g, link)
+        except GraphError as e:
+            if e.status not in _RETRY:
+                raise
+            last = e
+            refused = e if e.status == 403 else refused
+    if refused is not None:
+        raise refused
+    assert last is not None
+    raise last
 
 
 async def get_item(g: Graph, drive_id: str, item_id: str) -> Item:

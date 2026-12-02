@@ -182,6 +182,7 @@ async def auth_url(
     personal: bool = False,
     with_shared_mail: bool = False,
     account: MicrosoftAccount | None = None,
+    onedrive_personal: bool = False,
 ) -> str:
     """Microsoft's sign-in page for this person. P118: `another` connects an extra account
     (personal or shared) beside their main one. `base` is the public address the callback
@@ -189,9 +190,15 @@ async def auth_url(
     `with_files` also asks to read their SharePoint / OneDrive files (the Library). P102:
     `with_new_chats` also asks to start new Teams chats (the Teams tab). P147: `with_copilot`
     also asks for what Microsoft 365 Copilot needs (the Microsoft 365 page's "Allow Microsoft
-    365 Copilot"): only for the person's own work account, never an extra or personal one."""
+    365 Copilot"): only for the person's own work account, never an extra or personal one.
+    P171: `onedrive_personal` asks a personal Microsoft account (`account`, their main one or an
+    extra one; None: a new one beside the main one) to read its OneDrive files as well."""
     cfg = await _configured(db, workspace_id)
     open_to_personal = cfg.personal_accounts and cfg.multi_tenant
+    if onedrive_personal:
+        return await _personal_files_url(
+            cfg, workspace_id, user_id, session_id, base, account, open_to_personal
+        )
     # P168 (Fitri, 2 Dec 2026: "others cannot add a shared mailbox ... Copilot with a personal
     # email should be able to connect"): "Allow shared mailboxes" and "Allow Copilot" sign in
     # again THE account they are for: the main one, or an extra work account (people whose
@@ -256,6 +263,8 @@ async def auth_url(
         # and calendar; Teams and SharePoint are work-only). Chosen on the page, or by itself
         # when their sign-in email is a personal address or their account already is one.
         scope = app.EXTRA_SCOPES
+        if with_files:  # P171: a personal account reads its own OneDrive (never SharePoint)
+            scope = app.with_scopes(scope, PERSONAL_FILES_SCOPES)
         authority = app.COMMON
     else:
         scope = await scopes_for(
@@ -284,6 +293,46 @@ async def auth_url(
             "shared_mail": with_shared_mail,
             "another": another,
         },
+        login_hint=account.email if account is not None else "",
+    )
+
+
+# P171: what a personal Microsoft account (Outlook.com, Hotmail, Live) may give for the Library:
+# reading its OneDrive files. Sites.Read.All is SharePoint's, which personal accounts do not have.
+PERSONAL_FILES_SCOPES = (app.FILES_SCOPES[0],)
+
+
+async def _personal_files_url(
+    cfg: Any,
+    workspace_id: str,
+    user_id: str,
+    session_id: str,
+    base: str,
+    account: MicrosoftAccount | None,
+    open_to_personal: bool,
+) -> str:
+    """P171 (Fitri, 2 Dec 2026: "make it so they can link files/folders from OneDrive"): a
+    personal OneDrive (onedrive.live.com, 1drv.ms) opens only with a personal Microsoft account.
+    Signs in again the one they have (`account`) asking to read its files too, or, with none
+    yet, a new one beside their main account (through "common", which takes personal
+    accounts only when the owner allowed them)."""
+    if account is None and not open_to_personal:
+        raise MicrosoftError(
+            Msg(
+                "Personal OneDrive needs a personal Microsoft account, and personal Microsoft "
+                "accounts are switched off here. An owner turns them on in Settings, Microsoft "
+                "365. Or share the folder to your work account and link it from there."
+            )
+        )
+    return await _authorize(
+        cfg,
+        workspace_id,
+        user_id,
+        session_id,
+        base,
+        scope=app.with_scopes(app.EXTRA_SCOPES, PERSONAL_FILES_SCOPES),
+        authority=app.COMMON,
+        flags={"files": True, "another": account is None or not account.is_primary},
         login_hint=account.email if account is not None else "",
     )
 
@@ -693,6 +742,9 @@ async def access_token(db: AsyncSession, acct: MicrosoftAccount, force: bool = F
 
     small = not acct.is_primary or (acct.tenant_id or "").lower() == CONSUMER_TENANT
     want = refresh_scopes(app.EXTRA_SCOPES if small else cfg.scopes, acct.scopes)
+    if (acct.tenant_id or "").lower() == CONSUMER_TENANT:
+        # P171: a personal account reads its OneDrive only (no SharePoint to ask for).
+        want = app.without(want, app.FILES_SCOPES[1:])
     status, tok = await _token_call(
         tenant,
         {

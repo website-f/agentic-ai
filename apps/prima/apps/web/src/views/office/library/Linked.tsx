@@ -5,8 +5,13 @@
  * SharePoint and only their searchable text is kept, so agents find and cite them. Each folder can be synced now, its
  * files listed, turned into AI SOP drafts, or disconnected. Anyone else pastes a link and asks; the person above them
  * approves it on their Approvals page. The office decides every rule (api/routers/linked_sources.py).
+ *
+ * P171 (Fitri, 2 Dec 2026: "SharePoint links are detected, but OneDrive links are not ... why is it not in the Documents
+ * tab?"): what kind of link was pasted shows under the box, "Which links work?" lists the accepted shapes, a personal
+ * OneDrive link (onedrive.live.com, 1drv.ms) offers to connect the person's personal Microsoft account, and the same card
+ * opens from the Documents and Files tabs (LinkedButton, LinkedDialog) as well as the Guidelines tab.
  */
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import {
   ArrowSquareOutIcon,
   ArrowsClockwiseIcon,
@@ -16,6 +21,7 @@ import {
   FolderSimpleIcon,
   LinkBreakIcon,
   LinkIcon,
+  QuestionIcon,
   SparkleIcon,
 } from '@phosphor-icons/react';
 import { Card } from '../../../kit';
@@ -23,11 +29,115 @@ import { SearchSelect } from '../../../SearchSelect';
 import { ErrorNotice, useLoad, useToast } from '../../../ui';
 import type { OfficeCompany, OfficeMe } from '../../../api/office';
 import { OfficeError } from '../../../api/office';
-import { linkedApi, looksLikeLink, type LinkPreview, type LinkedList, type LinkedSource } from '../../../api/office-docs';
-import { Confirm, ago, errText } from './docs-shared';
+import { linkKind, linkedApi, looksLikeLink, type LinkKind, type LinkPreview, type LinkedList, type LinkedSource } from '../../../api/office-docs';
+import { Confirm, ago, errText, useCompanies, useMe } from './docs-shared';
+import { DialogShell } from './browse-common';
 
 const EVERY = 'all';
 const BAD_LINK = 'Paste a link that starts with https:// on sharepoint.com, onedrive.live.com or 1drv.ms.';
+/** P171: the office's answer when a personal OneDrive link has no personal Microsoft account to open it. */
+const PERSONAL_NEEDED = 'personal_onedrive_needed';
+
+const KIND_TEXT: Record<LinkKind, string> = {
+  sharepoint: 'SharePoint link',
+  sharepoint_list: 'SharePoint list',
+  onedrive: 'OneDrive for work link',
+  onedrive_personal: 'Personal OneDrive link: it opens with your personal Microsoft account (Outlook.com, Hotmail)',
+};
+
+/** P171: says what was pasted, before it is checked ("SharePoint links are detected, but OneDrive links are not"). */
+function LinkKindNote({ url }: { url: string }) {
+  const kind = linkKind(url);
+  if (!kind) return null;
+  return (
+    <small className="od-linked-kind" data-kind={kind}>
+      <CloudIcon size={13} aria-hidden="true" /> {KIND_TEXT[kind]}
+    </small>
+  );
+}
+
+/** P171: which links work, with an example of each (the office reads every one of these). */
+export function LinkHelp() {
+  return (
+    <details className="od-linked-help">
+      <summary>
+        <QuestionIcon size={14} aria-hidden="true" /> Which links work?
+      </summary>
+      <div className="od-stack-tight small">
+        <p>
+          Link a whole folder (or one file) from SharePoint or OneDrive instead of uploading its files one by one. It is opened with your own Microsoft 365
+          sign-in, read only, so only what you can already open is read. No separate OneDrive connection is needed for OneDrive for work.
+        </p>
+        <ul className="od-linked-examples">
+          <li>
+            <b>Share or Copy link</b> in SharePoint or OneDrive{' '}
+            <span className="muted" data-no-translate>
+              https://contoso.sharepoint.com/:f:/s/HR/Ab12… · https://contoso-my.sharepoint.com/:f:/g/personal/…
+            </span>
+          </li>
+          <li>
+            <b>The address bar</b> of a SharePoint folder or library{' '}
+            <span className="muted" data-no-translate>
+              https://contoso.sharepoint.com/sites/HR/Shared Documents/Forms/AllItems.aspx?id=…
+            </span>
+          </li>
+          <li>
+            <b>The address bar</b> of a OneDrive for work folder, yours or one shared with you{' '}
+            <span className="muted" data-no-translate>
+              https://contoso-my.sharepoint.com/my?id=… · …/_layouts/15/onedrive.aspx?id=…
+            </span>
+          </li>
+          <li>
+            <b>A SharePoint list</b>{' '}
+            <span className="muted" data-no-translate>
+              https://contoso.sharepoint.com/sites/HR/Lists/Checklist/AllItems.aspx
+            </span>
+          </li>
+          <li>
+            <b>Personal OneDrive</b>, with your personal Microsoft account (Outlook.com, Hotmail) connected{' '}
+            <span className="muted" data-no-translate>
+              https://1drv.ms/f/s!… · https://onedrive.live.com/?id=…
+            </span>
+          </li>
+        </ul>
+      </div>
+    </details>
+  );
+}
+
+/**
+ * P171: a personal OneDrive link and no personal Microsoft account that may read it: connect (or reconnect) it here. The
+ * person's work sign-in can never open a personal OneDrive.
+ */
+function PersonalOneDriveGate() {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const run = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      const r = await linkedApi.msConnectPersonalOneDrive();
+      window.location.href = r.url;
+    } catch (e) {
+      setError(errText(e));
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="od-banner" data-tone="info">
+      <p className="small">
+        Personal OneDrive opens only with your personal Microsoft account (Outlook.com, Hotmail, Live), not your work sign-in. Connect it once and allow
+        OneDrive (read only), then paste the link again. Or share the folder with your work account and link it from there.
+      </p>
+      <div>
+        <button type="button" className="btn btn-sm btn-primary" disabled={busy} aria-busy={busy || undefined} onClick={() => void run()}>
+          <CloudIcon size={14} aria-hidden="true" /> Connect my personal Microsoft account
+        </button>
+      </div>
+      <ErrorNotice error={error} />
+    </div>
+  );
+}
 
 /** Who a folder may be for: every company (whole-group people), or each of their own companies. */
 function scopeOptions(me: OfficeMe | null, companies: OfficeCompany[]): { value: string; label: string }[] {
@@ -120,8 +230,11 @@ function useSharePointReturn(onBack: () => void) {
   }, []);
 }
 
-/** The SharePoint and OneDrive card on the Guidelines tab. Nothing is drawn for people who may not see any. */
-export function LinkedSources({ me, companies, onChanged }: { me: OfficeMe | null; companies: OfficeCompany[]; onChanged?: () => void }) {
+/**
+ * The SharePoint and OneDrive card on the Guidelines tab. Nothing is drawn for people who may not see any. P171: `bare`
+ * draws it without its card (inside LinkedDialog, from the Documents and Files tabs).
+ */
+export function LinkedSources({ me, companies, onChanged, bare = false }: { me: OfficeMe | null; companies: OfficeCompany[]; onChanged?: () => void; bare?: boolean }) {
   const [version, setVersion] = useState(0);
   const list = useLoad(() => linkedApi.list(), [version]);
   const ms = useMs();
@@ -143,13 +256,14 @@ export function LinkedSources({ me, companies, onChanged }: { me: OfficeMe | nul
   }, [syncing, list.data, reloadList]);
 
   const data: LinkedList | null = list.data;
-  if (!data) return list.error ? <ErrorNotice error={list.error} /> : null;
-  if (!data.can_connect && !data.can_request && !data.sources.length) return null;
+  if (!data) return list.error ? <ErrorNotice error={list.error} /> : bare ? <p className="muted small">Loading…</p> : null;
+  if (!data.can_connect && !data.can_request && !data.sources.length)
+    return bare ? <p className="muted small">Only owners, admins and managers link folders here. Ask the person you report to.</p> : null;
   const options = scopeOptions(me, companies);
   const msReady = !!ms.data && ms.data.configured && ms.data.connected && ms.data.filesOk;
-  return (
-    <Card id="sharepoint" title="SharePoint and OneDrive" sub="Files stay in SharePoint. Only their searchable text is kept here, so agents find and cite them.">
+  const body = (
       <div className="od-stack">
+        {(data.can_connect || data.can_request) && <LinkHelp />}
         {ms.loading && !ms.data ? (
           <p className="muted small">Checking your Microsoft 365…</p>
         ) : data.can_connect || data.can_request ? (
@@ -168,14 +282,74 @@ export function LinkedSources({ me, companies, onChanged }: { me: OfficeMe | nul
           )
         ) : null}
         {data.sources.length > 0 && (
-          <ul className="od-linked-list">
+          <ul className="od-linked-list" aria-label="Linked folders">
             {data.sources.map((s) => (
               <SourceCard key={s.id} s={s} canDraft={data.can_draft_sops} onChanged={reload} />
             ))}
           </ul>
         )}
       </div>
+  );
+  if (bare) return body;
+  return (
+    <Card id="sharepoint" title="SharePoint and OneDrive" sub="Files stay in SharePoint. Only their searchable text is kept here, so agents find and cite them.">
+      {body}
     </Card>
+  );
+}
+
+/**
+ * P171 (Fitri, 2 Dec 2026: "why is it not in the Documents tab?"): the SharePoint and OneDrive card in a dialog, opened
+ * from the Documents and Files tabs.
+ */
+export function LinkedDialog({ onClose, onChanged }: { onClose: () => void; onChanged?: () => void }) {
+  const me = useMe();
+  const companies = useCompanies();
+  return (
+    <DialogShell
+      wide
+      title="Link a SharePoint or OneDrive folder"
+      sub="Files stay in SharePoint or OneDrive. Only their searchable text is kept here, so agents find and cite them, and it follows changes every few hours."
+      onClose={onClose}
+    >
+      <div className="od-linked-dialog">
+        <LinkedSources bare me={me.data} companies={companies.data ?? []} onChanged={onChanged} />
+      </div>
+      <div className="dt-dialog-actions">
+        <button type="button" className="btn" onClick={onClose}>
+          Close
+        </button>
+      </div>
+    </DialogShell>
+  );
+}
+
+/**
+ * P171: "Link SharePoint or OneDrive", with how many folders are linked. Drawn only for people who may link or ask for a
+ * folder, or who can see linked folders.
+ */
+export function LinkedButton({ className = 'btn', label, onChanged }: { className?: string; label?: ReactNode; onChanged?: () => void }) {
+  const [open, setOpen] = useState(false);
+  const [version, setVersion] = useState(0);
+  const list = useLoad(() => linkedApi.list().catch(() => null), [version]);
+  const d = list.data;
+  if (!d || (!d.can_connect && !d.can_request && !d.sources.length)) return null;
+  return (
+    <>
+      <button type="button" className={className} onClick={() => setOpen(true)} title="Link a SharePoint or OneDrive folder instead of uploading its files">
+        <CloudIcon size={15} aria-hidden="true" /> {label ?? 'Link SharePoint or OneDrive'}
+        {d.sources.length > 0 && <span className="libx-count libx-count-soft">{d.sources.length}</span>}
+      </button>
+      {open && (
+        <LinkedDialog
+          onClose={() => {
+            setOpen(false);
+            setVersion((v) => v + 1);
+          }}
+          onChanged={onChanged}
+        />
+      )}
+    </>
   );
 }
 
@@ -196,6 +370,7 @@ function ConnectForm({
   const [picked, setPicked] = useState<string | null>(null);
   const [busy, setBusy] = useState<'check' | 'connect' | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [needsPersonal, setNeedsPersonal] = useState(false);
   const scope = picked && options.some((o) => o.value === picked) ? picked : (options[0]?.value ?? EVERY);
 
   const check = async (e: FormEvent) => {
@@ -203,11 +378,13 @@ function ConnectForm({
     if (!looksLikeLink(url)) return setError(BAD_LINK);
     setBusy('check');
     setError(null);
+    setNeedsPersonal(false);
     try {
       setPreview(await linkedApi.preview(url));
     } catch (err) {
       setPreview(null);
       if (err instanceof OfficeError && err.code === 'files_not_allowed') onNeedsMs();
+      if (err instanceof OfficeError && err.code === PERSONAL_NEEDED) setNeedsPersonal(true);
       setError(errText(err));
     } finally {
       setBusy(null);
@@ -243,13 +420,16 @@ function ConnectForm({
           onChange={(e) => {
             setUrl(e.target.value);
             setPreview(null);
+            setNeedsPersonal(false);
           }}
         />
         <button className="btn" disabled={!url.trim() || busy !== null} aria-busy={busy === 'check' || undefined}>
           <LinkIcon size={16} aria-hidden="true" /> {busy === 'check' ? 'Checking…' : 'Check link'}
         </button>
       </form>
+      <LinkKindNote url={url} />
       <ErrorNotice error={error} />
+      {needsPersonal && <PersonalOneDriveGate />}
       {preview && (
         <div className="od-linked-preview">
           <div className="od-linked-name">
@@ -315,6 +495,7 @@ function RequestForm({
   const [picked, setPicked] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [needsPersonal, setNeedsPersonal] = useState(false);
   const company = picked && options.some((o) => o.value === picked) ? picked : (options[0]?.value ?? null);
   const mine = (asks.data?.mine ?? []).filter((r) => r.kind === 'library_link').slice(0, 5);
 
@@ -331,6 +512,7 @@ function RequestForm({
       setVersion((v) => v + 1);
     } catch (err) {
       if (err instanceof OfficeError && err.code === 'files_not_allowed') onNeedsMs();
+      setNeedsPersonal(err instanceof OfficeError && err.code === PERSONAL_NEEDED);
       setError(errText(err));
     } finally {
       setBusy(false);
@@ -359,6 +541,7 @@ function RequestForm({
             onChange={(e) => setUrl(e.target.value)}
           />
         </div>
+        <LinkKindNote url={url} />
         {options.length > 1 && (
           <label className="field">
             <span className="label">For which company</span>
@@ -380,6 +563,7 @@ function RequestForm({
         </div>
       </form>
       <ErrorNotice error={error} />
+      {needsPersonal && <PersonalOneDriveGate />}
       {mine.length > 0 && (
         <ul className="od-linked-files" aria-label="My folder requests">
           {mine.map((r) => (

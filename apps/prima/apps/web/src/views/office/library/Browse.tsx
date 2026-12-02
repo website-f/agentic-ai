@@ -284,17 +284,27 @@ export function LibraryBrowse(props: LibraryBrowseProps) {
     if (!prefs.pane && wide) setOpen(null);
   }
 
+  // P171 (owner, 2 Dec 2026: "the upload UI should open as a modal/pop-out dialog"): the upload is a dialog that
+  // `uploadOpen` opens; it stays mounted so a running upload and the recent uploads' reports (a strip at the top of
+  // the file list while the dialog is closed) are kept.
   const upload =
-    uploadOpen && canEdit && space && view === 'folders' ? (
-      <div className="libx-upload-wrap">
-        <UploadBox space={space} spaceName={spaceName} folder={folder} unit={!!unit} departments={departments} incoming={incoming}
-          onClose={() => setUploadOpen(false)}
-          onShowBatch={(id) => {
-            setFolder('');
-            setShowBatch((x) => ({ id, n: (x?.n ?? 0) + 1 }));
-          }}
-        />
-      </div>
+    canEdit && space && view === 'folders' ? (
+      <UploadBox
+        key={spaceId}
+        open={uploadOpen}
+        root={root}
+        space={space}
+        spaceName={spaceName}
+        folder={folder}
+        unit={!!unit}
+        departments={departments}
+        incoming={incoming}
+        onClose={() => setUploadOpen(false)}
+        onShowBatch={(id) => {
+          setFolder('');
+          setShowBatch((x) => ({ id, n: (x?.n ?? 0) + 1 }));
+        }}
+      />
     ) : null;
 
   // ---------- the main area ----------

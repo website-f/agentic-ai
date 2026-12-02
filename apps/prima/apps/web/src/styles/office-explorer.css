@@ -2093,3 +2093,27 @@ button.libx-crumb:hover {
 .lib-delete-all p {
   margin: 0;
 }
+
+/* ---------- P171: deleting a folder with everything in it (explorer-parts.tsx DeleteItemsDialog) ---------- */
+.lib-delete-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 4px;
+}
+.lib-delete-list li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.lib-delete-all[data-armed] {
+  border-color: var(--crit, #c0392b);
+  background: color-mix(in srgb, var(--crit, #c0392b) 12%, transparent);
+}
+.lib-delete-all .lib-check {
+  align-items: flex-start;
+}

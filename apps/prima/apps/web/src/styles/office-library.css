@@ -1773,3 +1773,337 @@
   flex: none;
   margin-top: 2px;
 }
+
+/* ---------- P171: upload dialog ----------
+   Owner, 2 Dec 2026: "the upload UI should open as a modal/pop-out dialog with an advanced, nice UI". Centred on a
+   computer (files on the left, where they go and the options on the right), a full-screen sheet on a phone. */
+.lib-updlg-scrim {
+  z-index: 50;
+}
+.lib-updlg {
+  position: fixed;
+  z-index: 51;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: min(980px, calc(100% - 32px));
+  max-height: calc(100% - 40px);
+  display: grid;
+  grid-template-rows: auto auto minmax(0, 1fr) auto auto;
+  background: var(--surface);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: var(--r-md, var(--r));
+  box-shadow: var(--shadow), 0 24px 60px -20px rgba(0, 0, 0, 0.35);
+  overflow: hidden;
+}
+.lib-updlg:focus {
+  outline: none;
+}
+.lib-updlg-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 16px 18px 10px;
+  min-width: 0;
+}
+.lib-updlg-icon {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  flex: none;
+  border-radius: 12px;
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.lib-updlg-title {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: grid;
+  gap: 2px;
+}
+.lib-updlg-title h2 {
+  margin: 0;
+  font-size: 1.1rem;
+  line-height: 1.3;
+  text-transform: none;
+  letter-spacing: normal;
+  color: var(--ink);
+}
+.lib-updlg-title > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.lib-updlg-steps {
+  list-style: none;
+  margin: 0;
+  padding: 0 18px 12px;
+  display: flex;
+  gap: 6px;
+  border-bottom: 1px solid var(--line);
+  overflow-x: auto;
+}
+.lib-updlg-steps li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px 4px 4px;
+  border-radius: 999px;
+  font-size: 0.8rem;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.lib-updlg-steps li > span {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 999px;
+  background: var(--fill, var(--surface-2));
+  font-size: 0.72rem;
+  font-weight: 650;
+}
+.lib-updlg-steps li[data-state='now'] {
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-weight: 600;
+}
+.lib-updlg-steps li[data-state='now'] > span {
+  background: var(--accent);
+  color: var(--on-primary, #fff);
+}
+.lib-updlg-steps li[data-state='done'] {
+  color: var(--ok);
+}
+.lib-updlg-steps li[data-state='done'] > span {
+  background: transparent;
+}
+.lib-updlg-body {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 16px 18px;
+  display: grid;
+  align-content: start;
+  gap: 14px;
+}
+.lib-updlg-foot {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 18px;
+  border-top: 1px solid var(--line);
+  background: var(--surface);
+}
+.lib-updlg-left {
+  margin-right: auto;
+}
+.lib-updlg-ask {
+  margin: 0 18px 10px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.lib-updlg-drop {
+  padding: 34px 16px;
+}
+.lib-updlg-drop[data-compact] {
+  padding: 12px;
+  gap: 6px;
+  border-width: 1px;
+}
+.lib-updlg-drop[data-compact] .lib-drop-title {
+  font-size: 0.85rem;
+  font-weight: 550;
+  color: var(--muted);
+}
+.lib-updlg-dest-pill {
+  justify-self: center;
+}
+.lib-updlg-review {
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+  gap: 18px;
+  align-items: start;
+}
+.lib-updlg-files,
+.lib-updlg-options,
+.lib-updlg-section {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+.lib-updlg-files p,
+.lib-updlg-options p {
+  margin: 0;
+}
+.lib-updlg-files-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+.lib-updlg-h {
+  margin: 0;
+  font-size: 0.85rem;
+  font-weight: 650;
+  color: var(--muted);
+  text-transform: none;
+  letter-spacing: normal;
+}
+.lib-updlg-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  max-height: 340px;
+  overflow-y: auto;
+  border: 1px solid var(--line);
+  border-radius: var(--r, 10px);
+}
+.lib-updlg-list li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 6px 6px 10px;
+  font-size: 0.85rem;
+  min-width: 0;
+}
+.lib-updlg-list li + li {
+  border-top: 1px solid var(--line);
+}
+.lib-updlg-list li.muted {
+  display: block;
+  padding: 8px 10px;
+}
+.lib-updlg-name {
+  display: grid;
+  gap: 1px;
+  min-width: 0;
+}
+.lib-updlg-name > span,
+.lib-updlg-name > small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.lib-updlg-dest {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 8px 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--r, 10px);
+  background: var(--surface-2);
+  min-width: 0;
+}
+.lib-updlg-dest > svg {
+  flex: none;
+  color: var(--accent);
+}
+.lib-updlg-dest-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-weight: 550;
+}
+.lib-updlg-total {
+  padding: 14px 16px;
+}
+.lib-updlg-total p {
+  margin: 0;
+}
+.lib-updlg-pct {
+  font-weight: 700;
+  font-size: 1.1rem;
+}
+.lib-updlg-progress {
+  max-height: none;
+}
+.lib-updlg-progress li[data-state='failed'] {
+  background: var(--crit-soft);
+}
+.lib-updlg-summary {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 8px 14px;
+  padding: 16px;
+}
+.lib-updlg-summary[data-tone='ok'] {
+  border-color: var(--ok);
+}
+.lib-updlg-summary[data-tone='warn'] {
+  border-color: var(--warn);
+}
+.lib-updlg-summary[data-tone='crit'] {
+  border-color: var(--crit);
+}
+.lib-updlg-summary-text {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.lib-updlg-summary-text b {
+  font-size: 1.05rem;
+}
+.lib-updlg-summary .lib-counts {
+  grid-column: 1 / -1;
+}
+.lib-upload-strip {
+  display: grid;
+  gap: 10px;
+}
+@media (max-width: 860px) {
+  .lib-updlg-review {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 699px) {
+  /* A full-screen sheet on a phone. */
+  .lib-updlg {
+    left: 0;
+    top: 0;
+    transform: none;
+    width: 100%;
+    height: 100%;
+    max-height: none;
+    border: 0;
+    border-radius: 0;
+    padding-top: env(safe-area-inset-top, 0px);
+  }
+  .lib-updlg-head {
+    padding: 12px 12px 8px;
+  }
+  .lib-updlg-steps {
+    padding: 0 12px 10px;
+  }
+  .lib-updlg-body {
+    padding: 14px 12px;
+  }
+  .lib-updlg-foot {
+    padding: 10px 12px max(10px, env(safe-area-inset-bottom, 0px));
+  }
+  .lib-updlg-foot .btn {
+    min-height: 44px;
+    flex: 1 1 auto;
+  }
+  .lib-updlg-left {
+    margin-right: 0;
+  }
+  .lib-updlg-list {
+    max-height: none;
+  }
+  .lib-updlg-list li .libx-icon-btn {
+    min-width: 40px;
+    min-height: 40px;
+  }
+}

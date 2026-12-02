@@ -2919,6 +2919,9 @@ export class DemoApi implements Api {
   raisePurRequest(companyId: string, input: Parameters<Api['raisePurRequest']>[1]) {
     return this.write<unknown>('raisePurRequest', [companyId, input]);
   }
+  purStoreItems(companyId: string) {
+    return this.read((s, u) => s.purStoreItems(u, companyId));
+  }
   myItems() {
     return this.read((s, u) => s.myItems(u));
   }

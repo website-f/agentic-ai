@@ -1916,6 +1916,13 @@ export class AppController {
     return this.db.asUser(uid, (svc, u) => svc.purBoard(u));
   }
 
+  // Fitri, 2 Dec 2026: the store items a New purchase for this company can pick (its own store, the Goodwill store for
+  // those who may see it, and the Items register's item types); read-only.
+  @Get('purchasing/:companyId/store-items')
+  purStoreItems(@UserId() uid: string, @Param('companyId') companyId: string) {
+    return this.db.asUser(uid, (svc, u) => svc.purStoreItems(u, companyId.slice(0, 40)));
+  }
+
   @Post('purchasing/:companyId/requests')
   raisePurRequest(@UserId() uid: string, @Param('companyId') companyId: string, @Body() b: { title?: unknown; category?: unknown; lines?: unknown; forOffice?: unknown }) {
     if (!Array.isArray(b.lines) || b.lines.length > 30) throw new BadRequestException('lines must be a list of up to 30');
@@ -1925,7 +1932,8 @@ export class AppController {
       qty: Number(l?.qty),
       unitPrice: Number(l?.unitPrice),
     }));
-    const category = (['UNIFORM', 'GUARD_EQUIPMENT', 'PATROL_DEVICE', 'SERVICES', 'OTHER'] as const).find((x) => x === b.category) ?? 'OTHER';
+    // Every category the form offers (2 Dec 2026: Devices, Cleaning and IT were saved as Other).
+    const category = (['UNIFORM', 'GUARD_EQUIPMENT', 'DEVICE', 'PATROL_DEVICE', 'CLEANING', 'SERVICES', 'IT', 'OTHER'] as const).find((x) => x === b.category) ?? 'OTHER';
     return this.db.asUser(uid, (svc, u) => svc.raisePurRequest(u, companyId.slice(0, 40), { title: str(b.title ?? '', 'title', 120), category, lines, forOffice: b.forOffice === true }));
   }
 

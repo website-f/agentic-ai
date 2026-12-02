@@ -1763,6 +1763,9 @@ export class HttpApi implements Api {
   raisePurRequest(companyId: string, input: Parameters<Api['raisePurRequest']>[1]) {
     return this.call<unknown>('POST', `/purchasing/${encodeURIComponent(companyId)}/requests`, input);
   }
+  purStoreItems(companyId: string) {
+    return this.call<Awaited<ReturnType<Api['purStoreItems']>>>('GET', `/purchasing/${encodeURIComponent(companyId)}/store-items`);
+  }
   myItems() {
     return this.call<Awaited<ReturnType<Api['myItems']>>>('GET', '/me/items');
   }

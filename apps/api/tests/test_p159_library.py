@@ -128,7 +128,7 @@ async def test_delete_a_folder_with_everything_in_it(client, started):
     assert r.status_code == 422
 
 
-async def test_delete_everything_leaves_what_is_not_theirs_and_held_back(client, started):
+async def test_delete_everything_refuses_what_is_not_theirs_and_held_back(client, started):
     o = await office(client)
     bid, fin = o["branch"]["id"], o["depts"]["Finance"]
     staff = await as_role(client, "aina@example.com", "staff", department_id=fin)
@@ -154,11 +154,12 @@ async def test_delete_everything_leaves_what_is_not_theirs_and_held_back(client,
         json={"path": "Kongsi", "branch_id": bid, "everything": True, "files": seen},
         headers=jh(staff),
     )
-    assert r.status_code == 200, r.text
+    # P171 (Fitri, 2 Dec 2026): all or nothing. A file that is not theirs (or held back) stops
+    # the whole delete, and the answer names it; their own file stays too.
+    assert r.status_code == 409, r.text
     out = r.json()
-    assert out["deleted"] == 1 and out["held_back"] == 1 and out["left"] == 2
-    assert out["not_allowed"] == 1 and out["folder_deleted"] is False
-    assert set(await files_of(bid)) == {"held.txt", "owner.txt"}
+    assert out["code"] == "folder_not_all_yours" and "owner.txt" in out["message"]
+    assert set(await files_of(bid)) == {"mine.txt", "held.txt", "owner.txt"}
     tree = (await client.get("/api/files/tree", params={"branch_id": bid})).json()
     assert "Kongsi" in [f["path"] for f in tree["folders"]]
     await staff.aclose()

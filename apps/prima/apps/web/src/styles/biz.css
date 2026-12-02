@@ -2166,3 +2166,73 @@ button.bz-tile:focus-visible {
     grid-column: 2;
   }
 }
+
+/* Who acts at each step of a purchase (Fitri, 2 Dec 2026): numbered rows, the current one marked. */
+.bz-pu-flow {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  overflow: hidden;
+}
+.bz-pu-flow > li {
+  display: grid;
+  grid-template-columns: 26px minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 4px 12px;
+  padding: 10px 14px;
+}
+.bz-pu-flow > li + li {
+  border-top: 1px solid var(--line);
+}
+.bz-pu-flow > li[data-state='now'] {
+  background: var(--warn-soft);
+}
+.bz-pu-flow > li[data-state='stopped'] {
+  background: var(--crit-soft);
+}
+.bz-pu-flow > li[data-state='later'] .bz-row-title {
+  color: var(--muted);
+}
+.bz-pu-flow-n {
+  display: inline-grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+.bz-pu-flow > li[data-state='done'] .bz-pu-flow-n {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}
+.bz-pu-flow > li[data-state='now'] .bz-pu-flow-n {
+  border-color: var(--warn);
+  color: var(--warn);
+}
+.bz-pu-flow-warn {
+  color: var(--crit);
+}
+.bz-pu-flow-why {
+  margin: 0 0 10px;
+  padding-left: 18px;
+  font-size: 0.86rem;
+  color: var(--muted);
+}
+.bz-pu-flow-why > li + li {
+  margin-top: 2px;
+}
+@media (max-width: 640px) {
+  .bz-pu-flow > li {
+    grid-template-columns: 26px minmax(0, 1fr);
+  }
+  .bz-pu-flow > li > .chip,
+  .bz-pu-flow > li > :last-child:not(.bz-row-main) {
+    grid-column: 2;
+    justify-self: start;
+  }
+}

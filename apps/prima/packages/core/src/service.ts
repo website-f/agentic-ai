@@ -385,6 +385,7 @@ import type { GuardPayRun } from "./guard-pay";
 import type { GuardPayPreparerEntry } from "./types";
 import { emptyStandIn, isCashCeo, isFinanceDirector, standInView, type CashStandIn } from "./cash-stand-in";
 import { itPurchaseRequest, lastPaidFor, nextPurRef, purOrderLate, purOrderPdfLines, supplierRecord } from "./purchase";
+import { purApprovalTiers, purFlow, purPosts, purSplitWith, purStoreChoices, type PurFlowContext } from "./procurement-flow";
 import { simplePdf } from "./simple-pdf";
 import { itTenderClock } from "./it-tender";
 import { itTenderTimeline } from "./it-tender";
@@ -27323,9 +27324,22 @@ export class PrimaService {
     const supplierRows = suppliers
       .map((s) => ({ supplier: s, companyName: name(s.companyId), role: this.purRoleOf(user, s.companyId), ...this.purSupplierState(s, today), record: supplierRecord(s.id, requests, today) }))
       .sort((a, b) => a.companyName.localeCompare(b.companyName) || a.supplier.name.localeCompare(b.supplier.name));
+    // Fitri, 2 Dec 2026 ("it must show the proper flow: what's next, who needs to approve, and after approval what's
+    // next"): each purchase carries its whole chain, from the same functions purStep's submit uses.
+    const [allUsers, limits] = await Promise.all([this.store.list('users'), this.approvalLimitsRow()]);
+    const posts = purPosts(allUsers, (u) => !accessClosed(u, today));
+    const ownerIds = new Set(allUsers.filter((u) => isOwnerAdmin(u)).map((u) => u.id));
+    const flowCtx = (r: Pick<PurRequest, 'raisedById' | 'companyId'>): PurFlowContext => ({
+      today,
+      purchasesMax: limits.purchasesMax ?? null,
+      posts,
+      raiserIsOwner: ownerIds.has(r.raisedById),
+      recent: requests.filter((x) => x.companyId === r.companyId),
+    });
     const reqRows = requests
       .map((r) => {
         const role = this.purRoleOf(user, r.companyId);
+        const flow = purFlow(r, flowCtx(r));
         const nextTier = r.status === 'awaiting_approval' ? (r.tiers[r.approvals.length] ?? null) : null;
         const approvedBy = r.approvals.map((a) => a.byId);
         const canApprove =
@@ -27365,6 +27379,8 @@ export class PrimaService {
         // Flow gap 6: damaged or wrong pieces still to send back, and who closes an open return.
         const toReturn = r.status === 'received' && r.grn ? r.lines.map((_, i) => Math.max(0, (r.grn!.condition?.[i] ? r.grn!.condition![i].damaged + r.grn!.condition![i].wrong : 0) - (r.returns ?? []).reduce((n, x) => n + (x.qty[i] ?? 0), 0))) : [];
         return {
+          /** Fitri, 2 Dec 2026: the whole chain, step by step, with who acts (procurement-flow.ts). */
+          flow,
           canCancel,
           toReturn,
           canReturn: toReturn.some((q) => q > 0) && (role === 'store' || role === 'proc'),
@@ -27467,7 +27483,12 @@ export class PrimaService {
       losses,
       billing,
       /** D3: the CEO's online buying limit (null: buying from an online platform is off). */
-      onlineBuyMax: (await this.approvalLimitsRow()).onlineBuyMax ?? null,
+      onlineBuyMax: limits.onlineBuyMax ?? null,
+      /**
+       * Fitri, 2 Dec 2026: what the New purchase form needs to show the chain before raising (purFlow on a draft): the
+       * CEO's purchase limit, who holds each post, and whether this person is the owner (the COO approves in their place).
+       */
+      flowPreview: { today, purchasesMax: limits.purchasesMax ?? null, posts, raiserIsOwner: isOwnerAdmin(user), meId: user.id },
       /** D4: the serial item types the Inventory Manager may link store items to (empty for everyone else). */
       serialSkus: im ? await this.items.serialSkus() : [],
       canLinkSku: im,
@@ -27500,7 +27521,7 @@ export class PrimaService {
       // The government OMs who carry Goodwill items to the sites (Fauzan, 2 Nov 2026).
       govOms:
         allowed.includes(GOV_OPS_COMPANY_ID) && (roles.includes('store') || roles.includes('proc'))
-          ? (await this.store.list('users')).filter((u) => this.isGovOm(u)).map((u) => ({ id: u.id, name: u.name, title: u.title ?? '' }))
+          ? allUsers.filter((u) => this.isGovOm(u)).map((u) => ({ id: u.id, name: u.name, title: u.title ?? '' }))
           : [],
       kpis: {
         awaitingMe: reqRows.filter((r) => r.canApprove || r.canFinance || r.canPayOnline || r.canSeeUrgent).length,
@@ -27516,6 +27537,34 @@ export class PrimaService {
         countsDue: stockRows.filter((s) => s.countDue).length,
         lateOrders: reqRows.filter((r) => r.late).length,
       },
+    };
+  }
+
+  /**
+   * The New purchase form's "Store item" list for one company (Fitri, 2 Dec 2026: "why does the Store item dropdown have
+   * no options? Didn't our system already have some?"). The form used to offer only the company's own store items from
+   * the board, so a company with no store of its own (Sasa Security Services) saw nothing, and the old system's item
+   * lists loaded into Items (P98/P106) were never offered. Now: the company's own store (goods received go into it), the
+   * Goodwill store for those who may see it, and the Items register's item types, each with its stock and last price.
+   */
+  async purStoreItems(user: User, companyId: Id) {
+    if (!this.purCanRaise(user, companyId)) throw new AccessDenied('view', '(the company or Procurement raises a purchase)');
+    // The Goodwill store only for those who work it, approve its purchases or pay them (as the board and the database walls).
+    const goodwillRole = companyId !== GOV_OPS_COMPANY_ID ? this.purRoleOf(user, GOV_OPS_COMPANY_ID) : null;
+    const ids = goodwillRole ? [companyId, GOV_OPS_COMPANY_ID] : [companyId];
+    const [stockItems, requests, skus, lots, units, itemRoles] = await Promise.all([
+      this.store.list('stockItems', { companyId: ids }),
+      this.store.list('purRequests', { companyId: ids }),
+      this.listIfInstalled('itemSkus').catch(() => []),
+      this.listIfInstalled('itemLots').catch(() => []),
+      this.listIfInstalled('physicalItems').catch(() => []),
+      this.items.rolesFor(user).catch(() => new Map<Id, string[]>()),
+    ]);
+    // P98: the old system's cost is for stores, managers, Finance, IT and leaders (as the Items screen shows it).
+    const seesTypeMoney = isOwnerAdmin(user) || [...itemRoles.values()].some((rs) => rs.some((r) => ['store', 'manager', 'finance', 'view', 'it'].includes(r)));
+    return {
+      companyId,
+      choices: purStoreChoices(companyId, { stockItems, requests, skus, lots, units, seesGoodwillMoney: companyId === GOV_OPS_COMPANY_ID || !!goodwillRole, seesTypeMoney }),
     };
   }
 
@@ -27717,37 +27766,27 @@ export class PrimaService {
       // Split purchases (Fauzan, 29 Nov 2026 "All purchases need approval. Then we set limit along the way"): under the
       // limit, but together with other purchases of the same company from the same supplier or for the same item in the
       // last 14 days over it, the full chain decides.
-      let splitWith: PurRequest['splitWith'] = null;
-      if (!urgent && lim != null && amount <= lim) {
-        const since = addDays(today, -RULES.fiveGaps.value.splitWindowDays);
-        const items = new Set(r.lines.map((l) => l.item.trim().toLowerCase()).filter(Boolean));
-        const supplierId = chosen ? chosen.supplierId : null;
-        const near = (await this.store.list('purRequests', { companyId: [r.companyId] })).filter(
-          (x) =>
-            x.id !== r.id &&
-            x.companyId === r.companyId &&
-            !['rejected', 'cancelled', 'quoting'].includes(x.status) &&
-            !!x.submitted &&
-            x.submitted.at.slice(0, 10) >= since &&
-            ((supplierId && x.chosenSupplierId === supplierId) || x.lines.some((l) => items.has(l.item.trim().toLowerCase()))),
-        );
-        const together = Math.round((amount + near.reduce((n, x) => n + x.total, 0)) * 100) / 100;
-        if (near.length && together > lim) splitWith = { refs: near.map((x) => x.ref), together, limit: lim };
-      }
-      const tiers: PurTier[] = urgent ? ['coo'] : lim != null && amount <= lim && !splitWith ? rule.approvers.filter((a) => a !== 'ceo') : [...rule.approvers];
+      const splitWith: PurRequest['splitWith'] =
+        !urgent && lim != null && amount <= lim
+          ? purSplitWith(r, amount, chosen ? chosen.supplierId : null, lim, today, await this.store.list('purRequests', { companyId: [r.companyId] }))
+          : null;
       // D1 (Fauzan, 23 Nov 2026): the Inventory Manager checks it before the COO, unless the Inventory Manager raised or
       // sourced it (no one checks their own) or there is no Inventory Manager yet. Not on the urgent path.
-      if (!urgent) {
-        const ims = (await this.store.list('users')).filter((u) => !u.integration && u.department === 'procurement' && u.procRole === 'manager' && !accessClosed(u, today));
-        const imInvolved = ims.some((u) => u.id === r.raisedById || u.id === user.id);
-        if (ims.length && !imInvolved) tiers.unshift('inventory');
-      }
+      const ims = urgent ? [] : (await this.store.list('users')).filter((u) => !u.integration && u.department === 'procurement' && u.procRole === 'manager' && !accessClosed(u, today));
       // P78: a purchase the owner raised is approved by the COO, never by its own raiser (maker-checker).
       const raiser = await this.store.get('users', r.raisedById);
-      if (raiser && isOwnerAdmin(raiser) && tiers.includes('ceo')) {
-        tiers.splice(tiers.indexOf('ceo'), 1);
-        if (!tiers.length) tiers.push('coo');
-      }
+      // Fitri, 2 Dec 2026: the same function shows the chain on the purchase and the New purchase form (procurement-flow.ts).
+      const tiers: PurTier[] = purApprovalTiers({
+        amount,
+        purchasesMax: lim,
+        split: !!splitWith,
+        urgent,
+        inventoryManagerIds: ims.map((u) => u.id),
+        raisedById: r.raisedById,
+        submitterId: user.id,
+        raiserIsOwner: !!raiser && isOwnerAdmin(raiser),
+        approvers: rule.approvers,
+      });
       patch = {
         status: 'awaiting_approval',
         submitted: step,

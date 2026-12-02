@@ -6,6 +6,10 @@
  * renames, Delete deletes, Backspace goes up, Escape clears; files and folders drag onto folders (Ctrl or Alt copies),
  * and files from the computer dropped on a folder upload into it. Phones: tap opens, a long press selects, and a bar at
  * the bottom acts on the selection. Grid (pictures show themselves), list or details with sortable columns.
+ *
+ * P171 (Fitri, 2 Dec 2026): deleting a folder that still holds files says how many files and sub-folders are in it and
+ * offers "Delete the folder and everything in it" (a second confirmation), from every Delete (the selection bars, the
+ * "…" and right-click menus, the Delete key, the side tree); and "Link SharePoint or OneDrive" sits beside New folder.
  */
 import { useEffect, useMemo, useReducer, useRef, useState, type DragEvent, type HTMLAttributes, type ReactNode } from 'react';
 import {
@@ -60,7 +64,8 @@ import { officeAi } from '../../../api/office-ai';
 import { FolderPickDialog, itemsWord } from './browse-common';
 import { ActionMenu, MoreButton, type Act, type MenuAt } from './explorer-menu';
 import { DetailsHeader, ItemView, RenameBox } from './explorer-items';
-import { ActiveFilters, FilterButton, NotEmptyDialog, PathBar, SortButton, TagsDialog, ViewSwitch } from './explorer-parts';
+import { ActiveFilters, DeleteItemsDialog, FilterButton, PathBar, SortButton, TagsDialog, ViewSwitch, type FullFolder } from './explorer-parts';
+import { LinkedButton } from './Linked';
 import {
   EMPTY_SELECTION,
   IS_MAC,
@@ -263,7 +268,8 @@ export function ExplorerArea(p: ExplorerAreaProps) {
   const [picker, setPicker] = useState<{ mode: 'move' | 'copy'; items: Item[] } | null>(null);
   const [tags, setTags] = useState<{ kind: 'label' | 'keyword'; files: LibFile[] } | null>(null);
   const [removing, setRemoving] = useState<{ files: LibFile[]; folders: string[] } | null>(null);
-  const [notEmpty, setNotEmpty] = useState<{ name: string; path: string; files: number } | null>(null);
+  // P171: a delete that takes in folders still holding files.
+  const [deleting, setDeleting] = useState<{ files: LibFile[]; empty: string[]; full: FullFolder[] } | null>(null);
   const [suggest, setSuggest] = useState<{ file: LibFile; folder: string | null; error?: string } | null>(null);
   const [menu, setMenu] = useState<{ at: MenuAt; acts: Act[]; label: string } | null>(null);
   // P156: sorting by the person's own words (asks for them, then a preview to confirm).
@@ -319,17 +325,26 @@ export function ExplorerArea(p: ExplorerAreaProps) {
     else if (fs.length) download(archiveUrl({ ids: fs.map((f) => f.id) }));
     for (const d of ds) download(zip(d));
   };
+  const subFolders = (path: string) => {
+    const node = findNode(root, path);
+    return node ? allFolders(node).length : 0;
+  };
   const askDelete = (its: Item[]) => {
     if (!canEdit || !its.length) return;
-    const full = its.find((i) => i.kind === 'folder' && i.files > 0);
-    if (full && full.kind === 'folder' && its.length === 1) {
-      setNotEmpty({ name: full.name, path: full.path, files: full.files });
-      return;
-    }
     const fs = its.flatMap((i) => (i.kind === 'file' ? [i.file] : []));
     const ds = its.flatMap((i) => (i.kind === 'folder' && !i.files ? [i.path] : []));
-    if (full) toast('Folders with files in them stay; only empty folders are deleted.');
-    if (fs.length || ds.length) setRemoving({ files: fs, folders: ds });
+    // P171: a folder that still holds files: the dialog says what is in it and offers to delete everything.
+    const full = its.flatMap((i): FullFolder[] => (i.kind === 'folder' && i.files > 0 ? [{ name: i.name, path: i.path, files: i.files, folders: subFolders(i.path) }] : []));
+    if (full.length) setDeleting({ files: fs, empty: ds, full });
+    else if (fs.length || ds.length) setRemoving({ files: fs, folders: ds });
+  };
+  /** P171: the files and empty folders picked; with `everything`, each full folder with all that is in it (all or nothing). */
+  const runDelete = async (d: { files: LibFile[]; empty: string[]; full: FullFolder[] }, everything: boolean): Promise<boolean> => {
+    let ok = true;
+    if (d.files.length || d.empty.length) ok = !(await ops.remove(d.files, d.empty)).length;
+    if (everything) for (const f of d.full) ok = (await ops.removeFolderEverything(f.path, f.files)) && ok;
+    dispatch({ type: 'clear' });
+    return ok || d.full.length > 1 || d.files.length + d.empty.length > 0;
   };
   const commitRename = async (i: Item, name: string | null) => {
     setRenaming(null);
@@ -959,6 +974,8 @@ export function ExplorerArea(p: ExplorerAreaProps) {
               <button type="button" className="btn btn-sm libx-tb-btn" onClick={startCreate} aria-label="New folder">
                 <FolderPlusIcon size={15} aria-hidden="true" /> <span className="libx-hide-sm">New folder</span>
               </button>
+              {/* P171 (Fitri, 2 Dec 2026: "link files/folders from OneDrive directly without uploading them one by one"). */}
+              <LinkedButton className="btn btn-sm libx-tb-btn" label={<span className="libx-hide-sm">Link SharePoint or OneDrive</span>} />
               {clip && (
                 <button type="button" className="btn btn-sm libx-tb-btn" onClick={() => void paste(folder)} title={`Paste here (${MOD}V)`} aria-label="Paste here">
                   <ClipboardIcon size={15} aria-hidden="true" /> <span className="libx-hide-sm">Paste</span>
@@ -1246,12 +1263,14 @@ export function ExplorerArea(p: ExplorerAreaProps) {
           onClose={() => setRemoving(null)}
         />
       )}
-      {notEmpty && (
-        <NotEmptyDialog
-          folder={notEmpty}
-          onClose={() => setNotEmpty(null)}
+      {deleting && (
+        <DeleteItemsDialog
+          files={deleting.files}
+          empty={deleting.empty}
+          full={deleting.full}
+          onClose={() => setDeleting(null)}
           onOpen={p.onFolder}
-          onDeleteAll={canEdit ? () => ops.removeFolderEverything(notEmpty.path, notEmpty.files) : undefined}
+          onDelete={canEdit ? (everything) => runDelete(deleting, everything) : undefined}
         />
       )}
       {suggest && (

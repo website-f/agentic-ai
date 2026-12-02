@@ -69,8 +69,18 @@ def files_ok(acct: MicrosoftAccount | None) -> bool:
 
 
 async def account_of(db: AsyncSession, src: LinkedSource) -> MicrosoftAccount | None:
+    """The Microsoft account a source is read with: its person's main one. P171: a personal
+    OneDrive (onedrive.live.com) is read with their personal Microsoft account (the main one or
+    one added beside it), the one file reading was allowed on first."""
     if not src.connected_by:
         return None
+    if src.provider == "onedrive" and links.is_personal_source(src.drive_id, src.web_url):
+        mine = [
+            a
+            for a in await access.accounts_of(db, src.workspace_id, src.connected_by)
+            if graph.is_personal_account(a) and a.status != "pending"
+        ]
+        return next((a for a in mine if files_ok(a)), mine[0] if mine else None)
     return await access.personal_account_of(db, src.workspace_id, src.connected_by)
 
 
@@ -79,6 +89,14 @@ async def graph_for(db: AsyncSession, src: LinkedSource) -> graph.Graph:
     if acct is None or acct.status == "disconnected":
         raise NeedsReconnect(
             Msg("The Microsoft 365 connection that linked this folder is gone. Connect it again.")
+        )
+    if not files_ok(acct) and graph.is_personal_account(acct):
+        raise NeedsReconnect(  # P171: a personal OneDrive
+            Msg(
+                "{name} needs to connect their personal Microsoft account again and allow "
+                "OneDrive, then sync again.",
+                name=src.connected_by_name or "The person who connected it",
+            )
         )
     if not files_ok(acct):
         raise NeedsReconnect(
@@ -203,6 +221,12 @@ async def _sync(db: AsyncSession, source_id: str) -> SyncResult:
         return SyncResult("missing")
     src.status, src.sync_started_at = "syncing", datetime.now(UTC)
     await db.commit()
+    if src.provider != "sharepoint_list" and links.list_target(src.web_url or "") is not None:
+        # P171 (Fitri, 2 Dec 2026: "The provided drive id appears to be malformed"): a SharePoint
+        # list linked before lists were read (P165) was kept as a folder; its ids are already the
+        # site's and the list's, so it is read as a list from now on.
+        src.provider, src.is_folder = "sharepoint_list", False
+        await db.commit()
     if src.provider == "sharepoint_list":
         return await _sync_list(db, src)
     try:

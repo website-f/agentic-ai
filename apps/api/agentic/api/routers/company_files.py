@@ -656,7 +656,13 @@ async def _delete_everything(
 ) -> JSONResponse:
     """P159: every file under the folder this person may delete (files.delete_file's rule:
     a file they may change; held-back files only by people who manage files), then the
-    folder when nothing is left. One audit line with the counts."""
+    folder when nothing is left. One audit line with the counts.
+
+    P171 (Fitri, 2 Dec 2026: "deleting a folder that has items fails ... they must open it and
+    delete everything first"): all or nothing. When any file under it (sub-folders too) is not
+    theirs to delete, or is one they cannot see, nothing is deleted and the answer names those
+    files. Otherwise every file goes with its passages, search rows and stored bytes (the
+    storage target's object), then the folder and every folder under it."""
     from ...documents import filecache
     from ...documents.service import DESK_ROOTS
     from ...models import CompanyKit
@@ -686,6 +692,19 @@ async def _delete_everything(
             "delete it again.",
             n=seen_now,
         )
+    every_q = select(DocFile.id, DocFile.name).where(DocFile.workspace_id == ws, _under(path))
+    if body.branch_id:
+        every_q = every_q.where(DocFile.branch_id == body.branch_id)
+    if dept:
+        every_q = every_q.where(DocFile.department_id == dept)
+    every = (await db.execute(every_q.limit(MAX_FOLDER_FILES + 1))).all()
+    if len(every) > MAX_FOLDER_FILES:
+        raise api_error(
+            status.HTTP_422_UNPROCESSABLE_CONTENT,
+            "folder_too_big",
+            "This folder holds more than {n} files. Delete its sub-folders first.",
+            n=MAX_FOLDER_FILES,
+        )
     rows = (
         await db.execute(
             _changeable(principal, body.branch_id, dept)
@@ -698,19 +717,12 @@ async def _delete_everything(
                 DocFile.storage_key,
             )
             .order_by(None)
-            .limit(MAX_FOLDER_FILES + 1)
         )
     ).all()
-    if len(rows) > MAX_FOLDER_FILES:
-        raise api_error(
-            status.HTTP_422_UNPROCESSABLE_CONTENT,
-            "folder_too_big",
-            "This folder holds more than {n} files. Delete its sub-folders first.",
-            n=MAX_FOLDER_FILES,
-        )
     manager = may_manage(principal)
     doomed = [r for r in rows if manager or not r.quarantined]
     held = len(rows) - len(doomed)
+    await _refuse_unless_all(db, principal, body, dept, path, every, {r.id for r in doomed})
     ids = [r.id for r in doomed]
     forget: list[tuple[str, str]] = []
     for part in range(0, len(ids), 500):
@@ -773,6 +785,71 @@ async def _delete_everything(
             not_allowed=max(0, left - held),
             folder_deleted=folders_gone,
         ).model_dump()
+    )
+
+
+async def _refuse_unless_all(
+    db: AsyncSession,
+    principal: Principal,
+    body: FolderDeleteIn,
+    dept: str | None,
+    path: str,
+    every: Any,
+    allowed: set[str],
+) -> None:
+    """P171: refuse (nothing deleted) when any file under the folder is not this person's to
+    delete: the ones they see are named, the ones they cannot see are counted."""
+    blocked = [r for r in every if r.id not in allowed]
+    if not blocked:
+        return
+    seen = set(
+        (
+            await db.scalars(
+                _visible(principal, body.branch_id, dept)
+                .where(_under(path), DocFile.id.in_([r.id for r in blocked]))
+                .with_only_columns(DocFile.id)
+                .order_by(None)
+            )
+        ).all()
+    )
+    named = sorted(r.name for r in blocked if r.id in seen)
+    hidden = len(blocked) - len(named)
+    shown = ", ".join(named[:5]) + (f" (+{len(named) - 5})" if len(named) > 5 else "")
+    await audit.record(
+        db,
+        principal.workspace_id,
+        principal.actor,
+        "folder.delete_refused",
+        before={"path": path, "branch_id": body.branch_id, "department_id": dept},
+        after={"blocked": len(blocked), "names": named[:50], "hidden": hidden},
+    )
+    await db.commit()
+    if named and hidden:
+        raise api_error(
+            status.HTTP_409_CONFLICT,
+            "folder_not_all_yours",
+            "Nothing was deleted. {n} files in this folder are not yours to delete: {names}, "
+            "and {hidden} more you cannot see. Ask whoever manages them, or move your own "
+            "files out instead.",
+            n=len(blocked),
+            names=shown,
+            hidden=hidden,
+        )
+    if named:
+        raise api_error(
+            status.HTTP_409_CONFLICT,
+            "folder_not_all_yours",
+            "Nothing was deleted. {n} files in this folder are not yours to delete: {names}. "
+            "Ask whoever manages them, or move your own files out instead.",
+            n=len(blocked),
+            names=shown,
+        )
+    raise api_error(
+        status.HTTP_409_CONFLICT,
+        "folder_not_all_yours",
+        "Nothing was deleted. This folder holds {hidden} files you cannot see, so it cannot "
+        "be deleted with everything in it. Ask whoever manages them.",
+        hidden=hidden,
     )
 
 

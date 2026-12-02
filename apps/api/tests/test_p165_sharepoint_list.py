@@ -145,3 +145,40 @@ async def test_a_linked_list_syncs_into_the_library(client, llm, temporal, monke
     async with SessionLocal() as db:
         res = await library.sync_source(db, sid)
     assert res.unchanged == 1 and "/sites/site-1/lists/list-1/items" not in g.calls
+
+
+async def test_a_list_linked_as_a_folder_before_is_read_as_a_list(
+    client, llm, temporal, monkeypatch
+):  # noqa: F811
+    """P171: lists linked before P165 were kept as folders (provider "sharepoint"); Microsoft then
+    answered "The provided drive id appears to be malformed". They are read as lists now."""
+    await office(client)
+    owner, ws = await user_id("owner@example.com")
+    g = FakeGraph()
+
+    async def graph_for(_db, _src):
+        return g
+
+    monkeypatch.setattr(library, "graph_for", graph_for)
+    async with SessionLocal() as db:
+        src = LinkedSource(
+            workspace_id=ws,
+            connected_by=owner,
+            connected_by_name="Owner",
+            provider="sharepoint",
+            drive_id="site-1",
+            item_id="list-1",
+            is_folder=True,
+            name="Checklist Harian",
+            web_url=LIST_URL,
+            status="error",
+        )
+        db.add(src)
+        await db.commit()
+        sid = src.id
+    async with SessionLocal() as db:
+        res = await library.sync_source(db, sid)
+    assert (res.status, res.read) == ("ready", 1)
+    async with SessionLocal() as db:
+        s = await db.get(LinkedSource, sid)
+        assert (s.provider, s.is_folder, s.status) == ("sharepoint_list", False, "ready")

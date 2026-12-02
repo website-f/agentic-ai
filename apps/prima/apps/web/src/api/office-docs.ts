@@ -644,6 +644,21 @@ export function looksLikeLink(raw: string): boolean {
   }
 }
 
+/**
+ * P171 (Fitri, 2 Dec 2026: "SharePoint links are detected, but OneDrive links are not"): what kind of link was pasted, to
+ * say so under the box before it is checked. `onedrive_personal` (onedrive.live.com, 1drv.ms) opens only with a personal
+ * Microsoft account; the office decides everything else.
+ */
+export type LinkKind = 'sharepoint' | 'sharepoint_list' | 'onedrive' | 'onedrive_personal';
+export function linkKind(raw: string): LinkKind | null {
+  if (!looksLikeLink(raw)) return null;
+  const u = new URL(raw.trim());
+  const host = u.hostname.toLowerCase();
+  if (host === 'onedrive.live.com' || host === '1drv.ms') return 'onedrive_personal';
+  if (/\/lists\//i.test(u.pathname) || u.pathname.startsWith('/:l:/')) return 'sharepoint_list';
+  return host.endsWith('-my.sharepoint.com') ? 'onedrive' : 'sharepoint';
+}
+
 export const linkedApi = {
   list: () => officeFetch<LinkedList>('GET', LINKED),
   files: (sourceId: string) => officeFetch<LinkedFile[]>('GET', `${LINKED}/${id(sourceId)}/files`),
@@ -663,6 +678,8 @@ export const linkedApi = {
   msAccount: () => officeFetch<MsAccountLite>('GET', '/api/integrations/microsoft/account'),
   /** Microsoft 365 sign-in that also asks to read files (read only); the browser then goes to `url`. */
   msConnectWithFiles: () => officeFetch<{ url: string }>('POST', '/api/integrations/microsoft/connect', { with_files: true }),
+  /** P171: a personal Microsoft account (Outlook.com, Hotmail) signs in again, or is added, allowing it to read its OneDrive. */
+  msConnectPersonalOneDrive: () => officeFetch<{ url: string }>('POST', '/api/integrations/microsoft/connect', { with_files: true, onedrive_personal: true }),
 };
 
 /** The agents a document can be filtered by (GET /api/agents; only what the filter needs). */

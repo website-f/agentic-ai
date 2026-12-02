@@ -290,6 +290,7 @@ export type CreditBoard = R<'creditBoard'>;
 export type CreditLoanInput = Parameters<PrimaService['addCreditLoan']>[2];
 export type CreditCorrectionInput = Parameters<PrimaService['creditCorrectRecord']>[2];
 export type PurBoard = R<'purBoard'>;
+export type PurStoreItems = R<'purStoreItems'>;
 export type UniformRequests = R<'uniformRequests'>;
 export type ItemBoard = Awaited<ReturnType<PrimaService['items']['board']>>;
 export type ItemPassport = Awaited<ReturnType<PrimaService['items']['resolve']>>;
@@ -1073,6 +1074,7 @@ export interface Api extends ConnectionsClient, ExtractionClient, DraftHelpClien
   addGovMandate(companyId: string, input: GovMandateInput): Promise<unknown>;
   govMandateStep(id: string, action: 'confirm' | 'verify' | 'terminate', body: { resolutionRef?: string; note?: string }): Promise<unknown>;
   raisePurRequest(companyId: string, input: PurRequestInput): Promise<unknown>;
+  purStoreItems(companyId: string): Promise<PurStoreItems>;
   purStep(
     id: string,
     action: 'quote' | 'online' | 'submit' | 'approve' | 'reject' | 'reopen' | 'order' | 'receive' | 'invoice' | 'post' | 'pay_online' | 'urgent_seen' | 'cancel' | 'return_open' | 'return_replaced' | 'return_credited',

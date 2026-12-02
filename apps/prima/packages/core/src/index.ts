@@ -95,6 +95,7 @@ export * from './branches';
 export * from './assets';
 export * from './records';
 export * from './purchase';
+export * from './procurement-flow';
 export * from './websites';
 export * from './websites-connectors';
 export * from './it-tender';

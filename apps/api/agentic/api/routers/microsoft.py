@@ -231,6 +231,31 @@ class ConnectIn(BaseModel):
     # P168: which of the person's own accounts gets the shared mailboxes or Copilot (an extra
     # work account too). None: the main one, or the work account beside a personal main one.
     account_id: str | None = Field(default=None, max_length=40)
+    # P171: let a personal Microsoft account read its OneDrive (the Library's personal OneDrive
+    # links): the person's personal account signs in again, or a new one is added beside the
+    # main one.
+    onedrive_personal: bool = False
+
+
+async def _personal_onedrive_account(
+    db: AsyncSession, principal: Principal
+) -> MicrosoftAccount | None:
+    """P171: the person's personal Microsoft account (main or extra) to allow OneDrive on: one
+    that already may read files, else the first connected one, else any; None: none yet."""
+    mine = [
+        a
+        for a in await access.accounts_of(db, principal.workspace_id, principal.user.id)
+        if graph.is_personal_account(a) and a.status != "pending"
+    ]
+    for ok in (
+        lambda a: auth.has_scope(a.scopes or "", app.FILES_SCOPES[0]),
+        lambda a: a.status in access.USABLE_ACCOUNT,
+        lambda a: True,
+    ):
+        found = next((a for a in mine if ok(a)), None)
+        if found is not None:
+            return found
+    return None
 
 
 async def _target_account(
@@ -275,7 +300,11 @@ async def microsoft_connect(
             "connect Outlook.",
         )
     base = _base(request)
-    target = await _target_account(db, principal, body)
+    personal_files = bool(body and body.onedrive_personal)
+    if personal_files:
+        target = await _personal_onedrive_account(db, principal)
+    else:
+        target = await _target_account(db, principal, body)
     try:
         url = await auth.auth_url(
             db,
@@ -290,6 +319,7 @@ async def microsoft_connect(
             personal=bool(body and body.personal),
             with_shared_mail=bool(body and body.with_shared_mail),
             account=target,
+            onedrive_personal=personal_files,
         )
     except NotConfigured as e:
         raise api_error(status.HTTP_409_CONFLICT, "not_configured", str(e)) from e
