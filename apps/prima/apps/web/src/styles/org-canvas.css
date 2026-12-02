@@ -1775,3 +1775,10 @@ button.oc-team-open:focus-visible strong {
     height: 26px;
   }
 }
+
+/* P164: a Prima unit with no chart box gets one, like the other departments. */
+.oc-setup {
+  margin-top: 8px;
+  justify-self: start;
+  white-space: normal;
+}

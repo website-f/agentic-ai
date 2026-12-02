@@ -380,6 +380,15 @@ const PRIMA_TO_UNIT: Record<string, string> = {
   d_marketing: 'dept_marketing',
 };
 
+/** A unit's name without a note in brackets and without a company suffix: "Sasa Team (private operations)" and
+ * "Sasa Team Sdn Bhd" are both "sasa team". */
+function baseName(s: string | null | undefined): string {
+  return norm((s ?? '').replace(/\([^)]*\)/g, ' '))
+    .replace(/\b(sdn bhd|sdn berhad|berhad|bhd|plt)\b/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
 function matchPrima(prima: PrimaUnit[], m: Model): { byUnit: Map<string, PrimaUnit[]>; rest: PrimaUnit[] } {
   const byUnit = new Map<string, PrimaUnit[]>();
   const rest: PrimaUnit[] = [];
@@ -389,6 +398,14 @@ function matchPrima(prima: PrimaUnit[], m: Model): { byUnit: Map<string, PrimaUn
     hit ??= m.s.units.find((u) => names.includes(norm(u.name)) || names.includes(norm(u.name_ms)));
     if (!hit && pu.key.startsWith('c_'))
       hit = m.s.units.find((u) => u.kind === 'company' && names.some((n) => n.length >= 5 && (norm(u.name).startsWith(n) || n.startsWith(norm(u.name)))));
+    if (!hit) {
+      // P164 (Fitri, 2 Dec 2026: "why is this not like the others? I can't add members"): Prima's "Goodwill Empire
+      // (government operations)" is the chart's "Goodwill Empire Sdn Bhd". Compared without a note in brackets and
+      // without Sdn Bhd / Bhd / Berhad, and only when exactly one unit has that name.
+      const bases = [pu.label, pu.standardLabel ?? ''].map(baseName).filter((b) => b.length >= 5);
+      const found = m.s.units.filter((u) => bases.includes(baseName(u.name)) || (!!u.name_ms && bases.includes(baseName(u.name_ms))));
+      if (found.length === 1) hit = found[0];
+    }
     if (hit) push(byUnit, hit.id, pu);
     else rest.push(pu);
   }
@@ -520,6 +537,14 @@ export function StructureTree({ st, prima }: { st: StructureState; prima: PrimaB
   const m = st.model!;
   const { x, act, rest } = useTreeX(st, prima);
   const roots = m.subUnits.get('') ?? [];
+  // P164: a Prima unit the chart has no box for gets one (a department under the group at the top), named the same
+  // so it joins up: roles, people, adding members and reporting lines like every other department.
+  const setUp = () =>
+    void act.run(async () => {
+      const under = roots.length === 1 ? roots[0].id : null;
+      for (const u of rest) await structure.addUnit({ name: u.label.slice(0, 120), kind: u.key.startsWith('c_') ? 'company' : 'department', parent_id: under });
+      return rest.length;
+    }, (n) => (n === 1 ? '1 unit set up like the other departments.' : `${n} units set up like the other departments.`));
   return (
     <div className="oc-struct">
       {act.error && (
@@ -544,6 +569,11 @@ export function StructureTree({ st, prima }: { st: StructureState; prima: PrimaB
                 <div className="oc-box-text">
                   <strong className="oc-name">Other Prima units</strong>
                   <span className="oc-role">Departments and central companies kept in Prima</span>
+                  {x.edit && (
+                    <button type="button" className="btn btn-sm btn-primary oc-setup" disabled={act.busy} aria-busy={act.busy || undefined} onClick={setUp}>
+                      {act.busy ? 'Setting up…' : 'Set up like the other departments'}
+                    </button>
+                  )}
                 </div>
               </div>
               {prima.onUnitEdit && (

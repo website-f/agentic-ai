@@ -9131,6 +9131,10 @@ const ROWS: Row[] = [
   ['Work email set', 'E-mel kerja ditetapkan', null],
   ['Work or school account', 'Akaun kerja atau sekolah', null],
   ['their report', 'laporan mereka', null],
+  // P164: Prima units the chart had no box for
+  ['Set up like the other departments', 'Sediakan seperti jabatan lain', null],
+  ['Setting up…', 'Sedang menyediakan…', null],
+  ['1 unit set up like the other departments.', '1 unit disediakan seperti jabatan lain.', null],
   // P161: the Microsoft 365 accounts people bound, by domain and by account
   ['Microsoft 365 work accounts', 'Akaun kerja Microsoft 365', null],
   ['Microsoft 365 account domain', 'Domain akaun Microsoft 365', null],
@@ -9838,6 +9842,7 @@ const PATTERNS: Pat[] = [
   [/^Add a role under (.+)$/, (m, x) => (x ? `Tambah role di bawah ${m[1]}` : `Tambah jawatan di bawah ${m[1]}`)],
   [/^(\d+) placed\.$/, (m, x) => (x ? `${m[1]} dah diletak.` : `${m[1]} diletakkan.`)],
   [/^(\d+) placed, (\d+) skipped\.$/, (m, x) => (x ? `${m[1]} dah diletak, ${m[2]} dilangkau.` : `${m[1]} diletakkan, ${m[2]} dilangkau.`)],
+  [/^(\d+) units set up like the other departments\.$/, (m) => `${m[1]} unit disediakan seperti jabatan lain.`],
   // P161: counted phrases on Sign-in and usage's Microsoft 365 work accounts
   [/^(\d+) of (\d+) people bound a Microsoft 365 account\. Pick a domain or an account to see who bound it\.$/, (m) => `${m[1]} daripada ${m[2]} orang telah mengikat akaun Microsoft 365. Pilih domain atau akaun untuk melihat siapa yang mengikatnya.`],
   [/^Accounts bound by more than one person \((\d+)\)$/, (m) => `Akaun yang diikat oleh lebih daripada seorang (${m[1]})`],
