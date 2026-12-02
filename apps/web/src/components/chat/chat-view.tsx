@@ -35,6 +35,7 @@ import { workKeys, type Agent } from "@/lib/work";
 
 import { readPick, savePick, type Pick } from "@/lib/voice";
 
+import { AttachButton, type ChatAttachment, PendingAttachments, pastedFiles, SentAttachments, useChatAttachments } from "./attachments";
 import { clearAsk, peekAsk, taskIdIn } from "./links";
 import { ReplyLanguage } from "./reply-language";
 import { type Recalled, Remembered } from "./remembered";
@@ -46,11 +47,14 @@ export interface ChatMessage {
   id: number | string;
   role: "user" | "assistant";
   content: string;
-  meta?: { provider?: string; model?: string; tools?: string[]; budget?: boolean; recalled?: Recalled[]; lesson?: NotedLesson } | null;
+  meta?: { provider?: string; model?: string; tools?: string[]; budget?: boolean; recalled?: Recalled[]; lesson?: NotedLesson; attachments?: ChatAttachment[] } | null;
   created_at?: string;
 }
 
 export interface ChatReply { session_id: string; reply: string; provider?: string; model?: string; tools_used: string[] }
+
+/** One message on its way: the words and the files attached to it. */
+interface Outgoing { text: string; files: ChatAttachment[] }
 
 /** A one-tap question. A prompt with a <placeholder> fills the box instead of sending. */
 export interface QuickPrompt { label: string; prompt: string }
@@ -169,20 +173,24 @@ export function ChatView({
   // answer replaces it when it is done.
   const [live, setLive] = useState<Live>(EMPTY_LIVE);
   const streamed = useRef<string | null>(null);
+  // P159: files going with the next message (uploaded to my workspace first).
+  const attach = useChatAttachments();
+  const [dragging, setDragging] = useState(false);
   const send = useMutation({
-    mutationFn: async (text: string): Promise<ChatReply> => {
+    mutationFn: async ({ text, files }: Outgoing): Promise<ChatReply> => {
       streamed.current = null;
       setLive(EMPTY_LIVE);
-      return streamChat(agent.id, { message: text, session_id: current, ...(replyIn ? { reply_in: replyIn } : {}) }, {
+      const body = { message: text, session_id: current, ...(replyIn ? { reply_in: replyIn } : {}), ...(files.length ? { file_ids: files.map((f) => f.id) } : {}) };
+      return streamChat(agent.id, body, {
         start: (id) => {
           streamed.current = id;
         },
         live: setLive,
       });
     },
-    onMutate: (text) => {
+    onMutate: ({ text, files }) => {
       setAsked(text);
-      setLocal((l) => [...l, { id: `u${Date.now()}`, role: "user", content: text }]);
+      setLocal((l) => [...l, { id: `u${Date.now()}`, role: "user", content: text, meta: files.length ? { attachments: files } : null }]);
     },
     onSuccess: async (r) => {
       if (!current && picks[""]) {
@@ -198,7 +206,7 @@ export function ChatView({
       setAnnounce(tr("{name} replied: {text}", { name: agent.name, text: r.reply.slice(0, 600) }));
       onReply?.(r);
     },
-    onError: (e, text) => {
+    onError: (e, { text, files }) => {
       const lost = !(e instanceof ApiError) || e.status === 0 || e.status === 504 || (e.status >= 500 && e.code !== "no_model_available");
       if (lost) {
         // The message reached the server and the agent is still on it: watch for the answer.
@@ -215,8 +223,9 @@ export function ChatView({
       }
       toast.error(errorMessage(e));
       setLocal((l) => l.slice(0, -1));
-      // Nothing typed is lost: the message goes back in the box.
+      // Nothing typed is lost: the message (and its files) go back in the box.
       setDraft((d) => (d.trim() ? d : text));
+      if (files.length) attach.set((xs) => [...files.filter((f) => !xs.some((x) => x.id === f.id)), ...xs]);
     },
     onSettled: () => setLive(EMPTY_LIVE),
   });
@@ -356,11 +365,17 @@ export function ChatView({
   };
 
   const submit = (text = draft) => {
-    const said = text.trim();
-    if (!said || working || locked) return;
+    const files = attach.items;
+    const said = text.trim() || (files.length ? tr("Please read the attached files.") : "");
+    if (!said || working || locked || attach.busy) return;
     setDraft("");
+    attach.clear();
     stick.current = true;
-    send.mutate(said);
+    send.mutate({ text: said, files });
+  };
+  const onFiles = (files: File[]) => {
+    if (locked || !files.length) return;
+    void attach.add(files);
   };
   const runPrompt = (p: QuickPrompt) => {
     if (p.prompt.includes("<")) {
@@ -375,7 +390,7 @@ export function ChatView({
     clearAsk(agent.id);
     if (opening && !opening.includes("<") && !locked) {
       stick.current = true;
-      send.mutate(opening);
+      send.mutate({ text: opening, files: [] });
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once, on open
   }, []);
@@ -446,7 +461,26 @@ export function ChatView({
         </aside>
       ) : null}
 
-      <main className="relative flex min-w-0 flex-1 flex-col">
+      <main className="relative flex min-w-0 flex-1 flex-col"
+        onDragOver={(e) => {
+          if (locked || !e.dataTransfer.types.includes("Files")) return;
+          e.preventDefault();
+          if (!dragging) setDragging(true);
+        }}
+        onDragLeave={(e) => {
+          if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDragging(false);
+        }}
+        onDrop={(e) => {
+          if (locked || !e.dataTransfer.files.length) return;
+          e.preventDefault();
+          setDragging(false);
+          onFiles(Array.from(e.dataTransfer.files));
+        }}>
+        {dragging ? (
+          <div aria-hidden className="pointer-events-none absolute inset-2 z-30 grid place-items-center rounded-[var(--radius-lg)] border-2 border-dashed border-accent bg-accent-soft/70 text-[14px] font-medium text-accent">
+            {t("Drop files to attach them")}
+          </div>
+        ) : null}
         <header className="flex h-14 shrink-0 items-center gap-1 border-b border-border px-1.5 sm:gap-2 sm:px-3">
           {onBack ? (
             <Button size="icon" variant="ghost" onClick={onBack} aria-label={t("Back")} title={t("Back (Esc)")}>
@@ -537,7 +571,10 @@ export function ChatView({
                 return [
                   <motion.li key={m.id} initial={reduce ? false : { opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} className={cn("flex min-w-0 gap-3", m.role === "user" && "justify-end")}>
                     {m.role === "user" ? (
-                      <div className="max-w-[85%] rounded-[var(--radius-lg)] rounded-br-sm bg-accent px-4 py-2.5 text-[14.5px] leading-relaxed break-words whitespace-pre-wrap text-accent-fg">{m.content}</div>
+                      <div className="max-w-[85%] min-w-0 rounded-[var(--radius-lg)] rounded-br-sm bg-accent px-4 py-2.5 text-[14.5px] leading-relaxed break-words whitespace-pre-wrap text-accent-fg">
+                        {m.content}
+                        <SentAttachments items={m.meta?.attachments ?? []} onAccent />
+                      </div>
                     ) : (
                       <Reply m={m} agent={agent} canTask={canWrite && !inactive} onTask={() => makeTask(m.content, question)} onCopy={copy} />
                     )}
@@ -595,7 +632,9 @@ export function ChatView({
               ))}
             </div>
           ) : null}
+          <PendingAttachments items={attach.items} busy={attach.busy} onRemove={attach.remove} />
           <form data-guide="chat.composer" className="mx-auto flex w-full max-w-[808px] items-end gap-2 px-3 py-2.5 sm:px-6 sm:py-3" onSubmit={(e) => { e.preventDefault(); submit(); }}>
+            <AttachButton onFiles={onFiles} disabled={locked} />
             <label htmlFor={`chat-${agent.id}`} className="sr-only">{t("Message {name}", { name: agent.name })}</label>
             <textarea
               ref={box}
@@ -603,6 +642,12 @@ export function ChatView({
               value={draft}
               rows={1}
               onChange={(e) => setDraft(e.target.value)}
+              onPaste={(e) => {
+                const files = pastedFiles(e);
+                if (!files.length) return;
+                e.preventDefault();
+                onFiles(files);
+              }}
               onKeyDown={(e) => {
                 if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
                   e.preventDefault();
@@ -616,7 +661,7 @@ export function ChatView({
             />
             <VoiceInput round disabled={locked}
               onText={(said) => { setDraft((d) => (d.trim() ? `${d.trimEnd()} ${said}` : said)); box.current?.focus(); }} />
-            <Button type="submit" size="icon" className="size-11 rounded-full" disabled={!draft.trim() || working || locked} aria-label={t("Send")}>
+            <Button type="submit" size="icon" className="size-11 rounded-full" disabled={(!draft.trim() && !attach.items.length) || working || locked || attach.busy > 0} aria-label={t("Send")}>
               <PaperPlaneRightIcon size={18} weight="fill" />
             </Button>
           </form>

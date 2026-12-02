@@ -357,6 +357,9 @@ class UsageOut(BaseModel):
     personal_domains: list[str] = Field(default_factory=list)
 
 
+WORK_EMAIL_TEXT = {"set": "Set", "none": "Not set"}
+
+
 class UsageQuery:
     """The list's filters (and the exports')."""
 
@@ -372,18 +375,18 @@ class UsageQuery:
         q: str = Query(default="", max_length=200),
         company: str = Query(default="", max_length=LIST_MAX),
         department: str = Query(default="", max_length=LIST_MAX),
-        role: str = Query(default="", max_length=20),
-        access: str = Query(default="", max_length=20),
-        status_: str = Query(default="", alias="status", max_length=30),
-        state: str = Query(default="", max_length=30),
-        issue: str = Query(default="", max_length=30),
-        twofa: str = Query(default="", max_length=20),
-        microsoft: str = Query(default="", max_length=5),
-        seen: str = Query(default="", max_length=10),
-        email_kind: str = Query(default="", max_length=10),
+        role: str = Query(default="", max_length=LIST_MAX),
+        access: str = Query(default="", max_length=LIST_MAX),
+        status_: str = Query(default="", alias="status", max_length=LIST_MAX),
+        state: str = Query(default="", max_length=LIST_MAX),
+        issue: str = Query(default="", max_length=LIST_MAX),
+        twofa: str = Query(default="", max_length=LIST_MAX),
+        microsoft: str = Query(default="", max_length=LIST_MAX),
+        seen: str = Query(default="", max_length=LIST_MAX),
+        email_kind: str = Query(default="", max_length=LIST_MAX),
         domain: str = Query(default="", max_length=LIST_MAX),
-        m365: str = Query(default="", max_length=10),
-        work_email: str = Query(default="", max_length=10),
+        m365: str = Query(default="", max_length=LIST_MAX),
+        work_email: str = Query(default="", max_length=LIST_MAX),
         sort: str = Query(default="name", max_length=20),
         dir: str = Query(default="asc", max_length=4),
         page: int = Query(default=1, ge=1, le=100_000),
@@ -395,18 +398,21 @@ class UsageQuery:
         self.q = q.strip().lower()
         self.company = _list(company)
         self.department = _list(department)
-        self.role = role
-        self.access = access
-        self.status = status_
-        self.state = state
-        self.issue = issue
-        self.twofa = twofa
-        self.microsoft = microsoft
-        self.seen = seen
-        self.email_kind = email_kind if email_kind in EMAIL_KINDS else ""
+        # P159 (Fitri, 2 Dec 2026: "multi select ... never signed in and switched off only"): each
+        # filter is a comma list; within one the picks add up (any of them), across them they
+        # narrow.
+        self.role = _list(role)
+        self.access = [a for a in _list(access) if a in ("agentic", "prima_only")]
+        self.status = [x for x in _list(status_) if x in STATUSES]
+        self.state = [x for x in _list(state) if x in STATES]
+        self.issue = [x for x in _list(issue) if x in ISSUES]
+        self.twofa = [x for x in _list(twofa) if x in ("on", "required_not_set", "off")]
+        self.microsoft = [x for x in _list(microsoft) if x in ("yes", "no")]
+        self.seen = [x for x in _list(seen) if x in ("today", "7d", "30d", "older", "never")]
+        self.email_kind = [x for x in _list(email_kind) if x in EMAIL_KINDS]
         self.domains = _list(domain, lower=True)
-        self.m365 = m365 if m365 in M365_FILTERS else ""
-        self.work_email = work_email if work_email in ("set", "none") else ""
+        self.m365 = [x for x in _list(m365) if x in M365_FILTERS]
+        self.work_email = [x for x in _list(work_email) if x in ("set", "none")]
         self.sort = sort if sort in SORTS else "name"
         self.desc = dir == "desc"
         self.page = page
@@ -498,9 +504,9 @@ def _member_where(principal: Principal, f: UsageQuery) -> list[Any]:
             parts.append(Membership.department_id.is_(None))
         where.append(or_(*parts))
     if f.role:
-        where.append(Membership.role == f.role)
-    if f.access in ("agentic", "prima_only"):
-        where.append(Membership.access == f.access)
+        where.append(Membership.role.in_(f.role))
+    if f.access:
+        where.append(Membership.access.in_(f.access))
     return where
 
 
@@ -777,32 +783,36 @@ def _seen_ok(r: UsageRow, seen: str, ctx: _Ctx) -> bool:
 
 
 def _filtered(rows: list[UsageRow], f: UsageQuery, ctx: _Ctx) -> list[UsageRow]:
+    """Each filter keeps the rows matching ANY of its picks; every filter must hold."""
     out = rows
-    if f.status in STATUSES:
-        out = [r for r in out if f.status in r.statuses]
-    if f.state in STATES:
-        out = [r for r in out if r.state == f.state]
-    if f.issue in ISSUES:
-        out = [r for r in out if f.issue in r.issues]
-    if f.twofa in ("on", "required_not_set", "off"):
-        out = [r for r in out if r.two_factor == f.twofa]
-    if f.microsoft in ("yes", "no"):
-        out = [r for r in out if r.microsoft_linked == (f.microsoft == "yes")]
-    if f.seen in ("today", "7d", "30d", "older", "never"):
-        out = [r for r in out if _seen_ok(r, f.seen, ctx)]
+    if f.status:
+        out = [r for r in out if set(f.status) & set(r.statuses)]
+    if f.state:
+        out = [r for r in out if r.state in f.state]
+    if f.issue:
+        out = [r for r in out if set(f.issue) & set(r.issues)]
+    if f.twofa:
+        out = [r for r in out if r.two_factor in f.twofa]
+    if f.microsoft:
+        out = [r for r in out if ("yes" if r.microsoft_linked else "no") in f.microsoft]
+    if f.seen:
+        out = [r for r in out if any(_seen_ok(r, s, ctx) for s in f.seen)]
     if f.email_kind:
-        out = [r for r in out if r.email_kind == f.email_kind]
+        out = [r for r in out if r.email_kind in f.email_kind]
     if f.domains:
         wanted = set(f.domains)
         out = [r for r in out if r.email_domain in wanted]
-    if f.m365 == "has":
-        out = [r for r in out if r.ms_accounts > 0]
-    elif f.m365 == "none":
-        out = [r for r in out if r.ms_accounts == 0]
-    elif f.m365 == "trouble":
-        out = [r for r in out if r.ms_trouble > 0]
+    if f.m365:
+
+        def m365_of(r: UsageRow) -> set[str]:
+            got = {"has" if r.ms_accounts > 0 else "none"}
+            if r.ms_trouble > 0:
+                got.add("trouble")
+            return got
+
+        out = [r for r in out if m365_of(r) & set(f.m365)]
     if f.work_email:
-        out = [r for r in out if bool(r.work_email) == (f.work_email == "set")]
+        out = [r for r in out if ("set" if r.work_email else "none") in f.work_email]
     return out
 
 
@@ -1096,18 +1106,18 @@ async def members_usage_xlsx(
             ("Search", f.q),
             ("Company", ", ".join(f.company)),
             ("Department", ", ".join(f.department)),
-            ("Role", ROLE_TEXT.get(f.role, f.role)),
-            ("Access", f.access),
-            ("Status", f.status),
-            ("State", STATE_TEXT.get(f.state, f.state)),
-            ("Issue", ISSUE_TEXT.get(f.issue, f.issue)),
-            ("Two-step sign-in", f.twofa),
-            ("Microsoft linked", f.microsoft),
-            ("Last seen", f.seen),
-            ("Sign-in email", EMAIL_KIND_TEXT.get(f.email_kind, "")),
+            ("Role", ", ".join(ROLE_TEXT.get(x, x) for x in f.role)),
+            ("Access", ", ".join(f.access)),
+            ("Status", ", ".join(f.status)),
+            ("State", ", ".join(STATE_TEXT.get(x, x) for x in f.state)),
+            ("Issue", ", ".join(ISSUE_TEXT.get(x, x) for x in f.issue)),
+            ("Two-step sign-in", ", ".join(f.twofa)),
+            ("Microsoft linked", ", ".join(f.microsoft)),
+            ("Last seen", ", ".join(f.seen)),
+            ("Sign-in email", ", ".join(EMAIL_KIND_TEXT.get(x, x) for x in f.email_kind)),
             ("Email domain", ", ".join(f.domains)),
-            ("Microsoft 365", M365_TEXT.get(f.m365, "")),
-            ("Work email", {"set": "Set", "none": "Not set"}.get(f.work_email, "")),
+            ("Microsoft 365", ", ".join(M365_TEXT.get(x, x) for x in f.m365)),
+            ("Work email", ", ".join(WORK_EMAIL_TEXT.get(x, x) for x in f.work_email)),
         )
         if value
     ]

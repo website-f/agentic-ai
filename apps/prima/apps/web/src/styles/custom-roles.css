@@ -1,0 +1,168 @@
+/* P159: custom roles on Roles and access (views/office/CustomRoles.tsx) and on a member's page. Prima's tokens only. */
+.cr-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+}
+.cr-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px 12px;
+  padding: 12px 0;
+  min-width: 0;
+}
+.cr-row + .cr-row {
+  border-top: 1px solid var(--line);
+}
+.cr-main {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  flex: 1 1 240px;
+  min-width: 0;
+}
+.cr-main b {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.cr-facts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+}
+.cr-count {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--muted);
+}
+.cr-on {
+  color: var(--ok);
+}
+.cr-off {
+  color: var(--warn);
+}
+.cr-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.cr-actions .btn {
+  min-height: 40px;
+}
+
+/* The editor (in a drawer) */
+.cr-editor {
+  min-width: 0;
+}
+.cr-part {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+.cr-part > p {
+  margin: 0;
+}
+.cr-docs {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--line);
+  border-radius: var(--r);
+  background: var(--surface);
+}
+.cr-doc {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  padding: 8px 12px;
+  cursor: pointer;
+}
+.cr-doc + .cr-doc {
+  border-top: 1px solid var(--line);
+}
+.cr-screens {
+  list-style: none;
+  margin: 6px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+}
+.cr-screen {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 10px;
+  padding: 6px 0;
+  min-width: 0;
+}
+.cr-screen + .cr-screen {
+  border-top: 1px solid var(--line);
+}
+.cr-screen-tick {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 40px;
+  width: 100%;
+  cursor: pointer;
+}
+.cr-seg {
+  display: inline-flex;
+  flex: none;
+  border: 1px solid var(--line);
+  border-radius: var(--r);
+  overflow: hidden;
+}
+.cr-seg button {
+  min-height: 40px;
+  min-width: 56px;
+  padding: 0 10px;
+  font: inherit;
+  font-size: 0.85rem;
+  color: var(--ink);
+  background: var(--surface);
+  border: 0;
+  cursor: pointer;
+}
+.cr-seg button + button {
+  border-left: 1px solid var(--line);
+}
+.cr-seg button[aria-checked='true'] {
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-weight: 600;
+}
+.cr-seg button:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
+}
+.cr-sticky {
+  position: sticky;
+  bottom: 0;
+  padding: 10px 0;
+  background: var(--surface);
+  border-top: 1px solid var(--line);
+}
+
+/* A member's page: the custom role they follow */
+.cr-follows {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--r);
+  background: var(--surface-2);
+  min-width: 0;
+}
+.cr-follows p {
+  margin: 0;
+}

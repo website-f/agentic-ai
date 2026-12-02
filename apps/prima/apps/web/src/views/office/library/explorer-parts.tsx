@@ -15,6 +15,7 @@ import {
   RowsIcon,
   SortAscendingIcon,
   SquaresFourIcon,
+  TrashIcon,
   XIcon,
 } from '@phosphor-icons/react';
 import { ErrorNotice, useLoad } from '../../../ui';
@@ -325,24 +326,75 @@ export function ViewSwitch({ layout, onChange, phone }: { layout: Layout; onChan
 
 // ---------- dialogs ----------
 
-/** A folder with files in it is not deleted: say why and what to do. */
-export function NotEmptyDialog({ folder, onClose, onOpen }: { folder: { name: string; path: string; files: number }; onClose: () => void; onOpen: (path: string) => void }) {
+/** Folders with more files than this ask for the folder's name to be typed before everything in it is deleted. */
+export const TYPE_TO_DELETE_OVER = 20;
+
+/**
+ * A folder with files in it is not deleted by the plain Delete: say why and what to do. P159 (owner, 2 Dec 2026: "add
+ * one more button 'confirm delete' so they won't need to go in and delete one by one the files"): "Delete the folder and
+ * its files" deletes every file in it the person may delete, then the folder; over TYPE_TO_DELETE_OVER files the
+ * folder's name is typed first. What they may not delete stays, and the message says so.
+ */
+export function NotEmptyDialog({
+  folder,
+  onClose,
+  onOpen,
+  onDeleteAll,
+}: {
+  folder: { name: string; path: string; files: number };
+  onClose: () => void;
+  onOpen: (path: string) => void;
+  /** Delete everything (absent: the person may not change files here). Resolves false when nothing was done. */
+  onDeleteAll?: () => Promise<boolean>;
+}) {
+  const [typed, setTyped] = useState('');
+  const [busy, setBusy] = useState(false);
+  const mustType = folder.files > TYPE_TO_DELETE_OVER;
+  const typedOk = !mustType || typed.trim().toLowerCase() === folder.name.trim().toLowerCase();
+  const n = folder.files;
   return (
-    <DialogShell title={<>
-      <span data-no-translate>{folder.name}</span> is not empty
-    </>} onClose={onClose}>
+    <DialogShell
+      title={
+        <>
+          <span data-no-translate>{folder.name}</span> is not empty
+        </>
+      }
+      busy={busy}
+      onClose={onClose}
+    >
       <p className="muted small">
-        {folder.files === 1
-          ? 'It still holds 1 file. Only an empty folder can be deleted, so nothing is lost by accident. Move the file elsewhere or delete it, then delete the folder.'
-          : `It still holds ${folder.files} files. Only an empty folder can be deleted, so nothing is lost by accident. Move the files elsewhere or delete them, then delete the folder.`}
+        {n === 1
+          ? 'It still holds 1 file. Move it elsewhere first, or delete the folder with the file in it.'
+          : `It still holds ${n} files. Move them elsewhere first, or delete the folder with everything in it.`}
       </p>
+      {onDeleteAll && (
+        <div className="lib-delete-all">
+          <p className="small">Deleted files cannot be brought back. Files you may not delete, and files held back for review, stay in the folder.</p>
+          {mustType && (
+            <label className="field">
+              <span className="label">
+                Type <b data-no-translate>{folder.name}</b> to confirm
+              </span>
+              <input
+                className="input"
+                value={typed}
+                autoComplete="off"
+                spellCheck={false}
+                aria-invalid={typed.length > 0 && !typedOk ? true : undefined}
+                onChange={(e) => setTyped(e.target.value)}
+              />
+            </label>
+          )}
+        </div>
+      )}
       <div className="dt-dialog-actions">
-        <button type="button" className="btn" onClick={onClose}>
-          OK
+        <button type="button" className="btn" disabled={busy} onClick={onClose}>
+          Cancel
         </button>
         <button
           type="button"
-          className="btn btn-primary"
+          className="btn"
+          disabled={busy}
           onClick={() => {
             onOpen(folder.path);
             onClose();
@@ -350,6 +402,21 @@ export function NotEmptyDialog({ folder, onClose, onOpen }: { folder: { name: st
         >
           <FolderOpenIcon size={15} aria-hidden="true" /> Open the folder
         </button>
+        {onDeleteAll && (
+          <button
+            type="button"
+            className="btn btn-danger"
+            disabled={busy || !typedOk}
+            onClick={async () => {
+              setBusy(true);
+              const ok = await onDeleteAll();
+              setBusy(false);
+              if (ok) onClose();
+            }}
+          >
+            <TrashIcon size={15} aria-hidden="true" /> {busy ? 'Deleting…' : n === 1 ? 'Delete the folder and its file' : `Delete the folder and its ${n} files`}
+          </button>
+        )}
       </div>
     </DialogShell>
   );

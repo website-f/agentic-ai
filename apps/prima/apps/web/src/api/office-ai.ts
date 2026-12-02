@@ -7,6 +7,8 @@
  *                                          start {session_id}, delta {text}, reset, tool {name}, done {reply, ...},
  *                                          error {code, message}
  * - POST /api/desk/ask                     a job for the AI worker; make=document drafts a document for review
+ * - POST /api/desk/files?name=             P159: a file from the computer into the person's own workspace (raw
+ *                                          bytes), its id then attached to the next chat message (file_ids)
  * - POST /api/library/organize/preview     where the sorting rules would put a file (P149c)
  *
  * The agent opens Library files with read_file {file_id} (agents/doc_tools.py) and finds them with search_documents
@@ -36,6 +38,14 @@ export type ChatEvent =
   | { t: 'tool'; name: string }
   | { t: 'done'; session_id: string; reply: string; tools_used?: string[]; message_id?: number | null }
   | { t: 'error'; code: string; message: string };
+
+/** P159: a file attached to a chat message. */
+export interface AttachedFile {
+  id: string;
+  name: string;
+  mime: string;
+  size: number;
+}
 
 export interface AskResult {
   task_id: string;
@@ -115,7 +125,7 @@ export const officeAi = {
    * One chat turn, streamed. Calls `onEvent` for every line; resolves when the stream ends. A refusal before the
    * stream starts throws an OfficeError with the office's words.
    */
-  chat: async (agentId: string, body: { message: string; session_id?: string | null }, onEvent: (e: ChatEvent) => void, signal?: AbortSignal): Promise<void> => {
+  chat: async (agentId: string, body: { message: string; session_id?: string | null; file_ids?: string[] }, onEvent: (e: ChatEvent) => void, signal?: AbortSignal): Promise<void> => {
     let res: Response;
     try {
       res = await fetch(`/api/agents/${enc(agentId)}/chat/stream`, {
@@ -123,7 +133,11 @@ export const officeAi = {
         credentials: 'same-origin',
         signal,
         headers: { accept: 'application/x-ndjson', 'content-type': 'application/json', 'x-csrf-token': officeCsrf(), 'x-lang': lang() },
-        body: JSON.stringify({ message: body.message.slice(0, 8000), session_id: body.session_id || null }),
+        body: JSON.stringify({
+          message: body.message.slice(0, 8000),
+          session_id: body.session_id || null,
+          ...(body.file_ids?.length ? { file_ids: body.file_ids.slice(0, 10) } : {}),
+        }),
       });
     } catch (e) {
       if (signal?.aborted) return;
@@ -148,6 +162,34 @@ export const officeAi = {
       },
       signal,
     );
+  },
+
+  /** P159: a file from the computer into the person's own workspace, to attach to a chat message. */
+  attach: async (file: File): Promise<AttachedFile> => {
+    let res: Response;
+    try {
+      res = await fetch(`/api/desk/files?name=${enc(file.name.slice(0, 200))}`, {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: {
+          accept: 'application/json',
+          'content-type': 'application/octet-stream',
+          'x-csrf-token': officeCsrf(),
+          'x-file-type': file.type || '',
+          'x-lang': lang(),
+        },
+        body: file,
+      });
+    } catch {
+      throw new OfficeError('Could not reach the office. Check your connection and try again.', 0, 'network');
+    }
+    const data = (await res.json().catch(() => null)) as (Partial<AttachedFile> & { message?: unknown; code?: unknown }) | null;
+    if (!res.ok || !data?.id) {
+      const said = typeof data?.message === 'string' ? data.message : '';
+      const message = said || (res.status === 413 ? 'This file is too big to upload.' : `The upload failed (${res.status}).`);
+      throw new OfficeError(message, res.status, typeof data?.code === 'string' ? data.code : '');
+    }
+    return { id: data.id, name: data.name ?? file.name, mime: data.mime ?? file.type, size: data.size ?? file.size };
   },
 
   /** A job for the AI worker. make=document: it also drafts a document, which waits in Documents for review. */

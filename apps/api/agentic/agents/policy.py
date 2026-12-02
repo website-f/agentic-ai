@@ -25,11 +25,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from ..api.scope import Scope
 from ..assistants.names import ASSISTANT_ONLY
 from ..core.config import settings
-from ..core.security import can, member_role
+from ..core.security import can
 from ..devices.core import PC_TOOLS, has_device, personal
 from ..engine import compliance
 from ..microsoft.access import MAIL_TOOLS, TEAMS_TOOLS, has_mailbox, has_teams
 from ..models import Agent, Membership
+from ..org.member_role import role_of
 from ..prima.client import TOOL_NAMES as PRIMA_TOOLS
 from ..prima.client import enabled as prima_ready
 from .tools import FOLLOWS, GLOBAL_DENY, TOOLS, check_url_arg, mode_of
@@ -120,7 +121,7 @@ async def chat_approver(db: AsyncSession, agent: Agent, user_id: str | None) -> 
     if agent.owner_user_id == user_id:
         return user_id
     m = await db.get(Membership, (agent.workspace_id, user_id))
-    if m is None or not can(member_role(m.role, m.permission_overrides), "approvals.decide"):
+    if m is None or not can(await role_of(db, m), "approvals.decide"):  # P159: custom role too
         return None
     scope = Scope.of_member(m)
     return user_id if scope.sees_agent(agent) else None

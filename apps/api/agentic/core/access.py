@@ -64,11 +64,16 @@ DOCS = ("library", "forms", "aireports")
 
 
 def docs_given(
-    access: str | None, role: str, prima_modules: Any, prima_screens: Any
+    access: str | None, role: str, prima_modules: Any, prima_screens: Any, custom: Any = None
 ) -> frozenset[str]:
-    """Which of the Library, Forms and AI reports this member has, by their Prima access."""
+    """Which of the Library, Forms and AI reports this member has, by their Prima access (P159:
+    with the screens of the custom role they follow, `custom`, unless they chose their own)."""
     if role == "owner":
         return frozenset(DOCS)
+    if custom is not None:
+        from ..prima.modules import merged  # late: prima builds on core
+
+        prima_modules, prima_screens = merged(prima_modules, prima_screens, custom)
     if prima_modules is not None:
         chosen = prima_modules if isinstance(prima_modules, list | tuple) else ()
         return frozenset(d for d in DOCS if d in chosen)

@@ -94,6 +94,11 @@ def _now() -> datetime:
 
 def to_openai(m: AgentMessage) -> dict[str, Any]:
     d: dict[str, Any] = {"role": m.role, "content": m.content}
+    if m.role == "user" and m.meta and m.meta.get("attachments"):
+        # P159: files the person attached to this message (shown as chips, read by id).
+        from .attachments import note
+
+        d["content"] = (m.content or "") + note(m.meta["attachments"])
     if m.role == "assistant" and m.tool_calls:
         d["tool_calls"] = m.tool_calls
     reasoning = (m.meta or {}).get("reasoning_content")
@@ -2385,19 +2390,26 @@ async def _chat_lesson(
 
 
 async def chat_turn(
-    db: AsyncSession, agent: Agent, session: ChatSession, text: str, pick: str | None = None
+    db: AsyncSession,
+    agent: Agent,
+    session: ChatSession,
+    text: str,
+    pick: str | None = None,
+    *,
+    attached: list[dict[str, Any]] | None = None,
 ) -> ChatReply:
     """Direct conversation. Runs in the request (no Temporal): only tools the policy allows
     outright are executed; anything needing approval is declined with a pointer to tasks.
     P36: billed to the person talking, within their daily AI allowance. P97: `pick` is the
     conversation's own reply language (en, ms or a dialect), else the person's setting.
-    P148c: timed step by step (engine/timing.py); streamed when the caller opened a sink."""
+    P148c: timed step by step (engine/timing.py); streamed when the caller opened a sink.
+    P159: `attached` = the files the person attached (agents.attachments), kept on the message."""
     own = timing.current() is None
     with (
         acting.person(session.user_id),
         timing.trace("chat", agent_id=agent.id) if own else contextlib.nullcontext(),
     ):
-        return await _chat_turn(db, agent, session, text, pick)
+        return await _chat_turn(db, agent, session, text, pick, attached)
 
 
 # P148c: memory for a chat turn may take this long (from the start of the turn) before the
@@ -2520,7 +2532,12 @@ def _cancel(*jobs: asyncio.Task[Any] | None) -> None:
 
 
 async def _chat_turn(
-    db: AsyncSession, agent: Agent, session: ChatSession, text: str, pick: str | None = None
+    db: AsyncSession,
+    agent: Agent,
+    session: ChatSession,
+    text: str,
+    pick: str | None = None,
+    attached: list[dict[str, Any]] | None = None,
 ) -> ChatReply:
     sink = stream.current()
     loop = asyncio.get_running_loop()
@@ -2536,7 +2553,14 @@ async def _chat_turn(
         stale = last is not None and datetime.now(UTC) - last > SNAPSHOT_IDLE
         if session.memory_snapshot is None or stale:
             session.memory_snapshot = await core_memory.snapshot(db, agent)
-        asked = _add(db, agent, "user", session_id=session.id, content=text)
+        asked = _add(
+            db,
+            agent,
+            "user",
+            session_id=session.id,
+            content=text,
+            meta={"attachments": attached} if attached else None,
+        )
         await db.commit()
     # P148c: the preparation runs side by side, on connections of their own: memory (from now
     # on), the limits and the work-scope check (a model call when not cached), while this

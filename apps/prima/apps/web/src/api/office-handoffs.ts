@@ -4,9 +4,11 @@
  * for other companies wait for the uploader's check, then go to that company's Library; the people who head that
  * company see what came in. The office keeps the files and decides every rule (api/routers/handoffs.py,
  * org/handoffs.py); these are typed calls only.
+ * P159: each company's reviewers (org/handoff_reviewers.py): people its heads, managers, owners or global admins pick,
+ * who are told with its heads when files are uploaded for it and may open them. IT support's changes come back held (202).
  */
 import { savedLang } from '../i18n';
-import { OfficeError, officeCsrf, officeFetch } from './office';
+import { OfficeError, officeCsrf, officeFetch, type Held } from './office';
 
 const id = encodeURIComponent;
 
@@ -34,6 +36,33 @@ export interface Handoff {
   new: boolean;
 }
 
+/** P159: a person in a reviewers list. */
+export interface PersonRef {
+  user_id: string;
+  name: string;
+  email: string;
+}
+
+/** P159: who reviews files uploaded for one company (GET /api/handoffs/reviewers/{company}). */
+export interface CompanyReviewers {
+  company_id: string;
+  company_name: string;
+  reviewers: PersonRef[];
+  /** Told anyway: its heads of department (else its managers, else owners and admins). */
+  told: PersonRef[];
+  may_edit: boolean;
+  /** Who may be picked: the company's active members. */
+  members: PersonRef[];
+}
+
+/** P159: the companies a member reviews files for (the member page). */
+export interface MemberReview {
+  user_id: string;
+  branch_ids: string[];
+  /** The companies they work in (of the ones the asker manages): what may be picked. */
+  companies: { id: string; name: string }[];
+}
+
 export interface HandoffTargets {
   allowed: boolean;
   companies: { id: string; name: string }[];
@@ -55,6 +84,13 @@ export const handoffsApi = {
   edit: (handoffId: string, body: { title?: string; company_id?: string }) => officeFetch<Handoff>('PATCH', `/api/handoffs/${id(handoffId)}`, body),
   approve: (handoffId: string) => officeFetch<Handoff>('POST', `/api/handoffs/${id(handoffId)}/approve`, {}),
   takeBack: (handoffId: string) => officeFetch<void>('DELETE', `/api/handoffs/${id(handoffId)}`, {}),
+  /** P159: a company's reviewers (403 for people who do not choose them). */
+  reviewers: (companyId: string) => officeFetch<CompanyReviewers>('GET', `/api/handoffs/reviewers/${id(companyId)}`),
+  setReviewers: (companyId: string, userIds: string[]) =>
+    officeFetch<CompanyReviewers | Held>('PUT', `/api/handoffs/reviewers/${id(companyId)}`, { user_ids: userIds }),
+  memberReview: (userId: string) => officeFetch<MemberReview>('GET', `/api/members/${id(userId)}/handoff-review`),
+  setMemberReview: (userId: string, branchIds: string[]) =>
+    officeFetch<MemberReview | Held>('PUT', `/api/members/${id(userId)}/handoff-review`, { branch_ids: branchIds }),
 
   /** One file for these companies, as raw bytes. An empty title lets the AI describe it when it reads the file. */
   upload: async (file: File, companies: string[], title: string, taskId: string | null): Promise<Handoff[]> => {

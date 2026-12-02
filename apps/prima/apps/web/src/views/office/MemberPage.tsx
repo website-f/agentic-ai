@@ -48,6 +48,7 @@ import { Card, Facts } from '../../kit';
 import { SearchSelect, type SelectOption } from '../../SearchSelect';
 import { Chip, ErrorNotice, Loading, dateLabel, useAction, useLoad } from '../../ui';
 import { DocsAccessCard } from './DocsAccess';
+import { customRoleChanges, customRoleScreens } from './CustomRoles';
 import { EmailSignin, PlaceFields, RemoveMember, ResetMicrosoft, STATUS_TONE, placeOf, placeProblem, samePlace, type Place } from './Members';
 import { AREAS as ALL_AREAS, SECTIONS as ALL_SECTIONS, type Area } from './RolesAccess';
 
@@ -152,6 +153,7 @@ export function MemberPage({ userId, onBack, backLabel }: { userId: string; onBa
           </p>
           <div className="mp-chips">
             <Chip tone="info">{roleLabel(m.role)}</Chip>
+            {m.custom_role_name && <Chip tone="info">{`Custom: ${m.custom_role_name}`}</Chip>}
             <Chip tone={STATUS_TONE[status]}>{STATUS_TEXT[status]}</Chip>
             {m.access === 'prima_only' && <Chip tone="neutral">Prima only</Chip>}
             {isMe && <Chip tone="info">You</Chip>}
@@ -176,7 +178,7 @@ export function MemberPage({ userId, onBack, backLabel }: { userId: string; onBa
         structError={struct.error}
         isMe={isMe}
       />
-      <AgenticCard key={k(m.role, m.branch_id, m.department_id, m.permission_grant, m.permission_revoke)} member={m} companies={comps} isMe={isMe} />
+      <AgenticCard key={k(m.role, m.custom_role_id, m.branch_id, m.department_id, m.permission_grant, m.permission_revoke)} member={m} companies={comps} isMe={isMe} />
       <PrimaCard key={k(m.access, m.prima_modules, m.prima_department, m.role, m.prima_add, m.prima_hide)} member={m} isMe={isMe} />
       <DocsAccessCard member={m} companies={comps} isMe={isMe} mayLibrary={mayLibrary} />
       {p.people && !isMe && <DangerCard member={m} onRemoved={onBack} />}
@@ -620,7 +622,14 @@ function AgenticCard({ member, companies, isMe }: { member: OfficeMember; compan
   const assignable = assignableRoles(p.me);
   const touchable = assignable.includes(member.role);
   const roles = touchable ? assignable : [member.role, ...assignable];
-  const [role, setRole] = useState<OfficeRole>(member.role);
+  // P159: custom roles (people who manage members put people in them; the office checks the ceilings again).
+  const customQ = useLoad(() => (p.members && member.role !== 'owner' ? office.customRoles() : Promise.resolve(null)), [p.members, member.role]);
+  const customRoles = customQ.data?.roles ?? [];
+  const startPick = member.custom_role_id ? `custom:${member.custom_role_id}` : member.role;
+  const [pick, setPick] = useState<string>(startPick);
+  const pickedCustom = pick.startsWith('custom:') ? (customRoles.find((r) => `custom:${r.id}` === pick) ?? null) : null;
+  const role: OfficeRole = pickedCustom ? pickedCustom.base_role : pick.startsWith('custom:') ? member.role : (pick as OfficeRole);
+  const followed = member.custom_role_id ? (customRoles.find((r) => r.id === member.custom_role_id) ?? null) : null;
   const start = placeOf(member);
   const [place, setPlace] = useState<Place>(start);
   const locked = !p.people
@@ -632,17 +641,41 @@ function AgenticCard({ member, companies, isMe }: { member: OfficeMember; compan
         : null;
 
   const roleChanged = role !== member.role;
+  const customChanged = pick !== startPick;
   const next: Place = { ...place, role };
   const needsPlace = roleChanged && PLACED.includes(role);
   const problem = roleChanged ? placeProblem(next) : null;
-  const dirty = roleChanged || (needsPlace && !samePlace(next, { ...start, role }));
+  const dirty = roleChanged || customChanged || (needsPlace && !samePlace(next, { ...start, role }));
 
   const save = async () => {
     if (!dirty || problem) return;
+    const where = needsPlace ? placementBody(role, next.companyIds, next.departmentId) : {};
+    if (pickedCustom) {
+      // P159: its base role becomes their office role; they follow the custom role from their next click.
+      await act.run(
+        () => office.setMemberCustomRole(member.user_id, { custom_role_id: pickedCustom.id, ...where }),
+        saved(`Now follows ${pickedCustom.name}.`),
+      );
+      return;
+    }
+    if (!roleChanged && member.custom_role_id) {
+      // The same office role as their custom role's base: only the custom role goes.
+      await act.run(() => office.setMemberCustomRole(member.user_id, { custom_role_id: null }), saved('Office role saved.'));
+      return;
+    }
+    // A built-in role: the office takes them out of their custom role too.
     await act.run(() => office.updateMember(member.user_id, { role, ...placementBody(role, next.companyIds, next.departmentId) }), saved('Office role saved.'));
   };
 
-  const roleOptions: SelectOption[] = roles.map((r) => ({ value: r, label: r === 'hod' ? 'Head of department (HOD)' : ROLE_INFO[r].label }));
+  const roleOptions: SelectOption[] = [
+    ...roles.map((r) => ({ value: r, label: r === 'hod' ? 'Head of department (HOD)' : ROLE_INFO[r].label, group: customRoles.length ? 'Office roles' : undefined })),
+    ...customRoles
+      .filter((r) => assignable.includes(r.base_role) || r.id === member.custom_role_id)
+      .map((r) => ({ value: `custom:${r.id}`, label: `Custom: ${r.name}`, group: 'Custom roles' })),
+  ];
+  if (member.custom_role_id && !roleOptions.some((o) => o.value === startPick))
+    roleOptions.push({ value: startPick, label: `Custom: ${member.custom_role_name ?? 'role'}`, group: 'Custom roles' });
+  const shownCustom = pickedCustom ?? (pick === startPick ? followed : null);
 
   return (
     <Card id="mp-agentic" title="Agentic access" sub="Their office role: what they may do in the Agentic Office (AI team, tasks, Library, approvals, people).">
@@ -655,8 +688,23 @@ function AgenticCard({ member, companies, isMe }: { member: OfficeMember; compan
           }}
         >
           <Field label="Office role" hint={locked ?? undefined} wide>
-            <SearchSelect className="select" aria-label="Office role" value={role} options={roleOptions} disabled={!!locked} onChange={(r) => setRole(r as OfficeRole)} />
+            <SearchSelect className="select" aria-label="Office role" value={pick} options={roleOptions} disabled={!!locked} onChange={setPick} />
           </Field>
+          {(shownCustom || (pick === startPick && member.custom_role_name)) && (
+            <div className="cr-follows oa-wide" aria-live="polite">
+              <p>
+                <span>Follows custom role</span> <b data-no-translate>{shownCustom?.name ?? member.custom_role_name}</b>
+                {shownCustom && <span className="muted">{` · based on ${roleLabel(shownCustom.base_role)}`}</span>}
+              </p>
+              {shownCustom?.description && (
+                <p className="small muted" data-no-translate>
+                  {shownCustom.description}
+                </p>
+              )}
+              {shownCustom && <CustomRoleLines role={shownCustom} />}
+              <p className="small muted">Change the role on Roles and access and everyone in it follows from their next click.</p>
+            </div>
+          )}
           <div className="mp-role-blurb oa-wide">
             <b>{ROLE_INFO[role]?.label ?? role}</b>
             <span>{ROLE_INFO[role]?.blurb}</span>
@@ -676,7 +724,7 @@ function AgenticCard({ member, companies, isMe }: { member: OfficeMember; compan
                 className="btn"
                 disabled={act.busy || !dirty}
                 onClick={() => {
-                  setRole(member.role);
+                  setPick(startPick);
                   setPlace(start);
                 }}
               >
@@ -688,9 +736,21 @@ function AgenticCard({ member, companies, isMe }: { member: OfficeMember; compan
             </div>
           )}
         </form>
-        <AgenticPermissions key={JSON.stringify([member.permission_grant, member.permission_revoke])} member={member} isMe={isMe} pendingRole={roleChanged} />
+        <AgenticPermissions key={JSON.stringify([member.permission_grant, member.permission_revoke])} member={member} isMe={isMe} pendingRole={roleChanged || customChanged} />
       </div>
     </Card>
+  );
+}
+
+/** P159: what a custom role adds and takes away, and its Prima screens, in one or two lines. */
+function CustomRoleLines({ role }: { role: { grant: string[]; revoke: string[]; prima_modules: string[] | null; prima_add: string[]; prima_hide: string[] } }) {
+  const ch = customRoleChanges(role);
+  return (
+    <>
+      {ch.adds.length > 0 && <p className="small cr-on">{`Adds: ${ch.adds.join(', ')}`}</p>}
+      {ch.takes.length > 0 && <p className="small cr-off">{`Takes away: ${ch.takes.join(', ')}`}</p>}
+      <p className="small muted">{`Prima: ${customRoleScreens(role)}`}</p>
+    </>
   );
 }
 
@@ -792,6 +852,13 @@ function AgenticPermissions({ member, isMe, pendingRole }: { member: OfficeMembe
       <p className="small muted">
         What their office role gives, with permissions added or taken away for this person only. Everyone else with the same role keeps the role’s.
       </p>
+      {member.custom_role_name && (
+        <p className="small notice" data-tone="info">
+          <span>{'They follow the custom role '}</span>
+          <b data-no-translate>{member.custom_role_name}</b>
+          <span>: what it adds and takes away (above) comes on top of their office role, and the changes here come on top of both.</span>
+        </p>
+      )}
       {load.error ? (
         <ErrorNotice error={load.error} />
       ) : !d ? (
@@ -951,6 +1018,13 @@ function PrimaCard({ member, isMe }: { member: OfficeMember; isMe: boolean }) {
   const mayEdit = p.members && !isMe && !isOwner;
   return (
     <Card id="mp-prima" title="Prima access" sub="Whether they use the office too, the Prima screens they get, and their Prima department. Saved in the office; Prima follows it.">
+      {!isOwner && member.custom_role_name && (
+        <p className="notice small" data-tone="info" style={{ marginBottom: 12 }}>
+          <span>{'They get the Prima screens of their custom role '}</span>
+          <b data-no-translate>{member.custom_role_name}</b>
+          <span>, unless screens are chosen for them here. Screens added or hidden here come on top of the role’s.</span>
+        </p>
+      )}
       {isOwner ? (
         <p className="notice" data-tone="info">
           Owners always have the office and all of Prima.

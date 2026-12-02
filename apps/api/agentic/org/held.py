@@ -39,7 +39,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from ..core.security import APPROVER_ROLES, HELD_ROLE, HIGH_ROLES
 from ..i18n import Msg, Plain
 from ..i18n.labels import role_label
-from ..models import Branch, Department, Membership, User
+from ..models import Branch, CustomRole, Department, Membership, User
 from ..services import audit
 from .held_models import HeldChange
 
@@ -264,7 +264,8 @@ def _roles_given(body: Any) -> set[str]:
     found: set[str] = set()
     if isinstance(body, dict):
         for k, v in body.items():
-            if k == "role" and isinstance(v, str):
+            # P159: and a custom role's base role.
+            if k in ("role", "base_role") and isinstance(v, str):
                 found.add(v.strip().lower())
             else:
                 found |= _roles_given(v)
@@ -291,7 +292,13 @@ async def precheck(db: AsyncSession, ws: str, requester: str, path: str, body: A
             "high_role",
             "IT support cannot change an owner, a global admin or another IT support person.",
         )
-    if _roles_given(body) & HIGH_ROLES:
+    given = _roles_given(body)
+    if isinstance(body, dict) and isinstance(body.get("custom_role_id"), str):
+        # P159: a custom role given is its base role given.
+        cr = await db.get(CustomRole, body["custom_role_id"])
+        if cr is not None and cr.workspace_id == ws:
+            given.add(cr.base_role)
+    if given & HIGH_ROLES:
         raise HoldError(
             403,
             "high_role",
@@ -428,6 +435,8 @@ def summarize(method: str, path: str, body: Any, names: _Names) -> Msg:
                 return Msg("Change {name}'s access and Prima modules", name=who)
             if action == "permissions":  # P150
                 return Msg("Change {name}'s own permissions", name=who)
+            if action == "custom-role":  # P159
+                return Msg("Change the custom role {name} follows", name=who)
             if not action and m == "PATCH":
                 parts: list[Any] = []
                 if b.get("role"):
@@ -451,6 +460,14 @@ def summarize(method: str, path: str, body: Any, names: _Names) -> Msg:
                     parts.append(Msg("job title"))
                 if parts:
                     return Msg("Change {name}: {what}", name=who, what=_join(parts))
+    if head == "org" and seg[1:2] == ["custom-roles"]:  # P159
+        role = Plain(str(b.get("name") or ""))
+        if len(seg) == 2 and m == "POST":
+            return Msg("Add the custom role {role}", role=role)
+        if len(seg) == 3 and m == "PUT":
+            return Msg("Change the custom role {role}", role=role)
+        if len(seg) == 3 and m == "DELETE":
+            return Msg("Delete a custom role")
     if head == "branches":
         if len(seg) == 1 and m == "POST":
             return Msg("Add the company {name}", name=Plain(str(b.get("name") or "")))

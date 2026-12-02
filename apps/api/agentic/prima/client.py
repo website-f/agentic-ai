@@ -47,7 +47,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from ..core.config import settings
 from ..i18n import Msg, current_lang
 from ..i18n.labels import role_label
-from ..models import Branch, Membership, PrimaLink, Workspace
+from ..models import Branch, CustomRole, Membership, PrimaLink, Workspace
 from ..services import audit
 from . import modules
 
@@ -951,9 +951,11 @@ async def check_chosen(
     if m is None or all_of_prima(m):
         return
     path = url.split("?", 1)[0]
-    if m.prima_modules is None:
+    # P159: the screens of the custom role they follow, with their own on top.
+    chosen, screens = await screens_in_effect(db, m)
+    if chosen is None:
         # P150: all their Prima role allows, less the screens hidden from them.
-        add, hide = modules.screens_of(m.prima_screens)
+        add, hide = modules.screens_of(screens)
         if not hide:
             return
         have = await role_screens(db, m)
@@ -967,7 +969,7 @@ async def check_chosen(
             ),
             code="module_not_chosen",
         )
-    if modules.allows(method, path, m.prima_modules):
+    if modules.allows(method, path, chosen):
         return
     lang = current_lang()
     names = modules.titles()
@@ -994,6 +996,22 @@ async def check_chosen(
         ),
         code="module_not_chosen",
     )
+
+
+async def custom_role_of(db: AsyncSession, m: Membership) -> CustomRole | None:
+    """P159: the custom role this member follows (never an owner's), or None."""
+    if not m.custom_role_id or m.role == "owner":
+        return None
+    cr = await db.get(CustomRole, m.custom_role_id)
+    return cr if cr is not None and cr.workspace_id == m.workspace_id else None
+
+
+async def screens_in_effect(
+    db: AsyncSession, m: Membership
+) -> tuple[list[str] | None, dict[str, list[str]] | None]:
+    """P159: (chosen, {"add", "hide"}) in effect for this member: their own Prima access, or the
+    custom role's they follow with their own on top (prima/modules.merged)."""
+    return modules.merged(m.prima_modules, m.prima_screens, await custom_role_of(db, m))
 
 
 async def role_screens(db: AsyncSession, m: Membership) -> frozenset[str] | None:

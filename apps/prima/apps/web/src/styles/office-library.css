@@ -1746,3 +1746,30 @@
   font-size: 0.85rem;
   overflow-wrap: anywhere;
 }
+
+/* P159: "Upload fast, AI reads later" or "Read with AI now", and the batch's background-reading line. */
+.lib-choice {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+.lib-choice legend {
+  padding: 0;
+  margin-bottom: 6px;
+}
+.lib-choice .lib-check {
+  min-height: 40px;
+}
+.lib-background {
+  display: flex;
+  align-items: flex-start;
+  margin: 6px 0 0;
+  color: var(--muted, inherit);
+}
+.lib-background svg {
+  flex: none;
+  margin-top: 2px;
+}

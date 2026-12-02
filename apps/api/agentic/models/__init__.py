@@ -157,6 +157,11 @@ class Membership(Timestamps, Base):
     # None = none. Set on their member page by an owner or a global admin.
     permission_overrides: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
     prima_screens: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
+    # P159 (migration 0094): the custom role they follow (CustomRole), None: their office role
+    # only. Their permissions and Prima screens follow it from their next click.
+    custom_role_id: Mapped[str | None] = mapped_column(
+        ForeignKey("custom_roles.id", ondelete="SET NULL")
+    )
 
     user: Mapped[User] = relationship(lazy="joined", foreign_keys=[user_id])
     # P98: every branch this member works in (the home branch_id included; loaded with the
@@ -170,6 +175,37 @@ class Membership(Timestamps, Base):
         """P98: home branch first, then the others (by id): everything their scope covers."""
         rows = sorted(r.branch_id for r in self.branch_rows if r.branch_id != self.branch_id)
         return ([self.branch_id] if self.branch_id else []) + rows
+
+
+_BASE_ROLE_CHECK = "base_role IN (" + ", ".join(f"'{r}'" for r in ROLES if r != "owner") + ")"
+
+
+class CustomRole(Timestamps, Base):
+    """P159: a role an owner or a global admin names themselves ("Asset Executive"): a base office
+    role, permissions given or taken on top of it (core/security.custom_overrides) and the Prima
+    screens it opens: all the base role's Prima role allows with screens added and hidden
+    (prima_add, prima_hide), or only the screens chosen (prima_modules, not None). People follow
+    it through Membership.custom_role_id (api/routers/custom_roles.py)."""
+
+    __tablename__ = "custom_roles"
+    __table_args__ = (
+        UniqueConstraint("workspace_id", "name", name="uq_custom_roles_ws_name"),
+        CheckConstraint(_BASE_ROLE_CHECK, name="ck_custom_roles_base_role"),
+    )
+
+    id: Mapped[str] = mapped_column(String(40), primary_key=True, default=lambda: new_id("cr"))
+    workspace_id: Mapped[str] = mapped_column(
+        ForeignKey("workspaces.id", ondelete="CASCADE"), index=True
+    )
+    name: Mapped[str] = mapped_column(String(80))
+    description: Mapped[str] = mapped_column(Text, default="", server_default="")
+    base_role: Mapped[str] = mapped_column(String(16))
+    grant: Mapped[list[str]] = mapped_column(JSONB, default=list, server_default="[]")
+    revoke: Mapped[list[str]] = mapped_column(JSONB, default=list, server_default="[]")
+    prima_modules: Mapped[list[str] | None] = mapped_column(JSONB)
+    prima_add: Mapped[list[str]] = mapped_column(JSONB, default=list, server_default="[]")
+    prima_hide: Mapped[list[str]] = mapped_column(JSONB, default=list, server_default="[]")
+    created_by: Mapped[str | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
 
 
 class MembershipBranch(Base):

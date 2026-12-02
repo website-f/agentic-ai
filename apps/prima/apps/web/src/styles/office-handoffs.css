@@ -176,3 +176,19 @@
     min-height: 42px;
   }
 }
+
+/* P159: "Who reviews files for {company}" under Received. */
+.lho-reviewers {
+  display: grid;
+  gap: 10px;
+}
+.lho-reviewers-title {
+  margin: 0;
+  font-size: 1rem;
+}
+.lho-reviewers-pick {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}

@@ -410,6 +410,55 @@ def allows_hidden(
     return bool(views & kept) or not (views & hidden)
 
 
+# ---------------------------------------------------------------- P159: a custom role's screens
+#
+# A custom role (models.CustomRole) says which Prima screens it opens, like one person's Prima
+# access: all the base role's Prima role allows with screens added and hidden (prima_add,
+# prima_hide), or only the screens chosen (prima_modules). A member who follows it and has no
+# chosen list of their own gets the role's screens, with their own added and hidden screens on
+# top (their own win). Their own chosen list ("choose screens only") is the whole of it.
+
+
+def _attr(obj: object, key: str) -> object:
+    return obj.get(key) if isinstance(obj, dict) else getattr(obj, key, None)
+
+
+def custom_lists(custom: object) -> tuple[list[str] | None, list[str], list[str]]:
+    """(chosen or None, add, hide) of a custom role, cleaned (known screens, menu order)."""
+    if custom is None:
+        return None, [], []
+    raw = _attr(custom, "prima_modules")
+    chosen = clean([x for x in raw if isinstance(x, str)]) if isinstance(raw, list) else None
+    if chosen is not None:
+        return chosen, [], []
+    add, hide = screens_of({"add": _attr(custom, "prima_add"), "hide": _attr(custom, "prima_hide")})
+    return None, add, hide
+
+
+def merged(
+    own_modules: list[str] | tuple[str, ...] | None, own_screens: object, custom: object = None
+) -> tuple[list[str] | None, dict[str, list[str]] | None]:
+    """The (chosen, {"add", "hide"}) in effect for a member: their own when they have a chosen
+    list or follow no custom role; else their custom role's, with their own added and hidden
+    screens on top."""
+    if own_modules is not None or custom is None:
+        return (list(own_modules) if own_modules is not None else None), (
+            own_screens if isinstance(own_screens, dict) else None
+        )
+    r_chosen, r_add, r_hide = custom_lists(custom)
+    add, hide = screens_of(own_screens)
+    if r_chosen is not None:
+        want = (set(r_chosen) | set(add)) - set(hide)
+        return [i for i in ids() if i in want and i not in ALWAYS], None
+    a, h = screens_of(
+        {
+            "add": sorted((set(r_add) - set(hide)) | set(add)),
+            "hide": sorted((set(r_hide) - set(add)) | set(hide)),
+        }
+    )
+    return None, ({"add": a, "hide": h} if a or h else None)
+
+
 if __name__ == "__main__":
     out = build(Path(sys.argv[1]))
     sys.stdout.buffer.write((json.dumps(out, indent=1, ensure_ascii=False) + "\n").encode("utf-8"))

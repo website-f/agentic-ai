@@ -348,6 +348,12 @@ from .routers import upload_limits as upload_limits_router  # noqa: E402
 
 app.include_router(upload_limits_router.router)
 
+# P159: custom roles (/api/org/custom-roles) and the one a member follows
+# (/api/members/{user_id}/custom-role).
+from .routers import custom_roles as custom_roles_router  # noqa: E402
+
+app.include_router(custom_roles_router.router)
+
 for r in (
     system.router,
     auth.router,

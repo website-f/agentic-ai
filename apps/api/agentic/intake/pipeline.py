@@ -7,6 +7,12 @@ finishes the batch (`finish`: report, then the builders' suggestions).
 
 Everything is recomputed from the files table (done counts, the report), so a retried
 activity, an appended upload or two runs at once never double-count.
+
+P159: an upload sent with "AI reads later" is only stored (`mark_waiting`); the reading starts
+when the person's browser says every file is up (`mark_started`, routers/intake.read_now), or
+from the periodic catch-up (`catch_up`, run by the liveness reconciler through
+knowledge/indexer.catch_up) once nothing was added for WAIT_FOR. The catch-up also pokes
+uploads whose files sat unread for STUCK_AFTER (the worker restarted, the start was lost).
 """
 
 import asyncio
@@ -16,6 +22,7 @@ import logging
 import re
 from collections import Counter
 from collections.abc import Awaitable, Callable
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from sqlalchemy import func, inspect, select
@@ -146,6 +153,128 @@ async def add_upload(
     batch.total = await _count(db, batch.id)
     batch.status = "reading"
     return added
+
+
+# ---------------------------------------------------------------- P159 read later
+
+READ_LATER = "read_later"
+WAIT_FOR = timedelta(minutes=10)  # a waiting upload nobody started: started by the catch-up
+STUCK_AFTER = timedelta(minutes=30)  # files unread this long: their upload is poked again
+CATCH_UP = 25
+MAX_POKES = 5
+
+
+def _now_iso() -> str:
+    return datetime.now(UTC).isoformat()
+
+
+def mark_waiting(batch: IntakeBatch) -> None:
+    """Stored, not read yet: the reading waits for read_now (or the catch-up)."""
+    report = {**empty_report(), **(batch.report or {})}
+    report[READ_LATER] = {"waiting": True, "since": _now_iso()}
+    batch.report = report
+
+
+def waiting(batch: IntakeBatch) -> bool:
+    return bool(((batch.report or {}).get(READ_LATER) or {}).get("waiting"))
+
+
+def mark_started(batch: IntakeBatch) -> None:
+    report = {**empty_report(), **(batch.report or {})}
+    report[READ_LATER] = {**(report.get(READ_LATER) or {}), "waiting": False, "at": _now_iso()}
+    batch.report = report
+
+
+async def unread(db: AsyncSession, batch_id: str) -> int:
+    return await _count(db, batch_id) - await _count(db, batch_id, done=True)
+
+
+def _since(batch: IntakeBatch) -> datetime:
+    raw = ((batch.report or {}).get(READ_LATER) or {}).get("since")
+    try:
+        at = datetime.fromisoformat(str(raw))
+    except ValueError:
+        return batch.created_at
+    return at if at.tzinfo else at.replace(tzinfo=UTC)
+
+
+async def _tries(key: str) -> int:
+    """How often the catch-up poked this already (Valkey; 0 when Valkey is away)."""
+    from ..core.valkey import valkey
+
+    try:
+        n = int(await valkey().incr(key))
+        await valkey().expire(key, 7 * 86400)
+        return n
+    except Exception:  # noqa: BLE001 - no counter: poke it anyway
+        return 1
+
+
+async def catch_up(limit: int = CATCH_UP) -> dict[str, int]:
+    """Start the uploads that wait to be read (nothing added for WAIT_FOR), and poke the
+    ones whose files sat unread for STUCK_AFTER (each at most MAX_POKES times)."""
+    from ..agents import dispatch
+
+    out = {"started": 0, "poked": 0}
+    now = datetime.now(UTC)
+    async with SessionLocal() as db:
+        due = (
+            await db.scalars(
+                select(IntakeBatch)
+                .where(IntakeBatch.report[READ_LATER]["waiting"].astext == "true")
+                .order_by(IntakeBatch.created_at)
+                .limit(limit * 4)
+            )
+        ).all()
+        for b in due:
+            if out["started"] >= limit or now - _since(b) < WAIT_FOR:
+                continue
+            try:
+                await dispatch.start_intake(b.id)
+            except Exception:  # noqa: BLE001 - tried again on the next round
+                log.warning("could not start the waiting upload %s", b.id, exc_info=True)
+                continue
+            mark_started(b)
+            await db.commit()
+            out["started"] += 1
+        waiting_ids = {b.id for b in due if waiting(b)}
+        rows = (
+            await db.execute(
+                select(DocFile.id, DocFile.batch_id)
+                .where(
+                    DocFile.status == "reading",
+                    DocFile.source == "upload",
+                    DocFile.created_at < now - STUCK_AFTER,
+                )
+                .order_by(DocFile.created_at)
+                .limit(limit * 8)
+            )
+        ).all()
+    batches: list[str] = []
+    singles: list[str] = []
+    for fid, bid in rows:
+        if bid:
+            if bid not in waiting_ids and bid not in batches:
+                batches.append(bid)
+        else:
+            singles.append(fid)
+    for bid in batches[:limit]:
+        if await _tries(f"intake:poke:{bid}") > MAX_POKES:
+            continue
+        try:
+            await dispatch.start_intake(bid)  # a running one is only poked
+            out["poked"] += 1
+        except Exception:  # noqa: BLE001
+            log.warning("could not poke upload %s", bid, exc_info=True)
+    for fid in singles[:limit]:
+        if await _tries(f"intake:poke:{fid}") > MAX_POKES:
+            continue
+        try:
+            await dispatch.start_file_extract(fid)
+            out["poked"] += 1
+        except Exception:  # noqa: BLE001 - already being read (or the queue is down)
+            log.debug("file %s not restarted", fid, exc_info=True)
+    return out
 
 
 async def _count(db: AsyncSession, batch_id: str, *, done: bool = False) -> int:

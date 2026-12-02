@@ -543,10 +543,15 @@ async def _forward(
     body_out = ans.body
     if request.method == "GET" and path.strip("/") == "api/me" and ans.status == 200:
         m = await db.get(Membership, (principal.workspace_id, principal.user.id))
+        # P159: with the screens of the custom role they follow (their own on top).
+        cr = await client.custom_role_of(db, m) if m is not None else None
+        chosen, screens = (
+            modules.merged(m.prima_modules, m.prima_screens, cr) if m is not None else (None, None)
+        )
         # P150: the screens hidden from them (with all their Prima role allows).
         hide = (
-            modules.screens_of(m.prima_screens)[1]
-            if m is not None and m.prima_modules is None and not client.all_of_prima(m)
+            modules.screens_of(screens)[1]
+            if m is not None and chosen is None and not client.all_of_prima(m)
             else []
         )
         body_out = _with_office(
@@ -554,7 +559,7 @@ async def _forward(
             principal,
             own=m is not None and client.opens_own(m),
             hidden=hide,
-            docs=docs_given(m.access, m.role, m.prima_modules, m.prima_screens)
+            docs=docs_given(m.access, m.role, m.prima_modules, m.prima_screens, cr)
             if m is not None
             else frozenset(),
         )

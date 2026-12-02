@@ -26,6 +26,7 @@ from ..models import (
     Channel,
     ChannelLink,
     ChatSession,
+    CustomRole,
     Delivery,
     Membership,
     User,
@@ -69,7 +70,9 @@ async def _link_for(db: AsyncSession, ch: Channel, from_id: str) -> ChannelLink 
 async def _role(db: AsyncSession, ch: Channel, user_id: str) -> str | None:
     row = (
         await db.execute(
-            select(Membership.role, Membership.permission_overrides).where(
+            select(
+                Membership.role, Membership.permission_overrides, Membership.custom_role_id
+            ).where(
                 Membership.workspace_id == ch.workspace_id,
                 Membership.user_id == user_id,
                 Membership.access != "prima_only",  # P99: Prima-only people are not in the office
@@ -77,7 +80,8 @@ async def _role(db: AsyncSession, ch: Channel, user_id: str) -> str | None:
         )
     ).first()
     # P150: with their own permission changes (a permission taken from them stays taken here).
-    return member_role(row[0], row[1]) if row is not None else None
+    custom = await db.get(CustomRole, row[2]) if row is not None and row[2] else None  # P159
+    return member_role(row[0], row[1], custom) if row is not None else None
 
 
 def binding_keys(chat: dict[str, Any]) -> list[str]:

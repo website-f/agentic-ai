@@ -8,7 +8,7 @@ from collections.abc import AsyncIterator, Mapping
 from datetime import UTC, datetime
 from typing import Any
 
-from fastapi import APIRouter, Depends, Query, Response, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from fastapi.responses import StreamingResponse
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
@@ -736,6 +736,24 @@ def _dormant_error(a: Agent) -> Exception:
     )
 
 
+async def _attached(db: AsyncSession, principal: Principal, ids: list[str]) -> list[dict[str, Any]]:
+    """P159: the files attached to a chat message, each one the person may see (their own
+    uploads, their company's files, Library files shared with them), as the message keeps
+    them."""
+    from ...agents import attachments
+    from .files import get_file
+
+    files = []
+    for fid in dict.fromkeys(x.strip() for x in ids if x and x.strip()):
+        try:
+            files.append(await get_file(db, principal, fid[:40], library_ok=True))
+        except HTTPException as e:  # one plain answer for any file not theirs
+            raise api_error(
+                status.HTTP_400_BAD_REQUEST, "bad_file", "Pick files you can see."
+            ) from e
+    return attachments.meta_of(files)
+
+
 async def _chat_target(
     db: AsyncSession, principal: Principal, agent_id: str, body: ChatIn
 ) -> tuple[Agent, ChatSession, str | None]:
@@ -786,11 +804,12 @@ async def chat(
     principal: Principal = Depends(require("work.write")),
     db: AsyncSession = Depends(get_db),
 ) -> ChatOut:
+    attached = await _attached(db, principal, body.file_ids)  # before a new chat is made
     a, s, pick = await _chat_target(db, principal, agent_id, body)
     # P64: the turn runs on its own (its own database session), so a page reload, a dropped
     # connection or a proxy timeout never cancels it half way: the answer is saved anyway and
     # the page picks it up from the conversation (GET .../progress, then .../messages).
-    work = asyncio.create_task(_turn(a.id, s.id, body.message, pick))
+    work = asyncio.create_task(_turn(a.id, s.id, body.message, pick, attached=attached))
     _TURNS.add(work)
     work.add_done_callback(_TURNS.discard)
     try:
@@ -821,10 +840,13 @@ async def chat_stream(
     trace, token = timing.begin("chat", agent_id=agent_id, streamed=True)
     try:
         with timing.step("target"):
+            attached = await _attached(db, principal, body.file_ids)
             a, s, pick = await _chat_target(db, principal, agent_id, body)
         sink = stream.Sink()
         # The turn copies this context: the trace goes with it (the sink is attached inside).
-        work = asyncio.create_task(_turn(a.id, s.id, body.message, pick, sink=sink))
+        work = asyncio.create_task(
+            _turn(a.id, s.id, body.message, pick, sink=sink, attached=attached)
+        )
     except BaseException:
         timing.end(trace, token)
         raise
@@ -897,6 +919,7 @@ async def _turn(
     message: str,
     pick: str | None = None,
     sink: stream.Sink | None = None,
+    attached: list[dict[str, Any]] | None = None,
 ) -> runtime.ChatReply:
     # P148c: the "busy" flag (for a page that reloads meanwhile) goes out beside the turn.
     busy = asyncio.create_task(_set_busy(session_id))
@@ -906,7 +929,7 @@ async def _turn(
                 a = await db.get(Agent, agent_id)
                 s = await db.get(ChatSession, session_id)
                 assert a is not None and s is not None
-                reply = await runtime.chat_turn(db, a, s, message, pick)
+                reply = await runtime.chat_turn(db, a, s, message, pick, attached=attached)
                 s.title = s.title or message[:80]
                 # Every turn moves the conversation up the list (nothing else on the row
                 # changes, so the updated_at onupdate would not fire by itself).
@@ -965,3 +988,35 @@ async def session_progress(
         ).all()
         tools = [m.name for m in rows if m.name]
     return {"busy": busy, "tools": tools}
+
+
+# ---------------------------------------------------------------- P159 report pages
+
+REPORT_PAGE_CSP = "sandbox; default-src 'none'; img-src data:; style-src 'unsafe-inline'"
+
+
+@router.get("/agents/report-page/{file_id}")
+async def report_page(
+    file_id: str,
+    principal: Principal = Depends(require("read")),
+    db: AsyncSession = Depends(get_db),
+) -> Response:
+    """P159: the web page of a report an agent made (make_report), for whoever may see the
+    file. Only those pages: a sandbox runs no script and reaches nothing outside the page."""
+    from ...documents import storage
+    from .files import check_held_back, get_file
+
+    f = await get_file(db, principal, file_id, library_ok=True)
+    check_held_back(principal, f)
+    if f.mime != "text/html" or f.kind != "report" or not f.created_by.startswith("agent:"):
+        raise api_error(status.HTTP_404_NOT_FOUND, "not_a_report_page", "That report is not here.")
+    data = await storage.read(db, f)
+    return Response(
+        data,
+        media_type="text/html; charset=utf-8",
+        headers={
+            "Content-Security-Policy": REPORT_PAGE_CSP,
+            "X-Content-Type-Options": "nosniff",
+            "Cache-Control": "private, no-store",
+        },
+    )

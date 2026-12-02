@@ -360,6 +360,15 @@ async def catch_up(limit: int = CATCH_UP) -> dict[str, int]:
                     await valkey().expire(key, 7 * 86400)
                 except Exception:  # noqa: BLE001
                     log.debug("could not count the failure of %s", fid)
+    # P159: uploads stored with "AI reads later" that nobody started, and uploads whose files
+    # sat unread (the worker restarted): started or poked here, a few at a time.
+    try:
+        from ..intake import pipeline
+
+        reading = await pipeline.catch_up()
+        out["uploads_started"], out["uploads_poked"] = reading["started"], reading["poked"]
+    except Exception:  # noqa: BLE001 - the indexing above is done either way
+        log.warning("upload reading catch-up failed", exc_info=True)
     return out
 
 

@@ -2079,3 +2079,17 @@ button.libx-crumb:hover {
     padding: 12px;
   }
 }
+
+/* P159: "Delete the folder and its files" in the not-empty dialog. */
+.lib-delete-all {
+  display: grid;
+  gap: 8px;
+  margin: 4px 0 12px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid color-mix(in srgb, var(--crit, #c0392b) 35%, transparent);
+  background: color-mix(in srgb, var(--crit, #c0392b) 7%, transparent);
+}
+.lib-delete-all p {
+  margin: 0;
+}

@@ -20,7 +20,7 @@ from ..core.security import can, member_role
 from ..core.valkey import valkey
 from ..engine import acting, gateway, media
 from ..i18n import Msg, tr, use_lang
-from ..models import Agent, Binding, Channel, ChannelLink, ChatSession, Membership, User
+from ..models import Agent, Binding, Channel, ChannelLink, ChatSession, CustomRole, Membership, User
 from ..services import prefs
 from . import deliver, receipts, voice, whatsapp
 from .bot import link_lang
@@ -199,7 +199,9 @@ async def _handle(db: AsyncSession, ch: Channel, msg: Inbound) -> None:
         return  # strangers get silence
     row = (
         await db.execute(
-            select(Membership.role, Membership.permission_overrides).where(
+            select(
+                Membership.role, Membership.permission_overrides, Membership.custom_role_id
+            ).where(
                 Membership.workspace_id == ch.workspace_id,
                 Membership.user_id == link.user_id,
                 Membership.access != "prima_only",  # P99: Prima-only people are not in the office
@@ -207,7 +209,8 @@ async def _handle(db: AsyncSession, ch: Channel, msg: Inbound) -> None:
         )
     ).first()
     # P150: with their own permission changes (a permission taken from them stays taken here).
-    role = member_role(row[0], row[1]) if row is not None else None
+    custom = await db.get(CustomRole, row[2]) if row is not None and row[2] else None  # P159
+    role = member_role(row[0], row[1], custom) if row is not None else None
     if role is None:
         await _reply(db, ch, msg.sender, tr("Your account is no longer in this workspace."), key)
         return

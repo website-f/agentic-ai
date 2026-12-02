@@ -19,7 +19,7 @@ import logging
 from datetime import datetime
 from typing import Any, Literal
 
-from fastapi import APIRouter, BackgroundTasks, Depends, Response, status
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Response, status
 from pydantic import BaseModel, Field
 from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -54,6 +54,10 @@ log = logging.getLogger("agentic.api.linked_sources")
 MAX_SOP_DRAFTS = 10
 
 SourceStatus = Literal["syncing", "ready", "needs_reconnect", "error"]
+# P160: the asker's Microsoft 365 cannot open links (blocked, never connected, SharePoint not
+# allowed): the request is sent unopened and the approver opens it.
+UNOPENED_CODES = frozenset({"microsoft_not_connected", "files_not_allowed"})
+_NO_MS = object()
 
 
 # ---------------------------------------------------------------- who may do what
@@ -489,17 +493,31 @@ async def ask_for_link(
         raise api_error(
             status.HTTP_403_FORBIDDEN, "outside_scope", "Pick one of your own companies."
         )
-    if may_manage(principal, branch_id):
+    # P160: someone whose Microsoft 365 is blocked (their tenant refuses the sign-in, or the
+    # SharePoint consent) still sends the link. It is opened when approved, with the approver's
+    # own sign-in, and synced in the approver's name (org/requests._connect_folder).
+    try:
+        g = await _my_files_graph(db, principal)
+    except HTTPException as e:
+        if (e.detail or {}).get("code") not in UNOPENED_CODES:
+            raise
+        g = _NO_MS
+    if g is not _NO_MS and may_manage(principal, branch_id):
         raise api_error(
             status.HTTP_409_CONFLICT,
             "may_connect",
             "You can link this folder yourself: use Link a folder.",
         )
-    g = await _my_files_graph(db, principal)
-    try:
-        item = await links.resolve(g, url)
-    except MicrosoftError as e:
-        raise _graph_fail(e) from e
+    item: links.Item | None = None
+    if g is not _NO_MS:
+        try:
+            item = await links.resolve(g, url)
+        except (ReconnectNeeded, Unauthorized, Forbidden):
+            item = None  # their sign-in cannot open it: the approver's will
+        except MicrosoftError as e:
+            raise _graph_fail(e) from e
+    if item is None:
+        return await _ask_unopened(db, principal, url, branch_id, body.note)
     if item.is_folder is False and not links.supported(item.name):
         raise api_error(
             status.HTTP_400_BAD_REQUEST,
@@ -547,6 +565,47 @@ async def ask_for_link(
     try:
         r = await asks.ask(
             db, principal, asks.LIBRARY_LINK, item.name or url, data, branch_id, body.note
+        )
+    except asks.RequestError as e:
+        raise fail(e) from e
+    await db.commit()
+    await asks.tell_asked(db, r, principal.user.name or principal.user.email)
+    return await one_out(db, principal, r)
+
+
+async def _ask_unopened(
+    db: AsyncSession, principal: Principal, url: str, branch_id: str, note: str
+) -> Any:
+    """P160: the asker's Microsoft 365 cannot open the link (blocked, never connected or
+    SharePoint not allowed). The link waits as it is; whoever approves opens it with their own
+    sign-in, and the folder is synced in their name."""
+    from ...org import requests as asks
+    from ...org.models import PersonRequest
+    from .person_requests import fail, one_out
+
+    waiting = await db.scalars(
+        select(PersonRequest).where(
+            PersonRequest.workspace_id == principal.workspace_id,
+            PersonRequest.kind == asks.LIBRARY_LINK,
+            PersonRequest.status == "pending",
+        )
+    )
+    if any((r.data or {}).get("url") == url for r in waiting.all()):
+        raise api_error(
+            status.HTTP_409_CONFLICT,
+            "already_asked",
+            "Someone asked for this folder already. It waits for approval.",
+        )
+    data = {
+        "url": url,
+        "web_url": url,
+        "name": "",
+        "provider": links.provider_of(url),
+        "unopened": True,
+    }
+    try:
+        r = await asks.ask(
+            db, principal, asks.LIBRARY_LINK, links.name_guess(url), data, branch_id, note
         )
     except asks.RequestError as e:
         raise fail(e) from e

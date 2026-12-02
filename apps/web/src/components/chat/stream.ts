@@ -51,7 +51,7 @@ export function applyEvent(live: Live, e: ChatEvent): Live {
  * for the answer (P64: the turn carries on on the server). */
 export async function streamChat(
   agentId: string,
-  body: { message: string; session_id: string | null; reply_in?: string },
+  body: { message: string; session_id: string | null; reply_in?: string; file_ids?: string[] },
   on: { start?: (sessionId: string) => void; live?: (live: Live) => void },
 ): Promise<StreamDone> {
   let live = EMPTY_LIVE;

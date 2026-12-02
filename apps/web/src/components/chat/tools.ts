@@ -84,6 +84,9 @@ export const TOOL_LOOK: Record<string, ToolLook> = {
   read_file: { label: msg("Read a file"), icon: FileTextIcon },
   rename_file: { label: msg("Renamed a file"), icon: NotePencilIcon },
   publish_report: { label: msg("Published a report"), icon: FileTextIcon },
+  // P159: the files to use, then a designed report
+  find_relevant_files: { label: msg("Found the files to use"), icon: FilesIcon },
+  make_report: { label: msg("Made a report"), icon: FileTextIcon },
   view_image: { label: msg("Looked at an image"), icon: ImageIcon },
   generate_image: { label: msg("Made an image"), icon: ImageIcon },
   // the browser

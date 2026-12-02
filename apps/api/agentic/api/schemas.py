@@ -189,6 +189,9 @@ class MemberOut(BaseModel):
     docs_screens: list[str] = []
     permission_grant: list[str] = []
     permission_revoke: list[str] = []
+    # P159: the custom role they follow (null: their office role only).
+    custom_role_id: str | None = None
+    custom_role_name: str | None = None
 
 
 class MembersSummary(BaseModel):
@@ -337,6 +340,76 @@ class MyHierarchyOut(BaseModel):
     # P120: everyone under me down every line (each with who they report to), for the tree on
     # My workspace; at most LINE_SHOWN of them.
     line: list[HierarchyPerson] = []
+
+
+class CustomRoleIn(BaseModel):
+    """P159: a custom role, as saved on Roles and access. `prima_modules` not null: only these
+    Prima screens; null: all the base role's Prima role allows, with prima_add and prima_hide."""
+
+    name: str = Field(min_length=1, max_length=80)
+    description: str = Field(default="", max_length=500)
+    base_role: Role
+    grant: list[str] = Field(default=[], max_length=100)
+    revoke: list[str] = Field(default=[], max_length=100)
+    prima_modules: PrimaModules = Field(default=None, max_length=200)
+    prima_add: list[str] = Field(default=[], max_length=200)
+    prima_hide: list[str] = Field(default=[], max_length=200)
+
+
+class CustomRoleOut(BaseModel):
+    id: str
+    name: str
+    description: str
+    base_role: Role
+    grant: list[str]
+    revoke: list[str]
+    prima_modules: PrimaModules = None
+    prima_add: list[str] = []
+    prima_hide: list[str] = []
+    # Library, Forms and AI reports, as the role gives them (core/access.docs_given).
+    docs_screens: list[str] = []
+    # What the role may do in this workspace (base role, role access, then its changes).
+    effective: list[str] = []
+    members: int = 0
+    created_at: datetime
+    updated_at: datetime
+
+
+class CustomRolesOut(BaseModel):
+    roles: list[CustomRoleOut]
+    can_edit: bool
+    # The permissions a custom role may give or take (never an owner-only power or "read").
+    grantable: list[str]
+    # What each base role may do in this workspace (after the owner's role access), and what
+    # the reader may give (a custom role never gives more than its maker has).
+    bases: dict[str, list[str]] = {}
+    givable: list[str] = []
+
+
+class CustomRoleSaved(BaseModel):
+    role: CustomRoleOut
+    # How many people follow it (they get the change from their next click).
+    affected: int
+
+
+class CustomRoleDeleted(BaseModel):
+    deleted: str
+    # The people who followed it, and where they went: "custom" (another custom role, named in
+    # moved_to) or "base" (back to the base office role they had).
+    moved: int
+    moved_to: str | None = None
+    moved_to_name: str | None = None
+    fallback: Literal["custom", "base"]
+
+
+class MemberCustomRoleIn(BaseModel):
+    """P159: the custom role a member follows (null: none, their office role only)."""
+
+    custom_role_id: str | None = Field(default=None, max_length=40)
+    # Where they sit when its base role works inside a company (left out: where they are now).
+    branch_id: str | None = None
+    department_id: str | None = None
+    branch_ids: list[str] | None = Field(default=None, max_length=100)
 
 
 class PrimaAccessIn(BaseModel):

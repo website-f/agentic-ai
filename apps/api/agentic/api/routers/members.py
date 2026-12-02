@@ -37,6 +37,7 @@ from ...models import (
     Agent,
     AuthSession,
     Branch,
+    CustomRole,
     Department,
     DepartmentHead,
     Membership,
@@ -95,6 +96,7 @@ def _out(
     u = m.user
     names = names or {}
     org = org or Org()
+    cr = org.custom_of(m)  # P159
     return MemberOut(
         reports_to_user_id=m.reports_to_user_id,
         reports_to_name=org.people.get(m.reports_to_user_id or ""),
@@ -130,8 +132,13 @@ def _out(
         work_email=m.work_email,
         **_own_access(m),  # P150
         docs_screens=[
-            d for d in DOCS if d in docs_given(m.access, m.role, m.prima_modules, m.prima_screens)
+            d
+            for d in DOCS
+            if d in docs_given(m.access, m.role, m.prima_modules, m.prima_screens, cr)
         ],
+        # P159: the custom role they follow.
+        custom_role_id=cr.id if cr is not None else None,
+        custom_role_name=cr.name if cr is not None else None,
     )
 
 
@@ -163,10 +170,18 @@ class Org:
         people_: dict[str, str] | None = None,
         manages: dict[str, int] | None = None,
         heads: dict[str, list] | None = None,
+        custom: dict[str, CustomRole] | None = None,
     ):
         self.people = people_ or {}
         self.manages = manages or {}
         self.heads = heads or {}  # P109: the departments each heads
+        self.custom = custom or {}  # P159: the custom roles they follow, by id
+
+    def custom_of(self, m: Membership) -> CustomRole | None:
+        """P159: the custom role this member follows (never an owner's)."""
+        if not m.custom_role_id or m.role == "owner":
+            return None
+        return self.custom.get(m.custom_role_id)
 
     @classmethod
     async def load(cls, db: AsyncSession, ws: str, rows: list[Membership]) -> "Org":
@@ -188,7 +203,27 @@ class Org:
             if ids
             else {}
         )
-        return cls(await people.names(db, bosses), manages, await dept_heads.heads_of(db, ws, ids))
+        wanted = sorted({m.custom_role_id for m in rows if m.custom_role_id})
+        custom = (
+            {
+                c.id: c
+                for c in (
+                    await db.scalars(
+                        select(CustomRole).where(
+                            CustomRole.workspace_id == ws, CustomRole.id.in_(wanted)
+                        )
+                    )
+                ).all()
+            }
+            if wanted
+            else {}
+        )
+        return cls(
+            await people.names(db, bosses),
+            manages,
+            await dept_heads.heads_of(db, ws, ids),
+            custom,
+        )
 
 
 async def _membership(db: AsyncSession, workspace_id: str, user_id: str) -> Membership:
@@ -506,6 +541,7 @@ async def list_members(
     company: str = Query(default="", max_length=40),
     department: str = Query(default="", max_length=40),
     role: str = Query(default="", max_length=20),
+    custom_role: str = Query(default="", max_length=40),
     manager: str = Query(default="", max_length=40),
     team: str = Query(default="", max_length=40),
     status_: str = Query(default="", alias="status", max_length=20),
@@ -555,6 +591,10 @@ async def list_members(
         where.append(Membership.department_id == department)
     if role:
         where.append(Membership.role == role)
+    if custom_role == "none":  # P159: the custom role they follow ("none": none)
+        where.append(Membership.custom_role_id.is_(None))
+    elif custom_role:
+        where.append(Membership.custom_role_id == custom_role)
     if manager == "none":
         where.append(Membership.reports_to_user_id.is_(None))
     elif manager:
@@ -1316,6 +1356,7 @@ async def set_library_access(
             "Ask another owner or admin to change your own access.",
         )
     _check_can_touch(principal, m.role)
+    cr = await prima_client.custom_role_of(db, m)  # P159
 
     def state() -> dict:
         g = library_grants.parse(m.library_grants)
@@ -1323,7 +1364,7 @@ async def set_library_access(
             "library_scope": m.library_scope,
             "uploads_for_others": m.uploads_for_others,
             "library_grants": g.shown() if g is not None else None,
-            "screens": sorted(docs_given(m.access, m.role, m.prima_modules, m.prima_screens)),
+            "screens": sorted(docs_given(m.access, m.role, m.prima_modules, m.prima_screens, cr)),
         }
 
     before = state()
@@ -1363,7 +1404,8 @@ async def _set_docs_screens(
     if not want:
         return
     _prima_access_editor(principal)
-    now = docs_given(m.access, m.role, m.prima_modules, m.prima_screens)
+    cr = await prima_client.custom_role_of(db, m)  # P159: the screens of their custom role
+    now = docs_given(m.access, m.role, m.prima_modules, m.prima_screens, cr)
     if m.role == "owner":
         if not all(want.values()):
             raise api_error(
@@ -1376,7 +1418,13 @@ async def _set_docs_screens(
     if given and principal.role != "owner":
         mine = await db.get(Membership, (principal.workspace_id, principal.user.id))
         have = (
-            docs_given(mine.access, mine.role, mine.prima_modules, mine.prima_screens)
+            docs_given(
+                mine.access,
+                mine.role,
+                mine.prima_modules,
+                mine.prima_screens,
+                await prima_client.custom_role_of(db, mine),
+            )
             if mine is not None
             else frozenset()
         )
@@ -1391,13 +1439,15 @@ async def _set_docs_screens(
         m.prima_modules = modules.clean([*keep, *(k for k, on in want.items() if on)])
         return
     add, hide = modules.screens_of(m.prima_screens)
-    only = is_prima_only(m.access, m.role)
     for k, on in want.items():
         add = [x for x in add if x != k]
         hide = [x for x in hide if x != k]
-        if on and only:
+        # Their own add or hide only when what they get without it differs (Prima only: none
+        # unless added; with the office: all three unless hidden; P159: their custom role's).
+        without = docs_given(m.access, m.role, None, {"add": add, "hide": hide}, cr)
+        if on and k not in without:
             add.append(k)
-        elif not on and not only:
+        elif not on and k in without:
             hide.append(k)
     add, hide = modules.screens_of({"add": add, "hide": hide})
     m.prima_screens = {"add": add, "hide": hide} if add or hide else None
@@ -1713,9 +1763,7 @@ async def reset_microsoft(
     _check_can_touch(principal, m.role)
     await _let_go(db, principal, user_id, "member.microsoft_reset", "reset by hand")
     await db.commit()
-    m = await _membership(db, principal.workspace_id, user_id)
-    await db.refresh(m)
-    return _out(m, await _names(db, principal.workspace_id))
+    return await _one_out(db, principal, user_id)
 
 
 async def change_access(
@@ -1726,9 +1774,12 @@ async def change_access(
     branch_id: str | None,
     department_id: str | None,
     branch_ids: list[str] | None = None,
+    keep_custom: bool = False,
 ) -> Membership:
     """One person's role and place, with every rule (one path for the row and the bulk
-    change, P82); the caller commits. P98: `branch_ids` is every branch they work in."""
+    change, P82); the caller commits. P98: `branch_ids` is every branch they work in.
+    P159: a new role leaves the custom role they followed, unless `keep_custom` (the custom
+    role itself moves them to its base role: api/routers/custom_roles.py)."""
     if user_id == principal.user.id:
         raise api_error(
             status.HTTP_400_BAD_REQUEST,
@@ -1775,6 +1826,12 @@ async def change_access(
         before["prima_screens"] = m.prima_screens
         before["permission_overrides"] = m.permission_overrides
         m.prima_screens, m.permission_overrides = None, None
+    after_custom: dict[str, object] = {}
+    if m.custom_role_id and (role == "owner" or (role != before["role"] and not keep_custom)):
+        # P159: a built-in role picked for them (or the owner role): no custom role any more.
+        before["custom_role_id"] = m.custom_role_id
+        after_custom["custom_role_id"] = None
+        m.custom_role_id = None
     await audit.record(
         db,
         principal.workspace_id,
@@ -1787,6 +1844,7 @@ async def change_access(
             "branch_id": branch_id,
             "department_id": department_id,
             "branch_ids": every,
+            **after_custom,
         },
     )
     if before["role"] != role:  # P30: assistants follow the role (kept, never deleted)
@@ -2073,10 +2131,12 @@ async def check_prima_screens(
     if principal.role != "owner" and given:
         mine = await db.get(Membership, (principal.workspace_id, principal.user.id))
         if mine is not None:
-            if mine.prima_modules is not None:
-                outside = given - set(mine.prima_modules) - set(modules.ALWAYS)
+            # P159: with the screens of the custom role they follow.
+            my_chosen, my_screens = await prima_client.screens_in_effect(db, mine)
+            if my_chosen is not None:
+                outside = given - set(my_chosen) - set(modules.ALWAYS)
             else:
-                outside = given & set(modules.screens_of(mine.prima_screens)[1])
+                outside = given & set(modules.screens_of(my_screens)[1])
             if outside:
                 raise api_error(
                     status.HTTP_403_FORBIDDEN,
@@ -2419,6 +2479,20 @@ def _custom_out(
     }
 
 
+def _custom_role_screens(cr: CustomRole | None) -> dict[str, object] | None:
+    """P159: the custom role they follow and the Prima screens it gives (for Prima access)."""
+    if cr is None:
+        return None
+    only, add, hide = modules.custom_lists(cr)
+    return {
+        "id": cr.id,
+        "name": cr.name,
+        "only": _screen_names(only) if only is not None else None,
+        "added": _screen_names(add),
+        "hidden": _screen_names(hide),
+    }
+
+
 @router.get("/{user_id}/prima")
 async def member_prima(
     user_id: str,
@@ -2438,8 +2512,12 @@ async def member_prima(
     m = await _membership(db, principal.workspace_id, user_id)
     if not _member_in_scope(principal, m):
         raise api_error(status.HTTP_404_NOT_FOUND, "member_not_found", "That member is not here.")
-    chosen, dept = _preview(m, modules_q, department_q)
-    add, hide = _preview_screens(m, add_q, hide_q) if chosen is None else ([], [])
+    own_chosen, dept = _preview(m, modules_q, department_q)
+    own_add, own_hide = _preview_screens(m, add_q, hide_q) if own_chosen is None else ([], [])
+    # P159: the screens of the custom role they follow, with their own on top.
+    cr = await prima_client.custom_role_of(db, m)
+    chosen, screens = modules.merged(own_chosen, {"add": own_add, "hide": own_hide}, cr)
+    add, hide = modules.screens_of(screens) if chosen is None else ([], [])
     out: dict[str, object] = {
         "enabled": prima_client.enabled(principal.workspace_id),
         "role": None,
@@ -2448,6 +2526,7 @@ async def member_prima(
         "record": None,
         "effective": None,
         "custom": None,
+        "custom_role": _custom_role_screens(cr),
     }
     if not out["enabled"]:
         out["where"] = render(Msg("Prima is not set up on this server."))

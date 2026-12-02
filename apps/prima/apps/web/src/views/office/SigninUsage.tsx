@@ -263,24 +263,26 @@ function useMedia(query: string): boolean {
 
 // ---------- Filters ----------
 
+/** P159 (Fitri, 2 Dec 2026: "multi select ... like we want to see never signed in and switched off only"): every
+ * filter is a list. Within a group the picks add up (any of them); across groups each narrows the others. */
 interface Filters {
-  status: string;
-  state: string;
-  seen: string;
-  email_kind: string;
+  status: string[];
+  state: string[];
+  seen: string[];
+  email_kind: string[];
   domain: string[];
-  microsoft: string;
-  m365: string;
-  work_email: string;
-  twofa: string;
+  microsoft: string[];
+  m365: string[];
+  work_email: string[];
+  twofa: string[];
   company: string[];
   department: string[];
-  role: string;
-  access: string;
-  issue: string;
+  role: string[];
+  access: string[];
+  issue: string[];
 }
 type Key = keyof Filters;
-const NO_FILTERS: Filters = { status: '', state: '', seen: '', email_kind: '', domain: [], microsoft: '', m365: '', work_email: '', twofa: '', company: [], department: [], role: '', access: '', issue: '' };
+const NO_FILTERS: Filters = { status: [], state: [], seen: [], email_kind: [], domain: [], microsoft: [], m365: [], work_email: [], twofa: [], company: [], department: [], role: [], access: [], issue: [] };
 const KEYS = Object.keys(NO_FILTERS) as Key[];
 
 /** One person, with what the filters, search and sort read worked out once. */
@@ -328,8 +330,7 @@ function valuesOf(p: Person, k: Key): string[] {
 
 function passes(p: Person, k: Key, f: Filters): boolean {
   const want = f[k];
-  if (Array.isArray(want)) return !want.length || valuesOf(p, k).some((v) => want.includes(v));
-  return !want || valuesOf(p, k).includes(want);
+  return !want.length || valuesOf(p, k).some((v) => want.includes(v));
 }
 
 /**
@@ -356,7 +357,7 @@ function narrow(people: Person[], f: Filters, q: string): { found: Person[]; cou
 }
 
 function activeCount(f: Filters): number {
-  return KEYS.reduce((n, k) => n + (Array.isArray(f[k]) ? (f[k] as string[]).length : f[k] ? 1 : 0), 0);
+  return KEYS.reduce((n, k) => n + f[k].length, 0);
 }
 
 /** The panel's choices as the office's filters, so the Excel and CSV hold exactly the rows on screen. */
@@ -365,20 +366,20 @@ function serverFilters(base: Pick<UsageFilters, 'period' | 'from' | 'to'>, f: Fi
   return {
     ...base,
     q,
-    status: f.status,
-    state: f.state,
-    seen: f.seen,
-    email_kind: f.email_kind,
+    status: list(f.status),
+    state: list(f.state),
+    seen: list(f.seen),
+    email_kind: list(f.email_kind),
     domain: list(f.domain),
-    microsoft: f.microsoft,
-    m365: f.m365,
-    work_email: f.work_email,
-    twofa: f.twofa,
+    microsoft: list(f.microsoft),
+    m365: list(f.m365),
+    work_email: list(f.work_email),
+    twofa: list(f.twofa),
     company: list(f.company),
     department: list(f.department),
-    role: f.role,
-    access: f.access,
-    issue: f.issue,
+    role: list(f.role),
+    access: list(f.access),
+    issue: list(f.issue),
     sort: SERVER_SORT[sort] ?? 'name',
     dir,
   };
@@ -408,8 +409,8 @@ function loadView(): View {
     for (const k of KEYS) {
       const x = src[k];
       const slot = f as unknown as Record<string, string | string[]>;
-      if (Array.isArray(NO_FILTERS[k])) slot[k] = Array.isArray(x) ? x.filter((s): s is string => typeof s === 'string') : [];
-      else slot[k] = typeof x === 'string' ? x : '';
+      // A view saved before P159 holds one value per group: it becomes a list of one.
+      slot[k] = Array.isArray(x) ? x.filter((s): s is string => typeof s === 'string') : typeof x === 'string' && x ? [x] : [];
     }
     return {
       f,
@@ -911,8 +912,7 @@ export function SigninUsageTab() {
   // ----- Chips of what is chosen -----
   const chips: { key: Key; value: string; label: string }[] = [];
   const single = (key: Key, label: (v: string) => string) => {
-    const v = f[key] as string;
-    if (v) chips.push({ key, value: v, label: label(v) });
+    for (const v of f[key]) chips.push({ key, value: v, label: label(v) });
   };
   single('status', (v) => STATUS_TEXT[v as UsageStatus] ?? v);
   single('state', (v) => `State: ${STATE_TEXT[v as UsageState] ?? v}`);
@@ -929,8 +929,7 @@ export function SigninUsageTab() {
   single('access', (v) => ACCESS_TEXT[v] ?? v);
   single('issue', (v) => `Issue: ${ISSUE_TEXT[v as UsageIssue] ?? v}`);
   const removeChip = (c: { key: Key; value: string }) => {
-    const cur = f[c.key];
-    setF({ [c.key]: Array.isArray(cur) ? cur.filter((x) => x !== c.value) : '' } as Partial<Filters>);
+    setF({ [c.key]: f[c.key].filter((x) => x !== c.value) } as Partial<Filters>);
   };
   const clearAll = () => {
     setView({ f: NO_FILTERS });
@@ -938,7 +937,8 @@ export function SigninUsageTab() {
   };
   const nActive = activeCount(f);
 
-  const pick = (status: UsageStatus | '') => setF({ status: f.status === status ? '' : status });
+  const pick = (status: UsageStatus | '') =>
+    setF({ status: !status ? [] : f.status.includes(status) ? f.status.filter((x) => x !== status) : [...f.status, status] });
   const count = (s: UsageStatus) => rows?.filter((r) => r.statuses.includes(s)).length ?? 0;
   const num = (n: number) => (rows ? n : '…');
   const period0 = data.data?.period;
@@ -1071,7 +1071,7 @@ export function SigninUsageTab() {
             {(['company', 'personal'] as EmailKind[]).map((k) => {
               const n = k === 'company' ? nCompany : nPersonal;
               return (
-                <button key={k} type="button" className="su-split-side" data-kind={k} aria-pressed={f.email_kind === k} onClick={() => setF({ email_kind: f.email_kind === k ? '' : k })}>
+                <button key={k} type="button" className="su-split-side" data-kind={k} aria-pressed={f.email_kind.includes(k)} onClick={() => setF({ email_kind: f.email_kind.includes(k) ? f.email_kind.filter((x) => x !== k) : [...f.email_kind, k] })}>
                   <i aria-hidden="true" />
                   <span>{KIND_TEXT[k]}</span>
                   <b>{n}</b>
@@ -1563,18 +1563,27 @@ interface Opt {
   kind?: EmailKind;
 }
 
-function Options({ name, label, value, options, counts, onChange, anyLabel = 'Any' }: { name: string; label: string; value: string; options: Opt[]; counts: Map<string, number>; onChange: (v: string) => void; anyLabel?: string }) {
+function Options({ name, label, value, options, counts, onChange, anyLabel = 'Any' }: { name: string; label: string; value: string[]; options: Opt[]; counts: Map<string, number>; onChange: (v: string[]) => void; anyLabel?: string }) {
+  // P159: several can be ticked; the first choice ("Any ...") clears the group.
+  const flip = (v: string) => onChange(value.includes(v) ? value.filter((x) => x !== v) : [...value, v]);
   return (
     <fieldset className="su-fs">
-      <legend>{label}</legend>
-      <div className="su-opts">
-        {[{ value: '', label: anyLabel } as Opt, ...options].map((o) => {
-          const n = o.value ? (counts.get(o.value) ?? 0) : null;
+      <legend className="su-fs-legend-row">
+        <span>{label}</span>
+        {value.length > 1 && <span className="su-fs-picked">{`${value.length} picked`}</span>}
+      </legend>
+      <div className="su-opts" role="group" aria-label={label}>
+        <label key="any" className="su-opt">
+          <input type="checkbox" name={`${name}-any`} checked={value.length === 0} onChange={() => onChange([])} />
+          <span>{anyLabel}</span>
+        </label>
+        {options.map((o) => {
+          const n = counts.get(o.value) ?? 0;
           return (
-            <label key={o.value || 'any'} className="su-opt" data-zero={n === 0 || undefined}>
-              <input type="radio" name={name} value={o.value} checked={value === o.value} onChange={() => onChange(o.value)} />
+            <label key={o.value} className="su-opt" data-zero={(n === 0 && !value.includes(o.value)) || undefined}>
+              <input type="checkbox" name={name} value={o.value} checked={value.includes(o.value)} onChange={() => flip(o.value)} />
               <span>{o.label}</span>
-              {n != null && <span className="su-count">{n}</span>}
+              <span className="su-count">{n}</span>
             </label>
           );
         })}

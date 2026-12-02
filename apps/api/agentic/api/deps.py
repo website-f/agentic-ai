@@ -25,7 +25,8 @@ from ..engine import acting
 from ..i18n import Msg, explicit_lang, lookup, normalize, set_lang
 from ..i18n.labels import role_label
 from ..knowledge import dept_scope, grants
-from ..models import AuthSession, Membership, User, Workspace
+from ..models import AuthSession, CustomRole, Membership, User, Workspace
+from ..prima.modules import merged as merged_screens
 from ..services import two_factor
 from .scope import Scope
 
@@ -230,7 +231,7 @@ async def _load_principal(request: Request, db: AsyncSession) -> Principal:
     # left the workspace (or was switched off) is "access removed".
     found = (
         await db.execute(
-            select(AuthSession, User, Membership, Workspace.settings)
+            select(AuthSession, User, Membership, Workspace.settings, CustomRole)
             .outerjoin(
                 Membership,
                 and_(
@@ -240,6 +241,14 @@ async def _load_principal(request: Request, db: AsyncSession) -> Principal:
             )
             .outerjoin(User, User.id == Membership.user_id)
             .outerjoin(Workspace, Workspace.id == Membership.workspace_id)
+            # P159: the custom role they follow (same query: no extra round trip).
+            .outerjoin(
+                CustomRole,
+                and_(
+                    CustomRole.id == Membership.custom_role_id,
+                    CustomRole.workspace_id == Membership.workspace_id,
+                ),
+            )
             .where(AuthSession.id == token_hash(token))
         )
     ).first()
@@ -249,6 +258,7 @@ async def _load_principal(request: Request, db: AsyncSession) -> Principal:
             status.HTTP_401_UNAUTHORIZED, "session_expired", "Your session ended. Sign in again."
         )
     user, m, ws_settings = found[1], found[2], found[3]
+    custom = found[4] if m is not None and m.role != "owner" else None
     if m is None or user is None or not user.is_active:
         raise api_error(
             status.HTTP_401_UNAUTHORIZED,
@@ -264,7 +274,7 @@ async def _load_principal(request: Request, db: AsyncSession) -> Principal:
         and not docs_allows(
             request.method,
             request.url.path,
-            docs_given(m.access, m.role, m.prima_modules, m.prima_screens),
+            docs_given(m.access, m.role, m.prima_modules, m.prima_screens, custom),
         )
     ):
         # P99: Prima only: the office's API answers only what Prima needs (core/access.py).
@@ -284,11 +294,13 @@ async def _load_principal(request: Request, db: AsyncSession) -> Principal:
         from ..teams.people import below
 
         team = frozenset(await below(db, session.workspace_id, user.id))
+    chosen = merged_screens(m.prima_modules, m.prima_screens, custom)[0]
     return Principal(
         user=user,
         workspace_id=session.workspace_id,
-        # P150: their role with their own permission changes (core/security.MemberRole).
-        role=member_role(m.role, m.permission_overrides),
+        # P150: their role with their own permission changes (core/security.MemberRole);
+        # P159: and their custom role's, between the two.
+        role=member_role(m.role, m.permission_overrides, custom),
         session_id=session.id,
         branch_id=m.branch_id,
         department_id=m.department_id,
@@ -296,7 +308,8 @@ async def _load_principal(request: Request, db: AsyncSession) -> Principal:
         team=team,
         branch_ids=tuple(m.branch_ids),
         access="prima_only" if prima_only else "agentic",
-        prima_modules=tuple(m.prima_modules) if m.prima_modules is not None else None,
+        # P159: their own chosen screens, else their custom role's "only these" (with their own).
+        prima_modules=tuple(chosen) if chosen is not None else None,
         library_dept_only=dept_scope.applies(m.role, m.library_scope),
         library_grants=grants.parse(m.library_grants),
     )

@@ -7,6 +7,7 @@ import { ADMIN } from "./admin";
 import { AI_USE } from "./ai-use";
 import { BUILDERS } from "./builders";
 import { CHAT } from "./chat";
+import { CHAT_P159 } from "./chat-p159";
 import { COMMON } from "./common";
 import { COMPUTERS } from "./computers";
 import { DESK } from "./desk";
@@ -189,4 +190,5 @@ export const MS: Record<string, string> = {
   ...IT_SUPPORT_P125, // P125: the IT support role and its changes that wait for approval
   ...ACCESS_P128, // P128: Members > Access shows what someone really gets in Prima
   ...ACCOUNT_NAME_P141, // P141: Settings > Your name
+  ...CHAT_P159, // P159: files attached to a chat message
 };

@@ -146,6 +146,18 @@ async def test_the_report_sorts_people_into_states_and_filters_them(client):
         assert emails(got) == ["nadia@example.com"] and got["total"] == 1
         got = (await client.get("/api/members/usage", params={"issue": "failed_signins"})).json()
         assert emails(got) == ["siti@example.com"]
+        # P159: several picks in one filter add up (never signed in OR having issues).
+        got = (
+            await client.get("/api/members/usage", params={"status": "never_signed_in,issues"})
+        ).json()
+        assert emails(got) == ["nadia@example.com", "siti@example.com"]
+        got = (
+            await client.get(
+                "/api/members/usage",
+                params={"status": "never_signed_in,issues", "issue": "failed_signins"},
+            )
+        ).json()
+        assert emails(got) == ["siti@example.com"]  # and across filters they narrow
         got = (await client.get("/api/members/usage", params={"q": "AMIR"})).json()
         assert emails(got) == ["amir@example.com"]
         got = (await client.get("/api/members/usage", params={"seen": "never"})).json()

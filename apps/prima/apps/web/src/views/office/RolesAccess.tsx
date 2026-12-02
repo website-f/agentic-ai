@@ -12,6 +12,7 @@ import { Card, Empty, Search } from '../../kit';
 import { SearchSelect } from '../../SearchSelect';
 import { Chip, ErrorNotice, Loading, useLoad } from '../../ui';
 import { ConfirmDialog, ROLES, ROLE_INFO, roleLabel, useChange, usePowers } from './shared';
+import { CustomRolesSection } from './CustomRoles';
 
 export interface Area {
   key: string;
@@ -192,8 +193,13 @@ const permName = (perm: string) => areaOf(perm)?.label ?? perm;
 
 export function RolesAccessTab() {
   const p = usePowers();
-  if (!p.owner) return <RolesExplained />;
-  return <RolesMatrix />;
+  // P159: custom roles first (people who manage members read them; owners and global admins change them).
+  return (
+    <div className="oa-stack">
+      {(p.members || p.owner) && <CustomRolesSection />}
+      {p.owner ? <RolesMatrix /> : <RolesExplained />}
+    </div>
+  );
 }
 
 /** Not an owner: what each role is for (the office shows the permission table to owners only). */

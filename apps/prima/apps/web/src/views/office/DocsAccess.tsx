@@ -9,10 +9,14 @@
  *     (PUT /api/members/{id}/permissions, the P150 per-person permissions).
  *   - What of the Library they read: their company or their own department, units and companies given (LibraryAccess).
  *   - P156 Largest file they may upload: the default or their own (UploadLimits.tsx).
+ *   - P159 Reviews files other companies upload for: the companies (of the ones they work in) whose incoming files they
+ *     are told about and may open, like the company's heads (GET/PUT /api/members/{id}/handoff-review, org/
+ *     handoff_reviewers.py). Owners, admins and people who manage members set it; IT support's change waits for approval.
  */
 import { useState } from 'react';
-import { BooksIcon, ChartLineIcon, NotepadIcon, type Icon } from '@phosphor-icons/react';
+import { BooksIcon, BuildingsIcon, ChartLineIcon, NotepadIcon, type Icon } from '@phosphor-icons/react';
 import { office, saved, type DocsScreen, type OfficeCompany, type OfficeMember } from '../../api/office';
+import { handoffsApi } from '../../api/office-handoffs';
 import { Card } from '../../kit';
 import { ErrorNotice, Loading, useAction, useLoad } from '../../ui';
 import { LibraryAccess } from './Members';
@@ -41,6 +45,8 @@ export function DocsAccessCard({ member, companies, isMe, mayLibrary }: { member
         <FormsLevelPicker key={k(member.role, member.permission_grant, member.permission_revoke)} member={member} isMe={isMe} />
         {/* P156: their own upload size limit */}
         <MemberUploadLimit member={member} isMe={isMe} />
+        {/* P159: the companies whose files from other companies they review */}
+        <HandoffReview key={k(member.user_id, member.role)} member={member} />
         <section className="mp-sub" aria-labelledby="mp-lib-read">
           <h3 className="oa-h3" id="mp-lib-read">
             What of the Library they read
@@ -214,6 +220,69 @@ function FormsLevelPicker({ member, isMe }: { member: OfficeMember; isMe: boolea
           )}
         </>
       )}
+    </section>
+  );
+}
+
+/** P159: "Reviews files other companies upload for": a multi-select of the companies they work in. */
+function HandoffReview({ member }: { member: OfficeMember }) {
+  const p = usePowers();
+  const act = useAction();
+  const load = useLoad(() => (p.members ? handoffsApi.memberReview(member.user_id).catch(() => null) : Promise.resolve(null)), [member.user_id, p.members]);
+  const d = load.data;
+  const [pick, setPick] = useState<string[] | null>(null);
+  if (!p.members || !d || !d.companies.length) return null;
+  const value = pick ?? d.branch_ids;
+  const changed = [...value].sort().join(",") !== [...d.branch_ids].sort().join(",");
+  const save = async () => {
+    const r = await act.run(() => handoffsApi.setMemberReview(member.user_id, value), saved("Saved. They are told about the next files uploaded for these companies."));
+    if (r) {
+      setPick(null);
+      load.reload();
+    }
+  };
+  return (
+    <section className="mp-sub" aria-labelledby="mp-handoff-review">
+      <h3 className="oa-h3" id="mp-handoff-review">
+        Reviews files other companies upload for
+      </h3>
+      <p className="small muted">When someone uploads files for these companies, they are told with the company's heads and can open the files in the Library under For other companies.</p>
+      <ul className="mp-docs-list">
+        {d.companies.map((c) => {
+          const checked = value.includes(c.id);
+          return (
+            <li key={c.id}>
+              <label className="mp-docs-row" data-on={checked || undefined}>
+                <span className="mp-docs-ico" aria-hidden="true">
+                  <BuildingsIcon size={20} />
+                </span>
+                <span className="mp-docs-text">
+                  <b data-no-translate>{c.name}</b>
+                </span>
+                <input
+                  type="checkbox"
+                  role="switch"
+                  className="mp-switch"
+                  checked={checked}
+                  disabled={act.busy}
+                  aria-label={c.name}
+                  onChange={(ev) => setPick(ev.target.checked ? [...value, c.id] : value.filter((x) => x !== c.id))}
+                />
+              </label>
+            </li>
+          );
+        })}
+      </ul>
+      {!value.length && <p className="small muted">None: they are not told about files uploaded for their companies.</p>}
+      <ErrorNotice error={act.error} />
+      <div className="oa-form-actions">
+        <button type="button" className="btn" disabled={act.busy || !changed} onClick={() => setPick(null)}>
+          Undo changes
+        </button>
+        <button type="button" className="btn btn-primary" disabled={act.busy || !changed} onClick={() => void save()}>
+          {act.busy ? "Saving…" : "Save companies"}
+        </button>
+      </div>
     </section>
   );
 }

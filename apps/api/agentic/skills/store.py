@@ -33,7 +33,7 @@ from ..models import (
     Workspace,
 )
 from ..services import audit, events
-from . import attendance_report, eperolehan, payroll_contributions
+from . import attendance_report, eperolehan, payroll_contributions, report_pack
 from . import format as fmt
 from .office_pack import OFFICE_SKILLS
 from .scan import blocked, scan
@@ -301,6 +301,9 @@ BUILTIN += [
 ]
 # P155: guard attendance summaries from Prima, counted by Prima (prima_attendance_summary).
 BUILTIN += [(attendance_report.NAME, attendance_report.DESCRIPTION, attendance_report.BODY)]
+# P159: reports, drafts, data summaries and minutes that small models do as well as large ones
+# (find_relevant_files, make_report, make_document), and the check before handing work over.
+BUILTIN += report_pack.REPORT_SKILLS
 
 BUILTIN_CASES: dict[str, list[dict[str, Any]]] = {
     "cash-flow-forecast": [
@@ -370,6 +373,7 @@ BUILTIN_CASES: dict[str, list[dict[str, Any]]] = {
 }
 
 BUILTIN_CASES[eperolehan.NAME] = eperolehan.CASES  # P92: so a fold of lessons can be tested
+BUILTIN_CASES.update(report_pack.CASES)  # P159
 
 # The starters every workspace had before P19, so older workspaces gain only the new ones.
 _FIRST_BUILTIN = ("compare-quotes", "meeting-notes")

@@ -160,7 +160,11 @@ export function LinkedSources({ me, companies, onChanged }: { me: OfficeMe | nul
               <RequestForm options={options} onNeedsMs={ms.recheck} />
             )
           ) : (
-            <MsGate configured={!!ms.data?.configured} connected={!!ms.data?.connected} />
+            <>
+              <MsGate configured={!!ms.data?.configured} connected={!!ms.data?.connected} />
+              {/* P160: Microsoft 365 blocked for this person: they still send the link, and the approver opens it. */}
+              {ms.data?.configured && <RequestForm options={options} onNeedsMs={ms.recheck} unopened />}
+            </>
           )
         ) : null}
         {data.sources.length > 0 && (
@@ -294,7 +298,15 @@ const REQUEST_STATUS: Record<string, { label: string; tone: string }> = {
   cancelled: { label: 'Cancelled', tone: 'neutral' },
 };
 
-function RequestForm({ options, onNeedsMs }: { options: { value: string; label: string }[]; onNeedsMs: () => void }) {
+function RequestForm({
+  options,
+  onNeedsMs,
+  unopened = false,
+}: {
+  options: { value: string; label: string }[];
+  onNeedsMs: () => void;
+  unopened?: boolean;
+}) {
   const toast = useToast();
   const [version, setVersion] = useState(0);
   const asks = useLoad(() => linkedApi.myRequests().catch(() => ({ mine: [] })), [version]);
@@ -327,7 +339,13 @@ function RequestForm({ options, onNeedsMs }: { options: { value: string; label: 
 
   return (
     <div className="od-stack">
-      <p className="muted small">Paste a SharePoint or OneDrive folder link. The person you report to approves it on their Approvals page, then its files join the Library.</p>
+      {unopened ? (
+        <p className="muted small">
+          Cannot connect Microsoft 365? Paste the folder link anyway. The person you report to opens it with their own Microsoft 365 when they approve it, then its files join the Library.
+        </p>
+      ) : (
+        <p className="muted small">Paste a SharePoint or OneDrive folder link. The person you report to approves it on their Approvals page, then its files join the Library.</p>
+      )}
       <form className="od-stack" onSubmit={(e) => void submit(e)}>
         <div className="od-linked-form">
           <input

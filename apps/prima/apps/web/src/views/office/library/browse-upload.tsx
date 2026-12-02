@@ -6,6 +6,10 @@
  * what was kept, added to the guidelines, held back and skipped. Files go to the office's file store, as before.
  * P156: files over the person's upload limit are named before anything is sent; and "How should these be sorted?" (their
  * own words) skips the rules: once the upload is read, "Sort with AI: preview" shows the AI's plan to confirm (ai-sort.tsx).
+ * P159 (owner, 2 Dec 2026: "upload first, fast upload, and then AI reads it after that, not during"): "Upload fast, AI reads
+ * later" (the default) stores every file first and starts the reading once all are up; the report then says "Reading in
+ * the background…". That choice and "Sort into folders automatically" are remembered on this device; with sorting off
+ * every file stays where it was uploaded.
  */
 import { useContext, useEffect, useRef, useState, type DragEvent } from 'react';
 import { CheckCircleIcon, CloudArrowUpIcon, DownloadSimpleIcon, FileIcon, FileZipIcon, FolderOpenIcon, ShieldWarningIcon, SparkleIcon, WarningIcon, XIcon } from '@phosphor-icons/react';
@@ -27,7 +31,7 @@ import {
   type PickedFile,
   type Space,
 } from '../../../api/office-library';
-import { ChipInput, ago } from './browse-common';
+import { ChipInput, ago, useStored } from './browse-common';
 import { AiSortDialog, SORT_PLACEHOLDER } from './ai-sort';
 import { useLibAi } from './ask-ai';
 
@@ -92,7 +96,12 @@ export function UploadBox({ space, spaceName, folder, unit, departments, incomin
   const [running, setRunning] = useState(false);
   const [staged, setStaged] = useState<{ files: PickedFile[]; into: string; big: PickedFile[] } | null>(null);
   const [keywords, setKeywords] = useState<string[]>([]);
-  const [autoSort, setAutoSort] = useState<boolean>(unit);
+  // P159: remembered on this device (a unit starts with sorting on, a company with it off).
+  const [sortChoice, setSortChoice] = useStored<'on' | 'off'>('lib.upload.autoSort', unit ? 'on' : 'off', ['on', 'off']);
+  const autoSort = sortChoice === 'on';
+  const setAutoSort = (on: boolean) => setSortChoice(on ? 'on' : 'off');
+  const [readMode, setReadMode] = useStored<'later' | 'now'>('lib.upload.read', 'later', ['later', 'now']);
+  const readLater = readMode === 'later';
   const [batches, setBatches] = useState<string[]>([]);
   // P156: how to sort these, in the person's own words (the AI plans, they preview and confirm).
   const [sortWords, setSortWords] = useState('');
@@ -152,6 +161,7 @@ export function UploadBox({ space, spaceName, folder, unit, departments, incomin
                 keywords,
                 // P156: sorting words given: the AI sorts them after reading (with a preview), not the rules.
                 autoSort: autoSort && !into && !sortWords.trim(),
+                readLater,
               },
               progress,
               ctrl.signal,
@@ -177,10 +187,14 @@ export function UploadBox({ space, spaceName, folder, unit, departments, incomin
         while (next < files.length && !ctrl.signal.aborted) await one(next++);
       }),
     );
+    // P159: every file is up: now the AI reads them, in the background (what was sent, even after a stop).
+    if (batch && readLater && !plain) await library.readBatch(batch).catch(() => undefined);
     setRunning(false);
     abort.current = null;
     bump();
     if (ctrl.signal.aborted) toast(`Upload stopped. ${sent} sent.`);
+    else if (sent === files.length && readLater && !plain)
+      toast(files.length === 1 ? 'Uploaded. The AI reads it in the background.' : `${sent} files uploaded. The AI reads them in the background.`);
     else if (sent === files.length) toast(files.length === 1 ? 'Uploaded. Reading and sorting it now.' : `${sent} files uploaded. Reading and sorting them now.`);
     else toast(`${files.length - sent} of ${files.length} files could not be uploaded.`);
     if (batch) setBatches((bs) => [batch!, ...bs.filter((x) => x !== batch)].slice(0, 3));
@@ -334,6 +348,23 @@ export function UploadBox({ space, spaceName, folder, unit, departments, incomin
                 </select>
               </label>
             )}
+            <fieldset className="lib-choice">
+              <legend className="label">When should the AI read them?</legend>
+              <label className="lib-check">
+                <input type="radio" name="lib-read" checked={readLater} onChange={() => setReadMode('later')} />
+                <span>
+                  <b>Upload fast, AI reads later</b>
+                  <span className="muted small"> The upload finishes first. Then the AI reads, sorts and indexes the files in the background.</span>
+                </span>
+              </label>
+              <label className="lib-check">
+                <input type="radio" name="lib-read" checked={!readLater} onChange={() => setReadMode('now')} />
+                <span>
+                  <b>Read with AI now</b>
+                  <span className="muted small"> Each file is read as it arrives. Slower for big uploads.</span>
+                </span>
+              </label>
+            </fieldset>
             {sortWords.trim() ? (
               <p className="muted small">
                 {staged.into ? 'The files go into the folder you chose; the AI sorts them inside it once you confirm.' : 'The files stay at the top until you confirm the AI’s sorting.'}
@@ -343,7 +374,7 @@ export function UploadBox({ space, spaceName, folder, unit, departments, incomin
                 <input type="checkbox" checked={autoSort} onChange={(e) => setAutoSort(e.target.checked)} />
                 <span>
                   <b>Sort into folders automatically</b>
-                  <span className="muted small"> By what each file is and the date in its name or content, e.g. Payroll/2026/11. Folders you upload keep their own folders.</span>
+                  <span className="muted small"> By what each file is and the date in its name or content, e.g. Payroll/2026/11. Folders you upload keep their own folders. Off: every file stays exactly where you upload it.</span>
                 </span>
               </label>
             ) : (
@@ -503,6 +534,9 @@ export function BatchReport({
   if (!b) return <div className="k-card lib-skeleton-line" aria-busy="true" />;
   const active = INTAKE_ACTIVE.includes(b.status);
   const r = b.report ?? {};
+  // P159: uploaded with "AI reads later": waiting for the last file, then read in the background.
+  const later = r.read_later ?? null;
+  const background = !!later && active && b.status !== 'failed';
   const flagged = r.flagged ?? [];
   const skipped = r.skipped ?? [];
   const at = b.status === 'failed' ? -1 : STAGES.findIndex((s) => s.key === b.status);
@@ -547,6 +581,14 @@ export function BatchReport({
           {b.status === 'unpacking' && !b.total ? 'Opening the upload…' : `${b.done} of ${b.total} files read`}
         </li>
       </ol>
+      {background && (
+        <p className="small lib-inline lib-background" role="status">
+          <SparkleIcon size={14} aria-hidden="true" />
+          {later?.waiting
+            ? 'Waiting for every file to arrive. The AI starts reading once the upload is done.'
+            : 'Reading in the background… You can keep working. Files show a Reading badge until they are read.'}
+        </p>
+      )}
       {b.status !== 'ready' && <Bar value={b.total ? b.done / b.total : 0} tone={b.status === 'failed' ? 'crit' : undefined} label="Reading progress" />}
       {b.status === 'failed' && <p className="small lib-warn-text">{b.error || 'This upload could not be finished.'}</p>}
       {b.status === 'ready' && (

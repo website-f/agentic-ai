@@ -7,6 +7,9 @@
  * company (or its departments) see what came in for it under Received. The office decides every rule
  * (api/routers/handoffs.py); this screen only hides what it would refuse.
  *
+ * P159: under Received, "Who reviews files for {company}" (ReviewersCard): the people a company's heads, managers, owners
+ * or global admins pick to be told and to open what came in, like its heads.
+ *
  * `LibraryHandoffs` is the tab; `useHandoffsAllowed()` says whether to show the tab (null while it is being worked out).
  */
 import { useEffect, useRef, useState, type DragEvent } from 'react';
@@ -29,8 +32,10 @@ import {
   handoffFileUrl,
   handoffsApi,
   type Handoff,
+  type PersonRef,
 } from '../../../api/office-handoffs';
-import { Confirm, Modal, MultiPick, Seg, errText, fileSize, loadMe } from './docs-shared';
+import { heldText } from '../../../api/office';
+import { Confirm, Modal, MultiPick, Seg, errText, fileSize, loadMe, useCompanies } from './docs-shared';
 import '../../../styles/office-handoffs.css';
 
 type Tab = 'upload' | 'check' | 'done' | 'received';
@@ -87,7 +92,7 @@ export function LibraryHandoffs() {
   const tabs: Tab[] = [
     ...(allowed ? (['upload'] as const) : []),
     ...(allowed || pending.length || done.length ? (['check', 'done'] as const) : []),
-    ...(received.length || me.data?.scope?.kind === 'all' || !allowed ? (['received'] as const) : []),
+    ...(received.length || me.data?.scope?.kind === 'all' || !allowed || RECEIVING_ROLES.includes(me.data?.role ?? '') ? (['received'] as const) : []),
   ];
   const tab: Tab = picked && tabs.includes(picked) ? picked : (tabs[0] ?? 'received');
   const labels: Record<Tab, string> = { upload: 'Upload', check: 'To check', done: 'Handed over', received: 'Received' };
@@ -178,6 +183,7 @@ export function LibraryHandoffs() {
                   : 'Files others upload for the companies you head show here. To upload files for other companies, ask your manager or an owner to switch it on for you.'}
               </Empty>
             ))}
+          {tab === 'received' && <ReviewersCard />}
         </>
       )}
     </div>
@@ -271,7 +277,7 @@ function UploadPanel({ companies, onDone }: { companies: Company[]; onDone: (all
       >
         <UploadSimpleIcon size={26} aria-hidden="true" />
         <b>Drop files here, or choose them</b>
-        <small className="muted">Pick the companies each file is for. Each company's heads of department are told who uploaded what. Up to {MAX_HANDOFF_MB} MB each.</small>
+        <small className="muted">Pick the companies each file is for. Each company's heads of department and reviewers are told who uploaded what. Up to {MAX_HANDOFF_MB} MB each.</small>
         <button type="button" className="btn" disabled={busy} onClick={() => input.current?.click()}>
           <FilePlusIcon size={16} aria-hidden="true" /> Choose files
         </button>
@@ -590,3 +596,95 @@ function ReceivedCard({ h }: { h: Handoff }) {
   );
 }
 
+// ---------- P159: who reviews files for a company ----------
+
+/** Roles that choose reviewers for any company (the office: org/handoff_reviewers.may_choose; IT support asks). */
+const CHOOSE_ANY = ['owner', 'admin', 'it_support'];
+
+/**
+ * P159 (owner, 2 Dec 2026: "their HOD can add members to receive those notifications to review the uploaded files as
+ * well. We global admins also can do this"): "Who reviews files for {company}". The heads, managers and group HODs of a
+ * company pick people who work in it; owners and global admins any company. Reviewers are told with the heads when
+ * files are uploaded for the company and can open them under Received. Hidden for people who choose for no company.
+ */
+function ReviewersCard() {
+  const me = useLoad(loadMe, []);
+  const companies = useCompanies();
+  const any = CHOOSE_ANY.includes(me.data?.role ?? '');
+  const all = companies.data ?? [];
+  // Which companies this person chooses for: everything for owners and admins; else the ones the office answers for.
+  const mine = useLoad(async () => {
+    if (!me.data || !companies.data) return [] as Company[];
+    if (any) return companies.data.map((c) => ({ id: c.id, name: c.name }));
+    const probe = companies.data.slice(0, 12);
+    const ok = await Promise.all(probe.map((c) => handoffsApi.reviewers(c.id).then(() => true, () => false)));
+    return probe.filter((_, i) => ok[i]).map((c) => ({ id: c.id, name: c.name }));
+  }, [me.data?.user.id, all.length, any]);
+  const choices = mine.data ?? [];
+  const [picked, setPicked] = useState('');
+  const company = choices.find((c) => c.id === picked) ?? choices[0] ?? null;
+  if (!company) return null;
+  return (
+    <section className="lho-panel lho-reviewers" aria-labelledby="lho-reviewers-title">
+      <h3 id="lho-reviewers-title" className="lho-reviewers-title">
+        Who reviews files for <span data-no-translate>{company.name}</span>
+      </h3>
+      <p className="muted small">They are told when someone uploads files for this company, as its heads are, and can open them under Received.</p>
+      {choices.length > 1 && (
+        <label className="field">
+          <span className="label">Company</span>
+          <SearchSelect value={company.id} onChange={(v) => v && setPicked(v)} aria-label="Company" options={choices.map((c) => ({ value: c.id, label: c.name }))} clearable={false} />
+        </label>
+      )}
+      <ReviewersEditor key={company.id} companyId={company.id} />
+    </section>
+  );
+}
+
+function ReviewersEditor({ companyId }: { companyId: string }) {
+  const toast = useToast();
+  const data = useLoad(() => handoffsApi.reviewers(companyId), [companyId]);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const d = data.data;
+  if (data.error) return <ErrorNotice error={data.error} />;
+  if (!d) return <div className="lho-skeleton" aria-busy="true" />;
+  const value = d.reviewers.map((p) => p.user_id);
+  const label = (p: PersonRef) => (p.name ? `${p.name} (${p.email})` : p.email);
+  const save = async (next: string[]) => {
+    setBusy(true);
+    setError(null);
+    try {
+      const r = await handoffsApi.setReviewers(companyId, next);
+      const held = heldText(r);
+      toast(held ?? (next.length > value.length ? 'Added. They are told about the next files uploaded for this company.' : 'Removed.'));
+      if (!held) data.reload();
+    } catch (e) {
+      setError(errText(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="od-stack">
+      {d.told.length > 0 && (
+        <p className="small">
+          <span className="muted">Always told: </span>
+          <span data-no-translate>{d.told.map((p) => p.name || p.email).join(', ')}</span>
+        </p>
+      )}
+      <fieldset className="lho-reviewers-pick" disabled={busy}>
+        <MultiPick
+          label="Reviewers"
+          value={value}
+          onChange={(v) => void save(v)}
+          options={d.members.map((p) => ({ value: p.user_id, label: label(p) }))}
+          placeholder="Add a person who works here"
+          max={50}
+        />
+      </fieldset>
+      {!value.length && <p className="muted small">No reviewers yet: only the people above are told.</p>}
+      <ErrorNotice error={error} />
+    </div>
+  );
+}

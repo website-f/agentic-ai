@@ -126,6 +126,15 @@ async def test_index_in_prompt_body_on_demand(client: httpx.AsyncClient, llm, te
         "eperolehan-tender",
         # P150e: EPF, SOCSO, EIS and PCB from a salary file, through Prima
         "payroll-contributions",
+        # P155: guard attendance summaries from Prima
+        "attendance-report",
+        # P159: reports, drafts, data summaries, minutes and the check before handing over
+        "report-writing",
+        "draft-document",
+        "data-summary",
+        "meeting-minutes",
+        "weekly-performance-report",
+        "report-quality-check",
     }
     async with SessionLocal() as db:
         a = await db.get(Agent, agent["id"])

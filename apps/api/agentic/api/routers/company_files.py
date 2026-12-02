@@ -19,7 +19,9 @@ from urllib.parse import quote
 from fastapi import APIRouter, Depends, Query, Request, status
 from fastapi.responses import JSONResponse, Response, StreamingResponse
 from pydantic import BaseModel, Field
-from sqlalchemy import or_, select
+from sqlalchemy import delete as sa_delete
+from sqlalchemy import func, or_, select
+from sqlalchemy import update as sa_update
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import undefer
 
@@ -561,17 +563,42 @@ async def rename_folder(
     return FolderMovedOut(moved=len(files))
 
 
+class FolderDeleteIn(FolderIn):
+    # P159 (the owner, 2 Dec 2026: "add one more button 'confirm delete' so they won't need to
+    # go in and delete one by one the files"): the folder and every file under it this person
+    # may delete. `files` is how many files they saw in it (the tree's count): refused when
+    # it changed meanwhile, so nobody deletes files they never saw.
+    everything: bool = False
+    files: int | None = Field(default=None, ge=0)
+
+
+class FolderDeletedOut(BaseModel):
+    deleted: int  # files deleted
+    left: int  # files still under it (not theirs to delete, or held back)
+    held_back: int  # of those left: held back for review (only file managers delete them)
+    not_allowed: int  # of those left: not theirs to delete (or not visible to them)
+    folder_deleted: bool  # nothing was left, so the folder (and its sub-folders) went too
+
+
+# One "delete everything" deletes at most this many files (a bigger folder: its sub-folders
+# first). Keeps the transaction (and the audit line) of one click bounded.
+MAX_FOLDER_FILES = 5000
+
+
 @router.post("/folders/delete", status_code=status.HTTP_204_NO_CONTENT)
 async def delete_folder(
-    body: FolderIn,
+    body: FolderDeleteIn,
     principal: Principal = Depends(require("work.write")),
     db: AsyncSession = Depends(get_db),
 ) -> Response:
     """Remove an empty folder (and the empty folders created below it). Refused while any
-    file is in it, even one this person cannot see."""
+    file is in it, even one this person cannot see. P159: with `everything`, the files under
+    it go first (each as if deleted one by one), then the folders when nothing is left."""
     path = _named(body.path)
     await check_branch(db, principal, body.branch_id)
     dept = await _unit_department(db, principal, body.branch_id, body.department_id)
+    if body.everything:
+        return await _delete_everything(db, principal, body, path, dept)
     q = select(DocFile.id).where(DocFile.workspace_id == principal.workspace_id, _under(path))
     if body.branch_id:
         q = q.where(DocFile.branch_id == body.branch_id)
@@ -581,20 +608,165 @@ async def delete_folder(
         raise api_error(
             status.HTTP_409_CONFLICT, "folder_not_empty", "This folder still has files."
         )
+    await _drop_saved_under(db, principal, body.branch_id, dept, path, 0)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+async def _drop_saved_under(
+    db: AsyncSession,
+    principal: Principal,
+    branch_id: str | None,
+    dept: str | None,
+    path: str,
+    files: int,
+) -> int:
+    """The created folders at or under `path` this person sees go, with one audit line
+    (commits when anything changed). Returns how many created folders went."""
     saved = await _saved_folders(db, principal.workspace_id, lock=True)
-    seen = {id(e) for e in _saved_seen(saved, principal, body.branch_id, dept)}
+    seen = {id(e) for e in _saved_seen(saved, principal, branch_id, dept)}
     gone = [e for e in saved if id(e) in seen and _is_under(e["path"], path)]
     if gone:
         await _save_folders(db, principal.workspace_id, [e for e in saved if e not in gone])
+    if gone or files:
         await audit.record(
             db,
             principal.workspace_id,
             principal.actor,
             "folder.deleted",
-            before={"path": path, "branch_id": body.branch_id, "folders": len(gone)},
+            before={
+                "path": path,
+                "branch_id": branch_id,
+                "folders": len(gone),
+                **({"files": files} if files else {}),
+            },
         )
-        await db.commit()
-    return Response(status_code=status.HTTP_204_NO_CONTENT)
+    await db.commit()
+    return len(gone)
+
+
+async def _delete_everything(
+    db: AsyncSession, principal: Principal, body: FolderDeleteIn, path: str, dept: str | None
+) -> JSONResponse:
+    """P159: every file under the folder this person may delete (files.delete_file's rule:
+    a file they may change; held-back files only by people who manage files), then the
+    folder when nothing is left. One audit line with the counts."""
+    from ...documents import filecache
+    from ...documents.service import DESK_ROOTS
+    from ...models import CompanyKit
+    from .bulk_delete import _drop_search, _forget_bytes
+
+    if path in DESK_ROOTS:
+        raise api_error(
+            status.HTTP_422_UNPROCESSABLE_CONTENT,
+            "folder_fixed",
+            "This folder cannot be deleted with everything in it.",
+        )
+    ws = principal.workspace_id
+    seen_now = int(
+        await db.scalar(
+            _visible(principal, body.branch_id, dept)
+            .where(_under(path))
+            .with_only_columns(func.count(DocFile.id))
+            .order_by(None)
+        )
+        or 0
+    )
+    if body.files is not None and body.files != seen_now:
+        raise api_error(
+            status.HTTP_409_CONFLICT,
+            "folder_changed",
+            "This folder changed since you looked: it now holds {n} files. Check it, then "
+            "delete it again.",
+            n=seen_now,
+        )
+    rows = (
+        await db.execute(
+            _changeable(principal, body.branch_id, dept)
+            .where(_under(path))
+            .with_only_columns(
+                DocFile.id,
+                DocFile.name,
+                DocFile.quarantined,
+                DocFile.storage_id,
+                DocFile.storage_key,
+            )
+            .order_by(None)
+            .limit(MAX_FOLDER_FILES + 1)
+        )
+    ).all()
+    if len(rows) > MAX_FOLDER_FILES:
+        raise api_error(
+            status.HTTP_422_UNPROCESSABLE_CONTENT,
+            "folder_too_big",
+            "This folder holds more than {n} files. Delete its sub-folders first.",
+            n=MAX_FOLDER_FILES,
+        )
+    manager = may_manage(principal)
+    doomed = [r for r in rows if manager or not r.quarantined]
+    held = len(rows) - len(doomed)
+    ids = [r.id for r in doomed]
+    forget: list[tuple[str, str]] = []
+    for part in range(0, len(ids), 500):
+        chunk = ids[part : part + 500]
+        await db.execute(
+            sa_update(CompanyKit)
+            .where(CompanyKit.logo_file_id.in_(chunk))
+            .values(logo_file_id=None)
+            .execution_options(synchronize_session=False)
+        )
+        await _drop_search(db, "file", chunk)
+    for r in doomed:
+        await indexer.remove(db, "file", r.id)  # P18: its library passages go with it
+        # P40: only what we wrote ourselves (agentic/...): a company's own files never are.
+        if r.storage_id and r.storage_key and r.storage_key.startswith("agentic/"):
+            forget.append((r.storage_id, r.storage_key))
+    for part in range(0, len(ids), 500):
+        await db.execute(
+            sa_delete(DocFile)
+            .where(DocFile.workspace_id == ws, DocFile.id.in_(ids[part : part + 500]))
+            .execution_options(synchronize_session=False)
+        )
+    left_q = select(func.count(DocFile.id)).where(DocFile.workspace_id == ws, _under(path))
+    if body.branch_id:
+        left_q = left_q.where(DocFile.branch_id == body.branch_id)
+    if dept:
+        left_q = left_q.where(DocFile.department_id == dept)
+    left = int(await db.scalar(left_q) or 0)
+    await audit.record(
+        db,
+        ws,
+        principal.actor,
+        "folder.emptied",
+        before={
+            "path": path,
+            "branch_id": body.branch_id,
+            "department_id": dept,
+            "files": len(ids),
+            "names": [r.name for r in doomed[:50]],
+        },
+        after={"left": left, "held_back": held},
+    )
+    await db.commit()
+    for i in ids:
+        filecache.drop(i)
+    if ids:
+        from ...search import index as search_index
+
+        await search_index._bump(ws)  # suggestion caches key on the index generation
+    await _forget_bytes(db, forget)
+    folders_gone = False
+    if not left:
+        await _drop_saved_under(db, principal, body.branch_id, dept, path, 0)
+        folders_gone = True
+    return JSONResponse(
+        FolderDeletedOut(
+            deleted=len(ids),
+            left=left,
+            held_back=held,
+            not_allowed=max(0, left - held),
+            folder_deleted=folders_gone,
+        ).model_dump()
+    )
 
 
 # ---------------------------------------------------------------- preview

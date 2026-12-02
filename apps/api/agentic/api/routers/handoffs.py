@@ -8,22 +8,32 @@ POST   /api/handoffs/{id}/approve   checked: it joins the company's Library, lea
 DELETE /api/handoffs/{id}           take it back (waiting only): the file is removed
 GET    /api/handoffs/incoming       what came in for the companies I answer for
 GET    /api/handoffs/{id}/file      the file itself (uploader while waiting; the target's heads)
+
+P159: each company's reviewers (org/handoff_reviewers.py) are told with its heads and may open
+what came in, as the heads do:
+GET    /api/handoffs/reviewers/{company id}     who reviews files uploaded for that company
+PUT    /api/handoffs/reviewers/{company id}     {user_ids}: its heads, managers, owners, admins
+GET    /api/members/{user id}/handoff-review    the companies a member reviews for (members page)
+PUT    /api/members/{user id}/handoff-review    {branch_ids} (members.manage; IT support asks)
 """
 
 from datetime import UTC, datetime
-from typing import Literal
+from typing import Any, Literal
 from urllib.parse import quote
 
 from fastapi import APIRouter, Depends, Query, Request, Response, status
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
-from sqlalchemy import and_, select
+from sqlalchemy import and_, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm.attributes import flag_modified
 
 from ...core.db import get_db
+from ...core.security import HELD_ROLE
 from ...documents import limits, service
 from ...i18n import Msg
-from ...models import Branch, DocFile, Task
+from ...models import Branch, DocFile, Membership, Task
+from ...org import handoff_reviewers as reviewers
 from ...org import handoffs as rules
 from ...org.models import FileHandoff
 from ...services import audit, notices
@@ -31,7 +41,7 @@ from .. import upload_limit
 from ..deps import Principal, api_error, require
 from .files import INLINE_SAFE, check_task, start_reading
 
-router = APIRouter(prefix="/api/handoffs", tags=["handoffs"])
+router = APIRouter(prefix="/api", tags=["handoffs"])
 
 
 class CompanyRef(BaseModel):
@@ -163,7 +173,9 @@ async def _tell(db: AsyncSession, principal: Principal, hs: list[FileHandoff]) -
     who = principal.user.name
     for bid, items in by_company.items():
         people = [u for u in await rules.recipients(db, principal.workspace_id, bid) if u]
-        people = [u for u in people if u != principal.user.id]
+        # P159: and the people its heads (or an owner / admin) chose to review its files.
+        people += await reviewers.of_company(db, principal.workspace_id, bid)
+        people = [u for u in dict.fromkeys(people) if u != principal.user.id]
         for h in items:
             h.notified = sorted(set(h.notified or []) | set(people))
             flag_modified(h, "notified")
@@ -202,7 +214,7 @@ async def _tell(db: AsyncSession, principal: Principal, hs: list[FileHandoff]) -
         )
 
 
-@router.get("/targets")
+@router.get("/handoffs/targets")
 async def targets(
     principal: Principal = Depends(require("read")), db: AsyncSession = Depends(get_db)
 ) -> TargetsOut:
@@ -219,7 +231,7 @@ async def targets(
     return TargetsOut(allowed=True, companies=[CompanyRef(id=i, name=n) for i, n in rows])
 
 
-@router.post("", status_code=status.HTTP_201_CREATED)
+@router.post("/handoffs", status_code=status.HTTP_201_CREATED)
 async def upload(
     request: Request,
     name: str = Query(min_length=1, max_length=200),
@@ -301,7 +313,7 @@ async def upload(
     return await _outs(db, principal, made)
 
 
-@router.get("/mine")
+@router.get("/handoffs/mine")
 async def mine(
     principal: Principal = Depends(require("read")), db: AsyncSession = Depends(get_db)
 ) -> MineOut:
@@ -327,7 +339,7 @@ async def mine(
     )
 
 
-@router.patch("/{hid}")
+@router.patch("/handoffs/{hid}")
 async def edit(
     hid: str,
     body: HandoffPatch,
@@ -370,7 +382,7 @@ async def edit(
     return (await _outs(db, principal, [h]))[0]
 
 
-@router.post("/{hid}/approve")
+@router.post("/handoffs/{hid}/approve")
 async def approve(
     hid: str,
     principal: Principal = Depends(require("work.write")),
@@ -409,7 +421,7 @@ async def approve(
     return (await _outs(db, principal, [h], details=False))[0]
 
 
-@router.delete("/{hid}", status_code=status.HTTP_204_NO_CONTENT)
+@router.delete("/handoffs/{hid}", status_code=status.HTTP_204_NO_CONTENT)
 async def take_back(
     hid: str,
     principal: Principal = Depends(require("work.write")),
@@ -442,27 +454,30 @@ async def take_back(
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
-@router.get("/incoming")
+@router.get("/handoffs/incoming")
 async def incoming(
     principal: Principal = Depends(require("read")), db: AsyncSession = Depends(get_db)
 ) -> list[HandoffOut]:
     """What came in for the companies this person answers for (heads of its departments, its
-    branch managers, whoever was told; workspace roles every company). Opening it marks them
-    seen for this person."""
+    branch managers, its reviewers (P159), whoever was told; workspace roles every company).
+    Opening it marks them seen for this person."""
     rows = list(
         (
             await db.scalars(
                 select(FileHandoff)
-                .where(rules.incoming_where(principal))
+                .where(await _incoming_where(db, principal))
                 .order_by(FileHandoff.created_at.desc())
                 .limit(300)
             )
         ).all()
     )
     out = await _outs(db, principal, rows)
+    reviewed = set(await reviewers.companies_of(db, principal.workspace_id, principal.user.id))
     changed = False
     for h in rows:
-        if principal.user.id in (h.notified or []) and principal.user.id not in (h.seen_by or []):
+        if principal.user.id not in (h.seen_by or []) and (
+            principal.user.id in (h.notified or []) or h.target_branch_id in reviewed
+        ):
             h.seen_by = [*(h.seen_by or []), principal.user.id]
             flag_modified(h, "seen_by")
             changed = True
@@ -471,7 +486,7 @@ async def incoming(
     return out
 
 
-@router.get("/{hid}/file")
+@router.get("/handoffs/{hid}/file")
 async def file(
     hid: str,
     principal: Principal = Depends(require("read")),
@@ -485,7 +500,7 @@ async def file(
         theirs = (
             await db.scalar(
                 select(FileHandoff.id).where(
-                    and_(FileHandoff.id == h.id, rules.incoming_where(principal))
+                    and_(FileHandoff.id == h.id, await _incoming_where(db, principal))
                 )
             )
         ) is not None
@@ -513,4 +528,285 @@ async def file(
             "Content-Security-Policy": "sandbox; default-src 'none'",
             "Cache-Control": "private, no-store",
         },
+    )
+
+
+# ---------------------------------------------------------------- P159 reviewers
+
+
+async def _incoming_where(db: AsyncSession, principal: Principal) -> Any:
+    """rules.incoming_where, plus the companies this person reviews files for."""
+    base = rules.incoming_where(principal)
+    mine = await reviewers.companies_of(db, principal.workspace_id, principal.user.id)
+    if not mine:
+        return base
+    return or_(
+        base,
+        and_(
+            FileHandoff.workspace_id == principal.workspace_id,
+            FileHandoff.target_branch_id.in_(mine),
+        ),
+    )
+
+
+class PersonRef(BaseModel):
+    user_id: str
+    name: str
+    email: str
+
+
+class ReviewersOut(BaseModel):
+    company_id: str
+    company_name: str
+    reviewers: list[PersonRef]
+    told: list[PersonRef]  # told anyway: its heads (else branch managers, else owners/admins)
+    may_edit: bool
+    members: list[PersonRef]  # who may be picked: the company's active members
+
+
+class ReviewersIn(BaseModel):
+    user_ids: list[str] = Field(default_factory=list, max_length=reviewers.MAX_REVIEWERS)
+
+
+async def _held(request: Request, db: AsyncSession, principal: Principal) -> JSONResponse:
+    """IT support's change waits for an owner or global admin (org/held.py), as the admin
+    areas' changes do: approving runs this same call again with the approver's sign-in."""
+    from ...i18n import current_lang
+    from ...org import held
+
+    try:
+        row = await held.hold(
+            db,
+            principal,
+            request.method,
+            request.url.path,
+            request.url.query,
+            request.headers.get("content-type", ""),
+            await request.body(),
+        )
+        await db.commit()
+    except held.HoldError as e:
+        await db.rollback()
+        raise api_error(e.status, e.code, e.message, **e.vars) from e
+    summary = held.dec(row.summary)
+    await held.tell(
+        db,
+        row,
+        await held.approvers(db, row.workspace_id, principal.user.id),
+        Msg("IT support asks: {title}", title=row.title[:100]),
+        Msg(
+            "{name} asked. Open Approvals to approve or decline it.",
+            name=principal.user.name or principal.user.email,
+        ),
+    )
+    text = summary.render(current_lang()) if isinstance(summary, Msg) else str(summary)
+    return JSONResponse(
+        status_code=status.HTTP_202_ACCEPTED,
+        content={
+            "held": True,
+            "request_id": row.id,
+            "summary": text,
+            "code": "held_for_approval",
+            "message": Msg("Sent to the admins for approval: {summary}", summary=text).render(
+                current_lang()
+            ),
+        },
+    )
+
+
+async def _reviewers_out(db: AsyncSession, principal: Principal, b: Branch) -> ReviewersOut:
+    ws = principal.workspace_id
+    chosen = set(await reviewers.of_company(db, ws, b.id))
+    members = await reviewers.company_members(db, ws, b.id)
+    told_ids = set(await rules.recipients(db, ws, b.id))
+    told_rows = await reviewers.company_members(db, ws, b.id, sorted(told_ids))
+    if len(told_rows) < len(told_ids):  # owners / admins, told when the company has no heads
+        names = await rules.names(db, told_ids)
+        have = {i for i, _, _ in told_rows}
+        told_rows += [(i, names.get(i, ""), "") for i in sorted(told_ids - have)]
+
+    def ref(row: tuple[str, str, str]) -> PersonRef:
+        return PersonRef(user_id=row[0], name=row[1], email=row[2])
+
+    return ReviewersOut(
+        company_id=b.id,
+        company_name=b.name,
+        reviewers=[ref(r) for r in members if r[0] in chosen],
+        told=[ref(r) for r in told_rows],
+        may_edit=True,
+        members=[ref(r) for r in members],
+    )
+
+
+def _not_yours() -> Exception:
+    return api_error(
+        status.HTTP_403_FORBIDDEN,
+        "cannot_choose_reviewers",
+        "Only this company's heads of department, its managers, owners and global admins "
+        "choose who reviews its files.",
+    )
+
+
+@router.get("/handoffs/reviewers/{branch_id}")
+async def company_reviewers(
+    branch_id: str,
+    principal: Principal = Depends(require("read")),
+    db: AsyncSession = Depends(get_db),
+) -> ReviewersOut:
+    """Who reviews the files other companies upload for this company, who is told anyway,
+    and who may be picked (its members)."""
+    b = await _company(db, principal, branch_id)
+    if not await reviewers.may_choose(db, principal, b.id):
+        raise _not_yours()
+    return await _reviewers_out(db, principal, b)
+
+
+@router.put("/handoffs/reviewers/{branch_id}")
+async def set_company_reviewers(
+    branch_id: str,
+    body: ReviewersIn,
+    request: Request,
+    principal: Principal = Depends(require("work.write")),
+    db: AsyncSession = Depends(get_db),
+) -> Any:
+    """The whole list of a company's reviewers (people who work in it)."""
+    b = await _company(db, principal, branch_id)
+    if not await reviewers.may_choose(db, principal, b.id):
+        raise _not_yours()
+    ws = principal.workspace_id
+    want = list(dict.fromkeys(i for i in body.user_ids if i))
+    found = {i for i, _, _ in await reviewers.company_members(db, ws, b.id, want)}
+    if len(found) < len(want):
+        raise api_error(
+            status.HTTP_422_UNPROCESSABLE_CONTENT,
+            "not_in_company",
+            "Pick people who work in {company}.",
+            company=b.name,
+        )
+    if principal.role == HELD_ROLE:
+        return await _held(request, db, principal)
+    every = await reviewers.load(db, ws, lock=True)
+    before = every.get(b.id, [])
+    every[b.id] = want
+    await reviewers.save(db, ws, every)
+    await audit.record(
+        db,
+        ws,
+        principal.actor,
+        "handoff.reviewers_changed",
+        target=b.id,
+        before={"user_ids": before},
+        after={"user_ids": want},
+    )
+    await db.commit()
+    return await _reviewers_out(db, principal, b)
+
+
+class MemberReviewOut(BaseModel):
+    user_id: str
+    branch_ids: list[str]  # the companies they review files for
+    companies: list[CompanyRef]  # the companies they work in (what may be picked)
+
+
+class MemberReviewIn(BaseModel):
+    branch_ids: list[str] = Field(default_factory=list, max_length=200)
+
+
+async def _member_companies(
+    db: AsyncSession, principal: Principal, user_id: str
+) -> list[CompanyRef]:
+    """The companies a member works in that this person manages members of."""
+    from ...models import MembershipBranch
+
+    m = await db.get(Membership, (principal.workspace_id, user_id))
+    if m is None:
+        raise api_error(status.HTTP_404_NOT_FOUND, "member_not_found", "No such member.")
+    ids = {m.branch_id} | set(
+        (
+            await db.scalars(
+                select(MembershipBranch.branch_id).where(
+                    MembershipBranch.workspace_id == principal.workspace_id,
+                    MembershipBranch.user_id == user_id,
+                )
+            )
+        ).all()
+    )
+    sc = principal.scope
+    ids = {i for i in ids if i and (sc.everything or sc.in_branch(i))}
+    if not ids:
+        return []
+    rows = (
+        await db.execute(
+            select(Branch.id, Branch.name)
+            .where(Branch.workspace_id == principal.workspace_id, Branch.id.in_(sorted(ids)))
+            .order_by(Branch.name)
+        )
+    ).all()
+    return [CompanyRef(id=i, name=n) for i, n in rows]
+
+
+@router.get("/members/{user_id}/handoff-review")
+async def member_review(
+    user_id: str,
+    principal: Principal = Depends(require("members.manage")),
+    db: AsyncSession = Depends(get_db),
+) -> MemberReviewOut:
+    """The companies this member reviews files for (of the ones this person manages)."""
+    companies = await _member_companies(db, principal, user_id)
+    mine = set(await reviewers.companies_of(db, principal.workspace_id, user_id))
+    return MemberReviewOut(
+        user_id=user_id,
+        branch_ids=[c.id for c in companies if c.id in mine],
+        companies=companies,
+    )
+
+
+@router.put("/members/{user_id}/handoff-review")
+async def set_member_review(
+    user_id: str,
+    body: MemberReviewIn,
+    principal: Principal = Depends(require("members.manage")),
+    db: AsyncSession = Depends(get_db),
+) -> MemberReviewOut:
+    """The companies (of the ones they work in) this member reviews files for. IT support's
+    change is held by api/held_guard.py (it is under /api/members)."""
+    companies = await _member_companies(db, principal, user_id)
+    allowed = {c.id for c in companies}
+    want = {i for i in body.branch_ids if i}
+    if want - allowed:
+        raise api_error(
+            status.HTTP_422_UNPROCESSABLE_CONTENT,
+            "not_their_company",
+            "Pick companies this member works in.",
+        )
+    ws = principal.workspace_id
+    every = await reviewers.load(db, ws, lock=True)
+    before = sorted(b for b, ids in every.items() if user_id in ids and b in allowed)
+    for bid in allowed:
+        ids = [i for i in every.get(bid, []) if i != user_id]
+        if bid in want:
+            if len(ids) >= reviewers.MAX_REVIEWERS:
+                raise api_error(
+                    status.HTTP_422_UNPROCESSABLE_CONTENT,
+                    "too_many_reviewers",
+                    "A company can have up to {n} reviewers.",
+                    n=reviewers.MAX_REVIEWERS,
+                )
+            ids.append(user_id)
+        every[bid] = ids
+    await reviewers.save(db, ws, every)
+    await audit.record(
+        db,
+        ws,
+        principal.actor,
+        "handoff.reviewer_companies_changed",
+        target=user_id,
+        before={"branch_ids": before},
+        after={"branch_ids": sorted(want)},
+    )
+    await db.commit()
+    return MemberReviewOut(
+        user_id=user_id,
+        branch_ids=[c.id for c in companies if c.id in want],
+        companies=companies,
     )

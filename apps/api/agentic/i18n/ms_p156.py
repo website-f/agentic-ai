@@ -1,6 +1,9 @@
 """P156: upload size limits per person, and sorting files by the person's own instructions."""
 
 MS_P156 = {
+    # P159: the report tools' labels.
+    "Find the files to use": "Cari fail yang berkaitan",
+    "Make a report": "Buat laporan",
     # P158: Sign-in and usage: Microsoft 365 bindings and the email type filters.
     "Change your own Microsoft 365 accounts on the Microsoft 365 page.": (
         "Tukar akaun Microsoft 365 anda sendiri di halaman Microsoft 365."
@@ -42,4 +45,76 @@ MS_P156 = {
         "AI tidak tersedia sekarang, jadi fail ini tidak dapat disusun mengikut arahan anda. "
         "Cuba lagi dalam beberapa minit."
     ),
+    # P159: deleting a folder with its files, and who reviews files uploaded for a company.
+    "This folder cannot be deleted with everything in it.": (
+        "Folder ini tidak boleh dipadam bersama semua kandungannya."
+    ),
+    "This folder changed since you looked: it now holds {n} files. Check it, then "
+    "delete it again.": (
+        "Folder ini telah berubah sejak anda melihatnya: kini ia mengandungi {n} fail. "
+        "Semak semula, kemudian padam sekali lagi."
+    ),
+    "This folder holds more than {n} files. Delete its sub-folders first.": (
+        "Folder ini mengandungi lebih daripada {n} fail. Padam sub-foldernya dahulu."
+    ),
+    "Only this company's heads of department, its managers, owners and global admins "
+    "choose who reviews its files.": (
+        "Hanya ketua jabatan syarikat ini, pengurusnya, pemilik dan pentadbir global yang "
+        "memilih siapa menyemak failnya."
+    ),
+    "Pick people who work in {company}.": "Pilih orang yang bekerja di {company}.",
+    "Pick companies this member works in.": "Pilih syarikat tempat ahli ini bekerja.",
+    "A company can have up to {n} reviewers.": (
+        "Sesebuah syarikat boleh mempunyai sehingga {n} penyemak."
+    ),
+    # P159: custom roles (api/routers/custom_roles.py, org/held.py).
+    "Only owners and global admins change custom roles.": (
+        "Hanya pemilik dan pentadbir global boleh menukar peranan tersuai."
+    ),
+    "That custom role is not here.": "Peranan tersuai itu tiada di sini.",
+    "Give the role a name.": "Beri nama kepada peranan itu.",
+    "A custom role cannot be built on the owner role.": (
+        "Peranan tersuai tidak boleh dibina atas peranan pemilik."
+    ),
+    "These permissions cannot be given or taken: {names}.": (
+        "Kebenaran ini tidak boleh diberi atau ditarik: {names}."
+    ),
+    "You can give only the permissions you have yourself.": (
+        "Anda hanya boleh memberi kebenaran yang anda sendiri ada."
+    ),
+    "A workspace can have up to {n} custom roles.": (
+        "Satu ruang kerja boleh ada sehingga {n} peranan tersuai."
+    ),
+    "A custom role with that name is here already.": (
+        "Peranan tersuai dengan nama itu sudah ada di sini."
+    ),
+    "Pick another role for the people who follow this one.": (
+        "Pilih peranan lain untuk orang yang mengikut peranan ini."
+    ),
+    "Owners always have everything, so they follow no custom role.": (
+        "Pemilik sentiasa ada semua akses, jadi mereka tidak mengikut peranan tersuai."
+    ),
+    "Change the custom role {name} follows": "Tukar peranan tersuai yang diikut oleh {name}",
+    "Add the custom role {role}": "Tambah peranan tersuai {role}",
+    "Change the custom role {role}": "Tukar peranan tersuai {role}",
+    "Delete a custom role": "Padam satu peranan tersuai",
+    # P160: a link sent by someone whose Microsoft 365 is blocked
+    "This link was sent by someone whose Microsoft 365 is blocked, so it opens with your "
+    "sign-in. Connect your Microsoft 365 (with SharePoint allowed) on the Library's Guidelines "
+    "tab, then approve again.": (
+        "Pautan ini dihantar oleh seseorang yang Microsoft 365nya disekat, jadi ia dibuka dengan "
+        "log masuk anda. Sambungkan Microsoft 365 anda (dengan SharePoint dibenarkan) di tab "
+        "Garis Panduan dalam Perpustakaan, kemudian luluskan semula."
+    ),
+    "Your Microsoft account cannot open that link. Ask the sender to share the folder with "
+    "you, or decline it.": (
+        "Akaun Microsoft anda tidak dapat membuka pautan itu. Minta penghantar berkongsi folder "
+        "itu dengan anda, atau tolaknya."
+    ),
+    "That link opens a file the Library cannot read. Decline it and ask for the folder.": (
+        "Pautan itu membuka fail yang tidak dapat dibaca oleh Perpustakaan. Tolaknya dan minta "
+        "folder itu."
+    ),
+    "SharePoint link": "Pautan SharePoint",
+    "OneDrive link": "Pautan OneDrive",
 }

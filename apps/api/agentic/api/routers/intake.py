@@ -4,14 +4,20 @@ the office unpacks it (folders kept), reads, scans, sorts and reports.
 POST /api/intake takes the raw bytes like POST /api/files (application/octet-stream, the
 CSRF token still checked; see RAW_UPLOAD_PATHS in api/main.py). Several files at once: one
 call per file with the same `batch`.
+
+P159 (the owner, 2 Dec 2026: "upload first, fast upload, and then AI reads it after that, not
+during"): `read=later` stores the files and leaves them unread; POST /api/intake/{id}/read
+(sent once every file is up) starts the reading, sorting and indexing on the worker. A batch
+nobody started is started by the periodic catch-up (intake/pipeline.catch_up), so a closed
+browser never leaves files unread.
 """
 
 import io
 import logging
 from datetime import datetime
-from typing import Any
+from typing import Any, Literal
 
-from fastapi import APIRouter, Depends, Query, Request, status
+from fastapi import APIRouter, BackgroundTasks, Depends, Query, Request, status
 from fastapi.responses import Response
 from pydantic import BaseModel
 from sqlalchemy import ColumnElement, or_, select
@@ -112,6 +118,8 @@ async def upload(
     # folders automatically" (knowledge/organize.py) for the files that land in `folder`.
     keywords: str = Query(default="", max_length=1000),
     auto_sort: bool = False,
+    # P159: "later" stores the files only; reading starts with POST /api/intake/{id}/read.
+    read: Literal["now", "later"] = "now",
     principal: Principal = Depends(require("work.write")),
     db: AsyncSession = Depends(get_db),
 ) -> IntakeBatchOut:
@@ -234,11 +242,34 @@ async def upload(
             "branch_id": branch_id,
             **({"keywords": organize.clean_keywords(keywords)} if keywords.strip() else {}),
             **({"auto_sort": True} if auto_sort else {}),
+            **({"read": "later"} if read == "later" else {}),
         },
     )
+    if read == "later":
+        pipeline.mark_waiting(b)
     await db.commit()
     await pipeline.publish(b)
-    await start(b.id)
+    if read == "now":
+        await start(b.id)
+    await db.refresh(b)
+    return batch_out(b)
+
+
+@router.post("/{batch_id}/read")
+async def read_now(
+    batch_id: str,
+    background: BackgroundTasks,
+    principal: Principal = Depends(require("work.write")),
+    db: AsyncSession = Depends(get_db),
+) -> IntakeBatchOut:
+    """P159: an upload sent with `read=later` is all up: read, scan, sort and index its files
+    now, on the worker (the answer does not wait for it). Safe to send twice."""
+    b = await get_batch(db, principal, batch_id)
+    if pipeline.waiting(b):
+        pipeline.mark_started(b)
+        await db.commit()
+    if b.status != "ready" or await pipeline.unread(db, b.id):
+        background.add_task(start, b.id)
     await db.refresh(b)
     return batch_out(b)
 

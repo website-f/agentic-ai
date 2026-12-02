@@ -85,7 +85,24 @@ export function MembersTab() {
         </span>
       ),
     },
-    { id: 'role', label: 'Role', value: (m) => roleLabel(m.role), translate: true, render: (m) => <Chip tone="info">{roleLabel(m.role)}</Chip> },
+    {
+      id: 'role',
+      label: 'Role',
+      // P159: the custom role they follow, by name (its base role under it).
+      value: (m) => m.custom_role_name ?? roleLabel(m.role),
+      translate: true,
+      render: (m) =>
+        m.custom_role_name ? (
+          <span className="oa-name">
+            <span data-no-translate>
+              <Chip tone="info">{m.custom_role_name}</Chip>
+            </span>
+            <small className="muted">{roleLabel(m.role)}</small>
+          </span>
+        ) : (
+          <Chip tone="info">{roleLabel(m.role)}</Chip>
+        ),
+    },
     {
       id: 'company',
       label: 'Company',
@@ -120,6 +137,8 @@ export function MembersTab() {
   const companyName = useMemo(() => new Map((companies.data ?? []).map((c) => [c.id, c.name])), [companies.data]);
   const filters: DtFilter<OfficeMember>[] = [
     { id: 'role', label: 'Role', value: (m) => m.role, optionLabel: roleLabel, allLabel: 'Every role' },
+    // P159: who follows which custom role.
+    { id: 'custom_role', label: 'Custom role', value: (m) => m.custom_role_name ?? null, allLabel: 'Any custom role' },
     { id: 'company', label: 'Company', value: (m) => companyIdsOf(m), optionLabel: (id) => companyName.get(id) ?? id, allLabel: 'Every company' },
     { id: 'department', label: 'Department', value: (m) => m.department_name ?? null, allLabel: 'Every department' },
     { id: 'status', label: 'Status', value: (m) => memberStatus(m), optionLabel: (s) => STATUS_TEXT[s as MemberStatus] ?? s, allLabel: 'Any status' },

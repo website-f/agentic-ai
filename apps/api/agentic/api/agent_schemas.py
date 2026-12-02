@@ -161,6 +161,9 @@ class ChatIn(BaseModel):
     # P97: this conversation's own reply language: en, ms (standard Malay) or a dialect code
     # (i18n.dialects); empty = the person's setting (Settings > Language).
     reply_in: str | None = Field(default=None, max_length=24, pattern=r"^[a-z_]*$")
+    # P159: files attached to this message: the person's own uploads (POST /api/desk/files)
+    # or files they can see. The agent reads them with read_file for the rest of the chat.
+    file_ids: list[str] = Field(default_factory=list, max_length=10)
 
 
 class ChatOut(BaseModel):

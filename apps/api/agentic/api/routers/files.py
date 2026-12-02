@@ -8,10 +8,10 @@ file once — text, OCR for scans, a short summary — so agents never re-read t
 import logging
 import re
 from datetime import date, datetime, timedelta
-from typing import Any, cast
+from typing import Any, Literal, cast
 from urllib.parse import quote
 
-from fastapi import APIRouter, Depends, Query, Request, status
+from fastapi import APIRouter, BackgroundTasks, Depends, Query, Request, status
 from fastapi.responses import RedirectResponse, Response
 from pydantic import BaseModel, Field
 from sqlalchemy import ColumnElement, Select, and_, func, or_, select
@@ -311,9 +311,13 @@ async def start_reading(file_id: str) -> None:
 @router.post("", status_code=status.HTTP_201_CREATED)
 async def upload(
     request: Request,
+    background: BackgroundTasks,
     name: str = Query(min_length=1, max_length=200),
     branch_id: str | None = None,
     task_id: str | None = None,
+    # P159: "later" answers as soon as the bytes are stored; the reading starts after the
+    # answer (and the periodic catch-up, intake/pipeline.catch_up, restarts one that was lost).
+    read: Literal["now", "later"] = "now",
     principal: Principal = Depends(require("work.write")),
     db: AsyncSession = Depends(get_db),
 ) -> FileOut:
@@ -346,6 +350,9 @@ async def upload(
     )
     await db.commit()
     await db.refresh(f)
+    if read == "later":
+        background.add_task(start_reading, f.id)
+        return await file_out(db, f)
     await start_reading(f.id)
     await db.refresh(f)
     return await file_out(db, f)

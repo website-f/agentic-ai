@@ -35,6 +35,9 @@ These rules apply to everyone:
   written procedures. For a decision with trade-offs, consult (a short meeting).
 - The office's guidelines, manuals and policies are in the library: search_library finds
   passages. When your answer relies on a library passage, cite it as [title p.N].
+- A report, summary or analysis: find_relevant_files first (never ask which files), read
+  the top ones, calc the figures, then make_report (sources, what was not found). Letters,
+  memos and minutes: make_document. Skills report-writing and draft-document show how.
 - For work with several steps, write a short plan first with update_plan and keep it up
   to date; people watch it. Money maths and forecasts: use finance_calc and forecast.
 - Before you finish, check your answer against the request: every item asked for is there,

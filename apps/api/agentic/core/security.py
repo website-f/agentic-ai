@@ -265,8 +265,11 @@ def role_permissions(role: str) -> frozenset[str]:
         base = table[role]
     else:
         base = PERMISSIONS.get(role, frozenset())
-    if isinstance(role, MemberRole) and role != "owner" and (role.grant or role.revoke):
-        return frozenset((base | role.grant) - role.revoke)
+    if isinstance(role, MemberRole) and role != "owner":
+        if role.role_grant or role.role_revoke:  # P159: their custom role, then their own
+            base = frozenset((base | role.role_grant) - role.role_revoke)
+        if role.grant or role.revoke:
+            return frozenset((base | role.grant) - role.revoke)
     return base
 
 
@@ -287,19 +290,45 @@ def role_permissions(role: str) -> frozenset[str]:
 
 
 class MemberRole(str):
-    """An office role with one person's own changes (grant, revoke) on top of it."""
+    """An office role with one person's own changes (grant, revoke) on top of it, and (P159)
+    the custom role they follow (role_grant, role_revoke: between the role and their own)."""
 
     grant: frozenset[str]
     revoke: frozenset[str]
+    role_grant: frozenset[str]
+    role_revoke: frozenset[str]
+    custom_role_id: str | None
 
-    def __new__(cls, role: str, grant: Any = (), revoke: Any = ()) -> "MemberRole":
+    def __new__(
+        cls,
+        role: str,
+        grant: Any = (),
+        revoke: Any = (),
+        role_grant: Any = (),
+        role_revoke: Any = (),
+        custom_role_id: str | None = None,
+    ) -> "MemberRole":
         obj = super().__new__(cls, str(role))
         g, r = personal_overrides({"grant": grant, "revoke": revoke})
-        obj.grant, obj.revoke = (frozenset(), frozenset()) if role == "owner" else (g, r)
+        cg, cr = personal_overrides({"grant": role_grant, "revoke": role_revoke})
+        owner = role == "owner"
+        obj.grant, obj.revoke = (frozenset(), frozenset()) if owner else (g, r)
+        obj.role_grant, obj.role_revoke = (frozenset(), frozenset()) if owner else (cg, cr)
+        obj.custom_role_id = None if owner else custom_role_id
         return obj
 
     def __reduce__(self) -> Any:
-        return (MemberRole, (str(self), sorted(self.grant), sorted(self.revoke)))
+        return (
+            MemberRole,
+            (
+                str(self),
+                sorted(self.grant),
+                sorted(self.revoke),
+                sorted(self.role_grant),
+                sorted(self.role_revoke),
+                self.custom_role_id,
+            ),
+        )
 
 
 def personal_overrides(raw: Any) -> tuple[frozenset[str], frozenset[str]]:
@@ -317,23 +346,64 @@ def personal_overrides(raw: Any) -> tuple[frozenset[str], frozenset[str]]:
     return grant - revoke, revoke - grant
 
 
+# ---------------------------------------------------------------- P159: custom roles
+#
+# Fitri (2 Dec 2026): "add role, custom role in Members and organization ... make it we can change
+# the role, and then as long as [we] add the modules they can [use them]". An owner or a global
+# admin names a role of their own ("Asset Executive"): a base office role (one of ROLES, never the
+# owner), permissions given or taken on top of it (models.CustomRole grant / revoke) and the Prima
+# screens it opens (prima/modules.merged). People follow one (Membership.custom_role_id); their
+# permissions are, in order: the base role's defaults, the workspace's role access (use_settings),
+# the custom role's changes, then their own (P150). Owners never follow a custom role.
+
+
+def custom_overrides(custom: Any) -> tuple[frozenset[str], frozenset[str]]:
+    """(grant, revoke) of a custom role (a models.CustomRole, or a mapping with grant / revoke)."""
+    if custom is None:
+        return frozenset(), frozenset()
+    if isinstance(custom, Mapping):
+        return personal_overrides(custom)
+    return personal_overrides(
+        {"grant": getattr(custom, "grant", None), "revoke": getattr(custom, "revoke", None)}
+    )
+
+
 def member_effective(
-    role: str, ws_settings: Mapping[str, Any] | None, overrides: Any = None
+    role: str, ws_settings: Mapping[str, Any] | None, overrides: Any = None, custom: Any = None
 ) -> frozenset[str]:
-    """What this member may do: their role in this workspace, with their own changes."""
+    """What this member may do: their role in this workspace, their custom role's changes (P159;
+    `custom` None: the ones a MemberRole carries), with their own changes."""
     base = effective(role, ws_settings)
-    grant, revoke = personal_overrides(overrides)
     if role == "owner":
         return base
+    if custom is not None:
+        cg, cr = custom_overrides(custom)
+    elif isinstance(role, MemberRole):
+        cg, cr = role.role_grant, role.role_revoke
+    else:
+        cg, cr = frozenset(), frozenset()
+    base = frozenset((base | cg) - cr)
+    grant, revoke = personal_overrides(overrides)
     return frozenset((base | grant) - revoke)
 
 
-def member_role(role: str, overrides: Any = None) -> str:
-    """The role of a member as checks should see it: with their own changes (P150), if any."""
-    grant, revoke = personal_overrides(overrides)
-    if role == "owner" or not (grant or revoke):
-        return role
-    return MemberRole(role, grant, revoke)
+def member_role(role: str, overrides: Any = None, custom: Any = None) -> str:
+    """The role of a member as checks should see it: with their own changes (P150) and their
+    custom role's (P159), if any. `custom` None keeps the custom role a MemberRole carries."""
+    if overrides is None and isinstance(role, MemberRole):
+        grant, revoke = role.grant, role.revoke
+    else:
+        grant, revoke = personal_overrides(overrides)
+    if custom is not None:
+        cg, cr = custom_overrides(custom)
+        cid = custom.get("id") if isinstance(custom, Mapping) else getattr(custom, "id", None)
+    elif isinstance(role, MemberRole):
+        cg, cr, cid = role.role_grant, role.role_revoke, role.custom_role_id
+    else:
+        cg, cr, cid = frozenset(), frozenset(), None
+    if role == "owner" or not (grant or revoke or cg or cr or cid):
+        return str(role) if isinstance(role, MemberRole) else role
+    return MemberRole(str(role), grant, revoke, cg, cr, cid)
 
 
 def can(role: str, permission: str) -> bool:

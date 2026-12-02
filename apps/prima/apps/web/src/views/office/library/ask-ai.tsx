@@ -18,6 +18,7 @@ import {
   FileTextIcon,
   FilesIcon,
   FolderOpenIcon,
+  PaperclipIcon,
   PlusIcon,
   RobotIcon,
   SparkleIcon,
@@ -29,7 +30,17 @@ import { useBackClose } from '../../../back-close';
 import { useToast } from '../../../ui';
 import { OfficeError } from '../../../api/office';
 import { safeHref } from '../../../api/office-library';
-import { aiProblem, askMessage, officeAi, toolWords, type AiFileRef, type AiScope, type AiWorker, type ChatEvent } from '../../../api/office-ai';
+import {
+  aiProblem,
+  askMessage,
+  officeAi,
+  toolWords,
+  type AiFileRef,
+  type AiScope,
+  type AiWorker,
+  type AttachedFile,
+  type ChatEvent,
+} from '../../../api/office-ai';
 
 export type { AiFileRef, AiScope };
 
@@ -286,6 +297,7 @@ interface Turn {
   state: 'waiting' | 'streaming' | 'done' | 'stopped' | 'error';
   error?: string;
   doc?: 'sending' | 'sent' | string;
+  files?: AttachedFile[]; // P159: attached from the computer
 }
 
 type Pick = 'selected' | 'folder' | 'library' | 'pinned';
@@ -334,6 +346,10 @@ export function AskAiPanel({ request, here, onClose, onOpenFile, onDocuments, sh
   const scroller = useRef<HTMLDivElement>(null);
   const box = useRef<HTMLTextAreaElement>(null);
   const nextId = useRef(1);
+  // P159: files from the computer for the next question (uploaded to the person's own workspace first).
+  const [attached, setAttached] = useState<AttachedFile[]>([]);
+  const [uploading, setUploading] = useState(0);
+  const picker = useRef<HTMLInputElement>(null);
   useBackClose(sheet, onClose);
 
   useEffect(() => {
@@ -385,23 +401,25 @@ export function AskAiPanel({ request, here, onClose, onOpenFile, onDocuments, sh
 
   const send = useCallback(
     async (question: string, about: AiScope) => {
-      const q = question.trim();
-      if (!q || !workerId) return;
+      const files = attached;
+      const q = question.trim() || (files.length ? 'Please read the attached files.' : '');
+      if (!q || !workerId || uploading) return;
       const id = nextId.current++;
       const key = scopeKey(about);
       const first = !sessionId;
       const message = askMessage(q, about, first);
       const withContext = first || key !== lastScope.current;
       lastScope.current = key;
-      setTurns((ts) => [...ts, { id, q, about: aboutWords(about), scope: about, text: '', tools: [], state: 'waiting' }]);
+      setTurns((ts) => [...ts, { id, q, about: aboutWords(about), scope: about, text: '', tools: [], state: 'waiting', files }]);
       setInput('');
+      setAttached([]);
       const ctrl = new AbortController();
       abort.current = ctrl;
       let got = false;
       try {
         await officeAi.chat(
           workerId,
-          { message: withContext ? message : q, session_id: sessionId },
+          { message: withContext ? message : q, session_id: sessionId, file_ids: files.map((f) => f.id) },
           (e: ChatEvent) => {
             if (e.t === 'start') setSessionId(e.session_id);
             else if (e.t === 'delta') patch(id, (t) => ({ text: t.text + e.text, state: 'streaming' }));
@@ -427,8 +445,24 @@ export function AskAiPanel({ request, here, onClose, onOpenFile, onDocuments, sh
         if (abort.current === ctrl) abort.current = null;
       }
     },
-    [workerId, sessionId],
+    [workerId, sessionId, attached, uploading],
   );
+
+  const attach = async (list: File[]) => {
+    const room = 10 - attached.length - uploading;
+    if (list.length > room) toast('Up to 10 files on one question.');
+    const take = list.slice(0, Math.max(0, room));
+    setUploading((n) => n + take.length);
+    for (const f of take) {
+      try {
+        const up = await officeAi.attach(f);
+        setAttached((xs) => (xs.some((x) => x.id === up.id) ? xs : [...xs, up]));
+      } catch (e) {
+        toast(`${f.name}: ${aiProblem(e)}`);
+      }
+      setUploading((n) => n - 1);
+    }
+  };
 
   // A question from elsewhere (a file's Summarise, the search's Ask AI).
   const lastReq = useRef(0);
@@ -585,6 +619,11 @@ export function AskAiPanel({ request, here, onClose, onOpenFile, onDocuments, sh
             <div key={t.id} className="libx-ai-turn">
               <div className="libx-ai-q">
                 <p>{t.q}</p>
+                {t.files?.length ? (
+                  <span className="muted small" data-no-translate>
+                    <PaperclipIcon size={12} aria-hidden="true" /> {t.files.map((f) => f.name).join(', ')}
+                  </span>
+                ) : null}
                 <span className="muted small">
                   About <span data-no-translate>{t.about}</span>
                 </span>
@@ -651,6 +690,32 @@ export function AskAiPanel({ request, here, onClose, onOpenFile, onDocuments, sh
         )}
       </div>
 
+      {attached.length || uploading ? (
+        <ul aria-label="Attached files" style={{ display: 'flex', flexWrap: 'wrap', gap: 6, margin: 0, padding: '8px 12px 0', listStyle: 'none' }}>
+          {attached.map((f) => (
+            <li key={f.id} className="chip" style={{ display: 'inline-flex', alignItems: 'center', gap: 4, maxWidth: '100%', minHeight: 40 }}>
+              <PaperclipIcon size={13} aria-hidden="true" />
+              <span data-no-translate style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', minWidth: 0 }}>
+                {f.name}
+              </span>
+              <button
+                type="button"
+                className="btn btn-ghost btn-sm"
+                style={{ minWidth: 40, minHeight: 40 }}
+                aria-label={`Remove ${f.name}`}
+                onClick={() => setAttached((xs) => xs.filter((x) => x.id !== f.id))}
+              >
+                <XIcon size={13} />
+              </button>
+            </li>
+          ))}
+          {uploading ? (
+            <li className="muted small" aria-live="polite" style={{ alignSelf: 'center' }}>
+              Uploading {uploading} file(s)…
+            </li>
+          ) : null}
+        </ul>
+      ) : null}
       <form
         className="libx-ai-compose"
         onSubmit={(e) => {
@@ -658,6 +723,27 @@ export function AskAiPanel({ request, here, onClose, onOpenFile, onDocuments, sh
           if (!busy) void send(input, scope);
         }}
       >
+        <input
+          ref={picker}
+          type="file"
+          multiple
+          hidden
+          onChange={(e) => {
+            const list = Array.from(e.target.files ?? []);
+            e.target.value = '';
+            if (list.length) void attach(list);
+          }}
+        />
+        <button
+          type="button"
+          className="btn btn-ghost libx-ai-send"
+          aria-label="Attach files"
+          title="Attach files"
+          disabled={!!workersError || !!noWorker}
+          onClick={() => picker.current?.click()}
+        >
+          <PaperclipIcon size={18} />
+        </button>
         <textarea
           ref={box}
           className="input"
@@ -668,6 +754,12 @@ export function AskAiPanel({ request, here, onClose, onOpenFile, onDocuments, sh
           placeholder={turns.length ? 'Ask a follow-up question' : 'Ask about your files'}
           aria-label="Your question"
           onChange={(e) => setInput(e.target.value)}
+          onPaste={(e) => {
+            const list = Array.from(e.clipboardData?.files ?? []);
+            if (!list.length) return;
+            e.preventDefault();
+            void attach(list);
+          }}
           onKeyDown={(e) => {
             if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
               e.preventDefault();
@@ -680,7 +772,7 @@ export function AskAiPanel({ request, here, onClose, onOpenFile, onDocuments, sh
             <StopIcon size={16} weight="fill" />
           </button>
         ) : (
-          <button type="submit" className="btn btn-primary libx-ai-send" aria-label="Send" title="Send" disabled={!input.trim() || !workerId}>
+          <button type="submit" className="btn btn-primary libx-ai-send" aria-label="Send" title="Send" disabled={(!input.trim() && !attached.length) || !workerId || uploading > 0}>
             <ArrowUpIcon size={16} weight="bold" />
           </button>
         )}

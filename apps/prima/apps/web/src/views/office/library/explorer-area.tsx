@@ -1251,7 +1251,14 @@ export function ExplorerArea(p: ExplorerAreaProps) {
           onClose={() => setRemoving(null)}
         />
       )}
-      {notEmpty && <NotEmptyDialog folder={notEmpty} onClose={() => setNotEmpty(null)} onOpen={p.onFolder} />}
+      {notEmpty && (
+        <NotEmptyDialog
+          folder={notEmpty}
+          onClose={() => setNotEmpty(null)}
+          onOpen={p.onFolder}
+          onDeleteAll={canEdit ? () => ops.removeFolderEverything(notEmpty.path, notEmpty.files) : undefined}
+        />
+      )}
       {suggest && (
         <ConfirmDialog
           title="Suggest a folder"

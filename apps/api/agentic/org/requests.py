@@ -316,11 +316,96 @@ async def _carry_out(db: AsyncSession, principal: Any, r: PersonRequest) -> str 
     return None
 
 
+async def _connect_unopened(
+    db: AsyncSession, principal: Any, r: PersonRequest, d: dict[str, Any]
+) -> str:
+    """P160: the asker could not open the link (their Microsoft 365 is blocked). The approver
+    opens it now with their own sign-in; it joins the Library synced in the approver's name."""
+    from ..microsoft import access, graph
+    from ..microsoft.errors import Forbidden, MicrosoftError, NotFound
+    from ..sharepoint import library as linked
+    from ..sharepoint import links
+    from ..sharepoint.models import LinkedSource
+
+    acct = await access.personal_account_of(db, r.workspace_id, principal.user.id)
+    if not linked.files_ok(acct):
+        raise RequestError(
+            409,
+            "approver_needs_microsoft",
+            "This link was sent by someone whose Microsoft 365 is blocked, so it opens with "
+            "your sign-in. Connect your Microsoft 365 (with SharePoint allowed) on the Library's "
+            "Guidelines tab, then approve again.",
+        )
+    try:
+        item = await links.resolve(await graph.for_account(db, acct), str(d.get("url") or ""))
+    except (Forbidden, NotFound) as e:
+        raise RequestError(
+            409,
+            "approver_cannot_open",
+            "Your Microsoft account cannot open that link. Ask the sender to share the folder "
+            "with you, or decline it.",
+        ) from e
+    except MicrosoftError as e:
+        raise RequestError(
+            502, "microsoft_error", "Microsoft did not answer as expected: {why}", why=str(e)[:200]
+        ) from e
+    if item.is_folder is False and not links.supported(item.name):
+        raise RequestError(
+            409,
+            "link_not_supported",
+            "That link opens a file the Library cannot read. Decline it and ask for the folder.",
+        )
+    s = await db.scalar(
+        select(LinkedSource).where(
+            LinkedSource.workspace_id == r.workspace_id,
+            LinkedSource.drive_id == item.drive_id,
+            LinkedSource.item_id == item.item_id,
+        )
+    )
+    if s is not None:
+        return s.id
+    me = principal.user
+    s = LinkedSource(
+        workspace_id=r.workspace_id,
+        connected_by=me.id,
+        connected_by_name=(me.name or me.email)[:200],
+        provider=str(d.get("provider") or "sharepoint"),
+        drive_id=item.drive_id,
+        item_id=item.item_id,
+        is_folder=item.is_folder,
+        name=(item.name or r.title or "")[:300],
+        web_url=item.web_url or str(d.get("url") or ""),
+        branch_id=r.branch_id,
+        status="syncing",
+    )
+    db.add(s)
+    await db.flush()
+    r.data = {**d, "name": s.name, "drive_id": s.drive_id, "item_id": s.item_id, "opened_by": me.id}
+    await audit.record(
+        db,
+        r.workspace_id,
+        principal.actor,
+        "library.linked",
+        target=s.id,
+        after={
+            "name": s.name,
+            "web_url": s.web_url,
+            "branch_id": s.branch_id,
+            "requested_by": r.requested_by,
+            "opened_by": me.id,
+            "request": r.id,
+        },
+    )
+    return s.id
+
+
 async def _connect_folder(db: AsyncSession, principal: Any, r: PersonRequest) -> str:
     """The folder joins the Library in the asker's name (synced with their own sign-in)."""
     from ..sharepoint.models import LinkedSource
 
-    d = r.data or {}
+    d = dict(r.data or {})
+    if d.get("unopened"):
+        return await _connect_unopened(db, principal, r, d)
     s = await db.scalar(
         select(LinkedSource).where(
             LinkedSource.workspace_id == r.workspace_id,

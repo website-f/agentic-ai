@@ -39,9 +39,18 @@ async def _file(ctx: ToolContext, file_id: str) -> DocFile | None:
     seen = await ctx.db.scalar(
         select(DocFile.id).where(DocFile.id == f.id, service.agent_files(ctx.agent, _task_id(ctx)))
     )
-    if seen is None and not await _run_file(ctx, f.id):
+    if seen is None and not await _run_file(ctx, f.id) and not await _chat_file(ctx, f.id):
         return None
     return f
+
+
+async def _chat_file(ctx: ToolContext, file_id: str) -> bool:
+    """P159: a file the person attached to a message of this chat (checked when sent)."""
+    if ctx.task is not None or not ctx.session_id:
+        return False
+    from .attachments import in_session
+
+    return await in_session(ctx.db, ctx.session_id, file_id)
 
 
 async def _run_file(ctx: ToolContext, file_id: str) -> bool:

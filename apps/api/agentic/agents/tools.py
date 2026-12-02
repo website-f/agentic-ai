@@ -1356,6 +1356,9 @@ FOLLOWS = {
     "research_gather": "web_fetch",
     # P25: document search reads the same office documents as the library.
     "search_documents": "search_library",
+    # P159: finding the files for a report is a library search; a designed report is a report.
+    "find_relevant_files": "search_library",
+    "make_report": "publish_report",
     # P140: editing a file is changing a document: an agent set to ask (or deny) before
     # revise_document gets the same answer for the file editors.
     "docx_edit": "revise_document",
@@ -1605,6 +1608,11 @@ TOOLS.update({t.name: t for t in ATTENDANCE_TOOLS})
 from .contribution_tools import CONTRIBUTION_TOOLS  # noqa: E402
 
 TOOLS.update({t.name: t for t in CONTRIBUTION_TOOLS})
+
+# P159: find the right files first, then a designed report from a strict shape.
+from .report_tools import REPORT_TOOLS  # noqa: E402
+
+TOOLS.update({t.name: t for t in REPORT_TOOLS})
 
 # P41: the Recruiter drafts agent blueprints from its research.
 from .recruiter import DRAFT_BLUEPRINT  # noqa: E402

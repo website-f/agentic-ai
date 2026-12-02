@@ -10,7 +10,7 @@ It resets at local midnight. P114: a manager can also add tokens for today only 
 day to the end of this week (Monday to Sunday, local), from AI use and limits. Background
 learning (facts, skills) never counts: it is the company's investment, not the person's use.
 
-Workspace setting `ai_allowance`: {"daily_tokens": 300000, "roles": ["staff"],
+Workspace setting `ai_allowance`: {"daily_tokens": 400000, "roles": ["staff"],
 "office_daily_tokens": 2000000}.
 
 P51: work no person asked for (a shared mailbox's rules, an agent's own follow-ups) draws on
@@ -35,7 +35,7 @@ from .budget import periods
 
 log = logging.getLogger(__name__)
 
-DEFAULT_DAILY_TOKENS = 300_000  # Fitri, 18 Nov 2026: 50k was only 2 or 3 tasks a day
+DEFAULT_DAILY_TOKENS = 400_000  # Fitri, 18 Nov 2026: 50k was only 2 or 3 tasks a day; 2 Dec: 400k
 # P123 (Fitri, 23 Nov 2026: "each staff has their limit; owners, developer, admins unlimited"):
 # every role has the daily allowance by default except owners (the developer is one) and admins.
 # The owner can still change the roles on AI use and limits; a person's own setting always wins.

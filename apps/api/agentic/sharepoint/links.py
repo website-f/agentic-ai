@@ -83,6 +83,16 @@ def provider_of(url: str) -> str:
     return "sharepoint"
 
 
+def name_guess(url: str) -> str:
+    """P160: a title for a link nobody has opened yet: the folder's own name when the address
+    carries its path, else which service it is on."""
+    fp = folder_path(url)
+    last = (fp[1].rstrip("/").rsplit("/", 1)[-1] if fp else "").strip()
+    if last:
+        return last[:300]
+    return "OneDrive link" if provider_of(url) == "onedrive" else "SharePoint link"
+
+
 def share_id(url: str) -> str:
     """Graph's id for a sharing link: "u!" + unpadded base64url of the link."""
     raw = base64.urlsafe_b64encode(url.encode("utf-8")).decode("ascii").rstrip("=")

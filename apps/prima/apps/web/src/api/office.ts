@@ -110,6 +110,68 @@ export interface OfficeMember {
   permission_revoke?: string[];
   /** P154: which of the Library, Forms and AI reports (Prima screens) they have. */
   docs_screens?: DocsScreen[];
+  /** P159: the custom role they follow (null or missing: their office role only). */
+  custom_role_id?: string | null;
+  custom_role_name?: string | null;
+}
+
+/** P159: a custom role (routers/custom_roles.py): a base office role, permissions given or taken on top, and the Prima
+ * screens it opens (prima_modules not null: only these; null: all the base role's Prima role allows, added and hidden). */
+export interface CustomRole {
+  id: string;
+  name: string;
+  description: string;
+  base_role: OfficeRole;
+  grant: string[];
+  revoke: string[];
+  prima_modules: string[] | null;
+  prima_add: string[];
+  prima_hide: string[];
+  /** The Library, Forms and AI reports, as the role gives them to someone with the office. */
+  docs_screens: DocsScreen[];
+  /** What the role may do in this workspace. */
+  effective: string[];
+  /** How many people follow it. */
+  members: number;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface CustomRoles {
+  roles: CustomRole[];
+  /** Owners and global admins (IT support too: their changes wait for approval). */
+  can_edit: boolean;
+  grantable: string[];
+  /** What each base role may do in this workspace (an older office: absent). */
+  bases?: Partial<Record<OfficeRole, string[]>>;
+  /** What the signed-in person may give. */
+  givable?: string[];
+}
+
+export interface CustomRoleIn {
+  name: string;
+  description: string;
+  base_role: OfficeRole;
+  grant: string[];
+  revoke: string[];
+  prima_modules: string[] | null;
+  prima_add: string[];
+  prima_hide: string[];
+}
+
+export interface CustomRoleSaved {
+  role: CustomRole;
+  /** How many people follow it (they get the change from their next click). */
+  affected: number;
+}
+
+export interface CustomRoleDeleted {
+  deleted: string;
+  moved: number;
+  moved_to: string | null;
+  moved_to_name: string | null;
+  /** "custom": moved to another custom role; "base": they keep their base office role. */
+  fallback: 'custom' | 'base';
 }
 
 /** P154: the office screens Prima draws: the Library, Forms and AI reports. */
@@ -201,6 +263,14 @@ export interface PrimaRoleInfo {
   effective: PrimaEffective | null;
   /** P150: with all their Prima role allows (null with chosen screens). */
   custom?: PrimaCustom | null;
+  /** P159: the custom role they follow and the Prima screens it gives. */
+  custom_role?: {
+    id: string;
+    name: string;
+    only: { id: string; title: string }[] | null;
+    added: { id: string; title: string }[];
+    hidden: { id: string; title: string }[];
+  } | null;
 }
 
 /** P99: PUT /api/members/{id}/prima-access. Leave out what does not change. */
@@ -522,6 +592,20 @@ export const office = {
     officeFetch<MemberPermissions>('PUT', `/api/members/${id(userId)}/permissions`, body),
   /** P143b: the Library units the signed-in person opens (the ones they may give). */
   libraryUnits: () => officeFetch<{ units: OfficeUnit[] }>('GET', '/api/library/units'),
+
+  // Custom roles (routers/custom_roles.py, P159): people who manage members read; owners and global admins change
+  customRoles: () => officeFetch<CustomRoles>('GET', '/api/org/custom-roles'),
+  createCustomRole: (body: CustomRoleIn) => officeFetch<CustomRoleSaved | Held>('POST', '/api/org/custom-roles', body),
+  updateCustomRole: (roleId: string, body: CustomRoleIn) => officeFetch<CustomRoleSaved | Held>('PUT', `/api/org/custom-roles/${id(roleId)}`, body),
+  /** The people who follow it move to `replaceWith` (another custom role), else keep their base office role. */
+  deleteCustomRole: (roleId: string, replaceWith?: string | null) =>
+    officeFetch<CustomRoleDeleted | Held>('DELETE', `/api/org/custom-roles/${id(roleId)}${replaceWith ? `?replace_with=${id(replaceWith)}` : ''}`, {}),
+  /** The custom role one member follows (null: none). Its base role becomes their office role; the place is where they
+   * sit when that role works inside a company (left out: where they are). */
+  setMemberCustomRole: (
+    userId: string,
+    body: { custom_role_id: string | null; branch_id?: string | null; branch_ids?: string[]; department_id?: string | null },
+  ) => officeFetch<OfficeMember | Held>('POST', `/api/members/${id(userId)}/custom-role`, body),
 
   // Roles and access (routers/role_access.py: owners only)
   roleAccess: () => officeFetch<RoleAccess>('GET', '/api/org/role-access'),

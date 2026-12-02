@@ -36,6 +36,7 @@ from ..models import (
     Task,
     User,
 )
+from ..org.member_role import custom_roles
 from ..services import events, notify_prefs, prefs
 from . import telegram, webpush, whatsapp
 
@@ -77,14 +78,17 @@ async def deciders(
             )
         )
     ).all()
+    customs = await custom_roles(db, workspace_id)  # P159: their custom role's changes too
+
+    def role(m: Membership) -> str:
+        return member_role(m.role, m.permission_overrides, customs.get(m.custom_role_id or ""))
+
     return [
         u
         for u, m in rows
         # P150: with their own permission changes (core/security.member_role).
-        if can(member_role(m.role, m.permission_overrides), "approvals.decide")
-        and (
-            not budget or any(can(member_role(m.role, m.permission_overrides), p) for p in GRANTERS)
-        )
+        if can(role(m), "approvals.decide")
+        and (not budget or any(can(role(m), p) for p in GRANTERS))
         and (agent is None or Scope.of_member(m).sees_agent(agent))
     ]
 

@@ -150,6 +150,8 @@ export interface IntakeReport {
   library?: number;
   flagged?: { file_id: string; name: string; reasons: string[]; detail: string }[];
   skipped?: { path: string; reason: string }[];
+  /** P159: uploaded with "AI reads later": waiting (every file still going up) or started. */
+  read_later?: { waiting: boolean; since?: string; at?: string };
 }
 
 /** One upload (routers/intake.py). */
@@ -670,6 +672,18 @@ export interface IntakeParams extends Space {
   keywords?: string[];
   /** Sort the files at the top of the place into folders once read. */
   autoSort?: boolean;
+  /** P159: store the files only; the AI reads them after library.readBatch (fast upload). */
+  readLater?: boolean;
+}
+
+/** P159: what deleting a folder with everything in it did (POST /api/files/folders/delete, everything). */
+export interface FolderDeleted {
+  deleted: number;
+  /** Files still in it: not this person's to delete, or held back for review. */
+  left: number;
+  held_back: number;
+  not_allowed: number;
+  folder_deleted: boolean;
 }
 
 /** P156: the AI's plan for sorting files by the person's own instructions (POST /api/library/organize/plan). */
@@ -732,6 +746,9 @@ export const library = {
     officeFetch<{ moved: number }>('POST', '/api/files/folders/rename', { path: cleanFolder(path), to: cleanFolder(to), ...place(s) }),
   /** Refused (409) while the folder holds anything. */
   deleteFolder: (s: Space, path: string) => officeFetch<void>('POST', '/api/files/folders/delete', { path: cleanFolder(path), ...place(s) }),
+  /** P159: the folder and every file under it this person may delete. `files`: how many they saw in it (refused when it changed). */
+  deleteFolderEverything: (s: Space, path: string, files: number) =>
+    officeFetch<FolderDeleted>('POST', '/api/files/folders/delete', { path: cleanFolder(path), ...place(s), everything: true, files }),
 
   // Files
   /** One page of files, newest first. `folder: ''` is the top level; `recursive` takes everything under it. */
@@ -823,6 +840,7 @@ export const library = {
         folder: p.folder ? cleanFolder(p.folder) : undefined,
         keywords: p.keywords?.length ? p.keywords.join(', ') : undefined,
         auto_sort: p.autoSort ? 'true' : undefined,
+        read: p.readLater ? 'later' : undefined,
       })}`,
       file,
       onProgress,
@@ -832,6 +850,8 @@ export const library = {
   uploadPlain: (file: File, p: Pick<IntakeParams, 'branchId' | 'name'>, onProgress?: (part: number) => void, signal?: AbortSignal) =>
     postRaw<LibFile>(`/api/files${qs({ name: (p.name.split('/').pop() || file.name).slice(0, 200), branch_id: p.branchId })}`, file, onProgress, signal),
   batch: (id: string) => officeFetch<IntakeBatch>('GET', `/api/intake/${enc(id)}`),
+  /** P159: every file of a "read later" upload is up: the office reads, sorts and indexes them now, in the background. */
+  readBatch: (id: string) => officeFetch<IntakeBatch>('POST', `/api/intake/${enc(id)}/read`, {}),
 
   // P156: sorting by the person's own instructions, with a preview first
   aiSortPlan: (instructions: string, w: AiSortWhat) =>

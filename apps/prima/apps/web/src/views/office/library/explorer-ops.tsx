@@ -212,6 +212,33 @@ export function useExplorerOps(space: Space | null, root: FolderNode, spaceName:
     return problems;
   };
 
+  /**
+   * P159: a folder and every file in it, in one go ("Delete the folder and its files"). `files` is how many the person
+   * saw in it; the office refuses when that changed. Returns false when nothing was done.
+   */
+  const removeFolderEverything = async (path: string, files: number): Promise<boolean> => {
+    if (!space) return false;
+    try {
+      const r = await library.deleteFolderEverything(space, path, files);
+      const name = baseName(path);
+      const done = r.deleted === 1 ? '1 file deleted.' : `${r.deleted} files deleted.`;
+      if (r.folder_deleted) toast(`Deleted ${name} and everything in it. ${done}`);
+      else {
+        const why = [
+          r.not_allowed ? (r.not_allowed === 1 ? '1 is not yours to delete' : `${r.not_allowed} are not yours to delete`) : '',
+          r.held_back ? (r.held_back === 1 ? '1 is held back for review' : `${r.held_back} are held back for review`) : '',
+        ].filter(Boolean);
+        toast(`${done} ${name} stays: ${r.left === 1 ? '1 file is' : `${r.left} files are`} still in it${why.length ? ` (${why.join(', ')})` : ''}.`);
+      }
+      return true;
+    } catch (e) {
+      toast(e instanceof OfficeError && e.status === 404 ? 'This office server cannot do that yet. Update it, then try again.' : errText(e));
+      return false;
+    } finally {
+      bump();
+    }
+  };
+
   const addToGuidelines = async (fs: LibFile[]) => {
     let ok = 0;
     let held = 0;
@@ -236,5 +263,5 @@ export function useExplorerOps(space: Space | null, root: FolderNode, spaceName:
     );
   };
 
-  return { transfer, newFolder, renameFolderTo, renameFileTo, remove, addToGuidelines, placeName, copyFilesTo };
+  return { transfer, newFolder, renameFolderTo, renameFileTo, remove, removeFolderEverything, addToGuidelines, placeName, copyFilesTo };
 }
