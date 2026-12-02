@@ -184,7 +184,8 @@ async def _save(
     await ctx.db.commit()
     return (
         f"Saved [{f.id}] {f.name} (folder {f.folder}), an edited copy of [{src.id}] {src.name}; "
-        "the original is unchanged.\nChanges:\n" + "\n".join(f"- {c}" for c in changes)
+        f"the original is unchanged. Link it for the person as [{f.name}]"
+        f"(/api/files/{f.id}/download?inline=1).\nChanges:\n" + "\n".join(f"- {c}" for c in changes)
     )
 
 

@@ -212,8 +212,17 @@ function Inline({ text, known, onFile }: { text: string; known: Known; onFile: (
     if (m[1] !== undefined) parts.push(<strong key={`b${k++}`}>{m[1]}</strong>);
     else if (m[2] !== undefined) parts.push(<code key={`c${k++}`}>{m[2]}</code>);
     else if (m[4] !== undefined) {
+      // P162: a link naming a saved file (a bare fl_ id, a sandbox: or download path) opens it here, in the viewer.
+      const fileId = /(?:^|[^a-z0-9_])(fl_[0-9a-z]{10,40})(?![0-9a-z])/i.exec(m[4])?.[1];
       const href = /^https:\/\//i.test(m[4]) ? m[4] : safeHref(m[4]);
-      parts.push(
+      if (fileId && !/^https:\/\//i.test(m[4])) {
+        const id = fileId.toLowerCase();
+        parts.push(
+          <button key={`f${k++}`} type="button" className="libx-ai-file" onClick={() => onFile(id, null)} title="Open this file">
+            {m[3]}
+          </button>,
+        );
+      } else parts.push(
         href ? (
           <a key={`a${k++}`} href={href} target="_blank" rel="noreferrer noopener">
             {m[3]}

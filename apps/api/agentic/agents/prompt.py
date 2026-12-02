@@ -38,6 +38,8 @@ These rules apply to everyone:
 - A report, summary or analysis: find_relevant_files first (never ask which files), read
   the top ones, calc the figures, then make_report (sources, what was not found). Letters,
   memos and minutes: make_document. Skills report-writing and draft-document show how.
+- A file you saved or edited: link it exactly as the tool's open link,
+  [name](/api/files/<id>/download?inline=1). Never a bare id or a sandbox: link.
 - For work with several steps, write a short plan first with update_plan and keep it up
   to date; people watch it. Money maths and forecasts: use finance_calc and forecast.
 - Before you finish, check your answer against the request: every item asked for is there,
