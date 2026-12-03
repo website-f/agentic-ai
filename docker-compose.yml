@@ -781,9 +781,9 @@ services:
       ARCHIVE_DISK_DIR: ${PRIMA_ARCHIVE_DISK_DIR-/data/prima-archive}
       # P174 (W14): at start-up compare this server's settings with the office column of the settings sheet
       # (apps/prima/apps/api/src/settings-sheet.ts). warn = log differences; enforce = a differing switch, secret
-      # or id stops the API.
+      # or id stops the API (live matched the sheet with 0 differences on 3 Dec 2026).
       SETTINGS_SHEET_STAGE: office
-      SETTINGS_SHEET_CHECK: ${PRIMA_SETTINGS_SHEET_CHECK:-warn}
+      SETTINGS_SHEET_CHECK: ${PRIMA_SETTINGS_SHEET_CHECK:-enforce}
       # P174: Asset Management > Quotation sheet may ask the office AI for the fields its rules could not read.
       QUOTE_SHEET_AI_ENABLED: ${PRIMA_QUOTE_SHEET_AI_ENABLED:-true}
     volumes:
