@@ -57,7 +57,7 @@ services:
       -c shared_preload_libraries=pg_stat_statements
       -c pg_stat_statements.track=top
       -c pg_stat_statements.max=5000
-      -c max_connections=${PG_MAX_CONNECTIONS:-300}
+      -c max_connections=${PG_MAX_CONNECTIONS:-400}
     # P150g: a slow statement is logged without its values (they can be people's mail subjects).
     # P148 (Fitri, 28 Nov 2026: "make everything fast"): the database (~3 GB, files' bytes included)
     # gets room to stay in memory; slow statements (500 ms+) are logged; a transaction left idle
@@ -106,13 +106,19 @@ services:
       - "${AGENTIC_MEDIA_DIR:-media}:/data/media"
 
   api-prima:
+    # P173 (3 Dec 2026): the pool that serves every call except the linked PCs' (nginx web.conf).
+    # One uvicorn process used one core at most, so a burst of people (or one slow report) queued
+    # everyone behind it; now AGENTIC_POOL_WORKERS processes share the port. Each process keeps
+    # a database pool of 12 + 8: 4 x 20 + api 30 + workers 2 x 64 + Temporal ~40 stays under
+    # Postgres max_connections 400. Each process loads the ~300 MB search model once.
+    command: ["sh", "-c", "exec uvicorn agentic.api.main:app --host 0.0.0.0 --port 8501 --workers ${AGENTIC_POOL_WORKERS:-4} --proxy-headers --ws-per-message-deflate false --timeout-keep-alive 75 --forwarded-allow-ips '${AGENTIC_FORWARDED_ALLOW_IPS:-127.0.0.1,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16}'"]
     environment:
       <<: *prod-env
       AGENTIC_API_ROLE: prima
-      AGENTIC_DB_POOL_SIZE: ${AGENTIC_API_DB_POOL:-20}  # P150g: see api
-      AGENTIC_DB_MAX_OVERFLOW: ${AGENTIC_API_DB_OVERFLOW:-10}
-    mem_limit: 1g
-    cpus: 2.0
+      AGENTIC_DB_POOL_SIZE: ${AGENTIC_POOL_DB_POOL:-12}
+      AGENTIC_DB_MAX_OVERFLOW: ${AGENTIC_POOL_DB_OVERFLOW:-8}
+    mem_limit: 5g
+    cpus: 4.0
     volumes:
       - "${AGENTIC_VAULT_DIR:-vault}:/data/vault"
       - "${AGENTIC_MEDIA_DIR:-media}:/data/media"

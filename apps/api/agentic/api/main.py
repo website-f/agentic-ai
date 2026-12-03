@@ -112,7 +112,11 @@ async def _lifespan_parts():
         # process was at a full core; Prima's calls (most of the traffic) get a process of their
         # own. It holds no PC sockets, so it never drops their online flags, opens no tunnel and
         # runs no start-up job: those stay with the main process.
+        # P173: it now serves every call but the PCs' (several processes), searches included:
+        # load the search model in the background so a process's first search is not slow.
+        pool_warm = asyncio.create_task(embed.warm())
         yield
+        pool_warm.cancel()
         await close_valkey()
         await engine.dispose()
         return
@@ -688,4 +692,6 @@ app.include_router(library_entry_router.router)
 # through /internal/devices/*. Set here, not when a module is imported.
 from ..devices import bridge as _devices_bridge  # noqa: E402
 
-_devices_bridge.serve_here()
+# P173: the pool processes (api-prima) hold no PC socket: they reach PCs like the worker does.
+if settings.api_role != "prima":
+    _devices_bridge.serve_here()
