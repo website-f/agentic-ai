@@ -2,6 +2,7 @@
 import { toast } from "sonner";
 
 import { t, useLang } from "@/i18n";
+import { SHARED_MAILBOXES_SHOWN } from "@/lib/shared-mailboxes-flag";
 
 export class ApiError extends Error {
   readonly status: number;
@@ -59,7 +60,7 @@ export async function api<T>(path: string, method: Method = "GET", body?: unknow
   if (m365Account && path.startsWith("/api/m365/")) {
     init.headers = { ...(init.headers as Record<string, string>), "x-m365-account": m365Account };
   }
-  if (m365Mailbox && path.startsWith("/api/m365/") && !path.startsWith("/api/m365/shared-mailboxes")) {
+  if (SHARED_MAILBOXES_SHOWN && m365Mailbox && path.startsWith("/api/m365/") && !path.startsWith("/api/m365/shared-mailboxes")) {
     init.headers = { ...(init.headers as Record<string, string>), "x-m365-mailbox": m365Mailbox };
   }
 

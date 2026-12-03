@@ -80,6 +80,7 @@ import { useM365Routing, useMailboxPick } from "./mailbox-pick";
 import { MeetingComposerHost, useMeetingComposer } from "./meeting";
 import { MicrosoftAbilities, MissingServer, OutlookConnection, useMsReturn } from "./outlook";
 import { buildPlaces, MailPlaces, type Place } from "./places";
+import { SHARED_MAILBOXES_SHOWN } from "@/lib/shared-mailboxes-flag";
 
 // P109: the heavier tabs load when opened. P122: Teams and the drafts too (the drafts' cards
 // come from the My assistants page), and another email account's card.
@@ -146,7 +147,7 @@ export function MailPage() {
   const pickMs = useMailboxPick((s) => s.pickMs);
   const pickOther = useMailboxPick((s) => s.pickOther);
   const setTab = useMailboxPick((s) => s.setTab);
-  const shared = useMemo(() => mm.data?.shared ?? [], [mm.data]);
+  const shared = useMemo(() => (SHARED_MAILBOXES_SHOWN ? mm.data?.shared ?? [] : []), [mm.data]);
   const box = search.box && shared.some((b) => b.id === search.box) ? search.box : "personal";
   const current = shared.find((b) => b.id === box) ?? null;
   const setBox = (v: string | undefined) => void navigate({ search: (s) => ({ ...s, box: v }), replace: true });

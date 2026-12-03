@@ -33,6 +33,7 @@ import { meQuery } from "@/lib/queries";
 import { cn } from "@/lib/utils";
 
 import { refreshMsAccounts, useMailboxPick } from "./mailbox-pick";
+import { SHARED_MAILBOXES_SHOWN } from "@/lib/shared-mailboxes-flag";
 
 /** "Work", "Personal", "Shared" or the person's own word. */
 export function useKindOf() {
@@ -92,19 +93,19 @@ export function AccountSwitcher() {
   const shared = useQuery({
     queryKey: sharedMailboxesKey(current?.id ?? null),
     queryFn: getSharedMailboxes,
-    enabled: !!current,
+    enabled: !!current && SHARED_MAILBOXES_SHOWN,
     staleTime: 60_000,
   });
-  const boxes = shared.data?.items ?? [];
+  const boxes = SHARED_MAILBOXES_SHOWN ? shared.data?.items ?? [] : [];
   const shownBox = box && boxes.some((b) => b.address === box) ? box : null;
   useEffect(() => {
     // A mailbox removed (or no longer in the list): back to the account's own mail.
-    if (box && shared.data && !shownBox) pickBox(null);
+    if (box && (!SHARED_MAILBOXES_SHOWN || (shared.data && !shownBox))) pickBox(null);
   }, [box, shared.data, shownBox, pickBox]);
   useEffect(() => {
     // Back from "Allow shared mailboxes": the add dialog opens again by itself.
     const q = new URLSearchParams(window.location.search);
-    if (q.get("shared") === "1" && q.get("ms") === "connected") setAdding(true);
+    if (SHARED_MAILBOXES_SHOWN && q.get("shared") === "1" && q.get("ms") === "connected") setAdding(true);
   }, []);
   const pick = (a: MsAccount) => pickMs(a.primary ? null : a.id);
   const add = useMutation({
@@ -143,6 +144,7 @@ export function AccountSwitcher() {
               </Fragment>
             );
           })}
+          {SHARED_MAILBOXES_SHOWN ? (<>
           <MenuSeparator />
           <MenuLabel>{t("Shared mailboxes of {email}", { email: current.email })}</MenuLabel>
           {boxes.map((b) => (
@@ -156,6 +158,7 @@ export function AccountSwitcher() {
           {shownBox ? (
             <MenuItem danger icon={<TrashIcon />} onSelect={() => setUnsharing(shownBox)}>{t("Remove this shared mailbox")}</MenuItem>
           ) : null}
+          </>) : null}
           {!current.primary && !shownBox ? (
             <>
               <MenuSeparator />
@@ -176,7 +179,7 @@ export function AccountSwitcher() {
           </p>
         </MenuContent>
       </Menu>
-      <SharedMailboxDialog
+      {SHARED_MAILBOXES_SHOWN ? <SharedMailboxDialog
         open={adding}
         onOpenChange={setAdding}
         accountEmail={current.email}
@@ -187,7 +190,7 @@ export function AccountSwitcher() {
           qc.setQueryData(sharedMailboxesKey(current.id), fresh);
           pickBox(address);
         }}
-      />
+      /> : null}
       <ConfirmDialog
         open={!!unsharing}
         onOpenChange={(o) => !o && setUnsharing(null)}

@@ -4,6 +4,7 @@ import type { MailAccounts } from "@/lib/m365";
 import type { MicrosoftAccount, MsAccount, MyMailboxes, SharedMailbox } from "@/lib/microsoft";
 
 import { buildPlaces } from "./places";
+import { SHARED_MAILBOXES_SHOWN } from "@/lib/shared-mailboxes-flag";
 
 const t = (s: string, v?: Record<string, string | number>) => s.replace(/\{(\w+)\}/g, (_m, k: string) => String(v?.[k] ?? ""));
 
@@ -29,7 +30,8 @@ describe("Work and Personal mailboxes (P122)", () => {
     const main = { connected: true, status: "connected", email: "ali@maju.com.my" } as MicrosoftAccount;
     const places = buildPlaces(t, mm, main, others);
     const by = (kind: string) => places.filter((p) => p.kind === kind).map((p) => p.key);
-    expect(by("work")).toEqual(["main", "ms:ma_3", "box:mb_1", "x:xm_2"]);
+    // P172: shared mailboxes are hidden while SHARED_MAILBOXES_SHOWN is off.
+    expect(by("work")).toEqual(SHARED_MAILBOXES_SHOWN ? ["main", "ms:ma_3", "box:mb_1", "x:xm_2"] : ["main", "ms:ma_3", "x:xm_2"]);
     expect(by("personal")).toEqual(["ms:ma_2", "google", "x:xm_1"]);
     expect(places.find((p) => p.key === "x:xm_2")?.warn).toBe(true);
   });

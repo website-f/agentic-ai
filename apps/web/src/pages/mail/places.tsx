@@ -39,6 +39,7 @@ import { cancelRequest, requestKeys } from "@/lib/requests";
 import { cn } from "@/lib/utils";
 
 import { refreshMsAccounts, useMicrosoftAdd } from "./mailbox-pick";
+import { SHARED_MAILBOXES_SHOWN } from "@/lib/shared-mailboxes-flag";
 
 const ConnectAccountDialog = lazy(() => import("./connect").then((m) => ({ default: m.ConnectAccountDialog })));
 
@@ -95,7 +96,7 @@ export function buildPlaces(t: T, mm: MyMailboxes | undefined, main: MicrosoftAc
       warn: a.status === "reconnect_needed",
     });
   }
-  for (const b of mm?.shared ?? []) {
+  for (const b of SHARED_MAILBOXES_SHOWN ? mm?.shared ?? [] : []) {
     out.push({
       key: `box:${b.id}`, kind: "work", type: "shared", id: b.id, icon: UsersFourIcon,
       title: b.display_name || b.address, email: b.address,
@@ -143,7 +144,7 @@ export function MailPlaces({ places, selected, tab, onTab, onPick, mm, google, o
   const work = places.filter((p) => p.kind === "work");
   const personal = places.filter((p) => p.kind === "personal");
   const shown = tab === "work" ? work : personal;
-  const noShared = tab === "work" && !places.some((p) => p.type === "shared");
+  const noShared = SHARED_MAILBOXES_SHOWN && tab === "work" && !places.some((p) => p.type === "shared");
   return (
     <div className="grid gap-2.5" data-guide="mail.places">
       <Segmented<MailKind> label={t("Work or personal email")} value={tab} onChange={onTab} className="w-full sm:w-fit [&>button]:flex-1"

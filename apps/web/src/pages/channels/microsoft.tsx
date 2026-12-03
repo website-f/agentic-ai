@@ -75,6 +75,7 @@ import { cn, timeAgo } from "@/lib/utils";
 import { agentsQuery } from "@/lib/work";
 import { MissingServer, OutlookConnection, useMsReturn } from "@/pages/mail/outlook";
 import { ChoiceCard } from "@/pages/welcome/parts";
+import { SHARED_MAILBOXES_SHOWN } from "@/lib/shared-mailboxes-flag";
 
 const CATEGORY_HINT: Record<TaskCategory, string> = {
   invoice: msg("Bills and payment requests"),
@@ -147,7 +148,7 @@ export function MicrosoftCard({ canManage }: { canManage: boolean }) {
         <ul className="grid grid-cols-[minmax(0,1fr)] divide-y divide-border overflow-hidden rounded-sm border border-border bg-surface-2/40 sm:grid-cols-3 sm:divide-x sm:divide-y-0">
           {[
             { icon: EnvelopeSimpleIcon, title: t("Your Outlook"), body: t("Each person connects their own mail and calendar. Drafts wait for them.") },
-            { icon: UsersFourIcon, title: t("Shared mailboxes"), body: t("Invoices, requests and tenders become tasks for the company's agent.") },
+            ...(SHARED_MAILBOXES_SHOWN ? [{ icon: UsersFourIcon, title: t("Shared mailboxes"), body: t("Invoices, requests and tenders become tasks for the company's agent.") }] : []),
             { icon: ShieldCheckIcon, title: t("You approve"), body: t("Nothing is sent until a person approves it. Private details are masked before any AI sees them.") },
           ].map((f) => (
             <li key={f.title} className="flex items-start gap-2.5 p-3">
@@ -194,7 +195,7 @@ export function MicrosoftCard({ canManage }: { canManage: boolean }) {
                 </>
               ) : null}
 
-              {cfg.configured && (canManage || cfg.can_configure) ? <SharedMailboxes cfg={cfg} /> : null}
+              {SHARED_MAILBOXES_SHOWN && cfg.configured && (canManage || cfg.can_configure) ? <SharedMailboxes cfg={cfg} /> : null}
             </>
           )}
       </CardBody>
