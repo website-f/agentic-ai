@@ -434,6 +434,12 @@ async def _names(db: AsyncSession, ws: str) -> dict[str, str]:
     return out
 
 
+def _not_hidden() -> ColumnElement[bool]:
+    """P172: exclude hidden internal accounts (auditors) from a Membership query that does not
+    join User. Where User is already joined, use ``User.hidden.is_(False)`` instead."""
+    return Membership.user_id.not_in(select(User.id).where(User.hidden.is_(True)))
+
+
 def _scope_where(principal: Principal) -> ColumnElement[bool]:
     """_member_in_scope in SQL, for the paged list (P82)."""
     sc = principal.scope
@@ -494,7 +500,9 @@ def _status_where(value: str) -> ColumnElement[bool]:
 
 
 async def _summary(db: AsyncSession, principal: Principal) -> MembersSummary:
-    base = and_(Membership.workspace_id == principal.workspace_id, _scope_where(principal))
+    base = and_(
+        Membership.workspace_id == principal.workspace_id, _scope_where(principal), _not_hidden()
+    )
     roles = {
         r: n
         for r, n in (
@@ -573,7 +581,7 @@ async def list_members(
         raise api_error(
             status.HTTP_422_UNPROCESSABLE_CONTENT, "bad_page_size", "Show 25, 50 or 100 a page."
         )
-    where = [Membership.workspace_id == ws, _scope_where(principal)]
+    where = [Membership.workspace_id == ws, _scope_where(principal), User.hidden.is_(False)]
     words = q.strip().lower()
     if words:
         like = "%" + words.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
@@ -667,7 +675,7 @@ class _Chart:
             await db.scalars(
                 select(Membership)
                 .join(User, User.id == Membership.user_id)
-                .where(Membership.workspace_id == ws)
+                .where(Membership.workspace_id == ws, User.hidden.is_(False))
                 .order_by(func.lower(User.name), User.id)
             )
         ).all()

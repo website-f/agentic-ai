@@ -81,7 +81,8 @@ async def link_all(workspace_id: str, *, dry: bool) -> Counter[str]:
             await db.execute(
                 select(Membership.user_id, User.is_active)
                 .join(User, User.id == Membership.user_id)
-                .where(Membership.workspace_id == workspace_id)
+                # P172: a hidden auditor is never linked into Prima.
+                .where(Membership.workspace_id == workspace_id, User.hidden.is_(False))
                 .order_by(Membership.created_at, Membership.user_id)
             )
         ).all()

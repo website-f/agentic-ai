@@ -5,6 +5,7 @@
     docker compose exec api python -m agentic.admin reset-2fa owner@example.com
     docker compose exec api python -m agentic.admin make-developer dev@example.com --name "Dev"
     docker compose exec api python -m agentic.admin developer-off dev@example.com
+    docker compose exec api python -m agentic.admin make-auditor auditor@audit.com --password '...'
     docker compose exec api python -m agentic.admin stuck-tasks [--fail]
     docker compose exec -e AGENTIC_OLD_MASTER_KEY=... api python -m agentic.admin rotate-master-key
     docker compose exec api python -m agentic.admin rotate-master-key --from-dev
@@ -155,6 +156,69 @@ async def make_developer(email: str, name: str | None, workspace: str | None) ->
         print("Their password did not change. Their sessions were ended: sign in again.")
 
 
+async def make_auditor(email: str, password: str, name: str | None, workspace: str | None) -> None:
+    """P172: a hidden internal account (an auditor). It signs in with the given password and has an
+    owner's access plus the Feedbacks page (same as the developer), but it is kept out of every
+    people directory and usage report (Members, the org chart, Sign-in and usage, AI usage, Prima).
+    The server's own audit log still records what it does."""
+    email = email.strip().lower()
+    if "@" not in email:
+        sys.exit("Give the auditor's email address.")
+    if len(password) < 8:
+        sys.exit("Give a password of at least 8 characters.")
+    async with SessionLocal() as db:
+        spaces = (await db.scalars(select(Workspace).order_by(Workspace.created_at))).all()
+        if workspace:
+            spaces = [w for w in spaces if workspace in (w.slug, w.id)]
+        if not spaces:
+            sys.exit(f"No workspace {workspace}." if workspace else "No workspace yet.")
+        if len(spaces) > 1:
+            names = ", ".join(w.slug for w in spaces)
+            sys.exit(f"More than one workspace ({names}): pick one with --workspace <slug>.")
+        ws = spaces[0]
+        user = await db.scalar(select(User).where(User.email == email))
+        created = user is None
+        if user is None:
+            user = User(
+                email=email,
+                name=(name or email.split("@")[0]).strip()[:120],
+                password_hash=hash_password(password),
+            )
+            db.add(user)
+            await db.flush()
+        else:
+            if name:
+                user.name = name.strip()[:120]
+            user.password_hash = hash_password(password)
+        user.must_change_password = False  # the password given is theirs to keep
+        user.is_active = True
+        user.is_developer = True
+        user.hidden = True
+        m = await db.get(Membership, (ws.id, user.id))
+        before_role = m.role if m else None
+        if m is None:
+            db.add(Membership(workspace_id=ws.id, user_id=user.id, role="owner"))
+        else:
+            m.role = "owner"
+            set_branches(m, None, [])  # owners sit in no branch
+            m.department_id = None
+        await db.execute(delete(AuthSession).where(AuthSession.user_id == user.id))
+        await audit.record(
+            db,
+            ws.id,
+            ACTOR,
+            "member.auditor_on",
+            target=user.id,
+            before={"role": before_role},
+            after={"email": email, "role": "owner", "developer": True, "hidden": True},
+        )
+        await db.commit()
+    verb = "created" if created else "updated"
+    print(f"{email} is a hidden auditor of {ws.name} ({verb}: owner, developer, hidden).")
+    print("They sign in with email and the password you set. They are not shown in any directory")
+    print("or usage report. The server's audit log still records what they do.")
+
+
 async def developer_off(email: str) -> None:
     u = await _user(email)
     async with SessionLocal() as db:
@@ -271,6 +335,11 @@ def main() -> None:
     md.add_argument("--name", default=None)
     md.add_argument("--workspace", default=None, help="slug, when there is more than one")
     sub.add_parser("developer-off").add_argument("email")
+    ma = sub.add_parser("make-auditor")
+    ma.add_argument("email")
+    ma.add_argument("--password", required=True, help="the auditor's sign-in password")
+    ma.add_argument("--name", default=None)
+    ma.add_argument("--workspace", default=None, help="slug, when there is more than one")
     st = sub.add_parser("stuck-tasks")
     st.add_argument("--fail", action="store_true", help="mark them failed so they can be retried")
     rk = sub.add_parser("rotate-master-key")
@@ -289,6 +358,8 @@ def main() -> None:
                 await make_developer(a.email, a.name, a.workspace)
             elif a.cmd == "developer-off":
                 await developer_off(a.email)
+            elif a.cmd == "make-auditor":
+                await make_auditor(a.email, a.password, a.name, a.workspace)
             elif a.cmd == "rotate-master-key":
                 await rotate_master_key(a.from_dev)
             else:

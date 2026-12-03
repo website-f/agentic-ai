@@ -111,6 +111,7 @@ async def team_people(
             .where(
                 Membership.workspace_id == principal.workspace_id,
                 User.is_active.is_(True),
+                User.hidden.is_(False),  # P172: hidden auditors are not assignable here
                 where,
             )
             .order_by(func.lower(User.name))

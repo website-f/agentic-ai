@@ -508,6 +508,7 @@ def _member_where(principal: Principal, f: UsageQuery) -> list[Any]:
         Membership.workspace_id == principal.workspace_id,
         _scope_where(principal),
         ~User.email.endswith(PREVIEW),
+        User.hidden.is_(False),  # P172: hidden auditors are kept out of this report
     ]
     if f.q:
         like = "%" + f.q.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"

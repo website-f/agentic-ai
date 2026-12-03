@@ -410,7 +410,15 @@ async def people_usage(
 
     names = await _place_names(db, ws.id)
     members = list(
-        (await db.scalars(select(Membership).where(Membership.workspace_id == ws.id))).all()
+        (
+            await db.scalars(
+                select(Membership).where(
+                    Membership.workspace_id == ws.id,
+                    # P172: hidden auditors are kept out of the AI usage report.
+                    Membership.user_id.not_in(select(User.id).where(User.hidden.is_(True))),
+                )
+            )
+        ).all()
     )
     today = await allowance.used_by_person(db, ws)
     limits = {m.user_id: allowance.limit_of(ws, m) for m in members}
@@ -456,7 +464,11 @@ async def people_usage(
         )
     gone = [u for u in per if u not in limits]
     if gone and not role and not branch and not department:
-        for u in (await db.scalars(select(User).where(User.id.in_(gone)))).all():
+        for u in (
+            await db.scalars(
+                select(User).where(User.id.in_(gone), User.hidden.is_(False))
+            )
+        ).all():
             everyone.append(
                 person(u.id, {"name": u.name, "email": u.email, "role": "", "member": False})
             )

@@ -197,7 +197,7 @@ async def may_assign(db: AsyncSession, a: Actor, user_id: str) -> Membership:
     """The member this actor may give a task to, or PeopleError (400: not a member here or
     switched off; 403: not one of the people they may give work to)."""
     m = await db.get(Membership, (a.workspace_id, user_id))
-    if m is None or not m.user.is_active:
+    if m is None or not m.user.is_active or m.user.hidden:
         raise PeopleError(400, "bad_person", "Pick someone who is a member here.")
     if user_id == a.user_id or can(a.role, "members.manage"):
         return m

@@ -49,6 +49,8 @@ def due(user: User, role: str, ws_settings: Mapping[str, Any] | None) -> bool:
     by an owner or global admin already signed in, so it is never asked."""
     if (user.email or "").lower().endswith("@role-preview.local"):
         return False
+    if getattr(user, "hidden", False):
+        return False  # P172: a hidden auditor signs in with its password only
     return covers(policy(ws_settings), role) and not enabled(user)
 
 

@@ -18,6 +18,7 @@ from collections.abc import Iterable
 from fastapi import BackgroundTasks
 
 from ..core.db import SessionLocal
+from ..models import User
 from . import client
 
 log = logging.getLogger(__name__)
@@ -42,6 +43,12 @@ async def link_now(workspace_id: str, user_ids: Iterable[str]) -> Counter[str]:
         async with SessionLocal() as db:
             for uid in user_ids:
                 try:
+                    # P172: a hidden auditor is never linked into Prima, so it stays out of
+                    # Prima's people (members, staff posts, approvals).
+                    u = await db.get(User, uid)
+                    if u is not None and u.hidden:
+                        counts["refused:hidden"] += 1
+                        continue
                     if records is None:
                         records = client.matchable(await client.staff())
                     _, how = await client.ensure(db, workspace_id, uid, records=records)

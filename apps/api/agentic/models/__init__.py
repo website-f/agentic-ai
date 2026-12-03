@@ -74,6 +74,11 @@ class User(Timestamps, Base):
     # P155 (migration 0093): the last time their screen was in use (a heartbeat from the office or
     # Prima, api/routers/signin_usage.py), kept at most every few minutes.
     last_seen_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # P172 (migration 0099): a hidden internal account (an auditor): it signs in and has its role's
+    # access like anyone, but it is kept out of every people directory and usage report so the
+    # people it audits do not see it (Members, the org chart, Sign-in and usage, AI usage, Prima).
+    # The server's own audit log still records what it does. Set only by `python -m agentic.admin`.
+    hidden: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
 
 
 class Membership(Timestamps, Base):
