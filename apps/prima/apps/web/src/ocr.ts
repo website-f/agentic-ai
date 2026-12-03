@@ -1,4 +1,4 @@
-import { parseReceiptText, type ReceiptRead } from '@prima/core';
+import { parseReceiptText, receiptNumberIn, type ReceiptRead } from '@prima/core';
 
 declare const __DEMO__: boolean;
 
@@ -43,5 +43,7 @@ export async function readReceiptOnPhone(dataUrl: string, now: string, timeoutMs
   const text = await readWordsOnPhone(dataUrl, timeoutMs);
   if (!text) return null;
   const read = parseReceiptText(text, now, 'phone');
-  return read.amount == null && read.date == null ? null : read;
+  // P174 (W15): the receipt number, for ACT's "numbers in sequence" pattern.
+  const number = receiptNumberIn(text);
+  return read.amount == null && read.date == null ? null : number ? { ...read, marks: { number } } : read;
 }

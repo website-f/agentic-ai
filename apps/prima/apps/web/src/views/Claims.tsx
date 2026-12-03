@@ -23,6 +23,7 @@ import { ProofPicker, readAsDataUrl, shrinkImage } from './Proof';
 import { useRouteTab } from '../App';
 import { SopHelp } from '../sop/SopHelp';
 import { readReceiptOnPhone } from '../ocr';
+import { phoneMarks } from '../receipt-phone-marks';
 import { readPaperWords } from '../paper-words';
 import '../styles/leave.css';
 
@@ -423,6 +424,7 @@ function Inbox({ data }: { data: StaffClaims }) {
             <ClaimDetail c={r.claim}>
               {r.itPoNote && r.claim.status !== 'rejected' && r.claim.status !== 'approved' && <p className="notice" data-tone="crit"><span>{r.itPoNote}: this IT claim cannot be approved; it can only be rejected.</span></p>}
               {(r as { softwareNote?: string | null }).softwareNote && r.claim.status !== 'rejected' && r.claim.status !== 'approved' && <p className="notice" data-tone="warn"><span>{(r as { softwareNote?: string | null }).softwareNote}</span></p>}
+              <ReceiptChecks checks={r.receiptChecks} />
               {r.canHead && <HeadVerify r={r} />}
               {(r.canCos || r.canHr || r.canCoo) && <Decide r={r} />}
               {r.canReturn && <ClaimChange id={r.claim.id} action="return" />}
@@ -1115,6 +1117,26 @@ const RECEIPT_LABEL: Record<string, string> = {
 const CLAIM_KINDS: string[] = ['MEDICAL', 'DENTAL', 'OPTICAL', 'CHECKUP', 'IT_EQUIPMENT'];
 let testReceipts = 0;
 
+/**
+ * P174 (go-live checklist W15): what the receipt checks found, for the company head, HR, the Chief of Staff and the COO.
+ * Warnings only: the checker still decides with a comment.
+ */
+function ReceiptChecks({ checks }: { checks: { code: string; text: string }[] | undefined }) {
+  if (!checks?.length) return null;
+  return (
+    <div className="notice" data-tone="warn" role="note" aria-label="Receipt checks">
+      <span>
+        <strong>Receipt checks</strong> (warnings only; you decide with a comment)
+        <ul style={{ margin: '4px 0 0', paddingLeft: 18 }}>
+          {checks.map((c, i) => (
+            <li key={i}>{c.text}</li>
+          ))}
+        </ul>
+      </span>
+    </div>
+  );
+}
+
 function Wallet({ onClaim }: { onClaim: (w: FromWallet) => void }) {
   const { data, error } = useLoad(() => api.myReceipts(), []);
   const act = useAction();
@@ -1128,6 +1150,9 @@ function Wallet({ onClaim }: { onClaim: (w: FromWallet) => void }) {
       const type = f.type || (/\.pdf$/i.test(f.name) ? 'application/pdf' : 'image/jpeg');
       if (!/^(application\/pdf|image\/(jpeg|png|heic|heif))$/.test(type)) throw new Error('Take a photo, or choose a PDF, JPEG or PNG.');
       let body = await readAsDataUrl(f);
+      // P174 (W15): the camera date, the editor named in the photo and the QR are read from the original photo here,
+      // before shrinking (the shrunk copy loses them). Suggestions only; the server reads the stored file too.
+      const marks = api.mode !== 'demo' && type !== 'application/pdf' ? await phoneMarks(body).catch(() => null) : null;
       if (type === 'application/pdf') {
         if (f.size > 700_000) throw new Error('The PDF is over 700 KB. Take a photo of the receipt instead.');
       } else if (f.size > 700_000 || type !== 'image/jpeg') body = await shrinkImage(body);
@@ -1148,7 +1173,8 @@ function Wallet({ onClaim }: { onClaim: (w: FromWallet) => void }) {
           setReading(false);
         }
       }
-      await act.run(() => api.addReceipts([{ kind: 'document', name, data: body }], read ? [read] : []), 'Kept in your wallet.');
+      const withMarks = marks || read?.marks ? { ...(read ?? {}), marks: { ...(read?.marks ?? {}), ...(marks ?? {}) } } : read;
+      await act.run(() => api.addReceipts([{ kind: 'document', name, data: body }], withMarks ? [withMarks] : []), 'Kept in your wallet.');
     } catch (e) {
       setErr(e instanceof Error ? e.message : 'The receipt could not be kept.');
     }

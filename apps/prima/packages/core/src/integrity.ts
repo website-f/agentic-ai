@@ -18,6 +18,7 @@
 import { AccessDenied, accessClosed, isActHead, isHrDirector, seesStaffAccounts } from './access';
 import { sha256Hex } from './audit';
 import { RULES } from './rules';
+import { receiptPatterns } from './receipt-marks';
 import { BadRequest, NotFound, type HomeItem, type PrimaService, type ProofInput } from './service';
 import type { Store } from './store';
 import { addDays, dateOf, toMs } from './time';
@@ -1207,6 +1208,27 @@ export class IntegrityService {
       if (why.length) receipt.push({ id: `receipt:${c.id}`, ref: c.id, text: `${c.personName}: ${c.kind.toLowerCase()} claim RM${c.amount} on ${c.date}: ${why.join('; ')}.`, at: c.date });
     }
     groups.push({ key: 'receipt_signs', title: 'Receipt signs worth a look', why: 'A claim dated on leave or before joining, a receipt file carrying photo-editor marks, figures typed differently from what the phone read, or a round amount. Each has innocent reasons; a person checks the receipt.', items: receipt });
+
+    // P174 (go-live checklist W15, 3 Dec 2026): the weekly receipt patterns over the receipt marks (module
+    // receipt-marks-v1): look-alikes, the same shop and amount from 3 or more staff, amounts just under a limit, repeated
+    // round amounts, receipt numbers in sequence. Flags only; ACT decides whether to open a finding.
+    if (!this.store.hasTable || (await this.store.hasTable('receiptMarks'))) {
+      const marks = await this.store.list('receiptMarks', {}).catch(() => []);
+      const lim = RULES.staffClaims.value;
+      const dayOf = new Map(claims.map((c) => [c.id, c.date]));
+      for (const g of receiptPatterns({
+        since: addDays(this.today(), -7),
+        claims,
+        marks,
+        limits: [
+          { amount: lim.medicalPerYear, label: 'yearly medical limit' },
+          { amount: lim.opticalPer2Years, label: 'optical limit' },
+          { amount: cfg.fastAmount, label: 'large approval amount' },
+        ],
+        roundFrom: cfg.roundFrom,
+      }))
+        groups.push({ key: `receipt_${g.key}`, title: `${g.title} (last 7 days)`, why: /person/.test(g.why) ? g.why : `${g.why} A person checks each one.`, items: g.items.map((i) => ({ id: i.id, ref: i.refs[0] ?? '', text: i.text, at: dayOf.get(i.refs[0] ?? '') ?? this.today() })) });
+    }
 
     // T4, T13, W6: the samples that came back "not confirmed".
     const failed: AnomalyGroup['items'] = [];

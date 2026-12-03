@@ -304,6 +304,8 @@ export class HttpApi implements Api {
   itExtractionStatus(signal?: AbortSignal) { return this.call<ExtractionStatus>('GET', '/arisha/it-extraction', undefined, signal); }
   itExtractionPreview(input: ExtractionRequest, signal?: AbortSignal) { return this.call<ExtractionPreview>('POST', '/arisha/it-extraction/preview', input, signal); }
   keyInStatus(signal?: AbortSignal) { return this.call<import('./key-in').KeyInStatus>('GET', '/key-in', undefined, signal); }
+  quoteSheetStatus(signal?: AbortSignal) { return this.call<import('./key-in').QuoteSheetStatus>('GET', '/quote-sheet', undefined, signal); }
+  quoteSheetAi(ask: { text: string; want: (import('@prima/core').QuoteField | 'items')[] }, signal?: AbortSignal) { return this.call<{ found: Partial<Omit<import('@prima/core').QuoteRead, 'origin'>> }>('POST', '/quote-sheet/ai', ask, signal); }
   keyInRead(paper: import('@prima/core').KeyInAnyPaper, ask: import('./key-in').KeyInAsk, signal?: AbortSignal) { return this.call<import('@prima/core').KeyInResult>('POST', `/key-in/${encodeURIComponent(paper)}`, { ...ask, consent: 'key-in-v1' }, signal); }
   draftHelpStatus(signal?: AbortSignal) { return this.call<import('./draft-help').DraftHelpStatus>('GET', '/draft-help', undefined, signal); }
   draftHelpSuggest(kind: import('@prima/core').DraftHelpKind, form: unknown, signal?: AbortSignal) { return this.call<import('./draft-help').DraftHelpSuggestion>('POST', `/draft-help/${encodeURIComponent(kind)}`, { consent: 'draft-help-v1', form }, signal); }

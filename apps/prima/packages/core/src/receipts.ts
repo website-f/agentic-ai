@@ -18,6 +18,8 @@ export interface ReceiptRead {
   /** 0 to 1, as the reader reports it (the text reader gives 0.5 at most). */
   confidence: number;
   at: IsoDateTime;
+  /** P174: what the phone read from the original photo for the receipt checks (receipt-marks.ts). */
+  marks?: import('./receipt-marks').PhoneMarks | null;
 }
 
 /** A receipt in a staff member's wallet: what was read, what they confirmed, and the claim it went into. */
@@ -187,5 +189,14 @@ export function cleanPhoneRead(v: unknown, now: IsoDateTime, today: IsoDate): Re
   const kind = RECEIPT_KINDS.find((k) => k === o.kind) ?? null;
   if (date == null && amount == null) return null;
   const c = typeof o.confidence === 'number' && Number.isFinite(o.confidence) ? o.confidence : 0;
-  return { date, amount, merchant, kind, by: 'phone', confidence: Math.max(0, Math.min(0.5, c)), at: now };
+  return { date, amount, merchant, kind, by: 'phone', confidence: Math.max(0, Math.min(0.5, c)), at: now, ...phoneMarksOf(o.marks) };
+}
+
+/** P174: the phone's report from the original photo, cleaned (every field a suggestion; the server reads the file too). */
+export function phoneMarksOf(v: unknown): { marks?: import('./receipt-marks').PhoneMarks } {
+  if (!v || typeof v !== 'object') return {};
+  const o = v as Record<string, unknown>;
+  const str = (x: unknown, n: number) => (typeof x === 'string' && x.trim() ? x.replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, n) : null);
+  const marks = { cameraAt: str(o.cameraAt, 19), software: str(o.software, 80), savedAt: str(o.savedAt, 19), qr: str(o.qr, 400), number: str(o.number, 20) };
+  return Object.values(marks).some((x) => x) ? { marks } : {};
 }

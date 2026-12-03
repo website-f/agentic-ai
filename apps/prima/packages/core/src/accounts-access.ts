@@ -14,7 +14,8 @@ import type { AuthorityGrant, Id, IsoDate, IsoDateTime, User } from './types';
  * HR Director (Chief of Staff or Deputy) or the CEO approves it with a comment, never their own request and never one
  * that touches their own account; the whole request then goes in at once, or none of it does. Changes to a leader's
  * account (Chairman, Vice Chairman, Finance Director, Chief of Staff, Deputy, OGM, Operations Director, COO) need the
- * CEO. The CEO's own account and system feeds are never changed here. Closing access stays with offboarding.
+ * CEO. The CEO's own account and system feeds are never changed here. Closing access stays with offboarding, and since
+ * P174 (3 Dec 2026) a request may also close accounts (close lines only), for leftover sample accounts.
  *
  * On PostgreSQL the app role still may not write accounts or grants: approving calls prima.apply_account_request
  * (module accounts-access-v1), which checks the same rules again in the database before it writes.
@@ -128,7 +129,45 @@ export interface AccountUpdateItem {
   endAccess: Id[];
 }
 
-export type AccountItem = AccountCreateItem | AccountUpdateItem;
+/**
+ * P174 (go-live checklist W3, 3 Dec 2026): close an account. IT or central HR prepares it with the request's reason (for
+ * a leftover sample account: "Sample account, not a real person"); the HR Director or the CEO approves; the account is
+ * closed from the day given, never deleted, so its history stays. A close request holds close lines only.
+ */
+export interface AccountCloseItem {
+  op: 'close';
+  userId: Id;
+  before: { name: string; title: string };
+  /** The first day the account can no longer sign in (today up to a year ahead). */
+  from: IsoDate;
+}
+
+export type AccountItem = AccountCreateItem | AccountUpdateItem | AccountCloseItem;
+
+/** The reason IT gives when closing a leftover sample account (go-live checklist W3 step 4). */
+export const SAMPLE_CLOSE_REASON = 'Sample account, not a real person';
+
+/**
+ * A sample account still open: one from the built-in sample set that nobody has made into a real person. Real accounts
+ * come from the office sign-in (u-off-), from an Accounts and Access request, or carry a Microsoft account or a staff
+ * directory line; a sample account renamed by an approved request counts as real too. An HR record alone proves nothing
+ * (the sample set joins its accounts to sample HR records). The CEO's account, system feeds, devices and guards are
+ * never listed.
+ */
+export function sampleAccount(u: User, today: IsoDate, renamed: ReadonlySet<Id> = new Set()): boolean {
+  return (
+    !u.integration &&
+    u.role !== 'site_device' &&
+    u.role !== 'guard' &&
+    u.opsTier !== 'ceo' &&
+    !accessClosed(u, today) &&
+    !u.id.startsWith('u-off-') &&
+    !u.accountRequestId &&
+    !u.entraOid &&
+    !u.directoryId &&
+    !renamed.has(u.id)
+  );
+}
 
 export interface AccountRequest {
   id: Id;
@@ -146,7 +185,7 @@ export interface AccountRequest {
   decidedAt: IsoDateTime | null;
   comment: string;
   /** Set in the same step as the approval, when the accounts and grants were written. */
-  applied: { at: IsoDateTime; users: Id[]; grants: Id[]; ended: Id[] } | null;
+  applied: { at: IsoDateTime; users: Id[]; grants: Id[]; ended: Id[]; closed?: Id[] } | null;
 }
 
 const MAX_ITEMS = 200;
@@ -221,6 +260,10 @@ export class AccountsAccessService {
       companyList(this.store),
     ]);
     const live = (g: AuthorityGrant) => g.validFrom <= today && g.validTo >= today;
+    const renamed = new Set(
+      requests.filter((q) => q.status === 'approved').flatMap((q) => q.items.flatMap((i) => (i.op === 'update' && i.name ? [i.userId] : []))),
+    );
+    const closing = new Set(requests.filter((q) => q.status === 'waiting').flatMap((q) => q.items.flatMap((i) => (i.op === 'close' ? [i.userId] : []))));
     const accounts = users
       .filter((x) => !x.integration && x.role !== 'site_device' && x.role !== 'guard')
       .map((x) => ({
@@ -237,6 +280,8 @@ export class AccountsAccessService {
         closedFrom: x.accessClosedFrom ?? null,
         fromRequest: x.accountRequestId ?? null,
         mayChange: x.opsTier !== 'ceo' && x.id !== u.id,
+        sample: sampleAccount(x, today, renamed),
+        closing: closing.has(x.id),
         access: grants.filter((g) => g.userId === x.id && live(g)).map((g) => ({ id: g.id, companyId: g.companyId, scope: g.scope, validTo: g.validTo })),
       }))
       .sort((a, b) => a.name.localeCompare(b.name));
@@ -260,8 +305,11 @@ export class AccountsAccessService {
         .filter((p) => p.role === 'office' && !withAccount.has(p.id) && p.status !== 'left')
         .map((p) => ({ id: p.id, name: p.name, staffNo: p.staffNo, companyId: p.companyId }));
     }
+    const closeReady = this.store.accountCloseReady ? await this.store.accountCloseReady() : true;
     return {
       me: { prepare: r.prepare, approve: r.approve, ceo: r.ceo },
+      closeReady,
+      samples: { open: accounts.filter((a) => a.sample).length, closing: accounts.filter((a) => a.sample && a.closing).length },
       templates: ACCOUNT_TEMPLATES.map((t) => ({ key: t.key, label: t.label, where: t.where, needs: t.needs ?? [] })),
       regions: REGIONS.map((x) => ({ id: x.id, name: x.name })),
       states: STATES,
@@ -280,11 +328,11 @@ export class AccountsAccessService {
   }
 
   private touchesSelf(q: AccountRequest, u: User) {
-    return q.items.some((i) => i.op === 'update' && i.userId === u.id) || (!!u.personId && q.items.some((i) => i.personId === u.personId));
+    return q.items.some((i) => i.op !== 'create' && i.userId === u.id) || (!!u.personId && q.items.some((i) => i.op !== 'close' && i.personId === u.personId));
   }
 
   private touchesLeader(q: AccountRequest, users: User[]) {
-    return q.items.some((i) => i.op === 'update' && leaderAccount(users.find((x) => x.id === i.userId) ?? ({} as User)));
+    return q.items.some((i) => i.op !== 'create' && leaderAccount(users.find((x) => x.id === i.userId) ?? ({} as User)));
   }
 
   /** Check and clean every item. Throws with every problem listed by line. */
@@ -330,7 +378,7 @@ export class AccountsAccessService {
       const oid = String(v).trim().toLowerCase();
       if (!GUID.test(oid)) errors.push(`Line ${line}: the Microsoft object ID must be a GUID (from the Entra admin centre).`);
       else if (users.some((x) => x.entraOid?.toLowerCase() === oid && x.id !== userId)) errors.push(`Line ${line}: that Microsoft account is already linked to another Prima account.`);
-      else if (seen.oid.has(oid) || busy((i) => i.entraOid === oid)) errors.push(`Line ${line}: that Microsoft account is already in this or another waiting request.`);
+      else if (seen.oid.has(oid) || busy((i) => i.op !== 'close' && i.entraOid === oid)) errors.push(`Line ${line}: that Microsoft account is already in this or another waiting request.`);
       seen.oid.add(oid);
       return oid;
     };
@@ -340,7 +388,7 @@ export class AccountsAccessService {
       const p = await tx.get('people', id);
       if (!p || p.role !== 'office') errors.push(`Line ${line}: HR record ${id} is not an office staff record HR can see.`);
       else if (users.some((x) => x.personId === id && x.id !== userId)) errors.push(`Line ${line}: HR record ${p.staffNo} already has an account.`);
-      else if (seen.person.has(id) || busy((i) => i.personId === id)) errors.push(`Line ${line}: HR record ${p.staffNo} is already in this or another waiting request.`);
+      else if (seen.person.has(id) || busy((i) => i.op !== 'close' && i.personId === id)) errors.push(`Line ${line}: HR record ${p.staffNo} is already in this or another waiting request.`);
       else if (me.personId === id) errors.push(`Line ${line}: you cannot prepare your own account.`);
       seen.person.add(id);
       return id;
@@ -417,7 +465,7 @@ export class AccountsAccessService {
         if (target.opsTier === 'ceo') errors.push(`Line ${line}: the CEO's own account is not changed from inside Prima.`);
         if (target.id === me.id) errors.push(`Line ${line}: you cannot prepare a change to your own account.`);
         if (accessClosed(target, today)) errors.push(`Line ${line}: ${target.name}'s access is closed.`);
-        if (seen.user.has(id) || busy((i) => i.op === 'update' && i.userId === id)) errors.push(`Line ${line}: ${target.name} is already in this or another waiting request.`);
+        if (seen.user.has(id) || busy((i) => i.op !== 'create' && i.userId === id)) errors.push(`Line ${line}: ${target.name} is already in this or another waiting request.`);
         seen.user.add(id);
         const item: AccountUpdateItem = {
           op: 'update',
@@ -445,8 +493,27 @@ export class AccountsAccessService {
         items.push(item);
         continue;
       }
-      errors.push(`Line ${line}: choose "new account" or "change an account".`);
+      if (x.op === 'close') {
+        const id = typeof x.userId === 'string' ? x.userId : '';
+        const target = users.find((u) => u.id === id);
+        if (!target || target.integration || target.role === 'site_device' || target.role === 'guard') {
+          errors.push(`Line ${line}: choose an office staff account to close.`);
+          continue;
+        }
+        const from = typeof x.from === 'string' && x.from ? x.from : today;
+        if (target.opsTier === 'ceo') errors.push(`Line ${line}: the CEO's own account is not closed from inside Prima.`);
+        if (target.id === me.id) errors.push(`Line ${line}: you cannot prepare closing your own account.`);
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(from) || from < today || from > addDays(today, 366)) errors.push(`Line ${line}: the account closes from today to at most a year ahead.`);
+        else if (target.accessClosedFrom && target.accessClosedFrom <= from) errors.push(`Line ${line}: ${target.name}'s access is already closed from ${target.accessClosedFrom}.`);
+        if (seen.user.has(id) || busy((i) => i.op !== 'create' && i.userId === id)) errors.push(`Line ${line}: ${target.name} is already in this or another waiting request.`);
+        seen.user.add(id);
+        items.push({ op: 'close', userId: id, before: { name: target.name, title: target.title }, from });
+        continue;
+      }
+      errors.push(`Line ${line}: choose "new account", "change an account" or "close an account".`);
     }
+    const closes = items.filter((i) => i.op === 'close').length;
+    if (closes && closes !== items.length) errors.push('Closing accounts goes in a request of its own; send the new accounts and changes separately.');
     if (errors.length) throw new BadRequest(errors.slice(0, 40).join(' '));
     return items;
   }
@@ -484,6 +551,7 @@ export class AccountsAccessService {
       };
       await tx.insert('accountRequests', row);
       const creates = items.filter((i) => i.op === 'create').length;
+      const closes = items.filter((i) => i.op === 'close').length;
       await tx.audit({
         at,
         actor: u.name,
@@ -491,7 +559,10 @@ export class AccountsAccessService {
         action: 'accounts.request.submit',
         entity: 'account_request',
         entityId: id,
-        summary: `Accounts and Access request sent for approval: ${creates} new account(s), ${items.length - creates} change(s). ${reason}`.slice(0, 900),
+        summary: (closes
+          ? `Accounts and Access request sent for approval: close ${closes} account(s). ${reason}`
+          : `Accounts and Access request sent for approval: ${creates} new account(s), ${items.length - creates} change(s). ${reason}`
+        ).slice(0, 900),
       });
       return { id, lines: items.length };
     });
@@ -522,7 +593,21 @@ export class AccountsAccessService {
       }
       await tx.update('accountRequests', q.id, { status: approve ? 'approved' : 'returned', decidedById: u.id, decidedBy: u.name, decidedAt: at, comment });
       let applied: AccountRequest['applied'] = null;
-      if (approve) applied = tx.applyAccountRequest ? await tx.applyAccountRequest(q.id) : await applyInStore(tx, { ...q, status: 'approved', decidedById: u.id }, at, this.today());
+      const closing = q.items.every((i) => i.op === 'close');
+      if (approve && closing) {
+        applied = tx.applyAccountClose ? await tx.applyAccountClose(q.id) : await closeInStore(tx, q, u, at);
+        for (const i of q.items)
+          if (i.op === 'close')
+            await tx.audit({
+              at,
+              actor: u.name,
+              companyId: null,
+              action: 'user.access.close',
+              entity: 'user',
+              entityId: i.userId,
+              summary: `Prima access for ${i.before.name} (${i.before.title}) closed from ${i.from} by Accounts and Access ${q.id}, prepared by ${q.preparedBy}. ${q.reason}`.slice(0, 900),
+            });
+      } else if (approve) applied = tx.applyAccountRequest ? await tx.applyAccountRequest(q.id) : await applyInStore(tx, { ...q, status: 'approved', decidedById: u.id }, at, this.today());
       await tx.audit({
         at,
         actor: u.name,
@@ -530,7 +615,9 @@ export class AccountsAccessService {
         action: `accounts.request.${approve ? 'approved' : 'returned'}`,
         entity: 'account_request',
         entityId: q.id,
-        summary: approve
+        summary: approve && closing
+          ? `Accounts and Access request from ${q.preparedBy} approved: ${applied!.closed?.length ?? 0} account(s) closed, ${applied!.ended.length} company access ended. Comment: ${comment}`.slice(0, 900)
+          : approve
           ? `Accounts and Access request from ${q.preparedBy} approved: ${applied!.users.length} account(s) made, ${q.items.length - applied!.users.length} changed, ${applied!.grants.length} company access added, ${applied!.ended.length} ended. Comment: ${comment}`.slice(0, 900)
           : `Accounts and Access request from ${q.preparedBy} returned. Comment: ${comment}`.slice(0, 900),
       });
@@ -558,7 +645,7 @@ async function companyList(s: Store): Promise<{ id: Id; code: string; name: stri
 
 /** A stored item back in the shape a request sends, so it can be checked again at approval. */
 function rawOf(i: AccountItem): Record<string, unknown> {
-  if (i.op === 'create') return { ...i };
+  if (i.op === 'create' || i.op === 'close') return { ...i };
   return { ...i, name: i.name ?? '', title: i.title ?? '' };
 }
 
@@ -568,6 +655,25 @@ export function shapeMatches(u: User, t: AccountTemplate): boolean {
   const rest = Object.fromEntries(Object.entries(u).filter(([k, v]) => !(ACCOUNT_FREE_FIELDS as readonly string[]).includes(k) && !other.includes(k) && v !== undefined && v !== null));
   const want = t.shape as Record<string, unknown>;
   return Object.keys(rest).length === Object.keys(want).length && Object.entries(want).every(([k, v]) => rest[k] === v);
+}
+
+/** The demonstration and test store's version of prima.apply_account_close (module office-accounts-close-v1). */
+async function closeInStore(tx: Store, q: AccountRequest, approver: User, at: IsoDateTime): Promise<NonNullable<AccountRequest['applied']>> {
+  const out = { at, users: [] as Id[], grants: [] as Id[], ended: [] as Id[], closed: [] as Id[] };
+  const closed = { by: approver.name, at, reason: `Accounts and Access ${q.id}: ${q.reason}`.slice(0, 300) };
+  for (const i of q.items) {
+    if (i.op !== 'close') continue;
+    await tx.update('users', i.userId, { accessClosedFrom: i.from, accessClosed: closed });
+    const lastDay = addDays(i.from, -1);
+    for (const g of await tx.list('grants', { userId: i.userId }))
+      if (g.validTo > lastDay) {
+        await tx.update('grants', g.id, { validTo: lastDay < g.validFrom ? g.validFrom : lastDay });
+        out.ended.push(g.id);
+      }
+    out.closed.push(i.userId);
+  }
+  await tx.update('accountRequests', q.id, { applied: out });
+  return out;
 }
 
 /** The demonstration and test store's version of prima.apply_account_request. */
@@ -581,6 +687,7 @@ async function applyInStore(tx: Store, q: AccountRequest, at: IsoDateTime, today
     out.grants.push(id);
   };
   for (const [n, i] of q.items.entries()) {
+    if (i.op === 'close') continue;
     if (i.op === 'create') {
       const u = accountFor(i, q.id, n + 1);
       await tx.insert('users', u);

@@ -48,6 +48,7 @@ const MODULE_TABLES: Partial<Record<TableName, string>> = {
   requestTypeSwitches: 'The payment request types switch is not installed in this database yet (module request-types-v1).',
   orgLines: 'The org chart settings are not installed in this database yet (module org-lines-v1, run by the CEO).',
   orgUnits: 'Adding and renaming departments is not installed in this database yet (module org-units-v1).',
+  receiptMarks: 'Receipt checks are not installed in this database yet (module receipt-marks-v1).',
   accountRequests: 'Accounts and Access is not installed in this database yet (module accounts-access-v1).',
   postChanges: 'Setting staff posts is not installed in this database yet (module staff-posts-v1, run after accounts-access-v1).',
   postNotes: 'Setting staff posts is not installed in this database yet (module staff-posts-v1, run after accounts-access-v1).',
@@ -478,7 +479,8 @@ guardPhoneSessions: 'prima.guard_phone_sessions',
 guardPings: 'prima.guard_pings',
 qmsItems: 'prima.qms_items',
 qmsNonconformities: 'prima.qms_nonconformities',
-fwRecruitFiles: 'prima.fw_recruit_files'
+fwRecruitFiles: 'prima.fw_recruit_files',
+receiptMarks: 'prima.receipt_marks'
 };
 
 /**
@@ -506,6 +508,7 @@ const HAS_COMPANY_COLUMN = new Set<TableName>([
 'checkinEvents',
 'fwGapRecs',
 'integrityRecs',
+'receiptMarks',
 'inventoryRecs',
 'siteHoursApprovals',
 'publicHolidayLists',
@@ -1281,6 +1284,19 @@ async list<T extends TableName>(table: T, filter?: Filter<T>, range?: Range<T>):
   /** Accounts and Access: an approved request is written by prima.apply_account_request, which checks every rule again. */
   async applyAccountRequest(requestId: Id): Promise<{ at: string; users: Id[]; grants: Id[]; ended: Id[] }> {
     const res = await this.client.query('SELECT prima.apply_account_request($1) AS r', [requestId]);
+    return res.rows[0].r;
+  }
+
+  /** P174: whether module office-accounts-close-v1 is installed. */
+  async accountCloseReady(): Promise<boolean> {
+    const ready = await this.client.query(`SELECT to_regprocedure('prima.apply_account_close(text)') IS NOT NULL AS ok`);
+    return !!ready.rows[0]?.ok;
+  }
+
+  /** P174: a close-only request is applied by prima.apply_account_close (module office-accounts-close-v1). */
+  async applyAccountClose(requestId: Id): Promise<{ at: string; users: Id[]; grants: Id[]; ended: Id[]; closed: Id[] }> {
+    if (!(await this.accountCloseReady())) throw new BadRequest('Closing accounts needs database module office-accounts-close-v1.');
+    const res = await this.client.query('SELECT prima.apply_account_close($1) AS r', [requestId]);
     return res.rows[0].r;
   }
 

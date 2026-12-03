@@ -137,6 +137,16 @@
       "file": "archive-keep-v1.sql",
       "marker": "to_regclass('prima.archive_keep') IS NOT NULL",
       "why": "P153 (Fitri, 30 Nov 2026: upstream 77e42969 merged, 'make sure all is intact, wired up'): keep periods per Old files folder (rule ARCHIVE-KEEP); after archive-v1."
+    },
+    {
+      "file": "office-accounts-close-v1.sql",
+      "marker": "to_regprocedure('prima.apply_account_close(text)') IS NOT NULL",
+      "why": "P174 (Fitri, 3 Dec 2026, go-live checklist item 6 / W3): close-account lines in Accounts and Access (IT or HR prepares, the HR Director or the CEO approves; closed, never deleted); after accounts-access-v1. Adds one function only."
+    },
+    {
+      "file": "receipt-marks-v1.sql",
+      "marker": "to_regclass('prima.receipt_marks') IS NOT NULL",
+      "why": "P174 (Fitri, 3 Dec 2026, go-live checklist item 17 / W15): receipt genuineness checks, one write-once mark per receipt file under the company wall. Needs only the base schema."
     }
   ]
 }

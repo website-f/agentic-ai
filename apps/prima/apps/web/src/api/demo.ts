@@ -79,6 +79,8 @@ export class DemoApi implements Api {
   itExtractionPreview(): ReturnType<Api['itExtractionPreview']> { return Promise.reject(new Error('AI extraction is disabled in demo mode.')); }
   // Suggested drafts are off on the test link: it never calls a model or invents a suggestion.
   keyInStatus(): ReturnType<Api['keyInStatus']> { return Promise.resolve({ allowed: true, online: false, consentVersion: 'key-in-v1' }); }
+  quoteSheetStatus(): ReturnType<Api['quoteSheetStatus']> { return Promise.resolve({ allowed: true, ai: false, left: 0 }); }
+  quoteSheetAi(): ReturnType<Api['quoteSheetAi']> { return Promise.reject(new Error('The AI is not part of the test link.')); }
   /** The demo runs the same fixed rules in the browser; the online reader is never part of the demo. */
   keyInRead(paper: KeyInAnyPaper, ask: { text: string; typed?: Record<string, unknown>; prima?: Record<string, unknown> }): ReturnType<Api['keyInRead']> {
     return Promise.resolve({ paper, origin: 'suggestion', unverified: true, savedRecords: 0, fields: keyInFill(keyInStart(paper, ask.typed, ask.prima), keyInRulesRead(paper, ask.text)), online: 'off' });

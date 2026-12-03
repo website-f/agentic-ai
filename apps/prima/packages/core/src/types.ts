@@ -3773,6 +3773,8 @@ export interface Dataset {
   orgLines: import('./org-structure').OrgLine[];
   orgUnits: import('./org-structure').OrgUnit[];
   accountRequests: import('./accounts-access').AccountRequest[];
+  /** P174 receipt genuineness checks (module receipt-marks-v1): one mark per receipt file, written once. */
+  receiptMarks: import('./receipt-marks').ReceiptMark[];
   /** Staff posts (Fauzan, 28 Nov 2026; module staff-posts-v1): each post change, and HR's job description lines per post. */
   postChanges: import('./staff-posts').PostChange[];
   postNotes: import('./staff-posts').PostNote[];

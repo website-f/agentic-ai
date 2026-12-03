@@ -4038,7 +4038,7 @@ export class AppController {
 
   @Post('staff-pay/:id/files/:kind')
   staffPayExport(@UserId() uid: string, @Param('id') id: string, @Param('kind') kind: string) {
-    const k = (['bank', 'hlb', 'maybank', 'sql', 'epf', 'iakaun', 'socso', 'assist', 'pcb', 'zakat'] as const).find((x) => x === kind);
+    const k = (['bank', 'hlb', 'maybank', 'sql', 'epf', 'iakaun', 'socso', 'assist', 'pcb', 'cp39', 'zakat'] as const).find((x) => x === kind);
     if (!k) throw new BadRequestException('unknown file');
     return this.db.asUser(uid, (svc, u) => svc.staffPayExport(u, id.slice(0, 120), k));
   }

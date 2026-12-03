@@ -296,6 +296,7 @@ import { socsoForm34Clock } from "./socso";
 import { socsoLaterDeadlines } from "./socso";
 import { assistLine } from "./perkeso-assist";
 import { KWSP_HEADING, kwspRow } from "./kwsp-ecaruman";
+import { cp39Detail, cp39File, cp39Filename, type Cp39Line } from "./lhdn-cp39";
 import { bytesToBase64, hlbPayrollXlsx, hlbRow } from "./hlb-payroll";
 import { MAYBANK_TO_CHECK, maybankCsvParts, maybankRow } from "./maybank-m2u-biz";
 import { canEndOthers, idleMinutesFor, type WebSession } from "./web-sessions";
@@ -740,7 +741,8 @@ import type { FinCheckSection } from "./types";
 import type { FinPackKind } from "./types";
 import type { FinPackItem } from "./types";
 import { RECEIPT_KINDS } from "./receipts";
-import { cleanPhoneRead } from "./receipts";
+import { cleanPhoneRead, phoneMarksOf } from "./receipts";
+import { currentPictureDecoder, receiptChecks, receiptMarkOf, type PhoneMarks, type ReceiptCheck, type ReceiptMark } from "./receipt-marks";
 import { offReceiptReader } from "./receipts";
 import { receiptClaimBy } from "./receipts";
 import type { ReceiptKind } from "./receipts";
@@ -16796,6 +16798,8 @@ export class PrimaService {
     return this.store.transaction(async (tx) => {
       await this.saveProof(tx, { photos: [], docs: docs.filter((d) => !walletDocs.includes(d)) });
       for (const d of walletDocs) await tx.update('evidenceDocs', d.id, { staffClaimId: id, wallet: { ...d.wallet!, claimId: id } });
+      // P174 (W15): receipts uploaded straight into the claim get their marks now; wallet receipts have theirs already.
+      await this.saveReceiptMarks(tx, docs, person.id);
       await tx.insert('staffClaims', claim);
       if (usedTrip) await tx.update('tripApprovals', usedTrip.id, { claimId: id });
       await tx.audit({
@@ -16854,6 +16858,7 @@ export class PrimaService {
         claim: c,
         itPoNote: claimItPoNote(c, itBuys),
         softwareNote: claimSoftwareNote(c),
+        receiptChecks: [] as ReceiptCheck[],
         waitingOn:
           c.status === 'approved' || c.status === 'rejected'
             ? null
@@ -16879,6 +16884,22 @@ export class PrimaService {
       }));
     // Trips asked before they are made: my own, and the Chief of Staff's queue (insider abuse audit, 27 Oct 2026).
     const trips = await this.store.list('tripApprovals', { companyId: tenantCompanyIds(user, await this.grants(), today) });
+    // P174 (W15): the Receipt checks box for whoever checks the claim (company head, HR, the Chief of Staff, the COO,
+    // Finance). Warnings only: the checker decides with a comment, as before.
+    const checks = new Map<Id, ReceiptCheck[]>();
+    if (rows.length && (await this.receiptMarksReady())) {
+      const [marks, leaves] = await Promise.all([this.store.list('receiptMarks', {}).catch(() => [] as ReceiptMark[]), this.store.list('leaveRequests', {}).catch(() => [])]);
+      const claimOfDoc = new Map(all.flatMap((c) => c.receiptIds.map((d) => [d, c] as const)));
+      const others = marks.map((m) => ({ mark: m, claimId: claimOfDoc.get(m.docId)?.id ?? null, personName: claimOfDoc.get(m.docId)?.personName ?? null }));
+      const markOf = new Map(marks.map((m) => [m.docId, m]));
+      for (const r of rows) {
+        const own = r.claim.receiptIds.flatMap((d) => (markOf.has(d) ? [markOf.get(d)!] : []));
+        const annualLeave = leaves.filter((l) => l.personId === r.claim.personId && l.status === 'approved' && l.kind === 'ANNUAL').map((l) => ({ from: l.from, to: l.to }));
+        const found = receiptChecks({ claim: r.claim, marks: own, others: others.filter((o) => !r.claim.receiptIds.includes(o.mark.docId)), annualLeave });
+        if (found.length) checks.set(r.claim.id, found);
+      }
+    }
+    for (const r of rows) r.receiptChecks = checks.get(r.claim.id) ?? [];
     const myTrips = trips.filter((t) => t.userId === user.id).sort((a, b) => b.date.localeCompare(a.date));
     const tripQueue =
       role === 'cos'
@@ -19838,6 +19859,11 @@ export class PrimaService {
     // unchanged (assetRole in access.ts); group leadership already sees these records.
     if (isOwnerAdmin(user)) return 'team';
     return assetRole(user);
+  }
+
+  /** P174: the quotation sheet is for the Asset Management team and those who oversee it (the same people as its board). */
+  quoteSheetAllowed(user: User): boolean {
+    return this.amRoleOf(user) !== null;
   }
 
   async amBoard(user: User) {
@@ -32373,7 +32399,7 @@ export class PrimaService {
    * Draft files for Finance once the COO has approved: the bank's payroll upload, the SQL Account journal,
    * and the EPF, SOCSO and EIS, and PCB lists. Prima never sends them; Finance checks, uploads and files.
    */
-  async staffPayExport(user: User, runId: Id, kind: 'bank' | 'hlb' | 'maybank' | 'sql' | 'epf' | 'iakaun' | 'socso' | 'assist' | 'pcb' | 'zakat') {
+  async staffPayExport(user: User, runId: Id, kind: 'bank' | 'hlb' | 'maybank' | 'sql' | 'epf' | 'iakaun' | 'socso' | 'assist' | 'pcb' | 'cp39' | 'zakat') {
     const view = await this.staffPayRun(user, runId);
     const exportProblem = staffZakatReleaseProblem(view.run) ?? (kind === 'sql' ? staffSqlOtherSharesProblem(view.run) : null);
     if (exportProblem) throw new BadRequest(exportProblem);
@@ -32409,6 +32435,7 @@ export class PrimaService {
     const member = await this.contributionMembers(user, kind, run.lines.map((l) => l.personId));
     if (kind === 'assist') return this.staffAssistFile(user, run, nos?.socso ?? null);
     if (kind === 'iakaun') return this.staffKwspFile(user, run);
+    if (kind === 'cp39') return this.staffCp39File(user, run, nos?.lhdnE ?? null);
     if (kind === 'hlb') {
       // Hong Leong ConnectPro FF01 payroll sheet (Fauzan, 29 Nov 2026). Every problem is listed; no half file.
       const problems: string[] = [];
@@ -37354,6 +37381,72 @@ export class PrimaService {
       filename: `${run.companyId}-${run.period}-kwsp-iakaun.csv`,
       body: rows.map((x) => `${x}\r\n`).join(''),
       note: `KWSP i-Akaun e-Caruman file. In i-Akaun choose contribution month ${nextMonth(run.period)} (the month after the wage month ${run.period}). Prima does not upload it.`,
+    };
+  }
+
+  /**
+   * LHDN CP39 text file for e-PCB Plus or e-Data PCB (P174, go-live checklist W9; lhdn-cp39.ts). Full IC, so HR only.
+   * A PCB still marked "Estimate" never goes in: HR keys each person's PCB from LHDN's calculator first. Every missing
+   * tax number, IC or passport is listed instead of writing a file LHDN would reject. CP38 is not kept in Prima yet: 0.
+   */
+  private async staffCp39File(user: User, run: StaffPayRun, employerNo: string | null) {
+    if (!seesStaffIds(user)) throw new AccessDenied('hr.pay', '(the CP39 file carries full IC numbers: HR takes it)');
+    const due = run.lines.filter((l) => l.pcb > 0);
+    const estimates = due.filter((l) => l.pcbSource !== 'entered');
+    if (estimates.length)
+      throw new BadRequest(
+        `${estimates.length} PCB line(s) are still an Estimate and cannot go in the CP39 file: ${estimates.slice(0, 10).map((l) => l.staffNo).join(', ')}${estimates.length > 10 ? ' and more' : ''}. Key each PCB from LHDN's calculator first.`,
+      );
+    const ids = due.map((l) => l.personId);
+    const people = new Map((await this.store.list('people', { id: ids })).map((p) => [p.id, p]));
+    const full = new Map((await this.store.list('staffIds', { personId: ids })).map((r) => [r.personId, r]));
+    const problems: string[] = [];
+    const lines: Cp39Line[] = [];
+    for (const l of due) {
+      const p = people.get(l.personId);
+      const idRec = full.get(l.personId);
+      const foreign = l.nationality !== 'MY';
+      const line: Cp39Line = {
+        taxNo: l.taxNo ?? p?.taxNo ?? null,
+        name: l.name,
+        newIc: foreign ? null : (idRec?.idFull ?? null),
+        passport: foreign ? (idRec?.idFull ?? null) : null,
+        country: foreign ? l.nationality : null,
+        mtd: l.pcb,
+        cp38: 0,
+        employeeNo: l.staffNo,
+      };
+      try {
+        cp39Detail(line);
+        lines.push(line);
+      } catch (e) {
+        problems.push(`${l.staffNo}: ${e instanceof Error ? e.message : String(e)}`);
+      }
+    }
+    let body = '';
+    let filename = '';
+    try {
+      body = cp39File({ employerHq: employerNo ?? '', employer: employerNo ?? '', period: run.period, lines });
+      filename = cp39Filename(employerNo ?? '', run.period);
+    } catch (e) {
+      problems.unshift(e instanceof Error ? e.message : String(e));
+    }
+    if (problems.length) throw new BadRequest(`The CP39 file needs: ${problems.slice(0, 10).join('; ')}${problems.length > 10 ? `; and ${problems.length - 10} more` : ''}.`);
+    await this.store.transaction(async (tx) =>
+      tx.audit({
+        at: this.now(),
+        actor: user.name,
+        companyId: run.companyId === GROUP_EMPLOYER_ID ? null : run.companyId,
+        action: 'payroll.export',
+        entity: 'staff_pay_run',
+        entityId: run.id,
+        summary: `Staff payroll ${run.period}: LHDN CP39 file taken (${lines.length} employees, PCB RM${lines.reduce((s, x) => s + x.mtd, 0).toFixed(2)}).`,
+      }),
+    );
+    return {
+      filename,
+      body,
+      note: `LHDN CP39 text file for e-PCB Plus or e-Data PCB, deduction month ${run.period}. Test it in the portal first (check that it is accepted, do not submit). Prima does not upload it.`,
     };
   }
 
@@ -44094,6 +44187,7 @@ export class PrimaService {
         if (old) throw new BadRequest(old.walletOf === person.id ? `"${d.name}" is already in your wallet.` : `"${d.name}" was already given as proof or claimed. Do not claim a receipt twice.`);
         await tx.insert('evidenceDocs', d);
       }
+      await this.saveReceiptMarks(tx, docs, person.id, docs.map((_, i) => phoneMarksOf((phoneReads[i] as { marks?: unknown } | undefined)?.marks).marks ?? null));
       await tx.audit({
         at: this.now(),
         actor: user.name,
@@ -44105,6 +44199,23 @@ export class PrimaService {
       });
       return docs.map((d) => ({ id: d.id, name: d.name, mime: d.mime, data: d.data }));
     });
+  }
+
+  /** P174 (W15): whether module receipt-marks-v1 is installed. */
+  private async receiptMarksReady(s: Store = this.store): Promise<boolean> {
+    return s.hasTable ? s.hasTable('receiptMarks') : Array.isArray((s as unknown as { data?: { receiptMarks?: unknown } }).data?.receiptMarks);
+  }
+
+  /** P174 (W15): records each receipt file's marks once (picture fingerprint, editing signs, camera date, QR, figures). */
+  private async saveReceiptMarks(tx: Store, docs: EvidenceDoc[], personId: Id, phone: (PhoneMarks | null)[] = []) {
+    if (!(await this.receiptMarksReady(tx))) return;
+    const decode = currentPictureDecoder();
+    for (const [i, d] of docs.entries()) {
+      if (d.mime === 'text/uri-list' || !d.data) continue;
+      if (await tx.get('receiptMarks', `rm-${d.id}`)) continue;
+      const read = d.wallet?.read ?? null;
+      await tx.insert('receiptMarks', receiptMarkOf({ doc: d, personId, read, phone: phone[i] ?? null, decode, at: this.now() }));
+    }
   }
 
   /**

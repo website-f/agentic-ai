@@ -12,13 +12,18 @@ import { SopHelp } from '../sop/SopHelp';
  * at once. The server and the database check every rule again; this screen only helps fill the request in.
  * P105: the office kit look (page head, cards, search, rows that fit a phone), BM rows, and check-boxes in place of the
  * multi-pick lists for regions and states (the searchable pick-list chooses one value only).
+ * P174 (go-live checklist W3, 3 Dec 2026): Close account on each row, and the go-live check of sample accounts still
+ * open with "Close them all in one request" (reason "Sample account, not a real person"). Closing never deletes.
  */
 type Board = Awaited<ReturnType<typeof api.accounts>>;
-type Line = Record<string, unknown> & { op: 'create' | 'update'; label: string };
+type Line = Record<string, unknown> & { op: 'create' | 'update' | 'close'; label: string };
 type Access = { companyId: string; scope: 'act' | 'monitor' };
 
 const SCOPE: Record<Access['scope'], string> = { act: 'acts on', monitor: 'monitors only' };
 const STATUS: Record<string, string> = { waiting: 'Waiting for approval', approved: 'Approved', returned: 'Returned' };
+const SAMPLE_REASON = 'Sample account, not a real person';
+/** Today in Malaysia (YYYY-MM-DD). */
+const todayMy = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kuala_Lumpur' });
 
 export function AccountsAccess() {
   const board = useLoad(() => api.accounts(), []);
@@ -38,6 +43,8 @@ export function AccountsAccess() {
 function Screen({ b }: { b: Board }) {
   const [lines, setLines] = useState<Line[]>([]);
   const [changing, setChanging] = useState<string | null>(null);
+  const [closingId, setClosingId] = useState<string | null>(null);
+  const [reason, setReason] = useState('');
   const company = (id: string) => b.companies.find((c) => c.id === id)?.name ?? id;
   const waiting = b.requests.filter((r) => r.status === 'waiting');
   const notLinked = b.accounts.filter((a) => !a.linked && !a.closedFrom).length;
@@ -45,11 +52,20 @@ function Screen({ b }: { b: Board }) {
   const count = `${b.accounts.length} accounts`;
   const inRequest = (id: string) => lines.some((l) => l.userId === id);
   const changingAccount = changing ? b.accounts.find((a) => a.id === changing) : undefined;
+  const closingAccount = closingId ? b.accounts.find((a) => a.id === closingId) : undefined;
+  const samples = b.accounts.filter((a) => a.sample);
+  const closeLine = (a: Board['accounts'][number], from: string): Line => ({ op: 'close', label: `Close ${a.name} (${a.title}) from ${dateLabel(from)}`, userId: a.id, from });
+  const closeSamples = () => {
+    const today = todayMy();
+    const more = samples.filter((a) => a.mayChange && !a.closing && !inRequest(a.id)).map((a) => closeLine(a, today));
+    setLines((x) => [...x, ...more]);
+    if (!reason.trim()) setReason(SAMPLE_REASON);
+  };
   return (
     <div className="page">
       <PageHead
         title="Accounts and access"
-        sub="Who can sign in to Prima and which companies they see. IT or HR prepares a request; the HR Director or the CEO approves it with a comment, never their own. A leader's account needs the CEO. Closing a leaver's access stays in HR's leaving steps."
+        sub="Who can sign in to Prima and which companies they see. IT or HR prepares a request; the HR Director or the CEO approves it with a comment, never their own. A leader's account needs the CEO. Closing an account keeps its history; a leaver's access is closed in HR's leaving steps."
         actions={<SopHelp id="it-accounts-access" />}
       />
       <Stats>
@@ -57,13 +73,15 @@ function Screen({ b }: { b: Board }) {
         <Stat label="Not linked to Microsoft" value={notLinked} tone={notLinked ? 'warn' : 'ok'} />
         <Stat label="Directory lines with no account" value={b.directory.length} tone={b.directory.length ? 'info' : 'ok'} />
         <Stat label="Requests waiting" value={waiting.length} tone={waiting.length ? 'info' : 'neutral'} />
+        <Stat label="Sample accounts still open" value={b.samples.open} tone={b.samples.open ? 'warn' : 'ok'} />
       </Stats>
+      <SampleCheck b={b} samples={samples} onClose={b.me.prepare && b.closeReady ? closeSamples : null} />
       {b.requests.length > 0 && <Requests b={b} company={company} />}
       {b.me.prepare && (
         <>
+          {lines.length > 0 && <Draft lines={lines} setLines={setLines} reason={reason} setReason={setReason} />}
           <NewAccount b={b} onAdd={add} />
           {b.directory.length > 0 && <FromDirectory b={b} onAdd={(ls) => setLines((x) => [...x, ...ls])} taken={lines} />}
-          {lines.length > 0 && <Draft lines={lines} setLines={setLines} />}
         </>
       )}
       <Card title="Everyone with an account" actions={<span className="hx-count">{count}</span>}>
@@ -93,6 +111,8 @@ function Screen({ b }: { b: Board }) {
               translate: true,
               render: (a) => (
                 <span className="row" style={{ gap: 4, flexWrap: 'wrap' }}>
+                  {a.sample && <Chip tone="warn">Sample account</Chip>}
+                  {a.closing && <Chip tone="info">Closing, waiting for approval</Chip>}
                   {a.linked ? <Chip tone="ok">Microsoft linked</Chip> : <Chip tone="warn">Not linked</Chip>}
                   {!a.hrRecord && <Chip tone="neutral">No HR record</Chip>}
                   {a.closedFrom && <Chip tone="crit">Closed from {dateLabel(a.closedFrom)}</Chip>}
@@ -106,8 +126,9 @@ function Screen({ b }: { b: Board }) {
             {
               id: 'link',
               label: 'Sign-in',
-              value: (a) => [a.closedFrom ? 'closed' : a.linked ? 'linked' : 'not_linked', ...(a.hrRecord ? [] : ['no_hr'])],
+              value: (a) => [a.closedFrom ? 'closed' : a.linked ? 'linked' : 'not_linked', ...(a.hrRecord ? [] : ['no_hr']), ...(a.sample ? ['sample'] : [])],
               options: [
+                { value: 'sample', label: 'Sample account' },
                 { value: 'linked', label: 'Microsoft linked' },
                 { value: 'not_linked', label: 'Not linked' },
                 { value: 'no_hr', label: 'No HR record' },
@@ -119,10 +140,19 @@ function Screen({ b }: { b: Board }) {
             b.me.prepare && a.mayChange && !a.closedFrom ? (
               inRequest(a.id) ? (
                 <span className="small muted">In your request</span>
+              ) : a.closing ? (
+                <span className="small muted">Closing, waiting for approval</span>
               ) : (
-                <button className="btn btn-sm" onClick={() => setChanging(a.id)}>
-                  Change name, link or access
-                </button>
+                <span className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
+                  <button className="btn btn-sm" onClick={() => setChanging(a.id)}>
+                    Change name, link or access
+                  </button>
+                  {b.closeReady && (
+                    <button className="btn btn-sm btn-ghost" onClick={() => setClosingId(a.id)}>
+                      Close account
+                    </button>
+                  )}
+                </span>
               )
             ) : null
           }
@@ -140,7 +170,79 @@ function Screen({ b }: { b: Board }) {
             />
           </Drawer>
         )}
+        {closingAccount && (
+          <Drawer title="Close account" sub={closingAccount.name} onClose={() => setClosingId(null)}>
+            <CloseAccount
+              a={closingAccount}
+              onAdd={(from) => {
+                setLines((x) => [...x, closeLine(closingAccount, from)]);
+                if (closingAccount.sample && !reason.trim()) setReason(SAMPLE_REASON);
+                setClosingId(null);
+              }}
+              onCancel={() => setClosingId(null)}
+            />
+          </Drawer>
+        )}
       </Card>
+    </div>
+  );
+}
+
+/** Go-live check (W3): every sample account still open, until there are none. */
+function SampleCheck({ b, samples, onClose }: { b: Board; samples: Board['accounts']; onClose: (() => void) | null }) {
+  if (!samples.length)
+    return (
+      <Card title="Go-live check: sample accounts" sub="Every sample account is closed or made into a real person.">
+        <Chip tone="ok">No sample accounts open</Chip>
+      </Card>
+    );
+  const left = samples.filter((a) => !a.closing);
+  return (
+    <Card
+      title="Go-live check: sample accounts still open"
+      sub="Accounts from the built-in sample set that nobody has made into a real person (no Microsoft account, staff directory line or rename). Before real data goes in, rename the ones that become real people and close the rest. Closing keeps the history."
+      actions={<span className="hx-count">{samples.length} open</span>}
+    >
+      <p className="small" style={{ margin: '0 0 8px' }}>
+        {samples
+          .slice(0, 40)
+          .map((a) => `${a.name}${a.closing ? ' (closing)' : ''}`)
+          .join(', ')}
+        {samples.length > 40 ? ` and ${samples.length - 40} more` : ''}
+      </p>
+      {onClose && left.length > 0 && (
+        <div className="hx-form-actions">
+          <button className="btn btn-primary" onClick={onClose}>
+            Close {left.length === 1 ? 'it' : `all ${left.length}`} in one request
+          </button>
+          <span className="small muted">The lines go into your request with the reason "{SAMPLE_REASON}". The HR Director approves; leaders' accounts need the CEO.</span>
+        </div>
+      )}
+      {!b.closeReady && b.me.prepare && <span className="small muted">Closing accounts here needs database module office-accounts-close-v1.</span>}
+    </Card>
+  );
+}
+
+function CloseAccount({ a, onAdd, onCancel }: { a: Board['accounts'][number]; onAdd: (from: string) => void; onCancel: () => void }) {
+  const today = todayMy();
+  const [from, setFrom] = useState(today);
+  return (
+    <div className="hx-form">
+      <p className="small" style={{ margin: 0 }}>
+        {a.name} ({a.title}) can no longer sign in from this day, and their company access ends the day before. The account and its history stay. For a leaver, use HR's leaving steps instead.
+      </p>
+      <label className="field">
+        <span className="label">Closed from</span>
+        <input className="input" type="date" aria-label="Closed from" min={today} value={from} onChange={(e) => setFrom(e.target.value)} />
+      </label>
+      <div className="hx-form-actions">
+        <button className="btn btn-primary" disabled={!from || from < today} onClick={() => onAdd(from)}>
+          Add to my request
+        </button>
+        <button className="btn btn-ghost" onClick={onCancel}>
+          Cancel
+        </button>
+      </div>
     </div>
   );
 }
@@ -161,7 +263,7 @@ function Requests({ b, company }: { b: Board; company: (id: string) => string })
   const [comment, setComment] = useState<Record<string, string>>({});
   const name = (id: string) => b.accounts.find((a) => a.id === id)?.name ?? id;
   const decide = (id: string, approve: boolean) =>
-    void act.run(() => api.accountsAct('decide', { requestId: id, approve, comment: comment[id] ?? '' }), approve ? 'Approved: the accounts and access are in.' : 'Returned to the preparer.');
+    void act.run(() => api.accountsAct('decide', { requestId: id, approve, comment: comment[id] ?? '' }), approve ? 'Approved: the request is in.' : 'Returned to the preparer.');
   const waiting = b.requests.filter((r) => r.status === 'waiting').length;
   return (
     <Card title="Requests" sub="Approve or return each request with a comment. Nobody decides their own request." actions={<span className="hx-count">{waiting} waiting</span>}>
@@ -205,7 +307,11 @@ function Requests({ b, company }: { b: Board; company: (id: string) => string })
           <div className="hx-row-body hx-dt-body">
             <ul className="hx-row-text" style={{ margin: 0, paddingLeft: 18 }}>
               {r.items.map((i, n) =>
-                i.op === 'create' ? (
+                i.op === 'close' ? (
+                  <li key={n}>
+                    Close {i.before.name} ({i.before.title}) from {dateLabel(i.from)}
+                  </li>
+                ) : i.op === 'create' ? (
                   <li key={n}>
                     New: {i.name} ({i.title}), {b.templates.find((t) => t.key === i.template)?.label}
                     {i.companyId ? `, ${company(i.companyId)}` : ''}
@@ -225,7 +331,7 @@ function Requests({ b, company }: { b: Board; company: (id: string) => string })
                 ),
               )}
             </ul>
-            {r.status === 'waiting' && r.items.some((i) => (i.op === 'create' ? i.access.length : i.addAccess.length) > 0) && (
+            {r.status === 'waiting' && r.items.some((i) => (i.op === 'create' ? i.access.length : i.op === 'update' ? i.addAccess.length : 0) > 0) && (
               <span className="small muted">Company access added runs to {dateLabel(r.accessUntil)}.</span>
             )}
             {r.mayDecide && (
@@ -252,7 +358,12 @@ function Requests({ b, company }: { b: Board; company: (id: string) => string })
             )}
             {r.status === 'waiting' && !r.mayDecide && b.me.approve && <span className="small muted">Someone else decides this request (yours, about you, or a leader's account).</span>}
             {r.status === 'waiting' && !b.me.approve && <span className="small muted">Waiting for the HR Director or the CEO.</span>}
-            {r.applied && <span className="small muted">Accounts made: {r.applied.users.map(name).join(', ') || 'none'}.</span>}
+            {r.applied &&
+              (r.applied.closed ? (
+                <span className="small muted">Accounts closed: {r.applied.closed.map((id) => r.items.flatMap((i) => (i.op === 'close' && i.userId === id ? [i.before.name] : []))[0] ?? name(id)).join(', ') || 'none'}.</span>
+              ) : (
+                <span className="small muted">Accounts made: {r.applied.users.map(name).join(', ') || 'none'}.</span>
+              ))}
           </div>
         )}
       />
@@ -621,18 +732,35 @@ function ChangeAccount({ b, a, onAdd, onCancel }: { b: Board; a: Board['accounts
   );
 }
 
-function Draft({ lines, setLines }: { lines: Line[]; setLines: (f: (x: Line[]) => Line[]) => void }) {
+function Draft({
+  lines,
+  setLines,
+  reason,
+  setReason,
+}: {
+  lines: Line[];
+  setLines: (f: (x: Line[]) => Line[]) => void;
+  reason: string;
+  setReason: (v: string) => void;
+}) {
   const act = useAction();
-  const [reason, setReason] = useState('');
   const [until, setUntil] = useState('');
+  const closing = lines.every((l) => l.op === 'close');
+  const mixed = !closing && lines.some((l) => l.op === 'close');
   const send = () =>
     void act
       .run(() => api.accountsAct('submit', { items: lines.map(({ label: _l, ...x }) => x), reason, accessUntil: until || undefined }), 'Sent to the HR Director and the CEO for approval.')
       .then((r) => {
-        if (r) setLines(() => []);
+        if (r) {
+          setLines(() => []);
+          setReason('');
+        }
       });
   return (
-    <Card title="Your request" sub="Check the lines, say why, then send it. Approved lines go in together, or none of them does." actions={<span className="hx-count">{lines.length === 1 ? '1 line' : `${lines.length} lines`}</span>}>
+    <Card
+      title="Your request"
+      sub={closing ? 'Check the accounts to close, say why, then send it. Approved, they all close together, or none does.' : 'Check the lines, say why, then send it. Approved lines go in together, or none of them does.'}
+      actions={<span className="hx-count">{lines.length === 1 ? '1 line' : `${lines.length} lines`}</span>}>
       <ul className="hx-rows">
         {lines.map((l, n) => (
           <li key={n} className="hx-row">
@@ -652,14 +780,17 @@ function Draft({ lines, setLines }: { lines: Line[]; setLines: (f: (x: Line[]) =
           <span className="label">Why (needed)</span>
           <input className="input" aria-label="Why" placeholder="For example: Sasa office staff starting 18 Nov" value={reason} onChange={(e) => setReason(e.target.value)} />
         </label>
-        <label className="field">
-          <span className="label">Company access runs to (empty: one year)</span>
-          <input className="input" type="date" aria-label="Company access runs to" value={until} onChange={(e) => setUntil(e.target.value)} />
-        </label>
+        {!closing && (
+          <label className="field">
+            <span className="label">Company access runs to (empty: one year)</span>
+            <input className="input" type="date" aria-label="Company access runs to" value={until} onChange={(e) => setUntil(e.target.value)} />
+          </label>
+        )}
       </div>
+      {mixed && <p className="small" style={{ margin: '8px 0 0' }}>Closing accounts goes in a request of its own. Remove the close lines or the other lines, send one request, then add the rest again.</p>}
       <ErrorNotice error={act.error} />
       <div className="hx-form-actions" style={{ marginTop: 12 }}>
-        <button className="btn btn-primary" disabled={act.busy || reason.trim().length < 3} onClick={send}>
+        <button className="btn btn-primary" disabled={act.busy || mixed || reason.trim().length < 3} onClick={send}>
           Send for approval
         </button>
       </div>

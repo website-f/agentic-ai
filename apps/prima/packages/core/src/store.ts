@@ -142,6 +142,10 @@ export interface Store {
   /** IT gaps B3 (23 Nov 2026): a company manager's own rented IT devices and bills; the database store calls prima.it_company_rentals. */
   companyItRentals?(companyId: Id): Promise<import('./it-gaps').CompanyItRentals>;
   applyAccountRequest?(requestId: Id): Promise<{ at: IsoDateTime; users: Id[]; grants: Id[]; ended: Id[] }>;
+  /** P174: whether module office-accounts-close-v1 is installed (the in-memory store always can). */
+  accountCloseReady?(): Promise<boolean>;
+  /** P174: applies an approved close-only Accounts and Access request (module office-accounts-close-v1). */
+  applyAccountClose?(requestId: Id): Promise<{ at: IsoDateTime; users: Id[]; grants: Id[]; ended: Id[]; closed: Id[] }>;
   /** Staff posts: the database store calls prima.set_staff_post (module staff-posts-v1), which checks every rule again. */
   setStaffPost?(input: { id: Id; userId: Id; post: string; detail: import('./staff-posts').PostDetail; title: string; reason: string }): Promise<import('./staff-posts').PostChange>;
   closeAccess?(userId: Id, from: IsoDate, closed: NonNullable<User['accessClosed']>): Promise<number>;

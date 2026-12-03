@@ -94,3 +94,19 @@ must then be renewed.
 | `packages/core/test/accounts-access.test.ts` | The flow, who may prepare and approve, refusals, access add and end, HR record link. |
 | `apps/api/test/accounts-access-pg.test.ts` | PostgreSQL: not installed before the module; database kinds equal the app list; direct writes refused; apply refused before approval and a second time; a leader change approved by the CoS refused in the database; a changed request refused; a company manager reads nothing. |
 | `scripts/accounts-access-browser-uat.cjs` | Demo build, 1280 px and 390 px: the IT Lead prepares, the CEO approves after a refused blank comment. |
+
+## Closing accounts and the sample-account check (Agentic Office P174, 3 Dec 2026)
+
+Go-live checklist item 6 (workflow W3, "real people in, sample accounts out"). A request may now hold **close lines**
+(and only close lines): IT or central HR picks Close account on a row, or "Close them all in one request" on the go-live
+check, with the reason "Sample account, not a real person". The HR Director or the CEO approves; a leader's account
+needs the CEO; never the CEO's own account, a system feed, a device or a guard, and never your own. The account is
+closed from the day given (today up to a year ahead) and its company access ends the day before. Nothing is deleted,
+so the history stays. A leaver is still closed through HR's leaving steps.
+
+The go-live check lists every **sample account still open**: an account from the built-in sample set with no Microsoft
+link, no staff directory line, not made by a request, not an office sign-in (u-off-) and not renamed by an approved
+request. Done when it shows zero.
+
+On PostgreSQL the close is applied by `prima.apply_account_close` (module `db/modules/office-accounts-close-v1.sql`,
+after accounts-access-v1, listed in `db/office-pending.json`), which checks the same rules again.

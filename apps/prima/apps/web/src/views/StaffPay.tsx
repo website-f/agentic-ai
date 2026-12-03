@@ -73,6 +73,7 @@ const FILES: [StaffPayFile, string][] = [
   ["socso", "SOCSO and EIS list"],
   ["assist", "PERKESO ASSIST file (HR)"],
   ["pcb", "PCB list"],
+  ["cp39", "LHDN CP39 file (HR)"],
   ["zakat", "Zakat list by body"],
 ];
 const rm = (n: number) =>

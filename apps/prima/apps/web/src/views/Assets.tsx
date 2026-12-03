@@ -17,6 +17,7 @@ import { FwHostelPanel } from "./FwHostel";
 import { ShortStaysPanel } from "./ShortStays";
 import { OfficeAmPanel } from "./OfficeAm";
 import { RentalPanel } from "./Rental";
+import { QuoteSheetPanel } from "./QuoteSheet";
 import { ImportButton } from "./ImportDrawer";
 import { Card, Empty, PageHead, Search, Stat, Stats, Toolbar } from "../kit";
 import {
@@ -54,6 +55,7 @@ type Tab =
   | "buy"
   | "office"
   | "homes"
+  | "quotes"
   | AmExtrasSection;
 const TABS: [Tab, string][] = [
   ["overview", "Overview"],
@@ -74,10 +76,11 @@ const TABS: [Tab, string][] = [
   ["resorts", "Resort bookings"],
   ["orchards", "Harvest"],
   ["planned", "Planned maintenance"],
+  ["quotes", "Quotation sheet"],
 ];
 const EXTRAS: AmExtrasSection[] = ["contractors", "letting", "meters", "resorts", "orchards", "planned"];
 /** P121: the sections a link may open ('#assets/office'); the same list as TABS (written out so the SOP guide's check finds each). */
-const ROUTE_TABS: Tab[] = ['overview', 'units', 'monthly', 'rent', 'maintenance', 'assets', 'books', 'properties', 'check', 'buy', 'office', 'homes', 'contractors', 'letting', 'meters', 'resorts', 'orchards', 'planned'];
+const ROUTE_TABS: Tab[] = ['overview', 'units', 'monthly', 'rent', 'maintenance', 'assets', 'books', 'properties', 'check', 'buy', 'office', 'homes', 'contractors', 'letting', 'meters', 'resorts', 'orchards', 'planned', 'quotes'];
 const TYPE: Record<AmBoard["byType"][number]["type"], string> = {
   RESIDENTIAL: "Residential",
   COMMERCIAL: "Commercial",
@@ -211,6 +214,7 @@ export function AssetsView() {
       {tab === "buy" && <Purchases data={data} />}
       {tab === "office" && <OfficeAmPanel />}
       {tab === "homes" && <RentalPanel />}
+      {tab === "quotes" && <QuoteSheetPanel />}
       <OpsGuide area="assets" />
     </div>
   );

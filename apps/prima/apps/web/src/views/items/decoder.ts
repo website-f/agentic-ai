@@ -72,6 +72,40 @@ function zxingDecoder(): Promise<Decoder> {
   }));
 }
 
+/**
+ * P174 (W15): the QR code in a still picture (a receipt photo), or null. The browser's own reader first, else ZXing.
+ * At most 1600 pixels on the long side. Never throws.
+ */
+export async function readQrInPicture(dataUrl: string): Promise<string | null> {
+  try {
+    const img = new Image();
+    img.src = dataUrl;
+    await img.decode();
+    const scale = Math.min(1, 1600 / Math.max(img.naturalWidth || 1, img.naturalHeight || 1));
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.max(1, Math.round(img.naturalWidth * scale));
+    canvas.height = Math.max(1, Math.round(img.naturalHeight * scale));
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
+    if (!ctx) return null;
+    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+    const Native = (window as unknown as { BarcodeDetector?: NativeCtor }).BarcodeDetector;
+    if (Native) {
+      const formats = Native.getSupportedFormats ? await Native.getSupportedFormats() : [];
+      if (formats.includes('qr_code')) {
+        const found = await new Native({ formats: ['qr_code'] }).detect(canvas);
+        return found[0]?.rawValue ?? null;
+      }
+    }
+    if (__DEMO__) return null;
+    const z = await import('zxing-wasm/reader');
+    await z.prepareZXingModule({ overrides: { locateFile }, fireImmediately: true });
+    const found = await z.readBarcodes(ctx.getImageData(0, 0, canvas.width, canvas.height), { formats: ['QRCode'], tryHarder: true, maxNumberOfSymbols: 1 });
+    return found.find((x) => x.isValid && x.text)?.text ?? null;
+  } catch {
+    return null;
+  }
+}
+
 let best: Promise<Decoder | null> | null = null;
 
 /**
