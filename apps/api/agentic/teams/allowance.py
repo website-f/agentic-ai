@@ -24,7 +24,7 @@ from datetime import UTC, datetime, timedelta
 from typing import Any, Literal
 from zoneinfo import ZoneInfo
 
-from sqlalchemy import ColumnElement, func, or_, select
+from sqlalchemy import ColumnElement, func, or_, select, true
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..core.valkey import valkey
@@ -66,10 +66,18 @@ NOT_CHARGED = ("brain.", "skill.", "routine.")
 # pool or an agent's daily tokens. When the quota for the other providers is used up, the work goes
 # on with the own servers only (check() below, engine/acting.free_only, the gateway).
 FREE_TIER = "local"
+# P175 (Fitri, 4 Dec 2026: "for grey AI currently we make it free right. now no, make it count into
+# the token as well. not free anymore"): Grey AI counts like every other provider again, toward the
+# person's allowance, the office pool and agents' daily tokens; over the allowance the work stops
+# (or a manager is asked) instead of going on with Grey only. True brings the P155 behaviour back.
+GREY_FREE = False
 
 
 def charged() -> ColumnElement[bool]:
-    """SQL on LLMCall: a call that counts (not to one of the group's own AI servers)."""
+    """SQL on LLMCall: a call that counts. Every call does, unless GREY_FREE leaves out the group's
+    own AI servers (provider tier local)."""
+    if not GREY_FREE:
+        return true()
     return or_(
         LLMCall.provider_id.is_(None),
         LLMCall.provider_id.not_in(select(AIProvider.id).where(AIProvider.tier == FREE_TIER)),
@@ -281,7 +289,7 @@ async def check(db: AsyncSession, ws: Workspace, user_id: str | None) -> Allowan
         if acting.free_only():
             acting.set_free_only(None)
         return None
-    if await free_ready(db, ws.id):
+    if GREY_FREE and await free_ready(db, ws.id):
         acting.set_free_only(user_id)
         return None
     return st
@@ -330,7 +338,7 @@ async def office_check(db: AsyncSession, ws: Workspace) -> Allowance | None:
     extra = await _granted(ws.id, OFFICE, p.day)
     if used < base + extra:
         return None
-    if await free_ready(db, ws.id):  # P155: on with the own servers only
+    if GREY_FREE and await free_ready(db, ws.id):  # P155: on with the own servers only
         acting.set_free_only(acting.POOL)
         return None
     resets = (p.day_start + timedelta(days=1)).isoformat()

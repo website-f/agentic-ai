@@ -1,4 +1,7 @@
-"""P155: the group's own AI servers are free: never counted, and work goes on with them only.
+"""P155: the group's own AI servers were free: never counted, and work went on with them only.
+P175 (Fitri, 4 Dec 2026: "make it count into the token as well. not free anymore"): Grey AI counts
+again (allowance.GREY_FREE = False); the tests below check both the new rule and that the P155
+behaviour comes back when GREY_FREE is switched on.
 
 Fitri (1 Dec 2026): "the AI shouldn't have limits from just making reports, if used Grey AI it's
 totally free cause it's self hosted, only use other than GREY AI considered as quota ... do smart
@@ -50,7 +53,10 @@ async def _own_server(client, o) -> dict:
     return p
 
 
-async def test_over_the_allowance_the_work_goes_on_with_the_own_server(client, llm, temporal):
+async def test_over_the_allowance_the_work_goes_on_with_the_own_server(
+    client, llm, temporal, monkeypatch
+):
+    monkeypatch.setattr(allowance, "GREY_FREE", True)
     o = await office(client)
     staff = await staff_in(client, o)
     try:
@@ -82,7 +88,51 @@ async def test_over_the_allowance_the_work_goes_on_with_the_own_server(client, l
         await staff.aclose()
 
 
-async def test_own_server_calls_never_count(client, llm, temporal):
+async def test_p175_grey_calls_count_and_the_allowance_stops_the_chat(client, llm, temporal):
+    assert allowance.GREY_FREE is False
+    o = await office(client)
+    p = await _own_server(client, o)
+    staff = await staff_in(client, o)
+    try:
+        me = (await staff.get("/api/auth/me")).json()["user"]["id"]
+        async with SessionLocal() as db:
+            m = await db.scalar(select(Membership).where(Membership.user_id == me))
+            db.add(
+                LLMCall(
+                    workspace_id=m.workspace_id,
+                    ts=datetime.now(UTC),
+                    task="agent.chat",
+                    provider_id=p["id"],
+                    provider_name="Own",
+                    model="m2",
+                    prompt_tokens=150,
+                    completion_tokens=0,
+                    status="ok",
+                    user_id=me,
+                )
+            )
+            await db.commit()
+        # The Grey call counts now.
+        assert (await staff.get("/api/me/allowance")).json()["used"] == 150
+        twin = await twin_of(staff)
+        await client.put(
+            "/api/allowances/policy",
+            json={"daily_tokens": 200, "roles": ["staff"]},
+            headers=csrf(client),
+        )
+        llm.say("Three invoices are overdue.").say("The oldest is from August.")
+        await chat(staff, twin["id"], "Which invoices are overdue this month?")
+        await chat(staff, twin["id"], "Which one is the oldest of those invoices?")
+        assert (await staff.get("/api/me/allowance")).json()["over"] is True
+        # Grey is up, but over the allowance the chat stops all the same.
+        reply = await chat(staff, twin["id"], "And the customer of the oldest invoice?")
+        assert "allowance for today is used up" in reply
+    finally:
+        await staff.aclose()
+
+
+async def test_own_server_calls_never_count(client, llm, temporal, monkeypatch):
+    monkeypatch.setattr(allowance, "GREY_FREE", True)
     o = await office(client)
     p = await _own_server(client, o)
     staff = await staff_in(client, o)
@@ -156,8 +206,9 @@ def test_a_busy_own_model_hands_over_to_another_free_model_first_when_only_free_
 
 
 async def test_tasks_stopped_on_the_allowance_go_on_once_the_own_server_is_up(
-    client, llm, temporal
+    client, llm, temporal, monkeypatch
 ):
+    monkeypatch.setattr(allowance, "GREY_FREE", True)
     from agentic.agents import runtime
     from agentic.models import Approval
     from agentic.teams import free_resume
