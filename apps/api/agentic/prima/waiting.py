@@ -14,7 +14,8 @@ each person's notification settings decide). Nothing is decided or changed in Pr
 - Only the person's own Prima record (their saved PrimaLink): the shared top record many
   leaders open is never read for one of them.
 - The first round for a person only remembers what is already waiting (no flood of old items).
-- An item is told once while it waits; gone and back later, it is told again.
+- An item is told once while it waits; gone and back later, it is told again. A count line ("3
+  claims to approve") is told again only when the count goes UP, never when it goes down.
 - At most MAX_EACH items a round per person; more than that is one summary line.
 - Prima not answering, or a refusal, skips that person this round.
 """
@@ -23,6 +24,7 @@ import asyncio
 import hashlib
 import json
 import logging
+import re
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -40,13 +42,27 @@ PARALLEL = 6
 SWITCH = "prima_waiting_notices"
 
 
+_LEAD = re.compile(r"\s*\d+\b")
+_PLURAL = re.compile(r"(?<=\w)s\b")
+
+
+def _count(title: str) -> int:
+    """The leading count of a count line ("3 claims to approve" -> 3); 0 for any other line."""
+    m = _LEAD.match(title)
+    return int(m.group(0)) if m else 0
+
+
 def item_key(item: dict) -> str:
+    """Same work, same key: a count line's count and plural s left out ("3 claims" = "4 claims")."""
     go = item.get("go") or {}
     ref = "|".join(
         f"{k}={go.get(k)}"
-        for k in ("view", "companyId", "caseId", "siteId", "personId", "tenderId")
+        for k in ("view", "tab", "companyId", "caseId", "siteId", "personId", "tenderId")
     )
-    raw = "\x1f".join([str(item.get("tag", "")), str(item.get("title", "")), ref])
+    title = str(item.get("title", ""))
+    if _LEAD.match(title):  # a count line: the count and plural s left out
+        title = _PLURAL.sub("", _LEAD.sub("#", title, count=1))
+    raw = "\x1f".join([str(item.get("tag", "")), title, ref])
     return hashlib.sha256(raw.encode("utf-8")).hexdigest()[:20]
 
 
@@ -71,7 +87,7 @@ def waiting_items(home: dict) -> list[dict]:
         if k in seen:
             continue
         seen.add(k)
-        out.append({**item, "_key": k})
+        out.append({**item, "_key": k, "_n": _count(str(item["title"]))})
     return out
 
 
@@ -170,15 +186,15 @@ async def run(db: AsyncSession) -> dict[str, int]:
             items = waiting_items(home)
             key = f"prima:waiting:{ws}:{uid}"
             before = await v.get(key)
-            now = [i["_key"] for i in items]
+            now = {i["_key"]: i["_n"] for i in items}
             await v.set(key, json.dumps(now), ex=KEEP_SECONDS)
-            if before is None:
-                continue  # first round: remember only
             try:
-                seen = set(json.loads(before))
+                seen = json.loads(before) if before is not None else None
             except ValueError:
-                seen = set()
-            new = [i for i in items if i["_key"] not in seen]
+                seen = None
+            if not isinstance(seen, dict):
+                continue  # first round (or an older list): remember only
+            new = [i for i in items if i["_key"] not in seen or i["_n"] > (seen[i["_key"]] or 0)]
             if new:
                 out["prima_waiting_told"] += await _tell(db, ws, uid, new)
     return out

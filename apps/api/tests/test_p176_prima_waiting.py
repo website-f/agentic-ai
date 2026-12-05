@@ -125,7 +125,9 @@ async def test_new_waiting_work_is_told_once(client, fake_home):
 async def test_many_at_once_is_a_summary_and_prima_down_is_skipped(client, fake_home):
     ws, ids = await _office(client)
     await _round()
-    fake_home["todo"]["p-b"] = [_item(f"Order {n} waits", "items") for n in range(8)]
+    fake_home["todo"]["p-b"] = [
+        _item(f"Order from site {chr(65 + n)} waits", "items") for n in range(8)
+    ]
     fake_home["down"].add("p-a")
     out = await _round()
     assert out["prima_waiting_people"] == 1  # Alice's Prima did not answer: skipped
@@ -153,3 +155,17 @@ def test_screen_path_is_safe():
     assert waiting.screen_path({"go": {"view": "x/../y"}}) == "/prima#home"
     assert waiting.screen_path({}) == "/prima#home"
     assert json.dumps(waiting.waiting_items({"todo": [None, {"tone": "warn"}]})) == "[]"
+
+
+async def test_a_count_line_is_told_again_only_when_it_goes_up(client, fake_home):
+    await _office(client)
+    fake_home["todo"]["p-a"] = [_item("3 claims to approve", "money", "claims")]
+    await _round()
+    fake_home["todo"]["p-a"] = [_item("2 claims to approve", "money", "claims")]
+    await _round()
+    fake_home["todo"]["p-a"] = [_item("1 claim to approve", "money", "claims")]
+    await _round()
+    assert fake_home["told"] == []  # going down: nothing
+    fake_home["todo"]["p-a"] = [_item("2 claims to approve", "money", "claims")]
+    await _round()
+    assert [t["title"] for t in fake_home["told"]] == ["Prima: 2 claims to approve"]
