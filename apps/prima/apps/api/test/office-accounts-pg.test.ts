@@ -256,6 +256,25 @@ describe('office accounts in the database', () => {
       assert.match((await audits('u-off-us_p81name'))[0].summary, /\(same name\)/);
     });
 
+    it('P176: links by the full name when the sign-in mailbox is not on the record, only when exactly one fits', async () => {
+      await add(person('pr-p176-full', 'co-sasa', 'Synthetic Full Name Binti Test', { email: 'hr.listed@example.test' }));
+      const got = await upsert({ officeUserId: 'us_p176full', name: 'SYNTHETIC FULL NAME BINTI TEST', title: 'Staff', role: 'pwvsb_officer', companyIds: ['co-sasa'], email: 'personal@example.test' });
+      assert.deepEqual([got.personId, got.role, got.companyIds], ['pr-p176-full', 'pwvsb_officer', ['co-sasa']]);
+      assert.match((await audits('u-off-us_p176full'))[0].summary, /\(same full name\)/);
+      // A second sign-in of the same name: the record is held, so no link.
+      const second = await upsert({ officeUserId: 'us_p176full2', name: 'Synthetic Full Name Binti Test', title: 'Staff', role: 'pwvsb_officer', companyIds: ['co-sasa'], email: 'other@example.test' });
+      assert.equal(second.personId, undefined);
+      // Two records of the name (one with an email): never a guess.
+      await add(person('pr-p176-dup1', 'co-arsh', 'Synthetic Dup Person', { email: 'dup1@example.test' }));
+      await add(person('pr-p176-dup2', 'co-arsh', 'Synthetic Dup Person', { email: 'dup2@example.test' }));
+      const dup = await upsert({ officeUserId: 'us_p176dup', name: 'Synthetic Dup Person', title: '', role: 'pwvsb_officer', companyIds: ['co-arsh'], email: 'x@example.test' });
+      assert.equal(dup.personId, undefined);
+      // A leaver of that name is not theirs; nor a record in a company the office did not name.
+      await add(person('pr-p176-left', 'co-arsh', 'Synthetic Gone Person', { email: 'gone@example.test', status: 'left' }));
+      assert.equal((await upsert({ officeUserId: 'us_p176left', name: 'Synthetic Gone Person', title: '', role: 'pwvsb_officer', companyIds: ['co-arsh'], email: 'y@example.test' })).personId, undefined);
+      assert.equal((await upsert({ officeUserId: 'us_p176else', name: 'Synthetic Full Name Binti Test', title: '', role: 'pwvsb_officer', companyIds: ['co-arsh'], email: 'z@example.test' })).personId, undefined);
+    });
+
     it('never guesses, never takes a held record, never a company the office did not name, never a leaver', async () => {
       const twin = await upsert({ officeUserId: 'us_p81twin', name: 'Synthetic Twin', title: '', role: 'pwvsb_officer', companyIds: ['co-arsh'] });
       assert.deepEqual([twin.personId, twin.role], [undefined, 'pwvsb_officer'], 'two records of that name: the owner links by hand');

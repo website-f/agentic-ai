@@ -286,6 +286,7 @@ export function HomeView() {
         </section>
       )}
       {/* P176 (Fitri, 5 Dec 2026: "user also know what to do in prima"): how Prima works, in four lines; folds away once read. */}
+      {me.user.role !== 'guard' && me.user.role !== 'site_device' && <MyOwnShortcuts />}
       {me.user.role !== 'guard' && me.user.role !== 'site_device' && <HowPrimaWorks />}
       {data.watch && <ActionCards title={data.todoTitle ?? 'To do now'} items={data.todo} empty="Nothing needs your decision today." open={open} />}
       <FoldSection
@@ -463,5 +464,30 @@ function HowPrimaWorks() {
         </li>
       </ol>
     </FoldSection>
+  );
+}
+
+/** P176 (Fitri, 5 Dec 2026: "add shortcut like apply leave or payslips view"): the person's own things, one tap each. */
+function MyOwnShortcuts() {
+  const { me, go, canOpen } = useApp();
+  if (!me.user.personId || !canOpen?.('mine')) return null;
+  const items: { label: string; run: () => void; primary?: boolean }[] = [
+    { label: L('Mohon cuti', 'Apply for leave'), run: () => go({ view: 'mine', tab: 'apply-leave' }), primary: true },
+    { label: L('Slip gaji saya', 'My payslips'), run: () => go({ view: 'mine', tab: 'payslips' }) },
+    { label: L('Rekod masuk kerja', 'Clock-in records'), run: () => go({ view: 'mine', tab: 'clockins' }) },
+    ...(canOpen?.('claims') ? [{ label: L('Tuntutan', 'Claims'), run: () => go({ view: 'claims' }) }] : []),
+    { label: L('Butiran saya', 'My details'), run: () => go({ view: 'mine' }) },
+  ];
+  return (
+    <section className="home-section my-own" aria-label={L('Untuk anda', 'For you')}>
+      <h2 className="my-own-title">{L('Untuk anda', 'For you')}</h2>
+      <div className="my-own-row">
+        {items.map((i) => (
+          <button key={i.label} type="button" className={i.primary ? 'btn btn-primary' : 'btn'} onClick={i.run}>
+            {i.label}
+          </button>
+        ))}
+      </div>
+    </section>
   );
 }

@@ -765,8 +765,9 @@ export function HoursTab({ d, self }: { d: GuardProfile; self?: boolean }) {
   );
 }
 
-export function LeaveTab({ d, personId, self }: { d: GuardProfile; personId: string; self?: boolean }) {
-  const [asking, setAsking] = useState(false);
+export function LeaveTab({ d, personId, self, startAsking }: { d: GuardProfile; personId: string; self?: boolean; startAsking?: boolean }) {
+  // P176: My details' "Apply for leave" opens the form straight away.
+  const [asking, setAsking] = useState(!!startAsking && d.access.requestLeave);
   const [redo, setRedo] = useState<{ kind: (typeof d.leave.requests)[number]['kind']; from: string; to: string; reason: string; illness?: string; clinic?: string; mcNo?: string; correctsId?: string; reusedDocs?: number } | null>(null);
   const b = d.leave.balances;
   return (

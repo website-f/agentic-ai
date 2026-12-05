@@ -1220,8 +1220,10 @@ function Shell({ me, onSignOut, onReset, onSwitch }: { me: Me; onSignOut: () => 
   }, [me.user.id, me.user.integration, me.user.role, shown]);
   const first = (leader ? ROLE_FIRST.leader : ROLE_FIRST[dept ? `${role}:${dept}` : role]) ?? ROLE_FIRST[role] ?? [];
   // Staff clock in daily, so My clock sits right after the first screen (Fauzan, 26 Oct 2026).
+  // P176 (Fitri, 5 Dec 2026: "add it at the sidebar under home"): Home first, then the person's own details (leave,
+  // payslips), then their first screens.
   const rank = (v: ViewName) =>
-    v === 'clock' ? 0.5 : v === 'work' ? 0.6 : me.user.branchId && v === 'branchwork' ? 0.7 : first.includes(v) ? first.indexOf(v) : first.length;
+    v === 'home' ? -1 : v === 'mine' ? -0.5 : v === 'clock' ? 0.5 : v === 'work' ? 0.6 : me.user.branchId && v === 'branchwork' ? 0.7 : first.includes(v) ? first.indexOf(v) : first.length;
   // Group data is for group leadership only: CEO, COO, Finance Director, Chief of Staff, Deputy Chief of Staff,
   // Chairman and Vice Chairman. Other PWVSB staff see only their own line of work (Fauzan, 26 Oct 2026).
   const LINE: Partial<Record<NonNullable<User['department']>, ViewName[]>> = {
@@ -1398,7 +1400,8 @@ function Shell({ me, onSignOut, onReset, onSwitch }: { me: Me; onSignOut: () => 
       (n.view !== 'pdpa' || dept !== 'operations' || leader || me.user.opsTier === 'ops_director' || (me.user.deputyOf ?? []).includes('c_sasateam')) &&
       (n.view !== 'hostels' || dept !== 'operations' || leader || ['ops_director', 'ogm'].includes(me.user.opsTier ?? '') || standsInForOpsHead(me.user)) &&
       // Everyone has their own details and clock, except the CEO, Chairman and Vice Chairman (Fauzan, 26 Oct 2026).
-      (n.view !== 'mine' || !!me.user.personId) &&
+      // P176: an office account not yet linked to its staff record keeps My details too: the page says how to link it.
+      (n.view !== 'mine' || !!me.user.personId || me.user.id.startsWith('u-off-')) &&
       // P90: the owner sees Clock to test check-in and check-out (a test only, never attendance or pay).
       (n.view !== 'clock' || hasOwnStaffRecord(me.user) || isOwnerAdmin(me.user)) &&
       // Arms detail: CMS, Arms Control, COO or higher, the company manager and the supervisor for their own people (Fauzan, 26 Oct 2026).
@@ -1437,7 +1440,8 @@ function Shell({ me, onSignOut, onReset, onSwitch }: { me: Me; onSignOut: () => 
   const nav = narrowed.length ? narrowed : [{ view: 'home' as ViewName, label: 'Home', icon: 'company', roles: [] as User['role'][] }];
   const initialView = (): ViewName => {
     const h = splitHash(location.hash).view as ViewName;
-    return VIEW_TOKENS.includes(h) && nav.some((x) => x.view === h) ? h : nav[0].view;
+    // P176: My details sits under Home in the menu, but Prima still opens on the person's first work screen.
+    return VIEW_TOKENS.includes(h) && nav.some((x) => x.view === h) ? h : (nav.find((x) => x.view !== 'mine') ?? nav[0]).view;
   };
   // P91: Prima as apps for a long menu; `#@hr` opens an app's own home page.
   // P129 (Fitri, 24 Nov 2026: "no more grouping like that ... follow the original sidebar grouping"): apps are off; the

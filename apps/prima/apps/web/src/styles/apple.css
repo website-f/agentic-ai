@@ -557,3 +557,20 @@ th {
 .howto-list .btn {
   margin-top: 4px;
 }
+
+/* P176: For you on Home (Apply for leave, My payslips, ...). */
+.my-own-title {
+  margin: 0 0 8px;
+  font-size: 1rem;
+}
+.my-own-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+@media (max-width: 520px) {
+  .my-own-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+}

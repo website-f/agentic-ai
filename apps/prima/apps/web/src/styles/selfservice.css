@@ -805,3 +805,75 @@ button.ss-row:focus-visible {
   flex: 1 1 260px;
   max-width: 420px;
 }
+
+/* P176: My details shortcuts (Apply for leave, My payslips, ...): big, one tap, two columns on a phone. */
+.my-quick {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  gap: 10px;
+  margin: 4px 0 14px;
+}
+.my-quick-btn {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 64px;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.15s, box-shadow 0.15s, transform 0.1s;
+}
+.my-quick-btn:hover {
+  border-color: color-mix(in srgb, var(--accent) 50%, var(--line));
+  box-shadow: var(--shadow);
+}
+.my-quick-btn:active {
+  transform: translateY(1px);
+}
+.my-quick-btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.my-quick-btn[data-primary] {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}
+.my-quick-btn[data-primary] .muted {
+  color: rgba(255, 255, 255, 0.85);
+}
+.my-quick-icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.my-quick-btn[data-primary] .my-quick-icon {
+  background: rgba(255, 255, 255, 0.18);
+  color: #fff;
+}
+.my-quick-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+@media (max-width: 520px) {
+  .my-quick {
+    grid-template-columns: 1fr 1fr;
+  }
+  .my-quick-btn {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 8px;
+  }
+}

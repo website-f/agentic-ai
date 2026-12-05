@@ -315,7 +315,7 @@ export async function findOwnRecord(
   client: PoolClient,
   accountId: string,
   input: Pick<OfficeAccountInput, 'name' | 'email' | 'companyIds' | 'role'>,
-): Promise<{ personId: string; companyId: string; by: 'email' | 'name' } | null> {
+): Promise<{ personId: string; companyId: string; by: 'email' | 'name' | 'full name' } | null> {
   const where = searchable(input);
   if (!where.length) return null;
   await client.query(`SELECT set_config('app.company_ids', $1, true)`, [where.join(',')]);
@@ -344,7 +344,22 @@ export async function findOwnRecord(
     [name, input.companyIds.filter((c) => where.includes(c))],
   );
   const r = await free(byName.rows);
-  return r ? { personId: r.id, companyId: r.company_id, by: 'name' } : null;
+  if (r) return { personId: r.id, companyId: r.company_id, by: 'name' };
+  if (byName.rowCount) return null; // two of that name with no email: never a guess
+  // P176 (Fitri, 5 Dec 2026: "me as a user i dont see any apply leave, view my payslips"): most office staff sign in
+  // with a mailbox their HR record does not list, so neither rule above found their record and My details stayed
+  // closed. The full name (two words or more) of exactly one record in the account's companies, any status and any
+  // email, which is active office staff and held by no other sign-in, is theirs. Two of that name, a guard's record, a
+  // leaver or a record in a company the office did not name: still no link.
+  if (name.split(' ').length < 2) return null;
+  const anyEmail = await client.query(
+    `SELECT id, company_id, (${active}) AS ok FROM prima.people WHERE company_id = ANY($2::text[])
+       AND lower(regexp_replace(trim(data->>'name'), '\\s+', ' ', 'g')) = $1`,
+    [name, input.companyIds.filter((c) => where.includes(c))],
+  );
+  if (anyEmail.rowCount !== 1 || !anyEmail.rows[0].ok) return null;
+  const one = await free(anyEmail.rows);
+  return one ? { personId: one.id, companyId: one.company_id, by: 'full name' } : null;
 }
 
 // ---------------------------------------------------------------- the service

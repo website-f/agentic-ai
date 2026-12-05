@@ -1,8 +1,8 @@
 import { Help } from '../help';
-import { useEffect } from 'react';
 import { useApp, useRouteTab } from '../App';
 import { SopHelp } from '../sop/SopHelp';
-import { CalendarBlankIcon, ClockIcon, FootprintsIcon, ShieldCheckIcon, UserMinusIcon } from '@phosphor-icons/react';
+import { CalendarBlankIcon, CalendarPlusIcon, ClockIcon, FingerprintIcon, FootprintsIcon, IdentificationCardIcon, PiggyBankIcon, ReceiptIcon, ShieldCheckIcon, UserMinusIcon, WalletIcon } from '@phosphor-icons/react';
+import { useEffect, useState } from 'react';
 import { WarrantyClaimsSection } from './Warranty';
 import { jaOwns } from '@prima/core';
 import { api, type MyDuty as Duty } from '../api';
@@ -58,8 +58,77 @@ function DateBlock({ date, now }: { date: string; now?: boolean }) {
  * A guard's own sign-in (Fauzan, 25 Oct 2026): view only. Their details, reminders, roster, clock-in and clock-out
  * record, and patrol rounds done or missed. Nothing about any other guard or the company.
  */
+/**
+ * P176 (Fitri, 5 Dec 2026: "me as a user i dont see any apply leave, view my payslips ... add it at the sidebar under
+ * home"): My details sits under Home for everyone. An office sign-in not yet linked to its staff record is told why
+ * and what to do, instead of the screen being missing.
+ */
 export function MyDuty() {
+  const { me } = useApp();
+  if (!me.user.personId) return <NotLinked />;
+  return <MyDutyLinked />;
+}
+
+function NotLinked() {
+  const { go, canOpen } = useApp();
+  return (
+    <div className="page ss">
+      <PageHead title="My details" sub="Your leave, payslips, contributions and clock-in records." />
+      <Card title="Your sign-in is not linked to your staff record yet">
+        <p className="ss-note-text">
+          Prima keeps leave, payslips and clock-in records on your HR staff record. Your sign-in has not been matched to it yet: Prima links them by the
+          email on your HR record, or by your full name when exactly one staff record has it.
+        </p>
+        <ol className="howto-list">
+          <li>Check that your name in the office (Members) is your full name, as on your HR record (for example with bin or binti).</li>
+          <li>Or ask HR to add the email you sign in with to your staff record (Other emails).</li>
+          <li>Open Prima again: the link is made the next time you open it, and My details then shows Apply for leave and My payslips.</li>
+        </ol>
+        <p className="muted small">The CEO, Chairman and Vice Chairman have no staff record, so they have no My details.</p>
+        {canOpen?.('sop') && (
+          <button type="button" className="btn btn-sm" onClick={() => go({ view: 'sop', tab: 'hr-staff-leave' })}>
+            How leave works
+          </button>
+        )}
+      </Card>
+    </div>
+  );
+}
+
+/** P176: the things staff come for, one tap each, at the top of My details. */
+function QuickActions({ onLeave, onTab }: { onLeave: () => void; onTab: (t: MeTab) => void }) {
+  const { go, canOpen } = useApp();
+  const items: { key: string; label: string; sub: string; icon: JSX.Element; run: () => void; primary?: boolean }[] = [
+    { key: 'leave', label: 'Apply for leave', sub: 'Annual, sick, emergency', icon: <CalendarPlusIcon size={22} aria-hidden="true" />, run: onLeave, primary: true },
+    { key: 'payslips', label: 'My payslips', sub: 'View and download', icon: <ReceiptIcon size={22} aria-hidden="true" />, run: () => onTab('payslips') },
+    { key: 'clockins', label: 'Clock-in records', sub: 'In, out, late', icon: <FingerprintIcon size={22} aria-hidden="true" />, run: () => onTab('clockins') },
+    { key: 'contributions', label: 'EPF, SOCSO, EIS', sub: 'My contributions', icon: <PiggyBankIcon size={22} aria-hidden="true" />, run: () => onTab('contributions') },
+    ...(canOpen?.('claims') ? [{ key: 'claims', label: 'Claims', sub: 'Make a claim', icon: <WalletIcon size={22} aria-hidden="true" />, run: () => go({ view: 'claims' }) }] : []),
+    ...(canOpen?.('clock') ? [{ key: 'clock', label: 'Clock in or out', sub: 'Today', icon: <ClockIcon size={22} aria-hidden="true" />, run: () => go({ view: 'clock' }) }] : []),
+    { key: 'papers', label: 'My papers', sub: 'IC, permits, documents', icon: <IdentificationCardIcon size={22} aria-hidden="true" />, run: () => onTab('work') },
+  ];
+  return (
+    <nav className="my-quick" aria-label="Shortcuts">
+      {items.map((i) => (
+        <button key={i.key} type="button" className="my-quick-btn" data-primary={i.primary || undefined} onClick={i.run}>
+          <span className="my-quick-icon">{i.icon}</span>
+          <span className="my-quick-text">
+            <strong>{i.label}</strong>
+            <span className="muted small">{i.sub}</span>
+          </span>
+        </button>
+      ))}
+    </nav>
+  );
+}
+
+/** P176: after a shortcut, bring what it opened into view (the tabs sit below the shortcuts). */
+const toMyTabs = () =>
+  window.setTimeout(() => document.querySelector('[aria-label="My details sections"]')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 80);
+
+function MyDutyLinked() {
   const { data, error, reload } = useLoad(() => api.myDuty(), []);
+  const [askLeave, setAskLeave] = useState(0);
   // Office and central staff have no roster or patrols here: they open straight on their details.
   const staff = data?.person.role === 'office';
   // P121: a link may open a tab (#mine/leave, from the SOP guide); a "My details" tab also opens My details for a guard.
@@ -70,6 +139,13 @@ export function MyDuty() {
   const [askedMeTab, setMeTab] = useRouteTab<MeTab>('work', ME_TABS);
   useEffect(() => {
     if (route?.tab && ME_TABS.includes(route.tab as MeTab)) setTab('me');
+    // P176: #mine/apply-leave (Home's "Apply for leave") opens the leave form itself.
+    if (route?.tab === 'apply-leave') {
+      setTab('me');
+      setMeTab('leave');
+      setAskLeave((n) => n + 1);
+    }
+    if (route?.tab === 'apply-leave' || (route?.tab && HR_TABS.includes(route.tab as MeTab))) toMyTabs();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [route]);
   useEffect(() => {
@@ -268,6 +344,19 @@ export function MyDuty() {
       {view === 'me' && (
         <>
           {officeAccount && <MyOfficeName />}
+          {staff && (
+            <QuickActions
+              onLeave={() => {
+                setAskLeave((n) => n + 1);
+                setMeTab('leave');
+                toMyTabs();
+              }}
+              onTab={(t) => {
+                setMeTab(t);
+                toMyTabs();
+              }}
+            />
+          )}
           {staff && <PayslipReady onOpen={() => setMeTab('payslips')} />}
           <div className="tabbar ss-tabs" role="tablist" aria-label="My details sections">
             {(
@@ -297,7 +386,7 @@ export function MyDuty() {
             {meTab === 'work' && <WorkTab data={d.profile} />}
             {meTab === 'training' && <TrainingTab d={d.profile} />}
             {meTab === 'hours' && <HoursTab d={d.profile} self />}
-            {meTab === 'leave' && <LeaveTab d={d.profile} personId={d.person.id} self />}
+            {meTab === 'leave' && <LeaveTab key={`leave-${askLeave}`} d={d.profile} personId={d.person.id} self startAsking={askLeave > 0} />}
             {meTab === 'socso' && <SocsoTab d={d.profile} personId={d.person.id} />}
             {meTab === 'warnings' && <WarningsTab d={d.profile} self onChange={reload} />}
             {meTab === 'benefits' && <BenefitsTab d={d.profile} self />}
