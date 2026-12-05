@@ -38,7 +38,8 @@ log = logging.getLogger(__name__)
 TONES = ("crit", "warn", "info")
 MAX_EACH = 5
 KEEP_SECONDS = 60 * 24 * 3600
-PARALLEL = 6
+PARALLEL = 4  # gentle on Prima: about 240 people read every 10 minutes
+BUDGET_SECONDS = 150  # the whole liveness round has 8 minutes; Prima slow: next round
 SWITCH = "prima_waiting_notices"
 
 
@@ -178,7 +179,13 @@ async def run(db: AsyncSession) -> dict[str, int]:
         if w is not None and (w.settings or {}).get(SWITCH) is False:
             continue
         gate = asyncio.Semaphore(PARALLEL)
-        homes = await asyncio.gather(*(_read(gate, pid) for _, pid in people))
+        try:
+            homes = await asyncio.wait_for(
+                asyncio.gather(*(_read(gate, pid) for _, pid in people)), BUDGET_SECONDS
+            )
+        except TimeoutError:
+            log.warning("prima waiting notices: Prima too slow for %s this round", ws)
+            continue
         for (uid, _pid), home in zip(people, homes, strict=True):
             if home is None:
                 continue
