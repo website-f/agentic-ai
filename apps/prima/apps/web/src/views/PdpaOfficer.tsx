@@ -52,7 +52,7 @@ export function InboxPanel() {
       </div>
       {!data.installed && (
         <div className="notice" data-tone="warn" role="status">
-          The inbox is not installed in the database yet (module pdpa-officer-v1). It is installed when the CEO runs the database update.
+          The inbox is not switched on yet. Ask IT.
         </div>
       )}
       <Help className="muted small" style={{ padding: '0 16px' }}>
@@ -279,7 +279,7 @@ export function KeepPanel() {
         </div>
         {!data.installed && (
           <div className="notice" data-tone="warn" role="status">
-            The clean-up OK is not installed in the database yet (module pdpa-officer-v1). Until it is, the clean-up deletes nothing.
+            The clean-up OK is not switched on yet, so the clean-up deletes nothing. Ask IT.
           </div>
         )}
         {data.canOk && !data.ok && (

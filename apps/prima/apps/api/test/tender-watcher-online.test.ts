@@ -1,6 +1,7 @@
 // The tender watcher's reader (AH11): robots file first, https only, public addresses only, same-site redirects only.
 // A fake page getter stands in for the web; synthetic pages only, no network.
 import assert from "node:assert/strict";
+import { deflateSync } from "node:zlib";
 import { describe, it } from "node:test";
 import { publicAddress, readSite, tenderWatcherOn, type PageGet } from "../src/tender-watcher-online";
 
@@ -8,13 +9,13 @@ const PAGE = "https://buyer.example.gov.my/tender";
 const HTML = "<table><tr><td>Perkhidmatan Kawalan Keselamatan (mock) BEX/T/2026/1, tutup 15/12/2026</td></tr></table>";
 const noWait = async () => {};
 
-function site(pages: Record<string, { status: number; type?: string; body?: string; location?: string }>): { get: PageGet; asked: string[] } {
+function site(pages: Record<string, { status: number; type?: string; body?: string; location?: string; bytes?: Uint8Array }>): { get: PageGet; asked: string[] } {
   const asked: string[] = [];
   const get: PageGet = async (url) => {
     asked.push(url);
     const p = pages[url];
     if (!p) return { status: 404, type: "text/html", body: "", location: null };
-    return { status: p.status, type: p.type ?? "text/html; charset=utf-8", body: p.body ?? "", location: p.location ?? null };
+    return { status: p.status, type: p.type ?? "text/html; charset=utf-8", body: p.body ?? "", location: p.location ?? null, ...(p.bytes ? { bytes: p.bytes } : {}) };
   };
   return { get, asked };
 }
@@ -69,5 +70,33 @@ describe("tender watcher reader", () => {
     for (const ip of ["127.0.0.1", "10.1.2.3", "172.16.0.1", "192.168.1.1", "169.254.169.254", "100.64.0.1", "0.0.0.0", "::1", "fd00::1", "fe80::1", "::ffff:127.0.0.1"])
       assert.equal(publicAddress(ip), false, ip);
     for (const ip of ["8.8.8.8", "203.106.1.1", "2404:6800:4001::1"]) assert.equal(publicAddress(ip), true, ip);
+  });
+  it("finds a new notice's documents and reads its public PDF papers, on the same site only (1 Dec 2026)", async () => {
+    const content = deflateSync(Buffer.from("BT /F1 12 Tf 20 700 Td (Petender hendaklah berdaftar dengan MOF kod bidang 222301.) Tj ET"));
+    const pdf = new Uint8Array(
+      Buffer.concat([
+        Buffer.from(`%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj\n3 0 obj<</Type/Page/Parent 2 0 R/Contents 4 0 R>>endobj\n4 0 obj<</Length ${content.length}/Filter/FlateDecode>>stream\n`),
+        content,
+        Buffer.from("\nendstream\nendobj\ntrailer<</Root 1 0 R>>\n%%EOF"),
+      ]),
+    );
+    const NOTICE = "https://buyer.example.gov.my/tender/1";
+    const list = `<table><tr><td><a href="/tender/1">Perkhidmatan Kawalan Keselamatan (mock) BEX/T/2026/9, tutup 20/12/2026</a></td></tr></table>`;
+    const notice = `<p><a href="/files/arahan.pdf">Arahan kepada petender</a> <a href="https://other.example.com/x.pdf">Elsewhere</a> <a href="/about">About us</a></p>`;
+    const s = site({
+      [PAGE]: { status: 200, body: list },
+      [NOTICE]: { status: 200, body: notice },
+      "https://buyer.example.gov.my/files/arahan.pdf": { status: 200, type: "application/pdf", bytes: pdf },
+    });
+    const r = await readSite([PAGE], s.get, noWait);
+    const f = r.finds[0];
+    assert.deepEqual(f.docs?.map((d) => d.name), ["Arahan kepada petender", "Elsewhere"]);
+    assert.equal(f.papers?.length, 1);
+    assert.match(f.papers![0].text ?? "", /MOF kod bidang 222301/);
+    // Never another site's paper, and a known notice is not opened again.
+    assert.ok(!s.asked.includes("https://other.example.com/x.pdf"));
+    const again = site({ [PAGE]: { status: 200, body: list } });
+    await readSite([PAGE], again.get, noWait, [f.key]);
+    assert.deepEqual(again.asked, ["https://buyer.example.gov.my/robots.txt", PAGE]);
   });
 });

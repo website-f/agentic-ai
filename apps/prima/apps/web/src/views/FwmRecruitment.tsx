@@ -371,7 +371,22 @@ function FileAction({ r, kind, onDone }: { r: Row; kind: 'clear' | 'arrive' | 's
           <input className="input" type="date" aria-label={kind === 'arrive' ? 'Arrival date' : 'Planned travel date'} value={date} onChange={(e) => setDate(e.target.value)} />
         </label>
       )}
-      {kind === 'arrive' && <Named label="Staff number"><input className="input" aria-label="Staff number" placeholder="Worker's staff number in the permit company" value={staffNo} onChange={(e) => setStaffNo(e.target.value)} /></Named>}
+      {kind === 'arrive' && (
+        <Named label="Staff number">
+          {r.arrivalOptions.length > 0 ? (
+            <select className="input" aria-label="Staff number" value={staffNo} onChange={(e) => setStaffNo(e.target.value)}>
+              <option value="">Choose the worker&apos;s staff record</option>
+              {r.arrivalOptions.map((o) => (
+                <option key={o.staffNo} value={o.staffNo}>
+                  {o.label}
+                </option>
+              ))}
+            </select>
+          ) : (
+            <input className="input" aria-label="Staff number" placeholder="Worker's staff number in the permit company" value={staffNo} onChange={(e) => setStaffNo(e.target.value)} />
+          )}
+        </Named>
+      )}
       <Named label={kind === 'stop' ? 'Why it stops' : 'Note'}><input
         className="input"
         aria-label={kind === 'stop' ? 'Why it stops' : 'Note'}

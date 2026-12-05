@@ -105,7 +105,7 @@ export class GroupMonthService {
     return !this.store.hasTable || (await this.store.hasTable('groupMonthRecs'));
   }
   private async need() {
-    if (!(await this.installed())) throw new BadRequest('Monthly group meeting records are not installed in this database yet (module group-monthly-v1, run by the CEO).');
+    if (!(await this.installed())) throw new BadRequest('Monthly group meeting records are not switched on yet. Ask IT (module group-monthly-v1).');
   }
   private async recs(kind?: GmKind): Promise<GmRec[]> {
     if (!(await this.installed())) return [];

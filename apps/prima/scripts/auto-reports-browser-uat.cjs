@@ -1,7 +1,7 @@
 // Synthetic browser UAT of the monthly reports Prima makes (Fauzan, 23 Nov 2026) on the demo build (no backend, no real
 // data). Run: build the demo (cd apps/web && npx vite build --mode demo --outDir <dir>), serve it on 127.0.0.1:4179, then
 // node scripts/auto-reports-browser-uat.cjs <screenshot-dir>. Turn the IT pilot persona limit off in the built page first
-// (replace on:!0,area:"it" with on:!1,area:"it" in index.html), as scripts/staff-history-browser-uat.cjs does. On 1 Dec the Sasa company manager opens Reports, finds the
+// (replace on:!0,shortcuts:!1,area:"it" with on:!1,shortcuts:!1,area:"it" in index.html), as scripts/staff-history-browser-uat.cjs does. On 1 Dec the Sasa company manager opens Reports, finds the
 // November reports Prima made, keys in a note, downloads the PDF and sends one to the Director Office.
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE ? require('node:path').dirname(process.env.PLAYWRIGHT_MODULE) : 'playwright');
 const { openPersonaChooser } = require('./browser-persona.cjs');
@@ -32,7 +32,7 @@ const step = (name, ok) => { if (!ok) failed++; console.log(`${ok ? 'PASS' : 'FA
       const visible = async () => { for (const x of await p.getByRole('button', { name, exact: true }).all()) if (await x.isVisible()) return x; return null; };
       let btn = await visible();
       if (!btn) { await p.getByRole('button', { name: 'More', exact: true }).last().click({ timeout: 2000 }).catch(() => {}); await p.waitForTimeout(600); btn = await visible(); }
-      if (!btn) for (const h of await p.locator('[data-nav-section][aria-expanded="false"]').all()) { if (!(await h.isVisible())) continue; await h.click(); await p.waitForTimeout(200); btn = await visible(); if (btn) break; }
+      if (!btn) for (const h of await p.locator('[data-nav-section]').all()) { if (!(await h.isVisible()) || (await h.getAttribute('aria-expanded')) === 'true') continue; await h.click(); await p.waitForTimeout(200); btn = await visible(); if (btn) break; }
       if (!btn) throw new Error('No visible button ' + name);
       await btn.scrollIntoViewIfNeeded().catch(() => {}); await btn.click({ timeout: 3000 }).catch(() => btn.evaluate((e) => e.click())); await p.waitForTimeout(2500);
     };

@@ -1,6 +1,7 @@
 import { Select } from '../SearchSelect';
 import { Help } from '../help';
 import { Named } from '../named';
+import { RecordButton } from "./RecordForm";
 import { useState } from "react";
 import { isOwnerAdmin } from "@prima/core";
 import { api, type Vacancies } from "../api";
@@ -370,6 +371,8 @@ export function VacanciesPanel() {
         </>
       }
     >
+      {/* Upstream (1 Dec 2026): Home to-do lines about job posts scroll here. */}
+      <span data-anchor="job-posts" aria-hidden="true" />
       {raising && (
         <div className="hp-section">
           <div className="hx-form">
@@ -556,7 +559,7 @@ export function VacanciesPanel() {
               )}
               {r.applicantCount !== null && (r.status === "open" || (r.applicantCount ?? 0) > 0) && (
                 <div className="hx-row-body">
-                  <ApplicantList vacancyId={r.id} count={r.applicantCount ?? 0} hired={r.hiredCount ?? 0} headcount={r.headcount} />
+                  <ApplicantList vacancyId={r.id} count={r.applicantCount ?? 0} hired={r.hiredCount ?? 0} headcount={r.headcount} post={{ title: r.title, department: r.department }} />
                 </div>
               )}
               {(r.status === "open" || r.advert) && (
@@ -567,6 +570,11 @@ export function VacanciesPanel() {
             </li>
           ))}
         </ul>
+      )}
+      {d.jobPages.length > 0 && (
+        <div className="hp-section">
+          <CompanyJobPagesCard pages={d.jobPages} installed={d.jobPagesInstalled} onDone={() => list.reload()} />
+        </div>
       )}
       {act.error && (
         <div className="hp-section">
@@ -594,8 +602,8 @@ const ADVERT_STATUS: Record<string, string> = {
 
 /**
  * The job post for an open vacancy (rule HR-JOB-ADVERT, Fauzan 5 Nov 2026). HR or the company manager drafts; the
- * HR Director (staff) or the state's OM (guards, patrolling officers) approves. Social publishing is switched off:
- * nothing here posts anything, and a post HR makes by hand is recorded as HR's own statement.
+ * HR Director (staff) or the state's OM (guards, patrolling officers) approves. An approved post goes out by itself to
+ * the company's connected Facebook and LinkedIn pages; a post HR makes by hand is recorded as HR's own statement.
  */
 function JobPost({
   row,
@@ -620,7 +628,7 @@ function JobPost({
   const [where, setWhere] = useState("");
   const noLink = postChannel === "whatsapp" || postChannel === "notice_board" || postChannel === "other_place";
   const step = (
-    action: "draft" | "submit" | "approve" | "return" | "record_posted" | "withdraw",
+    action: "draft" | "submit" | "approve" | "return" | "record_posted" | "withdraw" | "send",
     input: Record<string, unknown>,
     done: string,
   ) =>
@@ -681,10 +689,40 @@ function JobPost({
           ))}
           {a.status === "approved" && (a.outbox ?? []).length > 0 && (
             <div className="muted small">
-              Queued, not sent (automatic posting is not switched on):{" "}
-              {(a.outbox ?? []).map((o) => `${o.channel} (${o.status === "posted" ? "posted" : o.status === "failed" ? "failed" : "waiting for the account to be connected"})`).join(" · ")}
+              Sent by Prima:{" "}
+              {(a.outbox ?? []).map((o, i) => (
+                <span key={o.channel}>
+                  {i > 0 ? " · " : ""}
+                  {o.status === "posted" && o.link ? (
+                    <a href={o.link} target="_blank" rel="noopener noreferrer">
+                      {o.channel}: posted
+                    </a>
+                  ) : o.status === "failed" ? (
+                    `${o.channel}: not posted${o.error ? ` (${o.error})` : ""}`
+                  ) : o.status === "unknown" ? (
+                    `${o.channel}: no clear answer, check the page`
+                  ) : o.status === "sending" ? (
+                    `${o.channel}: sending`
+                  ) : (
+                    `${o.channel}: not connected, use Post on`
+                  )}
+                </span>
+              ))}
             </div>
           )}
+          {row.canAdvertSend && (
+            <button className="btn btn-sm btn-primary" disabled={act.busy} onClick={() => step("send", {}, "Sent to the connected pages.")}>
+              Send to the connected pages now
+            </button>
+          )}
+          {row.canAdvertSend &&
+            (a.outbox ?? [])
+              .filter((o) => o.version === a.version && (o.status === "unknown" || o.status === "sending"))
+              .map((o) => (
+                <button key={o.channel} className="btn btn-sm" disabled={act.busy} onClick={() => step("send", { checked: true, channel: o.channel }, `Sent again to ${o.channel}.`)}>
+                  Not on {o.channel}, send again
+                </button>
+              ))}
           {a.manualPosts.length > 0 && (
             <div className="muted small">
               Posted by hand (recorded by HR, not checked by Prima):{" "}
@@ -707,7 +745,7 @@ function JobPost({
                     setChosen((x) => (e.target.checked ? [...x, c.id] : x.filter((y) => y !== c.id)))
                   }
                 />{" "}
-                {c.name} ({c.paid ? "paid per post, " : ""}not connected)
+                {c.name} ({c.paid ? "paid per post, " : ""}{c.connected ? "posts by itself" : "not connected"})
               </label>
             ))}
           </div>
@@ -793,6 +831,28 @@ function JobPost({
           )}
         </div>
       )}
+      {!editing && row.postNow.length > 0 && a && (
+        <div className="row" style={{ gap: 6, flexWrap: "wrap" }}>
+          <span className="muted small" style={{ flexBasis: "100%" }}>
+            Post from the company's own signed-in account. The approved wording is copied; paste it if the page does not fill it in, then record the post's link below.
+          </span>
+          {row.postNow.map((p) => (
+            <a
+              key={p.channel}
+              className="btn btn-sm btn-primary"
+              href={p.url}
+              target="_blank"
+              rel="noopener noreferrer"
+              onClick={() => {
+                void navigator.clipboard?.writeText(a.text).catch(() => undefined);
+                setPostChannel(p.channel);
+              }}
+            >
+              Post on {JOB_PAGE_LABEL[p.channel] ?? p.channel}
+            </a>
+          ))}
+        </div>
+      )}
       {!editing && row.canAdvertRecord && a && (
         <div className="row" style={{ gap: 6, flexWrap: "wrap" }}>
           <button className="btn btn-sm" onClick={() => void navigator.clipboard?.writeText(a.text)}>
@@ -822,6 +882,69 @@ function JobPost({
           </button>
         </div>
       )}
+      <ErrorNotice error={act.error} />
+    </div>
+  );
+}
+
+const JOB_PAGE_LABEL: Record<string, string> = { facebook: "Facebook", linkedin: "LinkedIn", jobstreet: "JobStreet" };
+
+/** The company head links the company's own job pages (Fauzan, 2 Dec 2026). Links only; no password is kept. */
+function CompanyJobPagesCard({ pages, installed, onDone }: { pages: Vacancies["jobPages"]; installed: boolean; onDone: () => void }) {
+  const act = useAction();
+  const [open, setOpen] = useState<string | null>(null);
+  const [f, setF] = useState({ facebook: "", linkedin: "", jobstreet: "", reason: "" });
+  return (
+    <div className="card" style={{ padding: 10, marginTop: 8, display: "flex", flexDirection: "column", gap: 6 }}>
+      <div style={{ fontWeight: 600 }}>Company job pages</div>
+      <div className="muted small">
+        Link your company's own Facebook page, LinkedIn page and JobStreet employer page. An approved job post then shows Post on Facebook, LinkedIn or JobStreet, which opens your page with the wording ready. Prima keeps the links only, never a password.
+      </div>
+      {!installed && <div className="small" style={{ color: "var(--warn, #b54708)" }}>Saving links is not switched on yet. Ask IT.</div>}
+      {pages.map((p) => (
+        <div key={p.companyId} style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+          <div className="row" style={{ justifyContent: "space-between", flexWrap: "wrap", gap: 6 }}>
+            <span className="small">
+              <b>{p.companyName}</b>:{" "}
+              {(["facebook", "linkedin", "jobstreet"] as const).map((c) => `${JOB_PAGE_LABEL[c]} ${p[c] ? "linked" : "not linked"}`).join(" · ")}
+              {p.by ? ` · by ${p.by}` : ""}
+            </span>
+            {installed && open !== p.companyId && (
+              <button
+                className="btn btn-sm"
+                onClick={() => {
+                  setF({ facebook: p.facebook ?? "", linkedin: p.linkedin ?? "", jobstreet: p.jobstreet ?? "", reason: "" });
+                  setOpen(p.companyId);
+                }}
+              >
+                Link pages
+              </button>
+            )}
+          </div>
+          {open === p.companyId && (
+            <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+              {(["facebook", "linkedin", "jobstreet"] as const).map((c) => (
+                <Named key={c} label={`${JOB_PAGE_LABEL[c]} page link`}>
+                  <input className="input" aria-label={`${JOB_PAGE_LABEL[c]} page link`} placeholder={`https link to the company's ${JOB_PAGE_LABEL[c]} page (empty to unlink)`} value={f[c]} onChange={(e) => setF((x) => ({ ...x, [c]: e.target.value }))} />
+                </Named>
+              ))}
+              <Named label="Reason for the change">
+                <input className="input" aria-label="Reason for the change" placeholder="Reason (needed)" value={f.reason} onChange={(e) => setF((x) => ({ ...x, reason: e.target.value }))} />
+              </Named>
+              <div className="row" style={{ gap: 6 }}>
+                <button
+                  className="btn btn-sm btn-primary"
+                  disabled={act.busy || f.reason.trim().length < 5}
+                  onClick={() => void act.run(() => api.setCompanyJobPages(p.companyId, f), "Job pages saved.").then((r) => { if (r) { setOpen(null); onDone(); } })}
+                >
+                  Save pages
+                </button>
+                <button className="btn btn-sm" onClick={() => setOpen(null)}>Cancel</button>
+              </div>
+            </div>
+          )}
+        </div>
+      ))}
       <ErrorNotice error={act.error} />
     </div>
   );
@@ -860,7 +983,7 @@ function LinkJoined({ id, name, onDone }: { id: string; name: string; onDone: ()
   );
 }
 
-function ApplicantList({ vacancyId, count, hired, headcount }: { vacancyId: string; count: number; hired: number; headcount: number }) {
+function ApplicantList({ vacancyId, count, hired, headcount, post }: { vacancyId: string; count: number; hired: number; headcount: number; post?: { title: string; department: string } }) {
   const [open, setOpen] = useState(false);
   const list = useLoad(() => (open ? api.applicants(vacancyId) : Promise.resolve(null)), [open, vacancyId]);
   const act = useAction();
@@ -909,6 +1032,18 @@ function ApplicantList({ vacancyId, count, hired, headcount }: { vacancyId: stri
           {a.joined && (
             <div className="muted small">
               Joined as staff {a.joined.staffNo} from {a.joined.startOn} (linked by {a.joined.by})
+            </div>
+          )}
+          {a.canLink && (
+            <div className="row" style={{ gap: 6, flexWrap: "wrap" }}>
+              <RecordButton
+                kind="officeStaff"
+                companyId={a.companyId}
+                primary
+                label={`Add ${a.name}'s staff record`}
+                prefill={{ name: a.name, phone: a.phone || null, email: a.email || null, jobTitle: post?.title ?? null, department: post?.department ?? null, fromApplicantId: a.id }}
+              />
+              <span className="muted small">Filled from the applicant and the vacancy, and linked when saved. Or link a record HR already added:</span>
             </div>
           )}
           {a.canLink && <LinkJoined id={a.id} name={a.name} onDone={() => list.reload()} />}

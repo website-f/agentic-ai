@@ -49,8 +49,19 @@ describe('Model B agreement', () => {
   it('needs a monthly salary; an employee or a partner company may be the manager; the CEO fee does not apply', async () => {
     const { svc, cm, ceo } = await fresh();
     const base = { effectiveFrom: '2026-11-01', model: 'B' as const, managerName: 'Synthetic Manager', managerKind: 'employee' as const, pct: null, signedRef: 'AGR/SYN/2' };
-    await expect(svc.addBranchAgreement(cm, B, { ...base, managerSalary: null })).rejects.toThrow(/salary/);
+    await expect(svc.addBranchAgreement(cm, B, { ...base, managerKind: 'partner_company', managerSalary: null })).rejects.toThrow(/salary/);
     await expect(svc.addBranchAgreement(cm, B, { ...base, managerSalary: 7_500.005 })).rejects.toThrow(/salary/);
+    // Keyed once (3 Dec 2026): left empty, an employee manager's salary is the basic pay on their staff record.
+    {
+      const f2 = await fresh();
+      const bm = f2.ds.users.find((u) => u.branchId === B && u.personId);
+      if (bm) {
+        const p = f2.ds.people.find((x) => x.id === bm.personId)!;
+        await f2.store.update('people', p.id, { basicPay: 6_400 });
+        const a2 = await f2.svc.addBranchAgreement(f2.cm, B, { ...base, managerName: '', managerSalary: null });
+        expect([a2.managerSalary, a2.managerName]).toEqual([6_400, p.name]);
+      }
+    }
     // Fauzan, 5 Nov 2026: "Create also if partner company is the manager".
     const a = await svc.addBranchAgreement(cm, B, { ...base, managerKind: 'partner_company', managerSalary: 8_000 });
     expect([a.model, a.managerKind, a.managerSalary, a.companyBillingSharePct, a.companyNetProfitSharePct]).toEqual(['B', 'partner_company', 8_000, null, null]);

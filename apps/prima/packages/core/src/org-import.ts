@@ -1079,7 +1079,7 @@ export class OrgImportService {
 
   /** Import runs with the hand-over layer (same switch, same database module); the guide card says the same. */
   private assertOn() {
-    if (!orgLinksOn(this.store)) throw new ImportError('Import is switched off here until the release owner turns hand-overs and import on.', 403);
+    if (!orgLinksOn(this.store)) throw new ImportError('Import is switched off here. Ask IT to turn hand-overs and import on.', 403);
   }
 
   /** Dry run: every chosen row through the real save, then everything rolled back. */
@@ -1269,7 +1269,7 @@ export class OrgImportService {
   /** The CEO OKs one load with a comment, so that person may load the next file. Never his own; once only. */
   async okLoad(user: User, receiptId: Id, comment: string) {
     if (!holdsBulkLoadOk(user)) throw new ImportError('Only the CEO OKs a bulk load.', 403);
-    if (!(await this.gateOn())) throw new ImportError('The bulk load OK is not installed in this database yet (module bulk-load-ok-v1, run by the CEO).', 409);
+    if (!(await this.gateOn())) throw new ImportError('The bulk load OK is not switched on yet. Ask IT (module bulk-load-ok-v1).', 409);
     const why = String(comment ?? '').trim().slice(0, 500);
     if (why.length < 3) throw new ImportError('Write a comment with the OK (a short one is fine).', 400);
     return this.store.transaction(async (tx) => {

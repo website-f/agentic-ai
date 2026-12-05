@@ -150,6 +150,8 @@ jobs:
       id-token: write
       contents: read
     env:
+      # Health detail key (optional): sent to /api/health/schema and /api/health/release; empty until set in both places.
+      HEALTH_DETAIL_KEY: ${{ secrets.HEALTH_DETAIL_KEY }}
       IMAGE: ${{ needs.build_image.outputs.image }}
       TARGET_SCHEMA: ${{ needs.build_image.outputs.schema_sha }}
       TARGET_RELEASE: ${{ needs.build_image.outputs.release_sha }}
@@ -231,13 +233,13 @@ jobs:
           [ "$REVISION_MODE" = Single ] || { echo "::error::Single revision mode is required for trustworthy readiness/traffic checks. No settings were changed; manual review required."; exit 1; }
           # 404, transport error, empty/malformed report or wrong applied hash all stop here.
           # current=false is legitimate if an authorized migration is ahead of the old API.
-          if ! curl -fsS --max-time 10 "$API_URL/api/health/schema" > "$RUNNER_TEMP/preflight-schema.json"; then
+          if ! curl -fsS --max-time 10 "$API_URL/api/health/schema" -H "x-prima-health-key: ${HEALTH_DETAIL_KEY:-}" > "$RUNNER_TEMP/preflight-schema.json"; then
             echo "::error::Applied database schema is unavailable (including 404). API unchanged; verify schema manually before another deploy."
             exit 1
           fi
           node scripts/staging-schema-gate.mjs deploy "$TARGET_SCHEMA" "$RUNNER_TEMP/preflight-schema.json"
           [ "$TARGET_RELEASE" = "$(node scripts/release-artifact.mjs "$GITHUB_WORKSPACE")" ] || { echo "::error::Release artifact mismatch."; exit 1; }
-          curl -fsS --max-time 10 "$API_URL/api/health/release" > "$RUNNER_TEMP/preflight-release.json"
+          curl -fsS --max-time 10 "$API_URL/api/health/release" -H "x-prima-health-key: ${HEALTH_DETAIL_KEY:-}" > "$RUNNER_TEMP/preflight-release.json"
           node scripts/staging-release-gate.mjs deploy "$TARGET_RELEASE" "$RUNNER_TEMP/preflight-release.json"
           infra/set-api-image.sh "$IMAGE"
 
@@ -266,9 +268,9 @@ jobs:
           passed=false
           if [ "$new_ready" = true ]; then
             if scripts/staging-smoke.sh "$API_URL" 18 10 "$WEB_ORIGIN"; then
-              if curl -fsS --max-time 10 "$API_URL/api/health/schema" > "$RUNNER_TEMP/new-schema.json" &&
+              if curl -fsS --max-time 10 "$API_URL/api/health/schema" -H "x-prima-health-key: ${HEALTH_DETAIL_KEY:-}" > "$RUNNER_TEMP/new-schema.json" &&
                  node scripts/staging-schema-gate.mjs deploy "$TARGET_SCHEMA" "$RUNNER_TEMP/new-schema.json" &&
-                 curl -fsS --max-time 10 "$API_URL/api/health/release" > "$RUNNER_TEMP/new-release.json" &&
+                 curl -fsS --max-time 10 "$API_URL/api/health/release" -H "x-prima-health-key: ${HEALTH_DETAIL_KEY:-}" > "$RUNNER_TEMP/new-release.json" &&
                  node scripts/staging-release-gate.mjs deploy "$TARGET_RELEASE" "$RUNNER_TEMP/new-release.json" &&
                  jq -e --arg want "$TARGET_SCHEMA" '.current == true and .expected == $want' "$RUNNER_TEMP/new-schema.json" >/dev/null; then
                 passed=true
@@ -295,9 +297,9 @@ jobs:
               # migration usually makes the previous image incompatible: never guess.
               REVISION_MODE=$(az containerapp show -n "$API_APP" -g "$RG" --query properties.configuration.activeRevisionsMode -o tsv)
               [ "$REVISION_MODE" = Single ] || { echo "::error::Rollback blocked: revision/traffic mode is not Single. Manual recovery required."; exit 1; }
-              if ! curl -fsS --max-time 10 "$API_URL/api/health/schema" > "$RUNNER_TEMP/rollback-schema.json" ||
+              if ! curl -fsS --max-time 10 "$API_URL/api/health/schema" -H "x-prima-health-key: ${HEALTH_DETAIL_KEY:-}" > "$RUNNER_TEMP/rollback-schema.json" ||
                  ! node scripts/staging-schema-gate.mjs rollback "$PREVIOUS_SCHEMA" "$RUNNER_TEMP/rollback-schema.json" ||
-                 ! curl -fsS --max-time 10 "$API_URL/api/health/release" > "$RUNNER_TEMP/rollback-release.json" ||
+                 ! curl -fsS --max-time 10 "$API_URL/api/health/release" -H "x-prima-health-key: ${HEALTH_DETAIL_KEY:-}" > "$RUNNER_TEMP/rollback-release.json" ||
                  ! node scripts/staging-release-gate.mjs rollback "$PREVIOUS_RELEASE" "$RUNNER_TEMP/rollback-release.json"; then
                 echo "::error::Automatic rollback blocked: current database schema cannot be proven compatible with the previous image. Manual recovery required; do not downgrade the database."
                 echo "### API validation failed; rollback blocked by schema evidence. Website was not published. Manual recovery required." >> "$GITHUB_STEP_SUMMARY"
@@ -324,9 +326,9 @@ jobs:
                 fi
                 if [ "$CONFIGURED" = "$PREVIOUS_IMAGE" ] && [ "$READY_IMAGE" = "$PREVIOUS_IMAGE" ] && \
                    curl -fsS --max-time 10 "$API_URL/api/health" >/dev/null &&
-                   curl -fsS --max-time 10 "$API_URL/api/health/schema" > "$RUNNER_TEMP/restored-schema.json" &&
+                   curl -fsS --max-time 10 "$API_URL/api/health/schema" -H "x-prima-health-key: ${HEALTH_DETAIL_KEY:-}" > "$RUNNER_TEMP/restored-schema.json" &&
                    node scripts/staging-schema-gate.mjs rollback "$PREVIOUS_SCHEMA" "$RUNNER_TEMP/restored-schema.json" &&
-                   curl -fsS --max-time 10 "$API_URL/api/health/release" > "$RUNNER_TEMP/restored-release.json" &&
+                   curl -fsS --max-time 10 "$API_URL/api/health/release" -H "x-prima-health-key: ${HEALTH_DETAIL_KEY:-}" > "$RUNNER_TEMP/restored-release.json" &&
                    node scripts/staging-release-gate.mjs rollback "$PREVIOUS_RELEASE" "$RUNNER_TEMP/restored-release.json" &&
                    jq -e --arg want "$PREVIOUS_SCHEMA" '.current == true and .expected == $want' "$RUNNER_TEMP/restored-schema.json" >/dev/null; then
                   restored=true

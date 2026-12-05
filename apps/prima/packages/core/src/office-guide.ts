@@ -49,8 +49,8 @@ const companyHead = (u: User) => !u.integration && u.role === 'company_manager' 
 const officeStaff = (u: User) => !u.integration && (u.role === 'company_manager' || u.role === 'admin_exec') && !u.branchId;
 const DEPT = 'Company office';
 const MODULE_NOT_INSTALLED = t(
-  'Modul pangkalan data pejabat belum dipasang di staging atau produksi; sebelum itu meja tidak boleh disimpan.',
-  'The office database module is not installed in staging or production; until then desks cannot be saved.',
+  'Meja memerlukan modul pangkalan data pejabat; skrin memaklumkan jika ia belum dipasang pada pangkalan data ini.',
+  'Desks need the office database module; the screen says so when it is not installed on this database.',
 );
 const NO_STAFF_UAT = t(
   'Belum diuji oleh staf sebenar; hanya ujian pelayar dengan data rekaan.',
@@ -277,8 +277,8 @@ export const OFFICE_GUIDE: OfficeGuideCard[] = [
     notVerified: [
       MODULE_NOT_INSTALLED,
       t(
-        'Pautan syarikat yang dijalankan memerlukan modul pangkalan data sendiri (company-run-links-v1), belum dipasang.',
-        'Run company links need their own database module (company-run-links-v1), not installed yet.',
+        'Pautan syarikat yang dijalankan memerlukan modul company-run-links-v1; skrin memaklumkan jika ia belum dipasang.',
+        'Run company links need module company-run-links-v1; the screen says so when it is not installed.',
       ),
       NO_STAFF_UAT,
     ],

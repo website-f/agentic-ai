@@ -129,6 +129,29 @@ describe('guard pay line from attendance and the ACT formula', () => {
     expect(leave.otHours).toBe(60);
   });
 
+  it('pays fixed overtime, daily-rated pay, non-Malaysian fixed hour pay and 31st day pay (gap list, 3 Dec 2026)', () => {
+    const withAmounts = (x: Partial<PayFormula['amounts']>) => () => ({ formula: { ...formula(), amounts: { ...standardGuardAmounts(2), ...x } }, scope: 'Whole group' });
+    // Fixed OT: 20 hours a month at the working-day OT rate (1,700 / 26 / 7.5 x 1.5), a share of it in a short month.
+    const fot = line(days(26), { formulaAt: withAmounts({ fixedOtHoursPerMonth: 20 }) });
+    const fotLine = fot.items.find((x) => x.label === 'Fixed overtime')!;
+    expect(fotLine.qty).toBe(20);
+    expect(fotLine.amount).toBeCloseTo(20 * (1700 / 26 / 7.5) * 1.5, 1);
+    expect(fot.gross).toBeCloseTo(2550 + fotLine.amount, 1);
+    expect(line(days(13), { formulaAt: withAmounts({ fixedOtHoursPerMonth: 20 }) }).items.find((x) => x.label === 'Fixed overtime')!.qty).toBe(10);
+    // Daily-rated: RM70 a day for each day paid, no monthly basic and no unpaid line.
+    const daily = line(days(20), { formulaAt: withAmounts({ dailyRate: 70 }) });
+    expect(daily.items.find((x) => x.label === 'Daily pay')).toMatchObject({ qty: 20, amount: 1400 });
+    expect(daily.items.some((x) => x.label === 'Basic pay' || x.kind === 'unpaid')).toBe(false);
+    // Fixed hour pay only for a non-Malaysian guard.
+    const ff = withAmounts({ foreignFixedHours: { hoursPerMonth: 30, ratePerHour: 10 } });
+    expect(line(days(26), { formulaAt: ff, person: person({ nationality: 'NP' }) }).items.find((x) => x.label === 'Fixed hour pay (non-Malaysian)')!.amount).toBe(300);
+    expect(line(days(26), { formulaAt: ff }).items.some((x) => x.label === 'Fixed hour pay (non-Malaysian)')).toBe(false);
+    // 31st day: worked on 31 October, one more day at the daily rate.
+    const d31 = line(days(31), { formulaAt: withAmounts({ pay31stDay: true }) });
+    expect(d31.items.find((x) => x.label === '31st day pay')!.amount).toBeCloseTo(1700 / 26, 2);
+    expect(line(days(26), { formulaAt: withAmounts({ pay31stDay: true }) }).items.some((x) => x.label === '31st day pay')).toBe(false);
+  });
+
   it('C1b: pays paid leave at basic pay only, so a fixed allowance is not paid on leave days', () => {
     const withAllowance = (): PayFormula => ({ ...formula(), amounts: { ...standardGuardAmounts(2), fixedAllowances: [{ label: 'Synthetic shift allowance', amount: 260 }] } });
     const leaves = [{ id: 'l1', companyId: 'c1', personId: 'p1', kind: 'ANNUAL', from: '2026-10-27', to: '2026-10-28', days: 2, status: 'approved' } as never];
@@ -319,6 +342,24 @@ describe('guard pay run: the company prepares, the COO approves, Finance pays', 
     expect(l.items.some((x) => x.kind === 'extra' && x.amount === -20 && /uniform no\. 4/.test(x.label))).toBe(true);
     expect(l.flags.join(' ')).toMatch(/EA s.24/);
     expect(l.flags.join(' ')).toMatch(/COO checks/);
+    // Penalties (Fauzan, 3 Dec 2026, card "Allow penalties"): only against this guard's decided discipline record with
+    // its signed letter; an open or overturned appeal refuses it; a labour law flag for the CEO on the line.
+    await expect(svc.setGuardPayLine(prep, run.id, pid, { extra: [{ label: 'Penalty (test)', amount: -30 }] })).rejects.toThrow(/discipline record/);
+    const rec = { id: 'fu-pen', companyId: 'co-arsh', siteId: 's', postId: null, shiftId: null, attendanceId: null, personId: pid, date: '2026-10-10', issue: 'LATE', kind: 'DISCIPLINE', at: NOW, by: 'OM', byDesk: 'company', note: 'Late 3 times', replacementShiftId: null, replacementPersonId: null, discipline: 'WRITTEN_WARNING', proofIds: [] } as never;
+    await store.insert('attendanceFollowUps', rec);
+    await expect(svc.setGuardPayLine(prep, run.id, pid, { extra: [{ label: 'Late 3 times', amount: -30, disciplineId: 'fu-pen' }] })).rejects.toThrow(/signed letter/);
+    await store.update('attendanceFollowUps', 'fu-pen', { proofIds: ['doc-1'], appeal: { decision: null } as never });
+    await expect(svc.setGuardPayLine(prep, run.id, pid, { extra: [{ label: 'Late 3 times', amount: -30, disciplineId: 'fu-pen' }] })).rejects.toThrow(/appeal/);
+    await store.update('attendanceFollowUps', 'fu-pen', { appeal: null });
+    const pen = await svc.setGuardPayLine(prep, run.id, pid, { extra: [{ label: 'Late 3 times', amount: -30, disciplineId: 'fu-pen' }] });
+    expect(pen.items.find((x) => x.amount === -30)?.label).toBe('Penalty: Late 3 times (discipline record 2026-10-10)');
+    expect(pen.flags.join(' ')).toMatch(/EA s.24 allows no penalty/);
+    expect(pen.penaltyRecords?.map((r) => r.id)).toContain('fu-pen');
+    // Adding another item keeps the penalty already checked.
+    const both = await svc.setGuardPayLine(prep, run.id, pid, { extra: [...pen.items.filter((x) => x.kind === 'extra').map((x) => ({ label: x.label, amount: x.amount })), { label: 'Meal refund (test)', amount: 15 }] });
+    expect(both.items.filter((x) => x.kind === 'extra')).toHaveLength(2);
+    const other = (await store.list('people', { companyId: 'co-arsh' })).find((p) => p.id !== pid)!;
+    await expect(svc.setGuardPayLine(prep, run.id, run.lines.find((x) => x.personId !== pid)?.personId ?? other.id, { extra: [{ label: 'x penalty', amount: -30, disciplineId: 'fu-pen' }] })).rejects.toThrow(/not this guard/);
   });
 
   it('keeps everyone else out, on the direct calls too', async () => {
@@ -511,8 +552,10 @@ describe('guard pay: bank or e-wallet only, cash by the COO or CEO, advances (Fa
     const companyId = board.companyId;
     const site = board.choices.sites[0];
     await expect(svc.setGuardAdvances(hr, { companyId, basis: 'site', ref: site.id, amount: 100 })).rejects.toBeInstanceOf(AccessDenied);
-    await expect(svc.setGuardAdvances(om, { companyId, basis: 'site', ref: site.id, amount: 0 })).rejects.toThrow(/RM/);
-    await expect(svc.setGuardAdvances(om, { companyId, basis: 'site', ref: site.id, amount: 100, payOn: '2026-12-20' })).rejects.toThrow(/pay date|this month or next/);
+    await expect(svc.setGuardAdvances(om, { companyId, basis: 'site', ref: site.id, amount: 0 })).rejects.toThrow(/RM200, RM300, RM500/);
+    // Only RM200, RM300, RM500 or RM700 (Fauzan, 2 Dec 2026), for this month or next.
+    await expect(svc.setGuardAdvances(om, { companyId, basis: 'site', ref: site.id, amount: 250 })).rejects.toThrow(/Pick the advance/);
+    await expect(svc.setGuardAdvances(om, { companyId, period: '2027-03', basis: 'site', ref: site.id, amount: 200 })).rejects.toThrow(/this month or next/);
     // Bulk by zone: everyone whose latest site is in the branch.
     const zone = board.choices.zones[0];
     const set = await svc.setGuardAdvances(om, { companyId, basis: 'zone', ref: zone.id, amount: 200, payOn: '2026-11-20', reason: 'Monthly advance (test)' });
@@ -528,7 +571,8 @@ describe('guard pay: bank or e-wallet only, cash by the COO or CEO, advances (Fa
     await expect(svc.approveGuardAdvances(right, [a.id], '')).rejects.toThrow(/reason/);
     await svc.approveGuardAdvances(right, [a.id], 'Approved for the 20th');
     // A change after approval goes back for one more approval.
-    const changed = await svc.changeGuardAdvance(om, a.id, { amount: 150, reason: 'Guard asked for less' });
+    await expect(svc.changeGuardAdvance(om, a.id, { amount: 150, reason: 'Guard asked for less' })).rejects.toThrow(/Pick the advance/);
+    const changed = await svc.changeGuardAdvance(om, a.id, { amount: 300, reason: 'Guard asked for more' });
     expect(changed.status).toBe('pending');
     expect(changed.version).toBe(2);
     await svc.approveGuardAdvances(right, [a.id], 'Change approved');
@@ -537,8 +581,19 @@ describe('guard pay: bank or e-wallet only, cash by the COO or CEO, advances (Fa
     const line = run.lines.find((l) => l.personId === a.personId)!;
     expect(line.advance).toBe(0);
     expect(line.items.some((x) => x.kind === 'advance')).toBe(false);
-    // Finance cannot pay an advance while the JA Group app still pays guards.
-    await expect(svc.payGuardAdvance(await svc.user('u-fin-t1-lead'), a.id, { bankRef: 'X' })).rejects.toThrow(/JA Group app/);
+    // Finance pays advances on the 20th even while the JA Group app pays the month's wages (Fauzan, 2 Dec 2026).
+    const fin = await svc.user('u-fd');
+    await preparePayout(svc, 'guard_advance', a.id);
+    const shown = (await svc.guardAdvances(fin, { companyId })).advances.find((x) => x.id === a.id)!;
+    expect(shown.can.pay).toBe(true);
+    await expect(svc.payGuardAdvance(fin, a.id, {})).rejects.toThrow(/bank's payment reference/);
+    const paid = await svc.payGuardAdvance(fin, a.id, { bankRef: 'ADV-TEST-1' });
+    expect(paid.status).toBe('paid');
+    expect(paid.amount).toBe(300);
+    // All guards at once: the guards who already have one this month are skipped.
+    const all = await svc.setGuardAdvances(om, { companyId, basis: 'company', amount: 700, reason: 'All guards (test)' });
+    expect(all.made + all.skipped.length).toBeGreaterThan(set.made);
+    expect(all.skipped.some((x) => /already has an advance/.test(x.why))).toBe(true);
   });
 
   it('loses a public holiday for absence without leave the working day before or after (EA s.60D(2))', () => {

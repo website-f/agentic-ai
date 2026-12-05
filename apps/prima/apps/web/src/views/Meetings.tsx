@@ -13,6 +13,7 @@ import { saveFile } from '../save';
 import { tr, useLang } from '../i18n';
 import { Chip, notify, Drawer, ErrorNotice, Loading, dateLabel, dateTimeLabel, hhmm, useAction, useLoad, type Tone } from '../ui';
 import { Card, Empty, Facts, PageHead, Person, Stat, Stats } from '../kit';
+import { takeScreenTab } from '../screenTarget';
 import { DataTable, type DtColumn, type DtFilter } from '../DataTable';
 import '../styles/leadership.css';
 
@@ -139,7 +140,9 @@ const MEETINGS_SOP: Partial<Record<MeetingsTab, string>> = { toolbox: 'board-too
 export function MeetingsView() {
   const { lang } = useLang();
   const { data, error } = useLoad(() => api.meetings(), []);
-  const [tabPick, setTab] = useRouteTab<MeetingsTab>('meetings', MEETINGS_TABS);
+  // Upstream (#243): a Home to-do line may name the tab to open on (takeScreenTab, read once); a #meetings/<tab> link still wins.
+  const [asked] = useState(() => takeScreenTab<MeetingsTab>('meetings'));
+  const [tabPick, setTab] = useRouteTab<MeetingsTab>(asked ?? 'meetings', MEETINGS_TABS);
   const [open, setOpen] = useState<string | null>(null);
   const [creating, setCreating] = useState<Draft | null>(null);
   if (error)

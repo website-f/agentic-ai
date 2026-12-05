@@ -16,7 +16,9 @@ import { Card, Empty, PageHead, Stat, Stats } from '../kit';
 import { Chip, Drawer, ErrorNotice, Loading, useAction, useLoad, type Tone } from '../ui';
 
 type Day = GuardRosterBoard['days'][number];
-type Line = { personId: string; date: string; planned: RosterStatus; plannedStart?: string | null; plannedEnd?: string | null };
+type Line = { personId: string; date: string; planned: RosterStatus; plannedStart?: string | null; plannedEnd?: string | null; shiftCode?: string | null };
+/** A grid cell: a roster status, or `S:<code>` for a duty on one of the site's own shifts (3 x 8 h, split shifts). */
+type Cell = RosterStatus | `S:${string}`;
 
 const CODES: RosterStatus[] = ['WORK_D', 'WORK_N', 'OFF_REST', 'OFF_ADD', 'AL', 'MC', 'HOSP', 'PH', 'UPL', 'ABS', 'RELIEF_D', 'RELIEF_N', 'TRF', 'END', 'PENDING'];
 const SHORT: Record<RosterStatus, string> = { WORK_D: 'D', WORK_N: 'N', OFF_REST: 'OFF', OFF_ADD: 'OFF+', AL: 'AL', MC: 'MC', HOSP: 'HOS', PH: 'PH', UPL: 'UPL', ABS: 'ABS', RELIEF_D: 'RD', RELIEF_N: 'RN', TRF: 'TRF', END: 'END', PENDING: '?' };
@@ -45,9 +47,16 @@ function thisMonth(): string {
   return new Date(Date.now() + 8 * 3_600_000).toISOString().slice(0, 7);
 }
 
+/** The site's own shifts beyond day and night (3 Dec 2026: 3 x 8 h, split shifts). */
+const ownShifts = (b: GuardRosterBoard) => (b.coverage?.shifts ?? []).filter((s) => s.code !== 'D' && s.code !== 'N');
+/** A night shift starts from 18:00 or before 05:00 (as the server counts it). */
+const nightShift = (s: { code: string; start: string }) => s.code === 'N' || (s.code !== 'D' && (s.start >= '18:00' || s.start < '05:00'));
+const cellOf = (d: { planned: RosterStatus; shiftCode?: string | null }): Cell => (d.shiftCode && d.shiftCode !== 'D' && d.shiftCode !== 'N' ? `S:${d.shiftCode}` : d.planned);
+const cellShort = (c: Cell) => (c.startsWith('S:') ? c.slice(2) : SHORT[c as RosterStatus]);
+
 /** Duty times from the site's coverage shift (local +08:00); a night end before its start ends the next day. */
-function dutyTimes(b: GuardRosterBoard, date: string, code: RosterStatus): { plannedStart: string; plannedEnd: string } | null {
-  const shift = b.coverage?.shifts.find((s) => s.code === (code === 'WORK_N' || code === 'RELIEF_N' ? 'N' : 'D'));
+function dutyTimes(b: GuardRosterBoard, date: string, code: RosterStatus, shiftCode?: string | null): { plannedStart: string; plannedEnd: string } | null {
+  const shift = b.coverage?.shifts.find((s) => s.code === (shiftCode || (code === 'WORK_N' || code === 'RELIEF_N' ? 'N' : 'D')));
   if (!shift) return null;
   const start = `${date}T${shift.start}:00+08:00`;
   const endDate = shift.end <= shift.start ? new Date(Date.parse(`${date}T00:00:00Z`) + 86_400_000).toISOString().slice(0, 10) : date;
@@ -56,18 +65,18 @@ function dutyTimes(b: GuardRosterBoard, date: string, code: RosterStatus): { pla
 
 export function GuardRosterView() {
   const { companyId } = useApp();
-  const sites = useLoad(() => api.sites(companyId), [companyId]);
+  const sites = useLoad(() => api.guardRosterSites(companyId), [companyId]);
   const [siteId, setSiteId] = useState<string>('');
   const [month, setMonth] = useState(thisMonth());
   useEffect(() => {
-    if (sites.data?.length && !sites.data.some((s) => s.site.id === siteId)) setSiteId(sites.data[0].site.id);
+    if (sites.data?.length && !sites.data.some((s) => s.id === siteId)) setSiteId(sites.data[0].id);
   }, [sites.data, siteId]);
   const board = useLoad(() => (siteId ? api.guardRosterBoard(siteId, month) : Promise.resolve(null)), [siteId, month]);
 
   return (
     <div className="page">
       <PageHead
-        title="Guard roster (engine)"
+        title="Monthly roster builder"
         sub="The OM prepares the month, the Area/Zone Supervisor verifies where the site has one, and the Operations Director (private) or OGM (government) publishes. Client limits block publishing; law points are flags to follow up."
         actions={
           <>
@@ -82,8 +91,8 @@ export function GuardRosterView() {
             <span className="label">Site</span>
             <Select className="select" aria-label="Site" value={siteId} onChange={(e) => setSiteId(e.target.value)}>
               {(sites.data ?? []).map((s) => (
-                <option key={s.site.id} value={s.site.id}>
-                  {s.site.name}
+                <option key={s.id} value={s.id}>
+                  {s.code} · {s.name}
                 </option>
               ))}
             </Select>
@@ -239,10 +248,13 @@ function Findings({ b }: { b: GuardRosterBoard }) {
 function Grid({ b, editable, onOpen }: { b: GuardRosterBoard; editable: boolean; onOpen: (d: Day) => void }) {
   const act = useAction();
   const dates = useMemo(() => monthDates(b.month), [b.month]);
-  const [lines, setLines] = useState<Map<string, RosterStatus>>(new Map());
+  const [lines, setLines] = useState<Map<string, Cell>>(new Map());
   const [extra, setExtra] = useState<string[]>([]);
   const [why, setWhy] = useState('');
-  const [pattern, setPattern] = useState<'5on2off' | '6on1off'>('5on2off');
+  const [pattern, setPattern] = useState<'5on2off' | '6on1off' | '4on2off'>('5on2off');
+  const [teams, setTeams] = useState<'fixed' | 'swap_weekly'>('fixed');
+  const [teamOf, setTeamOf] = useState<Record<string, string>>({});
+  const [restDayOf, setRestDayOf] = useState<Record<string, number>>({});
   const [pick, setPick] = useState<string[]>([]);
   const [note, setNote] = useState<string | null>(null);
   const [proposeError, setProposeError] = useState<string | null>(null);
@@ -254,18 +266,18 @@ function Grid({ b, editable, onOpen }: { b: GuardRosterBoard; editable: boolean;
     setProposeError(null);
     let r: Awaited<ReturnType<typeof api.proposeGuardRoster>>;
     try {
-      r = await api.proposeGuardRoster(b.site.id, b.month, { pattern, personIds: pick });
+      r = await api.proposeGuardRoster(b.site.id, b.month, { pattern, personIds: pick, teams, teamOf, restDayOf: pattern === '4on2off' ? {} : restDayOf });
     } catch (e) {
       setProposeError(e instanceof Error ? e.message : String(e));
       return;
     }
-    setLines(new Map(r.lines.map((l) => [`${l.personId}|${l.date}`, l.planned])));
+    setLines(new Map(r.lines.map((l) => [`${l.personId}|${l.date}`, cellOf(l)])));
     setExtra(pick);
     const blocks = r.findings.filter((f) => f.level === 'block').length;
     setNote(`${r.note} ${r.uncovered.length ? `${r.uncovered.length} shift(s) still short of guards.` : 'Every post is covered.'} ${blocks ? `${blocks} problem(s) block publishing.` : ''}`);
   };
   useEffect(() => {
-    setLines(new Map(b.days.map((d) => [`${d.personId}|${d.date}`, d.planned])));
+    setLines(new Map(b.days.map((d) => [`${d.personId}|${d.date}`, cellOf(d)])));
     setExtra([]);
   }, [b.days]);
   const people = [...new Set([...b.days.map((d) => d.personId), ...extra])];
@@ -275,16 +287,24 @@ function Grid({ b, editable, onOpen }: { b: GuardRosterBoard; editable: boolean;
   const published = b.current?.status === 'published';
   const save = () => {
     const days: Line[] = [];
-    for (const [k, planned] of lines) {
+    for (const [k, cell] of lines) {
       const [personId, date] = k.split('|');
       if (!people.includes(personId)) continue;
+      if (cell.startsWith('S:')) {
+        const shift = ownShifts(b).find((s) => s.code === cell.slice(2));
+        if (!shift) continue;
+        const planned: RosterStatus = nightShift(shift) ? 'WORK_N' : 'WORK_D';
+        days.push({ personId, date, planned, shiftCode: shift.code, ...(dutyTimes(b, date, planned, shift.code) ?? {}) });
+        continue;
+      }
+      const planned = cell as RosterStatus;
       days.push({ personId, date, planned, ...(isDutyCode(planned) ? dutyTimes(b, date, planned) ?? {} : {}) });
     }
     return act.run(() => api.rosterAct('saveRosterDraft', [b.site.id, b.month, { days, changeReason: why }]), 'Draft saved and checked.');
   };
   return (
     <>
-      <div className="table-wrap" style={{ overflowX: 'auto' }}>
+      <div className="table-wrap" tabIndex={0} style={{ overflowX: 'auto' }}>
         <table className="table compact" data-no-translate>
           <thead>
             <tr>
@@ -311,8 +331,13 @@ function Grid({ b, editable, onOpen }: { b: GuardRosterBoard; editable: boolean;
                   if (editable && (!published || changing))
                     return (
                       <td key={date}>
-                        <Select aria-label={`${name(pid)} ${date}`} value={code ?? ''} onChange={(e) => setLines((m) => new Map(m).set(k, e.target.value as RosterStatus))}>
+                        <Select aria-label={`${name(pid)} ${date}`} value={code ?? ''} onChange={(e) => setLines((m) => new Map(m).set(k, e.target.value as Cell))}>
                           <option value="">–</option>
+                          {ownShifts(b).map((s) => (
+                            <option key={s.code} value={`S:${s.code}`}>
+                              {s.code}
+                            </option>
+                          ))}
                           {CODES.map((c) => (
                             <option key={c} value={c}>
                               {SHORT[c]}
@@ -325,11 +350,11 @@ function Grid({ b, editable, onOpen }: { b: GuardRosterBoard; editable: boolean;
                     <td key={date}>
                       {day && published ? (
                         <button className="btn btn-xs" title={b.statuses[day.planned]} onClick={() => onOpen(day)}>
-                          {SHORT[day.planned]}
+                          {cellShort(cellOf(day))}
                           {day.actual && day.actual !== day.planned ? `→${SHORT[day.actual]}` : day.actual ? '✓' : ''}
                         </button>
                       ) : (
-                        <span title={code ? b.statuses[code] : ''}>{code ? SHORT[code] : '–'}</span>
+                        <span title={code && !code.startsWith('S:') ? b.statuses[code as RosterStatus] : code ? `Shift ${code.slice(2)}` : ''}>{code ? cellShort(code) : '–'}</span>
                       )}
                     </td>
                   );
@@ -351,19 +376,49 @@ function Grid({ b, editable, onOpen }: { b: GuardRosterBoard; editable: boolean;
       {editable && (!published || changing) && b.can.autoRoster && (
         <details style={{ margin: '8px 0' }}>
           <summary>Auto-roster suggestion</summary>
-          <Help className="muted">Prima suggests a month with staggered OFF days and fixed day/night teams. Nothing is saved until you press Save draft, and it still goes through the approval chain.</Help>
+          <Help className="muted">Prima suggests a month. You choose the pattern, fixed teams or a weekly day and night swap, and for any guard the team and the rest day; Prima fills the rest with staggered OFF days. Nothing is saved until you press Save draft, and it still goes through the approval chain.</Help>
           <label className="field">
             <span className="label">Pattern</span>
-            <Select className="select" aria-label="Pattern" value={pattern} onChange={(e) => setPattern(e.target.value as '5on2off' | '6on1off')}>
+            <Select className="select" aria-label="Pattern" value={pattern} onChange={(e) => setPattern(e.target.value as '5on2off' | '6on1off' | '4on2off')}>
               <option value="5on2off">5 on / 2 off</option>
               <option value="6on1off">6 on / 1 off</option>
+              <option value="4on2off">4 on / 2 off</option>
             </Select>
           </label>
-          <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
+          <label className="field">
+            <span className="label">Day and night teams</span>
+            <Select className="select" aria-label="Day and night teams" value={teams} onChange={(e) => setTeams(e.target.value as 'fixed' | 'swap_weekly')}>
+              <option value="fixed">Fixed teams</option>
+              <option value="swap_weekly">Swap day and night every week</option>
+            </Select>
+          </label>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
             {b.people.map((p) => (
-              <label key={p.id} className="row" style={{ gap: 4 }}>
-                <input type="checkbox" checked={pick.includes(p.id)} onChange={(e) => setPick((x) => (e.target.checked ? [...x, p.id] : x.filter((y) => y !== p.id)))} /> {p.staffNo} {p.name}
-              </label>
+              <div key={p.id} className="row" style={{ gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
+                <label className="row" style={{ gap: 4, minWidth: 110 }}>
+                  <input type="checkbox" checked={pick.includes(p.id)} onChange={(e) => setPick((x) => (e.target.checked ? [...x, p.id] : x.filter((y) => y !== p.id)))} /> {p.staffNo} {p.name}
+                </label>
+                {pick.includes(p.id) && (
+                  <>
+                    <Select className="select" aria-label={`Team for ${p.staffNo}`} value={teamOf[p.id] ?? ''} onChange={(e) => setTeamOf((x) => { const n = { ...x }; if (e.target.value) n[p.id] = e.target.value; else delete n[p.id]; return n; })}>
+                      <option value="">Team: Prima picks</option>
+                      <option value="D">Always day</option>
+                      <option value="N">Always night</option>
+                      {ownShifts(b).map((s) => (
+                        <option key={s.code} value={s.code}>Always shift {s.code} ({s.start}–{s.end})</option>
+                      ))}
+                    </Select>
+                    {pattern !== '4on2off' && (
+                      <Select className="select" aria-label={`Rest day for ${p.staffNo}`} value={restDayOf[p.id] ?? ''} onChange={(e) => setRestDayOf((x) => { const n = { ...x }; if (e.target.value !== '') n[p.id] = Number(e.target.value); else delete n[p.id]; return n; })}>
+                        <option value="">Rest day: Prima spreads</option>
+                        {['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'].map((w, k) => (
+                          <option key={w} value={k}>Rest day {w}</option>
+                        ))}
+                      </Select>
+                    )}
+                  </>
+                )}
+              </div>
             ))}
           </div>
           <button className="btn btn-sm" disabled={act.busy || !pick.length} onClick={propose}>Suggest a month</button>
@@ -391,7 +446,7 @@ function Grid({ b, editable, onOpen }: { b: GuardRosterBoard; editable: boolean;
         </div>
       )}
       <ErrorNotice error={act.error} />
-      <Help className="muted">D day duty, N night, OFF rest day, OFF+ extra off day, RD/RN relief. On a published roster, tap a day to record what happened.</Help>
+      <Help className="muted">D day duty, N night, OFF rest day, OFF+ extra off day, RD/RN relief{ownShifts(b).length ? `, ${ownShifts(b).map((s) => `${s.code} ${s.start}–${s.end}`).join(', ')}` : ''}. On a published roster, tap a day to record what happened.</Help>
     </>
   );
 }
@@ -506,12 +561,13 @@ function DayDrawer({ b, day, onClose }: { b: GuardRosterBoard; day: Day; onClose
 function Coverage({ b }: { b: GuardRosterBoard }) {
   const act = useAction();
   const c = b.coverage;
-  const day = c?.shifts.find((s) => s.code === 'D');
-  const night = c?.shifts.find((s) => s.code === 'N');
+  // Any number of shifts a day (gap list fix 3, 3 Dec 2026): day, night, 3 x 8 h, split shifts.
+  const [shifts, setShifts] = useState<{ code: string; start: string; end: string; posts: number | string }[]>(
+    c?.shifts.length ? c.shifts.map((s) => ({ ...s })) : [{ code: 'D', start: '08:00', end: '20:00', posts: 1 }, { code: 'N', start: '20:00', end: '08:00', posts: 0 }],
+  );
+  const setShift = (k: number, key: 'code' | 'start' | 'end' | 'posts', value: string) => setShifts((x) => x.map((s, j) => (j === k ? { ...s, [key]: key === 'code' ? value.toUpperCase() : value } : s)));
   const [f, setF] = useState({
     effectiveFrom: c?.effectiveFrom ?? `${b.month}-01`,
-    dPosts: day?.posts ?? 1, dStart: day?.start ?? '08:00', dEnd: day?.end ?? '20:00',
-    nPosts: night?.posts ?? 0, nStart: night?.start ?? '20:00', nEnd: night?.end ?? '08:00',
     minActive: c?.minActive ?? 1, maxDutyHours: c?.clientLimits.maxDutyHours ?? '', maxHours7d: c?.clientLimits.maxHours7d ?? '', maxDaysInRow: c?.clientLimits.maxDaysInRow ?? '',
     breakMinutes: c?.breakPlan?.minutesPerShift ?? 0, breakMax: c?.breakPlan?.maxSegmentMinutes ?? 60, breakPaid: c?.breakPlan?.paid ?? true, breakPermissionRef: c?.breakPermissionRef ?? '',
     areaSupervisorId: c?.areaSupervisorId ?? '', documentRef: c?.documentRef ?? '', reason: '',
@@ -526,7 +582,7 @@ function Coverage({ b }: { b: GuardRosterBoard }) {
           {
             effectiveFrom: f.effectiveFrom,
             calendar: { kind: 'every_day' },
-            shifts: [...(Number(f.dPosts) > 0 ? [{ code: 'D', start: f.dStart, end: f.dEnd, posts: Number(f.dPosts) }] : []), ...(Number(f.nPosts) > 0 ? [{ code: 'N', start: f.nStart, end: f.nEnd, posts: Number(f.nPosts) }] : [])],
+            shifts: shifts.filter((s) => Number(s.posts) > 0).map((s) => ({ code: s.code.trim(), start: s.start, end: s.end, posts: Number(s.posts) })),
             minActive: Number(f.minActive),
             armed: b.site.armed,
             clientLimits: { maxDutyHours: f.maxDutyHours, maxHours7d: f.maxHours7d, maxDaysInRow: f.maxDaysInRow },
@@ -551,10 +607,24 @@ function Coverage({ b }: { b: GuardRosterBoard }) {
         <div className="hx-form-grid">
           <label className="field"><span className="label">From</span><input className="input" aria-label="From" type="date" value={f.effectiveFrom} onChange={set('effectiveFrom')} /></label>
           <label className="field"><span className="label">Fewest guards on duty at any minute</span><input className="input" aria-label="Fewest guards on duty at any minute" type="number" min={0} value={f.minActive} onChange={set('minActive')} /></label>
-          <label className="field"><span className="label">Day posts</span><input className="input" aria-label="Day posts" type="number" min={0} value={f.dPosts} onChange={set('dPosts')} /></label>
-          <label className="field"><span className="label">Day duty</span><span className="row" style={{ gap: 4 }}><input type="time" value={f.dStart} onChange={set('dStart')} /><input type="time" value={f.dEnd} onChange={set('dEnd')} /></span></label>
-          <label className="field"><span className="label">Night posts</span><input className="input" aria-label="Night posts" type="number" min={0} value={f.nPosts} onChange={set('nPosts')} /></label>
-          <label className="field"><span className="label">Night duty</span><span className="row" style={{ gap: 4 }}><input type="time" value={f.nStart} onChange={set('nStart')} /><input type="time" value={f.nEnd} onChange={set('nEnd')} /></span></label>
+          <div data-shifts style={{ gridColumn: '1 / -1', display: 'flex', flexDirection: 'column', gap: 4 }}>
+            <span className="label">Shifts a day (D day, N night, or your own code such as M, A, S1 for 3 x 8 hours or split shifts)</span>
+            {shifts.map((s, k) => (
+              <div key={k} className="row" style={{ gap: 4, flexWrap: 'wrap', alignItems: 'center' }}>
+                <input className="input" aria-label={`Shift ${k + 1} code`} value={s.code} maxLength={4} style={{ width: 56 }} onChange={(e) => setShift(k, 'code', e.target.value)} />
+                <input className="input" aria-label={`Shift ${k + 1} start`} type="time" value={s.start} onChange={(e) => setShift(k, 'start', e.target.value)} />
+                <input className="input" aria-label={`Shift ${k + 1} end`} type="time" value={s.end} onChange={(e) => setShift(k, 'end', e.target.value)} />
+                <input className="input" aria-label={`Shift ${k + 1} posts`} type="number" min={0} value={s.posts} style={{ width: 64 }} onChange={(e) => setShift(k, 'posts', e.target.value)} />
+                <span className="muted small">posts</span>
+                {shifts.length > 1 && <button type="button" className="btn btn-xs" onClick={() => setShifts((x) => x.filter((_, j) => j !== k))}>Remove</button>}
+              </div>
+            ))}
+            {shifts.length < 8 && (
+              <button type="button" className="btn btn-xs" style={{ alignSelf: 'flex-start' }} onClick={() => setShifts((x) => [...x, { code: '', start: '07:00', end: '15:00', posts: 1 }])}>
+                Add a shift
+              </button>
+            )}
+          </div>
           <label className="field"><span className="label">Client: longest duty (hours)</span><input className="input" aria-label="Client: longest duty (hours)" value={f.maxDutyHours} onChange={set('maxDutyHours')} /></label>
           <label className="field"><span className="label">Client: most hours in 7 days</span><input className="input" aria-label="Client: most hours in 7 days" value={f.maxHours7d} onChange={set('maxHours7d')} /></label>
           <label className="field"><span className="label">Client: most days in a row</span><input className="input" aria-label="Client: most days in a row" value={f.maxDaysInRow} onChange={set('maxDaysInRow')} /></label>

@@ -10,6 +10,10 @@ import { Client } from 'pg';
 import { myt, statementMonths, type PrimaService, type User } from '@prima/core';
 import { Db } from '../src/db';
 import { resetDb } from '../src/reset-db';
+import { RULES as TENDER_RULES } from '@prima/core';
+// Rule TENDER-COMPANY-ONLY (Fauzan, 1 Dec 2026) pauses the central Marketing desk and the Director Office tender desk;
+// they are kept, not deleted. These tests keep the paused flows working for when the rule is switched off.
+TENDER_RULES.tenderCompanyOnly.value.on = false;
 
 const URL = process.env.DATABASE_URL ?? 'postgres://postgres:localdev@localhost:5432/prima_test';
 process.env.DATABASE_URL = URL;
@@ -41,7 +45,7 @@ describe('Company paper library (PostgreSQL)', () => {
   it('says the library is not installed until the module is run', async () => {
     const lib = await as('u-ae-sasa', (svc, u) => svc.companyPapers(u, 'co-sasa'));
     assert.equal(lib.installed, false);
-    await assert.rejects(as('u-ae-sasa', (svc, u) => svc.addCompanyPaper(u, 'co-sasa', { kind: 'COMPANY_PROFILE' }, [doc()])), /not installed/);
+    await assert.rejects(as('u-ae-sasa', (svc, u) => svc.addCompanyPaper(u, 'co-sasa', { kind: 'COMPANY_PROFILE' }, [doc()])), /not (installed|switched on)/);
     await sql(readFileSync(resolve(__dirname, '../../../../db/modules/company-papers-v1.sql'), 'utf8'));
     await db.onModuleDestroy();
     db = new Db();

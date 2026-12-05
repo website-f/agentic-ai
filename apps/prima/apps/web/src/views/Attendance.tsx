@@ -20,11 +20,13 @@ import { Chip, ErrorNotice, Loading, dateLabel, dateTimeLabel, dayLabel, hhmm, u
 import { AlertState, FollowUpDrawer, ISSUE_TONE, isAbsence } from './FollowUp';
 import { LeavePanel } from './Leave';
 import { AttendanceReports, ImportTimesheetButton } from './AttendanceReports';
+import { ClockFilesTab } from './ClockFiles';
+import { takeScreenTab } from '../screenTarget';
+import { FLAG_LABEL, FLAG_TONE, SHIFT_STATE } from './shared';
+import '../styles/attendance.css';
 
 /** P81: sessionStorage key another screen sets to open Attendance on its monthly reports. */
 export const ATT_TAB_KEY = 'prima-attendance-tab';
-import { FLAG_LABEL, FLAG_TONE, SHIFT_STATE } from './shared';
-import '../styles/attendance.css';
 
 type Issue = AttendanceIssueView['issue'];
 
@@ -40,13 +42,16 @@ const ISSUE_ICON: Record<Issue, ReactNode> = {
   EARLY_LEAVE: <SignOutIcon size={18} />,
 };
 
-type AttTab = 'day' | 'record' | 'leave' | 'reports';
+type AttTab = 'day' | 'record' | 'leave' | 'reports' | 'clockfiles';
 
 export function AttendanceView() {
   const { companyId } = useApp();
   // P81: another screen could ask for the monthly reports through ATT_TAB_KEY (kept for old callers). P121: a link opens
   // any tab directly (#attendance/leave, from the SOP guide or the HR monitor).
   const [first] = useState<AttTab>(() => {
+    // A Home to-do line can ask for a tab too (upstream #243, e.g. Clocking files); a #view/tab link still wins.
+    const asked = takeScreenTab<AttTab>('attendance');
+    if (asked) return asked;
     try {
       const t = sessionStorage.getItem(ATT_TAB_KEY);
       sessionStorage.removeItem(ATT_TAB_KEY);
@@ -55,8 +60,9 @@ export function AttendanceView() {
       return 'day';
     }
   });
-  const [tab, setTab] = useRouteTab<AttTab>(first, ['day', 'record', 'leave', 'reports']);
+  const [tab, setTab] = useRouteTab<AttTab>(first, ['day', 'record', 'leave', 'reports', 'clockfiles']);
   const alerts = useLoad(() => api.attendanceAlerts(companyId), [companyId]);
+  const sites = useLoad(() => api.sites(companyId), [companyId]);
   const [open, setOpen] = useState<AttendanceIssueView | null>(null);
   const a = alerts.data;
 
@@ -88,6 +94,9 @@ export function AttendanceView() {
         <button role="tab" aria-selected={tab === 'reports'} onClick={() => setTab('reports')}>
           Staff attendance
         </button>
+        <button role="tab" aria-selected={tab === 'clockfiles'} onClick={() => setTab('clockfiles')}>
+          Clocking files
+        </button>
       </div>
 
       {alerts.error && tab !== 'reports' && <ErrorNotice error={alerts.error} />}
@@ -100,6 +109,7 @@ export function AttendanceView() {
         />
       )}
       {tab === 'leave' && <LeavePanel companyId={companyId} />}
+      {tab === 'clockfiles' && <ClockFilesTab sites={(sites.data ?? []).map((s) => ({ id: s.site.id, label: `${s.site.code} · ${s.site.name}` }))} />}
       {/* P90: after a failed load the error above stays alone, not beside a spinner that never stops. */}
       {tab === 'record' && (a ? <Record a={a} onOpen={setOpen} /> : alerts.error ? null : <Loading what="absence records" />)}
 

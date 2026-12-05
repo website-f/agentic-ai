@@ -16,6 +16,7 @@ import {
   type AssistantStyle,
 } from './assistant';
 import type { GuideCardView } from './guide-cards';
+import { assistantAiFill, assistantAiInput, assistantAiJob, type AssistantAiInput } from './assistant-ai';
 import { BadRequest, NotFound, type PrimaService, type ProofInput } from './service';
 import type { Store } from './store';
 import { myt } from './time';
@@ -216,6 +217,33 @@ export class AssistantService {
     return { draft, lists, guide, origin: 'suggestion' as const, sent: false };
   }
 
+  /**
+   * The online reader, step 1 (read as the person): what the rules could not fill, ready to send, or null when the
+   * rules did all a reader could. Nothing is kept.
+   */
+  async aiPrep(user: User, input: { text?: unknown; actionId?: unknown; lang?: unknown }): Promise<{ input: AssistantAiInput } | null> {
+    const first = await this.understand(user, input);
+    const actions = await this.jobsFor(user);
+    const chosen = typeof input.actionId === 'string' && actions.some((a) => a.id === input.actionId);
+    const ask = assistantAiInput({ text: text(input.text, ASSISTANT_RULE.maxTextChars), today: this.now().slice(0, 10), actions, draft: first.draft, actionChosen: chosen });
+    return ask ? { input: ask } : null;
+  }
+
+  /**
+   * The online reader, step 3 (as the person, after the call): the job it named is checked against the person's own
+   * jobs and the rules run again for it; values fill only the gaps the rules left, marked 'ai'. Nothing is sent.
+   */
+  async aiApply(user: User, input: { text?: unknown; actionId?: unknown; lang?: unknown }, ask: AssistantAiInput, raw: unknown) {
+    const job = ask.jobs.length ? assistantAiJob(ask, raw) : null;
+    const result = await this.understand(user, job ? { ...input, actionId: job } : input);
+    if (job) result.draft.notes.push('The online reader picked this job from your words: check it is the right one.');
+    const action = (await this.jobsFor(user)).find((a) => a.id === result.draft.actionId);
+    if (!action || job) return { ...result, online: job ? ('job' as const) : ('nothing' as const) };
+    const filled = assistantAiFill(result.draft, action, ask, raw);
+    const n = Object.values(filled.origins).filter((o) => o === 'ai').length;
+    return { ...result, draft: filled, online: n ? ('filled' as const) : ('nothing' as const) };
+  }
+
   /** The lists for a job after the person changed a choice on the form (a company, a site). Read as the person. */
   async listsFor(user: User, input: { actionId?: unknown; values?: unknown }) {
     this.must(user);
@@ -384,7 +412,7 @@ export class AssistantService {
   // ---------- memory ----------
 
   private async ready() {
-    if (!(await this.installed())) throw new BadRequest('The agent\'s skill library is not installed in this database yet (module assistant-v1).');
+    if (!(await this.installed())) throw new BadRequest('The agent\'s skill library is not switched on yet. Ask IT (module assistant-v1).');
   }
 
   /** After the person sent a form: their usual values and their own words for things are kept. */

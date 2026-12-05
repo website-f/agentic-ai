@@ -16,7 +16,7 @@ import { YearEndPanels } from './FinanceYearEnd';
 import { LedgerPanels } from './FinanceLedger';
 import { SqlAccountLinkPanel } from './FinanceSqlLink';
 import { ClientCredit, SupplierStatements } from './FinanceCredit';
-import { Chip, ErrorNotice, Loading, dateLabel, dateTimeLabel, useAction, useLoad, type Tone } from '../ui';
+import { Chip, ErrorNotice, Loading, dateLabel, dateTimeLabel, useAction, useLoad, type Tone, statusWord } from '../ui';
 import { DataTable, type DtColumn, type DtFilter } from '../DataTable';
 
 /**
@@ -1991,7 +1991,7 @@ function Plan({ v, co, lead, me }: { v: FinControls; co: Co; lead: boolean; me: 
       <ErrorNotice error={act.error} />
       {b && (
         <div className="list-item muted small">
-          <Chip tone={b.status === 'approved' ? 'ok' : b.status === 'returned' ? 'crit' : 'warn'}>{b.status}</Chip>
+          <Chip tone={b.status === 'approved' ? 'ok' : b.status === 'returned' ? 'crit' : 'warn'}>{statusWord(b.status)}</Chip>
           <span>
             {b.prepared ? `Prepared by ${b.prepared.by}` : ''}
             {b.approved ? ` · approved by ${b.approved.by}: "${b.approved.comment}"` : ''}

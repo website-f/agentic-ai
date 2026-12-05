@@ -60,7 +60,7 @@ const NO_RECORD_KINDS: readonly ArishaRecordDraftKind[] = Object.freeze([]);
 /** Explicit fields fail closed when a generic record schema gains a new field. */
 export const ARISHA_DRAFT_RECORD_FIELDS: Readonly<Record<ArishaRecordDraftKind, readonly string[]>> = Object.freeze({
   site: Object.freeze(['code', 'name', 'client', 'address', 'branchId', 'lat', 'lng', 'geofenceM', 'risk', 'sector']),
-  post: Object.freeze(['siteId', 'name', 'shiftStructure', 'guardsPerShift']),
+  post: Object.freeze(['siteId', 'name', 'shiftStructure', 'guardsPerShift', 'shiftHours', 'shiftsPerDay', 'restHours', 'firstStart']),
   checkpoint: Object.freeze(['siteId', 'name', 'tagCode']),
   itDomain: Object.freeze(['name', 'kind', 'registrar', 'expiresOn', 'sslExpiresOn']),
 });

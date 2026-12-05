@@ -83,7 +83,7 @@ export function ArishaReviewQueue({ user, companies }: { user: User; companies: 
   return <section aria-label="Draft reviews" className="draft-queue" data-open={open}>
     <button className="btn btn-sm" aria-expanded={open} onClick={() => { if (open) close(); else { setOpen(true); void refresh(); } }}><span className="hide-sm">Draft reviews</span><span className="show-sm">Drafts</span> {open ? '−' : '+'}</button>
     {open && <div className="draft-queue-panel">
-      <Help className="small">Drafts are proposals, not approvals. An authorized person using their existing save rights must check the details and explicitly save. AI access is not granted by this panel.</Help>
+      <Help className="small">A draft is a suggestion only. The person who can save it checks the details and presses Save. This panel gives the AI no access.</Help>
       <button className="btn btn-sm" disabled={busy} onClick={() => void refresh()}>Refresh</button>{' '}
       <button className="btn btn-sm btn-ghost" onClick={close}>Close</button>
       {error && <p role="alert">{error}</p>}{note && <p role="status">{note}</p>}
@@ -98,9 +98,9 @@ export function ArishaReviewQueue({ user, companies }: { user: User; companies: 
       {rows.map((r) => <article key={r.id} style={{ padding: 12, marginTop: 8, border: '1px solid var(--line)', borderRadius: 8 }}>
         <strong>{r.payload.type === 'record' ? RECORD_KINDS[r.payload.kind].label : 'Finance paper preparation'}</strong>
         <p className="small">{r.companyId ?? 'Group'} · {r.status} · Author {r.authorId} · {r.createdAt} · v{r.version}</p>
-        {r.payload.type === 'record' ? <><p className="small">New record — no existing record will be overwritten.</p><dl>{Object.entries(r.payload.values).map(([k, v]) => <div key={k}><dt>{k}</dt><dd style={{ overflowWrap: 'anywhere' }}>{String(v ?? 'Not supplied')}</dd></div>)}</dl></> : <p>{r.sourceLabel ?? 'Paper'} ({r.payload.pack} / {r.payload.itemId}): todo → prepared</p>}
+        {r.payload.type === 'record' ? <><p className="small">New record, no existing record will be overwritten.</p><dl>{Object.entries(r.payload.values).map(([k, v]) => <div key={k}><dt>{k}</dt><dd style={{ overflowWrap: 'anywhere' }}>{String(v ?? 'Not supplied')}</dd></div>)}</dl></> : <p>{r.sourceLabel ?? 'Paper'} ({r.payload.pack} / {r.payload.itemId}): todo → prepared</p>}
         <div className="row" style={{ flexWrap: 'wrap', gap: 8 }}>
-          {r.canCommit && <button className="btn btn-sm btn-primary" disabled={busy} onClick={() => void act(r, 'commit')}>I reviewed — save this change</button>}
+          {r.canCommit && <button className="btn btn-sm btn-primary" disabled={busy} onClick={() => void act(r, 'commit')}>I reviewed, save this change</button>}
           {r.canResubmit && <button className="btn btn-sm" disabled={busy} onClick={() => void act(r, 'resubmit')}>Resubmit for review</button>}
           {r.canReturn && <button className="btn btn-sm" disabled={busy} onClick={() => void act(r, 'return')}>Return without saving</button>}
         </div>

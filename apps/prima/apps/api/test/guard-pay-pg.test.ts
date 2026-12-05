@@ -99,12 +99,12 @@ describe('guard pay run (database)', () => {
     const board = await db.asUser('u-om-klang', (svc, u) => svc.guardAdvances(u, {}));
     const companyId = board.companyId;
     const today = new Date(Date.now() + 8 * 3_600_000).toISOString().slice(0, 10);
-    const period = today.slice(0, 7);
-    const last = new Date(Date.UTC(Number(period.slice(0, 4)), Number(period.slice(5, 7)), 0)).toISOString().slice(0, 10);
-    const payOn = today > `${period}-20` ? last : `${period}-20`;
-    const set = await db.asUser('u-om-klang', (svc, u) => svc.setGuardAdvances(u, { companyId, basis: 'zone', ref: board.choices.zones[0].id, amount: 100, payOn, reason: 'Test advance' }));
+    // Paid on the 20th (rule GUARD-ADVANCE): after the 20th the advance is for next month.
+    const [y, m] = today.slice(0, 7).split('-').map(Number);
+    const period = today > `${today.slice(0, 7)}-20` ? (m === 12 ? `${y + 1}-01` : `${y}-${String(m + 1).padStart(2, '0')}`) : today.slice(0, 7);
+    const set = await db.asUser('u-om-klang', (svc, u) => svc.setGuardAdvances(u, { companyId, period, basis: 'zone', ref: board.choices.zones[0].id, amount: 200, reason: 'Test advance' }));
     assert.ok(set.made > 0);
-    const after = await db.asUser('u-om-klang', (svc, u) => svc.guardAdvances(u, { companyId }));
+    const after = await db.asUser('u-om-klang', (svc, u) => svc.guardAdvances(u, { companyId, period }));
     const a = after.advances.find((x) => x.status === 'pending')!;
     const approver = a.approverTier === 'ogm' ? 'u-ogm' : 'u-opsdir';
     await db.asUser(approver, (svc, u) => svc.approveGuardAdvances(u, [a.id], 'Approved for the test'));

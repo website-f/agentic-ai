@@ -38,7 +38,7 @@ describe('The last five gaps (PostgreSQL)', () => {
   });
 
   it('refuses to save before the module runs', async () => {
-    await assert.rejects(as('u-cm-arsh', (svc, u) => svc.nameActing(u, { actingId: 'u-ae-arsh', from: TODAY, to: TODAY, reason: 'Annual leave' })), /not set up|not installed/);
+    await assert.rejects(as('u-cm-arsh', (svc, u) => svc.nameActing(u, { actingId: 'u-ae-arsh', from: TODAY, to: TODAY, reason: 'Annual leave' })), /not set up|not installed|not switched on/);
     assert.equal((await as('u-cm-arsh', (svc, u) => svc.actingBoard(u))).installed, false);
     await sql(readFileSync(resolve(__dirname, '../../../../db/modules/five-gaps-v1.sql'), 'utf8'));
     await db.onModuleDestroy();

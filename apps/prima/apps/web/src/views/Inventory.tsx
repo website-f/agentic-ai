@@ -3,7 +3,7 @@ import { Named } from '../named';
 import { createContext, useContext, useState } from 'react';
 import { api } from '../api';
 import { saveFile } from '../save';
-import { Chip, Loading, dateLabel, useAction, useLoad } from '../ui';
+import { Chip, Loading, dateLabel, useAction, useLoad, statusWord } from '../ui';
 import { OpForm, type Field } from './ItPolicyPanel';
 import { DataTable, type DtColumn, type DtFilter } from '../DataTable';
 
@@ -51,6 +51,12 @@ function useItemField() {
 const REASONS = ['shortage', 'lost', 'damaged', 'counting_error', 'issue_not_recorded', 'receipt_not_recorded', 'other'];
 const CAUSES = ['WEAR', 'ACCIDENT', 'NEGLIGENCE', 'MISUSE', 'UNKNOWN'];
 const DISP_STATUS: Record<string, string> = { semakan: 'Semakan', kelulusan: 'Kelulusan', kaedah: 'Kaedah', pelaksanaan: 'Pelaksanaan', bukti: 'Bukti', selesai: 'Selesai', ditolak: 'Ditolak' };
+// The paper's words (Borang Pelupusan Barang, 2 Dec 2026); the code value still travels.
+const DISP_REASONS = ['damaged', 'worn_obsolete', 'not_worth_repairing', 'contract_ended', 'surplus', 'unsafe', 'not_needed', 'unsuitable', 'past_life', 'not_for_new_contract'];
+const DISP_REASON_BM: Record<string, string> = { damaged: 'Rosak', worn_obsolete: 'Lusuh / Reput', not_worth_repairing: 'Tidak boleh dibaiki', contract_ended: 'Tamat kontrak', surplus: 'Lebihan stok (tarikh luput)', unsafe: 'Tidak selamat', not_needed: 'Tidak diperlukan', unsuitable: 'Tidak sesuai', past_life: 'Tamat hayat', not_for_new_contract: 'Tidak untuk kontrak baru' };
+const DISP_METHODS = ['destroy', 'e_waste', 'trade_in', 'return_supplier', 'normal_waste', 'recycle', 'third_party', 'sale', 'scheduled_waste', 'other'];
+const DISP_METHOD_BM: Record<string, string> = { destroy: 'Dimusnahkan (logo & tag dipotong)', e_waste: 'Kontraktor e-waste berlesen DOE', trade_in: 'Trade-in', return_supplier: 'Dikembalikan kepada pembekal / unit pengurusan', normal_waste: 'Sisa biasa', recycle: 'Kitar semula', third_party: 'Pelupus pihak ketiga', sale: 'Jualan', scheduled_waste: 'Buangan terjadual (DOE)', other: 'Lain-lain' };
+const DISP_CATS: [string, string][] = [['uniform_logo_nametag', 'Uniform / Logo / Nametag'], ['security_equipment', 'Peralatan Kawalan Keselamatan'], ['device', 'Device'], ['cleaning_equipment', 'Peralatan Kebersihan'], ['machine', 'Mesin']];
 const KPI_LABEL: Record<string, string> = {
   accuracyPct: 'Ketepatan stok %',
   unauthorised: 'Transaksi tanpa kelulusan',
@@ -70,7 +76,7 @@ const CHARGE_COLUMNS: DtColumn<Charge>[] = [
   { id: 'cause', label: 'Punca', value: (c) => c.cause },
   { id: 'amount', label: 'Jumlah', value: (c) => c.amount, sort: 'money', render: (c) => (c.amount === null ? 'menunggu harga' : `RM${c.amount.toFixed(2)}`) },
   { id: 'period', label: 'Gaji', value: (c) => (c.amount === null ? null : c.period), hideBelow: 1100 },
-  { id: 'status', label: 'Status', value: (c) => c.status, render: (c) => <Chip tone={c.status === 'due' ? 'warn' : 'info'}>{c.status}</Chip> },
+  { id: 'status', label: 'Status', value: (c) => c.status, render: (c) => <Chip tone={c.status === 'due' ? 'warn' : 'info'}>{statusWord(c.status)}</Chip> },
   { id: 'hr', label: 'HR', value: (c) => c.hr?.decision ?? null, hideBelow: 1200 },
 ];
 const CHARGE_FILTERS: DtFilter<Charge>[] = [
@@ -156,6 +162,7 @@ export function InventoryPanel({ items = [] }: { items?: { id: string; label: st
         <OpForm title="Tetapkan simpanan kursus (OGM)" op="buffer" send={send('buffer')} fields={[(items.length ? { k: 'itemId', l: 'Barang', t: 'select', o: items.map((x) => x.id), labels: Object.fromEntries(items.map((x) => [x.id, x.label])) } : { k: 'itemId', l: 'ID barang' }) as Field, { k: 'level', l: 'Paras simpanan', t: 'number' }, { k: 'reason', l: 'Sebab (pengambilan kursus)' }]} />
       )}
       {data.suggestions.length > 0 && <p className="muted small">Cadangan pesanan (bukan automatik): {data.suggestions.map((s) => `${s.name} ${s.s.qty}`).join(', ')}</p>}
+      <StockBalance />
       <h4>Kes pelupusan</h4>
       {data.can.count && <NewDisposal />}
       {data.disposals.map((d) => (
@@ -216,7 +223,7 @@ export function InventoryPanel({ items = [] }: { items?: { id: string; label: st
       {data.can.decide && <OpForm title="Sediakan laporan bulan lepas" op="reportBuild" send={send('reportBuild')} fields={[{ k: 'month', l: 'Bulan (YYYY-MM, kosong = bulan lepas)' }]} />}
       {data.reports.map((r) => (
         <div key={r.id} className="item small">
-          {r.month} <Chip tone={r.status === 'reviewed' ? 'ok' : 'info'}>{r.status}</Chip> {r.openItems.length ? `· ${r.openItems.length} perkara terbuka` : ''}{' '}
+          {r.month} <Chip tone={r.status === 'reviewed' ? 'ok' : 'info'}>{statusWord(r.status)}</Chip> {r.openItems.length ? `· ${r.openItems.length} perkara terbuka` : ''}{' '}
           <button className="btn btn-sm" disabled={act.busy} onClick={() => act.run(() => pdf('reportPdf', r.id), 'Laporan dimuat turun.')}>
             PDF
           </button>
@@ -346,16 +353,30 @@ function NewDisposal() {
     <OpForm
       title="Mohon pelupusan (satu barang)"
       op="disposalRequest"
-      send={(i) => api.inventoryAct('disposalRequest', { storeId: i.storeId, siteId: i.siteId || undefined, lines: [{ itemId: i.itemId || undefined, name: i.name, qty: Number(i.qty), reason: i.reason, condition: i.condition, location: i.location, photo: i.photo }] })}
+      send={(i) =>
+        api.inventoryAct('disposalRequest', {
+          storeId: i.storeId,
+          siteId: i.siteId || undefined,
+          phone: i.phone,
+          zone: i.zone,
+          attachRef: i.attachRef,
+          categories: DISP_CATS.map(([k]) => k).filter((k) => i[`cat_${k}`] === true),
+          lines: [{ itemId: i.itemId || undefined, name: i.name, qty: Number(i.qty), reason: i.reason, condition: i.condition, location: i.location, photo: i.photo }],
+        })
+      }
       fields={[
+        { k: 'phone', l: 'No. telefon' },
+        { k: 'zone', l: 'Zon / tender / negeri' },
+        ...DISP_CATS.map(([k, l]) => ({ k: `cat_${k}`, l: `Kategori: ${l}`, t: 'check' as const })),
         itemField('itemId', 'Barang stor (kosong untuk barang tapak)'),
         { k: 'name', l: 'Nama barang (barang tapak)' },
         { k: 'siteId', l: 'ID tapak (barang tapak)' },
         { k: 'qty', l: 'Kuantiti', t: 'number' },
-        { k: 'reason', l: 'Sebab', t: 'select', o: ['damaged', 'worn_obsolete', 'unsafe', 'not_worth_repairing', 'not_needed', 'unsuitable', 'past_life', 'surplus', 'contract_ended', 'not_for_new_contract'] },
+        { k: 'reason', l: 'Sebab pelupusan', t: 'select', o: DISP_REASONS, ol: DISP_REASON_BM },
         { k: 'condition', l: 'Keadaan sekarang' },
         { k: 'location', l: 'Lokasi' },
         { k: 'photo', l: 'Gambar', t: 'photos' },
+        { k: 'attachRef', l: 'Rujukan borang permohonan (lampiran)' },
       ]}
     />
   );
@@ -369,7 +390,7 @@ function Disposal({ d, can, days }: { d: Board['disposals'][number]; can: Board[
       <strong>{d.ref}</strong> {d.siteName ?? 'stor'} <Chip tone={d.status === 'selesai' ? 'ok' : d.late ? 'crit' : 'warn'}>{DISP_STATUS[d.status] ?? d.status}</Chip>
       {d.daysOpen !== null ? ` · ${d.daysOpen} daripada ${days} hari bekerja` : ''}
       {d.writeOff !== null ? ` · hapus kira RM${d.writeOff} (Kewangan putuskan)` : ''}
-      <div className="muted">{d.lines.map((l) => `${l.n}. ${l.name} x${l.qty} (${l.reason}) ${l.outcome ?? ''} ${l.method ?? ''}`).join(' · ')}</div>
+      <div className="muted">{d.lines.map((l) => `${l.n}. ${l.name} x${l.qty} (${DISP_REASON_BM[l.reason] ?? l.reason}) ${l.outcome ?? ''} ${l.method ? (DISP_METHOD_BM[l.method] ?? l.method) : ''}`).join(' · ')}</div>
       <button className="btn btn-sm" disabled={act.busy} onClick={() => act.run(() => pdf('disposalPdf', d.id), 'Borang pelupusan dimuat turun.')}>
         Borang (PDF)
       </button>
@@ -386,9 +407,11 @@ function Disposal({ d, can, days }: { d: Board['disposals'][number]; can: Board[
         <OpForm
           title="Pilih kaedah"
           op="disposalMethod"
-          send={(i) => api.inventoryAct('disposalMethod', { id: d.id, lines: d.lines.map((l) => ({ n: l.n, method: i.method, destination: i.destination, price: i.price, buyer: i.buyer, contractor: i.contractor, quote: i.quote })) })}
+          send={(i) => api.inventoryAct('disposalMethod', { id: d.id, lines: d.lines.map((l) => ({ n: l.n, method: i.method, destination: i.destination, price: i.price, buyer: i.buyer, contractor: i.contractor, quote: i.quote, doeLicence: i.doeLicence, otherMethod: i.otherMethod })) })}
           fields={[
-            { k: 'method', l: 'Kaedah', t: 'select', o: ['normal_waste', 'recycle', 'third_party', 'sale', 'destroy', 'return_supplier', 'e_waste', 'scheduled_waste'] },
+            { k: 'method', l: 'Kaedah', t: 'select', o: DISP_METHODS, ol: DISP_METHOD_BM },
+            { k: 'doeLicence', l: 'No. lesen DOE (kontraktor e-waste)' },
+            { k: 'otherMethod', l: 'Lain-lain (nyatakan)' },
             { k: 'destination', l: 'Ke mana' },
             { k: 'price', l: 'Harga jualan (RM)', t: 'number' },
             { k: 'buyer', l: 'Pembeli' },
@@ -401,8 +424,28 @@ function Disposal({ d, can, days }: { d: Board['disposals'][number]; can: Board[
         <OpForm
           title="Laksana (baris 1)"
           op="disposalExecute"
-          send={(i) => api.inventoryAct('disposalExecute', { id: d.id, n: line.n, photos: i.photos, marksRemoved: i.marksRemoved, wipeRef: i.wipeRef, witness: i.witnessNo ? { staffNo: i.witnessNo, pin: i.witnessPin } : undefined })}
-          fields={[{ k: 'photos', l: 'Gambar sebelum dan selepas', t: 'photos' }, { k: 'marksRemoved', l: 'Tanda syarikat / klien / kontrak dibuang', t: 'check' }, { k: 'wipeRef', l: 'Rujukan padam data / frekuensi radio' }, { k: 'witnessNo', l: 'No. staf saksi' }, { k: 'witnessPin', l: 'PIN saksi' }]}
+          send={(i) =>
+            api.inventoryAct('disposalExecute', {
+              id: d.id,
+              n: line.n,
+              photos: i.photos,
+              marksRemoved: i.marksRemoved,
+              wipeRef: i.wipeRef,
+              witnesses: [
+                { staffNo: i.witnessNo, pin: i.witnessPin },
+                { staffNo: i.witness2No, pin: i.witness2Pin },
+              ],
+            })
+          }
+          fields={[
+            { k: 'photos', l: 'Gambar sebelum dan selepas', t: 'photos' },
+            { k: 'marksRemoved', l: 'Logo & tag syarikat / klien / kontrak dipotong', t: 'check' },
+            { k: 'wipeRef', l: 'Rujukan padam data / frekuensi radio' },
+            { k: 'witnessNo', l: 'Saksi 1: no. staf' },
+            { k: 'witnessPin', l: 'Saksi 1: PIN' },
+            { k: 'witness2No', l: 'Saksi 2: no. staf' },
+            { k: 'witness2Pin', l: 'Saksi 2: PIN' },
+          ]}
         />
       )}
       {(d.status === 'pelaksanaan' || d.status === 'bukti') && (
@@ -439,6 +482,88 @@ const MATCH_FILTERS: DtFilter<MatchRow>[] = [
     ],
   },
 ];
+
+type Balance = { companyName: string; asAt: string; rows: { itemId: string; itemCode: string; description: string; qty: number | null; uom: string | null; loose: number | null; rate: number | null; sqty: number; suom: string }[]; totalItems: number; totalSqty: number };
+
+/** Stock Qty Balance with Multi-UOM laid out as in SQL Account (2 Dec 2026), as at any past date, PDF or Excel. */
+function StockBalance() {
+  const act = useAction();
+  const [f, setF] = useState({ asAt: '', group: '', q: '', hideZero: false });
+  const [data, setData] = useState<Balance | null>(null);
+  const input = () => ({ asAt: f.asAt || undefined, group: f.group || undefined, q: f.q || undefined, hideZero: f.hideZero });
+  const file = async (op: string, type: string) => {
+    const p = (await api.inventoryAct(op, input())) as { name: string; base64: string };
+    await saveFile(p.name, `data:${type};base64,${p.base64}`);
+    return p;
+  };
+  const n = (v: number | null) => (v === null ? '' : v.toLocaleString('en-US', { maximumFractionDigits: 3 }));
+  return (
+    <>
+      <h4>Stock Qty Balance (multi-UOM, susun atur SQL Account)</h4>
+      <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'flex-end' }}>
+        <Named label="Setakat tarikh"><input className="input" type="date" aria-label="Setakat tarikh" value={f.asAt} onChange={(e) => setF({ ...f, asAt: e.target.value })} /></Named>
+        <Named label="Kumpulan stok">
+          <select className="select" aria-label="Kumpulan stok" value={f.group} onChange={(e) => setF({ ...f, group: e.target.value })}>
+            <option value="">Semua</option>
+            <option value="UNIFORM">Uniform</option>
+            <option value="EQUIPMENT">Peralatan pengawal</option>
+            <option value="DEVICE">Peranti</option>
+            <option value="PATROL_DEVICE">Peranti rondaan</option>
+            <option value="CLEANING">Kebersihan</option>
+          </select>
+        </Named>
+        <Named label="Cari barang"><input className="input" style={{ width: 140 }} aria-label="Cari barang" value={f.q} onChange={(e) => setF({ ...f, q: e.target.value })} /></Named>
+        <label className="small">
+          <input type="checkbox" checked={f.hideZero} onChange={(e) => setF({ ...f, hideZero: e.target.checked })} /> Sembunyi baki sifar
+        </label>
+        <button className="btn btn-sm" disabled={act.busy} onClick={() => act.run(async () => setData((await api.inventoryAct('balance', input())) as Balance), 'Baki stok dimuatkan.')}>
+          Papar
+        </button>
+        <button className="btn btn-sm" disabled={act.busy} onClick={() => act.run(() => file('balancePdf', 'application/pdf'), 'Laporan dimuat turun.')}>
+          PDF
+        </button>
+        <button className="btn btn-sm" disabled={act.busy} onClick={() => act.run(() => file('balanceXlsx', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'), 'Excel dimuat turun.')}>
+          Excel
+        </button>
+      </div>
+      {data && (
+        <div style={{ overflowX: 'auto' }}>
+          <div className="muted small">
+            {data.companyName} · setakat {dateLabel(data.asAt)} · {data.totalItems} barang · jumlah {n(data.totalSqty)}
+          </div>
+          <table className="table small" data-anchor="stock-balance">
+            <thead>
+              <tr>
+                <th>Item Code</th>
+                <th>Description</th>
+                <th style={{ textAlign: 'right' }}>Qty</th>
+                <th>UOM</th>
+                <th style={{ textAlign: 'right' }}>Loose Qty</th>
+                <th style={{ textAlign: 'right' }}>x Rate</th>
+                <th style={{ textAlign: 'right' }}>= SQty</th>
+                <th>S.UOM</th>
+              </tr>
+            </thead>
+            <tbody>
+              {data.rows.map((r) => (
+                <tr key={r.itemId}>
+                  <td>{r.itemCode}</td>
+                  <td>{r.description}</td>
+                  <td style={{ textAlign: 'right' }}>{n(r.qty)}</td>
+                  <td>{r.uom ?? ''}</td>
+                  <td style={{ textAlign: 'right' }}>{n(r.loose)}</td>
+                  <td style={{ textAlign: 'right' }}>{n(r.rate)}</td>
+                  <td style={{ textAlign: 'right' }}>{n(r.sqty)}</td>
+                  <td>{r.suom}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </>
+  );
+}
 
 function Match() {
   const { data } = useLoad(() => api.inventoryAct('match', {}).catch(() => null) as Promise<{ rows: { ref: string; line: string; problem: string }[]; dataAsAt: string } | null>, []);

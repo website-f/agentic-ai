@@ -115,6 +115,7 @@ import type { Quotation } from "./types";
 import type { Severity } from "./types";
 import type { Shift } from "./types";
 import type { ShiftStructure } from "./types";
+import { postShiftTimes } from "./site-hours";
 import type { Site } from "./types";
 import type { SiteRisk } from "./types";
 import type { Tender } from "./types";
@@ -375,6 +376,8 @@ const STRUCTURES: Record<ShiftStructure, [string, string][]> = {
   C: [['07:00', '19:00']],
   D: [['19:00', '07:00']],
   E: [['08:00', '17:00']],
+  // Own hours: the post's own times (postShiftTimes).
+  X: [],
 };
 
 const MASTER_SEED = 20261024;
@@ -789,6 +792,8 @@ export function generateDataset(opts: SeedOptions): Dataset {
     actingHeads: [],
     siteKeys: [],
     webSessions: [],
+    signInChecks: [],
+    siteDeviceLinks: [],
     archiveKeep: [],
     lostItems: [],
     mandatoryLeave: [],
@@ -915,9 +920,9 @@ export function generateDataset(opts: SeedOptions): Dataset {
     itRentalRates: [],
     itAssetInspections: [],
     itOperationalReceipts: [],
-    itCleanupNominations: [], itCleanupArchives: [], itCleanupReceipts: [], itCleanupPlanBindings: [], orgEvents: [], orgTasks: [], orgNotices: [], orgImports: [], orgImportOks: [], problemReports: [], archiveFiles: [], assistantMemory: [], accountRequests: [], receiptMarks: [], hrLists: [], cosCover: [], consentGates: [], pdpaInbox: [], pdpaPurgeOks: [], fwMoves: [], hostelNeeds: [], hostelRecs: [], stayRequests: [], ssRecs: [], itPolicyRecs: [], armsPolicyRecs: [], officeAmRecs: [], kdnRecs: [], toolboxRecs: [], inventoryRecs: [], amRentalRecs: [], groupMonthRecs: [], dutyRegisterRecs: [], fwGapRecs: [], integrityRecs: [], orgLines: [], postChanges: [], postNotes: [], postSectors: [], postPlans: [], coachSigns: [], leadTracks: [], postHandovers: [], sharedLogins: [], sharedLoginKinds: [], requestTypeSwitches: [], orgUnits: [], attendanceImports: [], attendanceDays: [], attendanceMatches: [],
+    itCleanupNominations: [], itCleanupArchives: [], itCleanupReceipts: [], itCleanupPlanBindings: [], orgEvents: [], orgTasks: [], orgNotices: [], orgImports: [], orgImportOks: [], problemReports: [], archiveFiles: [], assistantMemory: [], accountRequests: [], receiptMarks: [], hrLists: [], cosCover: [], consentGates: [], pdpaInbox: [], pdpaPurgeOks: [], fwMoves: [], hostelNeeds: [], hostelRecs: [], stayRequests: [], ssRecs: [], itPolicyRecs: [], armsPolicyRecs: [], officeAmRecs: [], kdnRecs: [], toolboxRecs: [], inventoryRecs: [], amRentalRecs: [], groupMonthRecs: [], dutyRegisterRecs: [], clockFiles: [], clockNumbers: [], fwGapRecs: [], fwMedicalClaims: [], integrityRecs: [], orgLines: [], postChanges: [], postNotes: [], postSectors: [], postPlans: [], coachSigns: [], leadTracks: [], postHandovers: [], sharedLogins: [], sharedLoginKinds: [], requestTypeSwitches: [], orgUnits: [], attendanceImports: [], attendanceDays: [], attendanceMatches: [],
     itMetricStreams: [], itMetricReceipts: [], itMetricTargets: [], itMetricCalendars: [],
-    cleaningSites: [], cleaningDays: [], cleaningStock: [], siteKits: [], dutyPlans: [], guardTerms: [],
+    cleaningSites: [], cleaningDays: [], cleaningStock: [], siteKits: [], dutyPlans: [], dutyMarks: [], guardTerms: [],
     itPurchaseFinanceAuthorities: [], itProcurementPackets: [], itProcurementReceipts: [],
     itRentalCorrectionRequests: [], itRentalCorrectionReviews: [], itRentalReplacements: [], itRentalReplacementPayments: [], itRentalCorrectionReceipts: [],
     hrItRequests: [], hrItApprovals: [], hrItDelegations: [], hrItAuthorityMappings: [], hrItReceipts: [],
@@ -938,6 +943,10 @@ export function generateDataset(opts: SeedOptions): Dataset {
     delegations: [],
     criticalRoles: [],
     legalHolds: [],
+    locationHolds: [],
+    companyJobPages: [],
+    creditTemplates: [],
+    siteRunbooks: [],
     legalHoldVersions: [],
     creditLoans: [],
     creditDefaults: [],
@@ -1246,7 +1255,7 @@ export function generateDataset(opts: SeedOptions): Dataset {
     }
     const slots: Slot[] = [];
     for (const post of companyPosts) {
-      for (const [start, end] of STRUCTURES[post.shiftStructure]) {
+      for (const [start, end] of post.shiftStructure === 'X' ? postShiftTimes(post) : STRUCTURES[post.shiftStructure]) {
         for (let k = 0; k < post.guardsPerShift; k++) slots.push({ post, start, end });
       }
     }
@@ -3514,7 +3523,7 @@ export function generateDataset(opts: SeedOptions): Dataset {
     {
       id: 'u-tender-watcher',
       name: 'Tender watcher',
-      title: 'System: reads the public pages of the tender sites Marketing allowed and lists guarding notices',
+      title: 'System: reads the public pages of the tender sites the Director Office allowed and lists guarding notices',
       role: 'pwvsb_officer',
       integration: 'tender_watcher',
       companyIds: [],
@@ -8517,6 +8526,12 @@ export function generateDataset(opts: SeedOptions): Dataset {
       salePrice: null,
     });
     ds.stockItems.push(part(1, 'Epaulette (pair)', null, 40), part(2, 'Badge', null, 60), part(3, 'Belt', null, 25), part(4, 'Safety shoes', '8', 12), part(5, 'Cap', 'M', 30));
+    // SQL Account's multi-UOM (Fauzan, 2 Dec 2026, the Stock Qty Balance report): synthetic items counted in a base unit
+    // with a bigger unit and its rate, so the report shows its Qty, UOM, x Rate and SQty columns in the test version.
+    ds.stockItems.push(
+      { id: `stk-${GOV_OPS_COMPANY_ID}-uom-1`, companyId: GOV_OPS_COMPANY_ID, sku: 'GW-EQ-BATON', name: 'Batton Light', kind: 'EQUIPMENT', size: null, onHand: 72, reorderAt: 12, uom: 'UNIT', multiUom: 'BULK', multiRate: 12 },
+      { id: `stk-${GOV_OPS_COMPANY_ID}-uom-2`, companyId: GOV_OPS_COMPANY_ID, sku: 'GW-CL-GLOVE', name: 'Sarung Tangan Getah', kind: 'CLEANING', size: null, onHand: 30, reorderAt: 12, consumable: true, uom: 'PSG', multiUom: 'DZN', multiRate: 12, brand: 'TEMPATAN' },
+    );
     ds.stockItems.push({
       id: `stk-${GOV_OPS_COMPANY_ID}-set-1`,
       companyId: GOV_OPS_COMPANY_ID,
@@ -9173,8 +9188,8 @@ export function generateDataset(opts: SeedOptions): Dataset {
         dataKinds: 'Name, staff number, GPS location while clocked in, photo',
         purpose: 'Record working hours and place of work',
         basis: 'CONSENT',
-        retentionDays: 90,
-        disposal: 'Location points deleted after 90 days',
+        retentionDays: 365,
+        disposal: 'Location points deleted after 12 months unless a hold keeps them',
       }),
       item(2, {
         activity: 'Staff face sign-in (mock)',

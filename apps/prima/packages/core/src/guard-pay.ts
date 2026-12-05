@@ -41,6 +41,8 @@ export interface GuardPayItem {
 
 export interface GuardPayLine {
   calculationVersion?: number;
+  /** Decided discipline records with a signed letter that a penalty may be taken against (Fauzan, 3 Dec 2026). */
+  penaltyRecords?: { id: Id; date: IsoDate; step: string; note: string }[];
   /** Holds are calculation/data problems, distinct from advisory legal flags. */
   holds?: string[];
   /** Part O exception list (unverified duties, roster leave not backed by a leave record): shown, never holding the line. */
@@ -246,8 +248,8 @@ export interface GuardPayAdvance {
   period: string;
   payOn: IsoDate;
   amount: number;
-  /** How the OM set it: one guard, or in bulk for a site, a zone (branch) or a region. */
-  basis: 'guard' | 'site' | 'zone' | 'region';
+  /** How the OM set it: one guard, or in bulk for a site, a zone (branch), a region or all the company's guards. */
+  basis: 'guard' | 'site' | 'zone' | 'region' | 'company';
   basisLabel: string;
   batchId: Id;
   /** The site the guard works at, for the approver (Operations Director for private, OGM for government). */
@@ -633,8 +635,17 @@ export function buildGuardPayLine(i: GuardPayInput): GuardPayLine {
     // A month not over yet only deducts the unpaid leave already approved; the rest is counted at month end.
     const short = Math.max(0, full - normalDays - paidLeaveDays - paidHolidays);
     unpaidDays = i.monthOpen ? Math.min(unpaidLeaveDays, full) : a.deductShortDays === false ? Math.min(unpaidLeaveDays + holidaysLost.length, full) : short;
-    add('Basic pay', 'basic', null, null, null, a.basicMonthly);
-    add('Days not worked (unpaid)', 'unpaid', unpaidDays, 'day', -daily, -Math.min(a.basicMonthly, unpaidDays * daily));
+    if (a.dailyRate && a.dailyRate > 0) {
+      // A daily-rated guard (gap list, 3 Dec 2026): each day paid at the daily rate, in place of the monthly basic.
+      daily = a.dailyRate;
+      hourly = daily / a.normalHoursPerDay;
+      const paidDays = Math.max(0, Math.min(full, normalDays + paidLeaveDays + paidHolidays));
+      unpaidDays = 0;
+      add('Daily pay', 'basic', paidDays, 'day', a.dailyRate, paidDays * a.dailyRate);
+    } else {
+      add('Basic pay', 'basic', null, null, null, a.basicMonthly);
+      add('Days not worked (unpaid)', 'unpaid', unpaidDays, 'day', -daily, -Math.min(a.basicMonthly, unpaidDays * daily));
+    }
     // The last ordinary days past the room are the rest days worked.
     const restSet = new Set(ordinaryDates.slice(ordinaryDates.length - restDays));
     type Cat = 'normal' | 'rest' | 'holiday';
@@ -707,6 +718,22 @@ export function buildGuardPayLine(i: GuardPayInput): GuardPayLine {
   } else if (worked.size) {
     flags.push('No pay formula is set for the main site: ACT must set one before this line can be paid');
   }
+  // Pay items JA pays that Prima now pays too (gap list, 3 Dec 2026, card "Yes, build all six"). They are pay, not hours,
+  // so they never enter the hours check above.
+  if (f) {
+    const a = f.amounts;
+    const share = full > 0 ? Math.max(0, Math.min(1, (full - unpaidDays) / full)) : 1;
+    if (a.fixedOtHoursPerMonth && a.fixedOtHoursPerMonth > 0 && hourly > 0) {
+      const h = r2(a.fixedOtHoursPerMonth * share);
+      add('Fixed overtime', 'ot', h, 'hour', hourly * a.otNormalRate, h * hourly * a.otNormalRate);
+    }
+    if (a.foreignFixedHours && a.foreignFixedHours.hoursPerMonth > 0 && p.nationality !== 'MY') {
+      const h = r2(a.foreignFixedHours.hoursPerMonth * share);
+      add('Fixed hour pay (non-Malaysian)', 'ot', h, 'hour', a.foreignFixedHours.ratePerHour, h * a.foreignFixedHours.ratePerHour);
+    }
+    const day31 = `${i.period}-31`;
+    if (a.pay31stDay && worked.has(day31) && daily > 0 && !holidaySet.has(day31)) add('31st day pay', 'rest_day', 1, 'day', daily, daily);
+  }
   if (hours && !hours.match)
     holds.push(
       hours.paid > hours.recorded
@@ -715,6 +742,10 @@ export function buildGuardPayLine(i: GuardPayInput): GuardPayLine {
     );
   const extra = i.kept?.extra ?? [];
   for (const x of extra) add(x.label, 'extra', null, null, null, x.amount);
+  // Penalties are allowed against a decided discipline record (Fauzan, 3 Dec 2026), but EA s.24 allows no penalty
+  // deductions from wages and RBA and IWAY clients audit fines: a labour law flag for the CEO on every such line.
+  if (extra.some((x) => x.amount < 0 && /\(discipline record /.test(x.label)))
+    flags.push('Penalty taken from pay: EA s.24 allows no penalty deductions from wages, and RBA and IWAY audits look for fines (labour law flag for the CEO).');
   const advances = (i.advances ?? []).filter((x) => x.paid);
   for (const x of advances) add(`Advance paid ${x.payOn}`, 'advance', null, null, null, -x.amount);
 

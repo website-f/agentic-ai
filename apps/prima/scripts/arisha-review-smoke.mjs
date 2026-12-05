@@ -93,16 +93,16 @@ try {
     try {
       let q = await queue(r.page), card = q.locator('article').filter({ hasText: 'CI synthetic checkpoint' });
       await status(card, 'submitted');
-      assert.equal(await card.getByRole('button', { name: 'I reviewed — save this change' }).count(), 0, 'ACT must not gain operational save authority');
+      assert.equal(await card.getByRole('button', { name: 'I reviewed, save this change' }).count(), 0, 'ACT must not gain operational save authority');
       await q.getByRole('button', { name: 'Close', exact: true }).click();
       assert.equal(await q.locator('article').count(), 0, 'Close clears visible review data');
       await queue(r.page);
       await r.page.evaluate(() => localStorage.setItem('prima-demo-user', 'u-fauzan')); await r.page.reload(); await dismissGate(r.page);
       q = await queue(r.page); card = q.locator('article').filter({ hasText: 'CI synthetic checkpoint' });
-      r.page.once('dialog', d => d.dismiss()); await card.getByRole('button', { name: 'I reviewed — save this change' }).click();
+      r.page.once('dialog', d => d.dismiss()); await card.getByRole('button', { name: 'I reviewed, save this change' }).click();
       await status(card, 'submitted'); assert.equal(await logCount(r.page, 'arishaCommit'), 0, 'Cancel must not save');
       r.page.on('dialog', d => d.accept());
-      await card.getByRole('button', { name: 'I reviewed — save this change' }).evaluate(button => { button.click(); button.click(); });
+      await card.getByRole('button', { name: 'I reviewed, save this change' }).evaluate(button => { button.click(); button.click(); });
       await status(card, 'committed'); assert.equal(await logCount(r.page, 'arishaCommit'), 1, 'Repeated clicks must produce one save');
       await r.page.reload(); await dismissGate(r.page); q = await queue(r.page);
       await status(q.locator('article').filter({ hasText: 'CI synthetic checkpoint' }), 'committed');
@@ -119,7 +119,7 @@ try {
       await status(card, 'returned'); assert.equal(await logCount(f.page, 'arishaResubmit'), 0);
       f.page.on('dialog', d => d.accept()); await card.getByRole('button', { name: 'Resubmit for review' }).click();
       await status(card, 'submitted'); assert.equal(await logCount(f.page, 'arishaResubmit'), 1);
-      await card.getByRole('button', { name: 'I reviewed — save this change' }).click(); await status(card, 'committed');
+      await card.getByRole('button', { name: 'I reviewed, save this change' }).click(); await status(card, 'committed');
       assert.equal(await logCount(f.page, 'arishaCommit'), 1);
       // The implicit label includes descendant option text, so exact 'Company'
       // is not a stable accessible-name match. Scope to this two-select form.

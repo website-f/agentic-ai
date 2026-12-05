@@ -89,7 +89,7 @@ const DOTTED: Record<string, { to: string; what: string }[]> = {
   admin_exec: [{ to: 'hr', what: 'People desk: HR records, leave and claims follow HR' }],
   ops_regional: [{ to: 'company_manager', what: "Each company's guards, sites and clients; the company controls" }],
   ops_om: [{ to: 'company_manager', what: "Each company's guards, sites and clients; the company controls" }],
-  patrol_officer: [{ to: 'company_manager', what: 'A shared officer works for every company they patrol; pay is split by guards' }],
+  patrol_officer: [{ to: 'company_manager', what: 'A shared officer works for every company they patrol; Guard pay shows each company\'s share by its guards' }],
   cms: [{ to: 'company_manager', what: 'Monitors only; the company controls' }],
   hr: [{ to: 'company_manager', what: "Enters HR records for each company's office staff" }],
   finance_leader: [{ to: 'company_manager', what: 'Serves the companies the FD assigns to the team' }],
@@ -283,7 +283,7 @@ export interface PostPlan {
 
 export type { PostSector } from './sectors';
 
-export const STAFF_POSTS_MISSING = 'Setting staff posts is not installed in this database yet (module staff-posts-v1, run after accounts-access-v1).';
+export const STAFF_POSTS_MISSING = 'Setting staff posts is not switched on yet. Ask IT (module staff-posts-v1, after accounts-access-v1).';
 
 const STATES = [...new Set(REGIONS.flatMap((r) => r.states))];
 const tidy = (v: unknown) => (typeof v === 'string' ? v.replace(/\s+/g, ' ').trim() : '');

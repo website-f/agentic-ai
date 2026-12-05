@@ -197,8 +197,8 @@ describe('Resort front desk (hotel practice)', () => {
     const r = await row(svc, rx, bk.id);
     expect(r.roomNos).toEqual(['R01']);
     expect(r.foreign).toBe(true);
-    // 2 nights x RM180 = 360; 8% = 28.80; tourism RM10 x 2; Pahang fee RM3 x 2.
-    expect(r.bill).toEqual({ room: 360, extras: 0, sst: 28.8, tourism: 20, stateFee: 6, total: 414.8 });
+    // 2 nights x RM180 = 360; no service tax (under the SST threshold, Fauzan 2 Dec 2026); tourism RM10 x 2; Pahang fee RM3 x 2.
+    expect(r.bill).toEqual({ room: 360, extras: 0, sst: 0, tourism: 20, stateFee: 6, total: 386 });
     // A second guest cannot be put in the same room.
     const bk2 = await walkIn(svc, rx, { guest: 'Walk-in 2 (test)' });
     await expect(svc.amExtras.act(rx, 'booking', 'step', bk2.id, { step: 'checkin', idType: 'MYKAD', idNo: '900101-06-0000 (test)', nationality: 'Malaysia', roomNos: 'R01' })).rejects.toThrow(/already has a guest/);
@@ -216,8 +216,8 @@ describe('Resort front desk (hotel practice)', () => {
     await expect(svc.amExtras.act(rx, 'booking', 'step', bk.id, { step: 'charge', what: 'Dinner (test)', amount: -50 })).rejects.toThrow(/Say why/);
     await svc.amExtras.act(rx, 'booking', 'step', bk.id, { step: 'charge', what: 'Dinner (test)', amount: -20, reason: 'Charged one meal too many (test)' });
     let r = await row(svc, rx, bk.id);
-    // Malaysian guest: no tourism tax. (360 + 30) x 8% = 31.20; fee 6.
-    expect(r.bill).toEqual({ room: 360, extras: 30, sst: 31.2, tourism: 0, stateFee: 6, total: 427.2 });
+    // Malaysian guest: no tourism tax; no service tax; fee 6.
+    expect(r.bill).toEqual({ room: 360, extras: 30, sst: 0, tourism: 0, stateFee: 6, total: 396 });
     await expect(svc.amExtras.act(rx, 'booking', 'step', bk.id, { step: 'checkout' })).rejects.toThrow(/still due/);
     await svc.amExtras.act(rx, 'booking', 'step', bk.id, { step: 'pay', amount: r.balance, method: 'CARD', ref: 'CARD-1 (test)' });
     await svc.amExtras.act(rx, 'booking', 'step', bk.id, { step: 'checkout' });

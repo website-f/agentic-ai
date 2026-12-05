@@ -6,7 +6,7 @@ import { registerWorkKpiAdapter } from './work-kpi';
  *
  * - Writing the advert: from the head's signature that opens the post to HR's first submission for approval.
  * - Rework: from a return to the next submission.
- * - Posting by hand: from the approval to the first post HR records (social publishing is switched off).
+ * - Posting by hand: from the approval to the first post HR records (Facebook and LinkedIn may also post by themselves).
  * The approval itself is never timed. A post HR records by hand is not checked by Prima, so it is not evidence.
  */
 registerWorkKpiAdapter({

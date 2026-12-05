@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest';
-import { MemoryStore, PrimaService, generateDataset, myt, type AutoReport } from '../src';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { MemoryStore, PrimaService, RULES, generateDataset, myt, type AutoReport } from '../src';
 
 // Weekly reports made by Prima (Fauzan, 29 Nov 2026: "Can we build known gap"; rule RPT-AUTO-WEEKLY). Each covers the
 // 7 days before its due day, is made on the due day and is sent by Prima the day after if the owner has not. Synthetic data.
@@ -15,6 +15,11 @@ type Mine = { reports: Row[] };
 type View = { sectionsList: { title: string; lines: string[] }[] };
 
 describe('Weekly reports made by Prima', () => {
+  // Off by rule since 2 Dec 2026 (Fauzan: "Rpt make it once a month"); these tests switch it on to keep the code checked.
+  const weekly = RULES.autoReportsWeekly.value as { on: boolean };
+  beforeAll(() => { weekly.on = true; });
+  afterAll(() => { weekly.on = false; });
+
   it('makes the company weekly operations report for the 7 days before its due day, in the words of a week', async () => {
     // Friday 4 Dec 2026 is the due day of week 49 for the weekly operations report (due on Friday).
     const { svc } = fresh('2026-12-04');
@@ -98,5 +103,14 @@ describe('Weekly reports made by Prima', () => {
     const w = l.reports.filter((x) => x.every === 'weekly');
     expect(w.some((x) => x.id === 'ops-weekly' && x.primaParts.includes('Client complaints'))).toBe(true);
     expect(w.some((x) => x.id === 'group-ceo-weekly')).toBe(true);
+  });
+});
+
+describe('Weekly reports switched off (Fauzan, 2 Dec 2026)', () => {
+  it('makes no weekly report while rule RPT-AUTO-WEEKLY is off', async () => {
+    expect(RULES.autoReportsWeekly.value.on).toBe(false);
+    const { svc } = fresh('2026-12-04');
+    const mine = (await svc.autoReportAct(await svc.user('u-cm-sasa'), 'mine', {})) as Mine;
+    expect(mine.reports.filter((r) => r.every === 'weekly')).toEqual([]);
   });
 });

@@ -5,6 +5,7 @@ import type { Person } from "./types";
 import type { User } from "./types";
 import { isCompanySecretary } from "./central-admin";
 import { registeredWallsOf } from "./walls";
+import { RULES } from "./rules";
 
 
 
@@ -162,6 +163,15 @@ export function isOwnerAdmin(user: User): boolean {
   return !user.integration && user.opsTier === 'ceo' && (user.role === 'director' || user.role === 'pwvsb_officer');
 }
 
+/**
+ * Who takes the COO's steps (Fauzan, 3 Dec 2026: "OD cover or ceo cover"): the COO, or the Operations Director or the
+ * CEO named in an approved delegation line for the post "COO" in force today (`actingCoo`, set at sign-in). The usual
+ * checks still apply: nobody approves their own work, and every step names who took it.
+ */
+export function actsAsCoo(user: User): boolean {
+  return !user.integration && (user.opsTier === 'coo' || !!user.actingCoo);
+}
+
 /** The head of ACT (Audit, Compliance and Transformation) sees everything, to audit it (Fauzan, 28 Oct 2026). */
 export function isActHead(user: User): boolean {
   return user.role === 'pwvsb_officer' && user.department === 'audit' && user.actRole === 'lead';
@@ -195,7 +205,7 @@ export function seesArmsDetail(user: User): boolean {
   return (
     user.department === 'arms_control' ||
     user.department === 'cms' ||
-    user.opsTier === 'coo' ||
+    actsAsCoo(user) ||
     user.opsTier === 'ceo' ||
     user.leadership === 'chairman' ||
     user.leadership === 'vice_chairman' ||
@@ -254,6 +264,8 @@ export function hasOwnStaffRecord(user: User): boolean {
 
 /** Marketing department staff: the Manager, the Deputy and the Tender Executives (Fauzan, 22-23 Nov 2026). */
 export function isMarketing(user: User): boolean {
+  // While the Marketing desk is paused (rule TENDER-COMPANY-ONLY) its staff have no tender reach at all.
+  if (RULES.tenderCompanyOnly.value.on) return false;
   return user.role === 'pwvsb_officer' && user.department === 'marketing' && !!user.marketingRole;
 }
 
@@ -298,9 +310,12 @@ export function can(user: User, grants: AuthorityGrant[], today: IsoDate, action
     const lead = isGroupLeader(user);
     if (action === 'view') return gs.length > 0;
     // Tenders and quotations: group leadership and the Director Office administrator's line of work.
-    if (action === 'commercial.view') return gs.length > 0 && (lead || user.department === 'director_office' || isMarketing(user));
-    // The Marketing desk prepares and lodges tenders for the companies it is granted (Fauzan, 23 Nov 2026).
-    if (action === 'tender.work') return gs.length > 0 && isMarketing(user);
+    // Rule TENDER-COMPANY-ONLY (Fauzan, 1 Dec 2026): the Marketing department is switched off; the Director Office stays.
+    const companyOnly = RULES.tenderCompanyOnly.value.on;
+    if (action === 'commercial.view') return gs.length > 0 && (lead || user.department === 'director_office' || (!companyOnly && isMarketing(user)));
+    // The Marketing desk prepares and lodges tenders for the companies it is granted (Fauzan, 23 Nov 2026); paused
+    // while tender work sits inside each company.
+    if (action === 'tender.work') return gs.length > 0 && isMarketing(user) && !companyOnly;
     // P78: the owner prepares like the company's admin team (leads, tenders, quotations); approving stays with the
     // company manager ('commercial.approve'), and nobody approves a quotation they prepared.
     if (action === 'commercial.prepare' && isOwnerAdmin(user)) return gs.length > 0;
@@ -369,6 +384,11 @@ export function assertCan(user: User, grants: AuthorityGrant[], today: IsoDate, 
   if (!can(user, grants, today, action, companyId, siteId)) throw new AccessDenied(action, companyId);
 }
 
+/** The pilot stand-ins (rule PILOT-IT `shortcuts`); off since 2 Dec 2026, the sign-in gate stays. */
+export function pilotShortcuts(): boolean {
+  return RULES.pilot.value.on && RULES.pilot.value.shortcuts;
+}
+
 /**
  * Pilot phase (Fauzan, 28 Oct 2026, rule PILOT-IT): only the IT department, the COO and the CEO are on the system.
  * Everyone else is not part of it yet.
@@ -377,7 +397,7 @@ export function inPilot(user: User): boolean {
   if (user.integration) return false;
   // Who starts with the IT pilot (Fauzan, 28 Oct 2026): the IT team, the COO, the CEO, the ACT head, the HR
   // administrator and the Finance Director, so each learns how it works and runs it.
-  if (user.department === 'it' || user.opsTier === 'coo' || user.opsTier === 'ceo') return true;
+  if (user.department === 'it' || actsAsCoo(user) || user.opsTier === 'ceo') return true;
   if (user.department === 'audit') return user.actRole === 'lead';
   if (user.department === 'hr') return true;
   return user.leadership === 'finance_director';
@@ -439,6 +459,8 @@ export function seesHrLegal(user: User): boolean {
 /** HR database wall: full IC or passport numbers. HR, the HR Director (Chief of Staff and Deputy) and the CEO. */
 export function seesStaffIds(user: User): boolean {
   if (user.integration) return false;
+  // The System Developer and Integrator keys in staff records with their IC (Fauzan, 1 Dec 2026); never salary accounts.
+  if (user.dataLoader) return true;
   return (user.role === 'pwvsb_officer' && user.department === 'hr') || isHrDirector(user) || user.opsTier === 'ceo';
 }
 
@@ -472,7 +494,7 @@ export function seesStaffNumbersOf(user: User, companyId: string, which: 'ids' |
 export function readsStatutoryForPayroll(user: User): boolean {
   if (user.integration || user.role === 'guard' || user.role === 'site_device') return false;
   if ((user.role === 'pwvsb_officer' && user.department === 'hr') || isHrDirector(user) ||
-      (user.role === 'pwvsb_officer' && user.opsTier === 'coo')) return false;
+      (user.role === 'pwvsb_officer' && actsAsCoo(user))) return false;
   return user.leadership === 'finance_director' || isFinanceStaff(user);
 }
 
@@ -569,6 +591,8 @@ export function dataWalls(user: User): DataWall[] {
   if (assetRole(user) || actRole(user)) out.push('asset_read');
   // ACT audits Asset Management; it never changes its records, ACT head included.
   if (assetRole(user) && user.department !== 'audit') out.push('asset_write');
+  // The System Developer and Integrator loads Asset Management units and assets too (Fauzan, 1 Dec 2026).
+  if (user.dataLoader && !user.integration) for (const w of ['asset_read', 'asset_write'] as const) if (!out.includes(w)) out.push(w);
   if (actRole(user)) out.push('act');
   if (actRole(user) === 'act') out.push('act_staff');
   if (!user.integration && user.role === 'pwvsb_officer' && user.department === 'hr') out.push('pay_read');

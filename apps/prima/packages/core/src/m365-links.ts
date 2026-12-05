@@ -86,7 +86,7 @@ export const M365_LINKS: readonly M365Link[] = [
     title: 'Planner tasks',
     bm: 'Tugas kerja jarak jauh dan cawangan selari dengan Microsoft Planner.',
     en: 'Remote and branch work tasks stay in step with Microsoft Planner.',
-    needs: 'Planner changes into Prima are built: a signed sender with its own feed key and secret. Sending Prima tasks out to Planner is not built yet.',
+    needs: 'Both ways are built. Planner to Prima: a signed sender with its own feed key and secret. Prima to Planner: an app with Tasks.ReadWrite.All (admin consent), the approved plan id and PLANNER_OUT_ENABLED=true with the owner\'s go (planned for January 2027).',
     doc: 'docs/M365_PLANNER_LINK.md',
   },
   {

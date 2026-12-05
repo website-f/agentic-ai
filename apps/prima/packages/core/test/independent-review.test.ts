@@ -120,7 +120,7 @@ describe('independent payroll review regressions', () => {
     const om=await svc.user('u-om-klang'), hr=await svc.user('u-pwvsb-hr'), prep = await guardPayPrep(svc), fin=await svc.user('u-fd'), coo=await svc.user('u-coo');
     const b=await svc.guardAdvances(om,{companyId:'co-arsh'});
     const target=b.choices.guards[0];
-    await svc.setGuardAdvances(om,{companyId:'co-arsh',period:'2026-10',basis:'guard',ref:target.id,amount:100,payOn:'2026-10-20',reason:'Synthetic review advance'});
+    await svc.setGuardAdvances(om,{companyId:'co-arsh',period:'2026-10',basis:'guard',ref:target.id,amount:200,payOn:'2026-10-20',reason:'Synthetic review advance'});
     const a=(await svc.guardAdvances(om,{companyId:'co-arsh',period:'2026-10'})).advances.find(x=>x.personId===target.id)!;
     const approver=await svc.user(a.approverTier==='ogm'?'u-ogm':'u-opsdir');
     await svc.approveGuardAdvances(approver,[a.id],'Synthetic approval');
@@ -260,7 +260,7 @@ describe('payroll repair boundaries', () => {
     const om = await svc.user('u-om-klang'), hr = await svc.user('u-pwvsb-hr'), prep = await guardPayPrep(svc), coo = await svc.user('u-coo'), fin = await svc.user('u-fd');
     const board = await svc.guardAdvances(om, { companyId: 'co-arsh' });
     const chosen = board.choices.guards.slice(0, 2);
-    for (const p of chosen) await svc.setGuardAdvances(om, { companyId: 'co-arsh', period: '2026-10', basis: 'guard', ref: p.id, amount: 100, payOn: '2026-10-20', reason: 'Synthetic advance' });
+    for (const p of chosen) await svc.setGuardAdvances(om, { companyId: 'co-arsh', period: '2026-10', basis: 'guard', ref: p.id, amount: 200, payOn: '2026-10-20', reason: 'Synthetic advance' });
     const advances = (await svc.guardAdvances(om, { companyId: 'co-arsh', period: '2026-10' })).advances;
     for (const a of advances) await svc.approveGuardAdvances(await svc.user(a.approverTier === 'ogm' ? 'u-ogm' : 'u-opsdir'), [a.id], 'Synthetic approval');
     now = NOW;
@@ -271,14 +271,14 @@ describe('payroll repair boundaries', () => {
     await svc.payGuardAdvance(fin, advances[0].id, { bankRef: 'NO-TRANSFER', paidOn: '2026-10-20' });
     await expect(svc.guardPayStep(prep, run.id, 'submit')).rejects.toThrow(/Paid advances have changed/);
     const recalculated = await svc.prepareGuardPay(prep, 'co-arsh', '2026-10');
-    expect(recalculated.lines.find((l) => l.personId === advances[0].personId)?.advance).toBe(100);
+    expect(recalculated.lines.find((l) => l.personId === advances[0].personId)?.advance).toBe(200);
     await svc.guardPayStep(prep, run.id, 'submit');
     await expect(svc.payGuardAdvance(fin, advances[1].id, { bankRef: 'NO-TRANSFER', paidOn: '2026-10-20' })).rejects.toThrow(/already submitted or paid/);
     await svc.guardPayStep(coo, run.id, 'approve', { note: 'Synthetic approval' });
     await preparePayout(svc, 'guard_pay', run.id);
     const paid = await svc.guardPayStep(fin, run.id, 'pay', { bankRef: 'NO-TRANSFER', paidOn: TODAY, pcbChecked: true });
     expect(paid.stage).toBe('paid');
-    expect(paid.lines.find((l) => l.personId === advances[0].personId)?.advance).toBe(100);
+    expect(paid.lines.find((l) => l.personId === advances[0].personId)?.advance).toBe(200);
     await expect(svc.payGuardAdvance(fin, advances[1].id, { bankRef: 'NO-TRANSFER', paidOn: '2026-10-20' })).rejects.toThrow(/already submitted or paid/);
   });
 });

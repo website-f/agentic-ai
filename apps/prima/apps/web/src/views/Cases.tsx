@@ -7,7 +7,7 @@ import { useApp } from '../App';
 import { SopHelp } from '../sop/SopHelp';
 import { Empty, Facts, PageHead, Stat, Stats } from '../kit';
 import { DataTable, useTableState, type DtColumn } from '../DataTable';
-import { Chip, Drawer, ErrorNotice, Loading, Sev, dateLabel, dateTimeLabel, hhmm, useAction, useLoad } from '../ui';
+import { Chip, Drawer, ErrorNotice, Loading, Sev, dateLabel, dateTimeLabel, hhmm, useAction, useLoad, statusWord } from '../ui';
 import { EvidenceCamera, PhotoCard } from './Camera';
 import { VideoCard } from './SiteDispatch';
 import { DocList, ProofPicker } from './Proof';
@@ -171,7 +171,7 @@ export function Cases({ openCaseId }: { openCaseId?: string }) {
                 options: [{ value: NO_SITE, label: 'Company-wide (no site)' }, ...sites.map(([id, name]) => ({ value: id, label: name }))],
               },
               { id: 'type', label: 'Type', value: (c) => c.type, optionLabel: (v) => TYPE_LABEL[v as CaseType] ?? v },
-              { id: 'status', label: 'Status', value: (c) => c.status },
+              { id: 'status', label: 'Status', value: (c) => c.status, optionLabel: (v) => statusWord(v) },
               { id: 'company', label: 'Company', value: (c) => c.companyName },
             ]}
             toolbar={
@@ -247,7 +247,7 @@ const CASE_COLUMNS: DtColumn<CaseRow>[] = [
     translate: true,
     render: (c) => (
       <span className="row" style={{ gap: 4, flexWrap: 'wrap' }}>
-        <Chip tone={statusTone(c.status)}>{c.status}</Chip>
+        <Chip tone={statusTone(c.status)}>{statusWord(c.status)}</Chip>
         {c.sla === 'breached' && <Chip tone="crit">Response late</Chip>}
         {c.ladder && c.ladder.level !== 'DONE' && (
           <Chip tone={c.ladder.overdue ? 'crit' : 'info'}>
@@ -296,7 +296,7 @@ function CaseDrawer({ caseId, onClose }: { caseId: string; onClose: () => void }
         <>
           <div className="cs-dhead">
             <Sev s={c.severity} />
-            <Chip tone={statusTone(c.status)}>{c.status}</Chip>
+            <Chip tone={statusTone(c.status)}>{statusWord(c.status)}</Chip>
             {c.sla === 'breached' ? (
               <Chip tone="crit">First response was due {hhmm(c.slaDueAt)}</Chip>
             ) : c.status === 'open' ? (
@@ -551,7 +551,7 @@ function CasePhotos({ data, caseId }: { data: CaseDetail; caseId: string }) {
         <div className="notice" data-tone={data.case.type === 'SOS' ? 'info' : 'warn'}>
           {data.case.type === 'SOS'
             ? 'No proof yet. An SOS goes out without proof; the first sign-off adds it.'
-            : 'No proof on record. Every case needs a photo or a document (rule CASE-PROOF).'}
+            : 'No proof on record. Every case needs a photo or a document.'}
         </div>
       )}
       {data.photos.map((p) => (

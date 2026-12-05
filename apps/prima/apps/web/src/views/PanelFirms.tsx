@@ -62,7 +62,7 @@ export function PanelFirmsPanel() {
       </div>
       {!data.installed && (
         <p className="notice" data-tone="warn">
-          The panel list is not set up on this database yet; audits are checked against the starting list until it is.
+          The panel list is not switched on yet; audits are checked against the starting list. Ask IT.
         </p>
       )}
       {data.installed && kinds.length > 0 && (

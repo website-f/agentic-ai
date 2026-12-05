@@ -7,6 +7,8 @@ import { starterProfiles } from "./quality-seed";
 import { starterRequirements } from "./quality-seed";
 import { CREDENTIAL_LABEL } from "./rules";
 import { RULES } from "./rules";
+import { allProcedures, proceduresFor, readIsoSources, sourcesFor, type IsoPack, type IsoPackClause } from "./iso-pack";
+import { WORKFLOW_CATALOGUE_CHECKED } from "./workflow-catalogue";
 import { BadRequest } from "./service";
 import { NotFound } from "./service";
 import type { Store } from "./store";
@@ -25,7 +27,19 @@ import type { User } from "./types";
 
 // ---------- Records ----------
 
-export type QmsStandardCode = 'ISO9001' | 'PIKM';
+export type QmsStandardCode = 'ISO9001' | 'PIKM' | 'ISO18788' | 'ISO27001' | 'ISO45001';
+
+/** Short names shown on rows, lists and the ISO pack. */
+export const QMS_STANDARD_SHORT: Record<QmsStandardCode, string> = {
+  ISO9001: 'ISO 9001',
+  PIKM: 'PIKM',
+  ISO18788: 'ISO 18788',
+  ISO27001: 'ISO 27001',
+  ISO45001: 'ISO 45001',
+};
+export const QMS_STANDARD_CODES = Object.keys(QMS_STANDARD_SHORT) as QmsStandardCode[];
+/** Standards whose rows stay "waiting for the text" until ACT says which page of the bought standard it checked. */
+export const QMS_CHECK_TEXT_FIRST: QmsStandardCode[] = ['PIKM', 'ISO18788'];
 
 /** Prima data that can speak to a requirement on its own, shown to ACT as a hint (never as checked evidence). */
 export type QmsSignal = 'competency' | 'act_findings' | 'licences' | 'foundation' | 'none';
@@ -587,7 +601,7 @@ export class QualityService {
         ref,
         title,
         // A PIKM row stays a placeholder until the code text is read; ISO rows are our own summaries of the headings.
-        placeholder: std.code === 'PIKM' ? b.placeholder !== false || note.length < 3 : false,
+        placeholder: QMS_CHECK_TEXT_FIRST.includes(std.code as QmsStandardCode) ? b.placeholder !== false || note.length < 3 : false,
         ownerTitle: text(b.ownerTitle, 120) || 'Company Manager',
         workflow: text(b.workflow, 160) || '',
         actArea: area,
@@ -672,7 +686,7 @@ export class QualityService {
       companyId: companyId === GROUP_EMPLOYER_ID ? null : companyId,
       area: req.actArea,
       source: 'workflow_audit',
-      title: `${req.standard === 'ISO9001' ? 'ISO 9001' : 'PIKM'} ${req.ref}: ${req.title}`.slice(0, 160),
+      title: `${QMS_STANDARD_SHORT[req.standard]} ${req.ref}: ${req.title}`.slice(0, 160),
       detail: note,
       severity,
       evidence: `Requirements register: ${note}`.slice(0, 500),
@@ -717,7 +731,7 @@ export class QualityService {
           item: i,
           reviewDueOn: dueOn,
           reviewLate: (i.status === 'approved' || i.status === 'active') && dueOn < today,
-          requirements: (i.requirementIds ?? []).map((id) => reqs.find((r) => r.id === id)).filter(Boolean).map((r) => ({ id: r!.id, label: `${r!.standard === 'ISO9001' ? 'ISO 9001' : 'PIKM'} ${r!.ref}` })),
+          requirements: (i.requirementIds ?? []).map((id) => reqs.find((r) => r.id === id)).filter(Boolean).map((r) => ({ id: r!.id, label: `${QMS_STANDARD_SHORT[r!.standard]} ${r!.ref}` })),
           canEdit: role === 'keep' && (i.status === 'active' || i.status === 'approved' || (i.status === 'draft' && i.byId === user.id) || i.status === 'not_agreed'),
           canDecide: role === 'ceo' && i.status === 'draft' && i.byId !== user.id,
           canReview: role === 'keep' && (i.status === 'active' || i.status === 'approved'),
@@ -727,7 +741,7 @@ export class QualityService {
     return {
       role,
       rows,
-      requirements: role === 'keep' ? reqs.map((r) => ({ id: r.id, label: `${r.standard === 'ISO9001' ? 'ISO 9001' : 'PIKM'} ${r.ref}: ${r.title}`.slice(0, 120) })) : [],
+      requirements: role === 'keep' ? reqs.map((r) => ({ id: r.id, label: `${QMS_STANDARD_SHORT[r.standard]} ${r.ref}: ${r.title}`.slice(0, 120) })) : [],
       summary: foundationSummary(items, today),
       kpis: {
         scopeApproved: items.some((i) => i.kind === 'scope' && i.status === 'approved'),
@@ -1008,22 +1022,93 @@ export class QualityService {
   // ----- Home -----
 
   /** One grouped line per person, only for work that is theirs (staff experience rule 3). */
+  /**
+   * The ISO pack (Fauzan, 2 Dec 2026): for one company and period, every clause of the chosen standards with the
+   * matching workflow records Prima finds, the evidence linked in the register, and the procedures written from the
+   * workflows. Read only; nothing is saved. Same people as the register: ACT, the company manager for their own
+   * company, group leaders. Records are read as this person, so a department wall still holds.
+   */
+  async isoPack(user: User, opts: { companyId?: Id; standard?: QmsStandardCode; from?: IsoDate; to?: IsoDate } = {}): Promise<IsoPack> {
+    const role = qmsRoleOf(user);
+    if (!role) throw new AccessDenied('view', '(ISO pack)');
+    await this.mustBeReady();
+    const today = this.today();
+    const allowed = (await this.companiesFor(user)).filter((id) => id !== GROUP_EMPLOYER_ID);
+    if (!allowed.length) throw new AccessDenied('view', '(ISO pack)');
+    const companyId = opts.companyId && allowed.includes(opts.companyId) ? opts.companyId : allowed[0]!;
+    const to = isDay(opts.to) && opts.to <= today ? opts.to : today;
+    const from = isDay(opts.from) && opts.from <= to ? opts.from : addDays(to, -364);
+    if (daysBetween(from, to) > 731) throw new BadRequest('Choose a period of two years or less.');
+    const [reqsAll, entries, findings, company] = await Promise.all([
+      this.store.list('qmsRequirements', {}),
+      this.store.list('qmsEntries', { companyId }),
+      this.store.list('actFindings', {}),
+      this.store.get('companies', companyId),
+    ]);
+    const reqs = reqsAll
+      .filter((r) => !r.retired && (!opts.standard || r.standard === opts.standard))
+      .sort((a, b) => QMS_STANDARD_CODES.indexOf(a.standard) - QMS_STANDARD_CODES.indexOf(b.standard) || refOrder(a.ref, b.ref));
+    const wanted = [...new Set(reqs.flatMap((r) => sourcesFor(r.standard, r.ref)))];
+    const found = await readIsoSources(this.store, companyId, from, to, wanted);
+    const procCodes = new Set<string>();
+    const clauses: IsoPackClause[] = reqs.map((r) => {
+      const entry = entries.find((e) => e.id === entryId(r.id, companyId));
+      const { state } = qmsState(r, entry, findings, today);
+      const procs = proceduresFor(r.standard, r.ref);
+      procs.forEach((w) => procCodes.add(w.code));
+      return {
+        requirementId: r.id,
+        standard: r.standard,
+        standardName: RULES.quality.value.standards.find((s) => s.code === r.standard)?.name ?? QMS_STANDARD_SHORT[r.standard],
+        edition: r.edition,
+        ref: r.ref,
+        title: r.title,
+        ownerTitle: r.ownerTitle,
+        state,
+        stateLabel: QMS_STATE_LABEL[state],
+        linked: (entry?.evidence ?? []).map((e) => ({ label: e.label, kind: QMS_EVIDENCE_LABEL[e.kind], ref: e.ref, checked: e.check ? e.check.ok : null })),
+        found: sourcesFor(r.standard, r.ref).map((id) => found[id]!).filter(Boolean),
+        procedures: procs.map((w) => ({ code: w.code, docCode: `SOP-${w.code}`, title: w.name })),
+      };
+    });
+    const stds = [...new Set(clauses.map((c) => c.standard))];
+    return {
+      companyId,
+      companyName: company?.name ?? companyId,
+      from,
+      to,
+      standards: stds.map((code) => ({ code, name: RULES.quality.value.standards.find((s) => s.code === code)?.name ?? QMS_STANDARD_SHORT[code] })),
+      madeAt: this.clock(),
+      madeBy: user.name,
+      catalogueChecked: WORKFLOW_CATALOGUE_CHECKED,
+      clauses,
+      procedures: allProcedures().filter((p) => procCodes.has(p.code)),
+      totals: {
+        clauses: clauses.length,
+        withRecords: clauses.filter((c) => c.found.some((f) => (f.count ?? 0) > 0)).length,
+        noAutoSource: clauses.filter((c) => !c.found.length).length,
+        notKnown: clauses.filter((c) => c.found.length && c.found.every((f) => f.count === null)).length,
+        checked: clauses.filter((c) => c.state === 'checked').length,
+      },
+    };
+  }
+
   async homeItems(user: User) {
-    const items: { tone: 'crit' | 'warn' | 'info'; tag: string; title: string; detail: string; go: { view: 'quality' } }[] = [];
+    const items: { tone: 'crit' | 'warn' | 'info'; tag: string; title: string; detail: string; go: { view: 'quality'; tab: string } }[] = [];
     const tag = 'Quality and compliance';
     try {
       if (qmsRoleOf(user) === 'act') {
         const entries = await this.store.list('qmsEntries', {});
         const n = entries.reduce((s, e) => s + e.evidence.filter((x) => !x.check && x.linkedById !== user.id).length, 0);
-        if (n) items.push({ tone: 'info', tag, title: `${n} piece${n === 1 ? '' : 's'} of evidence to check`, detail: 'Requirements register', go: { view: 'quality' } });
+        if (n) items.push({ tone: 'info', tag, title: `${n} piece${n === 1 ? '' : 's'} of evidence to check`, detail: 'Requirements register', go: { view: 'quality', tab: 'register' } });
       }
       if (foundationRole(user) === 'ceo') {
         const d = (await this.store.list('qmsFoundation', { status: 'draft' })).filter((x) => x.byId !== user.id);
-        if (d.length) items.push({ tone: 'warn', tag, title: `${d.length} quality ${d.length === 1 ? 'item' : 'items'} for your decision`, detail: d.map((x) => QMS_FOUNDATION_LABEL[x.kind]).join(', '), go: { view: 'quality' } });
+        if (d.length) items.push({ tone: 'warn', tag, title: `${d.length} quality ${d.length === 1 ? 'item' : 'items'} for your decision`, detail: d.map((x) => QMS_FOUNDATION_LABEL[x.kind]).join(', '), go: { view: 'quality', tab: 'foundation' } });
       }
       if (isHrDirector(user)) {
         const p = (await this.store.list('compProfiles', { status: 'proposed' })).filter((x) => x.proposed.byId !== user.id);
-        if (p.length) items.push({ tone: 'warn', tag, title: `${p.length} role profile change${p.length === 1 ? '' : 's'} to decide`, detail: p.map((x) => x.name).join(', '), go: { view: 'quality' } });
+        if (p.length) items.push({ tone: 'warn', tag, title: `${p.length} role profile change${p.length === 1 ? '' : 's'} to decide`, detail: p.map((x) => x.name).join(', '), go: { view: 'quality', tab: 'matrix' } });
       }
       // Officers: one grouped line for their own guards whose on-the-job check is overdue or must be done again. Never
       // assessed (the first round) is not nagged here; the officer sees it on the screen.
@@ -1036,12 +1121,12 @@ export class QualityService {
             (r) => r.person.role === 'guard' && r.person.id !== user.personId && r.items.some((i) => kindOf.get(i.itemId) !== 'credential' && (i.state === 'expired' || i.state === 'not_yet')),
           ).length;
         }
-        if (n) items.push({ tone: 'info', tag: 'Guard skills', title: `${n} guard${n === 1 ? '' : 's'} to check at work again`, detail: 'Refresher overdue or not yet able', go: { view: 'quality' } });
+        if (n) items.push({ tone: 'info', tag: 'Guard skills', title: `${n} guard${n === 1 ? '' : 's'} to check at work again`, detail: 'Refresher overdue or not yet able', go: { view: 'quality', tab: 'matrix' } });
       }
       if (user.role === 'company_manager' && user.companyIds.length === 1) {
         const m = await this.matrixFor(user.companyIds[0]);
         const late = m.people.filter((p) => p.items.some((i) => i.state === 'expired')).length;
-        if (late) items.push({ tone: 'warn', tag, title: `${late} staff with an expired licence or overdue refresher`, detail: 'Competency matrix', go: { view: 'quality' } });
+        if (late) items.push({ tone: 'warn', tag, title: `${late} staff with an expired licence or overdue refresher`, detail: 'Competency matrix', go: { view: 'quality', tab: 'matrix' } });
       }
     } catch {
       return [];
@@ -1049,6 +1134,8 @@ export class QualityService {
     return items;
   }
 }
+
+const isDay = (v: unknown): v is IsoDate => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v);
 
 /** Sort clause references the way people read them: 4.1 before 4.10, 7.1.5 after 7.1. */
 function refOrder(a: string, b: string) {

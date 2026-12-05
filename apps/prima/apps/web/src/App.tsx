@@ -7,6 +7,7 @@ import { Component, createContext, lazy, Suspense, useCallback, useContext, useE
 import { type Company, type User, RULES, archiveAllowed, assistantAllowed, dataCleanupAllowed, hasOwnStaffRecord, isActHead, isGroupLeader, isOwnerAdmin, jaOwns, seesArmsDetail, workKpiScope, finRequestInMenu, canSeeJaSwitch, staffPayStepper, fromMs, idleMinutesFor } from '@prima/core';
 import { DemoAdminBar, DemoAdminCard, demoAdminOn } from './DemoAdmin';
 import { StaffViewAsBar } from './StaffViewAs';
+import { watchFieldNames } from './field-names';
 import { ApiError, api, type Me } from './api';
 import { CaretRightIcon, ChatCircleDotsIcon, HouseIcon, MagnifyingGlassIcon, SquaresFourIcon, XIcon } from '@phosphor-icons/react';
 import { publishPage, rulesFor } from './prima-page';
@@ -494,7 +495,7 @@ const NAV: { view: ViewName; label: string; icon: string; roles: User['role'][];
   { view: 'sites', label: 'Sites', icon: 'sites', roles: ['director', 'pwvsb_officer', 'company_manager', 'admin_exec', 'supervisor'] },
   { view: 'roster', label: 'Roster', icon: 'roster', roles: ['director', 'pwvsb_officer', 'company_manager', 'admin_exec', 'supervisor'] },
   // Guard roster engine (Part O, 13-14 Nov 2026): month roster, approval chain, breaks, allowances, lump sum. Trial.
-  { view: 'guardroster', label: 'Guard roster (engine)', icon: 'roster', roles: ['director', 'pwvsb_officer', 'company_manager'] },
+  { view: 'guardroster', label: 'Monthly roster builder', icon: 'roster', roles: ['director', 'pwvsb_officer', 'company_manager'] },
   { view: 'duty', label: 'Guard duty plans', icon: 'roster', roles: ['director', 'pwvsb_officer', 'company_manager', 'admin_exec'] },
   { view: 'cleaning', label: 'Cleaning plans', icon: 'sites', roles: ['director', 'pwvsb_officer', 'company_manager', 'admin_exec'] },
   { view: 'sitestock', label: 'Site stock and fittings', icon: 'cart', roles: ['director', 'pwvsb_officer'] },
@@ -851,7 +852,7 @@ function SignIn({ onSignedIn, notice }: { onSignedIn: (me: Me) => void; notice?:
   const [users, setUsers] = useState<User[] | null>(null);
   const [error, setError] = useState<string | null>(notice ?? null);
   // Office staff sign in with their Microsoft 365 account; the person picker is only for the test link and development.
-  const [ways, setWays] = useState<{ microsoft: boolean; devLogin: boolean; guardPhone?: boolean; office?: boolean } | null>(api.signInOptions ? null : { microsoft: false, devLogin: true, guardPhone: true });
+  const [ways, setWays] = useState<{ microsoft: boolean; devLogin: boolean; guardPhone?: boolean; office?: boolean; siteDevice?: boolean } | null>(api.signInOptions ? null : { microsoft: false, devLogin: true, guardPhone: true });
   useEffect(() => {
     if (!api.signInOptions) return;
     api.signInOptions().then(setWays, (e) => setError(e.message));
@@ -931,12 +932,55 @@ function SignIn({ onSignedIn, notice }: { onSignedIn: (me: Me) => void; notice?:
           </div>
         )}
         {ways && !ways.microsoft && !ways.devLogin && !ways.office && <div className="notice">Sign-in is not set up on this server yet. Contact IT.</div>}
+        {ways?.siteDevice && api.setUpSitePhone && <SitePhoneSetUp onSignedIn={onSignedIn} />}
         {ways?.guardPhone && (
         <a className="btn btn-ghost btn-sm" style={{ alignSelf: 'flex-start' }} href="#guard-phone">
           Pengawal atau pegawai? Log masuk di telefon sendiri · Guard or officer? Sign in on your own phone
         </a>
         )}
       </div>
+    </div>
+  );
+}
+
+/**
+ * The shared site phone (Fauzan, 30 Nov 2026: "Prima device code"; rule SITE-DEVICE-LINK): set up once at the post with
+ * the one-time code the OM shows. No person signs in as it; each guard signs every line with their own staff number and PIN.
+ */
+function SitePhoneSetUp({ onSignedIn }: { onSignedIn: (me: Me) => void }) {
+  const [open, setOpen] = useState(false);
+  const [code, setCode] = useState('');
+  const [label, setLabel] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  if (!open)
+    return (
+      <button className="btn btn-ghost btn-sm" style={{ alignSelf: 'flex-start' }} onClick={() => setOpen(true)}>
+        Telefon pos? Sediakan dengan kod · Site phone at a post? Set it up with a device code
+      </button>
+    );
+  return (
+    <div className="list" style={{ gap: 8 }} data-site-phone-setup>
+      <h1>Set up this site phone</h1>
+      <p className="muted">Type the one-time code the OM shows on Sites. This phone is then locked to that site and stays signed in.</p>
+      <input className="input" placeholder="K7M2QX-9FHT4WPA" value={code} onChange={(e) => setCode(e.target.value)} aria-label="Device code" autoCapitalize="characters" autoComplete="off" />
+      <input className="input" placeholder="Phone name (for example: Main gate phone)" value={label} onChange={(e) => setLabel(e.target.value)} aria-label="Phone name" />
+      <button
+        className="btn btn-primary"
+        disabled={busy}
+        onClick={() => {
+          setBusy(true);
+          setErr(null);
+          api.setUpSitePhone!(code, label).then(onSignedIn, (e) => setErr(e instanceof Error ? e.message : String(e))).finally(() => setBusy(false));
+        }}
+      >
+        Set up
+      </button>
+      {err && (
+        <div className="notice" data-tone="crit">
+          {err}
+        </div>
+      )}
     </div>
   );
 }
@@ -994,7 +1038,7 @@ function AppBody() {
   const signedIn = useRef(false);
   signedIn.current = !!me;
   const lockMinutes = useRef(60);
-  if (me) lockMinutes.current = idleMinutesFor(me.user ?? me);
+  if (me) lockMinutes.current = me.lockMinutes ?? idleMinutesFor(me.user ?? me);
 
   useEffect(() => {
     api.me().then(
@@ -1034,7 +1078,7 @@ function AppBody() {
     const ended = (e: Event) => {
       if (!signedIn.current) return;
       setNotice(
-        (e as CustomEvent).detail === 'locked' || /locked|signed out of Prima/.test(String((e as CustomEvent).detail ?? ''))
+        (e as CustomEvent).detail === 'locked' || /locked|signed out of Prima|sign-in check/.test(String((e as CustomEvent).detail ?? ''))
           ? String((e as CustomEvent).detail) === 'locked'
             ? `Prima locked after ${lockMinutes.current} minutes with no use. Sign in again to continue.`
             : String((e as CustomEvent).detail)
@@ -1049,7 +1093,8 @@ function AppBody() {
   // Idle lock (Fauzan, 29 Nov 2026; rule WEB-IDLE-LOCK): a tab left alone past the person's limit locks itself, even
   // when no request goes out; the server refuses the old tab too. The test link (demo) never locks.
   useEffect(() => {
-    if (!me || api.mode !== 'server') return;
+    // The shared site phone stays signed in at the post; each guard signs every line with their own PIN.
+    if (!me || api.mode !== 'server' || me.user.role === 'site_device') return;
     const limit = lockMinutes.current * 60;
     const t = window.setInterval(() => {
       if (idleSeconds() <= limit) return;
@@ -1222,9 +1267,11 @@ function Shell({ me, onSignOut, onReset, onSwitch }: { me: Me; onSignOut: () => 
     transport: ['fleet', 'reports', 'meetings', 'clock'],
     asset: ['assets', 'reports', 'meetings', 'clock'],
     finance: ['finance', 'staffpay', 'guardpay', 'advances', 'arrivalcash', 'loans', 'statutory', 'assets', 'credit', 'purchasing', 'items', 'websites', 'reports', 'meetings', 'clock', 'fwcost', 'fwstat'],
-    it: ['it', 'items', 'websites', 'connections', 'continuity', 'reports', 'meetings', 'clock'],
+    // Audit fix 5 (Fauzan, 1 Dec 2026): IT reads guard names and staff numbers only.
+    it: ['it', 'items', 'websites', 'connections', 'continuity', 'reports', 'meetings', 'clock', 'people'],
     legal: ['credit', 'governance', 'corporate', 'reports', 'meetings', 'clock', 'registers'],
-    audit: ['act', 'guardroster', 'payformulas', 'statutory', 'sitehours', 'salarycalc', 'grc', 'audit', 'selfaudit', 'items', 'websites', 'reports', 'meetings', 'clock', 'renewals', 'cleaning', 'registers', 'quality'],
+    // Items and equipment left out (walkthrough 1 Dec 2026): the item register refuses ACT staff; the ACT Director sees it as a group leader.
+    audit: ['act', 'guardroster', 'payformulas', 'statutory', 'sitehours', 'salarycalc', 'grc', 'audit', 'selfaudit', 'websites', 'reports', 'meetings', 'clock', 'renewals', 'cleaning', 'registers', 'quality'],
     // Procurement and Inventory: 1 executive and 2 storekeepers under the OGM (Fauzan, 27 Oct 2026).
     procurement: ['purchasing', 'items', 'reports', 'meetings', 'clock', 'sitestock', 'quality'],
   };
@@ -1277,6 +1324,11 @@ function Shell({ me, onSignOut, onReset, onSwitch }: { me: Me; onSignOut: () => 
         (LINE[dept!] ?? ['clock']).includes(n.view)) &&
       // Far branches: the branch manager, the company manager, OM and above, ACT and CMS; not other admin executives.
       (n.view !== 'it-procurement' || (!me.user.integration && (leader || ['it','finance','audit'].includes(dept??'')))) &&
+      // Staff walkthrough (1 Dec 2026): show a screen only to those its server lets in. Recruitment cost, arrival cash and
+      // the Nepali EPF/SOCSO recharge are for the Finance teams and the FD, not Finance staff outside a team.
+      (!['fwcost', 'fwstat', 'arrivalcash'].includes(n.view) || leader || dept !== 'finance' || me.user.financeTeam != null || me.user.leadership === 'finance_director') &&
+      // Operations staff with no post on the ladder (group monitoring) cannot open Regional ops, site rosters, duty plans or site stock.
+      (!['guardroster', 'duty', 'sitestock', 'ops'].includes(n.view) || leader || dept !== 'operations' || !!me.user.opsTier) &&
       (n.view !== 'it-metrics' || !me.user.integration) &&
       (n.view !== 'marketing' || dept === 'marketing' || role === 'director' || ['coo', 'ceo'].includes(me.user.opsTier ?? '')) &&
       (n.view !== 'work-kpi' || !!workKpiScope(me.user, [], me.now.slice(0, 10))) &&
@@ -1299,7 +1351,7 @@ function Shell({ me, onSignOut, onReset, onSwitch }: { me: Me; onSignOut: () => 
       (n.view !== 'connections' || !me.user.integration) &&
       (n.view !== 'branchwork' || role !== 'admin_exec' || !!me.user.branchId) &&
       // Claims: staff with their own record (not guards or officers), HR and the Chief of Staff (Fauzan, 26 Oct 2026).
-      (n.view !== 'claims' || (!!me.user.personId && me.user.opsTier !== 'patrol') || dept === 'hr' || dept === 'chief_of_staff') &&
+      (n.view !== 'claims' || (!!me.user.personId && me.user.opsTier !== 'patrol') || dept === 'hr' || dept === 'chief_of_staff' || me.user.opsTier === 'coo' || !!me.user.actingCoo) &&
       // Staff payroll: HR, Finance teams, group leadership, the company manager, and staff for their own payslips.
       (n.view !== 'staffpay' ||
         leader ||
@@ -1423,6 +1475,8 @@ function Shell({ me, onSignOut, onReset, onSwitch }: { me: Me; onSignOut: () => 
     if (!menuProbe) rememberView(me.user.id, route.view);
   }, [me.user.id, route.view]);
   const contentRef = useRef<HTMLDivElement>(null);
+  // Accessibility safety net (2 Dec 2026): a field a screen left without a name borrows the words next to it.
+  useEffect(() => (contentRef.current ? watchFieldNames(contentRef.current) : undefined), []);
   // P151 (Fitri, 30 Nov 2026: adopt Fauzan's quiet screens, 6015797f): a screen that refuses this person or has nothing
   // for them leaves the menu (Prima's side menu, the phone tabs, More and the office sidebar alike). It stays reachable by
   // its link (canOpen keeps the whole menu) and the server still checks every call; the open screen is never hidden.
@@ -1603,7 +1657,7 @@ function Shell({ me, onSignOut, onReset, onSwitch }: { me: Me; onSignOut: () => 
       case 'duty':
         return <DutyView />;
       case 'sitestock':
-        return <SiteStockView />;
+        return <SiteStockView openSiteId={route.siteId} />;
       case 'people':
         return <People openPersonId={route.personId} />;
       case 'attendance':
@@ -1926,7 +1980,7 @@ function Shell({ me, onSignOut, onReset, onSwitch }: { me: Me; onSignOut: () => 
           </div>
         </aside>
         )}
-        <div className="main">
+        <main className="main" id="main-content">
           {!me.user.integration && <CleanupReceiptRecovery key={`crr:${me.user.id}:${route.view}`} owner={me.user.id}/>}
           {api.mode === 'demo' && demoAdminOn() && <DemoAdminBar me={me} onSwitch={onSwitch} />}
           {api.mode === 'server' && !inOffice && <StaffViewAsBar me={me} />}
@@ -2000,7 +2054,7 @@ function Shell({ me, onSignOut, onReset, onSwitch }: { me: Me; onSignOut: () => 
               <Suspense fallback={<Loading what="the screen" />}>{view}</Suspense>
             </ScreenLoadGuard>
           </div>
-        </div>
+        </main>
         {(
         <nav className="tabs" aria-label="Main">
           {/* P91: with apps, the phone's tabs are Home, Apps, Search, the person's own clock or work, and More. */}

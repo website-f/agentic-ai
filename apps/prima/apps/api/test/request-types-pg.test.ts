@@ -47,7 +47,9 @@ describe('Payment request types switch (PostgreSQL)', () => {
     await db.asUser('u-audit', (svc, u) => svc.financeRequests.setTypesSwitch(u, true, 'Checked all nine types against the Teams forms.'), () => NOW);
     const list = await db.asUser('u-cm-sasa', (svc, u) => svc.financeRequests.list(u), () => NOW);
     assert.equal(list.typesOn, true);
-    assert.ok(list.kinds.some((k) => k.id === 'loan_disbursement' && k.ceoOnly));
+    assert.ok(list.kinds.some((k) => k.id === 'jv_expense' && k.ceoOnly));
+    // Loans go to the COO for the final approval (Fauzan, 2 Dec 2026), so they are not CEO-only.
+    assert.ok(list.kinds.some((k) => k.id === 'loan_disbursement' && !k.ceoOnly));
     await db.asUser('u-audit', (svc, u) => svc.financeRequests.setTypesSwitch(u, false, 'Holding while HR fixes the cleaner form.'), () => NOW);
     const row = (await admin(`SELECT data FROM prima.request_type_switches`)).rows[0].data;
     assert.deepEqual(row.history.map((h: { on: boolean }) => h.on), [true, false]);

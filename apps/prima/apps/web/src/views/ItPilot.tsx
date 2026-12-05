@@ -253,7 +253,7 @@ export function BuyFlow({ row, data }: { row: PurchaseRow; data: ItBoard }) {
         </div>
       )}
 
-      {['finance','paid','partially_received','received'].includes(p.status)&&<div className="notice iw-buy-next" data-tone="info"><p>Use IT purchase fulfilment for the approved PO, actual goods receipts, invoice matching and payment references. Normal payment follows receipt and match; advances require a separate COO then CEO exception. Historical payment or receipt records remain read-only and are not automatically treated as verified.</p><button className="btn btn-sm" onClick={()=>go({view:'it-procurement'})}>Open authorized IT purchase fulfilment</button></div>}
+      {['finance','paid','partially_received','received'].includes(p.status)&&<div className="notice iw-buy-next" data-tone="info"><p>Use IT purchase fulfilment for the approved PO, actual goods receipts, invoice matching and payment references. Normal payment follows receipt and match; advances require a separate COO then CEO exception. Historical payment or receipt records remain read-only and are not automatically treated as verified.</p><button className="btn btn-sm" onClick={()=>go({view:'it-procurement'})}>Open IT purchase fulfilment</button></div>}
     </div>
   );
 }

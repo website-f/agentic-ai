@@ -883,7 +883,7 @@ function FinanceToday({ onGo }: { onGo: (t: FinTarget) => void }) {
               type="button"
               className="fin-today-item"
               data-tone={tone}
-              onClick={() => onGo({ tab: t.go.tab!, section: t.go.section, companyId: t.go.companyId })}
+              onClick={() => onGo({ tab: t.go.tab as FinTarget['tab'], section: t.go.section, companyId: t.go.companyId })}
             >
               {body}
               <CaretRightIcon className="fin-caret" size={14} aria-hidden="true" />

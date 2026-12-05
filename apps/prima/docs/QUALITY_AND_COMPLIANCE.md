@@ -162,6 +162,11 @@ Fauzan chose "Yes, update all" on 8 Nov 2026. Built on this PR:
 Still outside Prima: the conditional offer letter wording (2:5.3.12), each recruitment agent's evidence (2:6, FWM) and
 the Annex B application form fields (HR's form).
 
+## ISO pack and more standards (Fauzan, 2 Dec 2026)
+
+ISO 18788, ISO/IEC 27001 and ISO 45001 joined the register, and the **ISO pack** and **Procedures** tabs make the
+evidence from the workflow records and write one procedure per workflow. See `docs/ISO_PACK.md`.
+
 ## Where the other pieces are
 
 - Screening case file and guard code of conduct: draft PR #114 (on HR #51).

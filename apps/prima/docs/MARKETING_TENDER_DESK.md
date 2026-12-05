@@ -1,5 +1,9 @@
 # Marketing tender desk (part 1)
 
+> **Switched off, 1 Dec 2026 (rule `TENDER-COMPANY-ONLY`).** Fauzan: "So for now off the marketing department first.
+> Let tender agent be in each company." See `docs/TENDER_COMPANY_ONLY.md`. Everything below is kept, not deleted, and
+> works again when the rule is switched off. The Director Office tender work stays.
+
 Owner decisions: Fauzan, 22-23 November 2026 ("We create one marketing department that enter all tender", "Marketing
 does all", "Build now"). The full decision list D1-D14 and the build items AH1-AH14 are in
 `/mnt/project-files/fitri-instructions/2026-11-23_marketing-tender-department-part-AH.txt`.

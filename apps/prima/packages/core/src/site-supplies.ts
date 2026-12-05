@@ -8,7 +8,7 @@
 // site, counted first, then handed out). Plus store and site Min/Max (never invented), the uniform record per guard,
 // returns at guard change, exit and contract end, and disposal with marks removed. Never a pay deduction.
 // Stored in prima.stock_requests (Part I module) with kind 'site_supplies' and its helper kinds; no new table.
-import { can, GOV_OPS_COMPANY_ID, isCentralEmployer, isGroupLeader, AccessDenied } from './access';
+import { can, GOV_OPS_COMPANY_ID, isCentralEmployer, isGroupLeader, AccessDenied, actsAsCoo } from './access';
 import { actsAsOpsDirector, isGovOm, isOgm, isOpsDirector, isPrivateOm } from './ops-access';
 import { RULES } from './rules';
 import { BadRequest, NotFound, UNIFORM_REQUEST_RULE, type HomeItem, type PrimaService, type ProofInput } from './service';
@@ -20,6 +20,7 @@ import { workingDaysUntil } from './fw-moves';
 import { holidayDates } from './hr-leave';
 import { simplePdf } from './simple-pdf';
 import { expandKit, isKit, wearKey, wornItemIds } from './item-kits';
+import { FORM_PURPOSE_LABEL, FORM_PURPOSES, STORE_FORMS, formCellKey, formsPdf, matchFormCell, pdfBase64, type FormPurpose, type PdfPage } from './store-forms';
 import type { AuthorityGrant, Id, IsoDate, IsoDateTime, PurCategory, Site, StockIssue, StockItem, StockRequest, User } from './types';
 
 export type SupplyContract = 'KBK' | 'PKK_NEPAL' | 'PKK';
@@ -65,6 +66,28 @@ export interface SupplyLine {
   released?: { by: string; byId: Id; at: IsoDateTime; reason: string } | null;
   /** The set this line came from, when a whole set was asked for (23 Nov 2026); each part is its own line. */
   kitOf?: { id: Id; name: string; sets?: number } | null;
+  /** The paper form's box (2 Dec 2026): its tick (Merah/Hitam, Lelaki/Perempuan, Round Neck/Collar) and the brand. */
+  variant?: string | null;
+  brand?: string | null;
+  formKey?: string | null;
+}
+/**
+ * "Lain-lain (tuliskan)" and any box of the paper form that matches no store item (2 Dec 2026): kept as typed until
+ * the store links it to a store item (it becomes a normal line) or says the store does not keep it, with a reason.
+ * The stock check waits until every one is linked or dropped.
+ */
+export interface SupplyOther {
+  n: number;
+  text: string;
+  formKey: string | null;
+  size: string | null;
+  variant: string | null;
+  qty: number;
+  personId: Id | null;
+  personName: string | null;
+  staffNo: string | null;
+  linked: { stockItemId: Id; itemName: string; lineN: number; by: string; at: IsoDateTime } | null;
+  dropped: { by: string; at: IsoDateTime; reason: string } | null;
 }
 /** Part U6: the store's finer steps while a request is "Dalam Tindakan". */
 export const STORE_STAGES = ['prepared', 'pic', 'ready'] as const;
@@ -95,6 +118,11 @@ export interface SupplyRequestData {
   storeStages?: { stage: (typeof STORE_STAGES)[number]; by: string; byId: Id; at: IsoDateTime; note: string }[];
   /** Part U16: how it went (own vehicle, courier, supplier delivers, collected); recorded, no rule. */
   deliveryMethod?: (typeof DELIVERY_METHODS)[number] | null;
+  /** TUJUAN PERMOHONAN ticked on the paper (2 Dec 2026), with the words for Lain-lain. */
+  purposeKind?: FormPurpose | null;
+  purposeOther?: string | null;
+  /** Boxes typed that match no store item yet (Lain-lain); see SupplyOther. */
+  others?: SupplyOther[];
 }
 type ContractSetting = { prefix: string; label: string; startedBy: string; firstCheck: boolean; bulkCount: boolean; responsible: boolean };
 export interface SupplySettings {
@@ -105,6 +133,8 @@ export interface SupplySettings {
   /** A deputy the OGM (or the Operations Director for a private store) names to confirm orders. */
   deputyUserId: Id | null;
   history: { at: IsoDateTime; by: string; note: string }[];
+  /** Boxes of the paper forms linked to a store item by the store, `${contract}|${row}|${size}|${tick}` -> item. */
+  formLinks?: Record<string, Id>;
 }
 type BulkLine = { n: number; stockItemId: Id; itemName: string; qty: number; personId: Id | null; personName: string | null; arrived: number | null; damaged: number | null; handedOut: Id | null };
 export interface SupplyBulk {
@@ -134,6 +164,7 @@ const int = (v: unknown, what: string, min: number, max: number) => {
   return n;
 };
 const CATEGORY: Record<StockItem['kind'], PurCategory> = { UNIFORM: 'UNIFORM', EQUIPMENT: 'GUARD_EQUIPMENT', DEVICE: 'DEVICE', PATROL_DEVICE: 'PATROL_DEVICE', CLEANING: 'CLEANING' };
+export const SS_OPEN_STEPS: SupplyRequestStatus[] = ['baharu', 'semakan_awal', 'kelulusan', 'diluluskan', 'tindakan'];
 const REQUEST_STEPS: SupplyRequestStatus[] = ['baharu', 'semakan_awal', 'kelulusan', 'diluluskan', 'tindakan'];
 
 export class SiteSuppliesService {
@@ -150,7 +181,7 @@ export class SiteSuppliesService {
   }
   private async need() {
     if (this.store.hasTable && !(await this.store.hasTable('stockRequests')))
-      throw new BadRequest('Site supplies requests are not installed in this database yet (module uniform-requests-v1, run by the CEO).');
+      throw new BadRequest('Site supplies requests are not switched on yet. Ask IT (module uniform-requests-v1).');
   }
   private async rows(storeIds?: Id[]): Promise<StockRequest[]> {
     if (this.store.hasTable && !(await this.store.hasTable('stockRequests'))) return [];
@@ -180,7 +211,7 @@ export class SiteSuppliesService {
   }
   /** Read-only overview (T3): the OGM, Operations Director, COO, CEO and group leaders. */
   private isWatcher(user: User): boolean {
-    return !user.integration && (isOgm(user) || isOpsDirector(user) || user.opsTier === 'coo' || user.opsTier === 'ceo' || isGroupLeader(user));
+    return !user.integration && (isOgm(user) || isOpsDirector(user) || actsAsCoo(user) || user.opsTier === 'ceo' || isGroupLeader(user));
   }
   private async site(siteId: unknown): Promise<Site> {
     const site = await this.store.get('sites', s(siteId, 160));
@@ -247,6 +278,7 @@ export class SiteSuppliesService {
       primaOnlyFrom: d.primaOnlyFrom ?? R.primaOnlyFrom,
       deputyUserId: d.deputyUserId ?? null,
       history: d.history ?? [],
+      formLinks: d.formLinks ?? {},
     };
   }
   /** The OGM (Goodwill store) or the Operations Director (a private store) changes the settings, with a reason. */
@@ -407,8 +439,35 @@ export class SiteSuppliesService {
           partOf: items.filter((k) => k.kitParts?.some((p) => p.stockItemId === it.id)).map((k) => k.name),
         }))
         .sort((a, b) => a.name.localeCompare(b.name)),
+      form: this.formGrid(contract, items, settings.formLinks ?? {}),
       supplies: (st?.supplies ?? []).map((x) => ({ id: x.supply.id, name: x.supply.name, unit: x.supply.unit, onHand: x.onHand, daysLeft: x.daysLeft, min: x.supply.minOnHand ?? null, max: x.supply.maxOnHand ?? null, flags: x.flags })),
       equipment: (st?.equipment ?? []).map((x) => ({ id: x.equipment.id, name: x.equipment.name, required: x.equipment.required, working: x.working })),
+    };
+  }
+
+  /**
+   * The paper form for the site's contract type (2 Dec 2026): every row and box as printed, each box with the store item
+   * it matches (a link the store saved, or exactly one store item by name, size and tick), or none ("Lain-lain").
+   */
+  formGrid(contract: SupplyContract, items: StockItem[], links: Record<string, Id>) {
+    const f = STORE_FORMS[contract];
+    return {
+      title: f.personTitle,
+      askedByLabel: f.askedByLabel,
+      purposes: f.purposes.map((k) => ({ key: k, label: FORM_PURPOSE_LABEL[k] })),
+      rows: f.rows.map((row) => ({
+        key: row.key,
+        name: row.name,
+        brand: row.brand ?? null,
+        sizes: row.sizes ?? [],
+        variants: row.variants ?? [],
+        cells: (row.sizes?.length ? row.sizes : [null]).flatMap((size) =>
+          (row.variants?.length ? row.variants : [null]).map((variant) => {
+            const it = matchFormCell(row, size, variant, items, links, contract);
+            return { key: formCellKey(row.key, size, variant), size, variant, item: it ? { id: it.id, name: `${it.name}${it.size ? ` (${it.size})` : ''}`, onHand: it.onHand, brand: it.brand ?? null } : null };
+          }),
+        ),
+      })),
     };
   }
 
@@ -444,8 +503,21 @@ export class SiteSuppliesService {
     const startedName = startedRole === 'om' || startedRole === 'office' ? user.name : s(i.startedByName, 120);
     if (!startedName) throw new BadRequest(startedRole === 'supervisor' ? 'Name the cleaning supervisor who asked.' : 'Name the patrolling officer who asked.');
     const forNewSite = i.forNewSite === true;
+    // TUJUAN PERMOHONAN (2 Dec 2026): one tick from the paper's list; Lain-lain needs the words.
+    let purposeKind: FormPurpose | null = null;
+    let purposeOther: string | null = null;
+    if (i.purposeKind != null && i.purposeKind !== '') {
+      purposeKind = FORM_PURPOSES.find((x) => x === i.purposeKind) ?? null;
+      if (!purposeKind || !STORE_FORMS[contract].purposes.includes(purposeKind)) throw new BadRequest(`Tick the purpose from the form: ${STORE_FORMS[contract].purposes.map((k) => FORM_PURPOSE_LABEL[k]).join(', ')}.`);
+      if (purposeKind === 'other') {
+        purposeOther = s(i.purposeOther, 200);
+        if (!purposeOther) throw new BadRequest('Lain-lain: write the purpose.');
+      }
+    }
+    const purposeText = purposeKind ? (purposeKind === 'other' ? `Lain-lain: ${purposeOther}` : FORM_PURPOSE_LABEL[purposeKind]) : '';
     const given = Array.isArray(i.lines) ? (i.lines as Record<string, unknown>[]) : [];
-    if (!given.length) throw new BadRequest('Add at least one line (item and quantity).');
+    const otherIn = Array.isArray(i.others) ? (i.others as Record<string, unknown>[]) : [];
+    if (!given.length && !otherIn.length) throw new BadRequest('Add at least one line (item and quantity).');
     const [items, setup, entries, all] = await Promise.all([
       this.store.list('stockItems', { companyId: [storeId] }),
       this.store.get('cleaningSites', `clean-${site.id}`).catch(() => undefined),
@@ -468,7 +540,8 @@ export class SiteSuppliesService {
     // Everything a guard wears counts toward the allowance, item by item (Fauzan, 23 Nov 2026).
     const worn = wornItemIds(items);
     const keyOf = new Map(items.map((x) => [x.id, wearKey(x)]));
-    const open = all.filter((r) => r.kind === 'site_supplies' && REQUEST_STEPS.includes(this.dataOf(r).status) && this.dataOf(r).siteId === site.id);
+    // Audit fix B4 (1 Dec 2026): a guard's pieces waiting on any site's open request count, not only this site's.
+    const open = all.filter((r) => r.kind === 'site_supplies' && REQUEST_STEPS.includes(this.dataOf(r).status));
     const today = this.today();
     const lines: SupplyLine[] = [];
     const waitingPieces = new Map<Id, number>();
@@ -477,7 +550,7 @@ export class SiteSuppliesService {
       const item = items.find((x) => x.id === l.stockItemId);
       if (!item) throw new BadRequest(`${at}: choose an item from the store list.`);
       const qty = int(l.qty, `${at} quantity`, 1, 10_000);
-      const purpose = s(l.purpose, 200);
+      const purpose = s(l.purpose, 200) || purposeText;
       const area = s(l.area, 80) || null;
       const p = await this.person(user, l.staffNo);
       let supplyId: Id | null = null;
@@ -490,7 +563,7 @@ export class SiteSuppliesService {
       }
       if (contract === 'PKK_NEPAL' && worn.has(item.id) && !p) throw new BadRequest(`${at}: a uniform for a Nepal site is asked one line per guard (give the staff number).`);
       // Only one open request per site per item (and per guard for a personal piece): the duplicate is shown, not added.
-      const dup = open.find((r) => this.dataOf(r).lines.some((x) => x.stockItemId === item.id && (x.personId ?? '') === (p?.id ?? '') && !x.issued));
+      const dup = open.find((r) => (p || this.dataOf(r).siteId === site.id) && this.dataOf(r).lines.some((x) => x.stockItemId === item.id && (x.personId ?? '') === (p?.id ?? '') && !x.issued));
       if (dup) throw new BadRequest(`${at}: ${item.name}${p ? ` for ${p.name}` : ''} is already on open request ${this.dataOf(dup).ref}.`);
       if (lines.some((x) => x.stockItemId === item.id && (x.personId ?? '') === (p?.id ?? ''))) throw new BadRequest(`${at}: ${item.name} is already on this request${l.kitOf ? ' (asked separately and inside a set)' : ''}.`);
       let maxReason: string | null = null;
@@ -552,8 +625,22 @@ export class SiteSuppliesService {
         purRequestId: null,
         issued: null,
         kitOf: (l.kitOf as SupplyLine['kitOf']) ?? null,
+        variant: s(l.variant, 30) || null,
+        brand: item.brand ?? (s(l.brand, 40) || null),
+        formKey: s(l.formKey, 120) || null,
       });
     }
+    // Lain-lain and boxes with no store item yet: kept as typed for the store to link (2 Dec 2026).
+    const others: SupplyOther[] = [];
+    for (const [k, o] of otherIn.entries()) {
+      const at = `Lain-lain ${k + 1}`;
+      const text = s(o.text, 120);
+      if (!text) throw new BadRequest(`${at}: write the item.`);
+      const qty = int(o.qty, `${at} quantity`, 1, 10_000);
+      const p = await this.person(user, o.staffNo);
+      others.push({ n: k + 1, text, formKey: s(o.formKey, 120) || null, size: s(o.size, 20) || null, variant: s(o.variant, 30) || null, qty, personId: p?.id ?? null, personName: p?.name ?? null, staffNo: p?.staffNo ?? null, linked: null, dropped: null });
+    }
+    if (lines.length + others.length > R.maxLines) throw new BadRequest(`At most ${R.maxLines} lines in one request.`);
     // "Also sent by" (T-X2): during the changeover the paper form, email or SharePoint upload runs as well.
     const ch = (['paper', 'email', 'sharepoint'] as const).find((x) => x === i.alsoSentBy) ?? null;
     if (settings.primaOnlyFrom && today >= settings.primaOnlyFrom && ch) throw new BadRequest(`From ${settings.primaOnlyFrom} supplies are asked in Prima only; no paper, email or SharePoint copy.`);
@@ -581,6 +668,8 @@ export class SiteSuppliesService {
       notes: s(i.notes, 500),
       alsoSentBy: { channel: ch, ref: chRef, docIds: rec.docs.map((x) => x.id) },
       lines,
+      ...(purposeKind ? { purposeKind, purposeOther } : {}),
+      ...(others.length ? { others } : {}),
       status,
       steps: [{ step: status === 'baharu' ? 'draft' : 'submit', by: user.name, byId: user.id, at, note: '' }],
       doneOn: null,
@@ -591,12 +680,12 @@ export class SiteSuppliesService {
     const row = this.shell(id, storeId, 'site_supplies', d as unknown as Record<string, unknown>, user, at, `${ref} ${site.name}`, {
       billTo: site.companyId,
       qty: total,
-      reason: lines.map((l) => l.purpose).filter(Boolean).join('; ').slice(0, 300),
+      reason: (purposeText || lines.map((l) => l.purpose).filter(Boolean).join('; ')).slice(0, 300),
     });
     return this.store.transaction(async (tx) => {
       if (rec.docs.length) await this.svc.ssSaveProof(tx, rec);
       await tx.insert('stockRequests', row);
-      await tx.audit({ at, actor: user.name, companyId: storeId, action: 'supplies.request', entity: 'stock_request', entityId: id, summary: `${ref} for ${site.name} (${contract}): ${lines.length} lines, ${total} pieces, started by ${startedName}${asOffice ? `, to ${receiver.name}` : ''}${forNewSite ? ', new site' : ''}${ch ? `; also sent by ${ch}${chRef ? ` ${chRef}` : ''}` : ''}` });
+      await tx.audit({ at, actor: user.name, companyId: storeId, action: 'supplies.request', entity: 'stock_request', entityId: id, summary: `${ref} for ${site.name} (${contract}): ${lines.length} lines, ${total} pieces${others.length ? `, ${others.length} Lain-lain to link` : ''}, started by ${startedName}${asOffice ? `, to ${receiver.name}` : ''}${forNewSite ? ', new site' : ''}${ch ? `; also sent by ${ch}${chRef ? ` ${chRef}` : ''}` : ''}` });
       return this.view0(row);
     });
   }
@@ -765,6 +854,8 @@ export class SiteSuppliesService {
     const { r, d } = await this.load(i.id);
     if (this.storeRole(user, r.companyId) !== 'store') throw new AccessDenied('view', '(a storekeeper checks the stock)');
     if (d.status !== 'diluluskan') throw new BadRequest(`${d.ref} is ${SUPPLY_STATUS_LABEL[d.status]}, not waiting for the stock check.`);
+    const unlinked = (d.others ?? []).filter((o) => !o.linked && !o.dropped);
+    if (unlinked.length) throw new BadRequest(`Link each Lain-lain line to a store item, or say the store does not keep it, before the stock check: ${unlinked.map((o) => o.text).join(', ')}.`);
     const items = new Map((await this.store.list('stockItems', { companyId: [r.companyId] })).map((x) => [x.id, x]));
     const given = new Map((Array.isArray(i.lines) ? (i.lines as Record<string, unknown>[]) : []).map((x) => [Number(x.n), x]));
     for (const l of d.lines) {
@@ -1082,6 +1173,188 @@ export class SiteSuppliesService {
       '',
     ];
     return { name: `DO_${d.ref}.pdf`, base64: btoa(String.fromCharCode(...simplePdf([...page('SALINAN STOR'), ...page('SALINAN TAPAK')]))) };
+  }
+
+  // ---------- Lain-lain: the store links a typed line to a store item (2 Dec 2026) ----------
+  private async linkOther(user: User, i: Record<string, unknown>) {
+    const { r, d } = await this.load(i.id);
+    const role = this.storeRole(user, r.companyId);
+    if (role !== 'store' && role !== 'proc') throw new AccessDenied('view', '(the store or the Procurement executive links a Lain-lain line)');
+    if (!['baharu', 'semakan_awal', 'kelulusan', 'diluluskan'].includes(d.status)) throw new BadRequest(`${d.ref} is ${SUPPLY_STATUS_LABEL[d.status]}; Lain-lain lines are linked before the stock check.`);
+    const o = (d.others ?? []).find((x) => x.n === Number(i.n));
+    if (!o) throw new BadRequest('Choose the Lain-lain line.');
+    if (o.linked || o.dropped) throw new BadRequest('This line is already settled.');
+    const at = this.now();
+    if (i.drop === true) {
+      const reason = s(i.reason);
+      if (!reason) throw new BadRequest('Say why the store does not keep this item (it can be bought through Procurement).');
+      o.dropped = { by: user.name, at, reason };
+      return this.save(user, r, d, 'other_drop', `Lain-lain ${o.n} ${o.text}: ${reason}`);
+    }
+    const items = await this.store.list('stockItems', { companyId: [r.companyId] });
+    const item = items.find((x) => x.id === s(i.stockItemId, 160));
+    if (!item || isKit(item)) throw new BadRequest('Choose a single store item (not a set).');
+    if (d.lines.some((x) => x.stockItemId === item.id && (x.personId ?? '') === (o.personId ?? '') && !x.issued)) throw new BadRequest(`${item.name} is already on this request; change that line's quantity instead.`);
+    // A guard's worn piece keeps the allowance: beyond the free pieces it is asked again with the receipt.
+    if (o.personId && wornItemIds(items).has(item.id)) {
+      const h = await this.svc.ssUniformHistory(o.personId, r.companyId, wearKey(item));
+      if (h.pieces + o.qty > h.free) throw new BadRequest(`${o.personName} would pass the ${h.free} free pieces of ${item.name}. Ask again on a new request with the receipt.`);
+    }
+    const n = Math.max(0, ...d.lines.map((x) => x.n)) + 1;
+    d.lines.push({
+      n,
+      stockItemId: item.id,
+      itemName: item.name,
+      itemKind: item.kind,
+      size: o.size || item.size,
+      qty: o.qty,
+      purpose: d.purposeKind ? (d.purposeKind === 'other' ? `Lain-lain: ${d.purposeOther ?? ''}` : FORM_PURPOSE_LABEL[d.purposeKind]) : '',
+      area: null,
+      personId: o.personId,
+      personName: o.personName,
+      staffNo: o.staffNo,
+      supplyId: null,
+      equipmentId: null,
+      maxReason: null,
+      allowance: null,
+      // Linked after the OGM confirmed: the quantity the OGM saw on the Lain-lain line is the one confirmed.
+      confirmedQty: d.status === 'diluluskan' ? o.qty : null,
+      changes: [],
+      storeCan: null,
+      decision: null,
+      purRequestId: null,
+      issued: null,
+      variant: o.variant,
+      brand: item.brand ?? null,
+      formKey: o.formKey,
+    });
+    o.linked = { stockItemId: item.id, itemName: item.name, lineN: n, by: user.name, at };
+    const remember = i.remember === true && !!o.formKey;
+    return this.save(user, r, d, 'other_link', `Lain-lain ${o.n} ${o.text} -> ${item.name}${remember ? ' (remembered for the form)' : ''}`, async (tx) => {
+      if (!remember) return;
+      const id = `ss-settings-${r.companyId}`;
+      await tx.lock?.('stockRequests', id);
+      const row = (await tx.get('stockRequests', id)) as StockRequest | undefined;
+      const cur = (row?.ss ?? {}) as Partial<SupplySettings>;
+      const formLinks = { ...(cur.formLinks ?? {}), [`${d.contract}|${o.formKey}`]: item.id };
+      if (row) await tx.update('stockRequests', id, { ss: { ...cur, formLinks } as unknown as Record<string, unknown> });
+      else await tx.insert('stockRequests', this.shell(id, r.companyId, 'ss_settings', { ...(await this.settings(r.companyId)), formLinks } as unknown as Record<string, unknown>, user, at, 'Supplies settings'));
+    });
+  }
+
+  /**
+   * The request printed like the paper (2 Dec 2026): one page per guard or worker named on the lines (BORANG PERMOHONAN
+   * BARANG (PENGAWAL) / NEPAL GUARD / KEBERSIHAN), then the summary with the check box column, the PO numbers, the
+   * purpose ticks, the signature boxes filled from the steps Prima kept, and the store's delivery part.
+   */
+  private async formPdf(user: User, i: Record<string, unknown>) {
+    const r = (await this.store.get('stockRequests', s(i.id, 200))) as StockRequest | undefined;
+    if (!r || r.kind !== 'site_supplies') throw new NotFound('Supplies request');
+    const role = this.storeRole(user, r.companyId);
+    if (role !== 'store' && role !== 'proc' && r.requestedById !== user.id && this.receiverOf(r) !== user.id && !this.isWatcher(user) && !this.isFirstChecker(user, r.companyId) && !this.isConfirmer(user, r.companyId, await this.settings(r.companyId)))
+      throw new AccessDenied('view', '(the store, the OM who asked and the people who check it)');
+    const d = this.dataOf(r);
+    const form = STORE_FORMS[d.contract];
+    const [company, prs, people] = await Promise.all([
+      this.store.get('companies', d.siteCompanyId),
+      this.store.list('purRequests', { companyId: [r.companyId] }),
+      this.store.list('people', { companyId: d.siteCompanyId }),
+    ]);
+    const pos = [...new Set(d.lines.map((l) => prs.find((p) => p.id === l.purRequestId)).filter((p) => !!p).map((p) => p!.po?.ref ?? p!.ref))];
+    const date = (iso: string | null | undefined) => (iso ? `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}` : '');
+    const step = (k: string) => d.steps.find((x) => x.step === k) ?? null;
+    const submitted = step('submit') ?? d.steps[0];
+    const ready = (d.storeStages ?? []).find((x) => x.stage === 'ready') ?? null;
+    const issuedAt = d.lines.map((l) => l.issued?.at).filter((x): x is string => !!x).sort()[0] ?? null;
+    const bulks = (await this.rows([r.companyId])).filter((x) => x.kind === 'ss_bulk' && (x.ss as unknown as SupplyBulk).requestId === r.id).map((x) => x.ss as unknown as SupplyBulk);
+    const counted = bulks.map((b) => b.counted).find((c) => !!c) ?? null;
+    const ticks = { kind: 'ticks' as const, title: 'TUJUAN PERMOHONAN', options: form.purposes.map((k) => ({ label: k === 'other' && d.purposeKind === 'other' ? `Lain-lain: ${d.purposeOther ?? ''}` : FORM_PURPOSE_LABEL[k], on: d.purposeKind === k })) };
+    const label = (l: { itemName: string; variant?: string | null }) => `${l.itemName}${l.variant ? ` (${l.variant})` : ''}`;
+    const others = (d.others ?? []).filter((o) => !o.linked);
+    const pages: PdfPage[] = [];
+    // One page per guard or worker, as the paper is filled per person.
+    const persons = [...new Map(d.lines.filter((l) => l.personId).map((l) => [l.personId!, l])).values()];
+    for (const pl of persons) {
+      const p = people.find((x) => x.id === pl.personId);
+      const mine = d.lines.filter((l) => l.personId === pl.personId);
+      const header: [string, string][] = [
+        [d.contract === 'KBK' ? 'NAMA PEKERJA' : 'NAMA PENGAWAL', `${pl.personName ?? ''} (${pl.staffNo ?? ''})`],
+        ['TARIKH MOHON', date(submitted?.at)],
+        ['SYARIKAT', company?.name ?? d.siteCompanyId],
+        ['NAMA ZON/TENDER', d.zone],
+        [d.contract === 'PKK_NEPAL' ? 'NO PASSPORT' : 'NO. TELEFON', d.contract === 'PKK_NEPAL' ? (p?.idMasked ?? '') : (p?.phone ?? '')],
+        ['SEKOLAH / SITE', d.siteName],
+      ];
+      pages.push({
+        title: form.personTitle,
+        corner: `R.0  ${d.ref}`,
+        header,
+        sections: [
+          { kind: 'table', cols: [{ h: 'BIL', w: 5 }, { h: 'PERKARA', w: 45 }, { h: 'SIZE', w: 12 }, { h: 'KUANTITI', w: 12, right: true }, { h: 'JENAMA', w: 16 }], rows: mine.map((l, k) => [String(k + 1), label(l), l.size ?? '', String(l.confirmedQty ?? l.qty), l.brand ?? '']) },
+          ticks,
+          { kind: 'table', title: 'TANDATANGAN', cols: [{ h: '', w: 25 }, { h: 'Nama', w: 45 }, { h: 'Tarikh', w: 30 }], rows: [[`Dimohon oleh: ${form.askedByLabel}`, d.startedBy.name, date(submitted?.at)], [d.contract === 'KBK' ? 'Diterima oleh: Pekerja' : 'Diterima oleh: Pengawal', pl.personName ?? '', date(mine.map((l) => l.issued?.at).find(Boolean))]] },
+        ],
+        footer: `Prima ${d.ref}`,
+      });
+    }
+    const signs: string[][] =
+      d.contract === 'PKK_NEPAL'
+        ? [
+            ['Dimohon oleh: Operation Manager', d.startedBy.name || r.requestedBy, date(submitted?.at)],
+            ['Disemak dan diterima oleh: Syarikat / Admin', counted?.by ?? '', date(counted?.at)],
+            ['Disemak & disahkan oleh (semakan awal)', step('first_check')?.by ?? '', date(step('first_check')?.at)],
+            ['Diluluskan oleh', step('confirm')?.by ?? '', date(step('confirm')?.at)],
+            ['Disediakan oleh: Unit Pengurusan', ready?.by ?? step('issue')?.by ?? '', date(ready?.at ?? step('issue')?.at)],
+          ]
+        : [
+            [`Dimohon oleh: ${form.askedByLabel}`, d.startedBy.name, date(submitted?.at)],
+            ['Disemak oleh: Pengurus Operasi', r.requestedBy, date(submitted?.at)],
+            ['Diluluskan oleh', step('confirm')?.by ?? '', date(step('confirm')?.at)],
+            ['Diterima oleh: Syarikat', counted?.by ?? d.receiverName ?? '', date(counted?.at)],
+            ['Disediakan oleh: Unit Pengurusan', ready?.by ?? step('issue')?.by ?? '', date(ready?.at ?? step('issue')?.at)],
+          ];
+    const sum = this.summary(d);
+    pages.push({
+      title: form.title,
+      corner: `PO.NO: ${pos.join(', ') || '-'}   ${d.ref}`,
+      header: [
+        [`NAMA ${d.contract === 'PKK_NEPAL' ? 'OP. MANAGER' : form.askedByLabel.toUpperCase()}`, d.startedBy.name],
+        ['TARIKH MOHON', date(submitted?.at)],
+        ['NO. TELEFON', d.omPhone],
+        ['SYARIKAT', company?.name ?? d.siteCompanyId],
+        ['NAMA ZON/TENDER', d.zone],
+        ['SITE', d.siteName],
+      ],
+      sections: [
+        {
+          kind: 'table',
+          cols: [{ h: 'BIL', w: 5 }, { h: 'PERKARA', w: 40 }, { h: 'SIZE', w: 10 }, { h: 'KUANTITI', w: 10, right: true }, { h: 'JENAMA', w: 15 }, { h: 'CHECK BOX', w: 10 }, { h: 'ORANG', w: 10, right: true }],
+          rows: [
+            ...sum.map((x, k) => {
+              const ls = d.lines.filter((l) => l.itemName === x.item && (l.size ?? null) === (x.size ?? null));
+              const done = ls.length > 0 && ls.every((l) => !!l.issued);
+              return [String(k + 1), `${x.item}${ls[0]?.variant ? ` (${ls[0].variant})` : ''}`, x.size ?? '', String(x.qty), ls[0]?.brand ?? '', done ? '[X]' : '[ ]', x.guards ? String(x.guards) : ''];
+            }),
+            ...others.map((o, k) => [String(sum.length + k + 1), `Lain-lain: ${o.text}${o.variant ? ` (${o.variant})` : ''}${o.dropped ? ` - tiada di stor: ${o.dropped.reason}` : ''}`, o.size ?? '', String(o.qty), '', '[ ]', '']),
+          ],
+        },
+        ticks,
+        { kind: 'table', title: 'TANDATANGAN (dari langkah yang direkod dalam Prima)', cols: [{ h: '', w: 40 }, { h: 'Nama', w: 35 }, { h: 'Tarikh', w: 25 }], rows: signs },
+        {
+          kind: 'table',
+          title: '**Untuk Pengisian Unit Pengurusan Sahaja**',
+          cols: [{ h: '', w: 40 }, { h: '', w: 60 }],
+          rows: [
+            ['Penghantaran Melalui', ({ own_vehicle: 'Kenderaan sendiri', courier: 'Kurier', supplier: 'Pembekal hantar', collected: 'Diambil' } as Record<string, string>)[d.deliveryMethod ?? ''] ?? ''],
+            ['Tarikh Penghantaran', date(issuedAt)],
+            ['Status Prima', SUPPLY_STATUS_LABEL[d.status]],
+          ],
+        },
+        { kind: 'text', lines: ['Dicetak dari Prima. Tandatangan di atas ialah langkah yang direkod dalam Prima (nama dan tarikh); tiada tandatangan tangan diperlukan.'] },
+      ],
+      footer: `Prima ${d.ref}`,
+    });
+    return { name: `Borang_mohon_barang_${d.ref}.pdf`, base64: pdfBase64(await formsPdf(pages)) };
   }
 
   private async close(user: User, i: Record<string, unknown>) {
@@ -1414,6 +1687,10 @@ export class SiteSuppliesService {
         return this.release(user, i);
       case 'doPdf':
         return this.doPdf(user, i);
+      case 'linkOther':
+        return this.linkOther(user, i);
+      case 'formPdf':
+        return this.formPdf(user, i);
       case 'close':
         return this.close(user, i);
       case 'storeMinMax':

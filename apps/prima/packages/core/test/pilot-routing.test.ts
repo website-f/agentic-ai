@@ -1,5 +1,19 @@
-import { describe, expect, it } from 'vitest';
-import { MemoryStore, PrimaService, generateDataset } from '../src';
+import { describe, expect, it, onTestFinished } from 'vitest';
+import { MemoryStore, PrimaService, RULES, generateDataset } from '../src';
+
+// The pilot stand-ins are off since 2 Dec 2026; these tests switch them back on to check the switch still works.
+const withShortcuts = () => {
+  (RULES.pilot.value as { shortcuts: boolean }).shortcuts = true;
+  onTestFinished(() => void ((RULES.pilot.value as { shortcuts: boolean }).shortcuts = false));
+};
+
+
+// These tests cover the Vice Chairman's consent on all staff leave and the guard leave ladder up to the CEO, which stay
+// available. Fauzan, 2 Dec 2026, set the defaults to unpaid leave only and to stop at the company head (rules
+// LEAVE-VC-SCOPE and LEAVE-ESCALATE-TOP); the tests pin the earlier values.
+import { RULES as PINNED_RULES } from '../src';
+(PINNED_RULES.staffLeaveVcScope as { value: string }).value = 'all';
+(PINNED_RULES.leaveEscalateTop as { value: string }).value = 'CEO';
 
 const TODAY = '2026-10-28';
 const NOW = '2026-10-28T03:00:00.000Z';
@@ -17,6 +31,7 @@ function fresh() {
  */
 describe('pilot routing: the right person has the button at each step', () => {
   it('staff claim: HR enters for IT staff, HR checks, the COO approves, the Finance Director pays', async () => {
+    withShortcuts();
     const { svc, ds } = fresh();
     const [hr, coo, fd, mgr, ex1] = await Promise.all(['u-pwvsb-hr', 'u-coo', 'u-fd', 'u-it-mgr', 'u-it-ex1'].map((id) => svc.user(id)));
     const c = await svc.submitStaffClaim(hr, { forPersonId: ex1.personId!, kind: 'MEDICAL', date: '2026-10-20', amount: 80, note: 'Clinic' } as never, [doc()]);
@@ -43,6 +58,7 @@ describe('pilot routing: the right person has the button at each step', () => {
   });
 
   it('trip before travel: HR asks for IT staff, the CEO approves for the Chief of Staff, the Finance Director only pays', async () => {
+    withShortcuts();
     const { svc } = fresh();
     const [hr, ceo, fd, ex2] = await Promise.all(['u-pwvsb-hr', 'u-fauzan', 'u-fd', 'u-it-ex2'].map((id) => svc.user(id)));
     const t = await svc.requestTrip(hr, { date: '2026-11-03', destination: 'Arrow Shield office, Shah Alam', purpose: 'CCTV recorder set-up', forPersonId: ex2.personId! });
@@ -53,6 +69,7 @@ describe('pilot routing: the right person has the button at each step', () => {
   });
 
   it('mileage rates: someone in the pilot can publish the month’s rates', async () => {
+    withShortcuts();
     const { svc } = fresh();
     const [ceo, fd] = await Promise.all(['u-fauzan', 'u-fd'].map((id) => svc.user(id)));
     expect((await svc.staffClaims(ceo)).canSetRates).toBe(true);
@@ -61,6 +78,7 @@ describe('pilot routing: the right person has the button at each step', () => {
   });
 
   it('leave: an IT staff member asks, HR decides, the CEO consents for the Vice Chairman (Fauzan, 1 Nov 2026)', async () => {
+    withShortcuts();
     const { svc } = fresh();
     const [hr, ex3, mgr, ceo] = await Promise.all(['u-pwvsb-hr', 'u-it-ex3', 'u-it-mgr', 'u-fauzan'].map((id) => svc.user(id)));
     const q = await svc.requestLeave(ex3, { personId: ex3.personId!, kind: 'ANNUAL', from: '2026-11-10', to: '2026-11-11', reason: 'Family matter' });
@@ -79,6 +97,7 @@ describe('pilot routing: the right person has the button at each step', () => {
   });
 
   it('IT staff payroll: HR submits, the CEO approves for the Chief of Staff, the COO approves, the Finance Director pays; IT sees only own payslip', async () => {
+    withShortcuts();
     const { svc, ds } = fresh();
     const [hr, fd, coo, mgr, ceo] = await Promise.all(['u-pwvsb-hr', 'u-fd', 'u-coo', 'u-it-mgr', 'u-fauzan'].map((id) => svc.user(id)));
     const run = ds.staffPayRuns.find((r) => r.companyId === 'merdeka' && r.stage === 'draft')!;

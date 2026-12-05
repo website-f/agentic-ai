@@ -370,7 +370,7 @@ function TypesSwitch({ data, onDone }: { data: FinRequestList; onDone: () => voi
     <Card title="Request types from the Teams forms" actions={<Chip tone={s.on ? 'ok' : 'warn'}>{s.on ? 'On' : 'Off'}</Chip>}>
       <p className="muted small">
         {!s.installed
-          ? 'Not installed in this database yet (module request-types-v1). Until then only "Other payment" can be used.'
+          ? 'Other kinds are not switched on yet; use Other payment. Ask IT.'
           : s.on
             ? 'Guard pay, cleaner pay, operations fuel and claims, vehicle servicing, asset cover, hostel transit, JV expenses and loan disbursements can be requested.'
             : 'Off until the ACT Director checks the types against the real Teams forms and turns them on. Until then only "Other payment" can be used.'}

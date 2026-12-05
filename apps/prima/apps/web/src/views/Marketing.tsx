@@ -41,7 +41,12 @@ export function MarketingView() {
           </Help>
         </div>
       </div>
-      {data.deskOn ? (
+      {data.switchedOff ? (
+        <div className="notice" data-tone="warn">
+          The Marketing department is switched off for now (rule TENDER-COMPANY-ONLY, 1 Dec 2026). Each company's own staff prepare their own tenders and the
+          company decides whether to bid; the Director Office shares tenders and monitors. Nothing here is deleted.
+        </div>
+      ) : data.deskOn ? (
         <div className="notice" data-tone="ok">
           The Marketing desk started on {dateLabel(data.desk!.from)} ({data.desk!.by}). Every new tender is prepared here; a company has{' '}
           {data.rule.noBidNoticeHours} hours to say "do not bid", and no answer means go ahead.
@@ -106,7 +111,7 @@ export function MarketingView() {
           <h3>Each company this month</h3>
           <span className="muted small">Entered = bid lodged with the slip</span>
         </div>
-        <div className="table-wrap">
+        <div className="table-wrap" tabIndex={0}>
           <table>
             <thead>
               <tr>

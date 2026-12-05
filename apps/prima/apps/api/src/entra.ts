@@ -178,6 +178,7 @@ interface Claims {
   azp?: string;
   name?: string;
   preferred_username?: string;
+  auth_time?: number;
 }
 
 /** Checks one Entra access token for this API; throws EntraTokenError with the reason when it is not acceptable. */
@@ -214,4 +215,35 @@ export async function verifyEntraToken(token: string, cfg: EntraConfig, keys: Ke
   if (!(claims.scp ?? '').split(' ').includes(cfg.scope)) throw new EntraTokenError('missing scope');
   if (!claims.oid || !GUID.test(claims.oid)) throw new EntraTokenError('no account id');
   return { oid: claims.oid.toLowerCase(), tid: claims.tid, name: claims.name ?? '', username: claims.preferred_username ?? '' };
+}
+
+/**
+ * The sign-in check (rule SIGNIN-CHECK, Fauzan 1 Dec 2026): when this Microsoft account last signed in with the
+ * password, from the web app's own ID token. The token must be Microsoft's, for the Prima web app, in this tenant and for
+ * the same account as the access token. An old ID token is accepted (it only shows an older sign-in, which is stricter).
+ * Returns the sign-in time in milliseconds.
+ */
+export async function verifyEntraSignInTime(idToken: string, oid: string, cfg: EntraConfig, keys: KeySource): Promise<number> {
+  const segs = idToken.split('.');
+  if (segs.length !== 3 || segs.some((s) => !s)) throw new EntraTokenError('not a signed token');
+  let header: { alg?: string; kid?: string };
+  let claims: Claims;
+  try {
+    header = part(segs[0]);
+    claims = part(segs[1]);
+  } catch {
+    throw new EntraTokenError('unreadable');
+  }
+  if (header.alg !== 'RS256') throw new EntraTokenError('wrong algorithm');
+  if (!header.kid) throw new EntraTokenError('no key id');
+  const key = await keys(header.kid);
+  if (!key) throw new EntraTokenError('unknown signing key');
+  if (!createVerify('RSA-SHA256').update(`${segs[0]}.${segs[1]}`).verify(key, Buffer.from(segs[2], 'base64url'))) throw new EntraTokenError('bad signature');
+  if (claims.ver !== '2.0') throw new EntraTokenError('not a v2.0 token');
+  if (claims.tid?.toLowerCase() !== cfg.tenantId) throw new EntraTokenError('other tenant');
+  if (claims.iss !== `https://login.microsoftonline.com/${cfg.tenantId}/v2.0`) throw new EntraTokenError('wrong issuer');
+  if (claims.aud?.toLowerCase() !== cfg.spaClientId) throw new EntraTokenError('meant for another app');
+  if (claims.oid?.toLowerCase() !== oid.toLowerCase()) throw new EntraTokenError('another account');
+  if (typeof claims.auth_time !== 'number' || !Number.isFinite(claims.auth_time)) throw new EntraTokenError('no sign-in time');
+  return claims.auth_time * 1000;
 }

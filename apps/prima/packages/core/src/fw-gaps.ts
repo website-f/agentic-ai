@@ -185,7 +185,7 @@ export class FwGapsService {
     return !this.store.hasTable || (await this.store.hasTable('fwGapRecs'));
   }
   private async need() {
-    if (!(await this.installed())) throw new BadRequest('Foreign worker exits, absconding cases, quotas and caseload are not installed in this database yet (module fw-gaps-v1, run by the CEO).');
+    if (!(await this.installed())) throw new BadRequest('Foreign worker exits, absconding cases, quotas and caseload are not switched on yet. Ask IT (module fw-gaps-v1).');
   }
   private async recs(ids: Id[]): Promise<FwGapRec[]> {
     if (!ids.length || !(await this.installed())) return [];
@@ -750,7 +750,7 @@ export class FwGapsService {
           tag: 'Hostel certificate',
           title: `${c.name}: accommodation certificate ${c.daysLeft < 0 ? `expired ${-c.daysLeft} days ago` : `expires in ${c.daysLeft} days`}`,
           detail: `${c.companyName} · ${c.certNo} · renew it with the Labour Department before ${c.expiresOn}`,
-          go: { view: 'fwm' },
+          go: { view: 'fwm', tab: 'certs' },
         } as HomeItem);
     }
     const ids = await this.svc.visibleCompanyIdsOf(user);
@@ -759,13 +759,13 @@ export class FwGapsService {
     if (role === 'staff') {
       const raised = recs.filter((r): r is FwAbscondRec => r.kind === 'abscond' && r.status === 'raised');
       if (raised.length)
-        out.push({ tone: 'crit', tag: 'Foreign workers', title: `${raised.length} missing worker${raised.length === 1 ? '' : 's'} raised by the OM`, detail: 'Check, then file the police report and the Immigration notice, or close it if found', go: { view: 'fwm' } } as HomeItem);
+        out.push({ tone: 'crit', tag: 'Foreign workers', title: `${raised.length} missing worker${raised.length === 1 ? '' : 's'} raised by the OM`, detail: 'Check, then file the police report and the Immigration notice, or close it if found', go: { view: 'fwm', tab: 'exits' } } as HomeItem);
       const late = recs.filter((r): r is FwExitRec => r.kind === 'exit' && r.status === 'open' && (!r.labour || !r.immigration) && r.reportDue <= addDays(today, 3));
       if (late.length)
-        out.push({ tone: late.some((r) => r.reportDue < today) ? 'crit' : 'warn', tag: 'Foreign workers', title: `${late.length} leaver report${late.length === 1 ? '' : 's'} due to Labour and Immigration`, detail: `Nearest due ${late.map((r) => r.reportDue).sort()[0]}`, go: { view: 'fwm' } } as HomeItem);
+        out.push({ tone: late.some((r) => r.reportDue < today) ? 'crit' : 'warn', tag: 'Foreign workers', title: `${late.length} leaver report${late.length === 1 ? '' : 's'} due to Labour and Immigration`, detail: `Nearest due ${late.map((r) => r.reportDue).sort()[0]}`, go: { view: 'fwm', tab: 'exits' } } as HomeItem);
       const q = recs.filter((r): r is FwQuotaRec => r.kind === 'quota' && r.status === 'approved' && r.used < r.places && !!r.validTo && daysBetween(today, r.validTo) <= Math.max(...RULES.fwmQuota.value.remindDays));
       if (q.length)
-        out.push({ tone: q.some((r) => daysBetween(today, r.validTo!) <= 30) ? 'warn' : 'info', tag: 'Foreign workers', title: `${q.length} quota${q.length === 1 ? '' : 's'} with unused places ending soon`, detail: q.slice(0, 3).map((r) => `${r.ref} to ${r.validTo}`).join(', '), go: { view: 'fwm' } } as HomeItem);
+        out.push({ tone: q.some((r) => daysBetween(today, r.validTo!) <= 30) ? 'warn' : 'info', tag: 'Foreign workers', title: `${q.length} quota${q.length === 1 ? '' : 's'} with unused places ending soon`, detail: q.slice(0, 3).map((r) => `${r.ref} to ${r.validTo}`).join(', '), go: { view: 'fwm', tab: 'quotas' } } as HomeItem);
     }
     return out;
   }
@@ -794,9 +794,16 @@ export class FwGapsService {
         return this.quotaStep(user, i);
       case 'setCaseload':
         return this.setCaseload(user, i);
+      // The RM200 yearly medical ledger (rule FW-MEDICAL, 3 Dec 2026), on the same foreign worker door.
+      case 'medicalBoard':
+        return this.svc.fwMedical.board(user, i);
+      case 'recordMedical':
+        return this.svc.fwMedical.record(user, i);
+      case 'decideMedical':
+        return this.svc.fwMedical.decide(user, i);
       default:
         throw new BadRequest('Unknown foreign worker action.');
     }
   }
 }
-export const FW_GAP_READS = ['board', 'bulkPreview'];
+export const FW_GAP_READS = ['board', 'bulkPreview', 'medicalBoard'];

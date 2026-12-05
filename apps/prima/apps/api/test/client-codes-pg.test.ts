@@ -26,7 +26,7 @@ describe('Client requirements and yearly self-audit on PostgreSQL', () => {
     const cm = (await owner.query("SELECT data FROM prima.users WHERE id = 'u-cm-sasa'")).rows[0].data as User;
     const home = await db.asUser('u-cm-sasa', (svc, u) => svc.home(u, cm.companyIds[0]));
     assert.equal(home.todo.some((t) => t.tag === 'Self-audit'), false);
-    await assert.rejects(db.asUser('u-cm-sasa', (svc, u) => svc.selfAuditBoard(u, cm.companyIds[0])), /not installed/);
+    await assert.rejects(db.asUser('u-cm-sasa', (svc, u) => svc.selfAuditBoard(u, cm.companyIds[0])), /not (installed|switched on)/);
     // Proposed module, installed here only on the throwaway test database.
     const moduleSql = readFileSync(resolve(__dirname, '../../../../db/modules/client-codes-v1.sql'), 'utf8');
     await owner.query(moduleSql);

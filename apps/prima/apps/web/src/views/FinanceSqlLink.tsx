@@ -1,7 +1,7 @@
 import { Help } from '../help';
 import { useMemo, useState } from 'react';
 import { api, type FinSqlPosting } from '../api';
-import { Chip, ErrorNotice, Kpi, Loading, dateTimeLabel, useAction, useLoad } from '../ui';
+import { Chip, ErrorNotice, Kpi, Loading, dateTimeLabel, useAction, useLoad, statusWord } from '../ui';
 import { Kpis } from '../kpis';
 import { DataTable, type DtColumn, type DtFilter } from '../DataTable';
 
@@ -48,7 +48,7 @@ export function SqlAccountLinkPanel({ companyId }: { companyId: string }) {
       <section className="panel">
         {head}
         <Help className="muted small" style={{ padding: '0 12px 12px' }}>
-          Not installed in this database yet. Prima will post approved payments and receipts into each company's own SQL Account book once the CEO installs it and switches it on. Not connected.
+          Not switched on yet. Prima will post approved payments and receipts into each company's own SQL Account book once it is on. Not connected.
         </Help>
       </section>
     );
@@ -154,7 +154,7 @@ const JOB_FILTERS: DtFilter<Job>[] = [
   { id: 'month', label: 'Month', value: (j) => j.createdAt.slice(0, 7) },
 ];
 
-function Company({ co, lead, run }: { co: Co; lead: boolean; run: (kind: 'switch' | 'code' | 'exception' | 'paste', input: Record<string, unknown>, msg: string) => Promise<unknown> }) {
+function Company({ co, lead, run }: { co: Co; lead: boolean; run: (kind: 'switch' | 'code' | 'exception' | 'paste' | 'file', input: Record<string, unknown>, msg: string) => Promise<unknown> }) {
   const [reason, setReason] = useState('');
   const [stage, setStage] = useState<'copy' | 'live'>(co.stage);
   const [types, setTypes] = useState<Record<string, boolean>>(Object.fromEntries(co.docTypes.map((t) => [t.docType, t.on])));
@@ -163,6 +163,7 @@ function Company({ co, lead, run }: { co: Co; lead: boolean; run: (kind: 'switch
   const [rev, setRev] = useState<Record<string, string>>({});
   const [csv, setCsv] = useState('');
   const codes = useMemo(() => codeRows(co), [co]);
+  const [left, setLeft] = useState<{ ourRef: string; reasons: string[] }[]>([]);
   return (
     <>
       <Kpis>
@@ -210,7 +211,7 @@ function Company({ co, lead, run }: { co: Co; lead: boolean; run: (kind: 'switch
       {co.exceptions.map((e) => (
         <div key={e.id} className="card" style={{ margin: '4px 12px', padding: 8 }}>
           <div className="small">
-            <Chip tone={e.status === 'checked' ? 'ok' : e.overdue ? 'crit' : 'warn'}>{e.status}</Chip> <b>{e.label}</b>
+            <Chip tone={e.status === 'checked' ? 'ok' : e.overdue ? 'crit' : 'warn'}>{statusWord(e.status)}</Chip> <b>{e.label}</b>
             {e.origin === 'pasted_export' && <span className="muted"> (from a pasted export)</span>}
           </div>
           <div className="small" data-no-translate>
@@ -291,11 +292,51 @@ function Company({ co, lead, run }: { co: Co; lead: boolean; run: (kind: 'switch
         empty={<p className="muted">Nothing yet. A job is made when a payment is released or a receipt is found on the bank statement.</p>}
       />
 
+      {/* Upload file first (Fauzan, 1 Dec 2026: "Sql we use upload document first in test"). */}
+      <details style={{ padding: '12px 12px 0' }} data-sql-upload>
+        <summary className="small">Upload file for SQL Account (import into the test book)</summary>
+        <Help className="muted small">
+          Download the waiting documents whose codes are checked, then import the file in SQL Account (match the columns once in its import screen). Prima's reference goes in DocRef1. After the import, paste SQL Account's
+          listing below: each document carrying a Prima reference is marked posted with its number. Nothing is sent from Prima.
+        </Help>
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+          {(['GL_PV', 'AR_PM'] as const).map((t) => (
+            <button
+              key={t}
+              className="btn"
+              onClick={async () => {
+                const r = (await run('file', { companyId: co.companyId, docType: t }, 'File made.')) as { fileName: string; csv: string; included: number; skipped: { ourRef: string; reasons: string[] }[] } | null;
+                if (!r) return;
+                setLeft(r.skipped);
+                if (!r.included) return;
+                const url = URL.createObjectURL(new Blob([r.csv], { type: 'text/csv' }));
+                const link = document.createElement('a');
+                link.href = url;
+                link.download = r.fileName;
+                link.click();
+                URL.revokeObjectURL(url);
+              }}
+            >
+              Download {t === 'GL_PV' ? 'payment vouchers' : 'customer payments'}
+            </button>
+          ))}
+        </div>
+        {left.length > 0 && (
+          <ul className="small muted">
+            {left.slice(0, 50).map((x) => (
+              <li key={x.ourRef}>
+                <span data-no-translate>{x.ourRef}</span> left out: {x.reasons.join(' ')}
+              </li>
+            ))}
+          </ul>
+        )}
+      </details>
+
       <details style={{ padding: 12 }}>
-        <summary className="small">Paste SQL Account's daily listing (when SQL Account cannot be read back)</summary>
-        <Help className="muted small">One line each: document number, date (YYYY-MM-DD), amount, reference. Prima lists documents that look like Prima postings typed by hand as well.</Help>
+        <summary className="small">Paste SQL Account's listing (after an upload, or when SQL Account cannot be read back)</summary>
+        <Help className="muted small">One line each: document number, date (YYYY-MM-DD), amount, reference. A line with a Prima reference marks that document posted. Prima lists documents that look like Prima postings typed by hand as well.</Help>
         <textarea className="input" rows={4} value={csv} onChange={(e) => setCsv(e.target.value)} />
-        <button className="btn" onClick={() => void run('paste', { companyId: co.companyId, csv }, 'Listing compared.')}>
+        <button className="btn" onClick={() => void run('paste', { companyId: co.companyId, csv }, 'Listing compared; uploaded documents with a Prima reference are marked posted.')}>
           Compare
         </button>
       </details>

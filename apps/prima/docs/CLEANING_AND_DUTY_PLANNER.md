@@ -10,10 +10,39 @@ Owner requests (Fauzan, 4 Nov 2026):
 - Supplies and equipment are planned and monitored, with no over-use and no under-giving.
 - Supervisors and cleaners do not sign in yet. The OM uploads the supervisor's time-marked photos, and an ordinary photo is not accepted.
 - The OM who covers the site publishes. The company manager can only view.
-- Guards and patrolling officers get the same kind of planner. Their work runs in the JA app or another app; Prima publishes the plan, and that app sends back a monthly report.
+- Guards and patrolling officers get the same kind of planner. Their work runs in the JA app or another app; Prima publishes the plan, and that app sends back a monthly report. Replaced on 3 Dec 2026: the work runs in Prima at every site (next section).
 - Inventory monitors every site, including guard uniforms.
 - Site fittings (chairs, tables, fans, guard post, CCTV) are planned and monitored.
 - At contract end everything is taken back. The exceptions are items the contract hands over and items management decides to give. Management means the COO or CEO, confirmed by Fauzan on 4 Nov 2026.
+
+## Guard duties run in Prima at every site (Fauzan, 3 Dec 2026)
+
+"Do we have working minutes to minutes schedule or planner for guard"; "Yes" to building it from the new roster and
+showing it on the guard's phone; "Work run in prima need to be ready. As we gind pilot sites for prima"; "Make it at
+all sites not just pilot". Rule OPS-DUTY-RUN (Policy; minute numbers confirmed by Fauzan, 4 Dec 2026). No per-site switch.
+
+- **From the monthly roster.** When a site has a published monthly roster (Guard roster, Part O) for the month, the
+  duty plan is made from its duty days and their own start and end times (any length, a 19-hour duty included). A
+  site with no published roster for the month keeps the older shift list. The screen says which one it used.
+- **Breaks from the roster.** With the client's written break permission, the roster's break plan replaces the
+  planner's own meals: the shift's break minutes in pieces no longer than the plan allows, marked paid or unpaid
+  (IKEA: paid), and two guards on one post never on break at once.
+- **On the guard's phone.** Signed in with face and PIN, the guard sees My duties: what is due now and next, and how
+  many are done or missed. Each duty is marked Done, or Not done with a reason, from 10 minutes before it starts to
+  2 hours after it ends; after 15 minutes past its end the mark is late. A mark is written once and never changed.
+  Only the guard named on the duty can mark it.
+- **The OM sees how it went.** The published plan shows each duty as done, done late, not done (with the reason),
+  missed, due now or to come, with totals.
+- **Publishing again** (for example after a roster change) keeps every duty a guard already marked; that guard's new
+  plan starts after their last marked duty.
+- The guard phone also counts duty days on the published monthly roster as on duty, for the on-duty location.
+- Needs module `db/modules/duty-marks-v1.sql` after `cleaning-ops-v1` (not on the release list; last on the staging
+  catch-up list). Before it the plan and the phone list work and a mark is refused with "not switched on yet". The
+  monthly roster part needs `guard-roster-v1`; without it the plan uses the shift list.
+- Code: `packages/core/src/security-plan.ts` (`publishedRosterShifts`, `dutyRunState`, `dutyMarkWindow`, `myDuties`,
+  `markDuty`), `packages/core/src/guard-phone.ts` (`myDuties`, `markDuty`), routes `GET /api/guard-phone/me/duties`
+  and `POST /api/guard-phone/me/duties/mark`, screens `apps/web/src/views/SitePlans.tsx` and `GuardPhone.tsx`.
+  Tests: `packages/core/test/duty-run.test.ts`, `apps/api/test/duty-marks-pg.test.ts`.
 
 ## Not needed today (Fauzan, 4 Nov 2026)
 
@@ -103,3 +132,39 @@ new flags are below Min and above Max. Site fittings may name the person respons
 - Reorder at 7 days left is still a proposal; the other numbers are Fauzan's answers.
 - The written spec for the JA team is not needed yet (Fauzan, 4 Nov 2026); the return lists are in the code and on the screens.
 - A photo shrunk by WhatsApp loses its camera time. It is still accepted when the printed time is on the right day, but it is labelled "Camera time removed" so reviewers can see it.
+
+## Deployment proposal (Fauzan, 30 Nov 2026, Shahirah's OPS 6)
+
+Guard duty plans has a third view, Deployment proposal. The OM types the client's posts (guards on each shift), the
+shifts, the days a week and the terms (price per guard-hour, guard tour points, officer visit, daily report, hours a day
+to cover). Prima works out the guards on duty each day, the relief guards for the weekly rest day and about 10% for
+leave and MC, the guard-hours and the month's price, and ticks each client term and our legal limits (no shift over 12
+hours, one rest day a week, overtime at most 104 hours a month unless the Labour Department exempts). Our own cost of a
+guard, when typed, shows the margin on the screen only. Download for the client gives a plain page to print or send,
+with the client's terms only (our cost, margin and law lines stay on the screen). Values are rule DEPLOY-PROPOSAL (Unverified proposals). Nothing is saved and no roster
+changes; publish the real duty plan from the roster as before.
+
+### Site parameters: a realistic guard number (Fauzan, 1 Dec 2026)
+
+"Perhaps there also have parameters included in deployment guards, so client has realistic in deploy amount of guards."
+Each post has Site parameters (all optional): vehicles and visitors in the busiest hour, cameras watched live, the
+patrol route in metres with its tour points and how often a round is due, and a two-person tick for cash, armed or
+high-risk posts. Prima works out the guards the post needs on a shift (`sizePost` in
+`packages/core/src/deployment-proposal.ts`), shows "Prima: N needed" with a Use button, and marks the post's line Not met
+when the client's number is lower. Leaving guards on each shift empty takes Prima's number. A shift that runs into
+22:00-06:00 with fewer than 2 guards on the premise is flagged (no lone guard at night). The client's page gains
+"Why this many guards": each post's needed number, the planned number and the working-out in plain words. Values are
+rule DEPLOY-SIZING (Unverified proposals): about 60 vehicles or 40 visitors an hour per guard, 32 cameras per guard,
+walking 50 metres a minute plus 1 minute per tour point. Planning only: nothing is saved, no module.
+
+### Premise survey: which posts the site needs (Fauzan, 1 Dec 2026)
+
+Above the posts, the OM fills in the premise survey: premise type, risk, vehicle gates open 24 hours and by day, vehicles
+and visitors in the busiest hour, pedestrian gates, lobbies or counters to man, cameras watched live, and the patrol
+route (metres, tour points, a round every N minutes). Prima lists "Posts the premise needs" (`recommendPosts`): each
+gate, lobby, control room and roving patrol with its guards, whether it runs every shift or on day shifts (shifts that
+start 05:00 to 13:59), and why. A high-risk premise puts two guards together at the main gate and on patrol; from 8
+guards on duty a shift supervisor is added. Use these posts fills the posts in with their site parameters and shifts.
+Each post runs on the shifts ticked beside it. The tick "Guards meet the premise survey" compares each shift's needed
+guards with the plan, and the client's page shows the premise, the posts it needs and why, and the guards on each shift.
+Values are rule DEPLOY-SIZING (Unverified proposals). Planning only: nothing is saved, no module.

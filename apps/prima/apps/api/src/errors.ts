@@ -16,6 +16,52 @@ function safeErrorCategory(err: unknown): string {
   return 'unexpected';
 }
 
+/** Read one own data property of an untrusted error without running any accessor; strings only. */
+function ownString(err: unknown, key: string): string | undefined {
+  try {
+    if (!err || typeof err !== 'object') return undefined;
+    const v = Object.getOwnPropertyDescriptor(err, key)?.value;
+    return typeof v === 'string' ? v : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+const NAME = /^[A-Za-z0-9_.]{1,80}$/;
+// A name in double quotes must close right after it, and a bare name must end at a space or the end, so a part of a
+// longer quoted value is never taken.
+const CONFIG_OBJECT = /\b(relation|column|table|function|schema|sequence|view)\s+(?:"([A-Za-z0-9_.]{1,80})"|([A-Za-z0-9_.]{1,80})(?=[\s(]|$))/g;
+
+/**
+ * Which database object a setup error names (guard phone sign-in, 1 Dec 2026: the log said only "database_configuration",
+ * and staging keeps no PostgreSQL log). Only for a missing table or column or a refused permission or row wall (42P01,
+ * 42703, 42501), whose messages name schema objects and never row values. Nothing else from the message is kept: only
+ * the SQLSTATE, the kind and name of each object that matches a plain identifier, the PostgreSQL routine (for example
+ * ExecWithCheckOptions for a row wall), and the request's route pattern (no ids).
+ */
+function configurationDetail(err: unknown, req: unknown): string {
+  const code = ownString(err, 'code');
+  if (!code || !['42P01', '42703', '42501'].includes(code)) return '';
+  const parts = [`sqlstate=${code}`];
+  const message = ownString(err, 'message') ?? '';
+  const objects = [...message.slice(0, 300).matchAll(CONFIG_OBJECT)].slice(0, 3).map((m) => `${m[1]}:${m[2] ?? m[3]}`);
+  if (objects.length) parts.push(`objects=${objects.join(',')}`);
+  if (/row-level security/.test(message)) parts.push('wall=row_level_security');
+  for (const key of ['table', 'column', 'constraint', 'routine']) {
+    const v = ownString(err, key);
+    if (v && NAME.test(v)) parts.push(`${key}=${v}`);
+  }
+  try {
+    const method = ownString(req, 'method');
+    const route = req && typeof req === 'object' ? Object.getOwnPropertyDescriptor(req, 'route')?.value : undefined;
+    const path = ownString(route, 'path');
+    if (method && /^[A-Z]{3,7}$/.test(method) && path && /^[A-Za-z0-9_/:.-]{1,120}$/.test(path)) parts.push(`route=${method}:${path}`);
+  } catch {
+    /* no route */
+  }
+  return ' ' + parts.join(' ');
+}
+
 /**
  * Every database connection was busy for the whole wait (pg-pool's own fixed message). Read through the property
  * descriptor so no accessor on an untrusted object runs. Review G2, 3 Nov 2026: shown as "busy, try again", not a crash.
@@ -90,7 +136,13 @@ export class DomainErrors implements ExceptionFilter {
       res.setHeader?.('Retry-After', '5');
       res.status(503).json({ message: 'Prima is busy right now. Please try again in a few seconds; nothing was changed.' });
     } else {
-      this.log.error(`server_error reference=${randomUUID()} category=${safeErrorCategory(err)}`);
+      let req: unknown;
+      try {
+        req = host.switchToHttp().getRequest?.();
+      } catch {
+        req = undefined;
+      }
+      this.log.error(`server_error reference=${randomUUID()} category=${safeErrorCategory(err)}${configurationDetail(err, req)}`);
       res.status(500).json({ message: 'Something went wrong on the server. It has been logged.' });
     }
   }

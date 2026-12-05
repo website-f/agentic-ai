@@ -36,7 +36,7 @@ PO-1 to PO-7, 13 Nov 2026) and the v3 pack in `/mnt/project-files/fitri-instruct
 
 ## Not built here (later)
 
-O13 auto-roster proposal [WAIT], O14 Sabah/Sarawak rules [WAIT], and the screens and API for roster versions, relief
+O13 auto-roster proposal (built 14 Nov, OM choices 2 Dec 2026), O14 Sabah/Sarawak (answered 2 Dec 2026: the same rules as the peninsula), and the screens and API for roster versions, relief
 pool, break recording, allowances, exceptions, evidence and lump-sum signing (next pull request).
 
 ## Screens and server actions (Part O O4, O5, O6, O9, O11, O12; 14 Nov 2026)
@@ -73,7 +73,13 @@ language), and the auto-roster suggestion (O13, `proposeRosterMonth`): 5 on / 2 
 teams, OFF days spread over the week, cycles carry on across months, fewer past duties start first, leave and dates
 outside employment left as PENDING. It saves nothing; the OM reviews, saves a draft, and the normal chain follows.
 
-Not built: Sabah/Sarawak (O14, WAIT).
+OM choices (Fauzan, 2 Dec 2026: "Yes for auto roster proposal but let om choose what they want"): the OM picks the
+pattern (5 on / 2 off, 6 on / 1 off or 4 on / 2 off), fixed teams or day and night swapping every week, and for any
+guard "always day", "always night" and the rest day's weekday (7-day patterns). Prima fills the rest as before; still a
+proposal only.
+
+Sabah and Sarawak (O14, Fauzan, 2 Dec 2026: "Its ordinance still the same in peninsular"): the roster uses the same rules for
+sites there; each state's public holidays come from the holiday list as everywhere else. Nothing separate to build.
 
 Tests: `packages/core/test/roster-desk.test.ts` (in memory), `apps/api/test/roster-controller.test.ts` (input checks),
 `apps/api/test/roster-desk-pg.test.ts` (local PostgreSQL with the module installed, as the app role under row security).

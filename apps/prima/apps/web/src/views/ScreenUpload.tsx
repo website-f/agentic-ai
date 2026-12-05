@@ -17,6 +17,7 @@ import { Chip, Drawer, ErrorNotice, Loading } from '../ui';
 import { DataTable, type DtColumn } from '../DataTable';
 import { onUploadersChange, screenUploaders, type UploadHandler } from '../upload-handlers';
 import { ArchiveUpload } from './Archive';
+import { ClockFilesUpload } from './ClockFiles';
 import { ImportDrawer, sheetsOf, type ImportStart } from './ImportDrawer';
 import { useRecordKinds } from './RecordForm';
 import '../styles/import.css';
@@ -269,6 +270,7 @@ export default function ScreenUpload({
                 </div>
               </details>
             )}
+            <ClockFilesMore />
             {own.length > 0 && (
               <div>
                 <h3 className="small">This tab&apos;s own import</h3>
@@ -488,5 +490,19 @@ function OffNotice({ why, rowsHere }: { why: 'notInstalled' | 'noStorage' | 'noU
         <li>Key in the record on this screen&apos;s own form.</li>
       </ul>
     </div>
+  );
+}
+
+/**
+ * P176: Fauzan's clocking-files upload (2 Dec 2026, "GEP, TrackerHero, thumbprint, punch card scans and clocking
+ * devices: one upload for all"), on every screen's Upload like upstream's UploadPanel. Loads only when opened.
+ */
+function ClockFilesMore() {
+  const [open, setOpen] = useState(false);
+  return (
+    <details className="imp-more" data-clock-upload onToggle={(e) => setOpen((e.currentTarget as HTMLDetailsElement).open)}>
+      <summary>Clocking files (GEP, TrackerHero, thumbprint, punch cards)</summary>
+      {open && <ClockFilesUpload />}
+    </details>
   );
 }

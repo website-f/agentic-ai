@@ -51,7 +51,7 @@ budget=$(q consumption budget list --query "[?name=='prima-staging-monthly'].nam
 echo "Application health ($API_URL)"
 code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 15 "$API_URL/api/health" || true)
 [ "$code" = 200 ] && ok "API answers and reads its database" || no "GET /api/health answered $code"
-links=$(curl -s --max-time 15 "$API_URL/api/health/org-links" || true)
+links=$(curl -s --max-time 15 "$API_URL/api/health/org-links" -H "x-prima-health-key: ${HEALTH_DETAIL_KEY:-}" || true)
 case "$links" in
   *'"ready":true'*) ok "hand-over layer ready ($(sed -E 's/.*"on":(true|false).*/on=\1/' <<<"$links"))" ;;
   '') warn "this API build has no /api/health/org-links yet" ;;

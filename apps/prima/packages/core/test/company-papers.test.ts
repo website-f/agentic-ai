@@ -2,6 +2,10 @@
 // dates and a 30-day warning. Synthetic records only.
 import { describe, expect, it } from 'vitest';
 import { AccessDenied, MemoryStore, PrimaService, RULES, accountYears, addDays, generateDataset, paperGaps, paperNeeds, statementMonths, type CompanyPaper, type Dataset, type User } from '../src';
+import { RULES as TENDER_RULES } from '../src';
+// Rule TENDER-COMPANY-ONLY (Fauzan, 1 Dec 2026) pauses the central Marketing desk and the Director Office tender desk;
+// they are kept, not deleted. These tests keep the paused flows working for when the rule is switched off.
+TENDER_RULES.tenderCompanyOnly.value.on = false;
 
 const TODAY = '2026-11-23';
 const NOW = '2026-11-23T03:00:00.000Z';
@@ -132,7 +136,7 @@ describe('Company paper library (AH7)', () => {
     const svc = new PrimaService(store, () => NOW);
     const ae = await svc.user('u-ae-sasa');
     expect((await svc.companyPapers(ae, 'co-sasa')).installed).toBe(false);
-    await expect(svc.addCompanyPaper(ae, 'co-sasa', { kind: 'COMPANY_PROFILE' }, [proof()])).rejects.toThrow(/not installed/);
+    await expect(svc.addCompanyPaper(ae, 'co-sasa', { kind: 'COMPANY_PROFILE' }, [proof()])).rejects.toThrow(/not (installed|switched on)/);
     expect((await svc.home(await svc.user('u-cm-sasa'), 'co-sasa')).todo.some((i) => i.tag === 'Papers')).toBe(false);
   });
 });

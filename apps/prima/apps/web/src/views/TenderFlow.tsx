@@ -1,13 +1,13 @@
 import { Select } from '../SearchSelect';
 import { Help } from '../help';
 import { Named } from '../named';
-import { openProofItem } from '../save';
+import { openProofItem, saveFile } from '../save';
 import { useState } from 'react';
-import { TENDER_BID_PART_LABEL, TENDER_PAPER_LABEL, type ProofInput, type TenderBidPart, type TenderDecisionChoice, type TenderPaperKind, type TenderQuery, type TenderRecord } from '@prima/core';
+import { EP_URL, TENDER_BID_PART_LABEL, TENDER_PAPER_LABEL, type ProofInput, type TenderBidPart, type TenderDecisionChoice, type TenderPaperKind, type TenderQuery, type TenderRecord } from '@prima/core';
 import { api, type Commercial } from '../api';
 import { Chip, notify, ErrorNotice, dateLabel, dateTimeLabel, useAction, useLoad } from '../ui';
 import { DocList, ProofPicker } from './Proof';
-import { StepRow } from './TenderProtocol';
+import { StepRow, TickSeveralBar, useTickSeveral } from './TenderProtocol';
 
 type Row = Commercial['tenders'][number];
 
@@ -27,7 +27,7 @@ export function TenderPapers({ row, canUpload }: { row: Row; canUpload: boolean 
   const act = useAction();
   const working = row.tender.status === 'open' || row.tender.status === 'preparing';
   return (
-    <section>
+    <section data-anchor="tender-papers">
       <h3>Tender papers {!row.papers.some((p) => p.kind === 'ARAHAN') && working && <Chip tone="warn">Arahan petender not uploaded</Chip>}</h3>
       {row.papers.length === 0 && <p className="muted">No papers uploaded yet.</p>}
       {row.papers.length > 0 && (
@@ -107,6 +107,7 @@ export function TenderBidFiles({ row, canPrepare, doa }: { row: Row; canPrepare:
   const [list, setList] = useState<{ id?: string; part: TenderBidPart; required: string }[]>([]);
   const [uploading, setUploading] = useState<string | null>(null);
   const [file, setFile] = useState<ProofInput[]>([]);
+  const [botFor, setBotFor] = useState<string | null>(null);
   const working = t.status === 'open' || t.status === 'preparing';
   const signed = (t.verifications ?? []).length > 0;
   const canList = (canPrepare || doa) && working && !signed;
@@ -114,7 +115,7 @@ export function TenderBidFiles({ row, canPrepare, doa }: { row: Row; canPrepare:
   const files = row.bidFiles;
   if (!files.length && !canList && !working) return null;
   return (
-    <section>
+    <section data-anchor="tender-files">
       <h3>
         Bid files {working && row.bidFileGaps.length > 0 && <Chip tone="warn">{row.bidFileGaps.length} to do</Chip>}
       </h3>
@@ -122,6 +123,7 @@ export function TenderBidFiles({ row, canPrepare, doa }: { row: Row; canPrepare:
         Name every file exactly as the tender asks, never by the company name. The technical part must not show the company name anywhere: letterhead,
         logo, stamp, header, footer, watermark or the file&apos;s properties.
       </p>
+      <TenderBotRead row={row} canRun={canList} />
       {!editing && files.length === 0 && <p className="muted">No file names listed yet. List the files the tender asks for, by their exact names.</p>}
       {!editing && files.length > 0 && (
         <div className="list">
@@ -137,6 +139,11 @@ export function TenderBidFiles({ row, canPrepare, doa }: { row: Row; canPrepare:
                     {f.doc && f.at ? ` · uploaded by ${f.by}, ${dateTimeLabel(f.at)}` : ''}
                     {f.confirmedBy && f.confirmedAt ? ` · checked by ${f.confirmedBy}, ${dateTimeLabel(f.confirmedAt)}` : ''}
                   </div>
+                  {f.doc && f.made && (
+                    <div className="small" style={{ marginTop: 4 }} data-bot-made>
+                      <Chip tone="warn">Made by Prima, check it</Chip> <span className="muted">{f.made.what}</span>
+                    </div>
+                  )}
                   {f.part === 'TEKNIKAL' && f.doc && !f.confirmedBy && (
                     <div className="small" style={{ marginTop: 4 }}>
                       {f.scan?.readText
@@ -172,6 +179,18 @@ export function TenderBidFiles({ row, canPrepare, doa }: { row: Row; canPrepare:
                     {uploading === f.id ? 'Cancel' : f.doc ? 'Upload again' : 'Upload'}
                   </button>
                 )}
+                {canUpload && (
+                  <button
+                    className="btn btn-sm"
+                    data-bot-file={f.id}
+                    onClick={() => {
+                      setBotFor(botFor === f.id ? null : f.id);
+                      setUploading(null);
+                    }}
+                  >
+                    {botFor === f.id ? 'Cancel' : 'Bot makes this file'}
+                  </button>
+                )}
                 {canUpload && f.part === 'TEKNIKAL' && f.doc && !f.confirmedBy && (
                   <button
                     className="btn btn-sm btn-primary"
@@ -182,12 +201,14 @@ export function TenderBidFiles({ row, canPrepare, doa }: { row: Row; canPrepare:
                   </button>
                 )}
               </div>
+              {botFor === f.id && <BotFilePick row={row} file={f} onClose={() => setBotFor(null)} />}
               {uploading === f.id && (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
                   <p className="small">
-                    The file must be named <strong data-no-translate>{f.required}</strong>.
+                    Prima saves it as <strong data-no-translate>{f.required}</strong>, whatever it is called on your computer. Choose several PDFs to
+                    join them into one, pages in the order chosen.
                   </p>
-                  <ProofPicker site={null} refText="File" items={file} onChange={(x) => setFile(x.slice(-1))} documentsOnly required noLinks />
+                  <ProofPicker site={null} refText="File" items={file} onChange={(x) => setFile(x.slice(-10))} documentsOnly required noLinks max={10} />
                   <div>
                     <button
                       className="btn btn-primary btn-sm"
@@ -200,7 +221,7 @@ export function TenderBidFiles({ row, canPrepare, doa }: { row: Row; canPrepare:
                         }
                       }}
                     >
-                      Save file
+                      {file.length > 1 ? `Join ${file.length} files and save` : 'Save file'}
                     </button>
                   </div>
                 </div>
@@ -262,6 +283,7 @@ export function TenderBidFiles({ row, canPrepare, doa }: { row: Row; canPrepare:
         </div>
       )}
       {!editing && <ErrorNotice error={act.error} />}
+      {!editing && files.some((f) => f.doc) && !row.bidWall && (canPrepare || !row.central) && <GatherBidFiles row={row} />}
       {!editing && canList && (
         <button
           className="btn btn-sm"
@@ -275,6 +297,243 @@ export function TenderBidFiles({ row, canPrepare, doa }: { row: Row; canPrepare:
         </button>
       )}
     </section>
+  );
+}
+
+/**
+ * The tender bot reads the papers (Fauzan, 1 Dec 2026, card "Build A to D"): it fills only what is still empty on the tender
+ * record and the bid file names, and shows the words it found each value in so a person can check them.
+ */
+function TenderBotRead({ row, canRun }: { row: Row; canRun: boolean }) {
+  const t = row.tender;
+  const act = useAction();
+  const [open, setOpen] = useState(false);
+  const b = t.botRead;
+  if (!b && !canRun) return null;
+  return (
+    <div className="notice" data-tone="info" style={{ marginBottom: 8 }} data-anchor="tender-bot">
+      <div className="row" style={{ justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}>
+        <div className="small">
+          {b ? (
+            <>
+              <strong>Tender bot</strong> read {b.read.length} paper{b.read.length === 1 ? '' : 's'} ({dateTimeLabel(b.at)}, {b.by}).{' '}
+              {b.filled.length ? `Filled: ${b.filled.join(', ')}.` : 'Nothing new to fill.'}
+              {b.unread.length ? ` Could not read: ${b.unread.join(', ')} (picture or scan; key those in).` : ''}
+            </>
+          ) : (
+            <>
+              <strong>Tender bot</strong>: reads the tender papers and the Director Office&apos;s brief, then fills the closing time, dates, MOF codes,
+              how to submit and the bid file names. It only fills what is empty; you check what it found.
+            </>
+          )}
+        </div>
+        <div className="row" style={{ gap: 6 }}>
+          {b && b.finds.length > 0 && (
+            <button className="btn btn-sm" onClick={() => setOpen(!open)}>
+              {open ? 'Hide what it found' : `What it found (${b.finds.length})`}
+            </button>
+          )}
+          {canRun && (
+            <button
+              className="btn btn-sm btn-primary"
+              data-bot-read
+              disabled={act.busy}
+              onClick={() =>
+                act.run(
+                  () => api.tenderBotRead(t.id),
+                  (r) => (r.filled.length ? `The bot filled ${r.filled.join(', ')}. Check what it found.` : 'The bot read the papers: nothing empty to fill.'),
+                )
+              }
+            >
+              {b ? 'Read the papers again' : 'Bot: fill from the papers'}
+            </button>
+          )}
+        </div>
+      </div>
+      {(b?.warnings ?? []).map((w) => (
+        <div key={w} className="small" style={{ marginTop: 4 }} data-bot-warning>
+          <Chip tone="warn">Check</Chip> {w}
+        </div>
+      ))}
+      <ErrorNotice error={act.error} />
+      {open && b && (
+        <div className="list" style={{ marginTop: 6 }}>
+          {b.finds.map((f, i) => (
+            <div key={i} className="list-item small" style={{ flexDirection: 'column', alignItems: 'stretch', gap: 2 }}>
+              <div>
+                <strong>{f.field}</strong>: <span data-no-translate>{f.value}</span>
+              </div>
+              <div className="muted" data-no-translate>
+                &ldquo;{f.quote}&rdquo; ({f.paper})
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+const BOT_KINDS = [
+  { kind: 'EXPERIENCE', label: 'Experience list', hint: "from the company's contracts in Prima" },
+  { kind: 'GUARDS', label: 'Guard strength', hint: 'counts of guards, CSG and KDN cards, from Prima' },
+  { kind: 'OPERATION_PLAN', label: 'Operation plan (draft)', hint: 'from the tender record: posts, shifts, months' },
+] as const;
+
+/** The bot puts a file into one slot: a current library paper, or a draft made from Prima's own records. */
+function BotFilePick({ row, file, onClose }: { row: Row; file: Row['bidFiles'][number]; onClose: () => void }) {
+  const t = row.tender;
+  const { data, error } = useLoad(() => api.companyPapers(t.companyId), [t.companyId]);
+  const act = useAction();
+  const [chosen, setChosen] = useState<string[]>([]);
+  const papers = data?.installed ? data.papers.filter((p) => !p.replacedBy) : [];
+  const run = (source: Parameters<typeof api.tenderBotFile>[2], what: string) =>
+    act.run(() => api.tenderBotFile(t.id, file.id, source), `${what} saved as ${file.required}. Open it and check it before signing.`).then((r) => r && onClose());
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }} data-bot-pick>
+      <p className="small">
+        Prima saves it as <strong data-no-translate>{file.required}</strong>. A person checks it before signing.
+      </p>
+      <div className="small" style={{ fontWeight: 600 }}>
+        Make it from Prima&apos;s records
+      </div>
+      <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
+        {BOT_KINDS.map((k) => (
+          <button key={k.kind} className="btn btn-sm" disabled={act.busy} title={k.hint} onClick={() => run({ kind: k.kind }, k.label)}>
+            {k.label}
+          </button>
+        ))}
+      </div>
+      <div className="small" style={{ fontWeight: 600 }}>
+        Or a paper from the company library
+      </div>
+      <ErrorNotice error={error} />
+      {data && !data.installed && <p className="muted small">The company paper library is not switched on yet. Ask IT.</p>}
+      {data?.installed && papers.length === 0 && <p className="muted small">No papers in the library yet. Add them in Company papers once and use them on every bid.</p>}
+      {papers.length > 0 && (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+          {papers.map((p) => {
+            const n = chosen.indexOf(p.id);
+            return (
+              <label key={p.id} className="row small" style={{ gap: 6 }}>
+                <input
+                  type="checkbox"
+                  aria-label={`Library paper: ${p.title}`}
+                  checked={n >= 0}
+                  onChange={(e) => setChosen((v) => (e.target.checked ? [...v, p.id] : v.filter((x) => x !== p.id)))}
+                />
+                <span>
+                  {n >= 0 ? `${n + 1}. ` : ''}
+                  {p.title}
+                  <span className="muted">{p.expiresOn ? ` · until ${dateLabel(p.expiresOn)}` : ''}</span>
+                </span>
+              </label>
+            );
+          })}
+          <div>
+            <button
+              className="btn btn-sm btn-primary"
+              data-bot-library
+              disabled={act.busy || !chosen.length}
+              onClick={() => run({ paperIds: chosen }, chosen.length > 1 ? `${chosen.length} papers joined into one file` : papers.find((p) => p.id === chosen[0])!.title)}
+            >
+              {chosen.length > 1 ? `Join ${chosen.length} papers into this file` : 'Put this paper in'}
+            </button>
+            <span className="muted small"> Pages go in the order ticked.</span>
+          </div>
+        </div>
+      )}
+      <ErrorNotice error={act.error} />
+    </div>
+  );
+}
+
+/** Gather the bid files (Fauzan, 2 Dec 2026: "helper to rake files"): one ZIP, a folder per envelope, with the upload list. */
+function GatherBidFiles({ row }: { row: Row }) {
+  const act = useAction();
+  return (
+    <div style={{ marginTop: 8 }}>
+      <button
+        className="btn btn-sm"
+        data-gather
+        disabled={act.busy}
+        onClick={() =>
+          act.run(async () => {
+            const r = await api.tenderBidPack(row.tender.id);
+            const m = await saveFile(r.name, r.data);
+            if (m) notify(m);
+            return r;
+          }, (r) => `${r.files} file${r.files === 1 ? '' : 's'} gathered into ${r.name}${r.missing.length ? `. Still to upload: ${r.missing.join(', ')}` : ''}.`)
+        }
+      >
+        Gather all bid files (ZIP)
+      </button>
+      <span className="muted small"> One folder per envelope, every file under the name the tender asks for, and the upload list.</span>
+      <ErrorNotice error={act.error} />
+    </div>
+  );
+}
+
+/**
+ * Lodging on ePerolehan (Fauzan, 2 Dec 2026: "enter edge to help in opening eperolehan"): open the site in Microsoft Edge,
+ * copy the tender number and each file name, and follow the upload order. Prima never signs in to ePerolehan; the person
+ * named on the MOF certificate signs in with their own digital certificate.
+ */
+function EPerolehanHelper({ row }: { row: Row }) {
+  const t = row.tender;
+  const [copied, setCopied] = useState<string | null>(null);
+  const ep = t.channel === 'GOVERNMENT' || /perolehan/i.test(t.record?.submissionMethod ?? '');
+  if (!ep) return null;
+  const copy = async (text: string) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopied(text);
+    } catch {
+      notify('Copy did not work here; select the text and copy it.');
+    }
+  };
+  const order: TenderBidPart[] = ['TEKNIKAL', 'KEWANGAN', 'HARGA', 'LAIN'];
+  const files = row.bidFiles.slice().sort((a, b) => order.indexOf(a.part) - order.indexOf(b.part));
+  return (
+    <div className="notice" data-tone="info" data-anchor="tender-eperolehan">
+      <div style={{ fontWeight: 600 }}>Lodge on ePerolehan</div>
+      <div className="row" style={{ gap: 6, flexWrap: 'wrap', marginTop: 6 }}>
+        <a className="btn btn-sm btn-primary" href={`microsoft-edge:${EP_URL}`} data-open-edge>
+          Open ePerolehan in Edge
+        </a>
+        <a className="btn btn-sm" href={EP_URL} target="_blank" rel="noopener noreferrer">
+          Open in this browser
+        </a>
+        <button className="btn btn-sm" onClick={() => copy(t.ref)} data-copy="ref">
+          {copied === t.ref ? 'Copied' : 'Copy tender number'}
+        </button>
+      </div>
+      <ol className="small" style={{ margin: '8px 0 0', paddingLeft: 18 }}>
+        <li>Sign in with the digital certificate (token) of the person named on the company&apos;s MOF certificate. Prima never keeps that password.</li>
+        <li>
+          Find the tender by its number <strong data-no-translate>{t.ref}</strong> and open the submission page.
+        </li>
+        <li>Upload each file under its own envelope, in this order (use Gather all bid files to have them in one folder):</li>
+      </ol>
+      {files.length > 0 && (
+        <div className="list" style={{ marginTop: 4 }}>
+          {files.map((f, i) => (
+            <div key={f.id} className="list-item small" style={{ gap: 6 }}>
+              <span style={{ minWidth: 0, overflowWrap: 'anywhere' }}>
+                {i + 1}. [{TENDER_BID_PART_LABEL[f.part]}] <span data-no-translate>{f.required}</span> {!f.doc && <Chip tone="warn">Not uploaded</Chip>}
+              </span>
+              <button className="btn btn-sm btn-ghost" onClick={() => copy(f.required)} aria-label={`Copy ${f.required}`}>
+                {copied === f.required ? 'Copied' : 'Copy name'}
+              </button>
+            </div>
+          ))}
+        </div>
+      )}
+      <ol className="small" start={4} style={{ margin: '6px 0 0', paddingLeft: 18 }}>
+        <li>Submit before {row.closesAt.slice(11, 16)} on {dateLabel(t.closesOn)}, then download the acknowledgement slip.</li>
+        <li>Record it below with the receipt number and the time lodged.</li>
+      </ol>
+    </div>
   );
 }
 
@@ -293,8 +552,9 @@ export function TenderChecklist({ row, canPrepare, doa, reader }: { row: Row; ca
   const desk = t.desk === 'MARKETING';
   const ready = desk || !!t.checklistReview;
   const reviewing = doa && working && row.checklist.length > 0 && !t.checklistReview && !desk;
+  const sel = useTickSeveral();
   return (
-    <section>
+    <section data-anchor="tender-checklist">
       <h3>
         {t.proposal ? 'Proposal checklist' : 'Tender checklist'}{' '}
         {row.checklist.length > 0 && (
@@ -331,6 +591,7 @@ export function TenderChecklist({ row, canPrepare, doa, reader }: { row: Row; ca
         </p>
       )}
       <ErrorNotice error={act.error} />
+      {canPrepare && working && ready && <TickSeveralBar tenderId={t.id} sel={sel} open={row.checklist.filter((c) => !c.done).length} />}
       {row.checklist.length > 0 && (
         <div className="list">
           {row.checklist.map((c) => (
@@ -350,6 +611,8 @@ export function TenderChecklist({ row, canPrepare, doa, reader }: { row: Row; ca
               canDo={canPrepare && working && ready}
               canPlan={canPrepare && working && ready}
               canConfirm={row.canConfirmNa && working}
+              companyId={t.companyId}
+              select={sel.selectFor(c.item.id)}
               extra={
                 reviewing && !c.done ? (
                   <label className="small row" style={{ gap: 4 }}>
@@ -420,7 +683,7 @@ function TenderPortalLogins({ tenderId }: { tenderId: string }) {
   return (
     <div className="small" style={{ marginTop: 8, display: 'grid', gap: 4 }}>
       <strong>Portal login for lodging</strong>
-      {!data.installed && <span className="muted">The shared login list is not installed yet.</span>}
+      {!data.installed && <span className="muted">The shared login list is not switched on yet.</span>}
       {data.installed && data.logins.length === 0 && (
         <span className="muted">
           No ePerolehan or tender portal login for this company names you on the shared login list. Ask IT to add you to the company's login there.
@@ -494,10 +757,15 @@ export function TenderChecks({ row, canPrepare, missing }: { row: Row; canPrepar
   const act = useAction();
   const [note, setNote] = useState('');
   const [slip, setSlip] = useState<ProofInput[]>([]);
+  // The slip's receipt and the time it was lodged, checked against the closing time (Fauzan, 1 Dec 2026).
+  const [receipt, setReceipt] = useState('');
+  const [lodgedAt, setLodgedAt] = useState(() => new Date(Date.now() + 8 * 3_600_000).toISOString().slice(0, 16));
+  const closes = row.closesAt.slice(0, 16);
+  const late = !t.proposal && lodgedAt > closes;
   const given = t.verifications ?? [];
   if (t.status !== 'preparing' && t.status !== 'submitted') return null;
   return (
-    <section>
+    <section data-anchor="tender-sign">
       <h3>Signatures and submission</h3>
       <div className="list">
         {(t.desk === 'MARKETING' ? (['PREPARER', 'CHECK', 'MANAGER'] as const) : (['PREPARER', 'MANAGER'] as const)).map((l) => {
@@ -581,11 +849,30 @@ export function TenderChecks({ row, canPrepare, missing }: { row: Row; canPrepar
       {t.desk === 'MARKETING' && <TenderHours row={row} canPrepare={canPrepare} />}
       {t.desk === 'MARKETING' && !t.proposal && t.status === 'preparing' && <TenderPortalLogins tenderId={t.id} />}
       {t.status === 'preparing' && !row.nextCheck && canPrepare && (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 8 }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 8 }} data-anchor="tender-slip">
           <Help className="small">
             {t.proposal ? 'The proposal is signed. Send it to the client, then upload a copy of what was sent.' : 'The bid is signed. Lodge it, then upload the tender submission slip here.'}
           </Help>
+          {!t.proposal && (
+            <p className="small">
+              Closes {dateLabel(t.closesOn)} at {closes.slice(11, 16)}
+              {row.closingTimeKnown ? '' : ' (no closing time on the tender record; Prima uses 12 noon)'}. A slip lodged on time can be recorded later; a bid
+              lodged after the closing time cannot.
+            </p>
+          )}
+          {!t.proposal && <EPerolehanHelper row={row} />}
           <ProofPicker site={null} refText="Slip" items={slip} onChange={setSlip} documentsOnly required />
+          {!t.proposal && (
+            <div className="row" style={{ flexWrap: 'wrap', gap: 6 }}>
+              <Named label="Receipt or transaction number">
+                <input className="input" aria-label="Receipt or transaction number" placeholder="From the slip or the portal" value={receipt} onChange={(e) => setReceipt(e.target.value)} />
+              </Named>
+              <Named label="Lodged at">
+                <input className="input" type="datetime-local" aria-label="Lodged at" value={lodgedAt} onChange={(e) => setLodgedAt(e.target.value)} />
+              </Named>
+            </div>
+          )}
+          {late && <div className="notice" data-tone="crit">This time is after the closing time. A late bid is not recorded as lodged.</div>}
           <Named label="Submission note"><input
             className="input"
             aria-label="Submission note"
@@ -597,8 +884,13 @@ export function TenderChecks({ row, canPrepare, missing }: { row: Row; canPrepar
           <div>
             <button
               className="btn btn-primary btn-sm"
-              disabled={act.busy || !slip.length || (t.desk === 'MARKETING' && !(t.workLog ?? []).length)}
-              onClick={() => act.run(() => api.submitTender(t.id, note, slip), t.proposal ? `${t.ref} sent. Copy kept.` : `${t.ref} submitted. Slip kept as proof.`)}
+              disabled={act.busy || !slip.length || late || (!t.proposal && (!receipt.trim() || !lodgedAt)) || (t.desk === 'MARKETING' && !(t.workLog ?? []).length)}
+              onClick={() =>
+                act.run(
+                  () => api.submitTender(t.id, note, slip, t.proposal ? {} : { receipt, lodgedAt }),
+                  t.proposal ? `${t.ref} sent. Copy kept.` : `${t.ref} submitted. Slip kept as proof.`,
+                )
+              }
             >
               {t.proposal ? 'Record that it was sent' : 'Record submission'}
             </button>
@@ -606,12 +898,15 @@ export function TenderChecks({ row, canPrepare, missing }: { row: Row; canPrepar
         </div>
       )}
       {t.status === 'submitted' && (
-        <>
+        <div data-anchor="tender-slip">
           <p className="small">
-            {t.proposal ? 'Sent to the client' : 'Submitted'}{t.submission ? ` by ${t.submission.by}, ${dateTimeLabel(t.submission.at)}` : ''}.{t.submission?.note ? ` ${t.submission.note}` : ''}
+            {t.proposal ? 'Sent to the client' : 'Submitted'}{t.submission ? ` by ${t.submission.by}, ${dateTimeLabel(t.submission.at)}` : ''}.
+            {t.submission?.lodgedAt && !t.proposal ? ` Lodged ${dateTimeLabel(t.submission.lodgedAt)}.` : ''}
+            {t.submission?.receipt ? ` Receipt ${t.submission.receipt}.` : ''}
+            {t.submission?.note ? ` ${t.submission.note}` : ''}
           </p>
           {row.slip.length ? <DocList docs={row.slip} /> : <p className="muted small">No submission slip on file (submitted before the app).</p>}
-        </>
+        </div>
       )}
     </section>
   );
@@ -855,7 +1150,7 @@ export function TenderAttendancePanel({ row, canEdit }: { row: Row; canEdit: boo
   if (!items.length) return null;
   const working = row.tender.status === 'open' || row.tender.status === 'preparing';
   return (
-    <section>
+    <section data-anchor="tender-attendance">
       <h3>Briefing and site visit</h3>
       <div className="list">
         {items.map((a) => (
@@ -1104,7 +1399,7 @@ export function TenderDecisionPanel({ row }: { row: Row }) {
   const act = useAction();
   const d = t.decision;
   return (
-    <section>
+    <section data-anchor="tender-decision">
       <h3>Decision</h3>
       {d ? (
         <p className="small">
@@ -1287,16 +1582,17 @@ function TenderAiCheckPanel({ row }: { row: Row }) {
   const ai = t.aiCheck;
   if (!ai) return null;
   const open = ai.flags.filter((f) => !f.answer).length;
-  const canAnswer = row.myCheck === 'CHECK';
+  // The Marketing check on a desk bid; the company manager on the company's own bid (rule TENDER-COMPANY-ONLY).
+  const canAnswer = t.desk === 'MARKETING' ? row.myCheck === 'CHECK' : row.myCheck === 'MANAGER';
   return (
-    <div style={{ marginTop: 8 }}>
+    <div style={{ marginTop: 8 }} data-anchor="tender-ai">
       <div style={{ fontWeight: 600 }}>
         AI check of the papers{' '}
         {ai.error ? <Chip tone="warn">Could not run</Chip> : open ? <Chip tone="warn">{open} to answer</Chip> : <Chip tone="ok">{ai.flags.length ? 'All answered' : 'Nothing found'}</Chip>}
       </div>
       <p className="muted small">
         {ai.error ??
-          `Read once on ${dateTimeLabel(ai.at)}: ${ai.read.join(', ') || 'no paper'}.${ai.unread.length ? ` Not read: ${ai.unread.join(', ')}.` : ''} The Marketing Manager or Deputy answers each point before the Marketing check; AI never ticks or signs.`}
+          `Read once on ${dateTimeLabel(ai.at)}: ${ai.read.join(', ') || 'no paper'}.${ai.unread.length ? ` Not read: ${ai.unread.join(', ')}.` : ''} ${t.desk === 'MARKETING' ? 'The Marketing Manager or Deputy answers each point before the Marketing check' : 'The company manager answers each point before signing'}; AI never ticks or signs.`}
       </p>
       <div className="list">
         {ai.flags.map((f) => (

@@ -54,8 +54,7 @@ function Screen({ b }: { b: Board }) {
       </div>
       {!b.installed && (
         <div className="notice" data-tone="warn">
-          Train my team is not switched on in this database yet (module team-training-v1). You can see the skill lists; signing waits for
-          the module.
+          You can see the skill lists. Signing is not switched on yet. Ask IT.
         </div>
       )}
       {team.length > 0 && (
@@ -128,7 +127,7 @@ function Skills({ m }: { m: Pick<Member, "id" | "skills" | "canSign"> }) {
   const [signing, setSigning] = useState<string | null>(null);
   if (!m.skills.length) return <div className="empty">This post has no lines yet. HR adds them on Staff posts.</div>;
   return (
-    <div className="table-wrap">
+    <div className="table-wrap" tabIndex={0}>
       <table className="table">
         <thead>
           <tr>
@@ -229,7 +228,7 @@ function TrackView({ track, userId, canSign }: { track: Track; userId: string; c
       ) : (
         <div className="muted">Not started yet. Your own manager, the HR Director or the CEO starts it.</div>
       )}
-      <div className="table-wrap">
+      <div className="table-wrap" tabIndex={0}>
         <table className="table">
           <thead>
             <tr>
@@ -296,7 +295,7 @@ function TrackView({ track, userId, canSign }: { track: Track; userId: string; c
 
 function Group({ rows }: { rows: Board["group"] }) {
   return (
-    <div className="table-wrap">
+    <div className="table-wrap" tabIndex={0}>
       <table className="table">
         <thead>
           <tr>

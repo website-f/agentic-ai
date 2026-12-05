@@ -55,6 +55,7 @@ export function ProofPicker({
   documentsOnly,
   required,
   noLinks,
+  max = MAX_ITEMS,
 }: {
   site: { code: string; lat: number; lng: number } | null;
   refText: string;
@@ -64,6 +65,8 @@ export function ProofPicker({
   required?: boolean;
   /** The step needs the file itself (for example a tender file that is checked for the company name). */
   noLinks?: boolean;
+  /** How many items may be added (default 3); a bid file takes up to 10 PDFs to join. */
+  max?: number;
 }) {
   const [camera, setCamera] = useState(false);
   const [err, setErr] = useState<string | null>(null);
@@ -89,7 +92,7 @@ export function ProofPicker({
     const got = parseSharePointProofLink(it.url);
     return got.ok ? `SharePoint: ${got.link.name}` : 'SharePoint link';
   };
-  const full = items.length >= MAX_ITEMS;
+  const full = items.length >= max;
   const addFile = async (f: File | undefined) => {
     setErr(null);
     if (!f) return;

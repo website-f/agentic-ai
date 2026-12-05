@@ -10,6 +10,10 @@ import { myt, type PrimaService, type User } from '@prima/core';
 import { Db } from '../src/db';
 import { resetDb } from '../src/reset-db';
 import { runTenderWatcher, type PageGet } from '../src/tender-watcher-online';
+import { RULES as TENDER_RULES } from '@prima/core';
+// Rule TENDER-COMPANY-ONLY (Fauzan, 1 Dec 2026) pauses the central Marketing desk and the Director Office tender desk;
+// they are kept, not deleted. These tests keep the paused flows working for when the rule is switched off.
+TENDER_RULES.tenderCompanyOnly.value.on = false;
 
 const URL = process.env.DATABASE_URL ?? 'postgres://postgres:localdev@localhost:5432/prima_test';
 process.env.DATABASE_URL = URL;

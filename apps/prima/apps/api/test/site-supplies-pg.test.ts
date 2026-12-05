@@ -63,7 +63,7 @@ describe('site supplies requests on PostgreSQL', () => {
   it('says in words that the module is not installed yet', async () => {
     await assert.rejects(
       db.asUser('u-om-klang', (svc, u) => svc.siteSuppliesAct(u, 'request', { siteId: SITE, startedByName: 'Synthetic supervisor', lines: [{ stockItemId: ITEM, supplyId: 'floor-cleaner', qty: 2 }] })),
-      /not installed/,
+      /not (installed|switched on)/,
     );
   });
 
@@ -109,5 +109,30 @@ describe('site supplies requests on PostgreSQL', () => {
     await db.asUser('u-proc-exec', (svc, u) => svc.siteSuppliesAct(u, 'storeMinMax', { stockItemId: ITEM, min: 2, max: 10, reason: 'Synthetic usage' }));
     const mm = await owner.query(`SELECT (data->>'reorderAt')::int AS min, (data->>'maxAt')::int AS max FROM prima.stock_items WHERE id = $1`, [ITEM]);
     assert.deepEqual(mm.rows[0], { min: 2, max: 10 });
+  });
+
+  it('the paper form (2 Dec 2026): purpose tick, a Lain-lain line linked and remembered by the store, the printout and the SQL balance report', async () => {
+    const VEST = 'stk-goodwill-vest-test';
+    await owner.query(`INSERT INTO prima.stock_items (id, company_id, data) VALUES ($1, 'goodwill', $2)`, [VEST, { id: VEST, companyId: 'goodwill', sku: 'VST-T', name: 'Synthetic vest', kind: 'CLEANING', size: null, onHand: 30, reorderAt: 0, uom: 'PCS', multiUom: 'BOX', multiRate: 12 }]);
+    const r = (await db.asUser('u-om-klang', (svc, u) =>
+      svc.siteSuppliesAct(u, 'request', { siteId: SITE, startedByName: 'Synthetic supervisor', purposeKind: 'damaged_lost', forNewSite: true, lines: [{ stockItemId: ITEM, qty: 1 }], others: [{ text: 'Safety Glass', formKey: 'safety_glass||', qty: 2 }] }),
+    )) as { id: string; purposeKind: string; others: unknown[] };
+    assert.equal(r.purposeKind, 'damaged_lost');
+    assert.equal(r.others.length, 1);
+    await db.asUser('u-ogm', (svc, u) => svc.siteSuppliesAct(u, 'confirm', { id: r.id }));
+    await assert.rejects(db.asUser('u-proc-store1', (svc, u) => svc.siteSuppliesAct(u, 'stockCheck', { id: r.id })), /Lain-lain/);
+    await assert.rejects(db.asUser('u-om-klang', (svc, u) => svc.siteSuppliesAct(u, 'linkOther', { id: r.id, n: 1, stockItemId: VEST })), /store or the Procurement/);
+    await db.asUser('u-proc-store1', (svc, u) => svc.siteSuppliesAct(u, 'linkOther', { id: r.id, n: 1, stockItemId: VEST, remember: true }));
+    const links = await owner.query(`SELECT data->'ss'->'formLinks' AS l FROM prima.stock_requests WHERE id = 'ss-settings-goodwill'`);
+    assert.equal(links.rows[0].l['KBK|safety_glass||'], VEST);
+    await db.asUser('u-proc-store1', (svc, u) => svc.siteSuppliesAct(u, 'stockCheck', { id: r.id }));
+    const pdf = (await db.asUser('u-om-klang', (svc, u) => svc.siteSuppliesAct(u, 'formPdf', { id: r.id }))) as { base64: string };
+    assert.equal(Buffer.from(pdf.base64, 'base64').subarray(0, 5).toString(), '%PDF-');
+    const bal = (await db.asUser('u-proc-exec', (svc, u) => svc.inventoryAct(u, 'balance', { q: 'synthetic vest' }))) as { rows: { qty: number; uom: string; loose: number; sqty: number; suom: string }[] };
+    assert.deepEqual(
+      { qty: bal.rows[0].qty, uom: bal.rows[0].uom, loose: bal.rows[0].loose, sqty: bal.rows[0].sqty, suom: bal.rows[0].suom },
+      { qty: 2, uom: 'BOX', loose: 6, sqty: 30, suom: 'PCS' },
+    );
+    await assert.rejects(db.asUser('u-cm-inas', (svc, u) => svc.inventoryAct(u, 'balance', {})));
   });
 });

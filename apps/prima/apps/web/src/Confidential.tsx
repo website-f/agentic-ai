@@ -31,7 +31,7 @@ export function ConfidentialityGate({ userId }: { userId: string }) {
           I agree and will keep it confidential
         </button>
         )}
-        <p className="muted small">Rule {data.ruleId}, version {data.version}. Your agreement is recorded with the time.</p>
+        <p className="muted small">Version {data.version}. Your agreement is recorded with the time.</p>
       </div>
     </div>
   );

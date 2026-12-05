@@ -61,3 +61,31 @@ describe('N17 HR lists', () => {
     expect(p.policies.claims.items[0]).toMatchObject({ clause: '1.1', covered: 'Yes' });
   });
 });
+
+describe('claim limits from HR claim clauses (Fauzan, 3 Dec 2026)', () => {
+  it('a limit line on the clauses list sets the medical, dental, optical or check-up limit; without one the policy applies', async () => {
+    const ds = generateDataset({ today: '2026-11-18', now: NOW });
+    const svc = new PrimaService(new MemoryStore(ds), () => NOW);
+    const staff = ds.people.find((p) => p.role === 'office')!;
+    const head = (k: string) => (svc as unknown as { claimHeadroom(p: unknown, k: string, d: string): Promise<number> }).claimHeadroom(staff, k, '2026-11-18');
+    expect(await head('MEDICAL')).toBeLessThanOrEqual(RULES.staffClaims.value.medicalPerYear);
+    expect(await head('CHECKUP')).toBe(Infinity);
+    const hr = await svc.user('u-pwvsb-hr');
+    await expect(svc.hrLists.set(hr, 'claim_clauses', { from: '2026-01-01', reason: 'Synthetic', items: [{ clause: '1', item: 'x', covered: 'Yes', claim: 'gym', limitRm: 1 }] })).rejects.toThrow(/medical, dental, optical or check-up/);
+    await expect(svc.hrLists.set(hr, 'claim_clauses', { from: '2026-01-01', reason: 'Synthetic', items: [{ clause: '1', item: 'x', covered: 'Yes', limitRm: 1 }] })).rejects.toThrow(/which claim/);
+    await svc.hrLists.set(hr, 'claim_clauses', {
+      from: '2026-01-01',
+      reason: 'Synthetic limits',
+      items: [
+        { clause: '1.1', item: 'Clinic visit', covered: 'Yes', claim: 'Medical', limitRm: 'RM1,500', years: 1 },
+        { clause: '2.1', item: 'Spectacles', covered: 'Yes', claim: 'optical', limitRm: 300, years: 2 },
+        { clause: '3.1', item: 'Yearly check-up', covered: 'Yes', claim: 'check-up', limitRm: 250 },
+      ],
+    });
+    const used = (await svc.store.list('staffClaims', { personId: staff.id })).filter((c) => ['MEDICAL', 'DENTAL'].includes(c.kind) && c.date.startsWith('2026') && !['rejected', 'returned', 'withdrawn'].includes(c.status)).reduce((n, c) => n + c.allowed, 0);
+    expect(await head('MEDICAL')).toBe(Math.max(0, 1500 - used));
+    expect(await head('DENTAL')).toBe(Math.max(0, 1500 - used));
+    expect(await head('OPTICAL')).toBeLessThanOrEqual(300);
+    expect(await head('CHECKUP')).toBeLessThanOrEqual(250);
+  });
+});

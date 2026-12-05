@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { generateDataset, HrItIntakeService, ItManualService, MemoryStore, PrimaService } from '../src';
+import { generateDataset, HrItIntakeService, ItManualService, MemoryStore, PrimaService, RULES } from '../src';
 
 // P78: the owner (Prima's CEO record) is the master administrator of IT: they may enter records and start IT work.
 // IT still does the work, and checks and approvals stay with someone else (maker-checker). Sample data only.
@@ -35,7 +35,20 @@ describe('the owner as master administrator of IT (P78)', () => {
     await expect(svc.itAct(ceo, 'giveJob', { kind: 'task', title: 'Own job', detail: '', priority: 'P3', technical: false, assigneeId: 'u-fauzan', dueOn: '2026-11-03' })).rejects.toThrow(/IT Lead or an IT Executive/);
   });
 
-  it('the owner asks to buy; the IT Manager agrees the need, the COO approves, and the COO (not the CEO) decides the CEO step', async () => {
+  it('the owner asks to buy; by default the agreed need goes to Procurement (IT-BUY route, 2 Dec 2026)', async () => {
+    const { svc } = fresh();
+    const ceo = await svc.user('u-fauzan');
+    const p = await svc.raiseItPurchase(ceo, { ownerId: 'pwvsb', reason: 'Two laptops for the control room', items: [{ kind: 'LAPTOP', description: 'Laptop 14 inch', qty: 2, unitPrice: 2500 }] });
+    await expect(svc.itPurchaseStep(ceo, p.id, 'approve', { note: 'ok' })).rejects.toThrow();
+    const agreed = await svc.itPurchaseStep(await svc.user('u-it-mgr'), p.id, 'approve', { note: 'Needed for the control room' });
+    expect(agreed).toMatchObject({ status: 'procurement' });
+    expect(agreed.purRequestId).toBeTruthy();
+  });
+
+  it('on the IT route: the IT Manager agrees the need, the COO approves, and the COO (not the CEO) decides the CEO step', async () => {
+    const was = RULES.itBuy.value.route;
+    RULES.itBuy.value.route = 'it';
+    try {
     const { svc } = fresh();
     const ceo = await svc.user('u-fauzan');
     const mgr = await svc.user('u-it-mgr');
@@ -59,6 +72,9 @@ describe('the owner as master administrator of IT (P78)', () => {
     expect(row).toMatchObject({ canDecide: true });
     const done = await svc.itBuyStep(coo, p.id, 'decide', { decision: 'approve', note: 'In the CEO’s place' });
     expect(done).toMatchObject({ status: 'finance', ceoStep: { by: coo.name, via: 'prima', decision: 'approve' } });
+    } finally {
+      RULES.itBuy.value.route = was;
+    }
   });
 
   it('a purchase IT asks for still goes to the CEO as before', async () => {

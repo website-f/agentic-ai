@@ -11,7 +11,7 @@ import { BadRequest } from "./service";
 import { NotFound } from "./service";
 import type { Store } from "./store";
 import { dateOf } from "./time";
-import { AccessDenied } from "./access";
+import { AccessDenied, actsAsCoo } from "./access";
 import { GROUP_EMPLOYER_ID } from "./access";
 import { isActHead } from "./access";
 import { centralEmployerName } from "./access";
@@ -148,7 +148,7 @@ export const FIN_REQUEST_KINDS: FinRequestKindDef[] = [
   },
   {
     id: 'hostel_transit',
-    label: 'Hostel transit refund (FWM, Operations Director, CEO)',
+    label: 'Hostel transit refund (FWM, Operations Director, COO)',
     from: 'FWM: Reimbursement payment for hostel transit purpose, request by HQ, approver FWM, En Azri, En Fauzan (memo 31 Jul 2026)',
     subjects: ['fwm'],
     fields: [
@@ -157,7 +157,7 @@ export const FIN_REQUEST_KINDS: FinRequestKindDef[] = [
       { key: 'to', label: 'Last night', type: 'date' },
       { key: 'workers', label: 'Number of workers', type: 'count' },
     ],
-    hint: 'For workers in transit (arrival, transfer or return). Attach the receipt and the worker list. The FWM Manager, then the Operations Director approve; Finance checks; only the CEO gives the final approval.',
+    hint: 'For workers in transit (arrival, transfer or return). Attach the receipt and the worker list. The FWM Manager, then the Operations Director approve; Finance checks; the COO gives the final approval.',
   },
   {
     id: 'jv_expense',
@@ -169,23 +169,28 @@ export const FIN_REQUEST_KINDS: FinRequestKindDef[] = [
   },
   {
     id: 'loan_disbursement',
-    label: 'Loan disbursement (CEO approves)',
+    label: 'Loan disbursement (COO approves)',
     from: 'JV or Loan / Finance: Approval for loan disbursement (manager), solely En Fauzan as approver (memo 3 Sep 2026)',
     subjects: ['finance'],
     fields: [
       { key: 'borrower', label: 'Borrower', type: 'text' },
       { key: 'agreement', label: 'Loan agreement reference', type: 'text' },
     ],
-    hint: 'Finance checks the calculation against the agreement; only the CEO approves.',
+    hint: 'Finance checks the calculation against the agreement; the COO gives the final approval.',
   },
 ];
 
 export function finRequestKindOf(r: Pick<FinRequest, 'kind'>): FinRequestKindDef {
   return FIN_REQUEST_KINDS.find((k) => k.id === (r.kind ?? 'general')) ?? FIN_REQUEST_KINDS[0];
 }
-/** JV expenses and loan disbursements: the CEO alone gives the final approval. */
+/** JV expenses: the CEO alone gives the final approval. */
 export function finRequestCeoOnly(r: Pick<FinRequest, 'kind'>): boolean {
   return RULES.financeRequestKinds.value.ceoOnlyKinds.includes(r.kind ?? 'general');
+}
+
+/** Loan disbursements and hostel transit refunds: the COO (or the CEO) gives the final approval (Fauzan, 2 Dec 2026). */
+export function finRequestCooFinal(r: Pick<FinRequest, 'kind'>): boolean {
+  return RULES.financeRequestKinds.value.cooKinds.includes(r.kind ?? 'general');
 }
 
 /** Hostel transit refunds: after the FWM Manager, the Operations Director approves (Fauzan, 28 Nov 2026). */
@@ -222,7 +227,7 @@ export function finRequestInMenu(user: User): boolean {
     return true;
   if (user.role === 'pwvsb_officer' && (user.leadership === 'finance_director' || (user.department === 'finance' && (user.financeRole === 'leader' || user.financeRole === 'deputy'))))
     return true;
-  return (user.opsTier === 'ceo' || user.opsTier === 'coo') && (user.role === 'director' || user.role === 'pwvsb_officer');
+  return (user.opsTier === 'ceo' || actsAsCoo(user)) && (user.role === 'director' || user.role === 'pwvsb_officer');
 }
 export function finRequestHasHead(subject: FinSubject): boolean {
   return ['operations', 'inventory', 'goodwill', 'it', 'fwm', 'transport'].includes(subject);
@@ -240,17 +245,19 @@ export function finRequestHeadName(r: Pick<FinRequest, 'subject' | 'sector'>): s
 }
 
 const isCeo = (u: User) => u.opsTier === 'ceo' && (u.role === 'director' || u.role === 'pwvsb_officer');
-const isCoo = (u: User) => u.opsTier === 'coo' && u.role === 'pwvsb_officer';
+const isCoo = (u: User) => actsAsCoo(u) && u.role === 'pwvsb_officer';
 const isFd = (u: User) => u.role === 'pwvsb_officer' && u.leadership === 'finance_director';
 const finChecker = (u: User, f: FinStatus) =>
   isFd(u) || (u.role === 'pwvsb_officer' && u.department === 'finance' && u.financeTeam === f.team && (u.financeRole === 'leader' || u.financeRole === 'deputy'));
 /** The final approver: the COO or the CEO for the COO's departments; the Finance Director or the CEO for Finance. */
 export function finRequestFinalFits(u: User, subject: FinSubject, kind?: FinRequestKind): boolean {
   if (finRequestCeoOnly({ kind })) return isCeo(u);
+  if (finRequestCooFinal({ kind })) return isCoo(u) || isCeo(u);
   return finApproverFor(subject) === 'coo' ? isCoo(u) || isCeo(u) : isFd(u) || isCeo(u);
 }
 function finalName(r: Pick<FinRequest, 'subject' | 'kind'>): string {
   if (finRequestCeoOnly(r)) return 'CEO';
+  if (finRequestCooFinal(r)) return 'COO or CEO';
   return finApproverFor(r.subject) === 'coo' ? 'COO or CEO' : 'Finance Director or CEO';
 }
 const headFits = (u: User, companyId: Id) => u.role === 'company_manager' && u.companyIds.includes(companyId);
@@ -310,7 +317,7 @@ export class FinanceRequestService {
     const why = requireReason(reason, on ? 'turn them on (what was checked)' : 'turn them off');
     return this.store.transaction(async (tx) => {
       const cur = await this.typesOn(tx);
-      if (!cur) throw new BadRequest('The payment request types switch is not installed in this database yet (module request-types-v1).');
+      if (!cur) throw new BadRequest('The payment request types switch is not switched on yet. Ask IT (module request-types-v1).');
       if (cur.on === on) throw new BadRequest(`The request types are already ${on ? 'on' : 'off'}.`);
       await tx.lock?.('requestTypeSwitches', REQUEST_TYPE_SWITCH_ID);
       const entry = { on, by: user.name, byId: user.id, at: this.now(), reason: why };
@@ -332,7 +339,7 @@ export class FinanceRequestService {
   /** Who may see requests at all: company heads (their companies), department heads, Finance, the FD, the COO, the CEO. */
   private sees(u: User, f: FinStatus, r: FinRequest): boolean {
     if (isCeo(u) || isFd(u)) return true;
-    if (isCoo(u)) return finApproverFor(r.subject) === 'coo';
+    if (isCoo(u)) return finApproverFor(r.subject) === 'coo' || finRequestCooFinal(r);
     if (u.role === 'company_manager') return u.companyIds.includes(f.companyId);
     // A named submitter sees the requests they submitted.
     if (r.created.byId === u.id) return true;

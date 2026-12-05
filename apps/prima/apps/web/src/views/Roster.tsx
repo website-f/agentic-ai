@@ -202,7 +202,7 @@ export function RosterView({ siteId: initialSite }: { siteId?: string }) {
           </Empty>
         )}
         {r && rows.length > 0 && (
-          <div className="table-wrap ros-wrap">
+          <div className="table-wrap ros-wrap" tabIndex={0}>
             <table className="roster ros-grid">
               <thead>
                 <tr>

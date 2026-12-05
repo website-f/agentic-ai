@@ -2,6 +2,10 @@
 import { deflateSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
 import { MemoryStore, PrimaService, addDays, generateDataset, pdfText, ruleTenderReader, type Tender } from '../src';
+import { RULES as TENDER_RULES } from '../src';
+// Rule TENDER-COMPANY-ONLY (Fauzan, 1 Dec 2026) pauses the central Marketing desk and the Director Office tender desk;
+// they are kept, not deleted. These tests keep the paused flows working for when the rule is switched off.
+TENDER_RULES.tenderCompanyOnly.value.on = false;
 
 const TODAY = '2026-11-23';
 const NOW = '2026-11-23T03:00:00.000Z';

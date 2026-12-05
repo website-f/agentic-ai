@@ -229,8 +229,7 @@ export function AmExtrasPanel({ section }: { section: AmExtrasSection }) {
     return (
       <section className="panel">
         <p>
-          Not set up on this server yet. The database step (db/modules/am-extras-v1.sql) is applied only in an authorized
-          migration window. Nothing here is lost: staff enter the records once it is set up.
+          Not switched on yet. Ask IT. Staff enter the records once it is on.
         </p>
       </section>
     );
@@ -1283,7 +1282,7 @@ function ToBank({ d, section }: { d: AmExtrasBoard; section: "resorts" | "orchar
     <section className="panel">
       <div className="panel-head">
         <h3>For Finance: confirm in the bank</h3>
-        <span className="muted small">A recorded payment is not proof until Finance matches it to the bank.</span>
+        <span className="muted small">A recorded payment counts once Finance matches it to the bank.</span>
       </div>
       <div className="list">
         {rows.map((x) => (

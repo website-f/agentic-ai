@@ -146,6 +146,8 @@ export interface Store {
   accountCloseReady?(): Promise<boolean>;
   /** P174: applies an approved close-only Accounts and Access request (module office-accounts-close-v1). */
   applyAccountClose?(requestId: Id): Promise<{ at: IsoDateTime; users: Id[]; grants: Id[]; ended: Id[]; closed: Id[] }>;
+  /** Site phone sign-in: the database store calls prima.site_device_account (module site-device-links-v1). */
+  siteDeviceAccount?(linkId: Id): Promise<Id>;
   /** Staff posts: the database store calls prima.set_staff_post (module staff-posts-v1), which checks every rule again. */
   setStaffPost?(input: { id: Id; userId: Id; post: string; detail: import('./staff-posts').PostDetail; title: string; reason: string }): Promise<import('./staff-posts').PostChange>;
   closeAccess?(userId: Id, from: IsoDate, closed: NonNullable<User['accessClosed']>): Promise<number>;

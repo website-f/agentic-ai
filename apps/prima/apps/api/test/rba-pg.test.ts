@@ -25,7 +25,7 @@ describe('RBA readiness on PostgreSQL', () => {
     owner = new Client({ connectionString: URL });
     await owner.connect();
     // Before the module is installed: the screens say so in words and homes still open.
-    await assert.rejects(db.asUser('u-it-ex3', (svc, u) => svc.ethicsBoard(u)), /not installed/);
+    await assert.rejects(db.asUser('u-it-ex3', (svc, u) => svc.ethicsBoard(u)), /not (installed|switched on)/);
     const cos = (await owner.query("SELECT data FROM prima.users WHERE id = 'u-cos'")).rows[0].data as User;
     await db.asUser('u-cos', (svc, u) => svc.home(u, cos.companyIds[0]));
     for (const m of ['client-codes-v1', 'rba-readiness-v1']) {

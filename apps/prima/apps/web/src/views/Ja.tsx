@@ -6,6 +6,7 @@ import { Card, Empty, PageHead, Stat, Stats } from '../kit';
 import { Chip, ErrorNotice, Loading, Sev, dateLabel, dateTimeLabel, useLoad, type Tone } from '../ui';
 import { DataTable, type DtColumn } from '../DataTable';
 import '../styles/biz.css';
+import { takeScreenTab } from '../screenTarget';
 
 
 /**
@@ -34,7 +35,7 @@ const rm = (n: number) => `RM${n.toLocaleString('en-MY', { minimumFractionDigits
 
 export function JaView() {
   const { data, error } = useLoad(() => api.jaBoard(), []);
-  const [tab, setTab] = useState<Tab | null>(null);
+  const [tab, setTab] = useState<Tab | null>(() => takeScreenTab<Tab>('ja'));
   if (error)
     return (
       <div className="page">
@@ -391,7 +392,7 @@ function Contributions({ rows }: { rows: JaBoard['payroll'] }) {
   const total = (k: 'employerSocso' | 'employeeSocso' | 'employeeLindung' | 'employerEis' | 'employeeEis') =>
     rows.some((r) => r[k] == null) ? <span className="muted">Incomplete</span> : rm(rows.reduce((n, r) => n + (r[k] ?? 0), 0));
   return (
-    <div className="table-wrap">
+    <div className="table-wrap" tabIndex={0}>
       <table>
         <thead>
           <tr>

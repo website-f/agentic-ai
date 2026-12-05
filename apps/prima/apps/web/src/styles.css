@@ -4251,3 +4251,149 @@ table[data-clip='on'] > tbody > tr:nth-child(n + 21) {
 :is(ul.hx-rows, ul.list)[data-clip='on'][data-show='6'] > li:nth-child(n + 7) {
   display: none;
 }
+
+/* White words on the dark theme's bright blue are too faint (3.7:1): solid buttons use a deeper blue there (upstream
+   accessibility check, 2 Dec 2026; its Apple-look tokens live in styles/apple.css here). */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) :is(.btn-primary, .btn.btn-decide-yes:not(.btn-danger)) {
+    background: #0066d6;
+  }
+}
+:root[data-theme='dark'] :is(.btn-primary, .btn.btn-decide-yes:not(.btn-danger)) {
+  background: #0066d6;
+}
+
+/* A Home to-do line opened this part of the screen (1 Dec 2026). */
+.anchor-flash {
+  outline: 2px solid var(--accent, #2563eb);
+  outline-offset: 4px;
+  transition: outline-color 0.6s;
+}
+
+/* Guard phone enrolment QR on the office card (Figma v2, 2 Dec 2026). */
+.enrol-qr {
+  width: 200px;
+  height: 200px;
+  margin: 8px 0;
+  padding: 8px;
+  background: #fff;
+  border-radius: 12px;
+  box-shadow: 0 6px 16px -6px rgba(16, 26, 52, 0.25);
+}
+.enrol-qr svg {
+  width: 100%;
+  height: 100%;
+}
+
+/*
+ * Figma v2 depth (Fauzan, 2 Dec 2026: "3d and pleasing to the eyes", "Use this"): cards float on soft shadows, the
+ * main button is raised, numbers never break inside a word.
+ */
+.panel,
+.home-fold {
+  box-shadow: 0 12px 28px -12px rgba(16, 26, 52, 0.16), 0 1px 3px rgba(16, 26, 52, 0.06);
+}
+.kpi {
+  box-shadow: 0 8px 20px -10px rgba(16, 26, 52, 0.18), 0 1px 2px rgba(16, 26, 52, 0.06);
+}
+.kpi-link:hover > .kpi,
+.kpi-link:focus-visible > .kpi {
+  transform: translateY(-1px);
+  box-shadow: 0 14px 26px -10px rgba(16, 26, 52, 0.22), 0 1px 2px rgba(16, 26, 52, 0.06);
+}
+.kpi-value {
+  overflow-wrap: normal;
+  word-break: normal;
+}
+.btn-primary {
+  background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.16), rgba(0, 0, 0, 0.06));
+  box-shadow: 0 6px 14px -6px rgba(0, 113, 227, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.28);
+}
+.home-fold {
+  background: var(--surface);
+  border-radius: var(--r-card);
+  overflow: hidden;
+}
+.home-fold-head {
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 18px;
+  background: none;
+  border: 0;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.home-fold-head > span:first-child {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.home-fold-body {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 0 0 14px;
+}
+.home-fold-body > .panel {
+  box-shadow: none;
+}
+.home-chev {
+  font-size: 22px;
+  color: var(--muted);
+  transition: transform 0.15s ease;
+}
+.home-fold-head[aria-expanded='true'] .home-chev,
+.home-chev[data-open] {
+  transform: rotate(90deg);
+}
+.home-area-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+}
+.home-area-name {
+  flex: 1;
+  font-weight: 600;
+  text-align: left;
+}
+.home-area-tile {
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  display: grid;
+  place-items: center;
+  flex: none;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 700;
+  box-shadow: 0 3px 6px -1px rgba(16, 26, 52, 0.25), inset 0 1px 0 rgba(255, 255, 255, 0.35);
+}
+.home-area-tile[data-area='money'] {
+  background: linear-gradient(180deg, #4cd471, #2bb24f);
+}
+.home-area-tile[data-area='ops'] {
+  background: linear-gradient(180deg, #ff6b61, #e0242c);
+}
+.home-area-tile[data-area='company'] {
+  background: linear-gradient(180deg, #3b8bff, #0a66e0);
+}
+.home-area-tile[data-area='people'] {
+  background: linear-gradient(180deg, #ffad33, #f08c00);
+}
+.home-area-tile[data-area='it'] {
+  background: linear-gradient(180deg, #a3acba, #7d879a);
+}
+.home-area-tile[data-area='meetings'] {
+  background: linear-gradient(180deg, #c27bf0, #9b4fd6);
+}
+.home-area-items {
+  padding-left: 30px;
+  border-left: 2px solid var(--line);
+  margin-left: 32px;
+}

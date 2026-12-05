@@ -105,7 +105,7 @@ try {
     const failed = card => card.getByRole('alert').getByText('Access is unavailable', { exact: false }).waitFor();
 
     await step('opening reads setup status only; no panel, draft, check or report request before the explicit check', async () => {
-      await mail.getByText('Configured — check required').waitFor(); await bi.getByText('Configured — check required').waitFor();
+      await mail.getByText('Configured, check required').waitFor(); await bi.getByText('Configured, check required').waitFor();
       assert.deepEqual([...new Set((await f()).calls.map(c => `${c.method} ${c.path}`))].sort(), ['GET /connections/mail', 'GET /connections/powerbi']);
       assert.equal(await mail.getByText('This sends real email', { exact: false }).count(), 0);
       assert.equal(await bi.getByRole('button', { name: 'Prepare this report' }).count(), 0);
@@ -203,7 +203,7 @@ try {
     });
     await step('switching account clears the open draft and needs a fresh access check', async () => {
       await page.evaluate(() => window.__setUser('user-b'));
-      await mail.getByText('Configured — check required').waitFor();
+      await mail.getByText('Configured, check required').waitFor();
       assert.equal(await mail.getByRole('region', { name: 'Review before sending' }).count(), 0);
       assert.equal(await mail.getByLabel('Subject').count(), 0);
       await routes({ 'GET /connections/mail/drafts': { serviceId: 'mail', userId: 'user-b', drafts: [] } });
@@ -212,12 +212,14 @@ try {
       await mail.getByRole('button', { name: 'Find my recent drafts' }).click();
       await mail.getByText('No recent drafts.').waitFor();
       await page.evaluate(() => window.__setUser('user-a'));
-      await mail.getByText('Configured — check required').waitFor();
+      await mail.getByText('Configured, check required').waitFor();
     });
     await step('Power BI mounts as viewReport: explicit prepare, labelled external link, limitation stated, no Publish to web', async () => {
       await routes({ 'POST /connections/powerbi/r1/embed': embed({}) });
       await verify(bi, 'Synthetic report');
       await bi.getByText('Report access: opening or embedding a report requires an explicit action', { exact: false }).waitFor();
+      // The limitation sits behind the ? Explain button next to Prepare (Help, since the staff ease recheck).
+      await bi.getByRole('button', { name: 'Explain' }).last().click();
       assert.ok(await bi.getByText('not shown inside Prima yet', { exact: false }).isVisible());
       assert.deepEqual((await f()).calls.map(c => c.path), ['/connections/powerbi/r1/check']);
       await bi.getByRole('button', { name: 'Prepare this report' }).click();

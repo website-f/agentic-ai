@@ -4,6 +4,8 @@ import { useEffect, useState } from 'react';
 import { api, type GuardPhoneBoard, type GuardPhoneCode } from '../api';
 import { Chip, ErrorNotice, Kpi, Loading, dateLabel, hhmm, useAction, useLoad, type Tone } from '../ui';
 import { Kpis } from '../kpis';
+import { fixedMapHalfM, osmTiles } from '../osm-tiles';
+import { qrSvg } from './ScanBox';
 
 const STATE: Record<'live' | 'late' | 'offline', { label: string; tone: Tone }> = {
   live: { label: 'Live', tone: 'ok' },
@@ -48,6 +50,8 @@ export function GuardPhoneCard({ personId, companyId }: { personId: string; comp
           <div>
             Code for {code.name}: <strong data-no-translate>{code.code}</strong>, valid until {hhmm(code.expiresAt)} {dateLabel(code.expiresAt)}. Shown once.
           </div>
+          {/* Figma v2 (2 Dec 2026): the guard scans this with their phone; the link below stays for WhatsApp. */}
+          <div className="enrol-qr" aria-label={`QR code for ${code.name}'s phone`} dangerouslySetInnerHTML={{ __html: qrSvg(link) }} />
           <div className="small" style={{ wordBreak: 'break-all', marginTop: 4 }} data-no-translate>
             {link}
           </div>
@@ -159,7 +163,7 @@ export function GuardPhonesBoard() {
         <div className="panel-head">
           <h2>Guards on their own phones</h2>
           <span className="muted small">
-            Heartbeat every {data.rule.heartbeatSec} s; offline after {data.rule.offlineAfterMin} min (rule {data.rule.id}). Location shows only on duty.
+            Heartbeat every {data.rule.heartbeatSec} s; offline after {data.rule.offlineAfterMin} min. Location shows only on duty.
           </span>
         </div>
         <div className="list">
@@ -204,8 +208,9 @@ export function offsetM(site: { lat: number; lng: number }, at: { lat: number; l
 /**
  * CMS map (Fauzan, 28 Nov 2026: "Ok"): one small map per site, drawn by Prima from the board's numbers, with the
  * site's clock-in area as a circle, each on-duty phone as a dot (green live, amber late, red offline) and SOS as a
- * red ring. No outside map service is called, so no guard's location leaves Prima. Guards off duty have no location
- * and are not drawn.
+ * red ring. Guards off duty have no location and are not drawn. Street map (Fauzan, 2 Dec 2026: "Can we use open
+ * map?"): OpenStreetMap pictures of each site's area sit under the drawing; only those pictures are fetched, the
+ * readings stay in Prima. "Plain drawing" turns them off on this browser.
  */
 export function GuardPhoneMap({ data }: { data: GuardPhoneBoard }) {
   const bySite = new Map<string, { site: MapSite; phones: BoardPhone[]; sos: BoardSos[] }>();
@@ -222,6 +227,26 @@ export function GuardPhoneMap({ data }: { data: GuardPhoneBoard }) {
       bySite.set(a.site.id, g);
     }
   const [all, setAll] = useState(false);
+  // Plain drawing by default; the street map only with the server's approved tile service, and only when this browser
+  // chose it (Fauzan's review, 2 Dec 2026).
+  const tiles = data.mapTiles ?? null;
+  const [streetChosen, setStreet] = useState(() => {
+    try {
+      return localStorage.getItem('prima-cms-street-map') === 'on';
+    } catch {
+      return false;
+    }
+  });
+  const street = !!tiles && streetChosen;
+  const toggleStreet = () => {
+    const next = !street;
+    setStreet(next);
+    try {
+      localStorage.setItem('prima-cms-street-map', next ? 'on' : 'off');
+    } catch {
+      /* private window: the choice lasts until the page is closed */
+    }
+  };
   const needs = (g: { phones: BoardPhone[]; sos: BoardSos[] }) => g.sos.length > 0 || g.phones.some((p) => p.outsideSite || p.state !== 'live');
   const sorted = [...bySite.values()].sort((a, b) => b.sos.length - a.sos.length || Number(needs(b)) - Number(needs(a)) || a.site.name.localeCompare(b.site.name));
   // At group scale (about 2,000 sites) only the sites needing attention are drawn first; the rest on request, 60 at a time.
@@ -233,7 +258,17 @@ export function GuardPhoneMap({ data }: { data: GuardPhoneBoard }) {
     <section className="panel">
       <div className="panel-head">
         <h2>Map by site</h2>
-        <span className="muted small">Drawn by Prima from on-duty readings; no outside map service. Circle: the site's clock-in area. Dots: green live, amber late, red offline; dashed dark edge outside the area (a reading beyond the drawing sits on its edge). Red ring: SOS.</span>
+        <span className="muted small">
+          {street ? 'Street map from the approved map service, fixed to each site\'s area; the readings are drawn by Prima on top. ' : 'Drawn by Prima from on-duty readings; no outside map service. '}
+          Circle: the site's clock-in area. Dots: green live, amber late, red offline; dashed dark edge outside the area (a reading beyond the drawing sits on its edge). Red ring: SOS.
+        </span>
+        {tiles ? (
+          <button className="btn btn-sm" onClick={toggleStreet}>
+            {street ? 'Plain drawing' : 'Street map'}
+          </button>
+        ) : (
+          <span className="muted small">Street map: off until IT sets an approved map service.</span>
+        )}
       </div>
       {sorted.length === 0 && <div className="empty">No on-duty phone has sent a location yet.</div>}
       {sorted.length > 0 && (
@@ -252,19 +287,20 @@ export function GuardPhoneMap({ data }: { data: GuardPhoneBoard }) {
       {unplaced > 0 && <div className="notice small">{unplaced} reading(s) have no site with a set location, so they are listed below but not drawn.</div>}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))', gap: 12, padding: 12 }}>
         {groups.map((g) => (
-          <SiteMap key={g.site.id} {...g} />
+          <SiteMap key={g.site.id} {...g} street={street ? tiles : null} />
         ))}
       </div>
     </section>
   );
 }
 
-function SiteMap({ site, phones, sos }: { site: MapSite; phones: BoardPhone[]; sos: BoardSos[] }) {
+function SiteMap({ site, phones, sos, street }: { site: MapSite; phones: BoardPhone[]; sos: BoardSos[]; street: { url: string; credit: string } | null }) {
   const R = 110; // drawing radius in the 240 x 240 box
   const pts = [...phones.map((p) => offsetM(site, p.location!)), ...sos.map((a) => offsetM(site, a.location!))];
   // The scale reaches at most 6 times the site's area, so the area stays visible; a reading further out is drawn on
   // the edge in its direction (its real distance is in the list and on hover).
-  const far = Math.max(site.geofenceM * 1.4, 100, Math.min(site.geofenceM * 6, Math.max(0, ...pts.map((q) => Math.hypot(q.x, q.y) * 1.15))));
+  // With the street map the view is fixed to the site's area, so the map pictures asked for never follow the readings.
+  const far = street ? fixedMapHalfM(site.geofenceM) : Math.max(site.geofenceM * 1.4, 100, Math.min(site.geofenceM * 6, Math.max(0, ...pts.map((q) => Math.hypot(q.x, q.y) * 1.15))));
   const k = R / far;
   const at = (q: { x: number; y: number }) => {
     const d = Math.hypot(q.x, q.y) * k;
@@ -274,11 +310,23 @@ function SiteMap({ site, phones, sos }: { site: MapSite; phones: BoardPhone[]; s
   const outside = phones.filter((p) => p.outsideSite).length;
   return (
     <figure style={{ margin: 0, border: '1px solid var(--line)', borderRadius: 8, padding: 8 }}>
-      <svg viewBox="0 0 240 240" width="100%" role="img" aria-label={`Map of ${site.name}: ${phones.length} phone(s), ${sos.length} SOS`}>
+      <div style={{ position: 'relative', overflow: 'hidden', borderRadius: 4 }}>
+        {street &&
+          osmTiles(site, far, 110, 240, street.url).map((t) => (
+            <img
+              key={t.url}
+              src={t.url}
+              alt=""
+              loading="lazy"
+              referrerPolicy="strict-origin-when-cross-origin"
+              style={{ position: 'absolute', left: `${t.leftPct}%`, top: `${t.topPct}%`, width: `${t.sizePct}%`, height: `${t.sizePct}%`, maxWidth: 'none', pointerEvents: 'none' }}
+            />
+          ))}
+      <svg viewBox="0 0 240 240" width="100%" role="img" aria-label={`Map of ${site.name}: ${phones.length} phone(s), ${sos.length} SOS`} style={{ position: 'relative', display: 'block' }}>
         <line x1="120" y1="8" x2="120" y2="232" stroke="var(--line)" strokeDasharray="2 4" />
         <line x1="8" y1="120" x2="232" y2="120" stroke="var(--line)" strokeDasharray="2 4" />
         <text x="120" y="18" textAnchor="middle" fontSize="10" fill="var(--muted)">N</text>
-        <circle cx="120" cy="120" r={Math.max(2, site.geofenceM * k)} fill="var(--ok-soft)" stroke="var(--ok)" strokeOpacity="0.6" />
+        <circle cx="120" cy="120" r={Math.max(2, site.geofenceM * k)} fill="var(--ok-soft)" fillOpacity={street ? 0.45 : 1} stroke="var(--ok)" strokeOpacity="0.6" strokeWidth={street ? 2 : 1} />
         <circle cx="120" cy="120" r="3" fill="var(--muted)" />
         {sos.map((a, i) => {
           const c = at(offsetM(site, a.location!));
@@ -292,8 +340,16 @@ function SiteMap({ site, phones, sos }: { site: MapSite; phones: BoardPhone[]; s
             </circle>
           );
         })}
-        <text x="232" y="232" textAnchor="end" fontSize="9" fill="var(--muted)">{Math.round(far)} m to edge</text>
+        <text x="232" y="232" textAnchor="end" fontSize="9" fill={street ? '#333' : 'var(--muted)'}>
+          {Math.round(far)} m to edge
+        </text>
+        {street && (
+          <text x="8" y="232" fontSize="8" fill="#333">
+            {street.credit}
+          </text>
+        )}
       </svg>
+      </div>
       <figcaption className="small">
         <strong>{site.name}</strong>
         <div className="muted">

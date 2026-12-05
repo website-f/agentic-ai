@@ -6,6 +6,31 @@ posting queue are in `docs/SQL_ACCOUNT_POSTING.md`. This page is the part that r
 **Status: source only.** Built and tested against a fake SQL Account on a test machine. Not installed on any office PC,
 not connected to any SQL Account book, and nothing has been posted.
 
+## Upload file first, connector to see (Fauzan, 1 Dec 2026)
+
+"Sql we use upload document first in test. But build connector to see also."
+
+**Upload file (the test now).** Finance > Checks > SQL Account link > *Upload file for SQL Account*. Finance of the
+company, the Finance Director or the CEO downloads the waiting payment vouchers or customer payments whose SQL Account
+codes are checked and whose book is confirmed. Posting does not need to be switched on, and the download changes nothing
+(it is logged as `finance.sqlpost.file`). Documents left out are listed with the reason.
+
+1. Import the file into the SQL Account test (copy) book with SQL Account's own import. The columns follow SQL
+   Account's document fields (DocDate, Code, CompanyName, Description, PaymentMethod, Amount, ChequeNumber, DocRef1,
+   PaysDoc or KnockOffDoc, Book) and are TO CHECK against SQL's import template: match them once in the import screen.
+   Prima's reference goes in DocRef1.
+2. Paste SQL Account's listing back (document number, date, amount, reference). Each line whose reference is a waiting
+   job's reference, with the same date and amount, marks that job *posted* with the SQL document number, so the
+   connector never sends it later. A reference found twice (imported twice) or with another date or amount is listed
+   for Finance to look at; nothing is marked. A voucher that pays a bill still needs its knock-off by hand.
+
+**See the connector work.** `npm run demo:sql-connector` runs the real connector code against a pretend Prima and a
+pretend SQL Account on any computer and prints each step: posting, a lost answer looked up by Prima's reference instead
+of posted again, and the morning read-back. With `SQL_DEMO_URL`, `SQL_DEMO_ACCESS_KEY`, `SQL_DEMO_SECRET_KEY`,
+`SQL_DEMO_REGION` and `SQL_DEMO_SERVICE` set on the office PC it posts the same three synthetic documents into SQL
+support's sandbox or the copy book (never the real book), which is also the way to check the field names below.
+Prima stays pretend in the demo; nothing reaches the real Prima.
+
 ## Why a connector and not a tunnel
 
 SQL Account's own API (the "SQL API Service") runs on the PC that runs SQL Account. SQL's set-up page asks for a public

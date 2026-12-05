@@ -6,6 +6,10 @@ export interface SignInConfig {
   devLogin: boolean;
   /** Guards' own phone sign-in is switched on (GUARD_PHONE=on). */
   guardPhone?: boolean;
+  /** Shared site phones set up with a Prima device code (SITE_DEVICE_SIGNIN=on). */
+  siteDevice?: boolean;
+  /** The Microsoft sign-in check is on (SIGNIN_CHECK=on, rule SIGNIN-CHECK): send the ID token; unlock without a password until the check is due. */
+  signInCheck?: boolean;
 }
 
 /**
@@ -40,6 +44,11 @@ export class MicrosoftSignIn {
 
   account(): AccountInfo | null {
     return this.app.getActiveAccount();
+  }
+
+  /** The web app's own ID token for this account (it carries when the person last signed in with the password). */
+  idToken(): string | null {
+    return this.account()?.idToken ?? null;
   }
 
   /** Goes to the Microsoft sign-in page (with MFA as the tenant requires) and comes back to Prima. */

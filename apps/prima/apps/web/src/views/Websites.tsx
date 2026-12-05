@@ -403,7 +403,7 @@ function Overview({ data, go, drill, setTab }: { data: B; go: (k: NonNullable<Op
       {r.itHead && (
         <>
           <Panel title="IT work" note="Websites per administrator">
-            <div className="table-wrap">
+            <div className="table-wrap" tabIndex={0}>
               <table>
                 <thead>
                   <tr>
@@ -2608,7 +2608,7 @@ function Reports({ data }: { data: B }) {
         </button>
       </div>
       {msg && <div className="notice">{msg}</div>}
-      <div className="table-wrap">
+      <div className="table-wrap" tabIndex={0}>
         <table>
           <thead>
             <tr>
@@ -3176,8 +3176,8 @@ function Email({ data }: { data: B; go: (k: NonNullable<Open>['kind'], id: strin
   );
   return (
     <>
-      <Panel title="Manual Microsoft email change checklist" note="Guidance only — no Microsoft settings or mailbox actions are executed here">
-        <ol><li>Stage DMARC changes: verify legitimate senders and reporting first, then review evidence before moving to quarantine or reject. Record the approved plan and outcome.</li><li>For leavers, record the 90-day mailbox retention review, responsible owner and evidence. Check legal holds and applicable retention requirements; reaching 90 days never automatically deletes a mailbox or overrides a hold.</li><li>Obtain and record IT Manager approval before external forwarding. Microsoft changes still require separate authorized execution; an entry here is not proof they occurred.</li></ol>
+      <Panel title="Manual Microsoft email change checklist" note="Guidance only, no Microsoft settings or mailbox actions are executed here">
+        <ol><li>Stage DMARC changes: verify legitimate senders and reporting first, then review evidence before moving to quarantine or reject. Record the approved plan and outcome.</li><li>For leavers, record the 90-day mailbox retention review, responsible owner and evidence. Check legal holds and applicable retention requirements; reaching 90 days never automatically deletes a mailbox or overrides a hold.</li><li>Get and record the IT Manager's approval before forwarding outside. Microsoft changes are made separately by IT; an entry here does not mean they were made.</li></ol>
       </Panel>
       <Panel title="Email health per domain" note="SPF, DKIM and DMARC keep company email delivered and stop others sending as the company">
         <ErrorNotice error={act.error} />

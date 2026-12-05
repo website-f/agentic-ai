@@ -2,7 +2,7 @@ import { Select } from '../SearchSelect';
 import { useState } from 'react';
 import { api, type MyOtClaims } from '../api';
 import { Card, Empty } from '../kit';
-import { Chip, ErrorNotice, Loading, useAction, useLoad } from '../ui';
+import { Chip, ErrorNotice, Loading, useAction, useLoad, statusWord } from '../ui';
 
 /**
  * A9 (Fitri package): office staff claim overtime already worked; the head who approves their time slips approves it
@@ -14,6 +14,14 @@ const STATUS_TONE = { pending: 'warn', approved: 'ok', refused: 'crit', cancelle
 const STATUS_WORD = { pending: 'Waiting for your head', approved: 'Approved', refused: 'Refused', cancelled: 'Withdrawn' } as const;
 
 type Claim = MyOtClaims['mine'][number];
+
+/** Item 12 (Fauzan, 3 Dec 2026): the kind of day from the person's public holidays and the weekend; the person may change it. */
+function kindOfDay(date: string, holidays: string[]): keyof typeof KIND {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return 'normal';
+  if (holidays.includes(date)) return 'publicHoliday';
+  const w = new Date(`${date}T00:00:00Z`).getUTCDay();
+  return w === 0 || w === 6 ? 'restDay' : 'normal';
+}
 
 function DecideLine({ c }: { c: Claim }) {
   const [note, setNote] = useState('');
@@ -78,7 +86,7 @@ export function MyOvertimeSection() {
             <div className="hx-form-grid">
               <label className="field">
                 <span className="label">Day worked</span>
-                <input className="input" type="date" value={f.date} onChange={(e) => setF({ ...f, date: e.target.value })} aria-label="Day worked" />
+                <input className="input" type="date" value={f.date} onChange={(e) => setF({ ...f, date: e.target.value, kind: kindOfDay(e.target.value, data.holidays) })} aria-label="Day worked" />
               </label>
               <label className="field">
                 <span className="label">Hours (half-hours, up to 4)</span>
@@ -123,7 +131,7 @@ export function MyOvertimeSection() {
                     )}
                   </div>
                   <div className="hx-row-side">
-                    <Chip tone={STATUS_TONE[c.status]}>{STATUS_WORD[c.status] ?? c.status}</Chip>
+                    <Chip tone={STATUS_TONE[c.status]}>{STATUS_WORD[c.status] ?? statusWord(c.status)}</Chip>
                     {c.status === 'pending' && (
                       <button className="btn btn-sm btn-ghost" disabled={act.busy} onClick={() => act.run(() => api.cancelOtClaim(c.id), 'Claim withdrawn.')}>
                         Withdraw

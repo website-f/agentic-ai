@@ -3,6 +3,10 @@
 import { deflateSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
 import { AccessDenied, MemoryStore, PrimaService, RULES, addDays, can, checkCaughtItems, generateDataset, isMarketing, isMarketingLead, verifyChain, type Dataset, type User } from '../src';
+import { RULES as TENDER_RULES } from '../src';
+// Rule TENDER-COMPANY-ONLY (Fauzan, 1 Dec 2026) pauses the central Marketing desk and the Director Office tender desk;
+// they are kept, not deleted. These tests keep the paused flows working for when the rule is switched off.
+TENDER_RULES.tenderCompanyOnly.value.on = false;
 
 const TODAY = '2026-11-23';
 const NOW = '2026-11-23T03:00:00.000Z';
@@ -79,7 +83,7 @@ describe('Marketing department (Fauzan, 22-23 Nov 2026)', () => {
     await expect(svc.recordTenderOpportunity(own, { ...base, companyIds: ['co-sasa'] })).rejects.toBeInstanceOf(AccessDenied);
     const o = await svc.recordTenderOpportunity(doa, { ...base, companyIds: ['co-sasa'] });
     const t = ds.tenders.find((x) => x.companyId === 'co-sasa' && x.ref === base.ref)!;
-    expect(o.entries).toHaveLength(1);
+    expect(ds.tenderOpportunities.find((x) => x.id === o.id)!.entries).toHaveLength(1);
     expect(t.desk).toBeUndefined();
     await startDesk(svc);
     await expect(startDesk(svc)).rejects.toThrow(/already started/);
@@ -166,7 +170,7 @@ describe('Marketing department (Fauzan, 22-23 Nov 2026)', () => {
     await expect(svc.recordTenderHours(own, id, 0.1)).rejects.toThrow(/quarter hours/);
     await svc.recordTenderHours(own, id, 2.5);
     await svc.recordTenderHours(own, id, 0.5, 'price schedule redo');
-    const done = await svc.submitTender(own, id, 'Lodged in the portal', [proof()]);
+    const done = await svc.submitTender(own, id, 'Lodged in the portal', [proof()], { receipt: 'EP-12345' });
     expect(done.status).toBe('submitted');
     // The tracker counts it for the company; an executive sees only the companies they cover.
     const wide = await svc.marketingBoard(mgr);

@@ -14,7 +14,7 @@ async function run(args){await new Promise((ok,bad)=>{const p=spawn(process.exec
   // The job-post fixture explicitly requires non-pilot company heads. Match the
   // staff-history fixture's served synthetic copy; never alter the built file.
   if(key==='jobposts'){
-   const fixture=html.replace('on:!0,area:"it"','on:!1,area:"it"');
+   const fixture=html.replace(/on:!0,((?:shortcuts:!\d,)?area:"it")/,'on:!1,$1');
    if(fixture===html)throw Error('Pilot flag not found in synthetic job-post fixture');
    html=fixture;
   }

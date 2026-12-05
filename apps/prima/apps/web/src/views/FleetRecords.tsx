@@ -54,7 +54,7 @@ export function FleetRecordsPanel({ kind, board }: { kind: Kind; board: FleetBoa
   if (!data.installed)
     return (
       <section className="panel">
-        <div className="empty">Not installed yet: accidents, summonses and driver licences need database module fleet-records-v1.</div>
+        <div className="empty">Accidents, summonses and driver licences are not switched on yet. Ask IT.</div>
       </section>
     );
   const transport = board.role === 'transport';

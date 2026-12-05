@@ -2,7 +2,7 @@ import { Select } from '../SearchSelect';
 import { useState } from 'react';
 import { api } from '../api';
 import { Card, Empty, PageHead, Search, Stat, Stats } from '../kit';
-import { Chip, Drawer, ErrorNotice, Loading, dateLabel, dateTimeLabel, useAction, useLoad } from '../ui';
+import { Chip, Drawer, ErrorNotice, Loading, dateLabel, dateTimeLabel, useAction, useLoad, statusWord } from '../ui';
 import { DataTable } from '../DataTable';
 import { SopHelp } from '../sop/SopHelp';
 
@@ -299,7 +299,7 @@ function Requests({ b, company }: { b: Board; company: (id: string) => string })
             label: 'Status',
             value: (r) => STATUS[r.status] ?? r.status,
             translate: true,
-            render: (r) => <Chip tone={r.status === 'waiting' ? 'info' : r.status === 'approved' ? 'ok' : 'warn'}>{STATUS[r.status] ?? r.status}</Chip>,
+            render: (r) => <Chip tone={r.status === 'waiting' ? 'info' : r.status === 'approved' ? 'ok' : 'warn'}>{STATUS[r.status] ?? statusWord(r.status)}</Chip>,
           },
           { id: 'prepared', label: 'Prepared', value: (r) => r.preparedAt, sort: 'date', phone: 'hidden', hideBelow: 1200, render: (r) => dateLabel(r.preparedAt) },
         ]}

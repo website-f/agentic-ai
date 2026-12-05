@@ -7,7 +7,8 @@ function load(name, deps={}) {
   vm.runInNewContext(source,{exports,require:id=>deps[id]??(id==='node:crypto'?require(id):{}),process});return exports;
 }
 const readiness=load('item-register-readiness');
-const {PgStore}=load('pg-store',{'./item-register-readiness':readiness});
+// Only what PgStore.list reads from @prima/core (the removed-entry filter, 29 Nov 2026); items are not removable.
+const {PgStore}=load('pg-store',{'./item-register-readiness':readiness,'@prima/core':{REMOVABLE_TABLES:new Set()}});
 function client(bad,installed=true){let reads=0;return {get reads(){return reads},async query(sql,args){
   if(sql.includes('bool_and')) return {rows:[{ok:installed}]};
   if(sql.includes(' AS has,')) return {rows:[{has:true,rls:bad!=='rls',wall:bad!=='wall',rights:bad!=='rights',can_update:!['item_events','item_requests','item_docs','item_uniform_records'].some(x=>args[0]==='prima.'+x)||bad==='append',too_much:bad==='delete'}]};

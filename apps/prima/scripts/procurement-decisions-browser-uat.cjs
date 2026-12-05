@@ -25,7 +25,7 @@ const PNG = Buffer.from('89504e470d0a1a0a0000000d4948445200000001000000010806000
       const visible = async () => { for (const n of names) for (const x of await p.getByRole('button', { name: n, exact: true }).all()) if (await x.isVisible()) return x; return null; };
       let btn = await visible();
       if (!btn) { const more = p.getByRole('button', { name: 'More', exact: true }); if (await more.count()) { await more.last().click(); await p.waitForTimeout(600); btn = await visible(); } }
-      if (!btn) for (const h of await p.locator('[data-nav-section][aria-expanded="false"]').all()) { if (!(await h.isVisible())) continue; await h.click(); await p.waitForTimeout(200); btn = await visible(); if (btn) break; }
+      if (!btn) for (const h of await p.locator('[data-nav-section]').all()) { if (!(await h.isVisible()) || (await h.getAttribute('aria-expanded')) === 'true') continue; await h.click(); await p.waitForTimeout(200); btn = await visible(); if (btn) break; }
       if (!btn) throw new Error('No visible button ' + names.join('/'));
       await btn.scrollIntoViewIfNeeded().catch(() => {}); await btn.click({ timeout: 3000 }).catch(() => btn.evaluate((e) => e.click())); await p.waitForTimeout(1200);
     };
@@ -41,6 +41,8 @@ const PNG = Buffer.from('89504e470d0a1a0a0000000d4948445200000001000000010806000
     try {
       // D3: the CEO sets the online buying limit on the Approval limits panel.
       await first('u-fauzan');
+      // Figma v2 (2 Dec 2026): approval settings sit in a closed "Tetapan kelulusan" section on Home.
+      const fold = p.getByRole('button', { name: /Tetapan kelulusan|Approval settings/ }); if (await fold.count()) { await fold.first().click(); await p.waitForTimeout(800); }
       const limits = p.locator('section', { has: p.getByRole('heading', { name: 'Approval limits' }) }).first();
       await limits.scrollIntoViewIfNeeded();
       step('the online buying row shows on Approval limits', (await limits.innerText()).includes('Buying from an online platform'));
@@ -69,7 +71,7 @@ const PNG = Buffer.from('89504e470d0a1a0a0000000d4948445200000001000000010806000
       }
       step('a purchase ready to send was found', found);
       await p.getByRole('tab', { name: 'Suppliers' }).click().catch(() => {}); await p.waitForTimeout(600);
-      for (const q of await p.locator('.help-q[aria-expanded="false"]').all()) await q.click().catch(() => {});
+      for (const q of await p.locator('.help-q').all()) if ((await q.getAttribute('aria-expanded')) === 'false') await q.click().catch(() => {});
       step('suppliers say one group list', (await p.locator('body').innerText()).includes('New suppliers go on one group list'));
       // D4: the Inventory Manager links a store item to a serial item type.
       await first('u-proc-manager'); await nav(['Procurement']);

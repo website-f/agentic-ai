@@ -53,7 +53,7 @@ describe("cleaning and duty plans in the database", () => {
       equipment: stock.equipment,
       supplies: stock.supplies.map((s) => ({ ...s, perDay: 1 })),
     };
-    await assert.rejects(db.asUser("u-om-klang", (svc, u) => svc.cleaning.saveSetup(u, site.siteId, setup, null)), /not installed/);
+    await assert.rejects(db.asUser("u-om-klang", (svc, u) => svc.cleaning.saveSetup(u, site.siteId, setup, null)), /not (installed|switched on)/);
 
     const admin = new Client({ connectionString: URL });
     await admin.connect();

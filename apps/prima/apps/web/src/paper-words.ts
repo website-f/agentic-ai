@@ -115,6 +115,36 @@ async function pdfWords(bytes: Uint8Array): Promise<{ words: string | null; lock
   }
 }
 
+/**
+ * A PDF's words with their place on each page, for the clocking report forms (GEP and TrackerHero PKK 2, 3 and 4, the
+ * TrackerHero summary), which are read by position. Null when the file is not a PDF with text, in the test build, or
+ * when it cannot be opened. Read on this device; nothing is sent.
+ */
+export async function readPdfItems(file: File, maxPages = 60): Promise<{ s: string; x: number; y: number; p: number }[] | null> {
+  if (__DEMO__ || file.size > KEY_IN_FILE_RULE.maxFileBytes) return null;
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  if (!(bytes[0] === 0x25 && bytes[1] === 0x50 && bytes[2] === 0x44 && bytes[3] === 0x46)) return null;
+  const base = new URL(`${import.meta.env.BASE_URL}pdf/`, location.href).href;
+  const pdfjs = await import('pdfjs-dist');
+  pdfjs.GlobalWorkerOptions.workerSrc = `${base}pdf.worker.min.mjs`;
+  const task = pdfjs.getDocument({ data: bytes, wasmUrl: `${base}wasm/`, disableFontFace: true, stopAtErrors: false });
+  try {
+    const doc = await task.promise;
+    const out: { s: string; x: number; y: number; p: number }[] = [];
+    for (let n = 1; n <= Math.min(doc.numPages, maxPages); n++) {
+      const page = await doc.getPage(n);
+      const content = await page.getTextContent();
+      for (const it of content.items) if ('str' in it && it.str.trim()) out.push({ s: it.str, x: Number(it.transform[4]) || 0, y: Number(it.transform[5]) || 0, p: n });
+      page.cleanup();
+    }
+    return out.length ? out : null;
+  } catch {
+    return null;
+  } finally {
+    await task.destroy().catch(() => undefined);
+  }
+}
+
 export async function readPaperWords(file: File): Promise<PaperWords> {
   if (file.size > KEY_IN_FILE_RULE.maxFileBytes) return { kind: 'unknown', words: null, problem: 'too-big' };
   const bytes = new Uint8Array(await file.arrayBuffer());

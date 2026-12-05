@@ -11,6 +11,7 @@ function fixture(initial = 'loading') {
   let waitError;
   const locator = kinds => ({
     first() { return this; },
+    last() { return this; },
     or(other) { return locator([...kinds, ...other.kinds]); },
     kinds,
     async waitFor(options) {
@@ -21,6 +22,7 @@ function fixture(initial = 'loading') {
       assert(kinds.includes(state), `Expected ${kinds} while state is ${state}`);
     },
     async isVisible() { return kinds.includes(state); },
+    async count() { return kinds.includes(state) ? 1 : 0; },
     async click() {
       calls.push(`click:${kinds.join('|')}`);
       assert(kinds.includes(state), 'Must not click a switch that does not exist during bootstrap');
@@ -31,11 +33,19 @@ function fixture(initial = 'loading') {
   return {
     calls, selectors,
     page: {
-      locator(selector) { assert.equal(selector, '.persona'); return locator(['chooser']); },
+      async waitForTimeout() {},
+      locator(selector, options) {
+        if (selector === '.persona') return locator(['chooser']);
+        // The exact visible switch button (desktop header or the phone More sheet).
+        assert.equal(selector, 'button:visible');
+        selectors.push(options.hasText);
+        return locator(['switch']);
+      },
       getByRole(role, options) {
         assert.equal(role, 'button');
-        selectors.push(options);
-        return locator(['switch']);
+        // Only the phone More sheet is looked up by role; this desktop fixture never shows it.
+        assert.deepEqual(options, { name: 'More', exact: true });
+        return locator(['more']);
       },
     },
     show(next) { state = next; wake(); },
@@ -43,15 +53,25 @@ function fixture(initial = 'loading') {
   };
 }
 
+// Let the helper reach its readiness wait (it pauses briefly before looking).
+async function settle() { for (let i = 0; i < 20; i += 1) await new Promise(resolve => setImmediate(resolve)); }
+
+function assertExactSwitch(selectors, name) {
+  assert.equal(selectors.length, 1);
+  const [pattern] = selectors;
+  assert(pattern.test(name) && pattern.test(` ${name} `), 'the switch button text must match');
+  assert(!pattern.test(`${name} now`) && !pattern.test(`Not ${name}`), 'the switch button match must be exact');
+}
+
 test('delayed initial chooser does not attempt to switch an unsigned-in user', async () => {
   const f = fixture();
   const pending = openPersonaChooser(f.page, 'Tukar user');
-  await Promise.resolve();
+  await settle();
   assert.deepEqual(f.calls, ['wait:chooser|switch']);
   f.show('chooser');
   await pending;
   assert.deepEqual(f.calls, ['wait:chooser|switch', 'wait:chooser']);
-  assert.deepEqual(f.selectors, [{ name: 'Tukar user', exact: true }]);
+  assertExactSwitch(f.selectors, 'Tukar user');
 });
 
 test('already visible chooser requires no switch action', async () => {
@@ -64,13 +84,13 @@ test('signed-in screen opens chooser exactly once and waits for it', async () =>
   const f = fixture('switch');
   await openPersonaChooser(f.page, 'Switch person');
   assert.deepEqual(f.calls, ['wait:chooser|switch', 'click:switch', 'wait:chooser']);
-  assert.deepEqual(f.selectors, [{ name: 'Switch person', exact: true }]);
+  assertExactSwitch(f.selectors, 'Switch person');
 });
 
 test('a delayed signed-in screen still switches after the actual UI is ready', async () => {
   const f = fixture();
   const pending = openPersonaChooser(f.page, 'Tukar user');
-  await Promise.resolve();
+  await settle();
   assert(!f.calls.some(call => call.startsWith('click:')));
   f.show('switch');
   await pending;
@@ -81,6 +101,7 @@ test('readiness timeout is reported, never swallowed or treated as a pass', asyn
   const f = fixture();
   const failure = new Error('UI readiness timed out');
   const pending = openPersonaChooser(f.page, 'Switch person');
+  await settle();
   f.fail(failure);
   await assert.rejects(pending, error => {
     assert.match(error.message, /Persona UI readiness failed.*Switch person/);
@@ -150,8 +171,9 @@ function leaveComponents(openDecision = false) {
     }] }, error: null }),
   };
   const proof = sourceModule('apps/web/src/views/Proof.tsx', { '../api': { api: { mode: 'demo' } }, '../save': { saveFile: () => {} }, '../ui': ui, './Camera': { EvidenceCamera: () => null } });
+  const vcRecord = sourceModule('apps/web/src/views/VcRecord.tsx', { '../named': sourceModule('apps/web/src/named.tsx'), '../ui': ui, './Proof': proof });
   return sourceModule('apps/web/src/views/Leave.tsx', {
-    '../api': { api: {} }, '../ui': ui, './Proof': proof,
+    '../api': { api: {} }, '../ui': ui, './Proof': proof, './VcRecord': vcRecord,
     react: openDecision ? { ...React, useState: initial => React.useState(initial === false ? true : initial) } : React,
   });
 }

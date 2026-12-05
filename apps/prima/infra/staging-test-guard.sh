@@ -10,7 +10,8 @@
 #   IMAGE_TAG=<...> infra/staging-test-guard.sh execute <company id> new <lat> <lng>       also a synthetic test site there
 #
 # execute makes one synthetic guard (staff number TEST-GUARD-1), their own-view sign-in and published duty shifts at the
-# site for 7 days, 09:00-18:00 Malaysia time; a second run changes nothing. The PIN and the phone code are then set in
+# site for 7 days, 09:00-18:00 Malaysia time (a later run corrects UTC times an earlier run wrote and excuses each
+# shift's no-show, so the PIC gets no alerts for the test guard); a second run changes nothing. The PIN and the phone code are then set in
 # the app (People > Set PIN; Guard phones > phone code), as for any guard.
 # Needs: az signed in as someone allowed to update caj-prima-dbsetup-staging. If the job has another name: SETUP_JOB=<name>.
 set -euo pipefail

@@ -37,7 +37,7 @@ export function ColumnHelper({ csv, kind, onKind, onCsv }: { csv: string; kind: 
           </button>
         </div>
       )}
-      <div className="table-wrap">
+      <div className="table-wrap" tabIndex={0}>
         <table className="small">
           <thead>
             <tr>

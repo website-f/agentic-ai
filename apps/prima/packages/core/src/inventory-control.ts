@@ -8,7 +8,7 @@
 // decided by the manager, put on the next pay with an HR review; the legal flag shown, never a refusal).
 // Roles by post: storekeepers count; the Procurement executive (Admin, U-X8) decides variances, writes the report and
 // closes disposals; the OGM (Goodwill store) or the company manager (a private store) approves above the thresholds.
-import { AccessDenied, can, GOV_OPS_COMPANY_ID, isGroupLeader } from './access';
+import { AccessDenied, can, centralEmployerName, GOV_OPS_COMPANY_ID, isGroupLeader, actsAsCoo } from './access';
 import { isGovOm, isOgm, isPrivateOm } from './ops-access';
 import { RULES } from './rules';
 import { BadRequest, NotFound, type HomeItem, type PrimaService, type ProofInput } from './service';
@@ -16,7 +16,9 @@ import { simplePdf } from './simple-pdf';
 import type { Store } from './store';
 import { addDays, dateOf, daysBetween } from './time';
 import { workingDaysUntil } from './fw-moves';
-import type { Id, IsoDate, IsoDateTime, StockItem, StockRequest, User, WitnessInput } from './types';
+import type { Id, IsoDate, IsoDateTime, Person, StockItem, StockRequest, User, WitnessInput } from './types';
+import { formsPdf, pdfBase64, uomSplit, type PdfPage } from './store-forms';
+import { exportXlsx } from './screen-tools';
 
 export type InvKind = 'settings' | 'count' | 'urgent' | 'weekClose' | 'adjust' | 'disposal' | 'charge' | 'report';
 export interface InvRec {
@@ -35,7 +37,41 @@ export const VARIANCE_REASONS = ['shortage', 'lost', 'damaged', 'counting_error'
 export const DAMAGE_CAUSES = ['WEAR', 'ACCIDENT', 'NEGLIGENCE', 'MISUSE', 'UNKNOWN'] as const;
 export const INV_DISPOSAL_REASONS = ['damaged', 'worn_obsolete', 'unsafe', 'not_worth_repairing', 'not_needed', 'unsuitable', 'past_life', 'surplus', 'contract_ended', 'not_for_new_contract'] as const;
 export const INV_DISPOSAL_OUTCOMES = ['reuse', 'repair', 'transfer', 'recycle', 'dispose', 'return_client'] as const;
-export const INV_DISPOSAL_METHODS = ['normal_waste', 'recycle', 'third_party', 'sale', 'destroy', 'return_supplier', 'e_waste', 'scheduled_waste'] as const;
+export const INV_DISPOSAL_METHODS = ['normal_waste', 'recycle', 'third_party', 'sale', 'destroy', 'return_supplier', 'e_waste', 'scheduled_waste', 'trade_in', 'other'] as const;
+/** Kategori Permohonan on the paper (Borang Pelupusan Barang, 2 Dec 2026). */
+export const INV_DISPOSAL_CATEGORIES = ['uniform_logo_nametag', 'security_equipment', 'device', 'cleaning_equipment', 'machine'] as const;
+export const INV_DISPOSAL_CATEGORY_LABEL: Record<(typeof INV_DISPOSAL_CATEGORIES)[number], string> = {
+  uniform_logo_nametag: 'Uniform / Logo / Nametag',
+  security_equipment: 'Peralatan Kawalan Keselamatan',
+  device: 'Device',
+  cleaning_equipment: 'Peralatan Kebersihan',
+  machine: 'Mesin',
+};
+/** The paper's reasons (Sebab Pelupusan) and the policy reasons they map to. */
+export const INV_DISPOSAL_REASON_LABEL: Record<(typeof INV_DISPOSAL_REASONS)[number], string> = {
+  damaged: 'Rosak',
+  worn_obsolete: 'Lusuh / Reput',
+  unsafe: 'Tidak selamat',
+  not_worth_repairing: 'Tidak boleh dibaiki',
+  not_needed: 'Tidak diperlukan',
+  unsuitable: 'Tidak sesuai',
+  past_life: 'Tamat hayat',
+  surplus: 'Lebihan stok (tarikh luput)',
+  contract_ended: 'Tamat kontrak',
+  not_for_new_contract: 'Tidak untuk kontrak baru',
+};
+export const INV_DISPOSAL_METHOD_LABEL: Record<(typeof INV_DISPOSAL_METHODS)[number], string> = {
+  normal_waste: 'Sisa biasa',
+  recycle: 'Kitar semula',
+  third_party: 'Pelupus pihak ketiga',
+  sale: 'Jualan',
+  destroy: 'Dimusnahkan (logo & tag dipotong)',
+  return_supplier: 'Dikembalikan kepada pembekal / unit pengurusan',
+  e_waste: 'Kontraktor e-waste berlesen DOE (Jabatan Alam Sekitar)',
+  scheduled_waste: 'Buangan terjadual (DOE)',
+  trade_in: 'Trade-in',
+  other: 'Lain-lain',
+};
 type CountLine = { itemId: Id; name: string; size: string | null; system: number; moved: number; physical: number | null; variance: number | null; reason: string | null; note: string; by: string | null; decision: null | { kind: 'explained' | 'adjusted' | 'awaiting_ogm' | 'refused'; by: string; byId: Id; at: IsoDateTime; reason: string; value: number | null; cause: string | null; ogm?: { by: string; at: IsoDateTime; note: string } | null } };
 type DispLine = {
   n: number;
@@ -55,9 +91,20 @@ type DispLine = {
   cause: string | null;
   method: (typeof INV_DISPOSAL_METHODS)[number] | null;
   sale: { price: number; buyer: string } | null;
-  contractor: { name: string; quote: number } | null;
+  contractor: { name: string; quote: number; doeLicence?: string | null } | null;
   destination: string;
-  done: null | { marksRemoved: boolean; wipeRef: string; witness: string | null; photoIds: Id[]; by: string; at: IsoDateTime };
+  /** Lain-lain (nyatakan): the method in words. */
+  otherMethod?: string | null;
+  done: null | {
+    marksRemoved: boolean;
+    wipeRef: string;
+    witness: string | null;
+    photoIds: Id[];
+    by: string;
+    at: IsoDateTime;
+    /** Saksi 1 and Saksi 2 on the paper (2 Dec 2026): name, staff number and post, each with their own PIN. */
+    witnesses?: { name: string; staffNo: string; post: string; at: IsoDateTime }[];
+  };
   evidence: { kind: string; ref: string; docIds: Id[] }[];
 };
 
@@ -107,7 +154,7 @@ export class InventoryControlService {
     return !this.store.hasTable || (await this.store.hasTable('inventoryRecs'));
   }
   private async need() {
-    if (!(await this.installed())) throw new BadRequest('Inventory control records are not installed in this database yet (module inventory-control-v1, run by the CEO).');
+    if (!(await this.installed())) throw new BadRequest('Inventory control records are not switched on yet. Ask IT (module inventory-control-v1).');
   }
   async recs(kind?: InvKind, companyIds?: Id[]): Promise<InvRec[]> {
     if (!(await this.installed())) return [];
@@ -151,7 +198,7 @@ export class InventoryControlService {
     return !user.integration && (storeId === GOV_OPS_COMPANY_ID ? isOgm(user) : this.role(user, storeId) === 'manager');
   }
   private isWatcher(user: User) {
-    return !user.integration && (isOgm(user) || user.opsTier === 'coo' || user.opsTier === 'ceo' || isGroupLeader(user) || user.department === 'audit' || user.department === 'finance' || user.leadership === 'finance_director');
+    return !user.integration && (isOgm(user) || actsAsCoo(user) || user.opsTier === 'ceo' || isGroupLeader(user) || user.department === 'audit' || user.department === 'finance' || user.leadership === 'finance_director');
   }
   private isHr(user: User) {
     return !user.integration && user.role === 'pwvsb_officer' && (user.department === 'hr' || user.leadership === 'cos' || user.leadership === 'deputy_cos');
@@ -400,6 +447,21 @@ export class InventoryControlService {
     await tx.audit({ at: this.now(), actor: user.name, companyId: p.companyId, action: 'inventory.charge', entity: 'inventory_rec', entityId: id, summary: `${p.name}: ${c.cause.toLowerCase()} on ${c.itemName}, ${amount === null ? 'waits for a price' : `RM${amount.toFixed(2)} on ${period} pay`}; HR reviews. ${set.legalFlag}` });
     return r;
   }
+  /**
+   * A guard's recovery of a client loss claim, with the guard's signed consent (3 Dec 2026). It lands on the guard's
+   * charges, where HR keeps, reduces, spreads or cancels it before the pay run, as for any charge; Prima changes no pay.
+   */
+  async consentCharge(tx: Store, user: User, c: { person: Person; amount: number; itemName: string; sourceKind: string; sourceId: Id; consentDocIds: Id[]; reason: string }): Promise<Id> {
+    const set = await this.settings();
+    const p = c.person;
+    const period = nextMonth(monthOf(this.today()));
+    const id = `inv-chg-${c.sourceId.slice(-20)}-${p.id}-${this.now().replace(/\D/g, '').slice(8, 16)}`.slice(0, 160);
+    const guard = ['guard', 'patrol_officer', 'supervisor'].includes(p.role);
+    const r = this.rec('charge', id, p.companyId, 'due', { personId: p.id, personName: p.name, staffNo: p.staffNo, itemName: c.itemName, qty: 1, amount: money(c.amount), cause: 'Client loss (signed consent)', sourceKind: c.sourceKind, sourceId: c.sourceId, photoIds: c.consentDocIds, period, hr: null, ja: guard, legalFlag: set.legalFlag, recovered: [] }, user, c.reason);
+    await tx.insert('inventoryRecs', r as never);
+    await tx.audit({ at: this.now(), actor: user.name, companyId: p.companyId, action: 'inventory.charge', entity: 'inventory_rec', entityId: id, summary: `${p.name}: client loss recovery RM${money(c.amount).toFixed(2)} with signed consent, on ${period} pay; HR reviews.` });
+    return id;
+  }
   /** HR keeps, reduces, spreads or cancels a charge with a reason before that month's pay run is approved. */
   private async chargeHr(user: User, i: Record<string, unknown>) {
     const r = await this.load(i.id, 'charge');
@@ -503,14 +565,27 @@ export class InventoryControlService {
   // ---------- U5 stock card ----------
   /** Every movement of an item in date order with the running balance; reads the existing records, copies nothing. */
   async cardOf(it: StockItem, until?: IsoDate) {
-    const mv: { at: IsoDateTime; kind: string; qty: number; ref: string; note: string }[] = [];
-    const [prs, issues, reqs, recs, deliveries] = await Promise.all([
-      this.store.list('purRequests', { companyId: [it.companyId] }),
-      this.store.list('stockIssues', { companyId: [it.companyId] }),
-      this.store.list('stockRequests', { companyId: [it.companyId] }).catch(() => [] as StockRequest[]),
-      this.recs(undefined, [it.companyId]),
+    return this.cardFrom(it, await this.cardData(it.companyId), until);
+  }
+  /** Everything the stock card reads for one store, loaded once (the balance report reads every item from it). */
+  private async cardData(companyId: Id) {
+    const [prs, issues, reqs, recs, deliveries, kits] = await Promise.all([
+      this.store.list('purRequests', { companyId: [companyId] }),
+      this.store.list('stockIssues', { companyId: [companyId] }),
+      this.store.list('stockRequests', { companyId: [companyId] }).catch(() => [] as StockRequest[]),
+      this.recs(undefined, [companyId]),
       this.store.list('cleaningStock', {}).catch(() => []),
+      this.store.list('siteKits', {}).catch(() => []),
     ]);
+    return { prs, issues, reqs, recs, deliveries, kits };
+  }
+  private cardFrom(it: StockItem, data: Awaited<ReturnType<InventoryControlService['cardData']>>, until?: IsoDate) {
+    const mv: { at: IsoDateTime; kind: string; qty: number; ref: string; note: string }[] = [];
+    const { prs, issues, reqs, recs, deliveries, kits } = data;
+    // Returned site kit put back into stock by the store after a take back (3 Dec 2026).
+    for (const k of kits)
+      for (const r of k.records)
+        for (const l of r.sorted?.lines ?? []) if (l.stockItemId === it.id && l.toStock > 0) mv.push({ at: r.sorted!.at, kind: 'returned', qty: l.toStock, ref: r.id, note: `take back from site ${k.siteId}` });
     for (const p of prs) {
       if (!p.grn) continue;
       p.lines.forEach((l, k) => {
@@ -757,12 +832,23 @@ export class InventoryControlService {
       const fromStore = !site && !!it;
       lines.push({ n: k + 1, itemId: it?.id ?? null, name, qty, location, condition, reason, photoIds: rec.docs.map((d) => d.id), marked: l.marked === true || it?.kind === 'UNIFORM', electronic: l.electronic === true || it?.kind === 'DEVICE' || it?.kind === 'PATROL_DEVICE', sensitive: l.sensitive === true || it?.kind === 'DEVICE' || it?.kind === 'PATROL_DEVICE', fromStore, unitPrice: priceOf(it), outcome: null, cause: null, method: null, sale: null, contractor: null, destination: '', done: null, evidence: [] });
     }
+    // The paper's header and category ticks (2 Dec 2026). The category follows the items when not ticked.
+    const cats = (Array.isArray(i.categories) ? (i.categories as unknown[]) : []).map(String).filter((x): x is (typeof INV_DISPOSAL_CATEGORIES)[number] => (INV_DISPOSAL_CATEGORIES as readonly string[]).includes(x));
+    const byKind: Record<string, (typeof INV_DISPOSAL_CATEGORIES)[number]> = { UNIFORM: 'uniform_logo_nametag', EQUIPMENT: 'security_equipment', DEVICE: 'device', PATROL_DEVICE: 'device', CLEANING: 'cleaning_equipment' };
+    const categories = [...new Set(cats.length ? cats : lines.map((l) => byKind[items.find((x) => x.id === l.itemId)?.kind ?? ''] ?? null).filter((x): x is (typeof INV_DISPOSAL_CATEGORIES)[number] => !!x))];
+    if (!categories.length) throw new BadRequest('Tick the category (Uniform / Logo / Nametag, security equipment, device, cleaning equipment or machine).');
+    const phone = s(i.phone, 30);
+    const zone = s(i.zone, 80) || site?.state || '';
+    const attachRef = s(i.attachRef, 80) || null;
     const all = await this.recs('disposal', [storeId]);
     const ref = `LPS-${today.replace(/-/g, '')}-${String(all.filter((r) => String(r.d.ref).startsWith(`LPS-${today.replace(/-/g, '')}`)).length + 1).padStart(3, '0')}`;
     const id = `inv-dsp-${storeId}-${ref}`.toLowerCase();
-    const contract = site ? ((await this.svc.siteSupplies.contractOf(site)).contract.startsWith('PKK') ? 'PKK' : 'KBK') : null;
+    const siteContract = site ? (await this.svc.siteSupplies.contractOf(site)).contract : null;
+    const contract = siteContract ? (siteContract.startsWith('PKK') ? 'PKK' : 'KBK') : null;
+    // Unit Pengurusan on the paper: PKK / KBK / GUARD NEPAL.
+    const unit = siteContract === 'PKK_NEPAL' ? 'GUARD_NEPAL' : contract;
     for (const l of lines.filter((x) => x.fromStore)) await this.assertMovable(storeId, l.itemId!, l.qty, 'disposal');
-    const r = this.rec('disposal', id, storeId, 'semakan', { ref, storeId, siteId: site?.id ?? null, siteName: site?.name ?? null, contract, lines, requestedById: user.id, approval: null, closedAt: null, writeOff: null }, user, 'permohonan');
+    const r = this.rec('disposal', id, storeId, 'semakan', { ref, storeId, siteId: site?.id ?? null, siteName: site?.name ?? null, siteCompanyId: site?.companyId ?? null, contract, unit, categories, phone, zone, attachRef, lines, requestedById: user.id, approval: null, closedAt: null, writeOff: null }, user, 'permohonan');
     return this.store.transaction(async (tx) => {
       for (const p of proofs) if (p.docs.length) await this.svc.ssSaveProof(tx, p);
       // Store lines leave usable stock at once ("menunggu pelupusan"); lines kept at review come back.
@@ -799,7 +885,7 @@ export class InventoryControlService {
     if (!note) throw new BadRequest('Give the review note (quantity, condition, ownership and contract checked).');
     if (i.personId) for (const l of lines) await this.checkCharge(l.cause, i.photo as ProofInput[] | undefined);
     const status = !go.length ? 'selesai' : needMgmt ? 'kelulusan' : 'kaedah';
-    r.d = { ...r.d, lines, value: money(value), approval: needMgmt ? null : { by: user.name, at: this.now(), note: 'reviewer decides (routine, under the limit)', level: 'reviewer' }, closedAt: status === 'selesai' ? this.now() : null };
+    r.d = { ...r.d, lines, reviewedBy: user.name, reviewedAt: this.now(), value: money(value), approval: needMgmt ? null : { by: user.name, at: this.now(), note: 'reviewer decides (routine, under the limit)', level: 'reviewer' }, closedAt: status === 'selesai' ? this.now() : null };
     return this.store.transaction(async (tx) => {
       for (const l of lines.filter((x) => x.fromStore && x.outcome && ['reuse', 'repair', 'transfer', 'return_client'].includes(x.outcome))) {
         await tx.lock?.('stockItems', l.itemId!);
@@ -845,6 +931,17 @@ export class InventoryControlService {
         if (!name) throw new BadRequest(`Line ${l.n}: name the contractor and its quote.`);
         l.contractor = { name, quote: money(g.quote ?? 0) };
       }
+      // The paper: "Diserahkan kepada kontraktor e-waste berlesen DOE": the contractor and its DOE licence number.
+      if (method === 'e_waste') {
+        const name = s(g.contractor, 120);
+        const doeLicence = s(g.doeLicence, 60);
+        if (!name || !doeLicence) throw new BadRequest(`Line ${l.n}: name the licensed e-waste contractor and its DOE licence number.`);
+        l.contractor = { name, quote: money(g.quote ?? 0), doeLicence };
+      }
+      if (method === 'other') {
+        l.otherMethod = s(g.otherMethod, 160);
+        if (!l.otherMethod) throw new BadRequest(`Line ${l.n}: Lain-lain: say the method.`);
+      }
     }
     // Any sale or auction needs management, even under the limit (U-X7).
     const sale = lines.some((l) => l.method === 'sale');
@@ -866,16 +963,34 @@ export class InventoryControlService {
     if (l.marked && i.marksRemoved !== true) throw new BadRequest('Tick "marks removed" (company, client, contract or site marks) and show it in the photos.');
     const wipeRef = s(i.wipeRef, 120);
     if (l.electronic && !wipeRef) throw new BadRequest('Record the data wipe or reset (radio frequencies and programming, phone, camera, attendance machine).');
-    let witness: string | null = null;
-    if (['destroy', 'third_party', 'sale'].includes(l.method)) {
-      const w = await this.svc.ssWitness(r.companyId, i.witness as WitnessInput, [user.personId]);
-      witness = `${w.name} (${w.staffNo})`;
-    }
+    // Saksi Pelupusan (the paper, 2 Dec 2026): two witnesses for every disposal, each a second person with their own
+    // staff number and PIN, from the store's company or, for site items, the site's company.
+    const given = Array.isArray(i.witnesses) ? (i.witnesses as WitnessInput[]) : [i.witness as WitnessInput, i.witness2 as WitnessInput];
+    if (!given[0]?.staffNo || !given[1]?.staffNo) throw new BadRequest('Two witnesses (Saksi 1 and Saksi 2) each enter their own staff number and PIN.');
+    const companies = [r.companyId, ...(r.d.siteCompanyId ? [String(r.d.siteCompanyId)] : [])];
+    const w1 = await this.witnessFrom(companies, given[0], [user.personId]);
+    const w2 = await this.witnessFrom(companies, given[1], [user.personId, w1.id]);
+    const witness = `${w1.name} (${w1.staffNo}), ${w2.name} (${w2.staffNo})`;
+    const postOf = (p: Person) => ({ guard: 'Pengawal', supervisor: 'Penyelia', patrol_officer: 'Pegawai Ronda', office: 'Staf pejabat' })[p.role] ?? p.role;
     return this.store.transaction(async (tx) => {
       const ids = await this.svc.ssSaveProof(tx, rec);
-      l.done = { marksRemoved: l.marked ? true : false, wipeRef, witness, photoIds: ids, by: user.name, at: this.now() };
+      const at = this.now();
+      l.done = { marksRemoved: l.marked ? true : false, wipeRef, witness, photoIds: ids, by: user.name, at, witnesses: [w1, w2].map((w) => ({ name: w.name, staffNo: w.staffNo, post: postOf(w), at })) };
       return this.put(tx, { ...r, d: { ...r.d, lines } }, user, `line ${l.n} carried out${witness ? `, witness ${witness}` : ''}`, lines.every((x) => !x.method || x.done) ? 'bukti' : 'pelaksanaan');
     });
+  }
+  /** A witness from the first of these companies that knows the staff number; the PIN and the second-person rule hold. */
+  private async witnessFrom(companies: Id[], w: WitnessInput, exclude: (Id | null | undefined)[]): Promise<Person> {
+    let last: unknown = null;
+    for (const co of [...new Set(companies)]) {
+      try {
+        return await this.svc.ssWitness(co, w, exclude);
+      } catch (e) {
+        last = e;
+        if (e instanceof BadRequest && /second person/.test(e.message)) throw e;
+      }
+    }
+    throw last ?? new BadRequest("The witness's staff number or PIN is wrong.");
   }
   /** The evidence the method needs (receipt, certificate, DOE note). */
   private needs(l: DispLine): string[] {
@@ -889,6 +1004,8 @@ export class InventoryControlService {
         return ['doe_note'];
       case 'e_waste':
         return ['certificate'];
+      case 'trade_in':
+        return ['receipt'];
       default:
         return [];
     }
@@ -933,13 +1050,157 @@ export class InventoryControlService {
       return next;
     });
   }
+  /**
+   * BORANG PELUPUSAN BARANG laid out like the paper (2 Dec 2026): the header, Kategori Permohonan ticks, the items with
+   * their reason, Kaedah Pelupusan ticks, Saksi 1 and 2, Disediakan oleh and Disemak oleh (and the management approval
+   * when needed), and the attachments kept in Prima (the request form reference and the photos).
+   */
   private async dispPdf(user: User, i: Record<string, unknown>) {
     const r = (await this.store.get('inventoryRecs', s(i.id, 200))) as InvRec | undefined;
     if (!r || r.kind !== 'disposal') throw new NotFound('Disposal case');
     if (!this.isKeeper(user, r.companyId) && !this.isAdmin(user, r.companyId) && !this.isWatcher(user) && r.d.requestedById !== user.id) throw new AccessDenied('view', '(the case)');
     const lines = r.d.lines as DispLine[];
-    const out = [`BORANG PELUPUSAN ${r.d.ref} - ${r.companyId}${r.d.siteName ? ` - ${r.d.siteName}` : ''}`, `Status ${r.status}`, '', ...lines.map((l) => `${l.n}. ${l.name} x${l.qty} | ${l.reason} | ${l.condition} | keputusan ${l.outcome ?? '-'} | kaedah ${l.method ?? '-'} | ke ${l.destination || '-'} | ${l.done ? `dilaksana ${l.done.by}${l.done.witness ? `, saksi ${l.done.witness}` : ''}` : 'belum'} | bukti ${l.evidence.map((e) => `${e.kind} ${e.ref}`).join(', ') || '-'}`), '', ...r.history.map((h) => `${h.at.slice(0, 16).replace('T', ' ')} ${h.by}: ${h.note}`)];
-    return { name: `Borang_pelupusan_${r.d.ref}.pdf`, base64: b64(simplePdf(out)) };
+    const company = await this.store.get('companies', String(r.d.siteCompanyId ?? r.companyId));
+    const requester = await this.store.get('users', String(r.d.requestedById));
+    const date = (iso: unknown) => (typeof iso === 'string' && iso ? `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}` : '');
+    const cats = (r.d.categories as string[] | undefined) ?? [];
+    const methods = new Set(lines.map((l) => l.method).filter(Boolean));
+    const approval = r.d.approval as { by: string; at: string; note: string; level: string } | null;
+    const witnesses = lines.flatMap((l) => l.done?.witnesses ?? []);
+    const uniqueW = [...new Map(witnesses.map((w) => [w.staffNo, w])).values()];
+    const photos = lines.reduce((n, l) => n + l.photoIds.length + (l.done?.photoIds.length ?? 0), 0);
+    const unitLabel: Record<string, string> = { PKK: 'PKK', KBK: 'KBK', GUARD_NEPAL: 'GUARD NEPAL' };
+    const page: PdfPage = {
+      title: 'BORANG PELUPUSAN BARANG',
+      corner: '(Uniform, Aksesori, Device, Mesin, Peralatan PKK, Peralatan KBK)',
+      header: [
+        ['No. Rujukan', String(r.d.ref)],
+        ['Tarikh', date(r.at)],
+        ['Nama Pemohon', r.by],
+        ['Syarikat', company?.name ?? centralEmployerName(String(r.d.siteCompanyId ?? r.companyId)) ?? String(r.d.siteCompanyId ?? r.companyId)],
+        ['No. Telefon', String(r.d.phone ?? '') || (requester as { phone?: string } | undefined)?.phone || ''],
+        ['Zon/Tender/Negeri', String(r.d.zone ?? '')],
+        ['Unit Pengurusan', r.d.unit ? (unitLabel[String(r.d.unit)] ?? String(r.d.unit)) : 'Stor'],
+        ['Sekolah/Site', String(r.d.siteName ?? 'Stor')],
+      ],
+      sections: [
+        { kind: 'ticks', title: '1. Kategori Permohonan', options: INV_DISPOSAL_CATEGORIES.map((k) => ({ label: INV_DISPOSAL_CATEGORY_LABEL[k], on: cats.includes(k) })) },
+        {
+          kind: 'table',
+          title: '2. Senarai Barang Untuk Dilupuskan',
+          cols: [{ h: 'Bil.', w: 5 }, { h: 'Item', w: 35 }, { h: 'Kuantiti (Unit)', w: 10, right: true }, { h: 'Sebab Pelupusan', w: 20 }, { h: 'Keputusan / Kaedah', w: 30 }],
+          rows: lines.map((l) => [
+            String(l.n),
+            `${l.name}${l.condition ? ` - ${l.condition}` : ''}`,
+            String(l.qty),
+            INV_DISPOSAL_REASON_LABEL[l.reason as (typeof INV_DISPOSAL_REASONS)[number]] ?? l.reason,
+            [l.outcome ?? '', l.method ? (l.method === 'other' ? `Lain-lain: ${l.otherMethod ?? ''}` : INV_DISPOSAL_METHOD_LABEL[l.method]) : '', l.contractor?.doeLicence ? `lesen DOE ${l.contractor.doeLicence}` : '', l.destination ? `ke ${l.destination}` : ''].filter(Boolean).join(' · '),
+          ]),
+        },
+        {
+          kind: 'ticks',
+          title: '3. Kaedah Pelupusan',
+          options: [
+            { label: 'Uniform / Aksesori - logo & tag syarikat dipotong/dimusnahkan', on: lines.some((l) => l.marked && l.done?.marksRemoved) },
+            { label: 'Device / Elektronik - data & frekuensi di-reset/wipe', on: lines.some((l) => l.electronic && !!l.done?.wipeRef) },
+            { label: 'Kontraktor e-waste berlesen DOE', on: methods.has('e_waste') },
+            { label: 'Trade-in / dikembalikan kepada pembekal / unit pengurusan', on: methods.has('trade_in') || methods.has('return_supplier') },
+            { label: `Lain-lain${lines.find((l) => l.method === 'other')?.otherMethod ? `: ${lines.find((l) => l.method === 'other')!.otherMethod}` : ''}`, on: [...methods].some((m) => !['e_waste', 'trade_in', 'return_supplier'].includes(String(m))) },
+          ],
+        },
+        {
+          kind: 'table',
+          title: '4. Saksi Pelupusan',
+          cols: [{ h: '', w: 12 }, { h: 'Nama', w: 38 }, { h: 'Jawatan', w: 20 }, { h: 'Tandatangan', w: 15 }, { h: 'Tarikh', w: 15 }],
+          rows: [0, 1].map((k) => [`Saksi ${k + 1}`, uniqueW[k] ? `${uniqueW[k].name} (${uniqueW[k].staffNo})` : '', uniqueW[k]?.post ?? '', uniqueW[k] ? 'PIN Prima' : '', date(uniqueW[k]?.at)]),
+        },
+        {
+          kind: 'table',
+          title: '5. Kelulusan',
+          cols: [{ h: '', w: 20 }, { h: 'Nama & Jawatan', w: 50 }, { h: 'Tandatangan', w: 15 }, { h: 'Tarikh', w: 15 }],
+          rows: [
+            ['Disediakan oleh', r.by, 'Prima', date(r.at)],
+            ['Disemak oleh', r.d.reviewedBy ? `${r.d.reviewedBy} (Eksekutif Perolehan)` : '', r.d.reviewedBy ? 'Prima' : '', date(r.d.reviewedAt)],
+            ...(approval?.level === 'management' ? [['Diluluskan oleh', `${approval.by} (pengurusan)`, 'Prima', date(approval.at)]] : []),
+          ],
+        },
+        {
+          kind: 'text',
+          lines: [
+            `***Lampiran: ${r.d.attachRef ? `borang permohonan ${String(r.d.attachRef)}; ` : ''}${photos} gambar disimpan dalam Prima. Bukti: ${lines.flatMap((l) => l.evidence.map((e) => `${e.kind} ${e.ref}`)).join(', ') || '-'}.`,
+            `Status Prima: ${r.status}. Tandatangan ialah langkah yang direkod dalam Prima (nama, tarikh, PIN saksi).`,
+          ],
+        },
+      ],
+      footer: `Prima ${String(r.d.ref)}`,
+    };
+    return { name: `Borang_pelupusan_${r.d.ref}.pdf`, base64: pdfBase64(await formsPdf([page])) };
+  }
+
+  // ---------- Stock Qty Balance with Multi-UOM (SQL Account layout, 2 Dec 2026) ----------
+  /**
+   * Every store item with its balance as at a date, in SQL Account's columns: Item Code, Description, Qty in the bigger
+   * unit, UOM, Loose Qty, x Rate, = SQty in the base unit, S.UOM. A past date is worked back from today's stock through
+   * the stock card's movements. Filters as in SQL: stock group (item kind), item text, hide zero.
+   */
+  async balance(user: User, i: Record<string, unknown>) {
+    const storeId = s(i.storeId, 40) || GOV_OPS_COMPANY_ID;
+    if (!this.isKeeper(user, storeId) && !this.isAdmin(user, storeId) && !this.isWatcher(user) && !this.isMgmt(user, storeId)) throw new AccessDenied('view', '(the store, Procurement, the OGM, Finance and ACT)');
+    const today = this.today();
+    const asAt = /^\d{4}-\d{2}-\d{2}$/.test(String(i.asAt ?? '')) ? String(i.asAt) : today;
+    if (asAt > today) throw new BadRequest('The date cannot be after today.');
+    const group = ['UNIFORM', 'EQUIPMENT', 'DEVICE', 'PATROL_DEVICE', 'CLEANING'].find((x) => x === i.group) ?? null;
+    const q = s(i.q, 80).toUpperCase();
+    const all = (await this.store.list('stockItems', { companyId: [storeId] })).filter((it) => !it.kitParts?.length);
+    const items = all.filter((it) => (!group || it.kind === group) && (!q || `${it.sku} ${it.name} ${it.size ?? ''}`.toUpperCase().includes(q)));
+    const data = asAt < today ? await this.cardData(storeId) : null;
+    const rows = items
+      .map((it) => {
+        const base = data ? this.cardFrom(it, data, asAt).balance : it.onHand;
+        const u = uomSplit(base, it);
+        return { itemId: it.id, itemCode: it.sku, description: `${it.name}${it.size ? ` ${it.size}` : ''}`, group: it.kind, ...u };
+      })
+      .filter((r) => i.hideZero !== true || r.sqty !== 0)
+      .sort((a, b) => a.itemCode.localeCompare(b.itemCode));
+    const company = await this.store.get('companies', storeId);
+    return { storeId, companyName: company?.name ?? centralEmployerName(storeId) ?? storeId, asAt, printedAt: this.now(), user: user.name, group, q: q || null, rows, totalItems: rows.length, totalSqty: Math.round(rows.reduce((n, r) => n + r.sqty, 0) * 1000) / 1000 };
+  }
+  private async balancePdf(user: User, i: Record<string, unknown>) {
+    const b = await this.balance(user, i);
+    const d = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}`;
+    const t = new Date(b.printedAt);
+    const time = `${String(((t.getUTCHours() + 8) % 24) % 12 || 12).padStart(2, '0')}:${String(t.getUTCMinutes()).padStart(2, '0')}:${String(t.getUTCSeconds()).padStart(2, '0')} ${(t.getUTCHours() + 8) % 24 >= 12 ? 'PM' : 'AM'}`;
+    const n = (v: number | null) => (v === null ? '' : v.toLocaleString('en-US', { maximumFractionDigits: 3 }));
+    const page: PdfPage = {
+      title: `Stock Qty Balance as at ${d(b.asAt)}`,
+      corner: `Date : ${d(this.today())}   Time : ${time}`,
+      repeatTitle: true,
+      header: [
+        ['(with multi-UOM)', ''],
+        ['User', b.user],
+        [b.companyName.toUpperCase(), ''],
+      ],
+      sections: [
+        {
+          kind: 'table',
+          cols: [{ h: 'Item Code', w: 17 }, { h: 'Description', w: 27 }, { h: 'Qty', w: 8, right: true }, { h: 'UOM', w: 7 }, { h: 'Loose Qty', w: 9, right: true }, { h: 'x Rate', w: 8, right: true }, { h: '= SQty', w: 10, right: true }, { h: 'S.UOM', w: 8 }],
+          rows: [...b.rows.map((r) => [r.itemCode, r.description, n(r.qty), r.uom ?? '', n(r.loose), n(r.rate), n(r.sqty), r.suom]), [`Total Items: ${b.totalItems}`, '', '', '', '', '', `TOTAL ${n(b.totalSqty)}`, '']],
+          bold: [b.rows.length],
+        },
+        { kind: 'text', lines: [`Stock Group: ${b.group ?? 'All'}`, `Items : ${b.q ?? 'All'}`, 'Location : ----', 'Batch:', 'Group By: ItemCode', 'Sort By : ItemCode', 'Prima: the store\'s own count in Prima. SQL Account stays the book of record; differences are checked by the store and Finance.'] },
+      ],
+      footer: '',
+    };
+    return { name: `Stock_Qty_Balance_${b.asAt}.pdf`, base64: pdfBase64(await formsPdf([page])) };
+  }
+  private async balanceXlsx(user: User, i: Record<string, unknown>) {
+    const b = await this.balance(user, i);
+    const n = (v: number | null) => (v === null ? '' : String(v));
+    const x = exportXlsx(
+      [{ name: 'Stock Qty Balance', header: ['Item Code', 'Description', 'Qty', 'UOM', 'Loose Qty', 'x Rate', '= SQty', 'S.UOM'], rows: [...b.rows.map((r) => [r.itemCode, r.description, n(r.qty), r.uom ?? '', n(r.loose), n(r.rate), n(r.sqty), r.suom]), [`Total Items: ${b.totalItems}`, '', '', '', '', '', n(b.totalSqty), 'TOTAL']] }],
+      { title: `Stock Qty Balance as at ${b.asAt} (with multi-UOM) - ${b.companyName}`, by: user.name, at: b.printedAt, ref: `bal-${b.storeId}-${b.asAt}`, sensitivity: null },
+    );
+    return { name: `Stock_Qty_Balance_${b.asAt}.xlsx`, base64: pdfBase64(x) };
   }
 
   // ---------- U18 purchase to store match ----------
@@ -1046,7 +1307,7 @@ export class InventoryControlService {
     const late = b.disposals.filter((d) => d.late);
     if (late.length && (b.can.decide || b.can.mgmt)) out.push({ tone: 'warn', tag: 'Inventori', title: `${late.length} kes pelupusan melebihi ${b.settings.disposalDays} hari bekerja`, detail: late.slice(0, 4).map((d) => String(d.ref)).join(', '), go });
     const hrDue = b.charges.filter((c) => c.status === 'due' && !(c as { hr?: unknown }).hr);
-    if (hrDue.length && b.can.hr) out.push({ tone: 'warn', tag: 'Inventori', title: `${hrDue.length} caj kerosakan barang syarikat menunggu semakan HR`, detail: 'Employment Act 1955 s.24', go: { view: 'purchasing' as const, companyId: GOV_OPS_COMPANY_ID } });
+    if (hrDue.length && b.can.hr) out.push({ tone: 'warn', tag: 'Inventori', title: `${hrDue.length} caj kerosakan barang syarikat menunggu semakan HR`, detail: 'Employment Act 1955 s.24', go: { view: 'purchasing' as const, tab: 'store', companyId: GOV_OPS_COMPANY_ID } });
     return out;
   }
 
@@ -1068,6 +1329,12 @@ export class InventoryControlService {
         return this.reportPdf(user, i);
       case 'disposalPdf':
         return this.dispPdf(user, i);
+      case 'balance':
+        return this.balance(user, i);
+      case 'balancePdf':
+        return this.balancePdf(user, i);
+      case 'balanceXlsx':
+        return this.balanceXlsx(user, i);
       case 'settings':
         return this.setSettings(user, i);
       case 'countStart':

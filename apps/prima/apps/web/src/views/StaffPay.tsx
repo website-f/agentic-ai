@@ -34,6 +34,7 @@ import { Payslip, downloadSlip } from "./my-hr/Payslip";
 import { RunFilings } from "./my-hr/RunFilings";
 import { BoardPayPanel } from "./BoardPay";
 import { AdvancesOverdue } from "./FinanceCash";
+import { takeScreenTab } from "../screenTarget";
 import {
   Chip,
   Drawer,
@@ -44,6 +45,7 @@ import {
   useAction,
   useLoad,
   type Tone,
+  statusWord,
 } from "../ui";
 import { Card, Empty, PageHead, Person, Stat, Stats, Steps, type StepState } from "../kit";
 import "../styles/payroll.css";
@@ -122,7 +124,9 @@ export function StaffPayView() {
     isGroupLeader(me.user) ||
     me.user.department === "finance";
   // P121: a link may open a tab (#staffpay/tables); staff without a payroll role only have their payslips.
-  const [tab, setTab] = useRouteTab<PayTab | ''>('', ['runs', 'mine', 'tables', 'review', 'board']);
+  // A Home to-do line may name the tab too (takeScreenTab, upstream #243).
+  const [screenTab] = useState(() => takeScreenTab<PayTab>("staffpay"));
+  const [tab, setTab] = useRouteTab<PayTab | ''>(screenTab ?? '', ['runs', 'mine', 'tables', 'review', 'board']);
   // Flow gap 7: the yearly pay review is HR's, the HR Director's and the leaders' (not Finance, not the company manager).
   const seesReview = !!data && !!data.role && data.role !== "finance" && me.user.role !== "company_manager";
   const [open, setOpen] = useState<string | null>(null);
@@ -881,7 +885,7 @@ function RunBody({
               <li key={x.key} className="pay-row-stack">
                 <div className="pay-row-top">
                   <span>{x.text}</span>
-                  <Chip tone="warn">{x.status}</Chip>
+                  <Chip tone="warn">{statusWord(x.status)}</Chip>
                 </div>
                 <div className="muted small">
                   Source: {x.source} · Affects: {x.affected} · Responsible:{" "}
@@ -1439,7 +1443,7 @@ function SocsoColumns({
   totals: StaffPayRunView["totals"];
 }) {
   return (
-    <div className="table-wrap pay-socso">
+    <div className="table-wrap pay-socso" tabIndex={0}>
       <table>
         <thead>
           <tr>

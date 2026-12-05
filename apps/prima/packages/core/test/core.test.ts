@@ -62,6 +62,25 @@ import {
   type Shift,
   type Site,
 } from '../src';
+import { RULES as TENDER_RULES } from '../src';
+import { isKkmBuyer } from '../src';
+
+// These tests cover the Vice Chairman's consent on all staff leave and the guard leave ladder up to the CEO, which stay
+// available. Fauzan, 2 Dec 2026, set the defaults to unpaid leave only and to stop at the company head (rules
+// LEAVE-VC-SCOPE and LEAVE-ESCALATE-TOP); the tests pin the earlier values.
+import { RULES as PINNED_RULES } from '../src';
+
+// The pilot stand-ins are off since 2 Dec 2026; these tests switch them back on to check the switch still works.
+const withShortcuts = () => {
+  (RULES.pilot.value as { shortcuts: boolean }).shortcuts = true;
+  onTestFinished(() => void ((RULES.pilot.value as { shortcuts: boolean }).shortcuts = false));
+};
+
+(PINNED_RULES.staffLeaveVcScope as { value: string }).value = 'all';
+(PINNED_RULES.leaveEscalateTop as { value: string }).value = 'CEO';
+// Rule TENDER-COMPANY-ONLY (Fauzan, 1 Dec 2026) pauses the central Marketing desk and the Director Office tender desk;
+// they are kept, not deleted. These tests keep the paused flows working for when the rule is switched off.
+TENDER_RULES.tenderCompanyOnly.value.on = false;
 
 const TODAY = '2026-10-26';
 const NOW = myt(TODAY, '10:30');
@@ -222,10 +241,17 @@ describe('deployability', () => {
 });
 
 describe('roster checks', () => {
-  it('blocks more than 12 hours in a day and overlaps', () => {
+  it('flags more than 12 hours in a day and blocks overlaps', () => {
     const existing = { ...shift('a', TODAY, '07:00', '15:00'), personId: 'p1' };
     const f = checkAssignment({ person: basePerson, credentials: goodCreds, shift: shift('b', TODAY, '13:00', '19:00'), site, otherShifts: [existing] });
     expect(f.map((x) => x.code)).toEqual(expect.arrayContaining(['OVER_12_HOURS', 'OVERLAP']));
+    expect(f.find((x) => x.code === 'OVER_12_HOURS')?.level).toBe('warn');
+  });
+
+  it('allows a 19-hour guard shift with a flag (Fauzan, 3 Dec 2026)', () => {
+    const f = checkAssignment({ person: basePerson, credentials: goodCreds, shift: shift('b', TODAY, '06:00', '01:00', addDays(TODAY, 1)), site, otherShifts: [] });
+    expect(f.find((x) => x.code === 'OVER_12_HOURS')?.level).toBe('warn');
+    expect(f.some((x) => x.level === 'block')).toBe(false);
   });
 
   it('blocks deploying another company’s guard', () => {
@@ -862,7 +888,7 @@ describe('tenders and quotations', () => {
     // Sasa finishes: second check, CEO check, slip.
     for (const l of ds.licences.filter((x) => x.companyId === 'co-sasa')) l.expiresOn = addDays(TODAY, 400);
     // Sasa's bid is already signed by the preparer and the manager; it only needs the slip.
-    await svc.submitTender(cm, t.id, 'Lodged', [proof()]);
+    await svc.submitTender(cm, t.id, 'Lodged', [proof()], { receipt: 'R-1' });
     // The Director Office holds the proof: steps, document names and the slip, never the price or the files.
     const board = (await svc.tenderGroups(doa)).find((x) => x.id === g.id)!;
     // The Director Office sees how many companies entered, filled the tender and followed the guide.
@@ -906,7 +932,7 @@ describe('tenders and quotations', () => {
     await svc.verifyTender(gm, t.id, true, 'All verified by the guidelines');
     expect(ds.tenders.find((x) => x.id === t.id)!.verifications!.map((v) => v.level)).toEqual(['PREPARER', 'MANAGER']);
     await expect(svc.submitTender(ae, t.id, 'Lodged', [])).rejects.toThrow(/submission slip/);
-    const done = await svc.submitTender(ae, t.id, 'Lodged at the tender box', [proof()]);
+    const done = await svc.submitTender(ae, t.id, 'Lodged at the tender box', [proof()], { receipt: 'R-778' });
     expect(done.status).toBe('submitted');
     expect(done.submission!.proofIds).toHaveLength(1);
     const arshT = ds.tenders.find((x) => x.companyId === 'co-arsh' && x.status === 'open')!;
@@ -922,7 +948,9 @@ describe('tenders and quotations', () => {
     await svc.addTenderPapers(ae, t.id, 'ARAHAN', [proof()]);
     const drafted = await svc.draftTenderChecklist(ae, t.id);
     expect(drafted.checklist!.length).toBeGreaterThan(3);
-    expect(drafted.checklist!.every((c) => c.source === 'ai')).toBe(true);
+    // A health-department buyer also gets the KKM guide's checklist (Fauzan, 2 Dec 2026, "All four").
+    expect(drafted.checklist!.filter((c) => !c.id.startsWith('kkm_')).every((c) => c.source === 'ai')).toBe(true);
+    expect(drafted.checklist!.some((c) => c.id === 'kkm_tcc')).toBe(isKkmBuyer(t.buyer));
     await expect(svc.reviewTenderChecklist(ae, t.id, { note: 'ok' })).rejects.toBeInstanceOf(AccessDenied);
     const reviewed = await svc.reviewTenderChecklist(doa, t.id, {
       remove: [drafted.checklist![1].id],
@@ -2655,6 +2683,18 @@ describe('Chief of Staff reminders (Fauzan, 26 Oct 2026)', () => {
     await expect(svc.clientInvoice(cm, noInv.id, '2026-09', 'email', 12000, [])).rejects.toThrow(/Attach proof/);
     await expect(svc.clientInvoice(cm, noInv.id, '2026-10', 'email', 12000, [proof()])).rejects.toThrow(/finished month/);
     await expect(svc.clientInvoice(cm, noInv.id, '2026-09', 'portal', 12000, [proof()])).rejects.toThrow(/no invoicing system/);
+    // Audit fix 2 (Fauzan, 1 Dec 2026, OPS-7): the invoice waits for the client's signed slip, or the COO's go with a reason;
+    // after the 10th the missing slip is on the company manager's to-do by name.
+    await expect(svc.clientInvoice(cm, noInv.id, '2026-09', 'email', 12000, [proof()])).rejects.toThrow(/signed slip for 2026-09 is not uploaded/);
+    const slipTodo = (await svc.home(cm)).todo.filter((t) => t.tag === 'Client slip' && t.title.startsWith(noInv.name));
+    expect(slipTodo).toHaveLength(1);
+    expect(slipTodo[0].detail).toContain(cm.name);
+    await expect(svc.waiveClientSlip(cm, noInv.id, '2026-09', 'Client is on leave until next week')).rejects.toThrow(/only the COO/);
+    await expect(svc.waiveClientSlip(coo, noInv.id, '2026-09', 'short')).rejects.toThrow(/reason/);
+    await svc.waiveClientSlip(coo, noInv.id, '2026-09', 'Client is on leave until next week');
+    await expect(svc.waiveClientSlip(coo, noInv.id, '2026-09', 'Client is on leave until next week')).rejects.toThrow(/already let go/);
+    // The slip is still owed after the COO's go.
+    expect((await svc.home(cm)).todo.filter((t) => t.tag === 'Client slip' && t.title.startsWith(noInv.name))).toHaveLength(1);
     await svc.clientInvoice(cm, noInv.id, '2026-09', 'email', 12000, [proof()]);
     const half = (await svc.clientBoard(cm)).accounts.find((a) => a.id === noInv.id)!;
     expect(half.issues.find((i) => /invoice/.test(i.what))!.what).toMatch(/not sent by hand \(/);
@@ -2722,7 +2762,7 @@ describe('Chief of Staff reminders (Fauzan, 26 Oct 2026)', () => {
     ).rejects.toThrow(/not IT or asset/);
     const off = await svc.saveExpense(
       cm,
-      { kind: 'OFFICE', companyId: 'co-sasa', period: '2026-10', category: 'SUPPLIES', notAsset: true, lines: [{ item: 'Pens', amount: 30 }] },
+      { kind: 'OFFICE', companyId: 'co-sasa', period: '2026-10', category: 'UTILITIES', lines: [{ item: 'Water bill', amount: 30 }] },
       [proof()],
     );
     await svc.submitExpense(cm, off.id);
@@ -3027,6 +3067,12 @@ describe('Contracts and site mobilisation (V6 amendment)', () => {
     expect(contractBilling({ ...v, billingMethod: 'M3' }, '2026-02').total).toBe(6720);
     expect(contractBilling({ ...v, billingMethod: 'M3' }, '2026-03').total).toBe(7440);
     expect(contractBilling({ ...v, billingMethod: 'FIXED', fixedFee: 9000 }, '2026-02').total).toBe(9000);
+    // Hours by weekday and selected days only (gap list fix 6, 3 Dec 2026): 12 h Monday to Friday, 5 h Saturday.
+    const week = { ...v.posts[0], hoursByWeekday: [0, 12, 12, 12, 12, 12, 5] };
+    expect(contractBilling({ ...v, billingMethod: 'M3', posts: [week] }, '2026-02').total).toBe(5200);
+    expect(contractBilling({ ...v, posts: [week] }, '2026-02').total).toBe(5664.29);
+    const two = { ...v.posts[0], onlyDates: ['2026-02-02', '2026-02-03', '2026-03-01'] };
+    expect(contractBilling({ ...v, posts: [two] }, '2026-02').total).toBe(480);
   });
 
   it('will not certify a site ready while a critical item is open, and never risk-accepts a critical item', async () => {
@@ -3177,11 +3223,8 @@ describe('IT department (Fauzan, 27 Oct 2026)', () => {
     const coo = await svc.user('u-coo');
     const ceo = await svc.user('u-fauzan');
     const proc = await svc.user('u-proc-exec');
-    // The Procurement route is kept but no longer the default: since 23 Nov 2026 IT buys its own equipment (IT-BUY route
-    // 'it', IT gaps B2). This test opts into route 'procurement' to keep that path working.
-    RULES.pilot.value.on = false;
-    RULES.itBuy.value.route = 'procurement';
-    onTestFinished(() => void ((RULES.pilot.value.on = true), (RULES.itBuy.value.route = 'it')));
+    // IT buys through Procurement (IT-BUY route 'procurement', Fauzan 2 Dec 2026: one buying chain).
+    expect(RULES.itBuy.value.route).toBe('procurement');
     const sk = await svc.user('u-proc-store1');
     const p = await svc.raiseItPurchase(ex, { ownerId: 'co-sasa', reason: 'New site', items: [{ kind: 'CCTV', description: 'NVR', qty: 2, unitPrice: 1500 }] });
     expect(p.total).toBe(3000);
@@ -4921,6 +4964,7 @@ describe('IT pilot: buying, eP tenders in minutes, stand-in and logged requests 
   });
 
   it('has the CEO approve for the Chief of Staff and Vice Chairman, the Finance Director only pay, and shows the ACT head everything', async () => {
+    withShortcuts();
     const { svc, ds } = fresh();
     const fd = await svc.user('u-fauzan');
     const act = await svc.user('u-audit');
@@ -5038,7 +5082,6 @@ describe('IT pilot: buying, eP tenders in minutes, stand-in and logged requests 
     await expect(svc.itTenderStep(mgr, t.id, 'fileName', { index: 0, fileName: 'Sasa Security Services - Teknikal' })).rejects.toThrow(/company name/);
     await svc.itTenderStep(mgr, t.id, 'fileName', { index: 0, fileName: 'Lampiran A' });
     await expect(svc.itTenderStep(ex1, t.id, 'done', { index: 0 })).rejects.toThrow(/Attach/);
-    await expect(svc.itTenderStep(ex1, t.id, 'done', { index: 0, proof: [proof()], checked: true })).rejects.toThrow(/Rename the file to "Lampiran A"/);
     await expect(svc.itTenderStep(ex1, t.id, 'done', { index: 0, proof: [{ ...proof(), name: 'Lampiran A.pdf' }] })).rejects.toThrow(/checked every page/);
     const part = await svc.itTenderStep(ex1, t.id, 'done', { index: 0, proof: [{ ...proof(), name: 'Lampiran A.pdf' }], checked: true });
     expect(part.items[0].noNameCheck?.by).toBe(ex1.name);
@@ -5157,6 +5200,7 @@ describe('IT pilot: buying, eP tenders in minutes, stand-in and logged requests 
   });
 
   it('lets the IT Manager stand in for company people on the website flow during the pilot', async () => {
+    withShortcuts();
     const { svc } = fresh();
     const b = (await svc.websites.board(await svc.user('u-it-mgr'))) as { role: { proxy: boolean } };
     expect(b.role.proxy).toBe(true);

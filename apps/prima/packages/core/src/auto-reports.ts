@@ -858,3 +858,14 @@ export function autoReportCsv(r: AutoReport): { name: string; data: string } {
   }
   return { name: `${r.name} ${r.scopeName} ${r.period}.csv`.replace(/[^A-Za-z0-9 ._-]+/g, '').slice(0, 120), data: rows.join('\n') };
 }
+
+/**
+ * Audit fix O2 (Fauzan, 1 Dec 2026, batch 4 "lighter approvals"): Prima's own figures come from the records, so ACT
+ * checks only what a person wrote or added: a part with the owner's words, the owner's own part, or a part the
+ * Director Office added. Parts left out are not checked.
+ */
+export function partsToCheck(sections: AutoReportSection[]): { toCheck: string[]; fromRecords: number } {
+  const shown = sections.filter((x) => !x.hidden);
+  const toCheck = shown.filter((x) => (x.note ?? '').trim() || x.source === 'own' || x.source === 'added').map((x) => x.title);
+  return { toCheck, fromRecords: shown.length - toCheck.length };
+}

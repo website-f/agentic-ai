@@ -21,8 +21,8 @@ Covered in full by `docs/MICROSOFT_SIGN_IN.md`. In short:
 
 Rule WEB-IDLE-LOCK (Policy, Fauzan 29 Nov 2026, decision card "Remote sign-out and lock"):
 
-- A Prima tab left with no use locks after **15 minutes** for money and HR jobs (group leaders, Finance, HR, company
-  heads) and **60 minutes** for everyone else. The person then signs in again with Microsoft, which asks for the
+- A Prima tab left with no use locks after **60 minutes** for money and HR jobs (group leaders, Finance, HR, company
+  heads) and **120 minutes** for everyone else (Fauzan, 1 Dec 2026). The person then signs in again with Microsoft, which asks for the
   password.
 - **IT > Signed-in computers** lists the computers each person is signed in on. Anyone can sign out their own from
   another device. The **IT Manager** or the **CEO** can sign out anyone's, with a reason. Only the CEO can sign out a
@@ -38,6 +38,34 @@ To switch it on:
    that sends no session line is refused.
 
 This signs out **Prima** only. To lock or control the computer itself, use Intune (below).
+
+### Sign-in check: how often Microsoft asks for the password (HR sets it)
+
+Rule SIGNIN-CHECK (Policy). Fauzan, 1 Dec 2026: "authenticator requested once a day or a week"; "let hr set what needed
+for each staff"; decision card "HR sets per staff in Prima"; "Let act director and ceo wont need authenticator. Just
+done once a month".
+
+- **HR > Lock time and Microsoft sign-in check.** The HR Administrator or the HR Director picks, per office person, the
+  idle lock time (30, 60, 120 or 240 minutes) and how often a fresh Microsoft sign-in with the password is needed
+  (every day or every week), with a reason. Never their own line. Group leaders see the list.
+- Defaults: money and HR jobs every day, everyone else every week. The **CEO** and the **ACT Director** sign in once a
+  month; HR cannot change theirs.
+- Inside the period, a locked tab opens again by picking the Microsoft account (no password). When the period is up,
+  Prima sends the person to Microsoft with "sign in again" (`prompt=login`), and the API reads the sign-in time
+  (`auth_time`) from the web app's own ID token (header `x-prima-id-token`, checked for signature, tenant, web app and
+  the same account). Entra puts `auth_time` in the ID token only when the website's app registration asks for it:
+  Token configuration > Add optional claim > ID > `auth_time`. Without it, every sign-in is sent back to the sign-in
+  screen (seen on staging, 3 Dec 2026), so `infra/staging-all-on.sh` leaves `SIGNIN_CHECK` off until
+  `ENTRA_AUTH_TIME_CLAIM=yes` is exported.
+- **Whether the Authenticator shows** at that sign-in is the tenant's MFA policy (Conditional Access or security
+  defaults), kept by IT in Microsoft. Prima only decides how often the fresh sign-in happens.
+
+To switch it on (each step needs the CEO's go-ahead):
+
+1. Run module `db/modules/sign-in-checks-v1.sql` with `infra/run-db-migration.sh`, staging first, after
+   `web-sessions-v1`. It is not on the release list. HR can set lines from then on; nothing is enforced yet.
+2. Set `SIGNIN_CHECK=on` on the API (Microsoft sign-in must be set up). Every open tab then asks for a fresh Microsoft
+   sign-in once, and from then on as each person's period runs out.
 
 ## 3. Company PCs and laptops in Microsoft Intune
 

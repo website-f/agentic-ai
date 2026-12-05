@@ -22,7 +22,10 @@ function loadSource(path, dependencies = {}) {
 }
 
 export const dutyContext = loadSource('duty/context.ts');
+const viewAs = loadSource('api/view-as.ts');
 export const { HttpApi, SESSION_ENDED } = loadSource('api/http.ts', {
+  './web-session': loadSource('api/web-session.ts', { './view-as': viewAs }),
+  './view-as': viewAs,
   './types': loadSource('api/types.ts'),
   './microsoft': {
     MicrosoftSignIn: class {

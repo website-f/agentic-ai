@@ -726,7 +726,7 @@ function Suppliers({ data }: { data: ArmsControl }) {
                 </div>
               </div>
               {items.length > 0 && (
-                <div className="table-wrap op-box">
+                <div className="table-wrap op-box" tabIndex={0}>
                   <table>
                     <thead>
                       <tr>
@@ -842,7 +842,7 @@ function Ammo({ data }: { data: ArmsControl }) {
   return (
     <>
       <Card title="Ammunition by vault" sub="Ledger against the last count. A difference opens a case; nobody edits the ledger to match." flush>
-        <div className="table-wrap">
+        <div className="table-wrap" tabIndex={0}>
           <table className="op-sticky-first">
             <thead>
               <tr>
@@ -1346,7 +1346,7 @@ function Police({ data }: { data: ArmsControl }) {
         </Card>
       </div>
       <Card title="Firearms out at once" sub="No limit on firearms per permit. Shown so Arms Control sees how many are out." flush>
-        <div className="table-wrap">
+        <div className="table-wrap" tabIndex={0}>
           <table>
             <thead>
               <tr>
@@ -1368,7 +1368,7 @@ function Police({ data }: { data: ArmsControl }) {
         </div>
       </Card>
       <Card title={`Annual firearms return to KDN, ${p.year}`} sub="Number and type every year. Prepared here; the company checks and files it." flush>
-        <div className="table-wrap">
+        <div className="table-wrap" tabIndex={0}>
           <table className="op-sticky-first">
             <thead>
               <tr>

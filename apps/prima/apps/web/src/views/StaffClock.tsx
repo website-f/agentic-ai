@@ -17,7 +17,9 @@ import {
 import { checkinScope, fromMs, isOwnerAdmin, type CheckinEvent, type StaffClockFlag } from '@prima/core';
 import { Help } from '../help';
 import { Named } from '../named';
-import { api, type MyStaffClock, type StaffClockBoard } from '../api';
+import { api, type MyStaffClock, type StaffAttendanceMonth, type StaffClockBoard } from '../api';
+import { STAFF_DAY_CODE, staffMonthCsv, type StaffMonthDay } from '@prima/core';
+import { takeScreenTab } from '../screenTarget';
 import { Card, Empty, PageHead, Person, Search, Stat, Stats } from '../kit';
 import { Chip, Drawer, ErrorNotice, Loading, dateTimeLabel, useAction, useLoad, type Tone } from '../ui';
 import { gps, type Fix } from './Camera';
@@ -187,6 +189,7 @@ export function MyClockView() {
                 ))}
               </div>
             )}
+            {open && open.flags.includes('NO_PLACE_CODE') && !open.placeCode && <PlaceCodeBox onDone={reload} />}
             {api.mode === 'demo' && (
               <div className="field">
                 <span className="label">Test only: where the phone is</span>
@@ -300,11 +303,14 @@ export function MyClockView() {
 
 type Row = StaffClockBoard['rows'][number];
 type Filter = 'all' | 'in' | 'problem' | 'not_in';
+type BoardTab = 'clock' | 'month' | 'home' | 'slips' | 'places' | 'review';
 const STATUS_ORDER: Record<Row['status'], number> = { in: 0, out: 1, not_in: 2 };
 
 /** Who of the staff is clocked in and where, for the company manager, central HR and top management. */
 export function StaffClockBoardView() {
-  const { data, error } = useLoad(() => api.staffClockBoard(), []);
+  // Upstream #257: the board can show a past day ('' is today); `day` below stays the check-in day (P81).
+  const [boardDay, setBoardDay] = useState<string>('');
+  const { data, error } = useLoad(() => api.staffClockBoard(boardDay || undefined), [boardDay]);
   const { me } = useApp();
   // P81: HR, managers and leaders set check-in places and review check-ins outside the area.
   const places = checkinScope(me.user) !== null;
@@ -312,7 +318,9 @@ export function StaffClockBoardView() {
   const reviews = useLoad(() => (places ? api.checkinReviews().catch(() => null) : Promise.resolve(null)), [places]);
   const [open, setOpen] = useState<string | null>(null);
   // P121: a link may open a tab (#staffclock/slips); the place tabs only for those who keep check-in places.
-  const [tab, setTab] = useRouteTab<'clock' | 'home' | 'slips' | 'places' | 'review'>('clock', places ? ['clock', 'home', 'slips', 'places', 'review'] : ['clock', 'home', 'slips']);
+  // A Home to-do line may name the tab too (takeScreenTab: the Month tab for HR in the first week).
+  const [screenTab] = useState(() => takeScreenTab<BoardTab>('staffclock'));
+  const [tab, setTab] = useRouteTab<BoardTab>(screenTab ?? 'clock', places ? ['clock', 'month', 'home', 'slips', 'places', 'review'] : ['clock', 'month', 'home', 'slips']);
   // P107: the team list's search, "who to show" and company filters live in its data table.
   const team = useTableState('staffclock.team');
   // P133 (Fitri, 26 Nov 2026: "too many users, no filter and search"): the movement list is a searchable data table.
@@ -379,6 +387,9 @@ export function StaffClockBoardView() {
         <button role="tab" aria-selected={tab === 'clock'} onClick={() => setTab('clock')}>
           Clock today
         </button>
+        <button role="tab" aria-selected={tab === 'month'} onClick={() => setTab('month')}>
+          Month
+        </button>
         <button role="tab" aria-selected={tab === 'home'} onClick={() => setTab('home')}>
           Working from home
         </button>
@@ -396,7 +407,9 @@ export function StaffClockBoardView() {
           </>
         )}
       </div>
-      {tab === 'slips' ? (
+      {tab === 'month' ? (
+        <StaffMonthView />
+      ) : tab === 'slips' ? (
         <TimeSlipBoardView />
       ) : tab === 'home' ? (
         <RemoteBoardView />
@@ -406,12 +419,24 @@ export function StaffClockBoardView() {
         <CheckinReviewView />
       ) : (
         <>
+          {/* A past day of the board (upstream #257): the team list then shows that day. */}
+          <div className="row" style={{ gap: 8, alignItems: 'center', marginBottom: 8, flexWrap: 'wrap' }}>
+            <label className="small">
+              Day{' '}
+              <input type="date" value={boardDay || data.date} max={fromMs(Date.now()).slice(0, 10)} onChange={(e) => setBoardDay(e.target.value)} />
+            </label>
+            {boardDay && (
+              <button className="btn-link" onClick={() => setBoardDay('')}>
+                Back to today
+              </button>
+            )}
+          </div>
           <Stats>
-            <Stat label="Clocked in now" value={inNow} tone="info" icon={<UserCheckIcon size={16} />} onClick={pick('in')} />
+            <Stat label={boardDay ? 'Clocked in at day end' : 'Clocked in now'} value={inNow} tone="info" icon={<UserCheckIcon size={16} />} onClick={pick('in')} />
             <Stat label="Location unknown" value={unknown} tone={unknown ? 'unknown' : 'ok'} icon={<QuestionIcon size={16} />} onClick={pick('problem')} />
             <Stat label="Away from base" value={away} tone={away ? 'warn' : 'ok'} icon={<MapPinIcon size={16} />} onClick={pick('problem')} />
             <Stat label="Out of station" value={outOfStation} tone={outOfStation ? 'warn' : 'ok'} icon={<WarningCircleIcon size={16} />} onClick={pick('problem')} />
-            <Stat label="Not clocked in today" value={notIn} icon={<UserMinusIcon size={16} />} onClick={pick('not_in')} />
+            <Stat label={boardDay ? 'Not clocked in that day' : 'Not clocked in today'} value={notIn} icon={<UserMinusIcon size={16} />} onClick={pick('not_in')} />
             <Stat label="Late in" value={data.late} tone={data.late ? 'warn' : 'ok'} icon={<TimerIcon size={16} />} onClick={pick('problem')} />
             <Stat label="Break over 1 hour" value={data.longBreak} tone={data.longBreak ? 'warn' : 'ok'} icon={<CoffeeIcon size={16} />} onClick={pick('problem')} />
             <Stat
@@ -526,8 +551,8 @@ export function StaffClockBoardView() {
               ]}
             />
             <Help className="ss-note ss-foot">
-              Location and face are personal data, and face is biometric data under the PDPA. Staff must be told in writing what is recorded and why before this
-              goes live.
+              Location and face are personal data, and face is biometric data under the PDPA. Each person signs the PDPA consent first; the PDPA officer
+              collects it.
             </Help>
           </Card>
         </>
@@ -615,6 +640,123 @@ function BoardTimes({ r, checkins = [] }: { r: Row; checkins?: CheckinEvent[] })
         </span>
       )}
     </span>
+  );
+}
+
+const DAY_TONE: Partial<Record<StaffMonthDay['mark'], Tone>> = { no_record: 'unknown', leave: 'neutral', holiday: 'neutral', rest: 'neutral', home: 'neutral' };
+
+function dayCell(d: StaffMonthDay): { text: string; title: string; tone: Tone | null } {
+  if (d.mark === 'clocked') {
+    const issues = [d.late ? `late ${d.lateMin} min` : '', d.early ? 'left early' : '', d.longBreak ? 'break over 1 hour' : ''].filter(Boolean);
+    return { text: issues.length ? '!' : 'C', title: `Clocked, worked ${dur(d.workedMin)}${issues.length ? `: ${issues.join(', ')}` : ''}`, tone: issues.length ? 'warn' : 'ok' };
+  }
+  const title: Record<StaffMonthDay['mark'], string> = {
+    holiday: `Public holiday${d.holiday ? `: ${d.holiday}` : ''}`,
+    rest: 'Rest day (Saturday or Sunday)',
+    leave: `Approved leave${d.leaveKind ? ` (${d.leaveKind.toLowerCase()})` : ''}`,
+    clocked: '',
+    home: 'Working from home, no clock-in',
+    no_record: 'No record: no clock-in and no leave. Unknown, not absent; ask the person.',
+    today: 'Today',
+    future: '',
+  };
+  return { text: STAFF_DAY_CODE[d.mark], title: title[d.mark] + (d.workedMin ? `, clocked ${dur(d.workedMin)}` : ''), tone: DAY_TONE[d.mark] ?? null };
+}
+
+/** Staff attendance for a month (Fauzan, 2 Dec 2026, plan step 2): one row per person, one cell per day, totals, download. */
+function StaffMonthView() {
+  const today = fromMs(Date.now()).slice(0, 10);
+  const thisMonth = today.slice(0, 7);
+  // In the first week the month to check is last month (the Home line for HR points here then).
+  const lastMonth = (() => {
+    const [y, m] = thisMonth.split('-').map(Number);
+    return m === 1 ? `${y - 1}-12` : `${y}-${String(m - 1).padStart(2, '0')}`;
+  })();
+  const [month, setMonth] = useState(Number(today.slice(8, 10)) <= 7 ? lastMonth : thisMonth);
+  const [onlyNoRecord, setOnlyNoRecord] = useState(false);
+  const { data, error } = useLoad<StaffAttendanceMonth>(() => api.staffAttendanceMonth(month), [month]);
+  if (error) return <ErrorNotice error={error} />;
+  if (!data) return <Loading what="staff attendance" />;
+  const rows = onlyNoRecord ? data.rows.filter((r) => r.totals.noRecordDays > 0) : data.rows;
+  const download = () => {
+    const url = URL.createObjectURL(new Blob([staffMonthCsv(data.month, data.rows)], { type: 'text/csv;charset=utf-8' }));
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `staff-attendance-${data.month}.csv`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  };
+  return (
+    <section className="panel" data-anchor="staff-month">
+      <div className="row" style={{ gap: 8, alignItems: 'center', flexWrap: 'wrap', marginBottom: 8 }}>
+        <label className="small">
+          Month <input type="month" value={month} max={thisMonth} onChange={(e) => e.target.value && setMonth(e.target.value)} />
+        </label>
+        <label className="small">
+          <input type="checkbox" checked={onlyNoRecord} onChange={(e) => setOnlyNoRecord(e.target.checked)} /> Only people with No record days ({data.noRecordPeople})
+        </label>
+        <button className="btn" onClick={download} disabled={!data.rows.length}>
+          Download (CSV)
+        </button>
+      </div>
+      <Help className="muted small">
+        C clocked, ! clocked but late, left early or a long break, L leave, H working from home, PH public holiday, R rest day, ? no record. A day with no
+        record is unknown, not absent: Prima never deducts pay or opens a case from it. Location stays on the day view only.
+      </Help>
+      {data.holidayListMissing && <p className="notice" data-tone="unknown">No public holiday list is set for this year, so holidays show as working days.</p>}
+      {data.viewOnly && <p className="notice">You see your IT team's attendance, view only.</p>}
+      <div style={{ overflowX: 'auto' }} data-wide-table>
+        <table className="table small" style={{ minWidth: 640 }}>
+          <thead>
+            <tr>
+              <th style={{ position: 'sticky', left: 0, background: 'var(--surface, #fff)' }}>Name</th>
+              {data.dates.map((d) => (
+                <th key={d} style={{ textAlign: 'center', padding: '2px 3px' }}>
+                  {d.slice(8)}
+                </th>
+              ))}
+              <th>Clocked</th>
+              <th>Late</th>
+              <th>Early</th>
+              <th>Leave</th>
+              <th>No record</th>
+              <th>Hours</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.length === 0 && (
+              <tr>
+                <td colSpan={data.dates.length + 7} className="empty">
+                  Nobody here.
+                </td>
+              </tr>
+            )}
+            {rows.map((r) => (
+              <tr key={r.userId}>
+                <td style={{ position: 'sticky', left: 0, background: 'var(--surface, #fff)', whiteSpace: 'nowrap' }}>
+                  <div style={{ fontWeight: 600 }}>{r.name}</div>
+                  <div className="muted">{r.company}</div>
+                </td>
+                {r.days.map((d) => {
+                  const c = dayCell(d);
+                  return (
+                    <td key={d.date} title={`${d.date}: ${c.title}`} data-mark={d.mark} style={{ textAlign: 'center', padding: '2px 3px' }}>
+                      {c.tone ? <Chip tone={c.tone}>{c.text}</Chip> : c.text}
+                    </td>
+                  );
+                })}
+                <td>{r.totals.clockedDays}</td>
+                <td>{r.totals.late}</td>
+                <td>{r.totals.early}</td>
+                <td>{r.totals.leaveDays}</td>
+                <td>{r.totals.noRecordDays}</td>
+                <td>{Math.round((r.totals.workedMin / 60) * 10) / 10}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </section>
   );
 }
 
@@ -833,26 +975,29 @@ function FaceReviewsPanel() {
   const [q, setQ] = useState('');
   const [shown, setShown] = useState(PAGE);
   const act = useAction();
-  if (!reviews || !list.data || list.data.pending.length === 0) return null;
+  const [removing, setRemoving] = useState<string | null>(null);
+  if (!reviews || !list.data || (list.data.pending.length === 0 && list.data.approved.length === 0)) return null;
   // P133: many faces at once: search by name, staff number, job or company, 25 at a time; a refusal shows on top.
   const found = list.data.pending.filter((r) => matches(q, r.name, r.staffNo, r.jobTitle, r.companyId));
   return (
     <Card
-      title={`Faces waiting for HR (${list.data.pending.length})`}
+      title={`Faces for clock-in: ${list.data.pending.length} waiting for HR`}
       sub="Check the photo is the staff member before approving. The phone does the matching, so spot-check clock-in photos too."
       flush
     >
-      <div className="ss-pad ss-find">
-        <Search
-          value={q}
-          onChange={(v) => {
-            setQ(v);
-            setShown(PAGE);
-          }}
-          placeholder="Search name, staff number, job or company"
-        />
-        {q && <span className="muted small">{`${found.length} of ${list.data.pending.length}`}</span>}
-      </div>
+      {list.data.pending.length > 0 && (
+        <div className="ss-pad ss-find">
+          <Search
+            value={q}
+            onChange={(v) => {
+              setQ(v);
+              setShown(PAGE);
+            }}
+            placeholder="Search name, staff number, job or company"
+          />
+          {q && <span className="muted small">{`${found.length} of ${list.data.pending.length}`}</span>}
+        </div>
+      )}
       {act.error && (
         <div className="ss-pad">
           <ErrorNotice error={act.error} />
@@ -871,6 +1016,11 @@ function FaceReviewsPanel() {
               </div>
               {r.own ? (
                 <p className="ss-note">Your own face: someone else in HR approves it.</p>
+              ) : r.canDecide === false ? (
+                <p className="notice small" data-tone="warn">
+                  This face is for {r.companyId}, which your post has no access to. The HR Director (CoS or DCoS) approves it, or ask for
+                  access to that company in Accounts and Access.
+                </p>
               ) : (
                 <>
                   <Named label={`Comment for ${r.name}`}><input
@@ -903,6 +1053,39 @@ function FaceReviewsPanel() {
         ))}
       </ul>
       <MoreButton shown={shown} total={found.length} onMore={() => setShown((n) => n + PAGE)} />
+      {list.data.approved.length > 0 && (
+        <details className="ss-pad" data-approved-faces>
+          <summary>Approved faces ({list.data.approved.length})</summary>
+          <Help className="muted small">Remove a face that is wrong or belongs to someone who left, with a reason. The person registers again.</Help>
+          <ul className="ss-rows">
+            {list.data.approved.map((r) => (
+              <li key={r.personId} className="ss-form">
+                <span className="ss-row-title">
+                  {r.name} {r.staffNo ? `(${r.staffNo})` : ''}
+                </span>
+                {removing === r.personId ? (
+                  <div className="ss-actions">
+                    <Named label={`Why remove ${r.name}'s face`}>
+                      <input className="input" aria-label={`Why remove ${r.name}'s face`} value={note[r.personId] ?? ''} onChange={(e) => setNote((x) => ({ ...x, [r.personId]: e.target.value }))} />
+                    </Named>
+                    <button
+                      className="btn btn-sm btn-decide-no"
+                      disabled={act.busy || (note[r.personId] ?? '').trim().length < 3}
+                      onClick={() => void act.run(() => api.removeFace(r.personId, note[r.personId] ?? ''), 'Face removed.').then(() => { setRemoving(null); list.reload(); })}
+                    >
+                      Remove face
+                    </button>
+                  </div>
+                ) : (
+                  <button className="btn btn-ghost btn-sm" style={{ alignSelf: 'flex-start' }} onClick={() => setRemoving(r.personId)}>
+                    Remove…
+                  </button>
+                )}
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
     </Card>
   );
 }
@@ -1085,5 +1268,31 @@ function ClockPhotoReviews({ onOpen }: { onOpen: (clockId: string) => void }) {
       </ul>
       <MoreButton shown={shown} total={found.length} onMore={() => setShown((n) => n + PAGE)} />
     </Card>
+  );
+}
+
+/**
+ * The office code of the day (integrity check T12; workflow recheck M2): the clock starts at sign-in, so the code shown
+ * in the company office is typed here afterwards. A wrong code is only flagged; the clock is kept either way.
+ */
+function PlaceCodeBox({ onDone }: { onDone: () => void }) {
+  const act = useAction();
+  const [code, setCode] = useState('');
+  return (
+    <div className="row" data-anchor="office-code" style={{ gap: 6, flexWrap: 'wrap', alignItems: 'flex-end' }}>
+      <Named label="Office code for today">
+        <input className="input" style={{ maxWidth: 140 }} inputMode="numeric" maxLength={12} aria-label="Office code for today" value={code} onChange={(e) => setCode(e.target.value)} />
+      </Named>
+      <button
+        className="btn btn-sm btn-primary"
+        disabled={act.busy || code.replace(/\D/g, '').length < 4}
+        onClick={async () => {
+          if (await act.run(() => api.staffEnterPlaceCode(code), 'Office code saved.')) onDone();
+        }}
+      >
+        Save code
+      </button>
+      <ErrorNotice error={act.error} />
+    </div>
   );
 }

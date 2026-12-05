@@ -10,6 +10,8 @@ import { CmsHoursPanel } from './CmsHours';
 import { LeavePanel } from './Leave';
 import { FlexPanel, HolidaysPanel, HrLeaveSettingsPanel } from './HrLeave';
 import { JoinLeavePanel, VacanciesPanel } from './HrJoinLeave';
+import { LeaverCasesPanel } from './HrLeavers';
+import { BoardAnswersPanel } from './BoardAnswers';
 import { StaffMovementPanel } from './HrMovement';
 import { GroupHistoryPanel, HistoryLookupPanel } from './StaffHistory';
 import { AllowancesPanel } from './HrAllowances';
@@ -19,6 +21,7 @@ import { OfficeOshPanel } from './HrOsh';
 import { AppraisalsPanel, HrLegalPanel, OvertimePanel, PoliciesPanel, TrainingPanel } from './HrDevelop';
 import { PayChangesPanel } from './PayChanges';
 import { CosCoverPanel } from './HrCosCover';
+import { SignInChecksPanel } from './HrSignInChecks';
 import { HrGuide } from './HrGuide';
 import { AttendanceReportsSummary } from './AttendanceReports';
 import { hrKeeps, isOwnerAdmin, p91MayImport } from '@prima/core';
@@ -51,7 +54,12 @@ const phoneNow = () => typeof window !== 'undefined' && !!window.matchMedia?.('(
 type HrSection = 'papers' | 'pay' | 'move' | 'cases' | 'grow' | 'leave' | 'att';
 const SECTIONS: HrSection[] = ['papers', 'pay', 'move', 'cases', 'grow', 'leave', 'att'];
 
-function Group({ id, title, sub, children }: { id: string; title: string; sub: string; children: ReactNode }) {
+/**
+ * Upstream (1 Dec 2026): Home to-do lines scroll to a part of this page by `data-anchor` (hr-pay, hr-leavers, ...).
+ * The marks sit at the top of their group, outside its body, so a group with no panel for this person still hides
+ * (people.css hides a group whose body is empty).
+ */
+function Group({ id, title, sub, marks, children }: { id: string; title: string; sub: string; marks?: ReactNode; children: ReactNode }) {
   const [open, setOpen] = useState(() => !phoneNow());
   useEffect(() => {
     const on = (e: Event) => (e as CustomEvent<string>).detail === id && setOpen(true);
@@ -60,6 +68,7 @@ function Group({ id, title, sub, children }: { id: string; title: string; sub: s
   }, [id]);
   return (
     <section className="hr-group" id={id} aria-labelledby={`${id}-h`} data-closed={open ? undefined : ''}>
+      {marks}
       <div className="hr-group-head">
         <h2 id={`${id}-h`}>{title}</h2>
         <p>{sub}</p>
@@ -229,32 +238,34 @@ export function HrView() {
         </Card>
       </section>
 
-      <Group {...pay}>
+      <Group {...pay} marks={<><span data-anchor="hr-pay" aria-hidden="true" /></>}>
         <PayChangesPanel />
         <AllowancesPanel />
         <OvertimePanel />
       </Group>
-      <Group {...move}>
+      <Group {...move} marks={<><span data-anchor="hr-joinleave" aria-hidden="true" /><span data-anchor="hr-leavers" aria-hidden="true" /><span data-anchor="hr-movement" aria-hidden="true" /><span data-anchor="hr-history" aria-hidden="true" /></>}>
         <JoinLeavePanel />
+        <LeaverCasesPanel />
+        <BoardAnswersPanel />
         <VacanciesPanel />
         <StaffMovementPanel />
         <HistoryLookupPanel />
         <GroupHistoryPanel />
       </Group>
-      <Group {...cases}>
+      <Group {...cases} marks={<><span data-anchor="hr-cases" aria-hidden="true" /><span data-anchor="hr-appeals" aria-hidden="true" /><span data-anchor="hr-osh" aria-hidden="true" /></>}>
         <HrCasesPanel />
         <DisciplineAppealsPanel />
         <ScreeningPanel />
         <OfficeOshPanel />
         <HrLegalPanel />
       </Group>
-      <Group {...grow}>
+      <Group {...grow} marks={<><span data-anchor="hr-appraisals" aria-hidden="true" /><span data-anchor="hr-policies" aria-hidden="true" /></>}>
         <AppraisalsPanel />
         <TrainingPanel />
         <PoliciesPanel />
         <HrGuide />
       </Group>
-      <Group {...leave}>
+      <Group {...leave} marks={<><span data-anchor="hr-leave" aria-hidden="true" /><span data-anchor="hr-flex" aria-hidden="true" /><span data-anchor="hr-signin" aria-hidden="true" /></>}>
         {/* P129 (upstream HR gap D1): who covers the Chief of Staff's own items while on leave, and hand-overs. */}
         <CosCoverPanel />
         <LeavePanel />
@@ -262,6 +273,7 @@ export function HrView() {
         <div id="hr-leave-settings">
           <HrLeaveSettingsPanel />
         </div>
+        <SignInChecksPanel />
         <div id="hr-holidays">
           <HolidaysPanel />
         </div>

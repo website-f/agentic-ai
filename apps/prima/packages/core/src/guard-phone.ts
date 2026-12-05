@@ -12,11 +12,15 @@ import { BadRequest } from "./service";
 import { NotFound } from "./service";
 import { isOwnRecord } from "./service";
 import type { PrimaService } from "./service";
+import type { ProofInput } from "./service";
+import type { IsoDate } from "./types";
+import type { LeaveKind } from "./types";
 import type { Store } from "./store";
 import { addDays } from "./time";
 import { fromMs } from "./time";
 import { toMs } from "./time";
 import { distanceM } from "./checks";
+import { publishedRosterShifts } from "./security-plan";
 import type { Company } from "./types";
 import type { GuardPhone } from "./types";
 import type { GuardPhoneSession } from "./types";
@@ -510,8 +514,11 @@ export class GuardPhoneService {
 
   private async dutyNow(p: Person, nowMs: number): Promise<Shift | null> {
     const today = this.svc.today();
-    const shifts = (await this.store.list('shifts', { personId: p.id, date: [addDays(today, -1), today, addDays(today, 1)] })).filter((s) => s.companyId === p.companyId);
-    return dutyShift(shifts, nowMs);
+    const dates = [addDays(today, -1), today, addDays(today, 1)];
+    const shifts = (await this.store.list('shifts', { personId: p.id, date: dates })).filter((s) => s.companyId === p.companyId);
+    // Duties on the published monthly roster count as well (Fauzan, 3 Dec 2026: work runs in Prima at every site).
+    const roster = await publishedRosterShifts(this.store, { companyId: p.companyId, personId: p.id, dates });
+    return dutyShift([...shifts, ...roster], nowMs);
   }
 
   /** The open, unexpired session on this sign-in; the API checks the same before it lets the token in. */
@@ -580,7 +587,7 @@ export class GuardPhoneService {
     const s = await this.openSession(user, sessionId);
     const p = await this.person(user);
     const site = s.siteId ? await this.store.get('sites', s.siteId) : undefined;
-    const shift = s.shiftId ? await this.store.get('shifts', s.shiftId) : undefined;
+    const shift = s.shiftId ? ((await this.store.get('shifts', s.shiftId)) ?? (await this.rosterDuty(p, s.shiftId))) : undefined;
     const sos = (await this.store.list('siteAlarms', { companyId: p.companyId, kind: 'GUARD_SOS' })).filter((a) => a.personId === p.id && a.status !== 'closed');
     const r = RULES.guardPhone.value;
     return {
@@ -591,6 +598,49 @@ export class GuardPhoneService {
       sos: sos.map((a) => ({ id: a.id, at: a.at, status: a.status, ackBy: a.ackBy })),
       rule: { heartbeatSec: r.heartbeatSec, pingEverySec: r.pingEverySec, ruleId: RULES.guardPhone.id },
     };
+  }
+
+  private async rosterDuty(p: Person, id: Id): Promise<Shift | undefined> {
+    const d = await this.store.get('rosterDays', id);
+    if (!d || d.personId !== p.id || !d.plannedStart || !d.plannedEnd) return undefined;
+    return { id: d.id, companyId: d.companyId, siteId: d.siteId, postId: d.postId ?? `roster-${d.siteId}`, personId: d.personId, date: d.date, start: d.plannedStart, end: d.plannedEnd, status: 'published' };
+  }
+
+  // ---------- The guard's duty plan on their own phone (Fauzan, 3 Dec 2026: work runs in Prima at every site) ----------
+
+  /** The guard's own duties from the published duty plans, yesterday to tomorrow, with where each stands. */
+  async myDuties(user: User, sessionId: Id) {
+    await this.openSession(user, sessionId);
+    const p = await this.person(user);
+    return this.svc.duty.myDuties(p);
+  }
+
+  /** The guard marks one of their own duties done, or not done with a reason (rule OPS-DUTY-RUN). */
+  async markDuty(user: User, sessionId: Id, input: { planId?: unknown; taskId?: unknown; result?: unknown; note?: unknown }) {
+    await this.openSession(user, sessionId);
+    const p = await this.person(user);
+    return this.svc.duty.markDuty(user, p, input);
+  }
+
+  // ---------- Leave on the guard's own phone (Fauzan, 2 Dec 2026: "Yes") ----------
+
+  /** The guard's leave left and last requests, while signed in on their own phone. */
+  async myLeave(user: User, sessionId: Id) {
+    await this.openSession(user, sessionId);
+    return this.svc.ownLeaveSummary(user);
+  }
+
+  /**
+   * The guard asks for their own leave on their own phone. The signed-in session (face and PIN) stands in for the site
+   * device's face check; the request then goes the usual way (the OM decides, guard leave stops at the company head).
+   */
+  async requestLeave(
+    user: User,
+    sessionId: Id,
+    input: { kind: LeaveKind; from: IsoDate; to: IsoDate; reason: string; illness?: string | null; clinic?: string | null; mcNo?: string | null; proof?: ProofInput[]; correctsId?: Id | null },
+  ) {
+    await this.openSession(user, sessionId);
+    return this.svc.requestLeave(user, { ...input, personId: user.personId ?? null, staffNo: null, face: null }, { guardPhone: true });
   }
 
   async signOut(user: User, sessionId: Id) {
@@ -717,6 +767,9 @@ export class GuardPhoneService {
       .sort((a, b) => Number(b.sos) - Number(a.sos) || ['offline', 'late', 'live'].indexOf(a.state) - ['offline', 'late', 'live'].indexOf(b.state) || a.name.localeCompare(b.name));
     return {
       rule: { id: RULES.guardPhone.id, heartbeatSec: RULES.guardPhone.value.heartbeatSec, offlineAfterMin: RULES.guardPhone.value.offlineAfterMin },
+      // Street map tiles (Fauzan's review, 2 Dec 2026): none unless IT sets an approved or self-hosted tile service on
+      // the server (CMS_MAP_TILE_URL); until then the CMS map is Prima's plain drawing and calls nothing outside.
+      mapTiles: null as { url: string; credit: string } | null,
       counts: {
         signedIn: rows.length,
         onDuty: rows.filter((r) => r.onDuty).length,
@@ -743,8 +796,8 @@ export class GuardPhoneService {
 /**
  * For the CMS map (Fauzan, 28 Nov 2026: "Ok" to the map view): the site the guard is rostered at, with its clock-in
  * area, and how far the last on-duty reading is from the site's centre. Outside means farther than the area plus the
- * phone's own accuracy, so a weak GPS fix alone does not flag a guard. Prima draws the map itself from these numbers;
- * no outside map service is called.
+ * phone's own accuracy, so a weak GPS fix alone does not flag a guard. Prima draws the readings itself from these
+ * numbers; the screen may put OpenStreetMap street pictures underneath (2 Dec 2026), which never carry a reading.
  */
 export function whereOnSite(
   location: { lat: number; lng: number; accuracyM: number | null } | null,

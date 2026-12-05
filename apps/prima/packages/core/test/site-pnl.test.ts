@@ -245,16 +245,29 @@ describe('site profit and loss', () => {
     expect(t.allocation.allocations.find((a) => a.role === 'om')!.share).toBe(0.4);
     expect(t.allocation.allocations.find((a) => a.role === 'marketing')!.people[0].personId).toBe('u-om-klang');
     expect(t.status).toBe('held');
-    expect(t.held).toEqual(['Finance has not closed the month', "The month's invoice is not recorded as fully paid", 'Model 4B is on hold (directive of 28 Nov 2026): no award is released until ACT has verified the controls and the CEO lifts the hold']);
+    expect(t.held).toEqual(['Finance has not closed the month', "The month's invoice is not recorded as fully paid", 'Model 4B is on hold (directive of 28 Nov 2026): no award is released until ACT has verified the controls and the CEO lifts the hold', "Waiting for the CEO's approval of this month's awards before payment"]);
     await svc.recordSiteTeamMark(fd, { siteId: site.id, kind: 'collection', month: M, reason: 'Client paid in full on 20 Nov', paid: true, receiptRef: 'OR-0001' });
     await svc.closeSitePnlMonth(fd, { outstandingChecked: true, companyId: site.companyId, month: M, reason: 'October books closed in SQL Account' });
+    // The close picks sites at random for an ACT attendance spot check (register G2). Both cases are set here so the
+    // test does not depend on the draw: not picked, only the Model 4B hold; picked, the spot check waits too.
+    const hold4b = 'Model 4B is on hold (directive of 28 Nov 2026): no award is released until ACT has verified the controls and the CEO lifts the hold';
+    const ceoMonth = "Waiting for the CEO's approval of this month's awards before payment";
+    const closeRow = (await store.list('sitePnlCloses', {})).find((c) => c.companyId === site.companyId && c.month === M && c.state === 'closed')!;
+    const others = (closeRow.spotSample ?? []).filter((x) => x !== site.id);
+    await store.update('sitePnlCloses', closeRow.id, { spotSample: others });
     t = (await svc.sitePnl(fd, M)).team.find((x) => x.siteId === site.id)!;
-    expect(t.held).toEqual(['Model 4B is on hold (directive of 28 Nov 2026): no award is released until ACT has verified the controls and the CEO lifts the hold']);
-    // A site picked at random for an ACT attendance spot check waits for it (register G2).
-    if ((await svc.sitePnl(fd, M)).team.find((y) => y.siteId === site.id)!.spotPicked)
-      await svc.recordSpotCheck(await svc.user('u-act-mgr'), { siteId: site.id, month: M, on: `${M}-15`, seen: 3, expected: 3, ref: 'SPOT-SYN-1', reason: 'Synthetic: all rostered guards on post' });
+    expect(t.spotPicked).toBe(false);
+    expect(t.held).toEqual([hold4b, ceoMonth]);
+    await store.update('sitePnlCloses', closeRow.id, { spotSample: [...others, site.id] });
+    t = (await svc.sitePnl(fd, M)).team.find((x) => x.siteId === site.id)!;
+    expect(t.spotPicked).toBe(true);
+    expect(t.held).toEqual(['Picked for an ACT attendance spot check, not recorded yet', hold4b, ceoMonth]);
+    await svc.recordSpotCheck(await svc.user('u-act-mgr'), { siteId: site.id, month: M, on: `${M}-15`, seen: 3, expected: 3, ref: 'SPOT-SYN-1', reason: 'Synthetic: all rostered guards on post' });
+    t = (await svc.sitePnl(fd, M)).team.find((x) => x.siteId === site.id)!;
+    expect(t.held).toEqual([hold4b, ceoMonth]);
     await svc.model4bHoldAct(await svc.user('u-act-mgr'), { step: 'act_verified', ref: 'ACT-TEST-SYN-1', reason: 'Synthetic: P1 controls tested on sampled sites' });
     await svc.model4bHoldAct(await svc.user('u-fauzan'), { step: 'lift', ref: 'AUTH-SYN-1', reason: 'Synthetic: written release after ACT verification' });
+    await svc.model4bMonthApprove(await svc.user('u-fauzan'), { month: M, reason: 'Synthetic: October awards checked' });
     t = (await svc.sitePnl(fd, M)).team.find((x) => x.siteId === site.id)!;
     expect(t.status).toBe('ready');
     // OM gets marketing 20% + OM 40% = 60% of the pool.
@@ -264,7 +277,7 @@ describe('site profit and loss', () => {
     expect(t.creditNote).toMatch(/service month 10 of 12/);
     void ceo;
     void ds;
-    expect((await svc.store.list('audit', {})).filter((a) => a.action.startsWith('site_team.') && !a.action.startsWith('site_team.hold.')).length).toBe(4);
+    expect((await svc.store.list('audit', {})).filter((a) => a.action.startsWith('site_team.') && !a.action.startsWith('site_team.hold.')).length).toBe(6); // includes the spot check, now always recorded, and the CEO month approval
     // After the close the KPI is frozen: no rescore, and a later credit does not move the closed month.
     await expect(svc.recordSiteTeamMark(coo, { siteId: site.id, kind: 'kpi', month: M, patrolRef: 'JA-PTL-1', reason: 'Rescore after close', parts: kpi(50) })).rejects.toThrow(/closed/);
     await svc.recordSiteTeamMark(coo, { siteId: site.id, kind: 'credit', month: M, reason: 'Credit cleared after close', originators: [] });

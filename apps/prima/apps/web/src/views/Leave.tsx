@@ -1,6 +1,6 @@
 import { Select } from '../SearchSelect';
-import { useState } from 'react';
-import { LEAVE_LABEL, type LeaveKind, type ProofInput } from '@prima/core';
+import { useEffect, useState } from 'react';
+import { LEAVE_LABEL, MC_PANEL_TYPE_LABEL, type LeaveKind, type LeaveRequest, type ProofInput } from '@prima/core';
 import { api, type LeaveList } from '../api';
 import { Chip, ErrorNotice, Loading, dateLabel, dateTimeLabel, useAction, useLoad } from '../ui';
 import { ProofPicker } from './Proof';
@@ -116,8 +116,7 @@ export function LeavePanel({
         />
       </div>
       <div className="muted small" style={{ padding: "8px 12px" }}>
-        Moves up a level after every {data.rule.value} hours without a decision
-        (rule {data.rule.id}).
+        Moves up a level after every {data.rule.value} hours without a decision.
       </div>
     </section>
   );
@@ -140,8 +139,8 @@ function LeaveRow({ r }: { r: LeaveList["rows"][number] }) {
           ? "Authorised. HR now decides."
           : consent
           ? "Consented. The leave is approved."
-          : r.staffLeave
-            ? "Approved. It now waits for the Vice Chairman's consent."
+          : r.staffLeave && r.request.kind === "UNPAID"
+            ? "Approved. Unpaid leave now goes to the Vice Chairman."
             : "Approved."
         : consent
           ? "Consent refused. The leave is rejected."
@@ -184,6 +183,7 @@ function LeaveRow({ r }: { r: LeaveList["rows"][number] }) {
           )}
         </div>
       </div>
+      {q.mcCheck && <McCheckLine id={q.id} mc={q.mcCheck} clinic={q.clinic ?? null} mcNo={q.mcNo ?? null} canCheck={r.canDecide} />}
       {r.canRecordVc && !recording && !open && (
         <div>
           <button className="btn btn-sm" onClick={() => setRecording(true)}>
@@ -233,6 +233,63 @@ function LeaveRow({ r }: { r: LeaveList["rows"][number] }) {
             </button>
           </div>
         </>
+      )}
+    </div>
+  );
+}
+
+const MC_FLAG: Record<NonNullable<LeaveRequest['mcCheck']>['flags'][number], string> = {
+  panel_not_set: 'HR has not keyed in the MC panel yet',
+  not_on_panel: 'Clinic is not on the MC panel',
+  long_mc: 'Long MC',
+  next_to_rest_day: 'Next to a weekend or public holiday',
+};
+
+/**
+ * MC check (rule LEAVE-MC-CHECK, Fauzan 30 Nov 2026). Prima compares the clinic with HR's MC panel (government hospitals
+ * and clinics, private panel clinics, private hospitals). It cannot tell a forged paper by itself, so for a clinic off the
+ * panel or a long MC the person deciding calls the clinic and records the answer before approving.
+ */
+function McCheckLine({ id, mc, clinic, mcNo, canCheck }: { id: string; mc: NonNullable<LeaveRequest['mcCheck']>; clinic: string | null; mcNo: string | null; canCheck: boolean }) {
+  const [open, setOpen] = useState(false);
+  const [how, setHow] = useState<'phone' | 'email' | 'portal' | 'visit'>('phone');
+  const [contact, setContact] = useState('');
+  const [note, setNote] = useState('');
+  const act = useAction();
+  const send = (result: 'confirmed' | 'not_confirmed') =>
+    act.run(() => api.recordMcClinicCheck(id, { how, contact, result, note }), result === 'confirmed' ? 'Recorded: the clinic confirmed the MC.' : 'Recorded: the clinic did not confirm the MC. The leave cannot be approved.').then((r) => { if (r !== undefined) setOpen(false); });
+  const c = mc.checked;
+  return (
+    <div className="small" data-mc-check>
+      <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
+        <span>MC{mcNo ? ` ${mcNo}` : ''}{clinic ? ` from ${clinic}` : ''}</span>
+        {mc.panel ? <Chip tone="ok">{MC_PANEL_TYPE_LABEL[mc.panel]}</Chip> : null}
+        {mc.flags.map((f) => <Chip key={f} tone={f === 'next_to_rest_day' || f === 'panel_not_set' ? 'info' : 'warn'}>{MC_FLAG[f]}</Chip>)}
+      </div>
+      {c ? (
+        <div className={c.result === 'confirmed' ? 'muted' : ''} style={c.result === 'confirmed' ? undefined : { color: 'var(--bad, #b42318)' }}>
+          Checked with the clinic by {c.how} ({c.contact}) by {c.by} on {dateTimeLabel(c.at)}: {c.result === 'confirmed' ? 'confirmed' : 'NOT confirmed, so it cannot be approved'}{c.note ? `. ${c.note}` : ''}
+        </div>
+      ) : mc.needsClinicCheck ? (
+        <div className="muted">Call or email the clinic to confirm this MC before approving.</div>
+      ) : null}
+      {canCheck && !c && !open && (
+        <button className="btn btn-sm" onClick={() => setOpen(true)}>Record the clinic check</button>
+      )}
+      {canCheck && !c && open && (
+        <div className="row" style={{ gap: 6, flexWrap: 'wrap', marginTop: 4 }}>
+          <select className="input" aria-label="How you checked" value={how} onChange={(e) => setHow(e.target.value as typeof how)}>
+            <option value="phone">Phone</option>
+            <option value="email">Email</option>
+            <option value="portal">Clinic portal</option>
+            <option value="visit">Visit</option>
+          </select>
+          <input className="input" aria-label="Who at the clinic" placeholder="Who at the clinic (name or desk)" value={contact} onChange={(e) => setContact(e.target.value)} />
+          <input className="input" aria-label="Clinic check note" placeholder="Note (optional)" value={note} onChange={(e) => setNote(e.target.value)} />
+          <button className="btn btn-sm btn-primary" disabled={act.busy || contact.trim().length < 3} onClick={() => send('confirmed')}>Clinic confirmed</button>
+          <button className="btn btn-sm" disabled={act.busy || contact.trim().length < 3} onClick={() => send('not_confirmed')}>Clinic did not confirm</button>
+          <ErrorNotice error={act.error} />
+        </div>
       )}
     </div>
   );
@@ -314,13 +371,19 @@ export function LeaveForm({
   face,
   onDone,
   prefill,
+  submit,
+  panelNames,
 }: {
   personId?: string;
   staffNo?: string;
   face?: () => { score: number; live: boolean } | null;
   onDone: () => void;
+  /** Send another way (the guard's own phone); without it the request goes to the office screen's leave route. */
+  submit?: (input: { kind: LeaveKind; from: string; to: string; reason: string; illness: string | null; clinic: string | null; mcNo: string | null; proof: ProofInput[]; correctsId: string | null }) => Promise<unknown>;
   /** A refused request to correct and send again as a new request (the refused one stays on record). */
   prefill?: { kind: LeaveKind; from: string; to: string; reason: string; illness?: string; clinic?: string; mcNo?: string; correctsId?: string; reusedDocs?: number } | null;
+  /** HR's MC panel names, suggested in the clinic box (item 12, 3 Dec 2026). */
+  panelNames?: string[];
 }) {
   const today = new Date(Date.now() + 8 * 3_600_000).toISOString().slice(0, 10);
   const [kind, setKind] = useState<LeaveKind>(prefill?.kind ?? "ANNUAL");
@@ -330,6 +393,16 @@ export function LeaveForm({
   const [proof, setProof] = useState<ProofInput[]>([]);
   const [illness, setIllness] = useState(prefill?.illness ?? "");
   const [clinic, setClinic] = useState(prefill?.clinic ?? "");
+  // Office screen only (a person is named): HR's MC panel names come from Prima; the site device and phone pass none.
+  const [names, setNames] = useState<string[]>(panelNames ?? []);
+  useEffect(() => {
+    if (panelNames || !personId) return;
+    let live = true;
+    api.mcPanelNames().then((r) => live && setNames(r.names), () => undefined);
+    return () => {
+      live = false;
+    };
+  }, [panelNames, personId]);
   const [mcNo, setMcNo] = useState(prefill?.mcNo ?? "");
   // A correction of your own refused request reuses its MC documents (the server checks it is yours and refused).
   const reused = prefill?.correctsId && (kind === "SICK" || kind === "HOSPITAL") ? (prefill.reusedDocs ?? 0) : 0;
@@ -404,7 +477,15 @@ export function LeaveForm({
               onChange={(e) => setClinic(e.target.value)}
               aria-label="Clinic"
               placeholder="e.g. Klinik Mediviron Klang"
+              list={names.length ? "mc-panel-names" : undefined}
             />
+            {names.length ? (
+              <datalist id="mc-panel-names">
+                {names.map((n) => (
+                  <option key={n} value={n} />
+                ))}
+              </datalist>
+            ) : null}
           </label>
           <label className="field">
             <span className="label">MC serial number</span>
@@ -449,15 +530,12 @@ export function LeaveForm({
                 illness.trim().length < 3 ||
                 clinic.trim().length < 3 ||
                 mcNo.trim().length < 3)) ||
-            (!personId && !staffNo)
+            (!personId && !staffNo && !submit)
           }
           onClick={async () => {
             const r = await act.run(
-              () =>
-                api.requestLeave({
-                  personId: personId ?? null,
-                  staffNo: staffNo ?? null,
-                  face: face ? face() : null,
+              () => {
+                const body = {
                   kind,
                   from,
                   to,
@@ -467,8 +545,10 @@ export function LeaveForm({
                   mcNo: needsMc ? mcNo : null,
                   proof,
                   correctsId: prefill?.correctsId ?? null,
-                }),
-              "Request sent. The OM decides for guards and officers; for staff, HR decides and the Vice Chairman consents. It moves up if nobody decides within 12 hours.",
+                };
+                return submit ? submit(body) : api.requestLeave({ personId: personId ?? null, staffNo: staffNo ?? null, face: face ? face() : null, ...body });
+              },
+              "Request sent. The OM decides for guards and officers; HR decides for office staff. It moves up if nobody decides within 12 hours.",
             );
             if (r) onDone();
           }}

@@ -7,7 +7,7 @@ import { preparePayout } from './payout-helper';
 import { Db } from '../src/db';
 import { resetDb } from '../src/reset-db';
 
-const URL = process.env.DATABASE_URL ?? 'postgres://postgres@127.0.0.1:55438/prima_test';
+const URL = process.env.DATABASE_URL ?? 'postgres://postgres:localdev@localhost:5432/prima_test';
 process.env.DATABASE_URL = URL;
 const NOW = myt('2026-11-05', '10:00');
 const clock = () => NOW;
@@ -89,7 +89,7 @@ describe('payroll repair release gates (actual PostgreSQL)', () => {
     const at = () => myt('2026-10-19', '10:00');
     const board = await db.asUser('u-om-klang', (svc, u) => svc.guardAdvances(u, { companyId: 'co-arsh' }), at);
     const personId = board.choices.guards[0].id;
-    await db.asUser('u-om-klang', (svc, u) => svc.setGuardAdvances(u, { companyId: 'co-arsh', period: '2026-10', basis: 'guard', ref: personId, amount: 100, payOn: '2026-10-20', reason: 'Synthetic advance' }), at);
+    await db.asUser('u-om-klang', (svc, u) => svc.setGuardAdvances(u, { companyId: 'co-arsh', period: '2026-10', basis: 'guard', ref: personId, amount: 200, payOn: '2026-10-20', reason: 'Synthetic advance' }), at);
     const a = (await db.asUser('u-om-klang', (svc, u) => svc.guardAdvances(u, { companyId: 'co-arsh', period: '2026-10' }), at)).advances.find((a) => a.personId === personId)!;
     await db.asUser(a.approverTier === 'ogm' ? 'u-ogm' : 'u-opsdir', (svc, u) => svc.approveGuardAdvances(u, [a.id], 'Synthetic approval'), at);
     return a;
@@ -103,12 +103,12 @@ describe('payroll repair release gates (actual PostgreSQL)', () => {
     await db.asUser('u-fd', (svc, u) => svc.payGuardAdvance(u, advance.id, { bankRef: 'NO-TRANSFER', paidOn: '2026-10-20' }), clock);
     await assert.rejects(submit(run), /Paid advances have changed/);
     const fresh = await prepare();
-    assert.equal(fresh.lines.find((l) => l.personId === advance.personId)?.advance, 100);
+    assert.equal(fresh.lines.find((l) => l.personId === advance.personId)?.advance, 200);
     await submit(fresh); await approve(fresh);
     await preparePayout(db, 'guard_pay', fresh.id, clock);
     const paid = await db.asUser('u-fd', (svc, u) => svc.guardPayStep(u, fresh.id, 'pay', { bankRef: 'NO-TRANSFER', paidOn: '2026-11-05', pcbChecked: true }), clock);
     assert.equal(paid.stage, 'paid');
-    assert.equal(paid.lines.find((l) => l.personId === advance.personId)?.advance, 100);
+    assert.equal(paid.lines.find((l) => l.personId === advance.personId)?.advance, 200);
   });
 
   it('serializes advance payout with monthly submission on the same PostgreSQL lock', async () => {

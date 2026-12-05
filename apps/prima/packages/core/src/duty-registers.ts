@@ -112,7 +112,7 @@ export class DutyRegisterService {
     return !this.store.hasTable || (await this.store.hasTable('dutyRegisterRecs'));
   }
   private async need() {
-    if (!(await this.installed())) throw new BadRequest('Duty registers are not installed in this database yet (module duty-registers-v1, run by the CEO).');
+    if (!(await this.installed())) throw new BadRequest('Duty registers are not switched on yet. Ask IT (module duty-registers-v1).');
   }
   private async recs(): Promise<RegRec[]> {
     if (!(await this.installed())) return [];

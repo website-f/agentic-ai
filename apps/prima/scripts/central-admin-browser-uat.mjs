@@ -10,6 +10,7 @@ import { createServer } from 'node:http';
 import { readFile, mkdir } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { openScreen } from './browser-nav.cjs';
 
 if (process.env.CI_SYNTHETIC_BROWSER !== 'true') throw new Error('Set CI_SYNTHETIC_BROWSER=true only in a disposable browser test environment.');
 if (!process.env.PLAYWRIGHT_MODULE) throw new Error('Supply the pinned Playwright module path.');
@@ -87,25 +88,7 @@ try {
       )
         await consent.click();
     };
-    const open = async (label) => {
-      const nav = page.locator('nav, aside').getByRole('button', { name: label, exact: true });
-      if (
-        await nav
-          .first()
-          .isVisible()
-          .catch(() => false)
-      )
-        await nav.first().click();
-      else {
-        await page
-          .getByRole('button', { name: /^(More|Lagi)$/ })
-          .first()
-          .click();
-        const item = page.getByRole('button', { name: label, exact: true }).last();
-        await item.scrollIntoViewIfNeeded();
-        await item.click({ timeout: 5000 }).catch(() => item.dispatchEvent('click'));
-      }
-    };
+    const open = (label) => openScreen(page, label, { settle: 0 });
     const tab = (name) => page.getByRole('tab', { name, exact: true }).click();
     // Dates near today: the access end date must be from today and within the delegation, so fixed dates go stale.
     const dayFromToday = (n) => new Date(Date.now() + n * 86_400_000).toISOString().slice(0, 10);

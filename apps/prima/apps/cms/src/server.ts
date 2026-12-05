@@ -38,6 +38,11 @@ export interface ServerConfig {
   localModel?: LocalModelConfig | null;
   /** Sending to the in-house model (tests replace it). */
   modelFetch?: Parameters<typeof shiftBriefing>[3];
+  /**
+   * The phone fallback (call sheet and calls written by phone). Off unless CMS_PHONE_FALLBACK=on: keep it off on shared
+   * desks until the two-operator hand-over in an outage has passed on staging (review of PR #263, 2 Dec 2026).
+   */
+  phoneFallback?: boolean;
 }
 
 /** Reads the configuration from the environment. Refuses to start without operator keys and feed secrets. */
@@ -65,6 +70,7 @@ export function configFromEnv(env: NodeJS.ProcessEnv = process.env): ServerConfi
     gateway: { key: need('CMS_GATEWAY_KEY'), secret: need('CMS_GATEWAY_SECRET') },
     prima: { key: need('PRIMA_TO_CMS_KEY'), secret: need('PRIMA_TO_CMS_SECRET') },
     localModel: localModelConfig(env),
+    phoneFallback: env.CMS_PHONE_FALLBACK === 'on',
   };
 }
 
@@ -197,6 +203,7 @@ export function handler(cfg: ServerConfig, state: AppState, clock: () => number 
           refused: hub.refused.slice(-50).reverse(),
           primaRejected: hub.primaLink.parked.slice(-50).reverse(),
           breakGlassUses: (state.breakGlassUses ?? []).slice(-50).reverse(),
+          phoneFallback: !!cfg.phoneFallback,
         });
       }
 
@@ -226,6 +233,29 @@ export function handler(cfg: ServerConfig, state: AppState, clock: () => number 
           if (e instanceof HubError) throw new HttpError(400, e.message);
           throw e;
         }
+      }
+
+      // Phone fallback (Fauzan, 2 Dec 2026): the call sheet the desk browser keeps, and the calls written while cut off.
+      if (req.method === 'GET' && path === '/api/callsheet') {
+        await operator(req);
+        if (!cfg.phoneFallback) throw new HttpError(404, 'The phone fallback is off on this CMS (CMS_PHONE_FALLBACK).');
+        return send(res, 200, hub.callSheet());
+      }
+      if (req.method === 'POST' && path === '/api/phone-calls') {
+        const who = await operator(req);
+        if (!cfg.phoneFallback) throw new HttpError(404, 'The phone fallback is off on this CMS (CMS_PHONE_FALLBACK).');
+        const body = json((await readBody(req)) || '{}') as Record<string, unknown>;
+        try {
+          return saved(res, hub.addPhoneCalls(who, body.calls as unknown[]));
+        } catch (e) {
+          if (e instanceof HubError) throw new HttpError(400, e.message);
+          throw e;
+        }
+      }
+      if (req.method === 'GET' && path === '/api/phone-calls') {
+        await operator(req);
+        if (!cfg.phoneFallback) throw new HttpError(404, 'The phone fallback is off on this CMS (CMS_PHONE_FALLBACK).');
+        return send(res, 200, { calls: hub.phoneCalls.slice(-100).reverse() });
       }
 
       if (req.method === 'GET' && path === '/api/assistant') {

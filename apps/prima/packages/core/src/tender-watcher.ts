@@ -30,7 +30,38 @@ export interface WatchCandidate {
   link: string | null;
   /** The watch word that matched. */
   word: string;
+  /**
+   * The tender documents the notice page links to (Fauzan, 1 Dec 2026: "Bot help in finding the document needed"): only
+   * the links, never the files. The Director Office opens them.
+   */
+  docs?: NoticeDoc[];
+  /**
+   * The public PDF papers the watcher fetched from the notice and read by rules (Fauzan, 1 Dec 2026: "Automate this to
+   * the bot"): only their readable text is kept, never the file. null text = a scanned paper a person reads.
+   */
+  papers?: { name: string; url: string; text: string | null }[];
 }
+
+/** The kind of tender paper a document's name suggests; the arahan when it says nothing else. */
+export function paperKindOf(name: string): 'ARAHAN' | 'IKLAN' | 'TEKNIKAL' | 'KEWANGAN' | 'HARGA' | 'PINDAAN' {
+  const n = name.toLowerCase();
+  if (/pindaan|addend|corrig/.test(n)) return 'PINDAAN';
+  if (/jadual\s*harga|harga|price|bq|bill\s*of\s*quant/.test(n)) return 'HARGA';
+  if (/iklan|notis|notice|advert/.test(n)) return 'IKLAN';
+  if (/spesifikasi|teknikal|specification|technical/.test(n)) return 'TEKNIKAL';
+  if (/kewangan|financial/.test(n)) return 'KEWANGAN';
+  return 'ARAHAN';
+}
+
+export interface NoticeDoc {
+  name: string;
+  url: string;
+}
+
+/** A link that is a document by its file type: PDF, Word, Excel or a zipped set. */
+export const DOC_FILE = /\.(pdf|docx?|xlsx?|zip|rar|7z)(?:$|[?#])/i;
+/** A link whose words say it is a tender paper, in Malay and English. */
+const DOC_WORDS = /\b(dokumen|arahan|iklan|lampiran|jadual|spesifikasi|borang|muat\s*turun|download|tender\s+document|specification|addendum|pindaan)\b/i;
 
 const ENTITIES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ', ndash: '-', mdash: '-' };
 
@@ -104,7 +135,7 @@ export function noticeRef(text: string): string {
   return shaped && /\d/.test(shaped[0]) ? shaped[0] : '';
 }
 
-function link(href: string | null, pageUrl: string): string | null {
+export function link(href: string | null, pageUrl: string): string | null {
   if (!href || /^(javascript|mailto|tel|data):/i.test(href.trim())) return null;
   try {
     const u = new URL(href.trim(), pageUrl);
@@ -112,6 +143,30 @@ function link(href: string | null, pageUrl: string): string | null {
   } catch {
     return null;
   }
+}
+
+/**
+ * The tender documents a notice page links to (Fauzan, 1 Dec 2026): links to a document file, or links whose words say
+ * they are tender papers. https only, at most 20, each named by its link words or its file name. Never fetched here.
+ */
+export function noticeDocuments(html: string, pageUrl: string): NoticeDoc[] {
+  const clean = html
+    .slice(0, 2_000_000)
+    .replace(/<!--[\s\S]*?-->/g, ' ')
+    .replace(/<(script|style|noscript|template|svg|head)\b[\s\S]*?<\/\1\s*>/gi, ' ');
+  const out: NoticeDoc[] = [];
+  const seen = new Set<string>();
+  for (const m of clean.matchAll(/<a\b[^>]*?\bhref\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))[^>]*>([\s\S]*?)<\/a\s*>/gi)) {
+    const url = link(decode(m[1] ?? m[2] ?? m[3] ?? ''), pageUrl);
+    if (!url || seen.has(url) || url === pageUrl) continue;
+    const words = decode(m[4].replace(/<[^>]*>/g, ' ')).replace(/\s+/g, ' ').trim();
+    if (!DOC_FILE.test(url) && !DOC_WORDS.test(words)) continue;
+    seen.add(url);
+    const file = decodeURIComponent(new URL(url).pathname.split('/').pop() ?? '');
+    out.push({ name: (words || file || 'Document').slice(0, 120), url });
+    if (out.length >= 20) break;
+  }
+  return out;
 }
 
 /** One key for one notice: its number where it has one, else its words, on that site. */

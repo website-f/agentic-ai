@@ -369,7 +369,7 @@ export class ArchiveService {
 
   private async ready() {
     if (this.store.hasTable && !(await this.store.hasTable('archiveFiles')))
-      throw new BadRequest('The data and file manager is not installed in this database yet (module archive-v1).');
+      throw new BadRequest('The data and file manager is not switched on yet. Ask IT (module archive-v1).');
   }
   private storage(): ArchiveBytes {
     if (!this.bytes) throw new BadRequest('File storage is not switched on yet, so files cannot be kept. The CEO switches it on (docs/FILE_STORAGE.md).');
@@ -787,13 +787,13 @@ export class ArchiveService {
     const owners = archiveOwnersOf(user);
     const sort = (await this.store.list('archiveFiles', {})).filter((f) => f.status === 'filed' && f.toSort && f.uploadedById !== user.id && archiveMaySee(user, f) && (owners.includes(f.owner) || (f.restricted && holdsArchiveHr(user)))).length;
     return [
-      ...(n ? [{ tone: 'info' as const, tag: 'Files', title: `${n} old file(s) waiting for your check`, detail: 'Open the data and file manager and confirm the folder, date and title.', go: { view: 'archive' as const } }] : []),
-      ...(sort ? [{ tone: 'info' as const, tag: 'Files', title: `${sort} paper(s) Prima could not file surely`, detail: 'Fail & data lama > Untuk disusun: say who or what each paper is about.', go: { view: 'archive' as const } }] : []),
+      ...(n ? [{ tone: 'info' as const, tag: 'Files', title: `${n} old file(s) waiting for your check`, detail: 'Open the data and file manager and confirm the folder, date and title.', go: { view: 'archive' as const, tab: 'to_check' } }] : []),
+      ...(sort ? [{ tone: 'info' as const, tag: 'Files', title: `${sort} paper(s) Prima could not file surely`, detail: 'Fail & data lama > Untuk disusun: say who or what each paper is about.', go: { view: 'archive' as const, tab: 'to_sort' } }] : []),
       ...(await (async () => {
         const years = await this.years();
         const today = this.now().slice(0, 10);
         const past = (await this.store.list('archiveFiles', {})).filter((f) => this.pastKeep(f, years, today) && archiveMaySee(user, f) && (owners.includes(f.owner) || (f.restricted && holdsArchiveHr(user)))).length;
-        return past ? [{ tone: 'info' as const, tag: 'Files', title: `${past} paper(s) past their keep period`, detail: 'Fail & data lama > Lepas tempoh simpan: keep each longer with a reason, or take it out.', go: { view: 'archive' as const } }] : [];
+        return past ? [{ tone: 'info' as const, tag: 'Files', title: `${past} paper(s) past their keep period`, detail: 'Fail & data lama > Lepas tempoh simpan: keep each longer with a reason, or take it out.', go: { view: 'archive' as const, tab: 'past_keep' } }] : [];
       })()),
     ];
   }

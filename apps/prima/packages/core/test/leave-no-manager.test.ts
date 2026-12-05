@@ -3,6 +3,13 @@ import { describe, expect, it } from 'vitest';
 import { AccessDenied, MemoryStore, PrimaService, generateDataset, myt } from '../src';
 import type { Dataset } from '../src';
 
+// These tests cover the Vice Chairman's consent on all staff leave and the guard leave ladder up to the CEO, which stay
+// available. Fauzan, 2 Dec 2026, set the defaults to unpaid leave only and to stop at the company head (rules
+// LEAVE-VC-SCOPE and LEAVE-ESCALATE-TOP); the tests pin the earlier values.
+import { RULES as PINNED_RULES } from '../src';
+(PINNED_RULES.staffLeaveVcScope as { value: string }).value = 'all';
+(PINNED_RULES.leaveEscalateTop as { value: string }).value = 'CEO';
+
 const TODAY = '2026-10-26';
 const NOW = myt(TODAY, '10:30');
 

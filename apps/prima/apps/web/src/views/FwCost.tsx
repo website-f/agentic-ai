@@ -546,7 +546,6 @@ function Rates({ data }: { data: FwCostBoard }) {
           ))}
         </>
       )}
-      {data.can.rate && <p className="muted small" style={{ padding: '8px 12px' }}>{data.rule.source}</p>}
     </div>
   );
 }

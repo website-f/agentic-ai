@@ -283,6 +283,11 @@ function RequestDetail({ r, companies, canSendOffice }: { r: Row; companies: Exp
           <button className="btn btn-primary btn-sm" disabled={act.busy} onClick={() => act.run(() => api.submitExpense(r.id), 'Submitted.')}>
             {r.kind === 'OFFICE' && !canSendOffice ? 'Send to the company head' : 'Submit'}
           </button>
+          {r.kind === 'OFFICE' && r.category === 'SUPPLIES' && (
+            <button className="btn btn-sm" disabled={act.busy} title="Procurement gets the quotes and the online prices and buys it; this request is taken out with the reason" onClick={() => act.run(() => api.expenseToProcurement(r.id), (pr) => `Moved to Procurement as ${pr.ref}.`)}>
+              Buy through Procurement
+            </button>
+          )}
         </div>
       )}
       {editing && <ExpenseForm kind={r.kind} companies={companies} row={r} onDone={() => setEditing(false)} />}

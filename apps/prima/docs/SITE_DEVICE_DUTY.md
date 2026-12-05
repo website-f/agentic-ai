@@ -89,3 +89,30 @@ Fauzan, 6 Nov 2026: police need the full data of people coming in and out if som
 ## New tables
 
 The new tables are `site_dispatches`, `evidence_videos`, `post_logs`, `site_vehicles` and `gate_entries`, all company-scoped with RLS. They live in `db/migrations/001_init.sql`, and the base migration hash in `db/release-manifest.json` has been updated. The database update that adds them is prepared in `ops/combined-upgrade` (stage 2, after `ops/base-transition`); it has not been run on any real database.
+
+## 6. Who signs in as the site phone, and how its records are protected (30 Nov 2026)
+
+Shahirah's OPS test asked: "who is going to sign in as the site device: the OM, a guard or a CMS officer? How do we know the data is not forged, changed or deleted?"
+
+**Nobody signs in as a person on it.** The site phone is a shared phone kept at the post and locked to one site. Fauzan chose a Prima device code (decision card, 30 Nov 2026), not a Microsoft account per phone; rule `SITE-DEVICE-LINK` holds the proposed values.
+
+1. The OM who covers the site opens Sites, the site, "Site phone: set up with a device code", and asks IT with a reason.
+2. The IT Manager or IT Lead approves under IT, Systems and access, Site phones, with a comment. They never approve their own request. Prima then makes the site's device account (`u-dev-<site>`, role `site_device`, that site only, no grants) through `prima.site_device_account`, which checks the rules again.
+3. At the post, the OM presses Show code. The one-time code works once and only for 2 hours. Only its fingerprint is kept, and 5 wrong tries stop it.
+4. On the phone, the OM opens Prima and chooses "Set up this site phone", then types the code. The phone makes its own random key and keeps it; Prima keeps only the key's fingerprint. After that the phone opens 12-hour sessions with that key and stays signed in (no idle lock).
+5. IT, the CEO or the OM can cut a phone off with a reason. Its next request is refused, and it stays off; a new phone needs a new request.
+
+Every guard still signs each line with their own staff number and PIN, or face to clock in. CMS officers never use the phone: they send messages to it from CMS, and CMS, Site devices shows CMS's view of the phones and their logs.
+
+**Switches.** `SITE_DEVICE_SIGNIN=on` with `SITE_DEVICE_SECRET` (32+ characters, not shared with any other secret) on the API, then the CEO adds rollout `site_devices` to `PRIMA_ROLLOUTS`. Module `db/modules/site-device-links-v1.sql` must be installed (not on the release list). The office screens (ask, approve, show code, cut off) work as soon as the module is installed, so phones can be prepared before the switch.
+
+**How the records are protected.**
+- Each line is signed by the guard's own PIN, so nobody can write in another guard's name.
+- The time is the server's, not the phone's. Lines sent late after no signal are marked.
+- Photos carry location and a SHA-256 fingerprint.
+- Every line is also written into the audit log, which is hash-chained and cannot be changed or deleted, even by the database owner.
+- The app's database login cannot delete any record.
+- Module `db/modules/site-log-lock-v1.sql` (not on the release list) closes the last gap:
+  - Post log lines and task sign-offs can never be changed or deleted, even by the owner; a mistake is corrected with a new line.
+  - A gate record can only gain its exit, once, and the in-house delivery note.
+  - A gate record cannot be deleted before 2 years (the police minimum); the 7-year clean-up job still works.

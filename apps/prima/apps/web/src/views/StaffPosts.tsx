@@ -103,9 +103,7 @@ function Screen({ m, reload }: { m: Map; reload: () => void }) {
           </Help>
           {!m.installed && (
             <p className="small">
-              Setting posts is not installed in this database yet (module
-              staff-posts-v1). The table shows posts from each account; changes
-              open once Fauzan runs the module.
+              The table shows posts from each account. Changing them is not switched on yet. Ask IT.
             </p>
           )}
         </div>
@@ -200,7 +198,7 @@ function Screen({ m, reload }: { m: Map; reload: () => void }) {
               {!rows.length && <p className="muted small">No post matches.</p>}
             </div>
           ) : (
-            <div className="table-wrap">
+            <div className="table-wrap" tabIndex={0}>
               <table className="table small">
                 <thead>
                   <tr>
@@ -332,7 +330,7 @@ function Screen({ m, reload }: { m: Map; reload: () => void }) {
           <div className="panel-head">
             <h3>Post changes</h3>
           </div>
-          <div className="table-wrap">
+          <div className="table-wrap" tabIndex={0}>
             <table className="table small">
               <thead>
                 <tr>
@@ -543,7 +541,7 @@ function SetPost({ m, onDone }: { m: Map; onDone: () => void }) {
           <option value="">Choose the staff member…</option>
           {m.people.map((p) => (
             <option key={p.id} value={p.id}>
-              {`${p.name} (${p.title}) — now ${p.post}`}
+              {`${p.name} (${p.title}), now ${p.post}`}
             </option>
           ))}
         </select></Named>
@@ -942,7 +940,7 @@ function Raci({ m }: { m: Map }) {
           ))}
         </div>
       ) : (
-      <div className="table-wrap">
+      <div className="table-wrap" tabIndex={0}>
         <table className="table small">
           <thead>
             <tr>

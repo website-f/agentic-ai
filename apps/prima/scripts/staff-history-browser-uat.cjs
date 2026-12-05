@@ -6,6 +6,8 @@
 if(process.env.CI_SYNTHETIC_BROWSER!=='true'||!process.env.PLAYWRIGHT_MODULE)throw Error('Synthetic browser opt-in and pinned tooling required');
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE ? require('node:path').dirname(process.env.PLAYWRIGHT_MODULE) : 'playwright');
 const fs = require('node:fs');
+const { findScreen } = require('./browser-nav.cjs');
+const { openPersonaChooser } = require('./browser-persona.cjs');
 // The IT pilot gate limits sign-in to pilot people, so the company heads, the OMs, the COO and the Chief of Staff are reached by
 // switching the pilot flag off in a served test copy of the demo page (the shipped build is unchanged).
 const DIST = process.env.DEMO_DIST || require('node:path').resolve(__dirname, '../apps/web/dist-demo/index.html');
@@ -20,7 +22,7 @@ const step = (name, ok, detail = '') => {
 };
 (async () => {
   const html = fs.readFileSync(DIST, 'utf8');
-  const patched = html.replace('on:!0,area:"it"', 'on:!1,area:"it"');
+  const patched = html.replace(/on:!0,((?:shortcuts:!\d,)?area:"it")/, 'on:!1,$1');
   if (patched === html) throw new Error('pilot flag not found in the demo page');
   const srv = require('node:http').createServer((q, r) => {
     r.writeHead(200, { 'content-type': 'text/html' });
@@ -49,8 +51,8 @@ const step = (name, ok, detail = '') => {
     const shot = (n) => p.screenshot({ path: `${S}/${w}-${n}.png`, fullPage: false });
     const as = async (who) => {
       await p.locator('.persona, .topbar').first().waitFor();
-      if (!(await p.locator('.persona').count())) await p.getByRole('button', { name: /Switch person|Tukar user|Tukar pengguna/ }).first().click();
-      await p.waitForSelector('.persona');
+      // On a phone, Switch person sits in the More sheet (English screen language is set above).
+      await openPersonaChooser(p, 'Switch person');
       await p.locator('.persona', { hasText: who }).first().click();
       await p.waitForTimeout(1800);
       const ok = p.locator('.confid-gate button');
@@ -59,25 +61,18 @@ const step = (name, ok, detail = '') => {
         await p.locator('.confid-gate').waitFor({state:'hidden'});
       }
     };
+    // The first of the names this person's menu offers, in the order given (a later name is only a fallback):
+    // the grouped menu hides most screens in closed sections, so each name is looked for through them all.
     const nav = async (names) => {
-      const visible = async () => {
-        for (const n of names) for (const x of await p.getByRole('button', { name: n, exact: true }).all()) if (await x.isVisible()) return x;
-        return null;
-      };
-      let btn = await visible();
-      if (!btn) {
-        const more = p.getByRole('button', { name: 'More', exact: true });
-        if (await more.count()) {
-          await more.last().click();
-          await p.waitForTimeout(600);
-          btn = await visible();
-        }
+      for (const name of names) {
+        const btn = await findScreen(p, name);
+        if (!btn) continue;
+        await btn.scrollIntoViewIfNeeded().catch(() => {});
+        await btn.click({ timeout: 3000 }).catch(() => btn.evaluate((e) => e.click()));
+        await p.waitForTimeout(1400);
+        return;
       }
-      if (!btn) for (const h of await p.locator('[data-nav-section][aria-expanded="false"]').all()) { if (!(await h.isVisible())) continue; await h.click(); await p.waitForTimeout(200); btn = await visible(); if (btn) break; }
-      if (!btn) throw new Error('No visible button ' + names.join('/'));
-      await btn.scrollIntoViewIfNeeded().catch(() => {});
-      await btn.click({ timeout: 3000 }).catch(() => btn.evaluate((e) => e.click()));
-      await p.waitForTimeout(1400);
+      throw new Error('No visible button ' + names.join('/'));
     };
     const drawerText = () => p.locator('.drawer, [role="dialog"]').last().innerText();
 

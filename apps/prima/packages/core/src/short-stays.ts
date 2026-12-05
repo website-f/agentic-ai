@@ -9,7 +9,7 @@
 // Airbnb, sends WhatsApp, or links a platform calendar: those stay off until separately verified.
 
 import { isOgm, isOpsDirector } from './ops-access';
-import { AccessDenied, assetRole } from './access';
+import { AccessDenied, assetRole, actsAsCoo } from './access';
 import { bookingBill, bookingHolds, bookingPaid, cancelSettlement, isDate, isHhmm, maskPhone, nights, nightsTaken, sellable } from './am-extras';
 import type { AmBooking, AmStaySetup, AmStayTerms } from './am-extras';
 import { sha256Hex } from './audit';
@@ -415,7 +415,7 @@ const SS_TABLES = ['stayRequests', 'ssRecs'] as const;
 
 /** Who may ask for a staff stay (answer 31): Government Operations or an HQ department / division. */
 export function ssRequester(user: User) {
-  return !user.integration && (user.role === 'pwvsb_officer' || isOgm(user) || isOpsDirector(user) || user.opsTier === 'coo');
+  return !user.integration && (user.role === 'pwvsb_officer' || isOgm(user) || isOpsDirector(user) || actsAsCoo(user));
 }
 // Applicants read the homestay houses (name, town, price) to choose one; nothing about guests.
 registerWall('ss_requester', ssRequester);
@@ -454,7 +454,7 @@ export class ShortStayService {
     return !user.integration && (user.leadership === 'finance_director' || (user.role === 'pwvsb_officer' && user.department === 'finance'));
   }
   coo(user: User) {
-    return !user.integration && (user.opsTier === 'coo' || user.opsTier === 'ceo');
+    return !user.integration && (actsAsCoo(user) || user.opsTier === 'ceo');
   }
   /** Government Operations (answer 31) or an HQ department / division may ask for a staff stay. */
   requester(user: User) {
@@ -473,7 +473,7 @@ export class ShortStayService {
     return true;
   }
   private async need() {
-    if (!(await this.installed())) throw new BadRequest('Short stays are not installed in this database yet (module short-stays-v1, run by the CEO).');
+    if (!(await this.installed())) throw new BadRequest('Short stays are not switched on yet. Ask IT (module short-stays-v1).');
   }
 
   async settings(): Promise<SsSettings> {
@@ -2002,11 +2002,11 @@ export class ShortStayService {
     };
   }
 
-  async homeItems(user: User): Promise<{ tone: 'warn' | 'crit'; tag: string; title: string; detail: string; go: { view: 'assets' | 'requests' } }[]> {
+  async homeItems(user: User): Promise<{ tone: 'warn' | 'crit'; tag: string; title: string; detail: string; go: { view: 'assets' | 'requests'; anchor?: string } }[]> {
     if (!(await this.installed())) return [];
-    type Item = { tone: 'warn' | 'crit'; tag: string; title: string; detail: string; go: { view: 'assets' | 'requests' } };
+    type Item = { tone: 'warn' | 'crit'; tag: string; title: string; detail: string; go: { view: 'assets' | 'requests'; anchor?: string } };
     const out: Item[] = [];
-    const add = (tone: Item['tone'], title: string, detail: string, view: 'assets' | 'requests' = 'assets') => out.push({ tone, tag: view === 'requests' ? 'Staff stay' : 'Short stays', title, detail, go: { view } });
+    const add = (tone: Item['tone'], title: string, detail: string, view: 'assets' | 'requests' = 'assets') => out.push({ tone, tag: view === 'requests' ? 'Staff stay' : 'Short stays', title, detail, go: view === 'assets' ? { view, anchor: 'short-stays' } : { view } });
     if (this.requester(user)) {
       const reqs = await this.store.list('stayRequests', {});
       for (const r of reqs.filter((x) => x.damages.some((d) => d.staffUserId === user.id && !d.ack))) add('warn', 'Acknowledge a damage line on your stay', r.ref, 'requests');

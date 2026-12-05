@@ -1,4 +1,6 @@
 import { Select } from '../SearchSelect';
+import { Help } from '../help';
+import { Named } from '../named';
 import { useState, type ReactNode } from 'react';
 import { BankIcon, CalendarCheckIcon, GavelIcon, MagnifyingGlassIcon, PlusIcon, StampIcon } from '@phosphor-icons/react';
 import { api, type CreditBoard, type CreditLoanInput } from '../api';
@@ -9,6 +11,7 @@ import { Chip, Drawer, ErrorNotice, Loading, dateLabel, dateTimeLabel, useAction
 import { CentralAdminGuide } from './CentralAdminGuide';
 import { DataTable, type DtColumn, type DtFilter } from '../DataTable';
 import '../styles/biz.css';
+import { takeScreenTab } from '../screenTarget';
 
 /**
  * PWVSB credit and collateral (V8, V10). PWVSB lends to, or pays on behalf of, a group company. A beneficial-interest
@@ -17,7 +20,8 @@ import '../styles/biz.css';
  * enforcement case open. Ownership never changes by software, and steps 7 to 9 stay off until counsel approves.
  */
 
-type Tab = 'cases' | 'loans';
+// Upstream's 'add' tab is the office's "Add financing" drawer; 'papers' is upstream's agreement papers (2 Dec 2026).
+type Tab = 'cases' | 'loans' | 'papers';
 type Row = CreditBoard['rows'][number];
 type Case = CreditBoard['cases'][number];
 
@@ -55,8 +59,10 @@ function F({ label, children, span }: { label: string; children: ReactNode; span
 
 export function CreditView() {
   const { data, error } = useLoad(() => api.creditBoard(), []);
-  const [tab, setTab] = useRouteTab<Tab>('cases', ['cases', 'loans']);
-  const [adding, setAdding] = useState(false);
+  // A Home to-do line can ask for a tab (upstream #243); a #view/tab link still wins.
+  const [screenTab] = useState(() => takeScreenTab<Tab | 'add'>('credit'));
+  const [tab, setTab] = useRouteTab<Tab>(screenTab && screenTab !== 'add' ? screenTab : 'cases', ['cases', 'loans', 'papers']);
+  const [adding, setAdding] = useState(() => screenTab === 'add');
   const act = useAction();
   if (error)
     return (
@@ -76,9 +82,10 @@ export function CreditView() {
   const canCheck = officer || data.roles.includes('finance');
   const openCases = data.cases.filter((c) => c.item.stage !== 'cleared').length;
   const activeLoans = data.rows.filter((r) => r.loan.status === 'active').length;
-  const tabs: [Tab, string, number][] = [
+  const tabs: [Tab, string, number | null][] = [
     ['cases', 'Cases', openCases],
     ['loans', 'Loans', activeLoans],
+    ['papers', 'Agreement papers', null],
   ];
   return (
     <div className="page bz-cr">
@@ -113,8 +120,8 @@ export function CreditView() {
       >
         <p className="notice" data-tone="info">
           Test data. Rate caps follow the Moneylenders Act 1951 s.17A ({data.rule.capSecuredPct}% secured, {data.rule.capUnsecuredPct}% unsecured) and charge
-          lodging follows Companies Act 2016 s.352 ({data.rule.chargeLodgeDays} days); counsel to confirm. Enforcement steps 7 to 9 stay off until counsel
-          approves the agreement template.
+          lodging follows Companies Act 2016 s.352 ({data.rule.chargeLodgeDays} days); counsel to confirm. New financing uses PWVSB's own agreement papers
+          until the lawyer's version is added (Agreement papers); enforcement steps 7 to 9 stay off only for an old template outside that set.
         </p>
       </PageHead>
       <ErrorNotice error={act.error} />
@@ -133,7 +140,7 @@ export function CreditView() {
         {tabs.map(([t, l, n]) => (
           <button key={t} role="tab" aria-selected={tab === t} onClick={() => setTab(t)}>
             {l}
-            <span className="bz-count">{n}</span>
+            {n != null && <span className="bz-count">{n}</span>}
           </button>
         ))}
       </div>
@@ -153,6 +160,7 @@ export function CreditView() {
           />
         </Drawer>
       )}
+      {tab === 'papers' && <AgreementPapers />}
     </div>
   );
 }
@@ -547,6 +555,7 @@ function LoanDetail({ r, licence, owner = false }: { r: Row; licence: LicenceCtx
     ]);
   return (
     <>
+      <LoanPapers loanId={l.id} kind={l.kind} />
       <div className="bz-facts">
         <Facts items={facts} />
       </div>
@@ -570,7 +579,7 @@ function LoanDetail({ r, licence, owner = false }: { r: Row; licence: LicenceCtx
 
       <section className="bz-sec bz-cr-sched">
         <h3>Schedule</h3>
-        <div className="table-wrap">
+        <div className="table-wrap" tabIndex={0}>
           <table className="table">
             <thead>
               <tr>
@@ -966,5 +975,100 @@ function AddLoan({ onDone }: { onDone: () => void }) {
         </button>
       </div>
     </>
+  );
+}
+
+const PAPER_KEYS = [
+  ['loan', 'Loan agreement'],
+  ['paid_on_behalf', 'Repayment agreement'],
+  ['beneficial_interest', 'Beneficial interest (collateral)'],
+  ['asset_charge', 'Asset charge'],
+  ['notice_of_default', 'Notice of default'],
+  ['final_demand', 'Final demand'],
+] as const;
+
+function saveText(name: string, text: string) {
+  const url = URL.createObjectURL(new Blob([text], { type: 'text/plain;charset=utf-8' }));
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+/** One financing's papers with its facts filled in (Fauzan, 2 Dec 2026). */
+function LoanPapers({ loanId, kind }: { loanId: string; kind: string }) {
+  const act = useAction();
+  const keys = PAPER_KEYS.filter(([k]) => (kind === 'PAID_ON_BEHALF' ? k !== 'loan' : k !== 'paid_on_behalf'));
+  return (
+    <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
+      <span className="muted small">Papers filled in:</span>
+      {keys.map(([k, label]) => (
+        <button
+          key={k}
+          className="btn btn-xs"
+          disabled={act.busy}
+          onClick={() => void act.run(async () => { const p = await api.creditAgreementPaper(loanId, k); saveText(`${loanId}-${p.id}.txt`, p.text); return p; })}
+        >
+          {label}
+        </button>
+      ))}
+      <ErrorNotice error={act.error} />
+    </div>
+  );
+}
+
+/** PWVSB's agreement set: own wording now; PWVSB legal adds the lawyer's version later (Fauzan, 2 Dec 2026). */
+function AgreementPapers() {
+  const { data, error, reload } = useLoad(() => api.creditAgreements(), []);
+  const act = useAction();
+  const [f, setF] = useState({ key: 'loan', text: '', lawyer: '', ref: '', reason: '' });
+  if (error) return <ErrorNotice error={error} />;
+  if (!data) return <Loading what="agreement papers" />;
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+      <Help className="muted">
+        Version 1 of each paper is PWVSB's own wording, not yet checked by a lawyer. When the lawyer's version arrives, PWVSB legal adds it here; new financing then
+        uses it, and each loan keeps the version it was signed on.
+      </Help>
+      {data.current.map((a) => (
+        <div key={a.id} className="card" style={{ padding: 8 }}>
+          <div className="row" style={{ justifyContent: 'space-between', flexWrap: 'wrap', gap: 6 }}>
+            <b>{a.title}</b>
+            <span className="row" style={{ gap: 6 }}>
+              <Chip tone={a.origin === 'lawyer' ? 'ok' : 'warn'}>{a.origin === 'lawyer' ? `Lawyer's version ${a.version} (${a.lawyer})` : "PWVSB's own wording, version 1"}</Chip>
+              <button className="btn btn-xs" onClick={() => saveText(`${a.id}.txt`, a.text)}>Download</button>
+            </span>
+          </div>
+        </div>
+      ))}
+      {data.canAddLawyerVersion && (
+        <div className="card" style={{ padding: 8, display: 'flex', flexDirection: 'column', gap: 6 }}>
+          <b>Add the lawyer's version</b>
+          {!data.installed && <div className="small" style={{ color: 'var(--warn, #b54708)' }}>Adding a version is not switched on yet. Ask IT.</div>}
+          <label className="field">
+            <span className="label">Paper</span>
+            <Select className="select" aria-label="Paper" value={f.key} onChange={(e) => setF((x) => ({ ...x, key: e.target.value }))}>
+              {PAPER_KEYS.map(([k, label]) => (
+                <option key={k} value={k}>{label}</option>
+              ))}
+            </Select>
+          </label>
+          <Named label="Law firm"><input className="input" aria-label="Law firm" placeholder="Law firm" value={f.lawyer} onChange={(e) => setF((x) => ({ ...x, lawyer: e.target.value }))} /></Named>
+          <Named label="Lawyer's reference"><input className="input" aria-label="Lawyer's reference" placeholder="The lawyer's reference for this version" value={f.ref} onChange={(e) => setF((x) => ({ ...x, ref: e.target.value }))} /></Named>
+          <Named label="Lawyer's wording"><textarea className="input" rows={8} aria-label="Lawyer's wording" placeholder="Paste the lawyer's full wording. Use {{company}}, {{principal}}, {{ref}} and the other names from our version where the facts go." value={f.text} onChange={(e) => setF((x) => ({ ...x, text: e.target.value }))} /></Named>
+          <Named label="Reason"><input className="input" aria-label="Reason" placeholder="Reason (needed)" value={f.reason} onChange={(e) => setF((x) => ({ ...x, reason: e.target.value }))} /></Named>
+          <button
+            className="btn btn-sm btn-primary"
+            style={{ alignSelf: 'flex-start' }}
+            disabled={act.busy || !data.installed || f.text.trim().length < 200 || f.lawyer.trim().length < 3 || f.ref.trim().length < 3 || !f.reason.trim()}
+            onClick={() => void act.run(() => api.addLawyerAgreement(f), "Added. New financing now uses the lawyer's version.").then((r) => { if (r) { setF({ key: f.key, text: '', lawyer: '', ref: '', reason: '' }); reload(); } })}
+          >
+            Add as the newest version
+          </button>
+          <ErrorNotice error={act.error} />
+        </div>
+      )}
+    </div>
   );
 }

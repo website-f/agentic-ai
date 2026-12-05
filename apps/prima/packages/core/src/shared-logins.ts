@@ -228,7 +228,7 @@ export class SharedLoginService {
 
   private async ready() {
     if (this.store.hasTable && !(await this.store.hasTable('sharedLogins')))
-      throw new BadRequest('The shared login list is not installed in this database yet (module shared-logins-v1).');
+      throw new BadRequest('The shared login list is not switched on yet. Ask IT (module shared-logins-v1).');
   }
 
   /** The kinds of portal: built-in ones and the ones IT or the CEO added or changed. */
@@ -587,7 +587,7 @@ export class SharedLoginService {
   async saveKind(user: User, input: Record<string, unknown>) {
     if (user.integration || !keepsSharedLogins(user)) throw new AccessDenied('view', 'the kinds of portal (IT and the CEO keep them)');
     await this.ready();
-    if (this.store.hasTable && !(await this.store.hasTable('sharedLoginKinds'))) throw new BadRequest('The kinds of portal are not installed in this database yet (module shared-logins-v1).');
+    if (this.store.hasTable && !(await this.store.hasTable('sharedLoginKinds'))) throw new BadRequest('The kinds of portal are not switched on yet. Ask IT (module shared-logins-v1).');
     const at = this.now();
     const label = text(input.label, 'The name of the kind of portal', 2, 60);
     const usual = String(input.usual ?? 'none') as SharedLoginUsual;

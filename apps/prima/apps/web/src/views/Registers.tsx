@@ -31,6 +31,7 @@ import {
   useLoad,
 } from "../ui";
 import { Kpis } from '../kpis';
+import { takeScreenTab } from '../screenTarget';
 
 /**
  * Governance registers (Fauzan, 5 Nov 2026). The group does not list, but keeps four light registers the way a listed
@@ -100,7 +101,9 @@ const head = {
 
 export function RegistersView() {
   const { data, error } = useLoad(() => api.registerBoard(), []);
-  const [pick, setPick] = useRouteTab<Tab | "">("", REG_TABS);
+  // P176: a Home to-do line's tab (upstream) opens first; otherwise the office's #view/tab route decides.
+  const [screenTab] = useState(() => takeScreenTab<Tab>('registers'));
+  const [pick, setPick] = useRouteTab<Tab | "">(screenTab ?? "", REG_TABS);
   if (error) return <ErrorNotice error={error} />;
   if (!data) return <Loading what="governance registers" />;
   const tabs = (

@@ -428,7 +428,7 @@ describe('staff data security gates (database)', () => {
     assert.ok((await db.asUser('u-dcos', (svc, u) => svc.corpAuditLegal(u))).audits.length >= 0);
     await assert.rejects(
       db.asUser('u-dcos', (svc, u) => svc.addPanelFirm(u, { kind: 'AUDIT', name: 'Audit firm 1 (mock)', regNo: 'AF 1 (mock)', appointedOn: '2026-01-10' })),
-      /not set up/,
+      /not (set up|switched on)/,
     );
     await admin(readFileSync(resolve(__dirname, '../../../../db/modules/central-admin-panel-v1.sql'), 'utf8'));
     await db.asUser('u-dcos', (svc, u) => svc.addPanelFirm(u, { kind: 'AUDIT', name: 'Audit firm 1 (mock)', regNo: 'AF 1 (mock)', appointedOn: '2026-01-10' }));

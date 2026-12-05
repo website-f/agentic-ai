@@ -11,6 +11,7 @@ import { Card, Empty, PageHead, Stat, Stats, Steps, Toolbar, type StepState } fr
 import { Chip, Drawer, ErrorNotice, Loading, dateLabel, dateTimeLabel, useAction, useLoad } from '../ui';
 import { ImportButton } from './ImportDrawer';
 import '../styles/gov.css';
+import { takeScreenTab } from '../screenTarget';
 
 /**
  * Speak up and assurance (V15). Everyone can report wrongdoing (anonymously if they wish) and declare gifts. Each
@@ -193,7 +194,9 @@ const HR_FILTERS: DtFilter<HrRead>[] = [
 
 export function GrcView() {
   const { data, error } = useLoad(() => api.grcBoard(), []);
-  const [tabPick, setTab] = useRouteTab<Tab>('speak', GRC_TABS);
+  // Upstream (1 Dec 2026): a Home to-do line may name the tab to open on (read once); a #grc/<tab> link still wins.
+  const [asked] = useState(() => takeScreenTab<Tab>('grc'));
+  const [tabPick, setTab] = useRouteTab<Tab>(asked ?? 'speak', GRC_TABS);
   const [adding, setAdding] = useState(false);
   if (error)
     return (

@@ -2,6 +2,10 @@
 // list", no separate store). Synthetic data only; Prima never holds a password.
 import { describe, expect, it } from 'vitest';
 import { AccessDenied, MemoryStore, PrimaService, generateDataset, myt, unitHeadsOf } from '../src';
+import { RULES as TENDER_RULES } from '../src';
+// Rule TENDER-COMPANY-ONLY (Fauzan, 1 Dec 2026) pauses the central Marketing desk and the Director Office tender desk;
+// they are kept, not deleted. These tests keep the paused flows working for when the rule is switched off.
+TENDER_RULES.tenderCompanyOnly.value.on = false;
 
 const DAY = '2026-11-23';
 function setup() {

@@ -1358,6 +1358,7 @@ function ClientClaimLine({ r }: { r: Insurance['clientClaims'][number] }) {
   const [note, setNote] = useState('');
   const [amount, setAmount] = useState('');
   const [ref, setRef] = useState('');
+  const [guardId, setGuardId] = useState("");
   const [on, setOn] = useState('');
   const [how, setHow] = useState<'paid' | 'credit_note'>('credit_note');
   const [from, setFrom] = useState<'insurer' | 'guard' | 'none'>(r.insuranceClaimRef ? 'insurer' : 'none');
@@ -1426,17 +1427,30 @@ function ClientClaimLine({ r }: { r: Insurance['clientClaims'][number] }) {
             </Named>
             {from === 'guard' && (
               <>
-                <Named label="Guard"><input className="input" aria-label="Guard" placeholder="Guard's name or staff number" value={ref} onChange={(e) => setRef(e.target.value)} /></Named>
+                {(r.guards ?? []).length > 0 ? (
+                  <Named label="Guard">
+                    <select className="input" aria-label="Guard" value={guardId} onChange={(e) => setGuardId(e.target.value)}>
+                      <option value="">Choose the guard on duty</option>
+                      {(r.guards ?? []).map((g) => (
+                        <option key={g.id} value={g.id}>
+                          {g.label}
+                        </option>
+                      ))}
+                    </select>
+                  </Named>
+                ) : (
+                  <Named label="Guard"><input className="input" aria-label="Guard" placeholder="Guard's name or staff number" value={ref} onChange={(e) => setRef(e.target.value)} /></Named>
+                )}
                 <Named label="Amount the guard repays"><input className="input" inputMode="decimal" aria-label="Amount the guard repays" value={amount} onChange={(e) => setAmount(e.target.value)} /></Named>
               </>
             )}
             <Named label="Note"><input className="input" aria-label="Note" placeholder={from === 'none' ? 'Why it is not recovered' : 'Short note'} value={note} onChange={(e) => setNote(e.target.value)} /></Named>
           </div>
           {from === 'guard' && <ProofPicker site={null} refText={`${r.ref} guard consent`} items={proof} onChange={setProof} documentsOnly required />}
-          <button className="btn btn-primary btn-sm" style={{ alignSelf: 'flex-start' }} disabled={act.busy || !note.trim()} onClick={() => step('recover', { from, note, ref, amount: amount ? Number(amount) : undefined, proof }, 'Recovery recorded.')}>
+          <button className="btn btn-primary btn-sm" style={{ alignSelf: 'flex-start' }} disabled={act.busy || !note.trim()} onClick={() => step('recover', { from, note, ref, personId: guardId || undefined, amount: amount ? Number(amount) : undefined, proof }, 'Recovery recorded.')}>
             Record recovery
           </button>
-          <Help className="muted small">Prima keeps the guard's consent and the amount. It never changes pay by itself; HR deducts only as the consent allows.</Help>
+          <Help className="muted small">Prima keeps the guard's consent and the amount. A guard picked from the list gets the recovery on their charges, where HR reviews it before the pay run; Prima never changes pay by itself.</Help>
         </div>
       )}
       <ErrorNotice error={act.error} />

@@ -78,9 +78,6 @@ export function PublicHolidaysPanel({ companyId, onCompany }: { companyId: strin
           </div>
         </section>
       )}
-      <p className="muted small">
-        Rule {data.rule.id}: {data.rule.source}
-      </p>
     </div>
   );
 }
@@ -98,6 +95,9 @@ function PlaceCard({ p, board }: { p: Place; board: PublicHolidayBoard }) {
         ) : (
           <Chip tone={p.state ? (board.due.late ? 'crit' : 'warn') : 'info'}>Not set</Chip>
         )}
+      </div>
+      <div className="muted small" data-anchor="holiday-counts">
+        Guards: {p.guardCount.exact != null ? `${p.guardCount.exact} days` : `at least ${p.guardCount.min} days, as the state's Labour Ordinance gives`}. Staff: {p.staffDays} day{p.staffDays === 1 ? '' : 's'} on HR&apos;s holiday list{p.state ? ` for ${p.state}` : ''}.
       </div>
       {l && p.fromCompanyList && !editing && <div className="muted small">Same days as the whole-company list above. Set a list here only if this state's holidays differ.</div>}
       {l && !p.fromCompanyList && !editing && (
@@ -124,7 +124,7 @@ function PlaceCard({ p, board }: { p: Place; board: PublicHolidayBoard }) {
       )}
       {p.canSet && !editing && (
         <button className="btn btn-sm" style={{ marginTop: 8 }} onClick={() => setEditing(true)}>
-          {p.list ? 'Change the list' : 'Set the 11 public holidays'}
+          {p.list ? 'Change the list' : p.guardCount.exact != null ? `Set the ${p.guardCount.exact} public holidays` : 'Set the public holidays'}
         </button>
       )}
       {editing && <HolidayForm p={p} board={board} onDone={() => setEditing(false)} />}
@@ -144,7 +144,12 @@ function HolidayForm({ p, board, onDone }: { p: Place; board: PublicHolidayBoard
   const set = (i: number, k: keyof Day, v: string) => setDays(days.map((d, j) => (j === i ? { ...d, [k]: v } : d)));
   return (
     <div style={{ marginTop: 8 }}>
-      <div className="muted small">Enter the {board.year} dates from the gazette for {p.state ?? 'the company'}.</div>
+      <div className="muted small">Pick the {board.year} days from HR&apos;s holiday list for {p.state ?? 'the company'} (one list for staff and guards), or enter them from the gazette.</div>
+      {p.groupDays.length > 0 && (
+        <button className="btn btn-sm" style={{ marginTop: 6 }} onClick={() => setDays(p.groupDays.map((d) => ({ ...d })))}>
+          Fill from HR&apos;s holiday list ({p.groupDays.length} days)
+        </button>
+      )}
       {days.map((d, i) => (
         <div key={i} style={{ display: 'grid', gap: 6, gridTemplateColumns: 'minmax(140px, 180px) 1fr auto', marginTop: 6 }}>
           <Named label={`Date ${i + 1}`}><input className="input" type="date" aria-label={`Date ${i + 1}`} min={`${board.year}-01-01`} max={`${board.year}-12-31`} value={d.date} onChange={(e) => set(i, 'date', e.target.value)} /></Named>
@@ -158,7 +163,7 @@ function HolidayForm({ p, board, onDone }: { p: Place; board: PublicHolidayBoard
         Add a day (government-declared extra holiday)
       </button>
       <div className="small" style={{ marginTop: 4 }}>
-        {days.filter((d) => d.date).length} of 11 entered
+        {days.filter((d) => d.date).length} {p.guardCount.exact != null ? `of ${p.guardCount.exact}` : `(at least ${p.guardCount.min})`} entered{p.guardCount.exact != null && days.filter((d) => d.date).length > p.guardCount.exact ? `: remove the days guards do not get` : ''}
       </div>
       <input className="input" style={{ marginTop: 8, display: 'block', width: '100%', boxSizing: 'border-box' }} aria-label="Reason" placeholder="Reason (kept with the list)" value={reason} onChange={(e) => setReason(e.target.value)} />
       <ErrorNotice error={act.error} />

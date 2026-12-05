@@ -41,7 +41,7 @@ describe('Fleet records (PostgreSQL)', () => {
   it('says Not installed until the module is run, and vehicles still go out', async () => {
     const r = await as('u-transport', (svc, u) => svc.fleetRecords(u));
     assert.equal(r.installed, false);
-    await assert.rejects(as('u-transport', (svc, u) => svc.fleetRecordAct(u, 'licence', { driverUserId: 'u-it-lead', classes: 'D', expiresOn: '2028-01-01' }, [doc()])), /not installed/);
+    await assert.rejects(as('u-transport', (svc, u) => svc.fleetRecordAct(u, 'licence', { driverUserId: 'u-it-lead', classes: 'D', expiresOn: '2028-01-01' }, [doc()])), /not (installed|switched on)/);
     const board = await as('u-transport', (svc, u) => svc.fleetBoard(u));
     assert.ok(board.today.length > 0);
     await sql(readFileSync(resolve(__dirname, '../../../../db/modules/fleet-records-v1.sql'), 'utf8'));

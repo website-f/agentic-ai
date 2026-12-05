@@ -576,6 +576,8 @@ export class ItemService {
         return { partyId, tagMethod: (x?.tagMethod ?? 'barcode') as TagMethod, label: TAG_METHOD_LABEL[x?.tagMethod ?? 'barcode'], by: x?.by ?? null, at: x?.at ?? null, reason: x?.reason ?? null };
       }),
       parties: ctx.parties.filter((p) => ctx.roles.has(p.id) || vMoves.some((m) => m.fromPartyId === p.id || m.toPartyId === p.id)),
+      /** Site picker (3 Dec 2026: pickers instead of typed ids): the sites of every company in the register, names only. */
+      sites: (await this.store.list('sites', { companyId: ctx.parties.map((p) => p.id) })).map((x) => ({ id: x.id, name: x.name, companyId: x.companyId })).sort((a, b) => a.name.localeCompare(b.name)),
       skus: vSkus,
       items: vItems,
       lots: vLots,

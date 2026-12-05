@@ -11,12 +11,14 @@ import type { Quotation, QuotationStatus, TenderStatus } from '@prima/core';
 import { api, type Commercial, type QuotationAction } from '../api';
 import { useApp, useRouteTab } from '../App';
 import { ProtocolPanel, TenderSteps, stepsMissing } from './TenderProtocol';
+import { TenderKkmPanel } from './TenderKkm';
 import { PriorityChip, TenderBidFiles, TenderChecklist, TenderChecks, TenderDecisionPanel, TenderPapers, TenderQueries, TenderRecordPanel, TenderAttendancePanel, TenderItPart } from './TenderFlow';
 import { Chip, Drawer, ErrorNotice, ExpiryChip, Findings, Loading, dateLabel, dateTimeLabel, useAction, useLoad, type Tone } from '../ui';
 import { Card, Empty, Facts, PageHead, Stat, Stats } from '../kit';
 import { SopHelp } from '../sop/SopHelp';
 import { CalendarBlankIcon, FileTextIcon, HourglassIcon, PlusIcon, ProhibitIcon } from '@phosphor-icons/react';
 import '../styles/biz.css';
+import { scrollToAnchor } from '../screenTarget';
 
 const TENDER_STATUS: Record<TenderStatus, { label: string; tone: Tone }> = {
   open: { label: 'Open', tone: 'info' },
@@ -353,7 +355,7 @@ function TenderTile({ t, onOpen }: { t: TenderRow; onOpen: () => void }) {
         </span>
         {isLive && <span className="bz-tn-days">{t.daysLeft >= 0 ? `${t.daysLeft} days left` : 'Closed'}</span>}
       </span>
-      {isLive && <span className="bz-row-meta">{t.stage}</span>}
+      {isLive && <span className="bz-row-meta">Next: {t.next.what}</span>}
       <span className="bz-chips">
         {!isLive && <Chip tone={TENDER_STATUS[tn.status].tone}>{TENDER_STATUS[tn.status].label}</Chip>}
         {isLive && <EligibilityChip row={t} />}
@@ -374,6 +376,43 @@ function EligibilityChip({ row }: { row: TenderRow }) {
   if (row.findings.some((f) => f.level === 'block')) return <Chip tone="crit">Blocked</Chip>;
   if (row.findings.length) return <Chip tone="warn">Check papers</Chip>;
   return <Chip tone="ok">Can bid</Chip>;
+}
+
+const WHO = { MANAGER: 'Company manager', PREPARER: 'Admin team', DIRECTOR_OFFICE: 'Director Office', NONE: '' } as const;
+
+/** The one next step of the bid, who does it and a button to the part of the screen where it is done (Fauzan, 1 Dec 2026). */
+function NextStep({ row, canStart, onStart, busy }: { row: TenderRow; canStart: boolean; onStart: () => void; busy: boolean }) {
+  const t = row.tender;
+  const n = row.next;
+  const live = t.status === 'open' || t.status === 'preparing';
+  return (
+    <div className="notice" data-tone={live ? (row.daysLeft <= 3 ? 'warn' : 'info') : 'ok'} data-anchor="tender-next">
+      <div style={{ fontWeight: 600 }}>
+        Next: {n.what}
+        {n.who !== 'NONE' ? <span className="muted"> · {WHO[n.who]}</span> : null}
+      </div>
+      {live && !t.proposal && (
+        <div className="small">
+          Closes {dateLabel(t.closesOn)} at {row.closesAt.slice(11, 16)}
+          {row.closingTimeKnown ? '' : ' (12 noon unless the tender record says otherwise)'}
+          {row.daysLeft >= 0 ? ` · ${row.daysLeft === 0 ? 'today' : `${row.daysLeft} day${row.daysLeft === 1 ? '' : 's'} left`}` : ''}
+        </div>
+      )}
+      {live && (
+        <div className="row" style={{ marginTop: 6 }}>
+          {n.what === 'Start preparing' && canStart ? (
+            <button className="btn btn-primary btn-sm" disabled={busy} onClick={onStart}>
+              Start preparing
+            </button>
+          ) : n.anchor !== 'tender-next' ? (
+            <button className="btn btn-sm" onClick={() => scrollToAnchor(n.anchor)}>
+              Go there
+            </button>
+          ) : null}
+        </div>
+      )}
+    </div>
+  );
 }
 
 function TenderDrawer({
@@ -420,6 +459,7 @@ function TenderDrawer({
           ]}
         />
       </div>
+      <NextStep row={row} canStart={can.prepare && t.status === 'open' && stepsMissing(row, 'preparing').length === 0} onStart={() => set('preparing')} busy={act.busy} />
       <section className="bz-sec">
         <h3>Can this company bid?</h3>
         {t.status !== 'open' && t.status !== 'preparing' ? (
@@ -456,6 +496,11 @@ function TenderDrawer({
           </ul>
         </div>
       )}
+      {row.bidWall && (
+        <div className="notice" data-tone="info">
+          Another group company also entered this tender. This company's own bid files, prices and notes are hidden from the Director Office.
+        </div>
+      )}
       <TenderRecordPanel row={row} canEdit={row.canWork || row.canConfirmNa} />
       {/* A proposal (AH8) has no tender papers, buyer's briefing, IT part, protocol or tender file list. */}
       {!t.proposal && <TenderAttendancePanel row={row} canEdit={row.canWork || row.canConfirmNa || can.prepare} />}
@@ -465,6 +510,7 @@ function TenderDrawer({
       {!t.proposal && <TenderQueries row={row} canEdit={row.canWork || row.canConfirmNa} />}
       {!t.proposal && <TenderSteps row={row} canPrepare={row.canWork} isManager={can.approve && role === 'company_manager'} />}
       <TenderChecklist row={row} canPrepare={row.canWork} doa={row.central} reader={reader} />
+      {!t.proposal && <TenderKkmPanel row={row} />}
       {!t.proposal && <TenderBidFiles row={row} canPrepare={row.canWork} doa={row.central} />}
       <TenderChecks row={row} canPrepare={row.canWork} missing={[...stepsMissing(row, 'submitted'), ...row.bidFileGaps]} />
       <section className="bz-sec">

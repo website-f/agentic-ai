@@ -7,6 +7,7 @@ import { arishaProvider, officeModel } from './arisha-office';
 import { AuthGuard, UserId, type AuthedRequest } from './auth';
 import { Db } from './db';
 import { orgLinksProblems } from './org-links-readiness';
+import { HealthDetailGuard } from './health-key';
 
 /**
  * P90: the optional AI helper for columns the in-browser matcher could not place (Fitri, owner of this office
@@ -176,6 +177,7 @@ export class OrgHealthController {
    * missing is not ready. Names only, never data.
    */
   @Get('health/org-links')
+  @UseGuards(HealthDetailGuard)
   async orgLinks() {
     const on = this.db.orgLinks;
     const problems = await orgLinksProblems(this.db.pool);

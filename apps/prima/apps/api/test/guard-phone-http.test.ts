@@ -146,6 +146,20 @@ describe('Guard phone over HTTP', () => {
     assert.equal(bare.body.repeated, true);
   });
 
+  it('leave on the guard\'s own phone: the guard sees leave left and asks; the request is theirs under the walls', async () => {
+    const left = await call('/api/guard-phone/me/leave', { as: token });
+    assert.equal(left.status, 200, JSON.stringify(left.body));
+    assert.ok(left.body.annual.entitled > 0);
+    const asked = await call('/api/guard-phone/me/leave', { as: token, body: { kind: 'ANNUAL', from: '2027-01-12', to: '2027-01-12', reason: 'Family matter (synthetic)' } });
+    assert.equal(asked.status, 201, JSON.stringify(asked.body));
+    const row = (await db.pool.query(`SELECT data FROM prima.leave_requests WHERE data->>'from' = '2027-01-12' AND data->>'via' = 'guard_phone'`)).rows[0]?.data;
+    assert.ok(row, 'request saved');
+    assert.match(row.requestedBy, /own phone/);
+    assert.equal((await call('/api/guard-phone/me/leave', { as: token, body: { kind: 'NOPE', from: '2027-01-12', to: '2027-01-12', reason: 'x' } })).status, 400);
+    // An office sign-in cannot use the phone route.
+    assert.equal((await call('/api/guard-phone/me/leave', { as: issueToken('u-cm-sasa'), body: { kind: 'ANNUAL', from: '2027-01-13', to: '2027-01-13', reason: 'xxxx' } })).status, 403);
+  });
+
   it('the database wall: another guard sees no phone rows; the company office sees its own company only', async () => {
     const other = await db.asUser('u-guard-sasa-2', (_s, _u, store) => store.list('guardPhones'));
     assert.equal(other.length, 0);

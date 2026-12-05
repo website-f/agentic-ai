@@ -52,7 +52,11 @@ All the numbers are in rule `INTEGRITY-CHECKS` in `packages/core/src/rules.ts`. 
 ## What is not built
 
 - T16 split purchases, W7 mandatory leave, W8 keys register and W9 lost and found: built on 29 Nov 2026 (`docs/FLOW_GAPS.md`, batch 5).
-- A picture-similarity check for photos and the e-Invoice QR reading need a reader on the phone. They are not built.
+- Built 2 Dec 2026 ("I want all is built"): the in-app camera keeps a 64-bit picture fingerprint taken before the stamp
+  (`packages/core/src/photo-hash.ts`), and ACT's flag lists show camera photos on different records that look the same
+  (`similar_photos`, 4 of 64 points or fewer) and one receipt file attached to two claims (`receipt_file_twice`). The
+  e-Invoice QR or MyInvois link is read on the phone (`einvoice-qr.ts`, Scan e-Invoice QR), and one e-Invoice paid or
+  being paid in any company is refused. The fingerprint comes from the phone, so a missing match proves nothing.
 - T7 (direct database edits) and T8 (sample accounts) are deployment tasks, not code. They are in the recheck doc.
 
 ## Code

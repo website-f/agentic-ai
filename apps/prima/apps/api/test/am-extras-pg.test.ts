@@ -68,7 +68,7 @@ describe('Asset Management extras on PostgreSQL', () => {
     await assert.rejects(db.asUser('u-it-ex1', (svc, u) => svc.assetToday(u)), AccessDenied);
     await assert.rejects(
       db.asUser('u-asset-mm', (svc, u) => svc.amExtras.act(u, 'contractor', 'add', '', { name: 'PG Contractor (test)', ssmNo: '000001-PG', trades: ['GENERAL'] })),
-      /not set up in this database/,
+      /not (set up in this database|switched on)/,
     );
     const c = new Client({ connectionString: URL });
     await c.connect();

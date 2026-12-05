@@ -372,7 +372,7 @@ export function SocsoSop() {
         <details className="sx-details">
           <summary>How the MC days are paid</summary>
           <p className="sx-sop-text">
-            Basic pay only (Fauzan, 26 Oct 2026). Three MC days or fewer: company sick leave. Four days or more on an accepted claim: PERKESO pays temporary
+            Basic pay only. Three MC days or fewer: company sick leave. Four days or more on an accepted claim: PERKESO pays temporary
             disablement and the company does not pay those days (Employment Act s.60F(4)). While PERKESO decides, the days are held, then settled.
           </p>
         </details>
@@ -493,6 +493,7 @@ export function SocsoTab({ d, personId }: { d: GuardProfile; personId: string })
           personId={personId}
           nationality={d.person.nationality}
           optedOut={s.lindung === 'opted_out'}
+          oshAccidents={s.oshAccidents}
           onDone={(id) => {
             setStarting(false);
             if (id) setOpen(id);
@@ -536,9 +537,11 @@ export function StartSocsoForm({
   personId,
   nationality,
   optedOut,
+  oshAccidents = [],
   onDone,
 }: {
   personId: string;
+  oshAccidents?: { id: string; occurredOn: string; what: string; description: string; serious: boolean }[];
   nationality: Nationality;
   optedOut: boolean;
   onDone: (id: string | null) => void;
@@ -551,6 +554,7 @@ export function StartSocsoForm({
   const [place, setPlace] = useState('');
   const [description, setDescription] = useState('');
   const [witnesses, setWitnesses] = useState('');
+  const [oshId, setOshId] = useState<string | null>(null);
   const act = useAction();
   const triage = socsoTriage(q, nationality);
   const types = TYPES.filter((t) => t !== 'NON_WORK_ACCIDENT' || nationality !== 'MY' || !optedOut);
@@ -563,6 +567,24 @@ export function StartSocsoForm({
   return (
     <div className="hx-form">
       <h4 className="hx-form-title">Start a SOCSO claim</h4>
+      {oshAccidents.length > 0 && (
+        <div className="row small" style={{ gap: 6, flexWrap: 'wrap' }} data-socso-from-osh>
+          <span className="muted">From the office safety report:</span>
+          {oshAccidents.map((o) => (
+            <button
+              key={o.id}
+              className={oshId === o.id ? 'btn btn-sm' : 'btn btn-ghost btn-sm'}
+              onClick={() => {
+                setOshId(o.id);
+                setDescription(o.description);
+                setIncidentAt(`${o.occurredOn}${incidentAt.slice(10) || 'T09:00'}`);
+              }}
+            >
+              {o.occurredOn} · {o.what}
+            </button>
+          ))}
+        </div>
+      )}
       <label className="field">
         <span className="label">Kind of case</span>
         <Select className="select" aria-label="Kind of case" value={type} onChange={(e) => setType(e.target.value as SocsoCaseType | '')}>
@@ -640,6 +662,7 @@ export function StartSocsoForm({
                   place,
                   description,
                   witnesses,
+                  oshIncidentId: oshId,
                 }),
               'Claim started. Submit Form 34 in ASSIST and record the reference.',
             );
@@ -773,7 +796,7 @@ export function SocsoClaimBody({ id }: { id: string }) {
               <ul className="hx-rows">
                 {data.items.map((i) => (
                   <li key={i.id}>
-                    <PaperRow claimId={c.id} item={i} canManage={data.can.manage} canIncident={data.can.addIncident} closed={c.status === 'CLOSED'} />
+                    <PaperRow claimId={c.id} item={i} sickLeave={data.prefill.sickLeave} canManage={data.can.manage} canIncident={data.can.addIncident} closed={c.status === 'CLOSED'} />
                   </li>
                 ))}
               </ul>
@@ -840,12 +863,14 @@ export function SocsoClaimBody({ id }: { id: string }) {
 function PaperRow({
   claimId,
   item,
+  sickLeave,
   canManage,
   canIncident,
   closed,
 }: {
   claimId: string;
   item: SocsoClaimDetail['items'][number];
+  sickLeave: SocsoClaimDetail['prefill']['sickLeave'];
   canManage: boolean;
   canIncident: boolean;
   closed: boolean;
@@ -889,6 +914,16 @@ function PaperRow({
         )}
         {mode === 'add' && (
           <div className="hx-form">
+            {isMc && sickLeave.length > 0 && (
+              <div className="row small" style={{ gap: 6, flexWrap: 'wrap' }} data-mc-from-leave>
+                <span className="muted">From the leave record:</span>
+                {sickLeave.map((l) => (
+                  <button key={`${l.from}-${l.to}`} className="btn btn-ghost btn-sm" onClick={() => (setFrom(l.from), setTo(l.to))}>
+                    {l.kind === 'HOSPITAL' ? 'Hospital' : 'Sick'} {l.from} to {l.to}
+                  </button>
+                ))}
+              </div>
+            )}
             {isMc && (
               <div className="hx-form-grid">
                 <label className="field">

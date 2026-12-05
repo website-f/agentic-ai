@@ -607,7 +607,7 @@ function ImportLoads() {
       <div className="panel-head">
         <h3>Loads and the CEO's OK</h3>
       </div>
-      {!v.data.gate && <p className="muted small">The CEO's OK step is not installed in this database yet; loads work as before.</p>}
+      {!v.data.gate && <p className="muted small">The CEO's OK step is not switched on yet; loads work as before.</p>}
       <ErrorNotice error={error} />
       {/* P107: the loads as a data table (search, kind and OK filters, sort, pages); the OK box sits under its row. */}
       <DataTable

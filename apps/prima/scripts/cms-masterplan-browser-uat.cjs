@@ -5,6 +5,7 @@ const { localOnly } = require('./browser-local-only.cjs');
 // Browser UAT on the demo build (synthetic data only, all in the browser; no API, no provider).
 const { chromium } = require('playwright');
 const assert = require('node:assert/strict');
+const { openScreen, menuOffers } = require('./browser-nav.cjs');
 const OUT = process.argv[2];
 const W = Number(process.argv[3] || 1280);
 const results = [];
@@ -30,33 +31,18 @@ const step = async (name, fn) => {
     await p.evaluate((u) => localStorage.setItem('prima-demo-user', u), id);
     await p.reload();
     await p.waitForTimeout(800);
-    const agree = p.getByRole('button', { name: /Saya setuju|I agree|agree/i });
+    const agree = p.getByRole('button', { name: /Saya setuju|I agree|agree/i }).first();
     if (await agree.waitFor({ timeout: 4000 }).then(() => true, () => false)) await agree.click();
     await p.waitForTimeout(300);
   };
   const dismiss = async () => { const g = p.locator('.confid-gate button'); if (await g.isVisible().catch(() => false)) { await g.first().click(); await p.waitForTimeout(300); } };
-  const SHORT = { 'Arms control': 'Arms', 'Asset Management': 'Asset' };
+  // The grouped menu: sidebar, phone bar and More sheet, opening closed sections as a person would.
   const nav = async (label) => {
     await p.waitForTimeout(500); await dismiss();
-    if (W >= 800) {
-      const btn = p.locator('nav:visible button').filter({ hasText: new RegExp('^' + label + '$') }).first();
-      if ((await btn.getAttribute('aria-current').catch(() => null)) !== 'page') await btn.click();
-    } else {
-      const bar = p.locator('nav:visible button').filter({ hasText: new RegExp('^(' + label + '|' + (SHORT[label] || label) + ')$') });
-      if (await bar.count()) { if ((await bar.first().getAttribute('aria-current')) !== 'page') await bar.first().click(); }
-      else { await p.locator('nav:visible button').filter({ hasText: /^More$/ }).click(); await p.locator('[role=dialog] button, .sheet button, .more button').filter({ hasText: new RegExp('^' + label + '$') }).first().click(); }
-    }
-    await p.waitForTimeout(700);
+    await openScreen(p, label, { settle: 700 });
   };
   // Is a menu entry offered at all (desktop sidebar, or the phone bar plus its More sheet)?
-  const offered = async (label) => {
-    if (W >= 800) return (await p.locator('nav:visible button').filter({ hasText: new RegExp('^' + label + '$') }).count()) > 0;
-    const bar = await p.locator('nav:visible button').filter({ hasText: new RegExp('^(' + label + '|' + (SHORT[label] || label) + ')$') }).count();
-    if (bar) return true;
-    await p.locator('nav:visible button').filter({ hasText: /^More$/ }).click(); await p.waitForTimeout(300);
-    const n = await p.locator('[role=dialog] button, .sheet button, .more button').filter({ hasText: new RegExp('^' + label + '$') }).count();
-    await p.keyboard.press('Escape'); return n > 0;
-  };
+  const offered = async (label) => { await dismiss(); return menuOffers(p, label); };
   const toast = async (re) => { await p.getByText(re).first().waitFor({ timeout: 4000 }); };
   await p.goto(process.env.UAT_URL || 'http://localhost:5180/');
   await p.evaluate(() => { localStorage.removeItem('prima-demo-log-v1'); localStorage.setItem('prima.lang', 'en'); });
@@ -71,7 +57,9 @@ const step = async (name, fn) => {
     await h.scrollIntoViewIfNeeded();
     await p.getByText(/Target: acknowledge within \d+ s \(CMS setting\)/).first().waitFor();
     await p.getByText(/Linked systems: \d+ online, \d+ offline/).first().waitFor();
-    await p.locator('th').filter({ hasText: 'Systems unknown' }).waitFor();
+    // A phone shows a wide table as cards, each value under its column name (staff ease U6, 29 Nov 2026).
+    if (W >= 800) await p.locator('th').filter({ hasText: 'Systems unknown' }).waitFor();
+    else await p.locator('td[data-label="Systems unknown"]').first().waitFor();
     await noSideScroll();
     await shot('cms-kpis');
   });
@@ -83,6 +71,7 @@ const step = async (name, fn) => {
     const item = p.locator('.list-item').filter({ hasText: /^CMS activation \(technical\): site CCTV or alarm panel/ }).last();
     await item.waitFor();
     await item.scrollIntoViewIfNeeded();
+    await item.getByRole('button', { name: 'Explain' }).first().click();
     await item.getByText(/Prima checks this before it can be marked done/).waitFor();
     await item.getByRole('button', { name: 'Mark done' }).click();
     await item.getByRole('button', { name: 'Use a test file', exact: true }).click();

@@ -45,10 +45,11 @@ export function SitePnlPanel() {
           </Help>
           {!data.installed && (
             <p className="notice" data-tone="warn">
-              Recording client deductions and site expenses, and closing a month, need database module site-pnl-v1 (not installed yet).
+              Recording client deductions and site expenses, and closing a month, are not switched on yet. Ask IT.
             </p>
           )}
           <Model4bHold d={data} />
+          <MonthApproval d={data} />
           <Kpis>
             <Kpi label="Sites" value={data.totals.sites} tone="neutral" note={`${data.totals.complete} complete`} />
             <Kpi label="Sites at a loss" value={data.totals.lossSites} tone={data.totals.lossSites ? 'crit' : 'ok'} />
@@ -726,6 +727,36 @@ function Model4bHold({ d }: { d: SitePnl }) {
             onClick={() => act.run(() => api.model4bHoldAct({ step, ref, reason }), 'Saved.').then((ok) => ok && (setRef(''), setReason('')))}
           >
             {label}
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** The CEO approves each month's team awards before any is paid (Fauzan, 2 Dec 2026). */
+function MonthApproval({ d }: { d: SitePnl }) {
+  const act = useAction();
+  const [reason, setReason] = useState('');
+  const m = d.monthApproval;
+  if (!m) return null;
+  return (
+    <div className="notice" data-tone={m.ok ? 'ok' : 'warn'} data-testid="team-award-month-approval">
+      <strong>{m.ok ? `Team awards for ${m.month} approved by the CEO` : `Team awards for ${m.month} wait for the CEO's approval`}</strong>
+      <div className="small">
+        {m.ok
+          ? `Approved by ${m.by} on ${m.at ? dateTimeLabel(m.at) : ''}: ${m.reason}. Each award still needs its own checks.`
+          : 'No award of this month is paid until the CEO approves the month. Approving pays nobody by itself.'}
+      </div>
+      {!m.ok && m.canApprove && (
+        <div className="form" style={{ marginTop: 8 }}>
+          <label className="field">
+            <span>Why (at least 10 characters)</span>
+            <input className="input" value={reason} onChange={(e) => setReason(e.target.value)} />
+          </label>
+          <ErrorNotice error={act.error} />
+          <button className="btn btn-sm" disabled={act.busy || reason.trim().length < 10} onClick={() => act.run(() => api.model4bMonthApprove({ month: m.month, reason }), 'Approved.').then((ok) => ok && setReason(''))}>
+            Approve this month's awards
           </button>
         </div>
       )}

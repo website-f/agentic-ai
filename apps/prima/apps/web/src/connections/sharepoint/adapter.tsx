@@ -27,7 +27,7 @@ export function sharePointAdapter(client: ConnectionsClient): Adapter {
       {state.libraries.length > 0 && <div className="ix-block-gap">
         <label htmlFor="connection-library">Approved library</label>
         <select id="connection-library" className="select" style={{ display: 'block', width: '100%', maxWidth: 560 }} value={state.libraryId} onChange={e => session.selectLibrary(e.target.value)}>
-          <option value="">Choose a library — no metadata requested by selecting</option>
+          <option value="">Choose a library, no metadata requested by selecting</option>
           {state.libraries.map(l => <option key={l.id} value={l.id}>{l.name}</option>)}
         </select>
         <p className="small muted">File names may be sensitive. Explicitly list at most 25 root entries; Prima does not read document bodies or transfer them to AI. A file link opens SharePoint in a new tab only when you click it; Microsoft rechecks your browser access. No imports or folder traversal.</p>
@@ -39,7 +39,7 @@ export function sharePointAdapter(client: ConnectionsClient): Adapter {
       </ul>}
       {state.libraryHasMore && <p className="small">Approved library listing is bounded; no automatic pagination.</p>}
       {state.itemHasMore && <p className="small">Only the first 25 root entries are shown. No pagination or folder traversal.</p>}
-      {state.libraryId && !state.items.length && !state.busy && <p className="small muted">No entries displayed. An empty display is not proof the library has no documents.</p>}
+      {state.libraryId && !state.items.length && !state.busy && <p className="small muted">Nothing to show. The library may still hold documents you cannot see.</p>}
     </div>;
   }
   return {

@@ -48,7 +48,7 @@ describe('Keep periods and board pay settings (PostgreSQL)', () => {
     const before = await as('u-cm-sasa', (svc, u) => svc.archiveKeepBoard(u));
     assert.equal(before.installed, false);
     assert.equal(before.years.finance, 7);
-    await assert.rejects(as('u-pdpa', (svc, u) => svc.setArchiveKeep(u, { folder: 'letters', years: 2 }, 'Letters kept two years')), /not installed/);
+    await assert.rejects(as('u-pdpa', (svc, u) => svc.setArchiveKeep(u, { folder: 'letters', years: 2 }, 'Letters kept two years')), /not (installed|switched on)/);
     const mod = readFileSync(resolve(__dirname, '../../../../db/modules/archive-keep-v1.sql'), 'utf8');
     await admin(mod);
     await admin(mod);

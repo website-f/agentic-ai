@@ -181,11 +181,11 @@ export function ShortStaysPanel() {
   const F = (key: string, title: string, action: string, fields: Field[], fixed: Record<string, unknown> = {}) =>
     form === key ? <ActForm title={title} fields={fields} fixed={fixed} action={action} onDone={done} busy={act.busy} run={run} /> : null;
   return (
-    <section className="panel" style={{ marginBottom: 16 }}>
+    <section className="panel" data-anchor="short-stays" style={{ marginBottom: 16 }}>
       <div className="panel-head">
         <h3>Penginapan singkat / Short stays (homestay, Airbnb, staff stays)</h3>
       </div>
-      {!d.installed && <div className="notice">Short stays are not installed in this database yet (module short-stays-v1, run by the CEO).</div>}
+      {!d.installed && <div className="notice">Short stays are not switched on yet. Ask IT.</div>}
       <ErrorNotice error={act.error} />
       <Kpis>
         <Kpi label="Permohonan staf / Staff requests" value={t.staffRequestsWaiting} tone={t.staffRequestsWaiting ? 'warn' : 'ok'} />
@@ -246,7 +246,7 @@ export function ShortStaysPanel() {
                 <div className="small">
                   {k.ss.damages.map((x) => (
                     <div key={x.id}>
-                      Damage {x.id}: {x.what} RM{x.amount} — {x.reason}
+                      Damage {x.id}: {x.what} RM{x.amount}, {x.reason}
                       {x.claim ? ` · Airbnb claim by ${x.claim.deadline} ${x.claim.caseNo ? `(case ${x.claim.caseNo}, ${x.claim.outcome})` : ''}` : ''}
                       {x.staffUserId ? (x.ack ? ' · acknowledged' : ' · waiting for the staff member') : ''}
                     </div>
@@ -568,7 +568,7 @@ export function ShortStaysPanel() {
                   ))}
                 </tbody>
               </table>
-              {c.picked ? <span className="small">Chosen: {c.picked.name} — {c.picked.reason}</span> : d.role === 'director' && <button className="btn btn-sm" onClick={() => setForm(`pick:${c.id}`)}>Pilih / Pick</button>}
+              {c.picked ? <span className="small">Chosen: {c.picked.name}, {c.picked.reason}</span> : d.role === 'director' && <button className="btn btn-sm" onClick={() => setForm(`pick:${c.id}`)}>Pilih / Pick</button>}
               {F(`pick:${c.id}`, 'Pick who cleans', 'cleaner', [{ name: 'name', label: 'Option', type: 'select', options: c.options.map((o) => o.name) }, { name: 'reason', label: 'Reason' }], { id: c.id })}
             </div>
           ))}
@@ -715,7 +715,7 @@ export function StayRequestPanel() {
               .map((x) => (
                 <div key={x.id} className="card" style={{ padding: 6 }}>
                   <div>
-                    Kerosakan / Damage: {x.what} — RM{x.amount}. {x.reason}
+                    Kerosakan / Damage: {x.what}, RM{x.amount}. {x.reason}
                   </div>
                   <div className="small">{d.consent}</div>
                   <button className="btn btn-sm btn-primary" onClick={() => void run('ack', { id: r.id, damageId: x.id, consent: true }, 'Acknowledged')}>

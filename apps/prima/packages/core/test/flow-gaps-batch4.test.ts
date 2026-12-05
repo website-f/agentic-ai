@@ -101,6 +101,27 @@ describe('flow gaps batch 4: the hand-offs', () => {
     expect((await store.list('audit', {})).some((a) => a.action === 'roster.contract_end' && a.entityId === c.id)).toBe(true);
   });
 
+  it('a hired applicant pre-fills the new staff record and is linked when it is saved (3 Dec 2026)', async () => {
+    const { svc, store } = fresh('2026-10-26');
+    const hr = await svc.user('u-pwvsb-hr');
+    const cm = await svc.user('u-cm-arsh');
+    const v = await svc.raiseVacancy(cm, { companyId: 'co-arsh', title: 'Synthetic clerk', department: 'Admin', headcount: 1, reason: 'Synthetic vacancy', payFrom: 1800, payTo: 2100, category: 'staff' });
+    await svc.vacancyStep(await svc.user('u-fauzan'), v.id, 'ceo_approve', 'Approved');
+    await svc.vacancyStep(cm, v.id, 'sign', 'Signed');
+    const a = await svc.addApplicant(hr, v.id, { name: 'Synthetic joiner', email: 'joiner@example.test', source: 'other', appliedOn: '2026-10-26' });
+    const form = await svc.recordForm(hr, 'officeStaff', null, 'co-arsh');
+    const hire = {
+      staffNo: 'ARS-SYN-77', name: 'Synthetic joiner', jobTitle: 'Synthetic clerk', branchId: form.options.branchId[0][0], employmentType: 'permanent', hiredOn: '2026-11-01',
+      nationality: 'MY', idFull: '900101-14-5679', gender: 'F', dob: '1990-01-01', email: 'joiner@example.test', phone: '012-345 6780', bankName: 'Maybank', bankAccountFull: '1122 3344 5567', basicPay: 2000, payReason: 'Offer letter', status: 'active', fromApplicantId: a.id,
+    };
+    // Not hired yet: refused, nothing saved.
+    await expect(svc.saveRecord(hr, 'officeStaff', null, 'co-arsh', hire)).rejects.toThrow(/hired applicant/);
+    for (const st of ['shortlisted', 'interview', 'offered', 'hired'] as const) await svc.applicantStep(hr, a.id, st, st === 'interview' ? '' : 'Synthetic', st === 'interview' ? '2026-10-28T02:00:00Z' : undefined);
+    const p = (await svc.saveRecord(hr, 'officeStaff', null, 'co-arsh', hire)) as { id: string };
+    expect((await store.get('applicants', a.id))!.joined).toMatchObject({ personId: p.id, staffNo: 'ARS-SYN-77', startOn: '2026-11-01' });
+    await expect(svc.saveRecord(hr, 'officeStaff', null, 'co-arsh', { ...hire, staffNo: 'ARS-SYN-78', idFull: '900101-14-5670' })).rejects.toThrow(/waiting for a staff record/);
+  });
+
   it('a hired applicant is linked to the staff record HR added, once', async () => {
     const { ds, store, svc } = fresh('2026-10-26');
     const hr = await svc.user('u-pwvsb-hr');

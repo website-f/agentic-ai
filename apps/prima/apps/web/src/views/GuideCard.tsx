@@ -124,7 +124,7 @@ export function GuideCardView({ card, open: startOpen = false }: { card: GuideCa
               <Say text={n} />
             </p>
           ))}
-          <p className="muted">{L('Panduan sahaja; tiada apa disimpan dari sini.', 'Guidance only; nothing is saved from here.')}</p>
+          <Help className="muted"><Say text={{ bm: 'Panduan sahaja; tiada apa disimpan dari sini.', en: 'Guidance only; nothing is saved from here.' }} /></Help>
         </div>
       )}
     </article>

@@ -37,6 +37,9 @@ function time(v: unknown, name: string): string {
 function optTime(v: unknown, name: string): string | null {
   return v == null || v === '' ? null : time(v, name);
 }
+function bad(message: string): never {
+  throw new BadRequestException(message);
+}
 function obj(v: unknown, name: string): Record<string, unknown> {
   if (typeof v !== 'object' || v === null || Array.isArray(v)) throw new BadRequestException(`${name} is missing`);
   return v as Record<string, unknown>;
@@ -46,6 +49,12 @@ function obj(v: unknown, name: string): Record<string, unknown> {
 @Controller('api')
 export class RosterController {
   constructor(private db: Db) {}
+
+  /** Sites whose roster the caller may open, for the Guard roster screen (staff walkthrough, 1 Dec 2026). */
+  @Get('roster/site-list')
+  siteList(@UserId() uid: string, @Query('companyId') companyId?: string) {
+    return this.db.asUser(uid, (svc, u) => svc.rosterSites(u, id(companyId ?? '', 'companyId')));
+  }
 
   @Get('roster/sites/:siteId')
   board(@UserId() uid: string, @Param('siteId') siteId: string, @Query('month') m?: string) {
@@ -71,6 +80,7 @@ export class RosterController {
         planned: status(d.planned),
         plannedStart: optTime(d.plannedStart, `days[${i}].plannedStart`),
         plannedEnd: optTime(d.plannedEnd, `days[${i}].plannedEnd`),
+        shiftCode: d.shiftCode == null || d.shiftCode === '' ? null : typeof d.shiftCode === 'string' && /^[A-Z][A-Z0-9]{0,3}$/.test(d.shiftCode) ? d.shiftCode : bad(`days[${i}].shiftCode must be a shift code`),
       };
     });
     return this.db.asUser(uid, (svc, u) => svc.saveRosterDraft(u, id(siteId, 'siteId'), month(m), { days, changeReason: text(b.changeReason, 'changeReason') }));
@@ -135,12 +145,26 @@ export class RosterController {
   }
 
   @Post('roster/sites/:siteId/months/:month/proposal')
-  proposal(@UserId() uid: string, @Param('siteId') siteId: string, @Param('month') m: string, @Body() b: { pattern?: unknown; personIds?: unknown }) {
+  proposal(@UserId() uid: string, @Param('siteId') siteId: string, @Param('month') m: string, @Body() b: { pattern?: unknown; personIds?: unknown; teams?: unknown; teamOf?: unknown; restDayOf?: unknown }) {
     const pattern = b.pattern;
-    if (pattern !== '5on2off' && pattern !== '6on1off') throw new BadRequestException('pattern must be 5on2off or 6on1off');
+    if (pattern !== '5on2off' && pattern !== '6on1off' && pattern !== '4on2off') throw new BadRequestException('pattern must be 5on2off, 6on1off or 4on2off');
     if (!Array.isArray(b.personIds) || b.personIds.length > 200) throw new BadRequestException('personIds must be a list (at most 200)');
     const personIds = b.personIds.map((p, i) => id(p, `personIds[${i}]`));
-    return this.db.asUser(uid, (svc, u) => svc.proposeRosterMonth(u, id(siteId, 'siteId'), month(m), { pattern, personIds }));
+    if (b.teams != null && b.teams !== 'fixed' && b.teams !== 'swap_weekly') throw new BadRequestException('teams must be fixed or swap_weekly');
+    const pairs = (v: unknown, name: string, ok: (x: unknown) => boolean) => {
+      if (v == null) return {};
+      if (typeof v !== 'object' || Array.isArray(v) || Object.keys(v).length > 200) throw new BadRequestException(`${name} must be a map of guards (at most 200)`);
+      const out: Record<string, unknown> = {};
+      for (const [k, x] of Object.entries(v as Record<string, unknown>)) {
+        if (!ok(x)) throw new BadRequestException(`${name} has a value that is not allowed`);
+        out[id(k, name)] = x;
+      }
+      return out;
+    };
+    const teamOf = pairs(b.teamOf, 'teamOf', (x) => typeof x === 'string' && /^[A-Z][A-Z0-9]{0,3}$/.test(x)) as Record<string, string>;
+    const restDayOf = pairs(b.restDayOf, 'restDayOf', (x) => Number.isInteger(x) && (x as number) >= 0 && (x as number) <= 6) as Record<string, number>;
+    const teams = (b.teams ?? 'fixed') as 'fixed' | 'swap_weekly';
+    return this.db.asUser(uid, (svc, u) => svc.proposeRosterMonth(u, id(siteId, 'siteId'), month(m), { pattern, personIds, teams, teamOf, restDayOf }));
   }
 
   @Post('roster/sites/:siteId/allowances')

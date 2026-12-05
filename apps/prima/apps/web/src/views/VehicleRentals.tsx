@@ -64,7 +64,7 @@ export function VehicleRentalsPanel() {
         <Kpis>
           <Kpi label="Known rent" value={rm(data.total.known)} tone={data.total.unknownBills ? 'warn' : 'ok'} note={data.total.unknownBills ? `plus ${data.total.unknownBills} bill(s) Unknown` : 'all known'} />
         </Kpis>
-        <div className="table-wrap">
+        <div className="table-wrap" tabIndex={0}>
           <table className="table">
             <thead>
               <tr>

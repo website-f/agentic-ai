@@ -34,7 +34,7 @@ Third audit, item 2. Fauzan answered "Build" on 5 Nov 2026. The ask: guards sign
    - A second press within 10 minutes updates the location; it does not raise a second alarm.
    - If the roster cannot place the guard, the alarm says the site is unknown.
 
-The rule is `OPS-GUARD-PHONE` in `packages/core/src/rules.ts`. The heartbeat (60 s) and offline (5 min) numbers follow the JA requirements. **All the other numbers are PROPOSED:** code life, session length, lock, duty margin, SOS repeat and keeping readings 90 days.
+The rule is `OPS-GUARD-PHONE` in `packages/core/src/rules.ts`. The heartbeat (60 s) and offline (5 min) numbers follow the JA requirements. **All the other numbers are PROPOSED:** code life, session length, lock, duty margin and SOS repeat. Readings are kept 12 months, longer under an open hold (Fauzan, 1 Dec 2026; see `docs/LOCATION_HOLDS.md`).
 
 ## Where
 
@@ -69,7 +69,10 @@ The Guard phones tab shows one small map per site above the list. Prima draws it
 - an amber edge on a dot that is outside the area by more than the phone's own stated accuracy, also shown as "Outside the site area" on the list;
 - an open SOS as a red ring.
 
-No outside map service is called, so no guard's location leaves Prima. There are no streets or buildings on it. Readings with no site, or a site whose location is not set, are counted but not drawn. Off duty there is no location, so nothing is drawn.
+Street map (Fauzan, 2 Dec 2026: "Can we use open map?"): OpenStreetMap's street pictures of each site's area sit under the drawing, with the credit "© OpenStreetMap contributors". The office browser fetches only those pictures from tile.openstreetmap.org; the guards' readings stay in Prima and Prima draws them on top. **Plain drawing** turns the street map off on that browser (no outside call at all). OpenStreetMap's free server is for testing and light use; before a CMS screen runs it all day, switch to a paid or own tile service (for example Azure Maps). Readings with no site, or a site whose location is not set, are counted but not drawn. Off duty there is no location, so nothing is drawn. Fauzan's review (2 Dec 2026): **Plain drawing is the default for real sites**. The street map is offered only when the
+API names an approved or self-hosted tile service (`CMS_MAP_TILE_URL`, https with `{z}/{x}/{y}`; the public
+OpenStreetMap server is refused), and then each site's view is fixed to its clock-in area, so the map pictures asked for
+never follow live readings or SOS. IT adds the tile host to the web's `img-src` before switching it on.
 
 ## Not proved / open
 
@@ -77,3 +80,10 @@ No outside map service is called, so no guard's location leaves Prima. There are
 - A browser keeps the heartbeat only while the screen is open. The phone app for the locked-screen heartbeat will be built by Fitri, not in this PR (Fauzan, 5 Nov 2026). It can use the same `/api/guard-phone` routes.
 - Guard sign-ins are made in bulk per company with `apps/api/src/guard-logins.ts` (A12), run by IT on the server.
 - Patrol checkpoints are still tapped on the site device (NFC). The phone's location is not used as patrol proof.
+
+## Leave on the guard's own phone (Fauzan, 2 Dec 2026)
+
+Signed in with face and PIN, the guard presses Ask for leave on the duty screen: it shows annual and sick days left and
+the last requests, and the usual leave form (sick leave needs the MC photo). The signed-in session stands in for the site
+device's face check, so the guard asks only for themselves; the request is marked "own phone, signed in with face" and
+the OM decides as usual (guard leave stops at the company head). Routes: `GET` and `POST /api/guard-phone/me/leave`.

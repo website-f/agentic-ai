@@ -31,16 +31,16 @@ export function ItExtractionView({userId,onReview,reviewDisabled=false}:{userId:
    <div className="k-card-foot"><button className="btn" onClick={()=>session.cancel()}>Clear preview / cancel</button><button className="btn btn-primary" disabled={!ready||!s.consent||s.busy||!s.text.trim()||[...s.text].length>8000} onClick={()=>void session.extract()}>Generate AI preview</button></div>
   </section>
   {s.preview&&<section className="k-card" aria-label="Extracted proposal">
-   <div className="k-card-head"><div className="k-card-title"><h2>Review proposed fields</h2><p>{s.preview.rows.length} proposal{s.preview.rows.length===1?'':'s'} · nothing saved</p></div>{onReview&&<div className="k-card-actions"><button className="btn btn-primary" disabled={reviewDisabled||s.busy||s.preview.rows.length===0||s.preview.rows.length>20} onClick={()=>onReview(s.preview!,s.edits)}>Review with Arisha — local only</button></div>}</div>
+   <div className="k-card-head"><div className="k-card-title"><h2>Review proposed fields</h2><p>{s.preview.rows.length} proposal{s.preview.rows.length===1?'':'s'} · nothing saved</p></div>{onReview&&<div className="k-card-actions"><button className="btn btn-primary" disabled={reviewDisabled||s.busy||s.preview.rows.length===0||s.preview.rows.length>20} onClick={()=>onReview(s.preview!,s.edits)}>Review with Arisha, local only</button></div>}</div>
    <div className="k-card-body ix-stack">
    <p className="ix-meta">Nothing saved. Quotes show where a value came from, not whether it is true. Edits below are local and unvalidated; no approval or import button is available.</p>
    <p className="ix-meta ix-wrap">Source fingerprint: {s.preview.source.sha256}</p>
-   {s.preview.rows.length===0&&<p className="empty">No supported rows extracted. This is not proof that the source contains no work.</p>}
+   {s.preview.rows.length===0&&<p className="empty">No rows could be read. The file may still hold work; check it by eye.</p>}
    {s.preview.rows.map(row=><fieldset key={row.row} className="ix-proposal"><legend>Proposal {row.row}</legend>
     {row.errors.length>0&&<p role="alert" className="notice" data-tone="crit">Needs correction: {row.errors.join(', ')}</p>}
     {Object.entries(row.fields).map(([field,evidence])=>{const key=`${row.row}:${field}`;const edited=Object.hasOwn(s.edits,key);return <div key={field} className="ix-proposal-field">
      <label className="field"><span className="label">{field}</span><textarea className="input" rows={field==='detail'?3:1} value={edited?s.edits[key]:evidence.raw??''} onChange={e=>session.edit(row.row,field,e.target.value)}/></label>
-     <p className="ix-meta ix-wrap">{evidence.raw===null?'No supporting source found; do not guess.':<>Original evidence [{evidence.start}–{evidence.end}]: <q>{evidence.raw}</q></>}{edited?' Edited locally — evidence has not been updated or revalidated.':''}</p>
+     <p className="ix-meta ix-wrap">{evidence.raw===null?'No supporting source found; do not guess.':<>Original evidence [{evidence.start}–{evidence.end}]: <q>{evidence.raw}</q></>}{edited?' Edited locally, evidence has not been updated or revalidated.':''}</p>
     </div>;})}
     {row.warnings.length>0&&<p className="ix-meta">{row.warnings.join(', ')}</p>}
    </fieldset>)}

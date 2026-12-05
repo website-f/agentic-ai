@@ -629,7 +629,7 @@ export class WebsiteService {
       user,
       admin: user.opsTier === 'ceo',
       tech: it && user.itRole === 'lead',
-      proxy: it && user.itRole === 'manager' && RULES.pilot.value.on,
+      proxy: it && user.itRole === 'manager' && RULES.pilot.value.on && RULES.pilot.value.shortcuts,
       itHead: it && (user.itRole === 'manager' || user.itRole === 'lead'),
       it,
       group: isGroupLeader(user),

@@ -21,11 +21,10 @@ export function CosCoverPanel() {
       </div>
       {!data.installed && (
         <div className="muted small" style={{ padding: '8px 12px' }}>
-          Handing work over needs the database module cos-cover-v1 (run by the CEO). Until then the Deputy still covers while the Chief of Staff is on
-          approved leave.
+          Handing work over is not switched on yet. The Deputy still covers while the Chief of Staff is on approved leave.
         </div>
       )}
-      <div className="table-wrap">
+      <div className="table-wrap" tabIndex={0}>
         <table>
           <thead>
             <tr>

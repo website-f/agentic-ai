@@ -319,3 +319,78 @@ describe('L3.3 customer receipts and L7 who sees what', () => {
     expect(await svc.financeSqlPosting.exceptionCount(coo)).toBe(1); // the knock-off by hand for the bill it pays
   });
 });
+
+describe('upload file first (Fauzan, 1 Dec 2026: "Sql we use upload document first in test")', () => {
+  /** Codes checked and the book confirmed, but posting and the API switch stay off. */
+  async function codesOnly(svc: PrimaService, F: () => FinStatusT) {
+    const [de, dep] = await who(svc, 'u-fin-t1-de1', 'u-fin-t1-dep');
+    setUp(F());
+    await svc.financeSqlPosting.codeAction(de, T1, 'payeeCode', { payeeId: PAYEE, code: '400-S001' });
+    await svc.financeSqlPosting.codeAction(dep, T1, 'payeeCodeCheck', { payeeId: PAYEE, comment: 'Matches the SQL supplier list' });
+  }
+
+  it('with posting off, the file holds vouchers whose codes are checked and leaves out the rest with the reason', async () => {
+    const { svc, F, ds } = fresh();
+    const de = await svc.user('u-fin-t1-de1');
+    const a = await release(svc, F, 1200.5);
+    let r = await svc.financeSqlPosting.uploadFile(de, T1, 'GL_PV');
+    expect(r.included).toBe(0);
+    expect(r.skipped.find((x) => x.ourRef === `PRIMA-${a}-r1`)!.reasons.join(' ')).toMatch(/SQL Account code|SQL Account set-up/);
+    await codesOnly(svc, F);
+    r = await svc.financeSqlPosting.uploadFile(de, T1, 'GL_PV');
+    expect(r.included).toBe(1);
+    expect(r.total).toBe(1200.5);
+    const lines = r.csv.trim().split('\r\n');
+    expect(lines[0]).toContain('"DocRef1"');
+    expect(lines[1]).toContain(`"PRIMA-${a}-r1"`);
+    expect(lines[1]).toContain('"400-S001"');
+    expect(lines[1]).toContain('"1200.50"');
+    expect(r.fileName).toMatch(/^prima-payment-vouchers-.*\.csv$/);
+    // Nothing changed: the job still waits, the switch is still off.
+    expect(ds.sqlPostings.find((j) => j.sourceId === a)!.status).toBe('not_ready');
+    expect(F().sqlPosting?.on ?? false).toBe(false);
+    await expect(svc.financeSqlPosting.uploadFile(de, T1, 'AP_PI')).rejects.toThrow(/Pick payment vouchers/);
+  });
+
+  it('a pasted listing marks the uploaded voucher posted once; a second line or a different amount goes to Finance', async () => {
+    const { svc, F, ds, jobs } = fresh();
+    const de = await svc.user('u-fin-t1-de1');
+    const a = await release(svc, F, 300);
+    const b = await release(svc, F, 400);
+    const c = await release(svc, F, 500);
+    await codesOnly(svc, F);
+    const csv = [`PV-00101,2026-09-18,300.00,PRIMA-${a}-r1`, `PV-00102,2026-09-18,400.00,PRIMA-${b}-r1`, `PV-00103,2026-09-18,400.00,PRIMA-${b}-r1`, `PV-00104,2026-09-18,555.00,PRIMA-${c}-r1`].join('\n');
+    const r = await svc.financeSqlPosting.pasteListing(de, T1, csv);
+    expect(r.uploaded).toBe(1);
+    const ja = jobs().find((j) => j.sourceId === a)!;
+    expect(ja).toMatchObject({ status: 'posted', sqlDocNo: 'PV-00101' });
+    expect(F().payments!.find((p) => p.id === a)!.sqlPost?.docNo).toBe('PV-00101');
+    expect(jobs().find((j) => j.sourceId === b)!.status).toBe('not_ready');
+    expect(jobs().find((j) => j.sourceId === c)!.status).toBe('not_ready');
+    const diffs = ds.sqlPostingExceptions.filter((e) => e.kind === 'differs');
+    expect(diffs.length).toBe(2);
+    expect(diffs.every((e) => e.origin === 'pasted_export')).toBe(true);
+    // The paid bill still needs its knock-off by hand.
+    expect(ds.sqlPostingExceptions.some((e) => e.kind === 'knock_off' && e.jobId === ja.id)).toBe(true);
+    // Pasting the same listing again changes nothing more and the posted job is not in the next file.
+    const again = await svc.financeSqlPosting.pasteListing(de, T1, csv);
+    expect(again.uploaded).toBe(0);
+    const file = await svc.financeSqlPosting.uploadFile(de, T1, 'GL_PV');
+    expect(file.csv).not.toContain(`PRIMA-${a}-r1`);
+  });
+
+  it('only Finance of the company, the Finance Director and the CEO get the file', async () => {
+    const { svc } = fresh();
+    const [coo, t2, fd] = await who(svc, 'u-coo', 'u-fin-t2-lead', 'u-fd');
+    await expect(svc.financeSqlPosting.uploadFile(coo, T1, 'GL_PV')).rejects.toBeInstanceOf(AccessDenied);
+    await expect(svc.financeSqlPosting.uploadFile(t2, T1, 'GL_PV')).rejects.toThrow();
+    expect((await svc.financeSqlPosting.uploadFile(fd, T1, 'GL_PV')).included).toBe(0);
+  });
+
+  it('a cell that a spreadsheet would run as a formula is kept as text', async () => {
+    const { sqlUploadCsv } = await import('../src');
+    const csv = sqlUploadCsv('GL_PV', [{ docType: 'GL_PV', companyId: T1, book: BOOK, date: '2026-09-18', payee: '=HYPERLINK("x")', payeeCode: '400-S001', bankCode: '310-000', amount: 10, description: '+cmd', bankRef: '', paysSqlDoc: null, ourRef: 'PRIMA-p-r1' }]);
+    expect(csv).toContain(`"'=HYPERLINK(""x"")"`);
+    expect(csv).toContain(`"'+cmd"`);
+  });
+});

@@ -581,6 +581,8 @@ export interface PlannerGateway {
     dueAt: string;
     done: boolean;
     assigneeEmail: string | null;
+    /** The assignee's Microsoft account object id (their Entra link); null when the person is not linked. */
+    assigneeOid?: string | null;
     planId: string;
     taskId: string | null;
   }): Promise<{ taskId: string }>;

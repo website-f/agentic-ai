@@ -4,7 +4,7 @@ import { Named } from '../named';
 import { useState } from 'react';
 import { api } from '../api';
 import { useRouteTab } from '../App';
-import { Chip, ErrorNotice, Kpi, useAction, useLoad } from '../ui';
+import { Chip, ErrorNotice, Kpi, useAction, useLoad, statusWord } from '../ui';
 import { Kpis } from '../kpis';
 
 /**
@@ -64,7 +64,7 @@ const ST: Record<string, string> = {
   done: 'Siap',
   landlord: 'Tuan rumah',
 };
-const st = (x: string) => ST[x] ?? x;
+const st = (x: string) => ST[x] ?? statusWord(x);
 const STEP_BM: Record<string, string> = {
   originPic: 'PIC tapak asal setuju lepaskan',
   newPic: 'PIC tapak baru setuju terima',
@@ -152,6 +152,27 @@ function MoveSteps({ m, role, busy, go }: { m: AnyRec & { newArrival?: boolean }
   return null;
 }
 
+/**
+ * Workflow recheck M5 (2 Dec 2026): moves Prima received that JA still shows at the old place after 24 hours, and
+ * workers JA moved without a move approved in Prima. FWM explains each; nothing is changed here.
+ */
+function JaMoveDifferences() {
+  const { data } = useLoad(() => api.fwHostelJa(), []);
+  if (!data || !data.length) return null;
+  return (
+    <details className="notice" data-tone="warn" data-ja-move-differences>
+      <summary>JA and Prima differ for {data.length} worker{data.length === 1 ? '' : 's'}</summary>
+      <div className="list">
+        {data.map((x, i) => (
+          <div key={`${x.staffNo}-${i}`} className="list-item small" style={{ display: 'block' }}>
+            <strong>{x.staffNo}</strong>: {x.what}. JA: {x.ja}. Prima: {x.prima}.
+          </div>
+        ))}
+      </div>
+    </details>
+  );
+}
+
 export function FwHostelPanel() {
   const v = useLoad(() => api.fwHostel(), []);
   const act = useAction();
@@ -179,6 +200,7 @@ export function FwHostelPanel() {
         <h3>Hostel pekerja asing / Foreign worker hostels</h3>
       </div>
       <ErrorNotice error={act.error} />
+      {role === 'fwm' && <JaMoveDifferences />}
       <Kpis>
         {'movesWaiting' in t && <Kpi label="Pindah menunggu / Moves waiting" value={t.movesWaiting} tone={t.movesWaiting ? 'warn' : 'ok'} />}
         {'movesNotClosed24h' in t && <Kpi label="Belum ditutup 24 j" value={t.movesNotClosed24h} tone={t.movesNotClosed24h ? 'crit' : 'ok'} />}

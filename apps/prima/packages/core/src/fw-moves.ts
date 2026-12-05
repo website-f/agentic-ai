@@ -3,8 +3,9 @@
 // damage / loss (BKK), maintenance (BP) and the monthly visit report (BRB). The service checks who may act on every
 // call; the screens only show what the service allows. Made-up data only in tests.
 import { actsAsOpsDirector, isOgm, isOpsDirector } from './ops-access';
-import { AccessDenied, isGroupLeader } from "./access";
+import { AccessDenied, isGroupLeader, actsAsCoo } from "./access";
 import { BadRequest, NotFound } from "./service";
+import { RULES } from "./rules";
 import type { PrimaService } from "./service";
 import type { Store } from "./store";
 import { addDays, daysBetween } from "./time";
@@ -42,9 +43,10 @@ export interface FwHostelSettings {
 
 export const FW_HOSTEL_DEFAULTS: Omit<FwHostelSettings, 'history'> = {
   id: 'fw-hostel',
-  moveLeadWorkingDays: 3,
+  // Read from rule FWM-MOVE, so the rule is the one place the number lives (second recheck, 3 Dec 2026).
+  moveLeadWorkingDays: RULES.fwmMove.value.noticeWorkingDays,
   moveStepDays: { pic: 1, fwm: 1, approve: 1 },
-  closeRemindHours: 24,
+  closeRemindHours: RULES.fwmMove.value.closeRemindHours,
   closeEscalateHours: 48,
   checkDays: { weekly: 7, monthly: 30, audit: 182, sweep: 90 },
   damageReportHours: 24,
@@ -334,7 +336,7 @@ export function fwHostelRole(user: User): FwHostelRole | null {
   if (user.opsTier === 'om') return 'om';
   if (user.role === 'company_manager' || user.role === 'admin_exec') return 'company';
   if (isOpsDirector(user) || isOgm(user)) return 'sector';
-  if (user.opsTier === 'coo' || user.opsTier === 'ceo') return 'coo';
+  if (actsAsCoo(user) || user.opsTier === 'ceo') return 'coo';
   if (isGroupLeader(user)) return 'leader';
   if (user.department === 'audit') return 'act';
   if (user.department === 'asset') return 'asset';
@@ -462,7 +464,7 @@ export class FwMoveService {
     return !this.store.hasTable || (await this.store.hasTable(t));
   }
   private async need(t: 'fwMoves' | 'hostelNeeds' | 'hostelRecs') {
-    if (!(await this.installed(t))) throw new BadRequest('Hostel moves and needs are not installed in this database yet (module fw-moves-v1, run by the CEO).');
+    if (!(await this.installed(t))) throw new BadRequest('Hostel moves and needs are not switched on yet. Ask IT (module fw-moves-v1).');
   }
 
   async settings(): Promise<FwHostelSettings> {
@@ -1617,25 +1619,25 @@ export class FwMoveService {
   }
 
   /** Do today items: overdue checks for the OM, steps waiting on the user, moves not closed, late repairs. */
-  async homeItems(user: User): Promise<{ tone: 'warn' | 'crit'; tag: string; title: string; detail: string; go: { view: 'hostels' } }[]> {
+  async homeItems(user: User): Promise<{ tone: 'warn' | 'crit'; tag: string; title: string; detail: string; go: { view: 'hostels'; anchor: string } }[]> {
     const role = fwHostelRole(user);
     if (!role || role === 'act' || role === 'leader') return [];
     if (!(await this.installed('fwMoves')) || !(await this.installed('hostelRecs'))) return [];
     const b = await this.board(user).catch(() => null);
     if (!b) return [];
-    const out: { tone: 'warn' | 'crit'; tag: string; title: string; detail: string; go: { view: 'hostels' } }[] = [];
+    const out: { tone: 'warn' | 'crit'; tag: string; title: string; detail: string; go: { view: 'hostels'; anchor: string } }[] = [];
     if ('moves' in b && Array.isArray(b.moves))
       for (const r of b.moves as { move: FwMove; canSign: FwMoveStep[]; notClosedHours: number }[]) {
-        if (r.canSign.length) out.push({ tone: 'warn', tag: 'Hostel move', title: `${FW_MOVE_STEP_LABEL[r.canSign[0]]}: ${r.move.workers.length} worker(s)`, detail: `Start ${r.move.startOn}`, go: { view: 'hostels' } });
+        if (r.canSign.length) out.push({ tone: 'warn', tag: 'Hostel move', title: `${FW_MOVE_STEP_LABEL[r.canSign[0]]}: ${r.move.workers.length} worker(s)`, detail: `Start ${r.move.startOn}`, go: { view: 'hostels', anchor: 'fw-hostels' } });
         const ml = (r as { moveLate?: ReturnType<typeof moveDoneLate> }).moveLate;
-        if (ml && role === 'om') out.push({ tone: 'crit', tag: 'Hostel move', title: `Move not done ${ml.days} working day(s) after approval`, detail: `Target ${ml.target} working days. ${r.move.workers.length} worker(s)`, go: { view: 'hostels' } });
-        if (ml?.escalate && role === 'sector') out.push({ tone: 'crit', tag: 'Hostel move', title: `Move still not done ${ml.days} working day(s) after approval`, detail: r.move.id, go: { view: 'hostels' } });
-        if (role === 'fwm' && r.notClosedHours >= 24) out.push({ tone: 'crit', tag: 'Hostel move', title: `Close the move in JA and Prima (${r.notClosedHours} h since receipt)`, detail: r.move.id, go: { view: 'hostels' } });
+        if (ml && role === 'om') out.push({ tone: 'crit', tag: 'Hostel move', title: `Move not done ${ml.days} working day(s) after approval`, detail: `Target ${ml.target} working days. ${r.move.workers.length} worker(s)`, go: { view: 'hostels', anchor: 'fw-hostels' } });
+        if (ml?.escalate && role === 'sector') out.push({ tone: 'crit', tag: 'Hostel move', title: `Move still not done ${ml.days} working day(s) after approval`, detail: r.move.id, go: { view: 'hostels', anchor: 'fw-hostels' } });
+        if (role === 'fwm' && r.notClosedHours >= 24) out.push({ tone: 'crit', tag: 'Hostel move', title: `Close the move in JA and Prima (${r.notClosedHours} h since receipt)`, detail: r.move.id, go: { view: 'hostels', anchor: 'fw-hostels' } });
       }
     if (role === 'om' && 'hostels' in b)
       for (const h of b.hostels as { hostel: { name: string }; checks: { weeklyLate: boolean; monthlyLate: boolean } }[]) {
-        if (h.checks.weeklyLate) out.push({ tone: 'warn', tag: 'Hostel check', title: `Weekly check overdue: ${h.hostel.name}`, detail: 'Clean, safe, things working, 2 photos', go: { view: 'hostels' } });
-        if (h.checks.monthlyLate) out.push({ tone: 'warn', tag: 'Hostel check', title: `Monthly visit overdue: ${h.hostel.name}`, detail: 'Inventory and visit report', go: { view: 'hostels' } });
+        if (h.checks.weeklyLate) out.push({ tone: 'warn', tag: 'Hostel check', title: `Weekly check overdue: ${h.hostel.name}`, detail: 'Clean, safe, things working, 2 photos', go: { view: 'hostels', anchor: 'fw-hostels' } });
+        if (h.checks.monthlyLate) out.push({ tone: 'warn', tag: 'Hostel check', title: `Monthly visit overdue: ${h.hostel.name}`, detail: 'Inventory and visit report', go: { view: 'hostels', anchor: 'fw-hostels' } });
       }
     return out.slice(0, 20);
   }

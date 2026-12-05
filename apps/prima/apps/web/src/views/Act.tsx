@@ -25,6 +25,7 @@ import { useLang } from '../i18n';
 import '../styles/gov.css';
 import { useRouteTab } from '../App';
 import { SopHelp } from '../sop/SopHelp';
+import { takeScreenTab } from '../screenTarget';
 
 /** Read-only guide card for the task in front of this person (BM with English); names only people on the record. */
 function GuideCard({ kind, ctx }: { kind: ActGuideKind | null; ctx: ActGuideCtx }) {
@@ -132,7 +133,9 @@ function ActTable<T>(p: {
 
 export function ActView() {
   const { data, error } = useLoad(() => api.actBoard(), []);
-  const [tab, setTab] = useRouteTab<Tab | ''>('', ACT_TABS);
+  // A Home to-do line can ask for a tab (upstream #243); a #view/tab link still wins.
+  const [screenTab] = useState(() => takeScreenTab<Tab>('act'));
+  const [tab, setTab] = useRouteTab<Tab | ''>(screenTab ?? '', ACT_TABS);
   const [prefill, setPrefill] = useState<Prefill>(null);
   const [drawer, setDrawer] = useState<'' | 'finding' | 'audit'>('');
   if (error)
@@ -205,8 +208,8 @@ export function ActView() {
         }
       >
         <p className="notice" data-tone="info">
-          Test data. Due dates, escalation steps and audit frequency confirmed by Fauzan, 27 Oct 2026. Both teams cover every workflow (Fauzan, 2 Nov 2026).
-          Follow-up timing is a proposal.
+          Test data. Due dates, escalation steps and audit frequency confirmed by the CEO. Both teams cover every workflow. Follow-up timing is a
+          proposal.
         </p>
       </PageHead>
       <Stats>
@@ -2116,9 +2119,8 @@ function Fraud({ data }: { data: ActBoard }) {
         }
       >
         <p className="gv-card-intro">
-          Fixed checks on records Prima already keeps (rule {data.fraudRule.id}; dated checks look back {data.fraudRule.value.lookBackDays} days). A match or
-          pattern is a reason for a person in ACT to check the records, never proof and never an accusation. Only ACT sees this tab. Prima makes no decision about
-          any person; any outcome is a human decision after verification.
+          Fixed checks on records Prima already keeps; dated checks look back {data.fraudRule.value.lookBackDays} days. A match is for ACT to check, not proof.
+          Only ACT sees this tab.
         </p>
         {!data.anomalies.length && <Empty title="No checks set." />}
         <ul className="gv-list">

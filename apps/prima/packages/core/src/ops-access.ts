@@ -1,4 +1,4 @@
-import { GOV_OPS_COMPANY_ID } from "./access";
+import { GOV_OPS_COMPANY_ID, actsAsCoo } from "./access";
 import { PRIVATE_OPS_COMPANY_ID } from "./access";
 import { accessClosed } from "./access";
 import { isGroupLeader } from "./access";
@@ -80,7 +80,7 @@ export function isOpsDirector(user: User): boolean {
  */
 export function actsAsOpsDirector(user: User): boolean {
   if (isOpsDirector(user)) return true;
-  return user.role === 'pwvsb_officer' && user.opsTier === 'coo' && !user.integration && !user.accessClosedFrom;
+  return user.role === 'pwvsb_officer' && actsAsCoo(user) && !user.integration && !user.accessClosedFrom;
 }
 
 function sideOm(u: User, sector: 'government' | 'private', today: IsoDate): boolean {
@@ -119,7 +119,7 @@ export function canSetManagementFee(u: User): boolean {
 
 /** Whose management fee bills a person sees: Finance, the COO and the CEO both; the OGM Goodwill's; the Operations Director Sasa Team's. */
 export function managementFeeBillScope(u: User): OpsCompanyId[] {
-  if (canSetManagementFee(u) || (u.role === 'pwvsb_officer' && u.opsTier === 'coo' && !u.integration)) return [GOV_OPS_COMPANY_ID, PRIVATE_OPS_COMPANY_ID];
+  if (canSetManagementFee(u) || (u.role === 'pwvsb_officer' && actsAsCoo(u))) return [GOV_OPS_COMPANY_ID, PRIVATE_OPS_COMPANY_ID];
   if (isOgm(u)) return [GOV_OPS_COMPANY_ID];
   if (isOpsDirector(u)) return [PRIVATE_OPS_COMPANY_ID];
   return [];
@@ -178,7 +178,7 @@ registerRollout('private_ops', 'Private Operations (Sasa Team)', inPrivateOpsRol
  * Finance Director, the CEO and the COO.
  */
 export function canSeeAllManagementFeeBills(u: User): boolean {
-  return canSetManagementFee(u) || (u.role === 'pwvsb_officer' && u.opsTier === 'coo' && !u.integration);
+  return canSetManagementFee(u) || (u.role === 'pwvsb_officer' && actsAsCoo(u));
 }
 
 /**
@@ -189,7 +189,7 @@ export function vehicleRentalRole(u: User): 'transport' | 'setter' | 'monitor' |
   if (u.integration) return null;
   if (u.role === 'pwvsb_officer' && u.department === 'transport') return 'transport';
   if (canSetManagementFee(u)) return 'setter';
-  if ((u.role === 'pwvsb_officer' && u.opsTier === 'coo') || isOgm(u)) return 'monitor';
+  if ((u.role === 'pwvsb_officer' && actsAsCoo(u)) || isOgm(u)) return 'monitor';
   return null;
 }
 
@@ -201,7 +201,7 @@ export function vehicleRentalRole(u: User): 'transport' | 'setter' | 'monitor' |
 export function vehicleUsageRole(u: User): 'transport' | 'monitor' | 'view' | null {
   if (u.integration) return null;
   if (u.role === 'pwvsb_officer' && u.department === 'transport') return 'transport';
-  if ((u.role === 'pwvsb_officer' && u.opsTier === 'coo') || isOgm(u)) return 'monitor';
+  if ((u.role === 'pwvsb_officer' && actsAsCoo(u)) || isOgm(u)) return 'monitor';
   if (isGroupLeader(u)) return 'view';
   return null;
 }

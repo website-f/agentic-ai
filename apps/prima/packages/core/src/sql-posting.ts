@@ -539,3 +539,43 @@ export async function sqlCloseBlockers(tx: Store, companyId: Id): Promise<string
   const open = (await tx.list('sqlPostingExceptions', { companyId: [companyId] })).filter((e) => e.companyId === companyId && e.status !== 'checked');
   return open.length ? [`${open.length} SQL Account link exception(s) not explained and checked (Finance > Checks > SQL Account link).`] : [];
 }
+
+// ---------- Upload file (Fauzan, 1 Dec 2026: "Sql we use upload document first in test") ----------
+
+/**
+ * While the office connector is not running, Finance downloads the waiting payment vouchers or customer payments as
+ * a file and imports it into the SQL Account test book with SQL Account's own import. The column names follow SQL
+ * Account's document fields and are TO CHECK against SQL's import template; Finance maps them in the import screen.
+ * Prima's reference goes in DocRef1 so that the pasted listing finds each document again.
+ */
+export const SQL_UPLOAD_COLUMNS: Record<'GL_PV' | 'AR_PM', string[]> = {
+  GL_PV: ['DocDate', 'Code', 'CompanyName', 'Description', 'PaymentMethod', 'Amount', 'ChequeNumber', 'DocRef1', 'PaysDoc', 'Book'],
+  AR_PM: ['DocDate', 'Code', 'CompanyName', 'PaymentMethod', 'Amount', 'KnockOffDoc', 'Description', 'DocRef1', 'Book'],
+};
+
+/** What still stops a job going into the upload file: the same checks as posting, except the switches and the API. */
+export function sqlUploadReasons(f: FinStatus, job: Pick<SqlPostingJob, 'docType' | 'book' | 'payload'>): string[] {
+  const on: FinStatus = { ...f, sqlPosting: { on: true, docTypes: { [job.docType]: true }, changes: [] } };
+  return sqlJobReasons(on, job, { enabled: true, posterInstalled: true }).filter((r) => !/API access is not confirmed/.test(r));
+}
+
+/** One CSV cell: quoted, and text that a spreadsheet would run as a formula is kept as text. */
+function cell(v: string | number | null | undefined, text = true): string {
+  let s = v === null || v === undefined ? '' : String(v);
+  if (text && /^[=+\-@\t\r]/.test(s)) s = `'${s}`;
+  return `"${s.replace(/"/g, '""')}"`;
+}
+
+/** The upload file for one document type (payloads already checked by sqlUploadReasons). */
+export function sqlUploadCsv(docType: 'GL_PV' | 'AR_PM', payloads: SqlPayload[]): string {
+  const lines = [SQL_UPLOAD_COLUMNS[docType].map((c) => cell(c)).join(',')];
+  for (const p of payloads) {
+    if (p.docType !== docType) continue;
+    const row =
+      p.docType === 'GL_PV'
+        ? [cell(p.date), cell(p.payeeCode), cell(p.payee), cell(p.description), cell(p.bankCode), cell(p.amount.toFixed(2), false), cell(p.bankRef), cell(p.ourRef), cell(p.paysSqlDoc), cell(p.book)]
+        : [cell(p.date), cell(p.customerCode), cell(p.customer), cell(p.bankCode), cell(p.amount.toFixed(2), false), cell(p.invoiceNo), cell(p.ref), cell(p.ourRef), cell(p.book)];
+    lines.push(row.join(','));
+  }
+  return `${lines.join('\r\n')}\r\n`;
+}

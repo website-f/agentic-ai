@@ -18,6 +18,7 @@ import { ImportButton } from './ImportDrawer';
 import '../styles/gov.css';
 import { useRouteTab } from '../App';
 import { SopHelp } from '../sop/SopHelp';
+import { takeScreenTab } from '../screenTarget';
 
 /**
  * Company secretary (V9). Each company keeps its own licensed secretary, filings and board. Head office Corporate Admin
@@ -72,7 +73,9 @@ const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct
 export function CorporateView() {
   const { data, error } = useLoad(() => api.corpBoard(), []);
   const al = useLoad(() => api.corpAuditLegal().catch(() => null), []);
-  const [tabPick, setTab] = useRouteTab<Tab>('filings', CORP_TABS);
+  // A Home to-do line can ask for a tab (upstream #243); a #view/tab link still wins.
+  const [screenTab] = useState(() => takeScreenTab<Tab>('corporate'));
+  const [tabPick, setTab] = useRouteTab<Tab>(screenTab ?? 'filings', CORP_TABS);
   const [adding, setAdding] = useState<'filing' | 'change' | null>(null);
   if (error && al.data) return <AuditLegalOnly data={al.data} />;
   if (error && !al.loading)

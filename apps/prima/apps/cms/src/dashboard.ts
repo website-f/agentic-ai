@@ -1,3 +1,4 @@
+import { PHONE_QUEUE_JS } from './phone-queue';
 // The operator dashboard (plan section 6), first version: alarm queue, who has been told, device health and refused
 // feeds. Plain HTML and one script file, so the page runs under a strict content security policy with no inline script.
 
@@ -15,6 +16,23 @@ export const PAGE = `<!doctype html>
 <button id="signout" hidden>Sign out</button></header>
 <p class="rule">CMS watches and tells. The company decides and acts. Gate and panel commands are off.</p>
 <main hidden id="app">
+<section id="phone" aria-labelledby="phoneTitle" hidden><h2 id="phoneTitle">Phone fallback <span id="phoneState" role="status" aria-live="polite"></span></h2>
+<p class="rule">If CMS cannot reach its server, keep this page open and work by phone: call from the sheet below and write each call here. Your sheet and calls are kept on this computer locked to your key: nobody else who signs in here can read or send them, and they are sent under your name when the line is back. Target: CMS back within 1 hour. Print the sheet at the start of each shift in case this computer fails too.</p>
+<p><button id="printSheet" type="button">Print the call sheet</button> <span id="sheetAsOf" class="unk"></span></p>
+<div id="phoneMode" hidden>
+<form id="callForm"><fieldset><legend>Write a call made by phone</legend>
+<label>Site <select id="callSite"><option value="">No site</option></select></label>
+<label>Who was called <input id="callWho" required maxlength="80" autocomplete="off"></label>
+<label>Phone <input id="callPhone" inputmode="tel" maxlength="20" autocomplete="off"></label>
+<label>How it ended <select id="callOutcome"><option value="reached">Reached</option><option value="no_answer">No answer</option><option value="left_message">Left a message</option></select></label><br>
+<label>What was said <textarea id="callSaid" rows="2" cols="50" required maxlength="500"></textarea></label><br>
+<button>Save the call</button></fieldset></form>
+<p id="callsWaiting" role="status" aria-live="polite"></p>
+</div>
+<label>Find a site <input id="sheetFind" type="search" autocomplete="off"></label>
+<table id="sheet"><caption class="unk">Call order for each site: the site first, then its company, then the group.</caption><thead><tr><th scope="col">Company</th><th scope="col">Site</th><th scope="col">Call, in this order</th></tr></thead><tbody id="sheetRows"></tbody></table>
+<p id="sheetGroup"></p>
+</section>
 <section id="assistant" lang="ms"><h2>Pembantu Pemantauan: perkara utama sekarang <span id="fcount"></span></h2>
 <p class="rule">Cadangan sahaja, disusun mengikut keutamaan dengan sebabnya. Operator dan syarikat memutuskan. Pembantu ini tidak mengakui, menutup, menaikkan atau menyembunyikan penggera, dan tidak boleh mengawal sebarang peranti. Ambang masih cadangan.</p>
 <p><button id="briefBtn" type="button">Ringkasan syif (draf)</button></p>
@@ -61,22 +79,27 @@ button{margin:2px}section{overflow-x:auto}
 #findings{padding-left:20px}#findings li{margin:0 0 12px;padding:8px;border:1px solid var(--line);border-radius:6px}
 #findings .why,#findings .next{margin:4px 0 0 0;padding-left:18px}#findings .next li,#findings .why li{border:0;margin:0;padding:0}
 .done{opacity:.7}.brieftext{white-space:pre-wrap;border-left:3px solid var(--line);padding-left:10px}h3{font-size:14px;margin:12px 0 6px}
+#phone.down{border:2px solid var(--crit);border-radius:6px;padding-bottom:8px}#phone label{display:inline-block;margin:4px 8px 4px 0}
+#sheet a{color:inherit}
+:focus-visible{outline:3px solid var(--high);outline-offset:2px}
+@media print{header,.rule,main>section:not(#phone),#phoneMode,#printSheet,#sheetFind,label[for],dialog{display:none!important}main{display:block!important}#phone label{display:none}}
 @media (max-width:600px){button{min-height:44px}}`;
 
-export const SCRIPT = `(() => {
+export const SCRIPT = `${PHONE_QUEUE_JS}
+(() => {
   const $ = (id) => document.getElementById(id);
   let token = '';
   try { token = sessionStorage.getItem('cmsToken') || ''; } catch {}
   const el = (tag, text, cls) => { const e = document.createElement(tag); if (text !== undefined) e.textContent = text; if (cls) e.className = cls; return e; };
   const t = (iso) => iso ? new Date(iso).toLocaleString() : '';
-  async function api(path, body) {
-    const res = await fetch(path, { method: body ? 'POST' : 'GET', headers: { authorization: 'Bearer ' + token, 'content-type': 'application/json' }, body: body ? JSON.stringify(body) : undefined });
-    if (res.status === 401) { signOut(); throw new Error('Signed out'); }
+  async function api(path, body, as) {
+    const res = await fetch(path, { method: body ? 'POST' : 'GET', headers: { authorization: 'Bearer ' + (as || token), 'content-type': 'application/json' }, body: body ? JSON.stringify(body) : undefined });
+    if (res.status === 401) { if (!as || as === token) signOut(); throw new Error('Signed out'); }
     const data = await res.json();
     if (!res.ok) throw new Error(data.error || 'Failed');
     return data;
   }
-  function signOut() { token = ''; try { sessionStorage.removeItem('cmsToken'); } catch {} $('app').hidden = true; $('signout').hidden = true; $('signin').hidden = false; }
+  function signOut() { token = ''; try { sessionStorage.removeItem('cmsToken'); } catch {} if (typeof phone !== 'undefined') { phone.signOut(); sheet = null; renderSheet(); } $('app').hidden = true; $('signout').hidden = true; $('signin').hidden = false; }
   function closeChoice(id) {
     return new Promise((resolve) => {
       const d = $('closeDialog'); const f = $('closeForm');
@@ -204,10 +227,77 @@ export const SCRIPT = `(() => {
   $('hoGive').addEventListener('click', () => handover('/api/handover/give', {}));
   $('hoAgree').addEventListener('click', () => handover('/api/handover/take', { agree: true }));
   $('hoDisagree').addEventListener('click', () => handover('/api/handover/take', { agree: false }));
-  async function load() { if (!token) return; try { render(await api('/api/state')); renderHandover(await api('/api/handover')); renderAssistant(await api('/api/assistant')); renderKpis(await api('/api/kpis')); } catch {} }
+  // Phone fallback (Fauzan, 2 Dec 2026: "Use phone in cms"; locked per operator after the review of PR #263). Off
+  // unless the server says it is on (CMS_PHONE_FALLBACK=on). The sheet and calls are kept locked to the operator's key.
+  const phone = phoneQueue(localStorage, crypto.subtle, (calls, as) => api('/api/phone-calls', { calls }, as));
+  let fallbackOn = false; try { fallbackOn = sessionStorage.getItem('cmsPhoneOn') === '1'; } catch {}
+  let sheet = null; let sheetAt = 0; let downSince = null; let fails = 0;
+  const ROLE = { site_post: 'Site post', site_supervisor: 'Site supervisor', patrolling_officer: 'Patrolling officer', operations_manager: 'Operations Manager', regional_om: 'Regional OM', company_oncall: 'Company on call', company_manager: 'Company manager', building_management: 'Building management', ogm: 'OGM', operations_director: 'Operations Director', coo: 'COO', ceo: 'CEO', arms_control: 'Arms Control', it: 'IT', transport_head: 'Transport head' };
+  const hm = (ms) => new Date(ms).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  function setFallback(on) { fallbackOn = !!on; try { sessionStorage.setItem('cmsPhoneOn', on ? '1' : '0'); } catch {} $('phone').hidden = !fallbackOn; }
+  function renderSheet() {
+    const rows = $('sheetRows'); rows.replaceChildren();
+    $('sheetAsOf').textContent = sheet ? 'Sheet from Prima of ' + t(sheet.asOf) + ', kept on this computer locked to your key.' : 'No call sheet of yours on this computer yet.';
+    if (!sheet) { $('sheetGroup').textContent = ''; return; }
+    const q = $('sheetFind').value.trim().toLowerCase();
+    const sel = $('callSite'); const keep = sel.value; sel.replaceChildren(el('option', 'No site'));
+    sel.firstChild.value = '';
+    for (const s of sheet.sites) {
+      const o = el('option', s.company + ' - ' + s.site); o.value = s.siteId; sel.append(o);
+      if (q && !(s.site + ' ' + s.company).toLowerCase().includes(q)) continue;
+      const tr = el('tr'); const td = el('td'); const ol = el('ol');
+      for (const c of s.calls) { const li = el('li', (ROLE[c.role] || c.role) + ': ' + c.name + ' '); const a = el('a', c.phone); a.href = 'tel:' + c.phone.replace(/[^0-9+]/g, ''); li.append(a); ol.append(li); }
+      if (!s.calls.length) ol.append(el('li', 'Nobody set for this site: call the group below.', 'off'));
+      td.append(ol); tr.append(el('td', s.company), el('td', s.site), td); rows.append(tr);
+    }
+    sel.value = keep;
+    $('sheetGroup').textContent = 'Group: ' + sheet.group.map((c) => (ROLE[c.role] || c.role) + ' ' + c.name + ' ' + c.phone).join(' · ');
+  }
+  async function showWaiting(note) {
+    const n = await phone.waiting(); const others = phone.lockedForOthers();
+    $('callsWaiting').textContent = (note ? note + ' ' : '') + (n ? n + ' call(s) of yours kept on this computer, sent when CMS is back.' : 'No calls of yours waiting.') + (others ? ' ' + others + ' call(s) of another operator are kept locked here until they sign in again.' : '');
+  }
+  async function sendCalls() {
+    try { const r = await phone.flush(); await showWaiting(r.refused.length ? 'Not sent: ' + r.refused.join('; ') + '.' : ''); } catch {}
+  }
+  function lineDown() {
+    if (!fallbackOn) return;
+    fails++; if (fails < 2) return;
+    if (!downSince) downSince = Date.now();
+    $('phone').classList.add('down'); $('phoneMode').hidden = false;
+    $('phoneState').textContent = '- CMS cannot reach its server since ' + hm(downSince) + '. Work by phone. Target back by ' + hm(downSince + 3600000) + '.';
+    $('phoneState').className = 'off'; showWaiting();
+  }
+  async function lineUp() {
+    fails = 0;
+    if (!fallbackOn) return;
+    if (downSince) { downSince = null; $('phoneState').textContent = '- Back online. Sending the calls written by phone.'; $('phoneState').className = 'on'; }
+    $('phone').classList.remove('down'); $('phoneMode').hidden = (await phone.waiting()) === 0;
+    await sendCalls();
+    if (Date.now() - sheetAt > 5 * 60000) { try { sheet = await api('/api/callsheet'); sheetAt = Date.now(); await phone.saveSheet(sheet); renderSheet(); } catch {} }
+  }
+  $('sheetFind').addEventListener('input', renderSheet);
+  $('printSheet').addEventListener('click', () => { $('sheetFind').value = ''; renderSheet(); window.print(); });
+  $('callForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const call = { ref: 'c' + Date.now().toString(36) + Math.random().toString(36).slice(2, 10), at: new Date().toISOString(), siteId: $('callSite').value || null, called: $('callWho').value.trim(), phone: $('callPhone').value.trim(), said: $('callSaid').value.trim(), outcome: $('callOutcome').value };
+    if (call.called.length < 2 || call.said.length < 3) return;
+    try { await phone.add(call); $('callForm').reset(); await showWaiting(); $('callWho').focus(); } catch (err) { $('callsWaiting').textContent = err.message; }
+  });
+  setFallback(fallbackOn);
+  renderSheet();
+  async function phoneIn() { if (fallbackOn && !phone.signedIn() && token) { try { sheet = await phone.signIn(token, true); renderSheet(); } catch {} } }
+  async function load() { if (!token) return; await phoneIn(); try { const st = await api('/api/state'); setFallback(st.phoneFallback); render(st); } catch (e) { if (token) lineDown(); return; } await phoneIn(); await lineUp(); try { renderHandover(await api('/api/handover')); renderAssistant(await api('/api/assistant')); renderKpis(await api('/api/kpis')); } catch {} }
   $('signin').addEventListener('submit', async (e) => {
     e.preventDefault(); token = $('token').value; $('token').value = '';
-    try { render(await api('/api/state')); try { sessionStorage.setItem('cmsToken', token); } catch {} $('app').hidden = false; $('signout').hidden = false; $('signin').hidden = true; load(); } catch (err) { alert('Key not accepted'); token = ''; }
+    let st = null; let down = false;
+    try { st = await api('/api/state'); } catch (err) { down = err instanceof TypeError; }
+    if (st) { setFallback(st.phoneFallback); render(st); if (fallbackOn) { sheet = await phone.signIn(token, true); renderSheet(); } }
+    else if (down && fallbackOn) {
+      // CMS is down: an operator whose own sheet is locked on this computer works by phone.
+      try { sheet = await phone.signIn(token, false); renderSheet(); fails = 1; lineDown(); } catch (err) { alert(err.message); token = ''; return; }
+    } else { alert('Key not accepted'); token = ''; return; }
+    try { sessionStorage.setItem('cmsToken', token); } catch {} $('app').hidden = false; $('signout').hidden = false; $('signin').hidden = true; if (st) load();
   });
   $('signout').addEventListener('click', signOut);
   $('briefBtn').addEventListener('click', async () => {

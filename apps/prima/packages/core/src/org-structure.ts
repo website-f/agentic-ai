@@ -112,7 +112,7 @@ function jobHeadsOf(u: User): string[] {
   return chartHeadsOf({ ...u, headOf: undefined });
 }
 
-export const ORG_LINES_MISSING = 'The org chart settings are not installed in this database yet (module org-lines-v1, run by the CEO).';
+export const ORG_LINES_MISSING = 'The org chart settings are not switched on yet. Ask IT (module org-lines-v1).';
 
 const UNIT_LABEL: Record<string, string> = {
   d_operations: 'Operations',

@@ -286,7 +286,7 @@ export class StaffDirectoryService {
     const p = (await tx.staffDirectoryProblems?.()) ?? [];
     if (p.length)
       throw new BadRequest(
-        "The staff directory is not set up in the database yet.",
+        "The staff directory is not switched on yet. Ask IT.",
       );
   }
 

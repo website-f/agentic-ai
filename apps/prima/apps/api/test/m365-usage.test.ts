@@ -171,7 +171,7 @@ describe('run and board endpoints', () => {
     const c = new UsageController(db(manager), rt);
     await assert.rejects(c.run('x'.repeat(40), {}), /key not valid/);
     await assert.rejects(c.run(undefined, {}), /key not valid/);
-    await assert.rejects(new UsageController(db(manager), usageRuntime(env(), new MemoryUsageStore(false), fakeGraph().http)).run(key, {}), /not installed/);
+    await assert.rejects(new UsageController(db(manager), usageRuntime(env(), new MemoryUsageStore(false), fakeGraph().http)).run(key, {}), /not (installed|switched on)/);
     const out = await c.run(key, {});
     assert.equal(out.people, 3);
     assert.equal(out.linked, 2);
@@ -251,6 +251,10 @@ describe('Prima and Microsoft links', () => {
     // Sending to Planner is still a stand-in, so Planner never shows fully On.
     assert.equal(s.planner, 'off');
     assert.equal(m365LinkStates({ PLANNER_API_KEY: 'p'.repeat(40), PLANNER_SIGNING_SECRET: 's'.repeat(40) }).planner, 'partly');
+    // The sender (step 7) makes it On only together with the feed back from Planner.
+    const sender = { PLANNER_OUT_ENABLED: 'true', ENTRA_TENANT_ID: tenant, PLANNER_CLIENT_ID: client, PLANNER_CLIENT_SECRET: 'x'.repeat(30), PLANNER_PLAN_ID: 'SynPlanAbcdefghij0123' };
+    assert.equal(m365LinkStates(sender).planner, 'partly');
+    assert.equal(m365LinkStates({ ...sender, PLANNER_API_KEY: 'p'.repeat(40), PLANNER_SIGNING_SECRET: 's'.repeat(40) }).planner, 'on');
   });
 
   it('only IT and group leaders get the list, and it never carries a setting value', async () => {

@@ -44,7 +44,7 @@ From the guide cards marked "partly built":
 - Staff overtime inside monthly payroll: waits on Finance PR #49.
 - Quotation cost checks (minimum wage, OT, EPF, SOCSO, EIS): not switched on; check by hand.
 - Government and private site profit: money actually collected waits on Finance; JA pay tested on synthetic data only.
-- OSH: an OSH coordinator outside HR does not yet see the accident card (the server still lets them report).
+- OSH: HR decides, with a reason, whether an OSH coordinator outside HR sees the accident card.
 
 Other open items:
 

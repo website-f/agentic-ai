@@ -38,7 +38,7 @@ try{
    const generate=page.getByRole('button',{name:'Generate AI preview'});assert.equal(await generate.isEnabled(),false);
    await page.getByRole('checkbox').check();await generate.click();await page.getByRole('heading',{name:'Review proposed fields'}).waitFor();
    assert.equal(await page.evaluate(()=>window.__previewCalls),1);assert.equal(await page.evaluate(()=>window.__lastSelectedText),'UAT printer offline');
-   await page.getByRole('region',{name:'Extracted proposal'}).getByRole('textbox',{name:'title',exact:true}).fill('Edited locally');await page.getByText('Edited locally — evidence has not been updated or revalidated.',{exact:false}).waitFor();
+   await page.getByRole('region',{name:'Extracted proposal'}).getByRole('textbox',{name:'title',exact:true}).fill('Edited locally');await page.getByText('Edited locally, evidence has not been updated or revalidated.',{exact:false}).waitFor();
    assert.equal(await page.getByRole('button',{name:/^(Save|Import|Approve)$/}).count(),0);
    await page.getByLabel('Selected source text').fill('Different source');assert.equal(await page.getByRole('heading',{name:'Review proposed fields'}).count(),0);assert.equal(await page.getByRole('checkbox').isChecked(),false);
    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+2),true);assert.equal(external,0);assert.deepEqual(bootErrors,[]);await page.close();

@@ -47,16 +47,38 @@ export function idleSeconds(): number {
   return Math.max(0, Math.round((Date.now() - lastUse) / 1000));
 }
 
-export function webSessionHeaders(): Record<string, string> {
-  // Staging View as (api/view-as.ts) rides with the same headers, so every request of the tab carries it.
-  return { 'x-prima-session': webSessionId(), 'x-prima-idle': String(idleSeconds()), 'x-prima-device': browserLabel(), ...viewAsHeaders() };
+/**
+ * The Microsoft sign-in check (Fauzan, 1 Dec 2026; rule SIGNIN-CHECK), when the server has it on: the tab sends its ID
+ * token so the server can see when the person last signed in with the password.
+ */
+let checkOn = false;
+let idTokenOf: (() => string | null) | null = null;
+export function setSignInCheck(on: boolean, idToken: (() => string | null) | null): void {
+  checkOn = on;
+  idTokenOf = idToken;
 }
 
-/** After a lock or a remote sign-out: forget this tab's id, and ask Microsoft for the password at the next sign-in. */
-export function markLocked(): void {
+export function webSessionHeaders(): Record<string, string> {
+  const idToken = checkOn ? idTokenOf?.() : null;
+  // Staging View as (api/view-as.ts) rides with the same headers, so every request of the tab carries it.
+  return {
+    'x-prima-session': webSessionId(),
+    'x-prima-idle': String(idleSeconds()),
+    'x-prima-device': browserLabel(),
+    ...(idToken ? { 'x-prima-id-token': idToken } : {}),
+    ...viewAsHeaders(),
+  };
+}
+
+/**
+ * After a lock or a remote sign-out: forget this tab's id. `fresh` means the person's daily, weekly or monthly
+ * Microsoft check is due, so the next sign-in asks for the password. A tab locked for no use asks for the password too,
+ * unless the sign-in check is on: then Microsoft's account page opens it again until the check is due.
+ */
+export function markLocked(fresh = false): void {
   try {
     sessionStorage.removeItem(ID_KEY);
-    sessionStorage.setItem(LOCKED_KEY, '1');
+    sessionStorage.setItem(LOCKED_KEY, fresh ? 'fresh' : '1');
   } catch {
     /* ignore */
   }
@@ -65,17 +87,19 @@ export function markLocked(): void {
 /** True while this tab is locked: no token is sent until the person signs in again with Microsoft. */
 export function isLocked(): boolean {
   try {
-    return sessionStorage.getItem(LOCKED_KEY) === '1';
+    const v = sessionStorage.getItem(LOCKED_KEY);
+    return v === '1' || v === 'fresh';
   } catch {
     return false;
   }
 }
 
+/** Whether the next Microsoft sign-in must ask for the password. */
 export function takeLockedFlag(): boolean {
   try {
-    const on = sessionStorage.getItem(LOCKED_KEY) === '1';
+    const v = sessionStorage.getItem(LOCKED_KEY);
     sessionStorage.removeItem(LOCKED_KEY);
-    return on;
+    return v === 'fresh' || (v === '1' && !checkOn);
   } catch {
     return false;
   }

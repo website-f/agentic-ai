@@ -258,7 +258,7 @@ function DisciplinePicker({
             <option key={o.id} value={o.id} disabled={!o.allowed}>
               {o.label}
               {o.id === d.suggested ? ' (suggested)' : ''}
-              {o.allowed ? '' : ` — ${o.reason}`}
+              {o.allowed ? '' : `, ${o.reason}`}
             </option>
           ))}
         </Select>

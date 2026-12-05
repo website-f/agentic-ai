@@ -201,17 +201,17 @@ function NewMove({ data, onDone }: { data: ItemBoard; onDone: (id?: string) => v
           </label>
         )}
         <label className="isc-field">
-          Receiving site (empty for the store)
-          <input className="input" list="it-sites" value={site} placeholder="Site ID" onChange={(e) => setSite(e.target.value)} />
-          <datalist id="it-sites">
+          Receiving site
+          <Select className="input" aria-label="Site" value={site} onChange={(e) => setSite(e.target.value)}>
+            <option value="">The store (no site)</option>
             {data.siteChoices
-              .filter((s) => s.companyId === toParty)
+              .filter((s) => !toParty || s.companyId === toParty)
               .map((s) => (
                 <option key={s.id} value={s.id}>
                   {s.name}
                 </option>
               ))}
-          </datalist>
+          </Select>
         </label>
         <label className="isc-field">
           What it is for

@@ -1,6 +1,10 @@
 import { deflateSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
 import { MemoryStore, PrimaService, companyNameForms, generateDataset, hasCompanyName } from '../src';
+import { RULES as TENDER_RULES } from '../src';
+// Rule TENDER-COMPANY-ONLY (Fauzan, 1 Dec 2026) pauses the central Marketing desk and the Director Office tender desk;
+// they are kept, not deleted. These tests keep the paused flows working for when the rule is switched off.
+TENDER_RULES.tenderCompanyOnly.value.on = false;
 
 const TODAY = '2026-10-28';
 const NOW = '2026-10-28T03:00:00.000Z';
@@ -44,8 +48,12 @@ describe('tender bid files (Fauzan, 28 Oct 2026)', () => {
     ]);
     const [tek, hrg] = ds.tenders.find((x) => x.id === t.id)!.bidFiles!;
     const up = (id: string, p: ReturnType<typeof pdf>) => svc.uploadTenderBidFile(cm, t.id, id, [p]);
-    await expect(up(tek.id, pdf('Sasa Security Services Sdn Bhd - Teknikal.pdf', 'Pelan operasi'))).rejects.toThrow(/carries the company name/);
-    await expect(up(tek.id, pdf('teknikal.pdf', 'Pelan operasi'))).rejects.toThrow(/Rename the file to "Dokumen Teknikal.pdf"/);
+    // Fauzan, 1 Dec 2026 ("Make sure files name correctly follow"): Prima saves the file under the name the tender asks
+    // for, whatever it was called, so no name carries the company name; only the kind of file must match.
+    await expect(up(tek.id, { ...pdf('Pelan.docx', 'Pelan operasi'), data: 'data:application/vnd.openxmlformats-officedocument.wordprocessingml.document;base64,UEsDBA==' })).rejects.toThrow(/asks for a \.pdf file/);
+    await up(tek.id, pdf('Sasa Security Services Sdn Bhd - Teknikal.pdf', 'Pelan operasi asal'));
+    const savedId = ds.tenders.find((x) => x.id === t.id)!.bidFiles![0].docId!;
+    expect(ds.evidenceDocs.find((d) => d.id === savedId)!.name).toBe('Dokumen Teknikal.pdf');
     await expect(up(tek.id, pdf('Dokumen Teknikal.pdf', 'Disediakan oleh Sasa Security Services Sdn. Bhd.'))).rejects.toThrow(/technical file \(text\)/);
     await expect(up(tek.id, pdf('Dokumen Teknikal.pdf', 'Pelan operasi', 'Sasa Security Services'))).rejects.toThrow(/\(file properties\)/);
     await up(tek.id, pdf('dokumen teknikal.PDF', 'Sasaran pelan operasi dan rondaan'));

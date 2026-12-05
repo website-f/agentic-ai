@@ -4,6 +4,7 @@ import {createServer} from 'node:http';
 import {readFile,mkdir} from 'node:fs/promises';
 import {pathToFileURL} from 'node:url';
 import {createRequire} from 'node:module';
+import { openScreen } from './browser-nav.cjs';
 const require=createRequire(import.meta.url),{generateDataset,myt}=require('../packages/core/dist');
 if(process.env.CI_SYNTHETIC_BROWSER!=='true'||!process.env.PLAYWRIGHT_MODULE)throw Error('Synthetic browser opt-in required');
 const now=myt('2026-10-31','12:00'),ds=generateDataset({today:'2026-10-31',now,daysBack:40});
@@ -15,7 +16,7 @@ const origin=`http://127.0.0.1:${server.address().port}`,{chromium}=await import
 try{for(const width of [1440,390]){
  const page=await browser.newPage({viewport:{width:1440,height:1000}});await page.clock.setFixedTime(new Date(now));const errors=[];page.on('pageerror',e=>errors.push(e.message));let external=0;
  await page.route('**/*',r=>{const u=new URL(r.request().url());if(u.origin===origin)return r.continue();if(u.origin!=='https://fonts.googleapis.com')external++;return r.abort();});
- const as=async uid=>{await page.setViewportSize({width:1440,height:1000});await page.goto(origin);await page.evaluate(u=>{localStorage.setItem('prima-demo-user',u);localStorage.setItem('prima-demo-all-staff','1')},uid);await page.reload();await page.getByRole('button',{name:/Saya setuju|I agree/}).click({timeout:2500}).catch(()=>{});await page.getByRole('button',{name:'EN',exact:true}).click({timeout:1000}).catch(()=>{});await page.getByRole('button',{name:'Arrival cash',exact:true}).first().click();await page.getByRole('heading',{name:'Arrival cash advances',exact:true}).waitFor();await page.getByLabel('Arrival company',{exact:true}).selectOption('co-sasa');await page.setViewportSize({width,height:1000});};
+ const as=async uid=>{await page.setViewportSize({width:1440,height:1000});await page.goto(origin);await page.evaluate(u=>{localStorage.setItem('prima-demo-user',u);localStorage.setItem('prima-demo-all-staff','1')},uid);await page.reload();await page.getByRole('button',{name:/Saya setuju|I agree/}).click({timeout:2500}).catch(()=>{});await page.getByRole('button',{name:'EN',exact:true}).click({timeout:1000}).catch(()=>{});await openScreen(page,'Arrival cash');await page.getByRole('heading',{name:'Arrival cash advances',exact:true}).waitFor();await page.getByLabel('Arrival company',{exact:true}).selectOption('co-sasa');await page.setViewportSize({width,height:1000});};
  const row=()=>page.locator('article').filter({has:page.getByRole('heading',{name:new RegExp(worker.name)})});
  const file=async(tag)=>row().getByLabel('Evidence (genuine receipt or review)').setInputFiles({name:tag+'.pdf',mimeType:'application/pdf',buffer:Buffer.from('%PDF-1.4\nSYNTHETIC '+tag+'\n%%EOF')});
  await as('u-fwm-mgr');const form=page.locator('form').filter({has:page.getByRole('heading',{name:'New arrival request',exact:true})});

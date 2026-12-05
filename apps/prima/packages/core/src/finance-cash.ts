@@ -1541,6 +1541,7 @@ export function finDuplicateAcross(
     amount: number;
     dueOn: IsoDate;
     invoiceNo: string | null;
+    eInvoiceRef?: string | null;
     regularId?: Id | null;
     regularPeriod?: string | null;
   },
@@ -1557,6 +1558,9 @@ export function finDuplicateAcross(
   for (const f of rows)
     for (const x of f.payments ?? []) {
       if (x.id === except || x.status === "cancelled") continue;
+      // One validated e-Invoice is paid once, whoever the payee is (integrity checks, e-Invoice QR).
+      if (p.eInvoiceRef && x.eInvoiceRef && x.status !== "returned" && p.eInvoiceRef.trim().toUpperCase() === x.eInvoiceRef.trim().toUpperCase())
+        hard ??= `e-Invoice ${p.eInvoiceRef} is already paid or being paid by ${x.id}${f.companyId === p.companyId ? "" : ` in ${f.companyId}`} (${x.status}).`;
       if (!sameSupplier(x, p.payee, bank)) continue;
       const where = f.companyId === p.companyId ? "" : ` in ${f.companyId}`;
       if (inv.length >= 3 && x.invoiceNo && norm(x.invoiceNo) === inv)

@@ -18,7 +18,8 @@ export function ExceptionalGuardCash({ companyId, picker }: { companyId: string;
   const act = useAction();
   const [checked, setChecked] = useState(false);
   const [open, setOpen] = useState<string | null>(null);
-  if (error && /^Not allowed:/.test(error)) return null;
+  // Only the authorized DOA and Finance work these lists; others on the screen do not see the panel (walkthrough, 1 Dec 2026).
+  if (error && /^Not allowed/.test(error)) return null;
   if (error) return <>{picker}<ErrorNotice error={error} /></>;
   if (!data) return <p>Loading approved guard cash handovers…</p>;
   const submit = async (file?: File) => {

@@ -3,6 +3,9 @@ import {RENTAL_CORRECTION_PINS} from './rental-correction-readiness';
 import type { PoolClient } from 'pg';
 /** Catalog-only readiness. Never migrates, reads work payloads, or exposes database errors. */
 export const IT_OPERATIONS_FUNCTION_PINS: Record<string,string> = {"it_operations_permission": "5259f8a1de8b2495687d0a393cca2b95", "it_operations_guard": "e0b5e287c27d7748d7ddd18abd6b4d1c"};
+/** The guard as replaced by module it-rent-price-v1 (IT device rent from the buying price, Fauzan 2 Dec 2026): base branches unchanged plus the buying-price branch. */
+export const IT_OPERATIONS_GUARD_RENT_PRICE_PIN = "9442d598e3d217d492b26070c0b0a781";
+const pinOk=(name:string,hash:string)=>IT_OPERATIONS_FUNCTION_PINS[name]===hash||(name==='it_operations_guard'&&hash===IT_OPERATIONS_GUARD_RENT_PRICE_PIN);
 const norm=(v:unknown)=>String(v??'').replace(/::text/g,'').replace(/[\s()]/g,'');
 export async function itOperationsProblems(client: Pick<PoolClient,'query'>):Promise<string[]> {
  try {
@@ -21,7 +24,7 @@ export async function itOperationsProblems(client: Pick<PoolClient,'query'>):Pro
   const funcs=await client.query(`SELECT p.proname,md5(p.prosrc) AS hash,p.prosecdef,p.proconfig,
     EXISTS(SELECT 1 FROM aclexplode(coalesce(p.proacl,acldefault('f',p.proowner))) a WHERE a.grantee=0 AND a.privilege_type='EXECUTE') AS public_exec
     FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname='prima' AND p.proname=ANY($1)`,[Object.keys(IT_OPERATIONS_FUNCTION_PINS)]);
-  if(funcs.rows.length!==2||funcs.rows.some(r=>IT_OPERATIONS_FUNCTION_PINS[r.proname]!==r.hash||r.prosecdef||r.public_exec||JSON.stringify(r.proconfig)!==JSON.stringify(['search_path=pg_catalog, prima'])))return ['IT_OPERATIONS_FUNCTION_BOUNDARY'];
+  if(funcs.rows.length!==2||funcs.rows.some(r=>!pinOk(r.proname,r.hash)||r.prosecdef||r.public_exec||JSON.stringify(r.proconfig)!==JSON.stringify(['search_path=pg_catalog, prima'])))return ['IT_OPERATIONS_FUNCTION_BOUNDARY'];
   const pol=await client.query(`SELECT c.relname,p.polname,p.polcmd,p.polpermissive,p.polroles,pg_get_expr(p.polqual,p.polrelid) AS qual,pg_get_expr(p.polwithcheck,p.polrelid) AS chk
     FROM pg_policy p JOIN pg_class c ON c.oid=p.polrelid JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='prima' AND c.relname=ANY($1)`,[tables]);
   for(const table of tables){

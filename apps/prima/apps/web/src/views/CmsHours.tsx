@@ -28,7 +28,7 @@ export function CmsHoursPanel() {
             {data.restRules.maxHours} hours in a row or more than {data.restRules.maxDaysInRow} days without a rest day. Hours are from clock-in to clock-out;
             this is not a payslip.
           </Help>
-          <div className="table-wrap">
+          <div className="table-wrap" tabIndex={0}>
             <table>
               <thead>
                 <tr>

@@ -182,17 +182,17 @@ describe('PDPA register module in PostgreSQL', () => {
   it('says the register is not installed when the module is missing, instead of showing an empty register', async () => {
     await owner((c) => c.query('DROP TABLE prima.pdpa_consents, prima.pdpa_register, prima.pdpa_settings'));
     try {
-      await assert.rejects(db.asUser('u-pdpa', (svc, u) => svc.pdpaRegisterBoard(u)), /not installed in the database yet/);
+      await assert.rejects(db.asUser('u-pdpa', (svc, u) => svc.pdpaRegisterBoard(u)), /not (installed in the database yet|switched on)/);
       // The rest of the PDPA screen keeps working.
       const board = await db.asUser('u-pdpa', (svc, u) => svc.pdpaBoard(u));
       assert.ok(board.cases.length > 0);
       assert.equal(board.settings.installed, false);
       assert.equal(board.settings.keepYears, 2);
-      await assert.rejects(db.asUser('u-cos', (svc, u) => svc.setPdpaSettings(u, { enabled: false }, 'Testing')), /not installed/);
+      await assert.rejects(db.asUser('u-cos', (svc, u) => svc.setPdpaSettings(u, { enabled: false }, 'Testing')), /not (installed|switched on)/);
       // Adding an entry says so in words too, instead of a server error.
       await assert.rejects(
         db.asUser('u-pdpa', (svc, u) => svc.savePdpaRegisterItem(u, null, { companyId: null, activity: 'Mock entry', system: 'Prima', subjects: ['staff'], dataKinds: 'Names', sensitive: false, purpose: 'Testing', basis: 'CONTRACT', retentionDays: 30, disposal: 'Deleted', sharedWith: '', outsideMalaysia: '', ownerDept: 'IT', noticeGiven: true, dpia: 'not_needed' })),
-        /not installed in the database yet/,
+        /not (installed in the database yet|switched on)/,
       );
     } finally {
       await owner((c) => c.query(readFileSync(join(__dirname, '../../../../db/modules/pdpa-register-v1.sql'), 'utf8')));

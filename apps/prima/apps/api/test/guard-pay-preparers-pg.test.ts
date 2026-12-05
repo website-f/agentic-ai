@@ -37,7 +37,7 @@ describe('guard pay preparers on PostgreSQL', () => {
   it('not installed: HR still prepares, and naming says not installed', async () => {
     const run = await db.asUser('u-pwvsb-hr', (svc, u) => svc.prepareGuardPay(u, 'co-arsh', lastMonth(), []));
     assert.ok(run.id);
-    await assert.rejects(db.asUser('u-cm-arsh', (svc, u) => svc.setGuardPayPreparers(u, 'co-arsh', { userIds: ['u-ae-arsh'], reason: 'Admin executive runs pay.' })), /not installed/);
+    await assert.rejects(db.asUser('u-cm-arsh', (svc, u) => svc.setGuardPayPreparers(u, 'co-arsh', { userIds: ['u-ae-arsh'], reason: 'Admin executive runs pay.' })), /not (installed|switched on)/);
   });
 
   it('installed: the Company Manager names, that executive prepares, HR is refused, the wall holds', async () => {

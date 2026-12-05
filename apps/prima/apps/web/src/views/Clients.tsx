@@ -11,7 +11,7 @@ import { ProofPicker } from './Proof';
 import { ImportButton } from './ImportDrawer';
 import '../styles/biz.css';
 import { CRM_TABS, ClientFile, CrmView, type CrmTab } from './Crm';
-import { useRouteTab } from '../App';
+import { useApp, useRouteTab } from '../App';
 import { FromLibraryPanel } from './office/library/FromLibraryPanel';
 
 /**
@@ -585,7 +585,7 @@ function ClientDetail({ a, act, canBill, onClose, onFile }: { a: Account; act: b
           <span className="label">Invoices (by hand and by email{a.invoicePortal ? `, and in ${a.invoicePortal}` : ''})</span>
         </div>
         {invoices.length ? (
-          <div className="table-wrap">
+          <div className="table-wrap" tabIndex={0}>
             <table>
               <thead>
                 <tr>
@@ -638,6 +638,7 @@ function ClientDetail({ a, act, canBill, onClose, onFile }: { a: Account; act: b
           <p className="bz-note">None on record.</p>
         )}
         {canBill && <InvoiceForm a={a} />}
+        <SlipWaiver a={a} />
         {canBill && <WorkAckForm a={a} />}
         {canBill && (
           <div className="bz-act">
@@ -690,20 +691,66 @@ function ClientDetail({ a, act, canBill, onClose, onFile }: { a: Account; act: b
   );
 }
 
+/** Audit fix 2 (Fauzan, 1 Dec 2026, OPS-7): only the COO lets last month's invoice go before the client's signed slip, with a reason. */
+function SlipWaiver({ a }: { a: Account }) {
+  const { me } = useApp();
+  const prev = new Date(Date.now() + 8 * 3_600_000);
+  prev.setUTCDate(0);
+  const [period, setPeriod] = useState(prev.toISOString().slice(0, 7));
+  const [reason, setReason] = useState('');
+  const act = useAction();
+  if (me.user.opsTier !== 'coo') return null;
+  const slip = (a.workAcks ?? []).some((w) => w.period === period);
+  const waived = (a.slipWaivers ?? []).find((w) => w.period === period);
+  const invoiced = (a.invoices ?? []).some((v) => v.period === period);
+  return (
+    <div className="small" style={{ display: 'flex', flexDirection: 'column', gap: 6 }} data-slip-waiver>
+      <div style={{ fontWeight: 600 }}>Let an invoice go before the client's slip (COO)</div>
+      <div className="row" style={{ gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
+        <Named label="Slip month"><input className="input" type="month" aria-label="Slip month" value={period} onChange={(e) => setPeriod(e.target.value)} /></Named>
+        {slip ? (
+          <Chip tone="ok">Slip uploaded</Chip>
+        ) : waived ? (
+          <Chip tone="warn">Let go by {waived.by}: {waived.reason}</Chip>
+        ) : invoiced ? (
+          <Chip tone="neutral">Invoice already recorded</Chip>
+        ) : (
+          <>
+            <Named label="Reason"><input className="input" aria-label="Reason" placeholder="Reason (at least 10 characters)" value={reason} onChange={(e) => setReason(e.target.value)} /></Named>
+            <button className="btn btn-sm btn-decide-yes" disabled={act.busy || reason.trim().length < 10} onClick={() => act.run(() => api.waiveClientSlip(a.id, period, reason), 'The invoice may go; the slip is still owed.').then((r) => r && setReason(''))}>
+              Let it go
+            </button>
+          </>
+        )}
+      </div>
+      <ErrorNotice error={act.error} />
+    </div>
+  );
+}
+
 /** Record each way an invoice was sent, with proof: by hand, by email, and in the client's system when needed. */
 function InvoiceForm({ a }: { a: Account }) {
   const prev = new Date(Date.now() + 8 * 3_600_000);
   prev.setUTCDate(0);
   const [period, setPeriod] = useState(prev.toISOString().slice(0, 7));
   const [channel, setChannel] = useState<'hand' | 'email' | 'portal'>('hand');
-  const [amount, setAmount] = useState(0);
+  // Item 12 (Fauzan, 3 Dec 2026): when Finance already invoiced the month in SQL Account, that amount is filled in.
+  const [amount, setAmount] = useState(a.invoiceSuggest?.from === 'finance' && a.invoiceSuggest.period === period ? a.invoiceSuggest.amount : 0);
   const [portal, setPortal] = useState(a.invoicePortal ?? '');
   const [proof, setProof] = useState<ProofInput[]>([]);
   const act = useAction();
   const existing = (a.invoices ?? []).find((v) => v.period === period);
+  // Audit fix A4 (Fauzan, 1 Dec 2026): last month's amount from the contracts, or the last invoice, to check and use.
+  const sug = a.invoiceSuggest ?? null;
+  const waits = !existing && !(a.workAcks ?? []).some((w) => w.period === period) && !(a.slipWaivers ?? []).some((w) => w.period === period);
   return (
     <div className="bz-act">
       <span className="label">Record an invoice sent</span>
+      {waits && (
+        <div className="notice" data-tone="warn">
+          The {period} invoice waits for the client's signed slip. Upload the slip below first, or ask the COO to let it go with a reason.
+        </div>
+      )}
       <div className="bz-cl-bill">
         <label className="field">
           <span className="label">Invoice month</span>
@@ -731,7 +778,13 @@ function InvoiceForm({ a }: { a: Account }) {
             />
           </label>
         )}
+        {!existing && sug && sug.period === period && amount !== sug.amount && (
+          <button className="btn btn-sm" title={sug.note} onClick={() => setAmount(sug.amount)}>
+            Use RM{sug.amount.toFixed(2)}
+          </button>
+        )}
       </div>
+      {!existing && sug && sug.period === period && <div className="muted small">Prima's amount: RM{sug.amount.toFixed(2)}. {sug.note}.</div>}
       <ProofPicker site={null} refText="Invoice" items={proof} onChange={setProof} documentsOnly required />
       <div className="bz-actions">
         <button
@@ -939,7 +992,7 @@ function ShareLinks({ a }: { a: Account }) {
         </div>
       )}
       {d && d.links.length > 0 && (
-        <div className="table-wrap">
+        <div className="table-wrap" tabIndex={0}>
           <table>
             <thead>
               <tr>
@@ -1054,7 +1107,7 @@ export function ClientPortalPanel() {
           {d.rows.length === 0 ? (
             <div className="muted">No clients in your view.</div>
           ) : (
-            <div className="table-wrap">
+            <div className="table-wrap" tabIndex={0}>
               <table className="small">
                 <thead>
                   <tr>
@@ -1093,7 +1146,7 @@ function SharePreview({ r, onClose }: { r: ClientShareReport; onClose: () => voi
     <Drawer title={`Client page: ${r.clientName}`} sub={`Period ${dateLabel(r.from)} to ${dateLabel(r.to)}. Open until ${dateLabel(r.expiresOn)}. Preview only.`} onClose={onClose}>
       <section className="bz-sec">
         <h3>Sites</h3>
-        <div className="table-wrap">
+        <div className="table-wrap" tabIndex={0}>
           <table>
             <thead>
               <tr>
@@ -1117,7 +1170,7 @@ function SharePreview({ r, onClose }: { r: ClientShareReport; onClose: () => voi
       <section className="bz-sec">
         <h3>Incidents at the client's sites</h3>
         {r.incidents.length ? (
-          <div className="table-wrap">
+          <div className="table-wrap" tabIndex={0}>
             <table>
               <thead>
                 <tr>

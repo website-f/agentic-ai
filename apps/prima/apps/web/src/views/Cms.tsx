@@ -9,7 +9,7 @@ import {
   VideoCameraIcon,
   WarningIcon,
 } from "@phosphor-icons/react";
-import { api, type Cms, type CmsSettingsPatch } from "../api";
+import { api, type Cms, type CmsSettingsPatch, type CmsVisits } from "../api";
 import { useApp, useRouteTab } from "../App";
 import { SopHelp } from "../sop/SopHelp";
 import { ATTENDANCE_ISSUE_LABEL, CMS_SERVICE_KINDS, type AttendanceIssueView } from "@prima/core";
@@ -42,6 +42,7 @@ type Tab =
   | "emergencies"
   | "devices"
   | "sites"
+  | "visits"
   | "roster"
   | "phones"
   | "guardphones"
@@ -55,6 +56,7 @@ const TABS: { id: Tab; label: string }[] = [
   { id: "emergencies", label: "Emergencies and incidents" },
   { id: "devices", label: "Site devices" },
   { id: "sites", label: "Sites" },
+  { id: "visits", label: "Officer visits" },
   { id: "phones", label: "Phone desk" },
   { id: "guardphones", label: "Guard phones" },
   { id: "roster", label: "Roster" },
@@ -226,6 +228,7 @@ export function CmsView() {
           <Sites data={data} />
         </>
       )}
+      {tab === "visits" && <OfficerVisits />}
       {tab === "roster" && <RosterTab data={data} />}
       {tab === "phones" && <Phones data={data} />}
       {tab === "guardphones" && <GuardPhonesBoard />}
@@ -808,7 +811,7 @@ function Phones({ data }: { data: Cms }) {
           sub={`${data.tiles.companiesWithoutPhones} companies have no phones linked yet: Unknown`}
           flush
         >
-          <div className="table-wrap">
+          <div className="table-wrap" tabIndex={0}>
             <table>
               <thead>
                 <tr>
@@ -1107,11 +1110,97 @@ function Settings({ data }: { data: Cms }) {
   );
 }
 
+const VISIT_STATE: Record<CmsVisits["rows"][number]["state"], { label: string; tone: Tone }> = {
+  missed: { label: "Missed", tone: "crit" },
+  due: { label: "Due now", tone: "warn" },
+  late: { label: "Late", tone: "warn" },
+  upcoming: { label: "To come", tone: "info" },
+  done: { label: "Done", tone: "ok" },
+};
+
+/**
+ * Patrol officer visits on today's routes against the site visits they started (Fauzan, 2 Dec 2026: "Built"; rule
+ * CMS-VISIT-WATCH). CMS calls the officer and the OM who published the route about a missed visit; it changes nothing.
+ */
+function OfficerVisits() {
+  const { data, error } = useLoad(() => api.cmsVisits(), []);
+  if (error) return <ErrorNotice error={error} />;
+  if (!data) return <Loading what="officer visits" />;
+  const c = data.counts;
+  return (
+    <section className="panel" data-cms-visits>
+      <div className="panel-head">
+        <h2>Officer visits today</h2>
+        <span className="muted small">
+          Each visit on the routes the OMs published, against the site visit the officer started in Prima. A visit is
+          missed {data.rule.value.graceMin} minutes after its planned end. Call the officer and the OM; CMS changes nothing.
+        </span>
+      </div>
+      <p className="small">
+        {c.planned} planned for {c.officers} officer{c.officers === 1 ? "" : "s"}: {c.done} done, {c.late} late, {c.due} due now, {c.missed} missed,{" "}
+        {c.upcoming} to come. {c.offPlan} visit{c.offPlan === 1 ? "" : "s"} off the plan.
+      </p>
+      {data.rows.length === 0 ? (
+        <p className="muted">No officer route is published for today.</p>
+      ) : (
+        <div className="table-wrap" tabIndex={0}>
+          <table>
+            <thead>
+              <tr>
+                <th>Planned</th>
+                <th>Officer</th>
+                <th>Site</th>
+                <th>State</th>
+                <th>Checked in</th>
+                <th>Route by</th>
+              </tr>
+            </thead>
+            <tbody>
+              {data.rows.map((r) => (
+                <tr key={r.taskId}>
+                  <td>
+                    {hhmm(r.start)}–{hhmm(r.end)}
+                  </td>
+                  <td>{r.officerName}</td>
+                  <td>
+                    {r.siteName}
+                    <div className="muted small">{r.companyName}</div>
+                  </td>
+                  <td>
+                    <Chip tone={VISIT_STATE[r.state].tone}>{VISIT_STATE[r.state].label}</Chip>
+                  </td>
+                  <td>{r.visit ? `${hhmm(r.visit.startedAt)} · ${r.visit.distanceM} m from the site` : "—"}</td>
+                  <td>{r.publishedBy}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      {data.offPlan.length > 0 && (
+        <>
+          <h3>Visits off the plan</h3>
+          <div className="list">
+            {data.offPlan.map((v) => (
+              <div key={v.id} className="list-item">
+                <div>
+                  {v.siteName} <span className="muted small">{v.companyName}</span>
+                </div>
+                <span className="small">{hhmm(v.startedAt)}</span>
+              </div>
+            ))}
+          </div>
+        </>
+      )}
+    </section>
+  );
+}
+
 function Duties({ data }: { data: Cms }) {
   return (
     <Card
       title="What CMS does"
-      sub="From V13, V14, V15 and Fauzan's instructions. Not shown as done until it works at a site."
+      sub="Not shown as done until it works at a site."
       flush
     >
       <ul className="op-list">
@@ -1120,7 +1209,6 @@ function Duties({ data }: { data: Cms }) {
             <div className="op-line">
               <div className="op-main">
                 <span className="op-title">{d.duty}</span>
-                <span className="op-meta">{d.source}</span>
               </div>
               <Chip tone={DUTY[d.status].tone}>{DUTY[d.status].label}</Chip>
             </div>
@@ -1173,7 +1261,7 @@ function Staff({ data }: { data: Cms }) {
             <span className="op-section-title">Hours this month</span>
             <p className="op-note">From clock-in to clock-out. This is the hours record for HR, not a payslip.</p>
           </div>
-          <div className="table-wrap">
+          <div className="table-wrap" tabIndex={0}>
             <table>
               <thead>
                 <tr>
@@ -1839,7 +1927,7 @@ function CmsResponseKpis({ k }: { k: Cms["ops"]["kpis"] }) {
           intact.
         </Help>
       </div>
-      <div className="table-wrap op-top-line">
+      <div className="table-wrap op-top-line" tabIndex={0}>
         <table className="op-sticky-first">
           <thead>
             <tr>
@@ -2035,7 +2123,7 @@ function Sites({ data }: { data: Cms }) {
         sub={`${data.ops.tiles.companiesWithoutSites} companies have no site data yet: Unknown`}
         flush
       >
-        <div className="table-wrap">
+        <div className="table-wrap" tabIndex={0}>
           <table>
             <thead>
               <tr>

@@ -1,7 +1,8 @@
 import type { HomeLink } from '@prima/core';
 import { myName } from '../office-access';
 import { useApp } from '../App';
-import { setFinTarget } from '../finTarget';
+import { setFinTarget, type FinTarget } from '../finTarget';
+import { setScreenTarget } from '../screenTarget';
 import { HomeLaunchpad, SpaceHome } from '../Spaces';
 import { useHome } from './Home';
 import { spaceOf, type SpaceId } from '../nav-catalog';
@@ -23,7 +24,9 @@ export function SpaceRoute({ id }: { id: SpaceId }) {
   // P148d: the same last-shown home as the Home screen (views/Home useHome), so an app's waiting items show at once.
   const { data } = useHome(me.user.id, companyScoped ? companyId : undefined, hasHome);
   const open = (l: HomeLink) => {
-    if (l.view === 'finance' && l.tab) setFinTarget({ tab: l.tab, section: l.section, companyId: l.companyId });
+    // P176: upstream's Home-line tab and anchor (screenTarget), the same as the Home screen.
+    setScreenTarget(l.tab || l.anchor ? { view: l.view, tab: l.tab, anchor: l.anchor } : null);
+    if (l.view === 'finance' && l.tab) setFinTarget({ tab: l.tab as FinTarget['tab'], section: l.section, companyId: l.companyId });
     else if (l.companyId) setCompanyId(l.companyId);
     go({ view: l.view, siteId: l.siteId, personId: l.personId, caseId: l.caseId, tenderId: l.tenderId });
   };

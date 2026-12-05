@@ -57,7 +57,8 @@ export function DirectorOfficeCounterPanel() {
   const [m, setM] = useState<number | null>(null);
   const [open, setOpen] = useState<string | null>(null);
   // P91: the counter is for people who see every meeting; others who open Director Office see no red "Not allowed" box.
-  if (error && /^Not allowed:/.test(String((error as unknown as { message?: string })?.message ?? error))) return null;
+  // Upstream (walkthrough, 1 Dec 2026): the counter is for the DOA, the CEO and the COO; other leaders simply do not see it.
+  if (error && /^Not allowed/.test(String((error as unknown as { message?: string })?.message ?? error))) return null;
   if (error) return <ErrorNotice error={error} />;
   if (!data) return <Loading what="report and meeting counter" />;
   const i = m ?? data.months.length - 1;

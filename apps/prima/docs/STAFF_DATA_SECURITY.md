@@ -66,9 +66,30 @@ pass after merge.
 | `it_access_requests` | group staff only (IT, the COO, the CEO, ACT, HR, Finance) | same |
 | `hr_policies`, `allowance_types`, `claim_rates`, `public_holidays`, `staff_overtime` | everyone | group staff only (HR, the Chief of Staff, the CEO) |
 
-Still unwalled, on purpose: `memos` (no company), `it_tickets` (anyone raises one; rows name people, not accounts),
-`ja_syncs` (feed counts, no personal data), and group settings and lists (website, IT, CMS, tender and report
-settings). The application checks stay. Test: `apps/api/test/more-walls-pg.test.ts`.
+Left for the next slice then: `memos`, `it_tickets`, `ja_syncs` and the group settings and lists. They are walled by
+`group-lists-walls-v1` (below). The application checks stay. Test: `apps/api/test/more-walls-pg.test.ts`.
+
+### Group lists (1 Dec 2026, module `db/modules/group-lists-walls-v1.sql`)
+
+Fauzan, 1 Dec 2026: "Can we fix them?" The last 23 tables the app login can change get a database wall. Not on the
+release list; it runs last in the single staging pass (`ops/staging-catch-up/off-list.json`). "Group staff" is central
+(PWVSB) staff and directors; "a person" is any signed-in Prima account, so a client report link or a site phone before
+sign-in reads none of these.
+
+| Table | Read | Write |
+| --- | --- | --- |
+| `it_code_holders`, `it_domains`, `it_tender_tasks`, `it_jobs`, `it_purchases`, `ja_syncs`, `m365_usage_days`, `web_dns_changes` | group staff | group staff |
+| `cms_settings`, `products`, `report_defs`, `tender_protocols`, `memos`, `it_settings`, `web_settings`, `web_notices` | every person | group staff (a person may still take the row lock, so their request waits its turn) |
+| `web_companies`, `web_sites` | group staff, the company's people, the people named on the row (content owner, approver, IT administrator, backup) | same |
+| `web_checks`, `web_reviews`, `web_issues`, `web_domains` | group staff, the company's people, people named on the company's website set-up or one of its sites (issues: also the reporter and owner) | same |
+| `it_tickets` | group staff, the person who raised it, and the people the website rule lets check a website request | same |
+
+An IT request's number still counts every request: a trigger run as the installing login moves a number already given
+to the next free one, so a request hidden from the person is never numbered twice. Every walled table keeps the
+installing login's own read (`gw_owner`), so the owner-run checks of the IT clean-up, procurement and metrics modules
+still see every row. Still without a wall, on purpose: `users`, `grants`, `schema_info` and `speak_up_handlers` (the app
+login can only read them) and `ai_spend` (no rights; its own functions only). Test:
+`apps/api/test/group-lists-walls-pg.test.ts`.
 
 ## 3. Offboarding (R3)
 

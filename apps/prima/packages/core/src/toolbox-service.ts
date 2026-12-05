@@ -68,7 +68,7 @@ export class ToolboxService {
     return !this.store.hasTable || (await this.store.hasTable('toolboxRecs'));
   }
   private async need() {
-    if (!(await this.hasRecs())) throw new BadRequest('Toolbox records are not installed in this database yet (module toolbox-v1, run by the CEO).');
+    if (!(await this.hasRecs())) throw new BadRequest('Toolbox records are not switched on yet. Ask IT (module toolbox-v1).');
   }
   private async recs(kind?: ToolboxKind): Promise<ToolboxRec[]> {
     if (!(await this.hasRecs())) return [];
@@ -943,7 +943,7 @@ export class ToolboxService {
     if (user.opsTier === 'om') {
       const t = await this.siteTalks(user).catch(() => null);
       const due = t?.rows.filter((r) => r.due) ?? [];
-      if (due.length) items.push({ tone: 'info', tag: 'Toolbox', title: `${due.length} tapak belum ada taklimat toolbox`, detail: due.slice(0, 4).map((r) => r.siteName).join(', '), go: { view: 'meetings' as const } });
+      if (due.length) items.push({ tone: 'info', tag: 'Toolbox', title: `${due.length} tapak belum ada taklimat toolbox`, detail: due.slice(0, 4).map((r) => r.siteName).join(', '), go: { view: 'meetings' as const, tab: 'toolbox' } });
     }
     return items;
   }

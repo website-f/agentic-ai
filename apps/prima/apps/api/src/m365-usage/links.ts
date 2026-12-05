@@ -1,4 +1,5 @@
 import { M365_LINKS, type M365LinkId, type M365LinkState } from '@prima/core';
+import { plannerGraphConfiguration } from '../planner-graph';
 import { alertsConfiguration } from '../alerts/alerts';
 import { m365Config } from '../connections-m365/service';
 import { jobEmailApp } from '../connections-mail/job-email';
@@ -37,8 +38,11 @@ export function m365LinkStates(env: NodeJS.ProcessEnv): Record<M365LinkId, M365L
     sharepoint_proof: hasProofHosts ? 'on' : 'partly',
     job_email: onOff(safe(() => !!jobEmailApp(env))),
     teams_approvals: onOff(env.TEAMS_APPROVALS_READ === 'true'),
-    // Only Planner-to-Prima is built; sending to Planner is still a stand-in, so this link is never fully On.
-    planner: env.PLANNER_API_KEY?.trim() && env.PLANNER_SIGNING_SECRET?.trim() ? 'partly' : 'off',
+    // Both ways: Planner to Prima (the signed feed) and Prima to Planner (the sender, planner-graph.ts). On only when both are set.
+    planner: ((inbound: boolean, outbound: boolean) => (inbound && outbound ? 'on' : inbound || outbound ? 'partly' : 'off'))(
+      !!(env.PLANNER_API_KEY?.trim() && env.PLANNER_SIGNING_SECRET?.trim()),
+      safe(() => !!plannerGraphConfiguration(env)),
+    ),
     powerbi: onOff(safe(() => !!powerBiConfiguration(env))),
     website_requests: onOff(safe(() => webConnectorConfig(env).sharepoint)),
     usage_board: onOff(env.M365_USAGE_ENABLED === 'true' && (env.M365_USAGE_RUN_KEY ?? '').length >= 32 && safe(() => !!usageGraphConfiguration(env))),

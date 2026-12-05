@@ -206,6 +206,9 @@ describe('Staff ethics declaration', () => {
     const { svc, cm, act, hr, ds } = await setup();
     const keys = (await svc.ethicsBoard(cm)).statements.map((s) => s.key);
     expect((await svc.home(cm)).todo.some((t) => t.tag === 'Ethics')).toBe(true);
+    // Fauzan, 1 Dec 2026: the line opens the declaration tab itself, for the CEO too, not the RBA dashboard.
+    expect((await svc.home(cm)).todo.find((t) => t.tag === 'Ethics')?.go).toEqual({ view: 'rba', tab: 'ethics' });
+    expect((await svc.home(await svc.user('u-fauzan'))).todo.find((t) => t.tag === 'Ethics')?.go).toEqual({ view: 'rba', tab: 'ethics' });
     await expect(svc.signEthicsDeclaration(cm, { statements: keys.slice(1), interestsNone: true })).rejects.toThrow(/tick every statement/);
     await expect(svc.signEthicsDeclaration(cm, { statements: keys })).rejects.toThrow(/Declare your interests/);
     await expect(svc.signEthicsDeclaration(cm, { statements: keys, interests: 'Brother runs a uniform supplier', interestsNone: true })).rejects.toThrow(/not both/);

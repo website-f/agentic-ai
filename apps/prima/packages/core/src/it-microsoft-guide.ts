@@ -1,4 +1,5 @@
 import type { GuideCardSpec, GuideText } from './guide-cards';
+import { isHrDirector } from './access';
 import { canEndOthers } from './web-sessions';
 import type { User } from './types';
 
@@ -147,8 +148,8 @@ export const IT_MICROSOFT_GUIDE_CARDS: GuideCardSpec[] = [
     dept: 'IT',
     title: t('Komputer yang anda masuk Prima, dan kunci automatik', 'The computers you are signed in on, and the idle lock'),
     purpose: t(
-      'Prima mengunci tab yang dibiarkan: 15 minit untuk kerja wang dan HR, 60 minit untuk yang lain. Anda boleh log keluar mana-mana komputer anda dari telefon.',
-      'Prima locks a tab left alone: 15 minutes for money and HR jobs, 60 minutes for everyone else. You can sign any of your computers out from your phone.',
+      'Prima mengunci tab yang dibiarkan: 60 minit untuk kerja wang dan HR, 120 minit untuk yang lain (HR boleh tetapkan masa lain untuk anda). Anda boleh log keluar mana-mana komputer anda dari telefon.',
+      'Prima locks a tab left alone: 60 minutes for money and HR jobs, 120 minutes for everyone else (HR may set another time for you). You can sign any of your computers out from your phone.',
     ),
     who: t('Semua staf pejabat.', 'Every office staff member.'),
     screen: { view: 'it', name: 'IT > Signed-in computers', action: t('Tekan "Log keluar" pada komputer yang anda tinggalkan, atau "Log keluar yang lain".', 'Press "Sign out" on the computer you left, or "Sign out all the others".') },
@@ -157,11 +158,37 @@ export const IT_MICROSOFT_GUIDE_CARDS: GuideCardSpec[] = [
     enteredOnce: t('Tiada apa ditaip.', 'Nothing is typed in.'),
     steps: {
       save: t('Tinggalkan PC kongsi? Log keluar dahulu, atau log keluar dari telefon nanti.', 'Leaving a shared PC? Sign out first, or sign it out from your phone later.'),
-      review: t('Selepas dikunci, Microsoft akan minta kata laluan anda semula.', 'After a lock, Microsoft asks for your password again.'),
+      review: t(
+        'Selepas dikunci, pilih akaun Microsoft anda untuk buka semula. Kata laluan (dan Authenticator, jika IT hidupkan) diminta sekali sehari atau seminggu, seperti ditetapkan HR; CEO dan Pengarah ACT sebulan sekali.',
+        'After a lock, pick your Microsoft account to open again. The password (and the Authenticator, if IT has it on) is asked once a day or once a week, as HR set it; the CEO and the ACT Director once a month.',
+      ),
       returned: t('Komputer yang anda tidak kenal dalam senarai? Log keluar dan beritahu IT segera.', 'A computer you do not know on the list? Sign it out and tell IT at once.'),
       done: t('Komputer itu keluar dari senarai.', 'The computer leaves the list.'),
       recover: t('Tersalah log keluar? Masuk semula dengan Microsoft.', 'Signed out by mistake? Sign in again with Microsoft.'),
     },
     notVerified: [noPasswords],
+  },
+  {
+    id: 'prima.signin_check_set',
+    status: 'ready',
+    dept: 'IT',
+    title: t('Tetapkan masa kunci dan semakan masuk Microsoft seseorang', "Set a person's lock time and Microsoft sign-in check"),
+    purpose: t(
+      'HR memilih untuk setiap staf pejabat berapa lama tab Prima boleh dibiarkan sebelum dikunci (30, 60, 120 atau 240 minit) dan berapa kerap Microsoft minta kata laluan semula (setiap hari atau setiap minggu). CEO dan Pengarah ACT ditetapkan sebulan sekali oleh pemilik.',
+      'HR picks for each office person how long a Prima tab may sit idle before it locks (30, 60, 120 or 240 minutes) and how often Microsoft asks for the password again (every day or every week). The CEO and the ACT Director are fixed at once a month by the owner.',
+    ),
+    who: t('Pentadbir HR dan Pengarah HR (CoS atau DCoS); pemimpin kumpulan melihat sahaja.', 'The HR Administrator and the HR Director (CoS or DCoS); group leaders only see it.'),
+    screen: { view: 'hr', name: 'HR > Lock time and Microsoft sign-in check', action: t('Tekan "Tukar" pada baris orang itu, pilih masa dan kekerapan, tulis sebab, tekan Simpan.', 'Press "Change" on the person\'s line, pick the time and how often, write the reason, press Save.') },
+    allowed: (u) => !u.integration && ((u.role === 'pwvsb_officer' && u.department === 'hr') || isHrDirector(u)),
+    sources: [{ what: t('Kerja wang dan HR bermula setiap hari, yang lain setiap minggu.', 'Money and HR jobs start at every day, others at every week.'), askDesk: 'hr', askName: 'HR Director' }],
+    enteredOnce: t('Sebab ditulis sekali dan masuk log audit; perubahan lama disimpan.', 'The reason is written once and goes into the audit log; older settings are kept.'),
+    steps: {
+      save: t('Bukan tetapan anda sendiri, dan bukan CEO atau Pengarah ACT.', 'Never your own, and never the CEO or the ACT Director.'),
+      review: t('Tetapan berkuat kuasa pada tab baharu orang itu; tab terbuka dikunci bila tempohnya tamat.', "The setting applies to the person's next tab; an open tab locks when its period runs out."),
+      returned: t('Authenticator muncul atau tidak ditetapkan oleh IT dalam Microsoft, bukan dalam Prima.', 'Whether the Authenticator shows is set by IT in Microsoft, not in Prima.'),
+      done: t('Baris orang itu menunjukkan masa dan kekerapan baharu.', "The person's line shows the new time and period."),
+      recover: t('Tersilap? Tukar semula dengan sebab, atau pilih Default.', 'A mistake? Change it back with a reason, or pick Default.'),
+    },
+    notVerified: [t('Perlu modul sign-in-checks-v1, dan SIGNIN_CHECK=on dengan kebenaran CEO.', "Needs module sign-in-checks-v1, and SIGNIN_CHECK=on with the CEO's go-ahead.")],
   },
 ];

@@ -29,6 +29,7 @@ import { Readiness } from './Remote';
 import { CentralAdminGuide } from './CentralAdminGuide';
 import { MyCash } from './FinanceCash';
 import '../styles/selfservice.css';
+import { takeScreenTab } from '../screenTarget';
 
 type Task = MyWork['open'][number];
 
@@ -77,7 +78,9 @@ export function WorkView() {
     ...(hasTeam ? [{ key: 'rebalance' as const, label: 'Rebalance' }] : []),
     ...(leader ? [{ key: 'summary' as const, label: 'Monday summary' }] : []),
   ];
-  const [tab, setTab] = useRouteTab<WorkTab | ''>('', WORK_TABS);
+  // A Home to-do line may name the tab (takeScreenTab, upstream #243); a link may too (P121).
+  const [screenTab] = useState(() => takeScreenTab<WorkTab>('work'));
+  const [tab, setTab] = useRouteTab<WorkTab | ''>(screenTab ?? '', WORK_TABS);
   // P78: group leadership gives a task to anyone on staff, not only to its direct reports.
   const [giving, setGiving] = useState(false);
   const staff = team.data?.staff ?? [];
@@ -589,7 +592,7 @@ function Results({ m }: { m: MyWork['measures'] }) {
       }
       flush
     >
-      <div className="table-wrap">
+      <div className="table-wrap" tabIndex={0}>
         <table>
           <thead>
             <tr>
@@ -1493,7 +1496,7 @@ function BranchDrawer({ b, checklists, onClose }: { b: BranchRow; checklists: Br
       <section className="ss-sec">
         <h3 className="ss-sec-title">Scorecard</h3>
         <div className="ss-boxed">
-          <div className="table-wrap">
+          <div className="table-wrap" tabIndex={0}>
             <table>
               <tbody>
                 {b.score.map((s) => (

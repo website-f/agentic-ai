@@ -10,13 +10,30 @@ import { libraryTopics } from './api/office-library-topics';
 
 export type QuietView = 'act' | 'integrity' | 'it-procurement' | 'requests' | 'websites' | 'fromlibrary';
 
+type ItProcurementRowFlags = {
+  canIssuePO?: boolean;
+  canRecordReceipt?: boolean;
+  canCheckInvoice?: boolean;
+  canRequestAdvance?: boolean;
+  canRecordPayment?: boolean;
+  allowedAdvanceDecisionIds?: unknown[];
+};
+const hasOpenStep = (r: ItProcurementRowFlags) =>
+  !!(r.canIssuePO || r.canRecordReceipt || r.canCheckInvoice || r.canRequestAdvance || r.canRecordPayment || r.allowedAdvanceDecisionIds?.length);
+
 const refused = (e: unknown) => e instanceof ApiError && (e.status === 403 || e.status === 401);
 
 /** One probe per screen: true = nothing here for this person. */
 export const QUIET_PROBES: Record<QuietView, (userId: string) => Promise<boolean>> = {
   act: () => api.actBoard().then(() => false, (e) => refused(e)),
   integrity: () => api.integrityAct('board', {}).then((b) => Array.isArray((b as { roles?: unknown }).roles) && (b as { roles: unknown[] }).roles.length === 0, () => false),
-  'it-procurement': (userId) => api.itProcurementAct(userId, 'procurementBoard', {}).then(() => false, (e) => refused(e)),
+  // IT buying goes through Procurement (second recheck, Fauzan 3 Dec 2026: "hide old IT screen"): the screen stays only
+  // while an old IT purchase still has a step for this person.
+  'it-procurement': (userId) =>
+    api.itProcurementAct(userId, 'procurementBoard', {}).then(
+      (b) => !((b as { rows?: ItProcurementRowFlags[] }).rows ?? []).some(hasOpenStep),
+      (e) => refused(e),
+    ),
   requests: () => api.expenseBoard().then(() => false, (e) => refused(e)),
   websites: () => api.websiteBoard().then((b) => (b as { allowed?: boolean }).allowed === false, (e) => refused(e)),
   // P170: no Library file the person sees looks like a record still to handle (the office refuses: no Library).

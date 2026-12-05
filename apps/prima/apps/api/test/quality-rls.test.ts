@@ -193,6 +193,35 @@ describe("quality and compliance in PostgreSQL", () => {
     assert.ok(audit.rows[0].n >= 8);
   });
 
+  it("ISO pack (2 Dec 2026): read through the real store as each person, nothing saved, missing parts show as not known", async () => {
+    const before = await owner(`SELECT count(*)::int AS n FROM prima.qms_entries`);
+    const p = await db.asUser("u-audit", (svc, u) =>
+      svc.quality.isoPack(u, { companyId: "co-sasa" }),
+    );
+    assert.equal(p.companyId, "co-sasa");
+    assert.ok(p.clauses.length > 100);
+    assert.ok(p.totals.withRecords > 10);
+    const c85 = p.clauses.find((c) => c.standard === "ISO9001" && c.ref === "8.5")!;
+    // Roster, attendance and patrol are read for the period's last 7 days through the range filter.
+    for (const s of ["roster", "attendance", "patrol"])
+      assert.notEqual(c85.found.find((f) => f.source === s)!.count, null, s);
+    // The ISO 9001 8.4 evidence the company manager linked and ACT checked is carried into the pack.
+    const c84 = p.clauses.find((c) => c.requirementId === "qr-iso9001-8-4")!;
+    assert.equal(c84.linked[0]!.checked, true);
+    const after = await owner(`SELECT count(*)::int AS n FROM prima.qms_entries`);
+    assert.equal(after.rows[0].n, before.rows[0].n);
+    // A company manager gets their own company only, whatever they ask for.
+    const cm = await db.asUser("u-cm-sasa", (svc, u) =>
+      svc.quality.isoPack(u, { companyId: "co-arsh", standard: "ISO45001" }),
+    );
+    assert.equal(cm.companyId, "co-sasa");
+    assert.ok(cm.clauses.every((c) => c.standard === "ISO45001"));
+    await assert.rejects(
+      db.asUser("u-sv-sasa", (svc, u) => svc.quality.isoPack(u)),
+      /Not allowed/,
+    );
+  });
+
   it("the database wall holds for the app role on the company tables, with no delete anywhere", async () => {
     const rows = await asApp(
       "co-sasa",

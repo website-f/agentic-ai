@@ -28,7 +28,7 @@ const step = (name, ok, detail = '') => { results.push({ name, ok, detail }); co
       const visible = async () => { for (const n of names) for (const x of await p.getByRole('button', { name: n, exact: true }).all()) if (await x.isVisible()) return x; return null; };
       let btn = await visible();
       if (!btn) { const more = p.getByRole('button', { name: 'More', exact: true }); if (await more.count()) { await more.last().click(); await p.waitForTimeout(600); btn = await visible(); } }
-      if (!btn) for (const h of await p.locator('[data-nav-section][aria-expanded="false"]').all()) { if (!(await h.isVisible())) continue; await h.click(); await p.waitForTimeout(200); btn = await visible(); if (btn) break; }
+      if (!btn) for (const h of await p.locator('[data-nav-section]').all()) { if (!(await h.isVisible()) || (await h.getAttribute('aria-expanded')) === 'true') continue; await h.click(); await p.waitForTimeout(200); btn = await visible(); if (btn) break; }
       if (!btn) return false;
       await click(btn); await p.waitForTimeout(1400);
       return true;

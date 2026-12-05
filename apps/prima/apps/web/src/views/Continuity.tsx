@@ -61,7 +61,7 @@ export function ContinuityView() {
         }
       >
         <p className="notice" data-tone="info">
-          Prima is not hosted yet, so every entry here is test data. Recovery targets are proposals for IT and Fauzan to confirm.
+          Prima is not hosted yet, so every entry here is test data. Recovery targets are proposals for IT and the CEO to confirm.
         </p>
       </PageHead>
       <Stats>

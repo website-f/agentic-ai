@@ -101,7 +101,7 @@ function GroupArms() {
         />
       </Stats>
       <Card title="All companies" sub="Counts only. Serial numbers and vault locations stay with the company. Open a company to see its register." flush>
-        <div className="table-wrap">
+        <div className="table-wrap" tabIndex={0}>
           <table className="op-sticky-first">
             <thead>
               <tr>
@@ -349,7 +349,7 @@ function CompanyArms({ companyId }: { companyId: string }) {
         actions={<RecordButton kind="firearm" companyId={data.company.id} label="Add firearm" />}
         flush
       >
-        <div className="table-wrap">
+        <div className="table-wrap" tabIndex={0}>
           <table className="op-sticky-first">
             <thead>
               <tr>

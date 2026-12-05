@@ -64,7 +64,7 @@ describe('SQL Account office connector', () => {
     const { svc } = fresh();
     expect((await svc.financeSqlPosting.connectorNext()).off).toMatch(/switched off/);
     svc.sqlPostingEnabled = true;
-    expect((await svc.financeSqlPosting.connectorNext()).off).toMatch(/not set up/);
+    expect((await svc.financeSqlPosting.connectorNext()).off).toMatch(/not (set up|switched on)/);
     await expect(svc.financeSqlPosting.connectorReport({ jobId: 'x', kind: 'post', ok: true, docNo: 'PV-1' })).rejects.toThrow(/not switched on/);
   });
 

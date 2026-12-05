@@ -18,7 +18,45 @@ export const STRUCTURE_COVER: Record<ShiftStructure, { shifts: number; hoursPerD
   C: { shifts: 1, hoursPerDay: 12, label: 'Day 12 h' },
   D: { shifts: 1, hoursPerDay: 12, label: 'Night 12 h' },
   E: { shifts: 1, hoursPerDay: 9, label: 'Office hours 9 h' },
+  X: { shifts: 1, hoursPerDay: 12, label: 'Own hours' },
 };
+
+type PostHours = Pick<Post, 'shiftStructure'> & Partial<Pick<Post, 'shiftHours' | 'shiftsPerDay' | 'restHours' | 'firstStart'>>;
+
+/** What is wrong with a post's own hours (pattern X), or null. Shifts of any length up to 24 hours. */
+export function postHoursProblem(p: PostHours): string | null {
+  if (p.shiftStructure !== 'X') return null;
+  const h = Number(p.shiftHours), n = Number(p.shiftsPerDay ?? 1), r = Number(p.restHours ?? 0);
+  if (!Number.isFinite(h) || h < 1 || h > 24) return 'Own hours: give the shift length, 1 to 24 hours.';
+  if (!Number.isInteger(n) || n < 1 || n > 6) return 'Own hours: give the shifts a day, 1 to 6.';
+  if (Math.round(h * n * 100) > 2400) return `Own hours: ${n} shifts of ${h} hours is more than 24 hours a day.`;
+  if (!Number.isFinite(r) || r < 0 || r > 3.5 || r >= h) return 'Own hours: rest inside a shift is 0 to 3.5 hours and less than the shift.';
+  if (p.firstStart != null && p.firstStart !== '' && !/^([01]\d|2[0-3]):[0-5]\d$/.test(p.firstStart)) return 'Own hours: the first shift starts at a time like 07:00.';
+  return null;
+}
+
+/** Shifts a day, hours covered a day and a label for a post: the fixed pattern, or the post's own hours. */
+export function postCover(p: PostHours): { shifts: number; hoursPerDay: number; shiftHours: number; restHours: number; label: string } {
+  if (p.shiftStructure === 'X' && !postHoursProblem(p)) {
+    const h = Number(p.shiftHours), n = Number(p.shiftsPerDay ?? 1), r = Number(p.restHours ?? 0);
+    return { shifts: n, hoursPerDay: Math.round(h * n * 100) / 100, shiftHours: h, restHours: r, label: `${n > 1 ? `${n} x ` : ''}${h} h${r ? `, ${r} h rest` : ''}` };
+  }
+  const c = STRUCTURE_COVER[p.shiftStructure] ?? STRUCTURE_COVER.A;
+  return { ...c, shiftHours: c.hoursPerDay / c.shifts, restHours: 0 };
+}
+
+/** Start and end (HH:MM) of each shift a day for a post with its own hours: back to back from the first start. */
+export function postShiftTimes(p: PostHours): [string, string][] {
+  const c = postCover(p);
+  const [hh, mm] = (p.firstStart || '07:00').split(':').map(Number);
+  const at = (m: number) => `${String(Math.floor(m / 60) % 24).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+  const out: [string, string][] = [];
+  for (let i = 0; i < c.shifts; i++) {
+    const s = hh * 60 + mm + Math.round(i * c.shiftHours * 60);
+    out.push([at(s), at(s + Math.round(c.shiftHours * 60))]);
+  }
+  return out;
+}
 
 /** Why a site needs more hours than its posts allow. Fauzan named the first three. */
 export type SiteHoursCause = 'training' | 'annual_leave' | 'on_job_training' | 'client_extra' | 'other';
@@ -54,10 +92,10 @@ export function daysInMonth(month: string): number {
 }
 
 /** Allowed man-hours and people needed for a site in a month, post by post. */
-export function siteAllowedHours(posts: Pick<Post, 'id' | 'name' | 'shiftStructure' | 'guardsPerShift'>[], month: string) {
+export function siteAllowedHours(posts: (Pick<Post, 'id' | 'name' | 'shiftStructure' | 'guardsPerShift'> & PostHours)[], month: string) {
   const days = daysInMonth(month);
   const rows = posts.map((p) => {
-    const c = STRUCTURE_COVER[p.shiftStructure];
+    const c = postCover(p);
     return {
       postId: p.id,
       name: p.name,

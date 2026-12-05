@@ -39,8 +39,8 @@ describe('guard roster desk in the database', () => {
   it('says it is not installed, then runs the whole chain as the app role', async () => {
     const month = new Date(Date.now() + 8 * 3_600_000).toISOString().slice(0, 7);
     const coverage = { effectiveFrom: `${month}-01`, calendar: { kind: 'every_day' }, shifts: [{ code: 'D', start: '08:00', end: '20:00', posts: 1 }], minActive: 1, armed: false, clientLimits: {}, billing: 'fixed_monthly_post', breakPermissionRef: null, reason: 'Synthetic contract schedule', documentRef: 'CONTRACT-SYNTHETIC' };
-    await assert.rejects(db.asUser('u-opsdir', (svc, u) => svc.saveSiteCoverage(u, SITE, coverage as never)), /guard roster is not installed/);
-    await assert.rejects(db.asUser('u-om-klang', (svc, u) => svc.rosterBoard(u, SITE, month)), /guard roster is not installed/);
+    await assert.rejects(db.asUser('u-opsdir', (svc, u) => svc.saveSiteCoverage(u, SITE, coverage as never)), /guard roster is not (installed|switched on)/);
+    await assert.rejects(db.asUser('u-om-klang', (svc, u) => svc.rosterBoard(u, SITE, month)), /guard roster is not (installed|switched on)/);
 
     const admin = new Client({ connectionString: URL });
     await admin.connect();

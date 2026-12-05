@@ -108,7 +108,7 @@ function GroupHistoryBody({ d, reload }: { d: GroupHistory; reload: () => void }
           </span>
         )}
       </div>
-      <div className="table-wrap">
+      <div className="table-wrap" tabIndex={0}>
         <table>
           <thead>
             <tr>
@@ -511,7 +511,7 @@ export function HistoryLookupPanel() {
           {!r.doNotRehire && <div className="small">{r.advice}</div>}
           {s && !r.record && (
             <>
-              <div className="table-wrap">
+              <div className="table-wrap" tabIndex={0}>
                 <table>
                   <thead>
                     <tr>
@@ -675,7 +675,7 @@ export function GroupHistoryPanel() {
               Rehire marks ({d.marked.length})
             </button>
           </div>
-          <div className="table-wrap">
+          <div className="table-wrap" tabIndex={0}>
             <table>
               <thead>
                 <tr>

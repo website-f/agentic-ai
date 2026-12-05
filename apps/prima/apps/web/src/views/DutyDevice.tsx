@@ -143,10 +143,10 @@ export function DutyHome({
           Test only: this site has no internet
         </label>
       )}
-      {data && !data.offlineContext && <div className="notice" data-tone="warn">Offline recording is disabled for this enrollment. Older pending records, if any, remain locked on this browser. Do not clear browser data or re-enroll it until a supervisor has reconciled them.</div>}
+      {data && !data.offlineContext && <div className="notice" data-tone="warn">This phone cannot save without internet. Do not clear or reset it. Tell your supervisor.</div>}
       {data?.offline && <div className="notice" data-tone="warn">No internet. Entries are kept encrypted on this device and sent when the signal returns. Lists below are from the last time it was online.</div>}
       {!data?.offline && data && !data.inhouseKey && (
-        <div className="notice" data-tone="warn">The in-house records server is not set up yet, so the full IC number cannot be kept. Entries are marked.</div>
+        <div className="notice" data-tone="warn">Only the last 4 IC digits are kept for now.</div>
       )}
       {(waiting.length > 0 || refused.length > 0) && (
         <section className="panel">
@@ -601,7 +601,7 @@ export function GateInForm({ site, onDone }: { site: Site; onDone: () => void })
                 onChange={(e) => (setIdNumber(e.target.value), setIdRead(idPhoto ? 'photo' : 'typed'))}
                 autoComplete="off"
               />
-              {!canSeal && <span className="muted small">The in-house server is not set up: only the last 4 can be kept, and the entry is marked.</span>}
+              {!canSeal && <span className="muted small">Only the last 4 digits are kept for now.</span>}
             </label>
             <div className="field">
               <span className="label">Face against the card</span>
@@ -923,7 +923,7 @@ export function SiteDutyLogView({ siteId, layout }: { siteId: string; /** P107: 
                   <div className="row" style={{ gap: 4, flexWrap: 'wrap' }}>
                     {g.sealedContents.length > 0 && (
                       <Chip tone={g.inhouse.status === 'delivered' ? 'ok' : 'warn'}>
-                        {g.inhouse.status === 'delivered' ? 'Held by in-house server' : 'Locked, waiting for in-house server'}
+                        {g.inhouse.status === 'delivered' ? 'Saved' : 'Waiting to save'}
                       </Chip>
                     )}
                     {g.visitor && <Chip tone={g.visitor.faceCheck === 'match' ? 'ok' : g.visitor.faceCheck === 'no_match' ? 'crit' : 'warn'}>Face {g.visitor.faceCheck.replace('_', ' ')}</Chip>}

@@ -37,7 +37,7 @@ describe('inventory control on PostgreSQL', () => {
   });
 
   it('says in words that the module is not installed yet', async () => {
-    await assert.rejects(db.asUser('u-proc-store1', (svc, u) => svc.inventoryAct(u, 'countStart', { kind: 'major' })), /not installed/);
+    await assert.rejects(db.asUser('u-proc-store1', (svc, u) => svc.inventoryAct(u, 'countStart', { kind: 'major' })), /not (installed|switched on)/);
   });
 
   it('a major count freezes the store behind the company wall; one urgent pass; history is append-only; nothing is deleted', async () => {

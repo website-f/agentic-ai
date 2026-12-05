@@ -389,7 +389,7 @@ function CleaningSite({ siteId, date, setDate, onBack }: { siteId: string; date:
           </button>
         </div>
       </div>
-      <div className="seg" role="tablist" style={{ flexWrap: 'wrap' }}>
+      <div className="seg" role="group" aria-label="Cleaning sections" style={{ flexWrap: 'wrap' }}>
         {(
           [
             ['plan', 'Day plan'],
@@ -490,7 +490,7 @@ function DayPlan({ d }: { d: CleaningSiteView }) {
           </div>
         )}
         <ErrorNotice error={act.error} />
-        <div className="table-wrap">
+        <div className="table-wrap" tabIndex={0}>
           <div style={{ display: 'grid', gridTemplateColumns: `repeat(${Math.max(1, crew.length)}, minmax(220px, 1fr))`, gap: 12, padding: 12 }}>
             {crew.map((c) => {
               const out = plan.tasks.length && !(byCrew.get(c.id) ?? []).length;
@@ -761,7 +761,7 @@ function SetupEditor({ d }: { d: CleaningSiteView }) {
           <h2>Areas and sizes</h2>
           <Chip tone="neutral">{draft.areas.length}</Chip>
         </div>
-        <div className="table-wrap">
+        <div className="table-wrap" tabIndex={0}>
           <table>
             <thead>
               <tr>
@@ -1071,7 +1071,7 @@ function Stock({ d }: { d: CleaningSiteView }) {
             Over {d.rules.stock.value.overUsePct}% or under {d.rules.stock.value.underUsePct}% of budget is flagged
           </Chip>
         </div>
-        <div className="table-wrap">
+        <div className="table-wrap" tabIndex={0}>
           <table>
             <thead>
               <tr>
@@ -1330,7 +1330,7 @@ function Monthly({ siteId, date }: { siteId: string; date: string }) {
             <div className="panel-head">
               <h2>Plan against actual, day by day</h2>
             </div>
-            <div className="table-wrap">
+            <div className="table-wrap" tabIndex={0}>
               <table>
                 <thead>
                   <tr>

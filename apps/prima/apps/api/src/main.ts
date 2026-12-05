@@ -6,6 +6,8 @@ import { AppModule } from './app.module';
 import { devLoginOn, rateIdentity } from './auth';
 import { faceEngineConfig } from './face-engine';
 import { guardPhoneConfig } from './guard-phone';
+import { guardPayStagingConfig } from './guard-pay-staging';
+import { siteDeviceConfig } from './site-device';
 import { Db, assertRestrictedLogin, assertSchemaCurrent } from './db';
 import { DomainErrors } from './errors';
 import { hideSecrets, rateLimit, securityHeaders } from './security';
@@ -22,8 +24,11 @@ export async function createApp() {
   faceEngineConfig();
   // GUARD_PHONE=on without its own token secret stops the API here.
   guardPhoneConfig();
+  siteDeviceConfig();
   // VIEW_AS=on anywhere but staging stops the API here (view-as.ts).
   viewAsConfig();
+  // GUARD_PAY_PRIMA_PAYS=true anywhere but staging stops the API here (guard-pay-staging.ts).
+  guardPayStagingConfig();
   // P174 (W14): a switch that differs from the settings sheet stops the API here when SETTINGS_SHEET_CHECK=enforce.
   settingsCheck();
   // P174 (W15): receipt photos get a picture fingerprint for the receipt checks.
@@ -52,7 +57,7 @@ export async function createApp() {
     .split(',')
     .map((o) => o.trim().replace(/\/+$/, ''))
     .filter(Boolean);
-  if (origins.length) app.enableCors({ origin: origins, methods: ['GET', 'POST'], allowedHeaders: ['authorization', 'content-type', 'x-prima-session', 'x-prima-idle', 'x-prima-device', 'x-prima-view-as', 'x-prima-post'], maxAge: 600 });
+  if (origins.length) app.enableCors({ origin: origins, methods: ['GET', 'POST'], allowedHeaders: ['authorization', 'content-type', 'x-prima-session', 'x-prima-idle', 'x-prima-device', 'x-prima-view-as', 'x-prima-post', 'x-prima-id-token'], maxAge: 600 });
   app.enableShutdownHooks();
   // On Azure the API must run as its own restricted login (prima_api), never as the database administrator, and only
   // on a database already set up for this build.

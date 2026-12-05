@@ -10,9 +10,9 @@ describe('Signed-in computers: idle lock (rule WEB-IDLE-LOCK)', () => {
   const fin = ds.users.find((u) => u.id === 'u-fin-t1-lead')! as User;
   const other = ds.users.find((u) => u.role === 'admin_exec')! as User;
 
-  it('money and HR jobs lock after 15 minutes, others after 60', () => {
-    expect(idleMinutesFor(fin)).toBe(15);
-    expect(idleMinutesFor(other)).toBe(60);
+  it('money and HR jobs lock after 60 minutes, others after 120 (Fauzan, 1 Dec 2026)', () => {
+    expect(idleMinutesFor(fin)).toBe(60);
+    expect(idleMinutesFor(other)).toBe(120);
   });
 
   it('starts a line, keeps it awake while used, locks it when left, and never accepts another person\'s id', () => {
@@ -20,10 +20,10 @@ describe('Signed-in computers: idle lock (rule WEB-IDLE-LOCK)', () => {
     expect(first.kind).toBe('new');
     const s = (first as { session: WebSession }).session;
     expect(s.label).toBe('Windows · Edge script');
-    // Background refresh 14 minutes later, nobody touched it for 14 minutes: still fine, no lock.
-    expect(checkWebSession({ existing: s, user: fin, id: ID, label: '', idleSeconds: 14 * 60, nowMs: T0 + 14 * 60_000 }).kind).toBe('touch');
-    // A refresh 20 minutes in, still no use since the start: locked for good.
-    const late = checkWebSession({ existing: s, user: fin, id: ID, label: '', idleSeconds: 20 * 60, nowMs: T0 + 20 * 60_000 });
+    // Background refresh 59 minutes later, nobody touched it for 59 minutes: still fine, no lock.
+    expect(checkWebSession({ existing: s, user: fin, id: ID, label: '', idleSeconds: 59 * 60, nowMs: T0 + 59 * 60_000 }).kind).toBe('touch');
+    // A refresh 65 minutes in, still no use since the start: locked for good.
+    const late = checkWebSession({ existing: s, user: fin, id: ID, label: '', idleSeconds: 65 * 60, nowMs: T0 + 65 * 60_000 });
     expect(late).toMatchObject({ kind: 'locked', reason: 'idle' });
     // A copied header from someone else is refused.
     expect(checkWebSession({ existing: s, user: other, id: ID, label: '', idleSeconds: 0, nowMs: T0 + 1000 })).toMatchObject({ kind: 'locked' });

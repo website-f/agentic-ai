@@ -624,7 +624,7 @@ function SupplierLine({ row }: { row: SupplierRow }) {
           style={{ alignSelf: "flex-start" }}
           onClick={() => setOpen(!open)}
         >
-          {open ? "Cancel" : "Rate"}
+          {open ? "Cancel" : "Rate it"}
         </button>
       )}
       {open && (
@@ -782,7 +782,7 @@ function Pack({ pack }: { pack: NonNullable<QmsOpsBoard["pack"]> }) {
       <div className="panel-head">
         <h3>Inputs for the review</h3>
       </div>
-      <div className="table-wrap">
+      <div className="table-wrap" tabIndex={0}>
         <table className="table">
           <tbody>
             {pack.items.map((i) => (

@@ -476,15 +476,23 @@ export class AmExtrasService {
    * showed only inside their own tab. The team sees what needs doing; the Asset Director also sees what waits for a
    * decision; Finance sees money to confirm in the bank. Read-only: it adds no authority.
    */
-  async homeItems(user: User): Promise<{ tone: 'crit' | 'warn'; tag: string; title: string; detail: string; go: { view: 'assets' } }[]> {
+  async homeItems(user: User): Promise<{ tone: 'crit' | 'warn'; tag: string; title: string; detail: string; go: { view: 'assets'; tab: string } }[]> {
     const role = this.role(user);
     const fin = this.finance(user);
     if (role !== 'team' && !fin) return [];
     const b = await this.board(user).catch(() => null);
     if (!b || !b.installed) return [];
-    type Item = { tone: 'crit' | 'warn'; tag: string; title: string; detail: string; go: { view: 'assets' } };
+    type Item = { tone: 'crit' | 'warn'; tag: string; title: string; detail: string; go: { view: 'assets'; tab: string } };
     const out: Item[] = [];
-    const add = (tone: Item['tone'], title: string, detail: string) => out.push({ tone, tag: 'Asset Management', title, detail, go: { view: 'assets' } });
+    // Fauzan, 1 Dec 2026: each line opens the Asset Management tab where the work is done.
+    const tabOf = (title: string, detail: string): string =>
+      /Contractor/.test(`${title} ${detail}`) ? 'contractors'
+        : /tenancy offer|Finding tenants/.test(`${title} ${detail}`) ? 'letting'
+          : /Planned maintenance|planned job/.test(`${title} ${detail}`) ? 'planned'
+            : /meter/i.test(title) ? 'meters'
+              : /[Hh]arvest/.test(`${title} ${detail}`) && !/Resort/.test(detail) ? 'orchards'
+                : 'resorts';
+    const add = (tone: Item['tone'], title: string, detail: string) => out.push({ tone, tag: 'Asset Management', title, detail, go: { view: 'assets', tab: tabOf(title, detail) } });
     if (role === 'team') {
       const dir = user.assetRole === 'director';
       for (const c of b.contractors.filter((x) => x.status !== 'blacklisted' && x.flags.some((f) => f.startsWith('CIDB') || f.startsWith('Has open work'))))

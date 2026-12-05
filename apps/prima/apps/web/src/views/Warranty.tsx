@@ -134,7 +134,7 @@ export function WarrantyClaimsSection({ source, hideWhenEmpty }: { source?: 'it_
   const act = useAction();
   if (error) return <ErrorNotice error={error} />;
   if (!data) return <Loading what="warranty claims" />;
-  if (!data.installed) return hideWhenEmpty ? null : <div className="muted small">Equipment warranty claims are not installed in this database yet.</div>;
+  if (!data.installed) return hideWhenEmpty ? null : <div className="muted small">Equipment warranty claims are not switched on yet. Ask IT.</div>;
   const items = data.items.filter((i) => !source || i.source === source);
   const claims = data.claims.filter((c) => !source || c.source === source);
   const picked = items.find((i) => `${i.source}:${i.id}` === f.itemKey);

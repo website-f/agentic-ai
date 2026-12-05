@@ -84,6 +84,25 @@ const BRANCH_FILTERS: DtFilter<Row>[] = [
   { id: 'state', label: 'Status', value: (r) => branchState(r)[1] },
 ];
 
+/**
+ * Workflow recheck M6 (2 Dec 2026): the same prospect worked by two branches (or a branch and head office), for the
+ * company manager to settle. A Branch Manager is not shown other branches' leads.
+ */
+function LeadClashes({ companyId }: { companyId: string }) {
+  const { data } = useLoad(() => api.branchLeadClaims(companyId).catch(() => null), [companyId]);
+  if (!data || !data.clashes.length) return null;
+  return (
+    <div className="notice" data-tone="warn" data-lead-clashes>
+      <strong>One client chased by two branches:</strong>
+      {data.clashes.map((c) => (
+        <div key={c.prospect} className="small">
+          {c.prospect}: {c.leads.map((l) => `${l.branch} (${l.ref}, ${l.owner}, ${l.stage})`).join(' and ')}
+        </div>
+      ))}
+    </div>
+  );
+}
+
 export function BranchesView() {
   const { data, error } = useLoad(() => api.branchBoard(), []);
   const [open, setOpen] = useState<string | null>(null);
@@ -154,6 +173,10 @@ export function BranchesView() {
           </Empty>
         </Card>
       )}
+      {/* Upstream M6 (2 Dec 2026): a prospect chased by two branches of one company, for the company manager to settle. */}
+      {[...new Set(data.rows.map((r) => r.branch.companyId))].map((id) => (
+        <LeadClashes key={id} companyId={id} />
+      ))}
       {/* P107: one table for every company's branches (it was a card per company), with a company filter. */}
       {companies.length > 0 && (
         <Card>
@@ -387,7 +410,7 @@ function AgreementForm({ branchId, current, onDone }: { branchId: string; curren
         {model === 'B' ? (
           <label className="field">
             <span className="label">Branch Manager salary, RM a month</span>
-            <input className="input" inputMode="decimal" value={salary} onChange={(e) => setSalary(e.target.value)} />
+            <input className="input" inputMode="decimal" placeholder="Empty: from the staff record" value={salary} onChange={(e) => setSalary(e.target.value)} />
           </label>
         ) : (
           <label className="field">
@@ -918,7 +941,16 @@ function PrepareMonth({ row: r, period: initial, onDone }: { row: Row; period: s
             </Select></Named>
             <Named label={`Line ${i + 1} reference`}><input className="input" aria-label={`Line ${i + 1} reference`} placeholder="SQL doc / payroll ref" value={l.ref} onChange={(e) => set(i, 'ref', e.target.value)} /></Named>
             {l.kind === 'billing' && (
-              <Named label={`Line ${i + 1} site`}><input className="input" aria-label={`Line ${i + 1} site`} placeholder="Site ID" value={l.siteId} onChange={(e) => set(i, 'siteId', e.target.value)} /></Named>
+              <Named label={`Line ${i + 1} site`}>
+                <Select className="select" aria-label={`Line ${i + 1} site`} value={l.siteId} onChange={(e) => set(i, 'siteId', e.target.value)}>
+                  <option value="">Choose the site</option>
+                  {r.siteOptions.map((x) => (
+                    <option key={x.id} value={x.id}>
+                      {x.name}
+                    </option>
+                  ))}
+                </Select>
+              </Named>
             )}
             <Named label={`Line ${i + 1} amount`}><input className="input" aria-label={`Line ${i + 1} amount`} placeholder="RM" inputMode="decimal" value={l.amount} onChange={(e) => set(i, 'amount', e.target.value)} /></Named>
             <button className="btn btn-sm btn-ghost" aria-label={`Remove line ${i + 1}`} onClick={() => setLines(lines.filter((_, j) => j !== i))}>
@@ -1070,7 +1102,7 @@ function BusinessCasePanel({ row: r }: { row: Row }) {
             )}
           </dl>
           <p className="bz-br-text">{bc.assumptions}</p>
-          <div className="table-wrap">
+          <div className="table-wrap" tabIndex={0}>
             <table className="small">
               <thead>
                 <tr>
@@ -1128,7 +1160,7 @@ function BusinessCasePanel({ row: r }: { row: Row }) {
               <textarea className="textarea" value={f.assumptions} onChange={(e) => setF({ ...f, assumptions: e.target.value })} />
             </label>
           </div>
-          <div className="table-wrap">
+          <div className="table-wrap" tabIndex={0}>
             <table className="small bz-br-weeks">
               <thead>
                 <tr>

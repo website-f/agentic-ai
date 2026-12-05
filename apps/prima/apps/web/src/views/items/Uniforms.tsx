@@ -35,7 +35,7 @@ export function Uniforms({ data }: { data: ItemBoard }) {
         <Stat label="Guards" value={u.rows.length} tone="neutral" onClick={() => setFilter('all')} />
       </Stats>
       {u.recordsFor.length > 0 && <PastUniforms data={data} />}
-      <Card title="Guards" sub={`Counted over the last 12 months; a uniform set counts as one piece (${u.rule.source}). Handing one over sooner needs a reason.`} flush>
+      <Card title="Guards" sub={`Counted over the last 12 months; a uniform set counts as one piece. Handing one over sooner needs a reason.`} flush>
         <div className="it-pad">
           <Toolbar>
             <Search value={q} onChange={(v) => (setQ(v), setShown(100))} placeholder="Name, staff number or site" />

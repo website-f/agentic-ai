@@ -15,7 +15,7 @@ export function ItImportReview({ session, onBack }: { session: ImportReviewSessi
   return <section className="k-card ix-review" aria-label="Arisha import review" data-no-translate>
     <div className="k-card-head"><div className="k-card-title"><h2>Review with Arisha</h2><p>Give data → review each proposal → approve one batch.</p></div><span className="chip" data-tone={session.ready() ? 'ok' : 'unknown'}>{session.ready() ? 'Review service ready' : 'Approval disabled'}</span></div>
     <div className="k-card-body ix-stack">
-    <p role="status" className="notice" data-tone={session.ready() ? 'info' : 'warn'}>{session.ready() ? 'Review service ready — approval is still a separate CEO action.' : s.capability?.reason ?? 'Checking review readiness. Approval is disabled.'}</p>
+    <p role="status" className="notice" data-tone={session.ready() ? 'info' : 'warn'}>{session.ready() ? 'Review service ready, approval is still a separate CEO action.' : s.capability?.reason ?? 'Checking review readiness. Approval is disabled.'}</p>
     <p>Give data → review each proposal → approve one batch. AI proposals are not verified facts. Up to 20 AI proposals; the separate manual import supports up to 200 rows.</p>
     <p className="ix-meta">Required policy: review expiry after 24 hours and review-data purge after 30 days. This is not deletion of imported work records or guaranteed erasure from backups. Server enforcement is pending verification.</p>
     {s.message && <p role="status" className="ix-callout">{s.message}</p>}
@@ -25,14 +25,14 @@ export function ItImportReview({ session, onBack }: { session: ImportReviewSessi
     {s.rows.map(row => <fieldset key={row.row} className="ix-proposal"><legend>Proposal {row.row}</legend>
       {row.errors.length > 0 && <p role="alert" className="notice" data-tone="crit">Needs correction: {row.errors.join(', ')}</p>}
       {Object.entries(row.fields).map(([field, item]) => <div key={field} className="ix-proposal-field">
-        {['doer', 'itPerson'].includes(field) ? <label className="field">{field} — choose exact staff identity
+        {['doer', 'itPerson'].includes(field) ? <label className="field">{field}, choose exact staff identity
           <Select className="select" value={s.directory.some(p => p.id === item.value) ? item.value : ''} disabled={locked} onChange={e => session.selectStaff(row.row, field, e.target.value)}>
             <option value="">Choose a staff member; no name is matched automatically</option>
-            {s.directory.map(p => <option key={p.id} value={p.id}>{p.name} — {p.itRole} ({p.id})</option>)}
+            {s.directory.map(p => <option key={p.id} value={p.id}>{p.name}, {p.itRole} ({p.id})</option>)}
           </Select>
           <p className="ix-meta">Current proposal: {item.value || '(none)'}. Directory labels are shown exactly as returned by your authorized app account. Eligibility must be rechecked by the server.</p>
         </label> : <label className="field">{field}<textarea className="input" rows={field === 'detail' ? 3 : 1} value={item.value} disabled={locked} onChange={e => session.edit(row.row, field, e.target.value)} /></label>}
-        <p className="ix-meta">{item.edited ? 'Human-edited; not revalidated against the source.' : item.support === 'source-supported' ? 'Server records source-supported text; original source offsets are unavailable here.' : item.evidence.raw === null ? 'Unverified — no supporting source.' : 'Source-supported text; not proof of correctness.'}</p>
+        <p className="ix-meta">{item.edited ? 'Human-edited; not revalidated against the source.' : item.support === 'source-supported' ? 'Server records source-supported text; original source offsets are unavailable here.' : item.evidence.raw === null ? 'Unverified, no supporting source.' : 'Source-supported text; not proof of correctness.'}</p>
         {item.evidence.raw !== null && <p className="ix-meta ix-wrap">Original source [{item.evidence.start}–{item.evidence.end}]: <q>{item.evidence.raw}</q></p>}
       </div>)}
       {!!row.warnings.length && <p className="ix-meta">{row.warnings.join(', ')}</p>}

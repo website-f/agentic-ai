@@ -35,7 +35,7 @@ UNION ALL SELECT 'function:'||p.proname||'('||pg_get_function_identity_arguments
   ||',def='||CASE WHEN p.prokind IN ('f','p') THEN md5(pg_get_functiondef(p.oid)) ELSE p.prokind::text END FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname='prima'
 UNION ALL SELECT 'trigger:'||c.relname||'.'||t.tgname, 'enabled='||(t.tgenabled IN ('O','A'))::text||',def='||md5(pg_get_triggerdef(t.oid)) FROM pg_trigger t JOIN pg_class c ON c.oid=t.tgrelid JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='prima' AND NOT t.tgisinternal`;
 // Reviewed off-list modules that change release modules (see below), in install order.
-const OVERLAY_FILES=['db/modules/arms-keeper-v1.sql','db/modules/bulk-load-ok-v1.sql','db/modules/business-walls-v1.sql','db/modules/cos-cover-v1.sql'];
+const OVERLAY_FILES=['db/modules/arms-keeper-v1.sql','db/modules/bulk-load-ok-v1.sql','db/modules/business-walls-v1.sql','db/modules/cos-cover-v1.sql','db/modules/tender-brief-walls-v1.sql','db/modules/pay-formula-scopes-v1.sql'];
 const snap=async(c)=>new Map((await c.query(Q)).rows.map(r=>[r.k,r.v]));
 (async()=>{
  const admin=new Client({connectionString:base});await admin.connect();

@@ -4,7 +4,7 @@
 // and the watchers (masterplan §193; the file store is in persist.ts).
 import { newLinkState, type PrimaLinkState } from './prima-link';
 import { makeEvent, problems, severityOf, stableId, type CmsEvent, type EventKind } from './event';
-import { DirectoryIndex, type DeskSeat, type Directory, type Role } from './directory';
+import { DirectoryIndex, type Contact, type DeskSeat, type Directory, type Role } from './directory';
 import { ROUTES, manualLadder, recipients, stepAt, type Recipient } from './routing';
 
 export type AlarmState = 'open' | 'acknowledged' | 'actioned' | 'closed';
@@ -65,6 +65,44 @@ export interface AuditEntry {
   seq?: number;
 }
 
+/**
+ * A call an operator made by phone while CMS could not reach its server (Fauzan, 2 Dec 2026: "Use phone in cms"). Written
+ * on the desk browser during the outage and sent here when the line is back, so the shift record has every call.
+ */
+export interface PhoneCall {
+  /** The browser's own id for the line, so a line sent twice is kept once. */
+  ref: string;
+  at: string;
+  siteId: string | null;
+  called: string;
+  phone: string;
+  said: string;
+  outcome: 'reached' | 'no_answer' | 'left_message';
+  operator: string;
+  receivedAt: string;
+}
+
+/** One site's call list, in the order CMS calls (the site's own person, then its company's, then the group's). */
+export interface CallSheetSite {
+  siteId: string;
+  site: string;
+  company: string;
+  sector: string;
+  calls: { role: Role; name: string; phone: string }[];
+}
+
+/** The order of people on the phone call sheet. */
+export const CALL_ORDER: Role[] = [
+  'site_post',
+  'site_supervisor',
+  'patrolling_officer',
+  'operations_manager',
+  'regional_om',
+  'company_oncall',
+  'company_manager',
+  'building_management',
+];
+
 /** Everything the hub needs to carry on after a restart (masterplan §193). Plain JSON. */
 /**
  * A shift handover at the CMS desk, in two steps: the outgoing Head Control writes it (with the alarms still open), the
@@ -103,6 +141,7 @@ export interface HubSnapshot {
   /** Added with the desk handover; older saved states have none. */
   handovers?: Handover[];
   handoversToPrima?: string[];
+  phoneCalls?: PhoneCall[];
 }
 
 /** PROPOSED response targets in minutes (owner to confirm, masterplan §195). */
@@ -175,6 +214,8 @@ export class Hub {
   readonly handovers: Handover[] = [];
   /** Taken handovers waiting to be sent to Prima. */
   readonly handoversToPrima: Handover[] = [];
+  /** Calls made by phone while CMS was cut off, newest last. */
+  readonly phoneCalls: PhoneCall[] = [];
   readonly refused: { at: string; source: string; reason: string }[] = [];
   /** Sending to Prima: one send at a time, retry counts, and items Prima kept refusing (never silently dropped). */
   readonly primaLink: PrimaLinkState = newLinkState();
@@ -675,6 +716,80 @@ export class Hub {
     return h;
   }
 
+  // ---- Phone fallback (Fauzan, 2 Dec 2026: "Use phone in cms"; V13 UAT 22, V15 HH-8). ----
+
+  /** Every site's call list and the group's people, for the printed sheet and the copy the desk browser keeps. */
+  callSheet(): { asOf: string; sites: CallSheetSite[]; group: { role: Role; name: string; phone: string }[] } {
+    const sites = [...this.dir.sites.values()]
+      .map((s) => ({
+        siteId: s.id,
+        site: s.name,
+        company: this.dir.companies.get(s.companyId)?.name ?? s.companyId,
+        sector: s.sector,
+        calls: [...CALL_ORDER, ...manualLadder(s.sector)]
+          .filter((r, i, all) => all.indexOf(r) === i)
+          .map((role) => ({ role, c: this.dir.contact(s.id, role) }))
+          .filter((x): x is { role: Role; c: Contact } => !!x.c)
+          .map(({ role, c }) => ({ role, name: c.name, phone: c.phone })),
+      }))
+      .sort((a, b) => a.company.localeCompare(b.company) || a.site.localeCompare(b.site));
+    const group = (Object.entries(this.dir.d.group) as [Role, Contact | undefined][])
+      .filter((x): x is [Role, Contact] => !!x[1])
+      .map(([role, c]) => ({ role, name: c.name, phone: c.phone }));
+    return { asOf: this.dir.d.asOf, sites, group };
+  }
+
+  /**
+   * The calls written on the desk browser while the server could not be reached. Each line needs who was called, what
+   * was said and how it ended; a line already kept (same ref) is skipped. Times in the future or older than 7 days are
+   * refused, so a wrong browser clock cannot rewrite the record.
+   */
+  addPhoneCalls(operator: string, lines: unknown[]): { added: number; skipped: number; refused: string[] } {
+    if (!Array.isArray(lines) || lines.length > 200) throw new HubError('Send up to 200 calls at a time.');
+    const t = this.now().getTime();
+    const receivedAt = new Date(t).toISOString();
+    const known = new Set(this.phoneCalls.map((c) => c.ref));
+    let added = 0;
+    let skipped = 0;
+    const refused: string[] = [];
+    for (const [i, raw] of lines.entries()) {
+      const x = (raw ?? {}) as Record<string, unknown>;
+      const ref = typeof x.ref === 'string' ? x.ref.trim().slice(0, 60) : '';
+      const at = typeof x.at === 'string' ? Date.parse(x.at) : NaN;
+      const said = typeof x.said === 'string' ? x.said.trim().slice(0, 500) : '';
+      const called = typeof x.called === 'string' ? x.called.trim().slice(0, 80) : '';
+      const phone = typeof x.phone === 'string' ? x.phone.replace(/[^0-9+]/g, '').slice(0, 20) : '';
+      const outcome = x.outcome === 'reached' || x.outcome === 'no_answer' || x.outcome === 'left_message' ? x.outcome : null;
+      const siteId = typeof x.siteId === 'string' && this.dir.sites.has(x.siteId) ? x.siteId : null;
+      const why = !/^[A-Za-z0-9_-]{8,60}$/.test(ref)
+        ? 'no line id'
+        : Number.isNaN(at) || at > t + 5 * 60_000 || at < t - 7 * 86_400_000
+          ? 'time not within the last 7 days'
+          : called.length < 2
+            ? 'say who was called'
+            : said.length < 3
+              ? 'say what was said'
+              : !outcome
+                ? 'say how the call ended'
+                : null;
+      if (why) {
+        refused.push(`line ${i + 1}: ${why}`);
+        continue;
+      }
+      if (known.has(ref)) {
+        skipped++;
+        continue;
+      }
+      const call: PhoneCall = { ref, at: new Date(at).toISOString(), siteId, called, phone, said, outcome: outcome!, operator, receivedAt };
+      this.phoneCalls.push(call);
+      known.add(ref);
+      added++;
+      this.record({ at: receivedAt, operator, action: 'phone:call', note: `${call.at} ${siteId ?? 'no site'} ${called}: ${outcome} - ${said}` });
+    }
+    if (this.phoneCalls.length > 2000) this.phoneCalls.splice(0, this.phoneCalls.length - 2000);
+    return { added, skipped, refused };
+  }
+
   // ---- Saving and restarting (masterplan §193). ----
 
   /** Drops finished records past the keep period. Open alarms, their events and anything still to send stay. */
@@ -723,6 +838,7 @@ export class Hub {
       sentKeys: [...this.sentKeys],
       handovers: this.handovers,
       handoversToPrima: this.handoversToPrima.map((h) => h.id),
+      phoneCalls: this.phoneCalls,
     };
   }
 
@@ -768,6 +884,7 @@ export class Hub {
       const h = hub.handovers.find((x) => x.id === id);
       if (h) hub.handoversToPrima.push(h);
     }
+    hub.phoneCalls.push(...(snap.phoneCalls ?? []));
     hub.audit.push(...journal.slice(-KEEP.audit));
     hub.auditSeq = journal.reduce((m, e) => Math.max(m, e.seq ?? 0), 0);
     const at = new Date(t).toISOString();

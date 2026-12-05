@@ -9,7 +9,7 @@
 import { BadRequestException, Body, Controller, Get, HttpException, NotFoundException, Param, Post, Req, UseGuards } from '@nestjs/common';
 import type { GuardDevice } from '@prima/core';
 import { AuthGuard, GuardSession, UserId, guardPhoneAdmits, type AuthedRequest } from './auth';
-import { faceSetup } from './controllers';
+import { faceSetup, leaveRequestBody } from './controllers';
 import { Db } from './db';
 import { issueFaceChallenge, openFaceChallenge, type FaceEngine } from './face-engine';
 import { GuardPhoneLimiter, guardPhoneConfig, issueGuardToken } from './guard-phone';
@@ -196,6 +196,34 @@ export class GuardPhoneController {
     return this.db.asUser(uid, (svc, u) => svc.guardPhone.sos(u, { sessionId: sid }, { lat: num(b.lat), lng: num(b.lng), accuracyM: num(b.accuracyM) }));
   }
 
+  // Leave on the guard's own phone (Fauzan, 2 Dec 2026): the signed-in session stands in for the face check.
+  @Get('guard-phone/me/leave')
+  myLeave(@UserId() uid: string, @GuardSession() sid: string) {
+    on();
+    return this.db.asUser(uid, (svc, u) => svc.guardPhone.myLeave(u, sid));
+  }
+
+  @Post('guard-phone/me/leave')
+  requestLeave(@UserId() uid: string, @GuardSession() sid: string, @Body() b: Record<string, unknown>) {
+    on();
+    const input = leaveRequestBody(b);
+    return this.db.asUser(uid, (svc, u) => svc.guardPhone.requestLeave(u, sid, input));
+  }
+
+  // The guard's duty plan and marking each duty (Fauzan, 3 Dec 2026: work runs in Prima at every site; rule OPS-DUTY-RUN).
+  @Get('guard-phone/me/duties')
+  myDuties(@UserId() uid: string, @GuardSession() sid: string) {
+    on();
+    return this.db.asUser(uid, (svc, u) => svc.guardPhone.myDuties(u, sid));
+  }
+
+  @Post('guard-phone/me/duties/mark')
+  markDuty(@UserId() uid: string, @GuardSession() sid: string, @Body() b: Record<string, unknown>) {
+    on();
+    const str = (v: unknown, n: number) => (typeof v === 'string' ? v.slice(0, n) : undefined);
+    return this.db.asUser(uid, (svc, u) => svc.guardPhone.markDuty(u, sid, { planId: str(b?.planId, 200), taskId: str(b?.taskId, 200), result: str(b?.result, 20), note: str(b?.note, 600) }));
+  }
+
   @Post('guard-phone/me/sign-out')
   signOut(@UserId() uid: string, @GuardSession() sid: string) {
     on();
@@ -232,7 +260,20 @@ export class GuardPhoneController {
   @Get('cms/guard-phones')
   board(@UserId() uid: string) {
     on();
-    return this.db.asUser(uid, (svc, u) => svc.guardPhone.board(u));
+    return this.db.asUser(uid, async (svc, u) => ({ ...(await svc.guardPhone.board(u)), mapTiles: cmsMapTiles() }));
   }
+}
+
+/**
+ * The approved or self-hosted map tile service for the CMS street map (Fauzan's review, 2 Dec 2026: "keep Plain drawing
+ * as the default for real sites ... use approved or self-hosted map tiles with a fixed view"). Off unless
+ * CMS_MAP_TILE_URL is an https address with {z}, {x} and {y}; the public OpenStreetMap server is never accepted here.
+ */
+export function cmsMapTiles(env: NodeJS.ProcessEnv = process.env): { url: string; credit: string } | null {
+  const url = (env.CMS_MAP_TILE_URL ?? '').trim();
+  if (!url || url.length > 300 || !/^https:\/\/[^\s/]+\/\S*$/.test(url) || !['{z}', '{x}', '{y}'].every((k) => url.includes(k))) return null;
+  if (/(^|\.)tile\.openstreetmap\.org\//i.test(url.replace(/^https:\/\//, ''))) return null;
+  const credit = (env.CMS_MAP_TILE_CREDIT ?? '').trim().slice(0, 120) || '© OpenStreetMap contributors';
+  return { url, credit };
 }
 

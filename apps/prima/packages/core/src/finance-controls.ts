@@ -1,3 +1,4 @@
+import { eInvoiceRefOf } from "./einvoice-qr";
 import { ArrivalCashService } from './arrival-cash';
 import { sqlArPayload, sqlEnqueue } from './sql-posting';
 import { ExceptionalGuardCashService } from './exceptional-guard-cash';
@@ -2031,7 +2032,7 @@ export class FinanceControlsService {
           customer: noSecrets(text(input.customer, 'Customer billed', 2, 160), 'Customer'),
           amount,
           outstanding,
-          eInvoiceUuid: typeof input.eInvoiceUuid === 'string' && input.eInvoiceUuid.trim() ? text(input.eInvoiceUuid, 'e-Invoice UUID', 10, 80) : null,
+          eInvoiceUuid: typeof input.eInvoiceUuid === 'string' && input.eInvoiceUuid.trim() ? text(eInvoiceRefOf(input.eInvoiceUuid), 'e-Invoice UUID', 10, 80) : null,
           reason,
           detail: requireReason(input.detail, 'say what happened'),
           status: 'open',

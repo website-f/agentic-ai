@@ -61,7 +61,7 @@ function Review({ companyId, year }: { companyId: string; year: string }) {
   const [givenOn, setGivenOn] = useState('');
   if (error) return <ErrorNotice error={error} />;
   if (!data) return <Loading what="the pay review" />;
-  if (!data.installed) return <div className="empty">The yearly pay review is not installed in this database yet (module pay-review-v1).</div>;
+  if (!data.installed) return <div className="empty">The yearly pay review is not switched on yet. Ask IT.</div>;
   const r = data.review;
   const can = data.can!;
   const step = (action: Parameters<typeof api.payReviewAct>[2], body: Record<string, unknown>, done: string) =>

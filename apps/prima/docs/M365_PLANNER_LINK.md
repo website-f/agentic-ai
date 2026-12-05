@@ -1,8 +1,10 @@
 # Microsoft Planner link: set-up guide
 
-Status (23 Nov 2026): **half built.** Changes coming back from Planner into Prima are built and tested. Sending Prima
-tasks out to Planner still uses a stand-in (`mockPlannerGateway` in `packages/core/src/work.ts`), so nothing reaches
-Microsoft yet. The Microsoft use board therefore shows this link as **Partly** at most, never On.
+Status (2 Dec 2026): **both ways built, both off.** Changes coming back from Planner into Prima are built and tested.
+Sending Prima tasks out to Planner is built too (`apps/api/src/planner-graph.ts`, plan step 7; Fauzan, 2 Dec 2026,
+card "Build now, switch on in January"). It stays off until `PLANNER_OUT_ENABLED=true`; until then the stand-in
+(`mockPlannerGateway`) is used and nothing reaches Microsoft. The Microsoft use board shows this link On only when
+both ways are set.
 
 Owner rule WORK-PLANNER (Fauzan, 27 Oct 2026, P1): remote and branch work tasks live in both Prima and Planner,
 Planner preferred. A change made in Planner wins when it is newer than the last change in Prima.
@@ -31,8 +33,23 @@ Planner preferred. A change made in Planner wins when it is newer than the last 
    - keeps the two secrets in Azure Key Vault.
 3. Check with one IT staff test task: finish it in Planner, then confirm it shows as done in Prima with the Planner proof.
 
-## Still to build before it can be On
+## Prima to Planner: the sender (built, off)
 
-- A real Graph Planner gateway in place of the stand-in, so Prima tasks are created and updated in Planner
-  (`Tasks.ReadWrite.All`, application, admin consent; owner approval needed).
-- The real plan id in rule WORK-PLANNER (today `mock-plan-pwvsb`), set as an owner decision with its date.
+- Every 15 minutes (`PLANNER_SYNC_MINUTES`, at least 5) the Planner system sign-in `u-planner-sync` (or
+  `PLANNER_FEED_USER_ID`) sends the work tasks waiting for Planner, the same as IT pressing Send to Planner.
+- A new task is created in the approved plan with its title, due date (5.30 pm Malaysia time on the due day) and the
+  person assigned by their Microsoft link (their Entra account id); a person with no link goes in unassigned.
+- A task Prima already sent is updated with Planner's version check (`If-Match`): title, due date, and 100% when done
+  in Prima. A task deleted in Planner is made again.
+- A refusal is kept on the task as an error with Microsoft's status number only (never Microsoft's reply or the
+  secret) and is tried again on the next run.
+- Settings, typed straight into the server settings by the IT admin:
+  - `PLANNER_OUT_ENABLED=true` (with the owner's go);
+  - `ENTRA_TENANT_ID`;
+  - `PLANNER_CLIENT_ID` and `PLANNER_CLIENT_SECRET`: an app with `Tasks.ReadWrite.All` (application) and admin consent;
+  - `PLANNER_PLAN_ID`: the approved plan's id from Planner. Prima uses this plan for new tasks, not the stand-in id
+    `mock-plan-pwvsb` in rule WORK-PLANNER.
+- Check on staging with one IT staff test task: send it, see it in Planner assigned to that person, finish it in
+  Planner and see it done in Prima with the Planner proof.
+
+Switch-on: on in staging now (Fauzan, 2 Dec 2026: "Yes but switch must on"), once the Planner settings above are given.

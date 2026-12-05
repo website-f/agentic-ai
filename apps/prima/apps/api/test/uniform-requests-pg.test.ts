@@ -41,7 +41,7 @@ describe('uniform requests on PostgreSQL', () => {
   it('says in words that the module is not installed yet', async () => {
     await assert.rejects(
       db.asUser('u-om-klang', (svc, u) => svc.uniformRequests(u)),
-      /Uniform requests are not installed/,
+      /Uniform requests are not (installed|switched on)/,
     );
   });
 

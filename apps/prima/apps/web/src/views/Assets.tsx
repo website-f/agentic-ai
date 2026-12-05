@@ -33,6 +33,7 @@ import {
 import "../styles/biz.css";
 import { useRouteTab } from "../App";
 import { SopHelp } from "../sop/SopHelp";
+import { takeScreenTab } from '../screenTarget';
 import { FromLibraryPanel } from './office/library/FromLibraryPanel';
 
 /**
@@ -115,7 +116,9 @@ const edge = (t: Tone) => (t === "crit" || t === "warn" ? t : undefined);
 export function AssetsView() {
   const { data, error } = useLoad(() => api.amBoard(), []);
   // P121: a link may open a section ("#assets/office", "#assets/homes"); every section is open to everyone on this screen.
-  const [tab, setTab] = useRouteTab<Tab>("overview", ROUTE_TABS);
+  // A Home to-do line can ask for a section too (upstream #243); a #view/tab link still wins.
+  const [screenTab] = useState(() => takeScreenTab<Tab>("assets"));
+  const [tab, setTab] = useRouteTab<Tab>(screenTab ?? "overview", ROUTE_TABS);
   if (error) return <ErrorNotice error={error} />;
   if (!data) return <Loading what="Asset Management" />;
   const k = data.kpis;

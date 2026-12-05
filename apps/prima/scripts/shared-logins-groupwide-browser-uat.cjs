@@ -29,7 +29,7 @@ const step = (name, ok) => { if (!ok) failed++; console.log(`${ok ? 'PASS' : 'FA
       const visible = async () => { for (const x of await p.getByRole('button', { name, exact: true }).all()) if (await x.isVisible()) return x; return null; };
       let btn = await visible();
       if (!btn) { const more = p.getByRole('button', { name: 'More', exact: true }).last(); if (await more.count()) { await tap(more); await p.waitForTimeout(600); btn = await visible(); } }
-      if (!btn) for (const h of await p.locator('[data-nav-section][aria-expanded="false"]').all()) { if (!(await h.isVisible())) continue; await h.click(); await p.waitForTimeout(200); btn = await visible(); if (btn) break; }
+      if (!btn) for (const h of await p.locator('[data-nav-section]').all()) { if (!(await h.isVisible()) || (await h.getAttribute('aria-expanded')) === 'true') continue; await h.click(); await p.waitForTimeout(200); btn = await visible(); if (btn) break; }
       return btn;
     };
     const nav = async (name) => { const btn = await findNav(name); if (!btn) throw new Error('No visible button ' + name); await tap(btn); await p.waitForTimeout(1400); };

@@ -66,8 +66,10 @@ it('a fingerprinted module with one missing or changed catalogue entry fails onl
 // whole, never part-applied, and never lets an unrelated extra policy through.
 const withOverlay=(file:string,drop?:string)=>{const o=MODULE_OVERLAYS[file];const m=new Map(allFingerprints().map(r=>[r.k,r.v] as [string,string|null]));for(const [k,v] of Object.entries(o))if(k!==drop)m.set(k,v);return [...m].filter(([,v])=>v!==null).map(([k,v])=>({k,v:v as string}));};
 const touched=(file:string)=>Object.keys(MODULE_FINGERPRINTS).filter(id=>Object.keys(MODULE_OVERLAYS[file]).some(k=>{const t=Object.keys(MODULE_FINGERPRINTS[id]).filter(x=>x.startsWith('table:')).map(x=>x.slice(6));return k in MODULE_FINGERPRINTS[id]||t.includes(k.split(':')[1].split('.')[0]);}));
-it('the reviewed wall overlays are the four expected modules and each touches a release module',()=>{
-  assert.deepEqual(Object.keys(MODULE_OVERLAYS),['db/modules/arms-keeper-v1.sql','db/modules/bulk-load-ok-v1.sql','db/modules/business-walls-v1.sql','db/modules/cos-cover-v1.sql']);
+it('the reviewed wall overlays are the six expected modules and each touches a release module',()=>{
+  // tender-brief-walls-v1 (1 Dec 2026): companies read and answer the Director Office's shared tenders.
+  // pay-formula-scopes-v1 (3 Dec 2026): a pay formula used for one post or one guard widens the scope check.
+  assert.deepEqual(Object.keys(MODULE_OVERLAYS),['db/modules/arms-keeper-v1.sql','db/modules/bulk-load-ok-v1.sql','db/modules/business-walls-v1.sql','db/modules/cos-cover-v1.sql','db/modules/tender-brief-walls-v1.sql','db/modules/pay-formula-scopes-v1.sql']);
   for(const f of Object.keys(MODULE_OVERLAYS))assert(touched(f).length>0,f);
 });
 for(const file of Object.keys(MODULE_OVERLAYS))it('overlay applied whole passes, part-applied fails: '+file,async()=>{
@@ -90,6 +92,7 @@ it('P151: the go-ahead modules’ exact catalogue changes pass the fingerprint c
   const client=(m:Map<string,string>)=>({query:async()=>({rows:[...m].map(([k,v])=>({k,v}))})}) as never;
   const ids=[...new Set(keys.map(owner))].filter((x):x is string=>!!x);assert(ids.length>0);
   for(const id of ids)assert.deepEqual(await fingerprintProblems(client(rows),id),[],id);
-  const k=keys[0];const bad=new Map(rows);bad.set(k,OFFICE_PENDING_ALLOWANCES[k].replace(/using=[0-9a-f]+/,'using=00000000000000000000000000000000'));
+  // P176: the first entry may be a constraint (pay-formula-scopes-v1), which has no using= part to break.
+  const k=keys.find(x=>/using=[0-9a-f]+/.test(OFFICE_PENDING_ALLOWANCES[x]))!;const bad=new Map(rows);bad.set(k,OFFICE_PENDING_ALLOWANCES[k].replace(/using=[0-9a-f]+/,'using=00000000000000000000000000000000'));
   assert.notDeepEqual(await fingerprintProblems(client(bad),owner(k)!),[]);
 });

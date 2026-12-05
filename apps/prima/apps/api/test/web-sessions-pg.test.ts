@@ -43,7 +43,7 @@ describe('Signed-in computers (PostgreSQL)', () => {
   it('checks nothing and refuses to sign out before the module runs', async () => {
     await webSessionGate(db, req(TAB), 'u-fin-t1-lead');
     assert.equal((await as('u-fin-t1-lead', (svc, u) => svc.webSessionsBoard(u, TAB))).installed, false);
-    await assert.rejects(as('u-fin-t1-lead', (svc, u) => svc.endWebSession(u, TAB, '')), /not set up/);
+    await assert.rejects(as('u-fin-t1-lead', (svc, u) => svc.endWebSession(u, TAB, '')), /not (set up|switched on)/);
     await sql(readFileSync(resolve(__dirname, '../../../../db/modules/web-sessions-v1.sql'), 'utf8'));
     await sql(readFileSync(resolve(__dirname, '../../../../db/modules/web-sessions-v1.sql'), 'utf8'));
     resetWebSessionsCache();
@@ -51,7 +51,7 @@ describe('Signed-in computers (PostgreSQL)', () => {
     db = new Db();
   });
 
-  it('starts a line, locks it after 15 minutes left alone for Finance, and refuses a copied id', async () => {
+  it('starts a line, locks it after 60 minutes left alone for Finance, and refuses a copied id', async () => {
     const r = req(TAB);
     await webSessionGate(db, r, 'u-fin-t1-lead');
     assert.equal(r.webSessionId, TAB);
@@ -59,7 +59,7 @@ describe('Signed-in computers (PostgreSQL)', () => {
     assert.equal(row.userId, 'u-fin-t1-lead');
     assert.equal(row.label, 'Windows · Edge');
     await assert.rejects(webSessionGate(db, req(TAB), 'u-it-mgr'), /signed out/);
-    await assert.rejects(webSessionGate(db, req(TAB, 16 * 60), 'u-fin-t1-lead'), /locked/);
+    await assert.rejects(webSessionGate(db, req(TAB, 61 * 60), 'u-fin-t1-lead'), /locked/);
     assert.equal((await sql(`SELECT data->>'endReason' AS r FROM prima.web_sessions WHERE id = $1`, [TAB])).rows[0].r, 'idle');
     await assert.rejects(webSessionGate(db, req(TAB), 'u-fin-t1-lead'), /locked|signed out/);
     await assert.rejects(webSessionGate(db, req('bad id'), 'u-fin-t1-lead'), /Reload/);

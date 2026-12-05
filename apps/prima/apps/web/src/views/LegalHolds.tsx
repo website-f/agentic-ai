@@ -54,7 +54,7 @@ export function LegalHoldsPanel() {
       </p>
       {!data.installed && (
         <p className="notice" data-tone="warn">
-          Legal holds are not set up on this database yet. Ask the release owner to install them.
+          Legal holds are not switched on yet. Ask IT.
         </p>
       )}
       {data.canPlace && data.matters.length > 0 && (

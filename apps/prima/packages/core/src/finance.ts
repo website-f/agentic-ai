@@ -1,4 +1,5 @@
-import { AccessDenied } from "./access";
+import { eInvoiceRefOf } from "./einvoice-qr";
+import { AccessDenied, actsAsCoo } from "./access";
 import { sqlCloseBlockers, sqlEnqueue, sqlPvPayload } from './sql-posting';
 import { GROUP_EMPLOYER_ID } from "./access";
 import { centralEmployerName } from "./access";
@@ -105,7 +106,7 @@ export interface FinActor {
  * him approve or return COO-subject payments that Finance has reviewed, and nothing else.
  */
 export function isFinCoo(user: User): boolean {
-  return !user.integration && user.role === 'pwvsb_officer' && user.opsTier === 'coo';
+  return !user.integration && user.role === 'pwvsb_officer' && actsAsCoo(user);
 }
 const COO_ACTOR: FinActor = { kind: 'coo', team: null };
 export const FIN_SUBJECTS: FinSubject[] = ['finance', 'operations', 'it', 'fwm', 'inventory', 'transport', 'goodwill'];
@@ -1747,7 +1748,9 @@ export class FinanceDeskService {
     if (input.evidence.length > r.maxEvidence) throw new BadRequest(`At most ${r.maxEvidence} supporting documents.`);
     const evidence = input.evidence.map((e, i) => noSecrets(text(e, `Document ${i + 1}`, 2, 300), `Document ${i + 1}`));
     // e-Invoice (1 Nov 2026): the supplier's validated e-Invoice UUID, or the self-billed one, when there is one.
-    const eInvoiceRef = typeof input.eInvoiceRef === 'string' && input.eInvoiceRef.trim() ? text(input.eInvoiceRef, 'e-Invoice UUID', 10, 80) : null;
+    // A scanned QR or a pasted MyInvois link keeps only the document UUID (einvoice-qr.ts).
+    const rawEInvoice = typeof input.eInvoiceRef === 'string' ? input.eInvoiceRef.trim() : '';
+    const eInvoiceRef = rawEInvoice ? text(eInvoiceRefOf(rawEInvoice), 'e-Invoice UUID', 10, 80) : null;
     // Subject (Fauzan, 1 Nov 2026): decides who approves. Missing = finance (older records and the default).
     const subject = input.subject == null || input.subject === '' ? 'finance' : (input.subject as FinSubject);
     if (!FIN_SUBJECTS.includes(subject)) throw new BadRequest(`Subject must be one of ${FIN_SUBJECTS.join(', ')}.`);
@@ -1779,7 +1782,7 @@ export class FinanceDeskService {
     tx: Store,
     user: User,
     f: FinStatus,
-    fields: { payee: string; payeeId: Id; amount: number; sqlRef: string; dueOn: IsoDate; invoiceNo: string | null },
+    fields: { payee: string; payeeId: Id; amount: number; sqlRef: string; dueOn: IsoDate; invoiceNo: string | null; eInvoiceRef?: string | null },
     except: Id | null,
     reason: unknown,
     reg: { regularId?: Id | null; regularPeriod?: string | null } = {},
@@ -2288,7 +2291,7 @@ export class FinanceDeskService {
         tag: 'Payments',
         title: `${waiting.length} ${waiting.length === 1 ? 'payment' : 'payments'} to approve, RM${total.toLocaleString('en-MY', { minimumFractionDigits: 2 })}`,
         detail: 'Reviewed by Finance for the departments you monitor. Give a comment to approve or return.',
-        go: { view: 'finance' },
+        go: { view: 'finance', tab: 'payments' },
       },
     ];
   }
@@ -2341,29 +2344,29 @@ export class FinanceDeskService {
         tag: 'Finance',
         title: `${s(count.approve, 'payment', 'payments')} to approve, RM${approveRm.toLocaleString('en-MY', { minimumFractionDigits: 2 })}`,
         detail: 'Give a comment to approve. The bank portal pays; record the bank reference after release.',
-        go: { view: 'finance' },
+        go: { view: 'finance', tab: 'payments' },
       });
     if (count.review)
-      items.push({ tone: 'warn', tag: 'Finance', title: `${s(count.review, 'payment', 'payments')} to review`, detail: 'Prepared by your team', go: { view: 'finance' } });
+      items.push({ tone: 'warn', tag: 'Finance', title: `${s(count.review, 'payment', 'payments')} to review`, detail: 'Prepared by your team', go: { view: 'finance', tab: 'payments' } });
     if (count.release && (a.kind === 'leader' || a.kind === 'deputy' || a.kind === 'director'))
-      items.push({ tone: 'info', tag: 'Finance', title: `${s(count.release, 'approved payment', 'approved payments')} to release in the bank portal`, detail: 'Record the bank reference once paid', go: { view: 'finance' } });
+      items.push({ tone: 'info', tag: 'Finance', title: `${s(count.release, 'approved payment', 'approved payments')} to release in the bank portal`, detail: 'Record the bank reference once paid', go: { view: 'finance', tab: 'payments' } });
     if (count.lapsed)
-      items.push({ tone: 'warn', tag: 'Finance', title: `${s(count.lapsed, 'approval', 'approvals')} lapsed and came back to you`, detail: `Not released within ${d.settings.approvalExpiryDays} days; resubmit for a fresh approval`, go: { view: 'finance' } });
+      items.push({ tone: 'warn', tag: 'Finance', title: `${s(count.lapsed, 'approval', 'approvals')} lapsed and came back to you`, detail: `Not released within ${d.settings.approvalExpiryDays} days; resubmit for a fresh approval`, go: { view: 'finance', tab: 'payments' } });
     const list = (xs: string[]) => xs.slice(0, 4).join(', ') + (xs.length > 4 ? ` and ${xs.length - 4} more` : '');
     if (short.length)
-      items.push({ tone: 'crit', tag: 'Finance', title: `${s(short.length, 'bank account', 'bank accounts')} short of cash for payments due in 7 days`, detail: list(short), go: { view: 'finance' } });
+      items.push({ tone: 'crit', tag: 'Finance', title: `${s(short.length, 'bank account', 'bank accounts')} short of cash for payments due in 7 days`, detail: list(short), go: { view: 'finance', tab: 'payments' } });
     if (watched.length)
-      items.push({ tone: 'info', tag: 'Finance', title: `${s(watched.length, 'payment', 'payments')} reviewed and released by the same person in the last month`, detail: `Allowed; shown to watch. ${list(watched)}`, go: { view: 'finance' } });
+      items.push({ tone: 'info', tag: 'Finance', title: `${s(watched.length, 'payment', 'payments')} reviewed and released by the same person in the last month`, detail: `Allowed; shown to watch. ${list(watched)}`, go: { view: 'finance', tab: 'payments' } });
     if (slow.review.length)
-      items.push({ tone: 'warn', tag: 'Finance', title: `${s(slow.review.length, 'payment', 'payments')} waiting ${d.settings.escalateAfterDays}+ days for review`, detail: list(slow.review), go: { view: 'finance' } });
+      items.push({ tone: 'warn', tag: 'Finance', title: `${s(slow.review.length, 'payment', 'payments')} waiting ${d.settings.escalateAfterDays}+ days for review`, detail: list(slow.review), go: { view: 'finance', tab: 'payments' } });
     if (slow.approve.length)
-      items.push({ tone: 'warn', tag: 'Finance', title: `${s(slow.approve.length, 'payment', 'payments')} waiting ${d.settings.escalateAfterDays}+ days for approval`, detail: list(slow.approve), go: { view: 'finance' } });
+      items.push({ tone: 'warn', tag: 'Finance', title: `${s(slow.approve.length, 'payment', 'payments')} waiting ${d.settings.escalateAfterDays}+ days for approval`, detail: list(slow.approve), go: { view: 'finance', tab: 'payments' } });
     if (slow.close.length)
-      items.push({ tone: 'crit', tag: 'Finance', title: `${s(slow.close.length, 'month-end close', 'month-end closes')} for ${d.period} not approved by day ${d.settings.closeApproveByDay}`, detail: list(slow.close), go: { view: 'finance' } });
+      items.push({ tone: 'crit', tag: 'Finance', title: `${s(slow.close.length, 'month-end close', 'month-end closes')} for ${d.period} not approved by day ${d.settings.closeApproveByDay}`, detail: list(slow.close), go: { view: 'finance', tab: 'close' } });
     if (count.closeApprove)
-      items.push({ tone: 'warn', tag: 'Finance', title: `${s(count.closeApprove, 'month-end close', 'month-end closes')} ready for approval`, detail: `For ${d.period}`, go: { view: 'finance' } });
+      items.push({ tone: 'warn', tag: 'Finance', title: `${s(count.closeApprove, 'month-end close', 'month-end closes')} ready for approval`, detail: `For ${d.period}`, go: { view: 'finance', tab: 'close' } });
     if (count.closeReview)
-      items.push({ tone: 'warn', tag: 'Finance', title: `${s(count.closeReview, 'month-end close', 'month-end closes')} to review`, detail: `For ${d.period}`, go: { view: 'finance' } });
+      items.push({ tone: 'warn', tag: 'Finance', title: `${s(count.closeReview, 'month-end close', 'month-end closes')} to review`, detail: `For ${d.period}`, go: { view: 'finance', tab: 'close' } });
     return items;
   }
 }

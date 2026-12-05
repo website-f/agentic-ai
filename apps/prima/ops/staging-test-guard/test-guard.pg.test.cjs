@@ -145,7 +145,7 @@ it('makes the synthetic guard, the sign-in and seven published shifts as the res
   const l = quiet();
   const r = await run(['execute', CONFIRM, 'co-a', 's-a'], env, guardDeps(deps()), l.log);
   assert.equal(r.status, 'done', JSON.stringify(l.lines));
-  assert.deepEqual(r.made, { branch: 0, site: 0, post: 0, person: 1, signIn: 1, shifts: 7 });
+  assert.deepEqual(r.made, { branch: 0, site: 0, post: 0, person: 1, signIn: 1, shifts: 7, shiftTimes: 0, excused: 7 });
   const [p] = (await obs.query("SELECT company_id, data FROM prima.people WHERE id='p-test-guard-co-a'")).rows;
   assert.equal(p.company_id, 'co-a');
   assert.deepEqual([p.data.staffNo, p.data.role, p.data.status, p.data.branchId, p.data.pinHash], [STAFF_NO, 'guard', 'active', 'b-a', null]);
@@ -153,12 +153,16 @@ it('makes the synthetic guard, the sign-in and seven published shifts as the res
   assert.deepEqual([u.data.id, u.data.role, u.data.companyIds], ['u-guard-co-a-TEST-GUARD-1', 'guard', ['co-a']]);
   const shifts = (await obs.query("SELECT data FROM prima.shifts WHERE data->>'personId'='p-test-guard-co-a' ORDER BY id")).rows.map((x) => x.data);
   assert.equal(shifts.length, 7);
-  assert.deepEqual([shifts[0].date, shifts[0].start, shifts[0].end, shifts[0].status, shifts[0].postId], ['2026-11-30', '2026-11-30T01:00:00.000Z', '2026-11-30T10:00:00.000Z', 'published', 'po-a']);
+  assert.deepEqual([shifts[0].date, shifts[0].start, shifts[0].end, shifts[0].status, shifts[0].postId], ['2026-11-30', '2026-11-30T09:00:00+08:00', '2026-11-30T18:00:00+08:00', 'published', 'po-a']);
   assert.equal(shifts[6].date, '2026-12-06');
   // The guard phone's own duty check finds today's shift at 14:00 Malaysia time and none at 19:00.
   const core = require(path.join(ROOT, 'packages/core/dist/index.js'));
   assert.equal(core.dutyShift(shifts, NOW).id, 'sh-test-guard-co-a-2026-11-30');
   assert.equal(core.dutyShift(shifts, Date.parse('2026-11-30T11:00:00Z')), null);
+  // Each shift's no-show is excused, so the site's person in charge gets no repeating alert for the test guard.
+  const fus = (await obs.query("SELECT data FROM prima.attendance_followups WHERE data->>'personId'='p-test-guard-co-a' ORDER BY id")).rows.map((x) => x.data);
+  assert.equal(fus.length, 7);
+  assert.deepEqual([fus[0].shiftId, fus[0].issue, fus[0].kind, fus[0].byDesk, fus[0].at], ['sh-test-guard-co-a-2026-11-30', 'NO_SHOW', 'EXCUSED', 'company', '2026-11-30T09:00:00+08:00']);
   const audit = (await obs.query("SELECT data FROM prima.audit WHERE data->>'action'='STAGING_TEST_GUARD'")).rows;
   assert.equal(audit.length, 1);
   assert.equal(audit[0].data.companyId, 'co-a');
@@ -176,7 +180,7 @@ it('makes the synthetic guard, the sign-in and seven published shifts as the res
   // A second run changes nothing and writes no second audit entry.
   const l2 = quiet();
   const r2 = await run(['execute', CONFIRM, 'co-a', 's-a'], env, guardDeps(deps()), l2.log);
-  assert.deepEqual(r2.made, { branch: 0, site: 0, post: 0, person: 0, signIn: 0, shifts: 0 });
+  assert.deepEqual(r2.made, { branch: 0, site: 0, post: 0, person: 0, signIn: 0, shifts: 0, shiftTimes: 0, excused: 0 });
   assert.equal((await obs.query("SELECT count(*)::int n FROM prima.audit WHERE data->>'action'='STAGING_TEST_GUARD'")).rows[0].n, 1);
   // The owner still cannot sign in, and no line printed carries anything but fixed fields.
   assert.equal((await obs.query('SELECT rolcanlogin FROM pg_roles WHERE rolname=$1', [OWNER])).rows[0].rolcanlogin, false);
@@ -187,7 +191,7 @@ it('with "new" makes a synthetic branch, test site and post for a company that h
   const l = quiet();
   const r = await run(['execute', CONFIRM, 'co-b', 'new', '3.1390', '101.6869'], env, guardDeps(deps()), l.log);
   assert.equal(r.status, 'done', JSON.stringify(l.lines));
-  assert.deepEqual(r.made, { branch: 1, site: 1, post: 1, person: 1, signIn: 1, shifts: 7 });
+  assert.deepEqual(r.made, { branch: 1, site: 1, post: 1, person: 1, signIn: 1, shifts: 7, shiftTimes: 0, excused: 7 });
   const [site] = (await obs.query("SELECT company_id, data FROM prima.sites WHERE id='s-test-guard-co-b'")).rows;
   assert.deepEqual([site.company_id, site.data.lat, site.data.lng, site.data.branchId, site.data.geofenceM], ['co-b', 3.139, 101.6869, 'b-test-guard-co-b', 200]);
   assert.equal((await obs.query("SELECT data->>'siteId' s FROM prima.posts WHERE id='po-test-guard-co-b'")).rows[0].s, 's-test-guard-co-b');
@@ -198,4 +202,20 @@ it('with "new" makes a synthetic branch, test site and post for a company that h
   assert.deepEqual(l2.lines.filter((x) => x.site).map((x) => x.site), ['s-test-guard-co-b']);
   const r2 = await run(['execute', CONFIRM, 'co-b', 'new', '3.1390', '101.6869'], env, guardDeps(deps()), quiet().log);
   assert.ok(Object.values(r2.made).every((n) => n === 0));
+});
+
+it('a later run corrects shifts an earlier run wrote in UTC and excuses those days too', async () => {
+  // As the first staging run did on 30 Nov 2026: UTC "Z" times, and no excuse.
+  const id = 'sh-test-guard-co-a-2026-11-29';
+  await obs.query('INSERT INTO prima.shifts (id, company_id, data) VALUES ($1, $2, $3)', [id, 'co-a',
+    { id, companyId: 'co-a', siteId: 's-a', postId: 'po-a', personId: 'p-test-guard-co-a', date: '2026-11-29', start: '2026-11-29T01:00:00.000Z', end: '2026-11-29T10:00:00.000Z', status: 'published' }]);
+  const l = quiet();
+  const r = await run(['execute', CONFIRM, 'co-a', 's-a'], env, guardDeps(deps()), l.log);
+  assert.equal(r.status, 'done', JSON.stringify(l.lines));
+  assert.deepEqual([r.made.shifts, r.made.shiftTimes, r.made.excused], [0, 1, 1]);
+  const [sh] = (await obs.query('SELECT data FROM prima.shifts WHERE id=$1', [id])).rows;
+  assert.deepEqual([sh.data.start, sh.data.end, sh.data.status], ['2026-11-29T09:00:00+08:00', '2026-11-29T18:00:00+08:00', 'published']);
+  assert.equal((await obs.query("SELECT count(*)::int n FROM prima.attendance_followups WHERE data->>'shiftId'=$1 AND data->>'kind'='EXCUSED'", [id])).rows[0].n, 1);
+  // Another guard's shift is never touched.
+  assert.equal((await obs.query("SELECT count(*)::int n FROM prima.attendance_followups WHERE data->>'personId' NOT LIKE 'p-test-guard-%'")).rows[0].n, 0);
 });

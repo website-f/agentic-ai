@@ -9,6 +9,7 @@ import { PublicHolidaysPanel } from './PublicHolidays';
 import { useRouteTab } from '../App';
 import { SopHelp } from '../sop/SopHelp';
 import { Kpis } from '../kpis';
+import { takeScreenTab } from '../screenTarget';
 
 /**
  * Site man-hours (Fauzan, 6 Nov 2026): each site's allowed man-hours for the month (guards per shift x hours covered a
@@ -31,7 +32,9 @@ const h = (n: number) => `${n.toLocaleString('en-MY', { maximumFractionDigits: 1
 export function SiteHoursView() {
   const [companyId, setCompanyId] = useState<string | null>(null);
   // P121: '#sitehours/holidays' opens the public holidays (links from the SOP guide).
-  const [tab, setTab] = useRouteTab<'hours' | 'holidays'>('hours', ['hours', 'holidays']);
+  // P176: a Home to-do line's tab (upstream) opens first; otherwise the office's #view/tab route decides.
+  const [screenTab] = useState(() => takeScreenTab<'hours' | 'holidays'>('sitehours'));
+  const [tab, setTab] = useRouteTab<'hours' | 'holidays'>(screenTab ?? 'hours', ['hours', 'holidays']);
   const tabs = (
     <div className="row" style={{ gap: 6, marginBottom: 12 }}>
       <button className={`btn btn-sm ${tab === 'hours' ? 'btn-primary' : 'btn-ghost'}`} onClick={() => setTab('hours')}>
@@ -92,8 +95,7 @@ function SiteHoursBoardView({ companyId, setCompanyId, tabs }: { companyId: stri
         </Help>
         {!data.ready && (
           <p className="notice" data-tone="warn">
-            Approvals are not switched on in this database yet. The hours are still counted; nothing can be approved until the pay formulas
-            module is installed with approval.
+            Hours are still counted. Approving is not switched on yet. Ask IT.
           </p>
         )}
       </div>
@@ -187,9 +189,6 @@ function SiteHoursBoardView({ companyId, setCompanyId, tabs }: { companyId: stri
           <SiteRow r={openRow} month={data.month} causes={data.causes} />
         </Drawer>
       )}
-      <p className="muted small">
-        Rule {data.rule.id}: {data.rule.source}
-      </p>
     </div>
   );
 }

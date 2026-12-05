@@ -6,6 +6,8 @@ import {
   allowanceLostDays,
   breakPlanProblems,
   checkRoster,
+  coverageProblem,
+  proposeRoster,
   evidenceCovers,
   hybridPay,
   hybridSettingsCheck,
@@ -300,6 +302,40 @@ describe('O2 coverage (D3 test 03/04, D4 T09, D5 T03, v3 UAT-01/07)', () => {
     const r = requiredCoverage([c], 'SITE-A', '2026-12');
     expect(r.total).toBe(23);
     expect(Object.values(r.byDate).every((x) => x.N === 0)).toBe(true);
+  });
+});
+
+describe('any number of shifts a day (gap list fix 3, 3 Dec 2026)', () => {
+  const three = cov({ shifts: [{ code: 'M', start: '07:00', end: '15:00', posts: 1 }, { code: 'A', start: '15:00', end: '23:00', posts: 1 }, { code: 'N', start: '23:00', end: '07:00', posts: 1 }] });
+  it('3 x 8 h counts each shift on its own and blocks only the shift left short', () => {
+    expect(requiredCoverage([three], 'SITE-A', '2026-11').total).toBe(90);
+    const dates = monthDates('2026-11');
+    const at = (pid: string, code: string, start: string) => dates.map((d) => ({ ...rday(pid, d, code === 'N' ? 'WORK_N' : 'WORK_D', 8), plannedStart: `${d}T${start}:00+08:00`, shiftCode: code === 'N' ? null : code }));
+    const days = [...at('G-001', 'M', '07:00'), ...at('G-002', 'A', '15:00'), ...at('G-003', 'N', '23:00')];
+    const people = ['G-001', 'G-002', 'G-003'].map((id) => person(id));
+    const ok = checkRoster({ siteId: 'SITE-A', month: '2026-11', days, otherDays: [], coverage: [three], people, normalHoursPerDay: 8, evidence: [] });
+    expect(ok.findings.filter((f) => f.code === 'UNCOVERED' || f.code === 'OVER_COVERAGE')).toEqual([]);
+    // The afternoon guard put on the morning shift on the 5th: morning over, afternoon short.
+    const moved = days.map((d) => (d.personId === 'G-002' && d.date === '2026-11-05' ? { ...d, shiftCode: 'M' } : d));
+    const r = checkRoster({ siteId: 'SITE-A', month: '2026-11', days: moved, otherDays: [], coverage: [three], people, normalHoursPerDay: 8, evidence: [] });
+    expect(r.findings.find((f) => f.code === 'UNCOVERED')?.message).toMatch(/shift A/);
+    expect(r.findings.find((f) => f.code === 'OVER_COVERAGE')?.message).toMatch(/shift M/);
+  });
+  it('split shifts are two shifts of their own; a bad or repeated code is refused', () => {
+    const split = cov({ shifts: [{ code: 'S1', start: '07:00', end: '12:00', posts: 1 }, { code: 'S2', start: '14:00', end: '19:00', posts: 1 }] });
+    expect(coverageProblem(split)).toBeNull();
+    expect(requiredCoverage([split], 'SITE-A', '2026-11').byDate['2026-11-02']).toMatchObject({ S1: 1, S2: 1, D: 0, N: 0 });
+    expect(coverageProblem(cov({ shifts: [{ code: 'x', start: '07:00', end: '12:00', posts: 1 }] }))).toMatch(/capital/);
+    expect(coverageProblem(cov({ shifts: [{ code: 'M', start: '07:00', end: '12:00', posts: 1 }, { code: 'M', start: '12:00', end: '17:00', posts: 1 }] }))).toMatch(/once/);
+  });
+  it('the proposal fills every shift of a 3 x 8 h site, night duties as WORK-N', () => {
+    const ids = ['G-001', 'G-002', 'G-003', 'G-004', 'G-005'];
+    const p = proposeRoster({ month: '2026-11', coverage: [three], siteId: 'SITE-A', personIds: ids, pattern: '6on1off' });
+    for (const code of ['M', 'A']) expect(p.lines.some((l) => l.shiftCode === code && l.planned === 'WORK_D')).toBe(true);
+    expect(p.lines.some((l) => !l.shiftCode && l.planned === 'WORK_N')).toBe(true);
+    // A guard the OM keeps on the afternoon team works only afternoons.
+    const kept = proposeRoster({ month: '2026-11', coverage: [three], siteId: 'SITE-A', personIds: ids, pattern: '6on1off', teamOf: { 'G-001': 'A' } });
+    expect(kept.lines.filter((l) => l.personId === 'G-001' && l.plannedStart).every((l) => l.shiftCode === 'A')).toBe(true);
   });
 });
 

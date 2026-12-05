@@ -41,7 +41,8 @@ The report is one JSON line per step with fixed fields: never a URL, password, s
 
 `off-list.json` lists what is not run and why:
 
-- Nothing now. `guard-roster-v1`, `guard-pay-preparers-v1` and `sql-posting-v1` waited for the CEO's go-ahead, which
+- Nothing now. `sign-in-checks-v1` and `clocking-files-v1` waited for the owner's go, given 2 Dec 2026 (card "As
+  recommended, AI on"), and are installed last with `it-rent-price-v1`, then `company-job-pages-v1` and `credit-templates-v1` (2 Dec 2026, "Build all"), then `site-runbooks-v1` (2 Dec 2026, "Built"), then `duty-marks-v1` (3 Dec 2026, guard duties run in Prima). `guard-roster-v1`, `guard-pay-preparers-v1` and `sql-posting-v1` waited for the CEO's go-ahead, which
   Fauzan gave on 30 Nov 2026 ("proceed"). Installing them switches nothing on: guard pay stays trial-only and SQL posting
   stays off until `SQL_POSTING_ENABLED=true`.
 

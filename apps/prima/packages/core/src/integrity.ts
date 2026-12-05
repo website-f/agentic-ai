@@ -15,16 +15,17 @@
 //   T6     the weekly "done as the CEO" summary for the Chairman and the Vice Chairman.
 // Plus flag-only ACT lists over records Prima already keeps (anomalies()). A flag is never an accusation and never a
 // punishment: a person in ACT decides.
-import { AccessDenied, accessClosed, isActHead, isHrDirector, seesStaffAccounts } from './access';
+import { AccessDenied, accessClosed, isActHead, isHrDirector, seesStaffAccounts, actsAsCoo } from './access';
 import { sha256Hex } from './audit';
 import { RULES } from './rules';
 import { receiptPatterns } from './receipt-marks';
 import { BadRequest, NotFound, type HomeItem, type PrimaService, type ProofInput } from './service';
 import type { Store } from './store';
 import { addDays, dateOf, toMs } from './time';
-import type { Id, IsoDate, IsoDateTime, Person, User } from './types';
+import { similarPhotoPairs, type HashedPhoto } from './photo-hash';
+import type { EvidencePhoto, Id, IsoDate, IsoDateTime, Person, User } from './types';
 
-export const INTEGRITY_MISSING = 'Integrity checks are not installed in this database yet (module integrity-v1, run by the CEO).';
+export const INTEGRITY_MISSING = 'Integrity checks are not switched on yet. Ask IT (module integrity-v1).';
 
 export interface IntegrityStep {
   at: IsoDateTime;
@@ -580,7 +581,7 @@ export class IntegrityService {
 
   private async callback(user: User, i: Record<string, unknown>) {
     const companyId = s(i.companyId, 80);
-    const coo = !user.integration && user.opsTier === 'coo';
+    const coo = !user.integration && actsAsCoo(user);
     if (!this.cm(user, companyId) && !coo) throw new AccessDenied('view', '(the company manager confirms client slips with the client)');
     await this.need();
     const month = s(i.month, 7);
@@ -841,7 +842,7 @@ export class IntegrityService {
     if (op === 'price_rev.add') {
       const a = await this.store.get('clientAccounts', s(i.accountId, 120));
       if (!a) throw new NotFound('Client');
-      if (!this.cm(user, a.companyId) && user.opsTier !== 'coo' && !this.ceo(user)) throw new AccessDenied('view', '(the company manager, the COO or the CEO)');
+      if (!this.cm(user, a.companyId) && !actsAsCoo(user) && !this.ceo(user)) throw new AccessDenied('view', '(the company manager, the COO or the CEO)');
       await this.need();
       const cause = i.cause === 'min_wage' || i.cause === 'statutory' ? i.cause : 'other';
       if (!isDate(i.effectiveOn)) throw new BadRequest('Give the date the new rate should start.');
@@ -856,7 +857,7 @@ export class IntegrityService {
     await this.need();
     const r = (await this.store.get('integrityRecs', id)) as PriceRevRec | undefined;
     if (!r || r.kind !== 'price_rev') throw new NotFound('Price revision');
-    if (!this.cm(user, r.companyId) && user.opsTier !== 'coo' && !this.ceo(user)) throw new AccessDenied('view', '(the company manager, the COO or the CEO)');
+    if (!this.cm(user, r.companyId) && !actsAsCoo(user) && !this.ceo(user)) throw new AccessDenied('view', '(the company manager, the COO or the CEO)');
     if (op === 'price_rev.sent') {
       if (r.status !== 'draft') throw new BadRequest('The letter is already sent.');
       const ref = s(i.ref, 80);
@@ -973,7 +974,7 @@ export class IntegrityService {
         .sort((a, b) => Number(b.due) - Number(a.due) || a.name.localeCompare(b.name));
     }
     const cmCompanies = user.role === 'company_manager' ? user.companyIds.filter((c) => ids.has(c)) : [];
-    const coo = !user.integration && user.opsTier === 'coo';
+    const coo = !user.integration && actsAsCoo(user);
     if (cmCompanies.length || coo) {
       roles.push('company');
       const list = coo ? [...ids] : cmCompanies;
@@ -1040,6 +1041,7 @@ export class IntegrityService {
       this.store.list('evidenceDocs', {}).catch(() => []),
       this.store.list('leaveRequests', {}),
     ]);
+    const photos = await this.store.list('evidencePhotos', {}).catch(() => [] as EvidencePhoto[]);
     const recs = await this.recs();
     const groups: AnomalyGroup[] = [];
     const personById = new Map(people.map((p) => [p.id, p]));
@@ -1207,6 +1209,45 @@ export class IntegrityService {
       }
       if (why.length) receipt.push({ id: `receipt:${c.id}`, ref: c.id, text: `${c.personName}: ${c.kind.toLowerCase()} claim RM${c.amount} on ${c.date}: ${why.join('; ')}.`, at: c.date });
     }
+    // The same receipt file on two claims, by one person or two (Fauzan, 2 Dec 2026: "I want all is built").
+    const claimsByFile = new Map<string, { claim: (typeof claims)[number]; name: string }[]>();
+    for (const c of claims) {
+      if (c.date < since || c.status === 'rejected') continue;
+      for (const id of c.receiptIds ?? []) {
+        const d = docById.get(id) as { sha256?: string; name: string } | undefined;
+        if (!d?.sha256) continue;
+        const list = claimsByFile.get(d.sha256) ?? [];
+        if (!list.some((x) => x.claim.id === c.id)) claimsByFile.set(d.sha256, [...list, { claim: c, name: d.name }]);
+      }
+    }
+    const twice: AnomalyGroup['items'] = [];
+    for (const [sha, list] of claimsByFile) {
+      if (list.length < 2) continue;
+      const last = list.map((x) => x.claim.date).sort().at(-1)!;
+      twice.push({
+        id: `receipt_file:${sha.slice(0, 16)}`,
+        ref: list.map((x) => x.claim.id).join(', '),
+        text: `The same receipt file ${list[0].name} is on ${list.length} claims: ${list.map((x) => `${x.claim.personName} RM${x.claim.amount} on ${x.claim.date}`).join('; ')}.`,
+        at: last,
+      });
+    }
+    groups.push({ key: 'receipt_file_twice', title: 'One receipt file on two claims', why: 'The very same receipt file is attached to more than one claim. A shared bill or a mistake is possible; a person checks who paid it.', items: twice });
+
+    // Reused photos: a camera photo that looks the same as one on another record (picture fingerprint, not the file).
+    const hashed: HashedPhoto[] = [];
+    for (const ph of photos as EvidencePhoto[]) {
+      if (ph.source === 'test_picture' || !ph.phash || dateOf(ph.receivedAt) < since) continue;
+      const record = ph.caseId ?? ph.visitId ?? ph.siteTaskLogId ?? ph.dispatchId ?? ph.gateEntryId ?? ph.postLogId ?? `${ph.siteId}:${dateOf(ph.receivedAt)}`;
+      hashed.push({ id: ph.id, record, phash: ph.phash, at: ph.receivedAt, label: `${ph.takenBy} at site ${ph.siteId}` });
+    }
+    const similar: AnomalyGroup['items'] = similarPhotoPairs(hashed).map((pr) => ({
+      id: `photo:${pr.a.id}:${pr.b.id}`,
+      ref: `${pr.a.id}, ${pr.b.id}`,
+      text: `A photo by ${pr.b.label} on ${dateOf(pr.b.at)} looks the same as one by ${pr.a.label} on ${dateOf(pr.a.at)} (${pr.bits} of 64 points differ).`,
+      at: dateOf(pr.b.at),
+    }));
+    groups.push({ key: 'similar_photos', title: 'Photos that look reused', why: 'A camera photo on one record looks the same as a photo on another record or day. The same view from the same post can look alike; a person opens both photos.', items: similar });
+
     groups.push({ key: 'receipt_signs', title: 'Receipt signs worth a look', why: 'A claim dated on leave or before joining, a receipt file carrying photo-editor marks, figures typed differently from what the phone read, or a round amount. Each has innocent reasons; a person checks the receipt.', items: receipt });
 
     // P174 (go-live checklist W15, 3 Dec 2026): the weekly receipt patterns over the receipt marks (module

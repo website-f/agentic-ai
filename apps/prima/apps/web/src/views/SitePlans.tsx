@@ -14,14 +14,15 @@ import { p91MayImport } from '@prima/core';
 import { PlusIcon } from '@phosphor-icons/react';
 import { ImportButton } from './ImportDrawer';
 import { DataTable } from '../DataTable';
+import { DeploymentProposalPanel } from './DeploymentProposal';
 
 // ---------- Site stock and fittings ----------
 
-export function SiteStockView() {
+export function SiteStockView({ openSiteId }: { openSiteId?: string } = {}) {
   const { me, setCompanyId } = useApp();
-  const [siteId, setSiteId] = useState<string | null>(null);
+  const [siteId, setSiteId] = useState<string | null>(openSiteId ?? null);
   // P121: '#sitestock/fittings' opens the fittings of one site (links from the SOP guide).
-  const [mode, setMode] = useRouteTab<'board' | 'fittings'>('board', ['board', 'fittings']);
+  const [mode, setMode] = useRouteTab<'board' | 'fittings'>(openSiteId ? 'fittings' : 'board', ['board', 'fittings']);
   const board = useLoad(() => api.inventorySites(), []);
   const b = board.data;
   const mayAddFittings = p91MayImport(me.user, 'siteKitItem');
@@ -66,8 +67,37 @@ export function SiteStockView() {
                 <Kpi label="Guards with no uniform on record" value={b.totals.noUniform} tone={b.totals.noUniform ? 'crit' : 'ok'} />
                 <Kpi label="Issues not confirmed / disputed" value={`${b.totals.unconfirmed} / ${b.totals.disputed}`} tone={b.totals.disputed ? 'warn' : 'neutral'} />
                 <Kpi label="Fittings short or broken" value={b.totals.fittingsShort} tone={b.totals.fittingsShort ? 'warn' : 'ok'} note={`${b.totals.fittingsCheckDue} checks due`} />
-                <Kpi label="Not recovered at contract end" value={b.totals.notRecovered} tone={b.totals.notRecovered ? 'crit' : 'ok'} />
+                <Kpi label="Not recovered at contract end" value={b.totals.notRecovered} tone={b.totals.notRecovered ? 'crit' : 'ok'} note={`${b.totals.missingOpen} missing items open, ${b.totals.awaitingStore} store counts waiting`} />
               </section>
+              {b.todo.length > 0 && (
+                <section className="panel" data-close-out-todo>
+                  <div className="panel-head">
+                    <h2>Contract end: to do</h2>
+                  </div>
+                  <div className="list">
+                    {b.todo.map((t, i) => (
+                      <div key={`${t.title}-${i}`} className="list-item">
+                        <div>
+                          <div style={{ fontWeight: 600 }}>
+                            <Chip tone={t.tone === 'crit' ? 'crit' : 'warn'}>{t.tag}</Chip> {t.title}
+                          </div>
+                          <div className="small muted">{t.detail}</div>
+                        </div>
+                        <button
+                          className="btn btn-sm"
+                          onClick={() => {
+                            if (t.go.companyId) setCompanyId(t.go.companyId);
+                            setSiteId(t.go.siteId ?? null);
+                            setMode('fittings');
+                          }}
+                        >
+                          Open
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                </section>
+              )}
               <section className="panel">
                 <div className="panel-head">
                   <h2>Sites</h2>
@@ -194,6 +224,8 @@ export function SiteStockView() {
                                 ...r.fittings.items.map((i) => `${i.name}: ${i.working ?? 'not recorded'} of ${i.required}${i.broken ? `, ${i.broken} broken` : ''}`),
                                 ...(r.fittings.checkDue ? ['Monthly check due'] : []),
                                 ...(r.fittings.notRecovered ? [`${r.fittings.notRecovered} not recovered`] : []),
+                                ...(r.fittings.awaitingStore ? ['Store count waiting'] : []),
+                                ...r.fittings.missingOpen.map((m) => `Missing since ${m.date}: ${m.qty} ${m.name}${m.explained ? ` (OM: ${m.explained})` : ' (not explained)'}`),
                               ].join('; ') || 'All in place'
                             : '',
                         sort: 'number',
@@ -209,6 +241,13 @@ export function SiteStockView() {
                               ))}
                               {r.fittings.checkDue && <Chip tone="warn">Monthly check due</Chip>}
                               {r.fittings.notRecovered > 0 && <Chip tone="crit">{r.fittings.notRecovered} not recovered</Chip>}
+                              {r.fittings.awaitingStore > 0 && <Chip tone="warn">Store count waiting</Chip>}
+                              {r.fittings.missingOpen.map((m) => (
+                                <Chip key={`${m.date}-${m.name}`} tone="crit">
+                                  Missing since {m.date}: {m.qty} {m.name}
+                                  {m.explained ? ` (OM: ${m.explained})` : ' (not explained)'}
+                                </Chip>
+                              ))}
                               {!r.fittings.items.length && !r.fittings.checkDue && <Chip tone="ok">All in place</Chip>}
                             </div>
                           ) : (
@@ -306,7 +345,7 @@ function Fittings({ siteId, today }: { siteId: string; today: string }) {
             {d.status?.lastRecord && <Chip tone="neutral">Last record {dateLabel(d.status.lastRecord)}</Chip>}
           </div>
         </div>
-        <div className="table-wrap">
+        <div className="table-wrap" tabIndex={0}>
           <table>
             <thead>
               <tr>
@@ -476,6 +515,9 @@ function CloseOut({ siteId, today, manage, mgmt }: { siteId: string; today: stri
   const c = useLoad(() => api.closeOutList(siteId), [siteId]);
   const [open, setOpen] = useState(false);
   const [gift, setGift] = useState<{ ref: string; name: string } | null>(null);
+  const [count, setCount] = useState<string | null>(null);
+  const [sort, setSort] = useState<string | null>(null);
+  const [settle, setSettle] = useState<{ recordId: string; itemId: string; name: string; action: 'explain' | 'recovered' | 'write_off' } | null>(null);
   const d = c.data;
   if (c.error) return <ErrorNotice error={c.error} />;
   if (!d || !d.lines.length) return null;
@@ -485,8 +527,11 @@ function CloseOut({ siteId, today, manage, mgmt }: { siteId: string; today: stri
         <h2>Contract end: take everything back</h2>
         {d.closed && <Chip tone={d.notRecovered ? 'crit' : 'ok'}>{d.notRecovered ? `${d.notRecovered} not recovered` : 'All recovered'}</Chip>}
       </div>
-      <div className="small muted panel-body">Every item comes back unless the contract hands it over, or the COO or CEO approves giving it with a reason.</div>
-      <div className="table-wrap">
+      <div className="small muted panel-body">
+        Every item comes back unless the contract hands it over, or the COO or CEO approves giving it with a reason.
+        {d.endedOn && !d.closed ? ` The contract ended on ${d.endedOn}: the OM records the take back within ${d.rule.value.omDays} days, then it goes to the ${'Operations Director or OGM'}, and to the COO after ${d.rule.value.cooAfterDays} days.` : ''}
+      </div>
+      <div className="table-wrap" tabIndex={0}>
         <table>
           <thead>
             <tr>
@@ -531,9 +576,232 @@ function CloseOut({ siteId, today, manage, mgmt }: { siteId: string; today: stri
           </button>
         </div>
       )}
+      {d.takeBacks.map((t) => (
+        <div key={t.id} className="panel-body" data-take-back={t.id}>
+          <div className="row" style={{ justifyContent: 'space-between' }}>
+            <strong>
+              Take back of {t.date} by {t.by}
+            </strong>
+            {t.received && t.sorted ? (
+              <Chip tone="ok">Sorted ({t.sorted.by}): {t.sorted.toStock} back in stock{t.sorted.out ? `, ${t.sorted.out} to gift or destroy (disposal case)` : ''}</Chip>
+            ) : t.received && d.canReceive && t.receivedLines.length > 0 ? (
+              <button className="btn btn-sm btn-primary" data-anchor="take-back-sort" onClick={() => setSort(t.id)}>
+                Check usability and sort
+              </button>
+            ) : null}
+            {t.received ? (
+              <Chip tone="ok">Store counted ({t.received.by})</Chip>
+            ) : d.canReceive ? (
+              <button className="btn btn-sm btn-primary" onClick={() => setCount(t.id)}>
+                Count what arrived at the store
+              </button>
+            ) : (
+              <Chip tone="warn">Waiting for the store's count</Chip>
+            )}
+          </div>
+          {t.missing.length > 0 && (
+            <div className="table-wrap" tabIndex={0}>
+              <table>
+                <thead>
+                  <tr>
+                    <th>Not back</th>
+                    <th>How many</th>
+                    <th>What happened</th>
+                    <th />
+                  </tr>
+                </thead>
+                <tbody>
+                  {t.missing.map((m) => (
+                    <tr key={m.itemId}>
+                      <td>{m.name}</td>
+                      <td className="mono">{m.qty}</td>
+                      <td className="small">
+                        {m.explained ? `${m.explained.note} (${m.explained.by})` : <span className="muted">Not explained yet</span>}
+                        {m.closed && (
+                          <div>
+                            <Chip tone={m.closed.how === 'recovered' ? 'ok' : 'warn'}>{m.closed.how === 'recovered' ? 'Recovered' : 'Written off'}</Chip> {m.closed.note} ({m.closed.by})
+                          </div>
+                        )}
+                      </td>
+                      <td>
+                        {!m.closed && manage && !m.explained && (
+                          <button className="btn btn-sm" onClick={() => setSettle({ recordId: t.id, itemId: m.itemId, name: m.name, action: 'explain' })}>
+                            Explain
+                          </button>
+                        )}
+                        {!m.closed && manage && (
+                          <button className="btn btn-sm" onClick={() => setSettle({ recordId: t.id, itemId: m.itemId, name: m.name, action: 'recovered' })}>
+                            Recovered
+                          </button>
+                        )}
+                        {!m.closed && d.canWriteOff && m.explained && (
+                          <button className="btn btn-sm btn-decide-no" onClick={() => setSettle({ recordId: t.id, itemId: m.itemId, name: m.name, action: 'write_off' })}>
+                            Write off
+                          </button>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+      ))}
       {open && <TakeBackDrawer siteId={siteId} lines={d.lines} today={today} onClose={() => setOpen(false)} />}
+      {count && <StoreCountDrawer siteId={siteId} recordId={count} lines={d.lines} onClose={() => setCount(null)} />}
+      {sort && <SortTakeBackDrawer siteId={siteId} recordId={sort} lines={d.takeBacks.find((x) => x.id === sort)?.receivedLines ?? []} storeItems={d.storeItems} onClose={() => setSort(null)} />}
+      {settle && <SettleMissingDrawer siteId={siteId} today={today} item={settle} onClose={() => setSettle(null)} />}
       {gift && <GiftDrawer siteId={siteId} item={gift} onClose={() => setGift(null)} />}
     </section>
+  );
+}
+
+/** The storekeeper's count of what arrived at the store (audit fix 1, Fauzan, 1 Dec 2026). */
+function StoreCountDrawer({ siteId, recordId, lines, onClose }: { siteId: string; recordId: string; lines: { ref: string; name: string; takenBack: number }[]; onClose: () => void }) {
+  const [vals, setVals] = useState<Record<string, string>>({});
+  const [note, setNote] = useState('');
+  const act = useAction();
+  const done = lines.every((l) => (vals[l.ref] ?? '').trim() !== '');
+  return (
+    <Drawer title="Count what arrived at the store" sub="Count every line, including zero" onClose={onClose}>
+      <div style={{ display: 'grid', gap: 10 }}>
+        {lines.map((l) => (
+          <div key={l.ref} className="row" style={{ justifyContent: 'space-between', flexWrap: 'nowrap' }}>
+            <span>
+              {l.name} <span className="small muted">(OM says {l.takenBack} back)</span>
+            </span>
+            <Named label={`${l.name} received`}>
+              <input className="input" type="number" min={0} value={vals[l.ref] ?? ''} onChange={(e) => setVals({ ...vals, [l.ref]: e.target.value })} style={{ width: 80 }} aria-label={`${l.name} received`} />
+            </Named>
+          </div>
+        ))}
+        <label className="field">
+          <span className="label">Note</span>
+          <input className="input" value={note} onChange={(e) => setNote(e.target.value)} />
+        </label>
+        <ErrorNotice error={act.error} />
+        <button
+          className="btn btn-primary"
+          disabled={act.busy || !done}
+          onClick={async () => {
+            const r = await act.run(() => api.confirmTakeBackReceipt(siteId, recordId, { lines: lines.map((l) => ({ ref: l.ref, received: Number(vals[l.ref]) })), note }), 'Store count saved.');
+            if (r) onClose();
+          }}
+        >
+          Save the count
+        </button>
+      </div>
+    </Drawer>
+  );
+}
+
+/**
+ * Returned kit (Fauzan, 3 Dec 2026): the store confirms how many of each line are usable and chooses gift or destroy.
+ * A line with no choice goes straight back into store stock (usable only); gift and destroy open one disposal case.
+ */
+function SortTakeBackDrawer({ siteId, recordId, lines, storeItems, onClose }: { siteId: string; recordId: string; lines: { ref: string; name: string; received: number; stockItemId: string | null }[]; storeItems: { id: string; name: string }[]; onClose: () => void }) {
+  const [vals, setVals] = useState<Record<string, { usable: string; choice: '' | 'gift' | 'destroy'; giftTo: string; stockItemId: string }>>(() =>
+    Object.fromEntries(lines.map((l) => [l.ref, { usable: String(l.received), choice: '' as const, giftTo: '', stockItemId: l.stockItemId ?? '' }])),
+  );
+  const [note, setNote] = useState('');
+  const act = useAction();
+  const set = (ref: string, patch: Partial<(typeof vals)[string]>) => setVals({ ...vals, [ref]: { ...vals[ref], ...patch } });
+  return (
+    <Drawer title="Check usability and sort" sub="No choice: it goes back into store stock. Not usable: choose gift or destroy." onClose={onClose}>
+      <div style={{ display: 'grid', gap: 12 }}>
+        {lines.map((l) => {
+          const v = vals[l.ref];
+          const notUsable = Math.max(0, l.received - (Number(v.usable) || 0));
+          return (
+            <div key={l.ref} className="card" style={{ display: 'grid', gap: 6 }}>
+              <strong>
+                {l.name} <span className="small muted">({l.received} arrived)</span>
+              </strong>
+              <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
+                <Named label={`${l.name} usable`}>
+                  <input className="input" type="number" min={0} max={l.received} style={{ width: 80 }} aria-label={`${l.name} usable`} value={v.usable} onChange={(e) => set(l.ref, { usable: e.target.value })} />
+                </Named>
+                <span className="small muted">{notUsable} not usable</span>
+                <Named label={`${l.name} choice`}>
+                  <select className="input" aria-label={`${l.name} choice`} value={v.choice} onChange={(e) => set(l.ref, { choice: e.target.value as '' | 'gift' | 'destroy' })}>
+                    <option value="">Back into store stock</option>
+                    <option value="gift">Gift</option>
+                    <option value="destroy">Destroy</option>
+                  </select>
+                </Named>
+                {v.choice === 'gift' && (
+                  <Named label={`${l.name} given to`}>
+                    <input className="input" aria-label={`${l.name} given to`} placeholder="Given to" value={v.giftTo} onChange={(e) => set(l.ref, { giftTo: e.target.value })} />
+                  </Named>
+                )}
+                {!v.choice && (
+                  <Named label={`${l.name} store item`}>
+                    <select className="input" aria-label={`${l.name} store item`} value={v.stockItemId} onChange={(e) => set(l.ref, { stockItemId: e.target.value })}>
+                      <option value="">Choose the store item</option>
+                      {storeItems.map((x) => (
+                        <option key={x.id} value={x.id}>
+                          {x.name}
+                        </option>
+                      ))}
+                    </select>
+                  </Named>
+                )}
+              </div>
+              {!v.choice && notUsable > 0 && <span className="small" data-tone="warn">Only usable items go back into stock: choose gift or destroy for this line.</span>}
+            </div>
+          );
+        })}
+        <label className="field">
+          <span className="label">Note</span>
+          <input className="input" value={note} onChange={(e) => setNote(e.target.value)} />
+        </label>
+        <ErrorNotice error={act.error} />
+        <button
+          className="btn btn-primary"
+          disabled={act.busy}
+          onClick={async () => {
+            const r = await act.run(
+              () => api.sortTakeBack(siteId, recordId, { lines: lines.map((l) => ({ ref: l.ref, usable: Number(vals[l.ref].usable), choice: vals[l.ref].choice || null, giftTo: vals[l.ref].giftTo, stockItemId: vals[l.ref].stockItemId || null })), note }),
+              'Sorted. Stock updated; gift and destroy lines are in a disposal case.',
+            );
+            if (r) onClose();
+          }}
+        >
+          Save the sorting
+        </button>
+      </div>
+    </Drawer>
+  );
+}
+
+function SettleMissingDrawer({ siteId, today, item, onClose }: { siteId: string; today: string; item: { recordId: string; itemId: string; name: string; action: 'explain' | 'recovered' | 'write_off' }; onClose: () => void }) {
+  const [note, setNote] = useState('');
+  const [proof, setProof] = useState<CleaningProofInput | null>(null);
+  const act = useAction();
+  const title = item.action === 'explain' ? 'Explain the missing item' : item.action === 'recovered' ? 'Record it recovered' : 'Write it off';
+  const label = item.action === 'explain' ? 'What happened to it' : item.action === 'recovered' ? 'How it was recovered' : 'Reason for the write-off';
+  return (
+    <Drawer title={title} sub={item.name} onClose={onClose}>
+      <div style={{ display: 'grid', gap: 10 }}>
+        <label className="field">
+          <span className="label">{label} (required)</span>
+          <textarea className="input" rows={3} value={note} onChange={(e) => setNote(e.target.value)} />
+        </label>
+        {item.action === 'recovered' && <TimeMarkedPhoto date={today} value={proof} onChange={setProof} label="Time-marked photo of the item back at the store" />}
+        <ErrorNotice error={act.error} />
+        <button
+          className={`btn btn-primary${item.action === 'write_off' ? ' btn-decide-no' : ''}`}
+          disabled={act.busy || !note.trim() || (item.action === 'recovered' && !proof)}
+          onClick={async () => {
+            const r = await act.run(() => api.settleMissing(siteId, item.recordId, item.itemId, { action: item.action, note, proof }), 'Saved.');
+            if (r) onClose();
+          }}
+        >
+          Save
+        </button>
+      </div>
+    </Drawer>
   );
 }
 
@@ -616,7 +884,7 @@ export function DutyView() {
   const today = dateOf(me.now);
   const [date, setDate] = useState(today);
   // P121: '#duty/posts' or '#duty/routes' opens that part (links from the SOP guide).
-  const [mode, setMode] = useRouteTab<'posts' | 'routes'>('posts', ['posts', 'routes']);
+  const [mode, setMode] = useRouteTab<'posts' | 'routes' | 'proposal'>('posts', ['posts', 'routes', 'proposal']);
   const [siteId, setSiteId] = useState('');
   const [officerId, setOfficerId] = useState('');
   const sites = useLoad(() => api.sites(companyId), [companyId]);
@@ -632,7 +900,7 @@ export function DutyView() {
       <div className="page-head">
         <div>
           <h1>Guard duty plans</h1>
-          <p>Minute-by-minute duties for each post from the roster, and each patrolling officer's daily route. Prima plans and publishes; the JA app (or the app in use) runs the work and reports back monthly.</p>
+          <p>Minute-by-minute duties for each post from the monthly roster, and each patrolling officer's daily route. Prima plans and publishes; each guard marks every duty done on their own phone, and you see done, late and missed here.</p>
         </div>
         <div className="row">
           <SopHelp id="ops-duty-plan" />
@@ -642,6 +910,9 @@ export function DutyView() {
             </button>
             <button aria-pressed={mode === 'routes'} onClick={() => setMode('routes')}>
               Officer routes
+            </button>
+            <button aria-pressed={mode === 'proposal'} onClick={() => setMode('proposal')}>
+              Deployment proposal
             </button>
           </div>
           <Named label="Date"><input className="input" type="date" aria-label="Date" value={date} onChange={(e) => e.target.value && setDate(e.target.value)} style={{ maxWidth: 170 }} /></Named>
@@ -659,6 +930,7 @@ export function DutyView() {
           {siteId && <PostPlan siteId={siteId} date={date} />}
         </>
       )}
+      {mode === 'proposal' && <DeploymentProposalPanel />}
       {mode === 'routes' && (
         <>
           <ErrorNotice error={officers.error} />
@@ -681,12 +953,17 @@ export function DutyView() {
 
 type Duty = { id: string; who: string; whoName: string; kind: string; title: string; start: string; end: string; minutes: number };
 
-function DutyColumns({ tasks }: { tasks: Duty[] }) {
+type RunLine = { taskId: string; state: string; at: string | null; note: string };
+const RUN_TONE: Record<string, 'ok' | 'warn' | 'crit' | 'neutral'> = { done: 'ok', late: 'warn', not_done: 'warn', missed: 'crit', now: 'neutral', to_come: 'neutral' };
+const RUN_TEXT: Record<string, string> = { done: 'Done', late: 'Done late', not_done: 'Not done', missed: 'Missed', now: 'Due now', to_come: 'To come' };
+
+function DutyColumns({ tasks, run }: { tasks: Duty[]; run?: RunLine[] }) {
+  const runBy = new Map((run ?? []).map((r) => [r.taskId, r]));
   const by = new Map<string, Duty[]>();
   for (const t of tasks) by.set(t.who, [...(by.get(t.who) ?? []), t]);
   if (!tasks.length) return <div className="empty">Nothing planned.</div>;
   return (
-    <div className="table-wrap">
+    <div className="table-wrap" tabIndex={0}>
       <div style={{ display: 'grid', gridTemplateColumns: `repeat(${by.size}, minmax(220px, 1fr))`, gap: 12, padding: 12 }}>
         {[...by.entries()].map(([who, list]) => (
           <div key={who}>
@@ -702,6 +979,13 @@ function DutyColumns({ tasks }: { tasks: Duty[] }) {
                   <div>
                     <div style={{ fontWeight: t.kind === 'patrol' || t.kind === 'visit' ? 600 : 400 }}>{t.title}</div>
                     <div className="small muted">{t.minutes} min</div>
+                    {runBy.get(t.id) && (
+                      <div className="row" style={{ gap: 4 }}>
+                        <Chip tone={RUN_TONE[runBy.get(t.id)!.state] ?? 'neutral'}>{RUN_TEXT[runBy.get(t.id)!.state] ?? runBy.get(t.id)!.state}</Chip>
+                        {runBy.get(t.id)!.at && <span className="small muted">at {hhmm(runBy.get(t.id)!.at!)}</span>}
+                        {runBy.get(t.id)!.note && <span className="small">{runBy.get(t.id)!.note}</span>}
+                      </div>
+                    )}
                   </div>
                 </li>
               ))}
@@ -746,7 +1030,19 @@ function PostPlan({ siteId, date }: { siteId: string; date: string }) {
             {plan.warnings.join(' ')}
           </div>
         )}
-        <DutyColumns tasks={plan.tasks} />
+        {d.saved && (
+          <div className="row" style={{ padding: '0 12px' }} data-testid="duty-run-totals">
+            <Chip tone="ok">{d.runTotals.done} done</Chip>
+            {d.runTotals.late > 0 && <Chip tone="warn">{d.runTotals.late} done late</Chip>}
+            {d.runTotals.notDone > 0 && <Chip tone="warn">{d.runTotals.notDone} not done</Chip>}
+            <Chip tone={d.runTotals.missed ? 'crit' : 'neutral'}>{d.runTotals.missed} missed</Chip>
+            <span className="small muted">Guards mark each duty on their own phone.</span>
+          </div>
+        )}
+        <div className="small muted" style={{ padding: '0 12px' }}>
+          {d.source === 'monthly_roster' ? 'Made from the published monthly roster.' : 'Made from the shift list (no monthly roster published for this month).'}
+        </div>
+        <DutyColumns tasks={plan.tasks} run={d.saved ? d.run : undefined} />
       </section>
       <ReturnSpec spec={d.returnSpec} title="What the JA app (or the app in use) sends back each month" />
     </>
@@ -791,7 +1087,7 @@ function ContractTerms({ siteId, d }: { siteId: string; d: PostsView }) {
       {!t && !edit && <div className="small muted panel-body">Enter the guards each shift needs and the rate per guard-hour from the client's contract, so the plan checks the roster and shows what a gap would cost.</div>}
       {t && d.cover && !edit && (
         <>
-          <div className="table-wrap">
+          <div className="table-wrap" tabIndex={0}>
             <table>
               <thead>
                 <tr>
@@ -833,7 +1129,7 @@ function ContractTerms({ siteId, d }: { siteId: string; d: PostsView }) {
           {d.ruleClashes.length > 0 && (
             <div className="panel-body">
               <div className="label">Contract and our rules differ (our rules apply)</div>
-              <div className="table-wrap">
+              <div className="table-wrap" tabIndex={0}>
                 <table>
                   <thead>
                     <tr>

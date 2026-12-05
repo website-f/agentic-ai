@@ -8,7 +8,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs'), path = require('node:path');
 const { Client, Pool } = require('pg');
 const { run: catchUp, HOST, ADMIN, OWNER, CONFIRM: CATCH_UP } = require('../staging-catch-up/catch-up.cjs');
-const { run, CONFIRM, NEW_ID } = require('./office-account.cjs');
+const { run, CONFIRM, NEW_ID, SYSDEV_ID } = require('./office-account.cjs');
 const combined = require('../combined-upgrade/runner.cjs');
 
 const ROOT = path.resolve(__dirname, '../..');
@@ -195,4 +195,68 @@ it('link puts the Microsoft account on an existing office account that has none'
   assert.deepEqual([r.status, r.made], ['done', 1]);
   assert.equal((await one(`SELECT data->>'entraOid' o FROM prima.users WHERE id='u-ceo'`))[0].o, OTHER);
   assert.equal((await one(`SELECT count(*)::int n FROM prima.audit WHERE data->>'action'='ENTRA_LINK' AND data->>'entityId'='u-ceo'`))[0].n, 1);
+});
+
+it('new-sysdev adds the System Developer and Integrator with the IT Lead rights, once, and no acting for others', async () => {
+  const DEV = '33333333-3333-4333-8333-333333333333';
+  const l = quiet();
+  const r = await run(['execute', CONFIRM, DEV, 'new-sysdev'], env, acctDeps(deps()), l.log);
+  assert.deepEqual([r.status, r.made], ['done', 1], JSON.stringify(l.lines));
+  const [u] = await one('SELECT data FROM prima.users WHERE id=$1', [SYSDEV_ID]);
+  assert.deepEqual([u.data.title, u.data.role, u.data.department, u.data.itRole, u.data.entraOid, u.data.companyIds], ['System Developer and Integrator, IT', 'pwvsb_officer', 'it', 'lead', DEV, []]);
+  const core = require(path.join(ROOT, 'packages/core/dist/index.js'));
+  assert.equal(core.rolloutAdmits(u.data, core.rolloutsOn({ PRIMA_ROLLOUTS: 'all_office' })), true);
+  assert.equal(core.isGroupLeader(u.data), false);
+  assert.equal((await one(`SELECT count(*)::int n FROM prima.audit WHERE data->>'action'='STAGING_OFFICE_ACCOUNT' AND data->>'entityId'=$1`, [SYSDEV_ID]))[0].n, 1);
+  const r2 = await run(['execute', CONFIRM, DEV, 'new-sysdev'], env, acctDeps(deps()), quiet().log);
+  assert.deepEqual([r2.status, r2.made], ['done', 0]);
+  const l2 = quiet();
+  await run(['plan', DEV], env, acctDeps(deps()), l2.log);
+  assert.deepEqual([l2.lines[0].user, l2.lines[1].sysdevIdTaken], [SYSDEV_ID, true]);
+  assert.ok(!JSON.stringify([...l.lines, ...l2.lines]).includes(DEV));
+});
+
+it('new-sysdev gives data loading: the flag and one access line per company, added once; an older account is topped up', async () => {
+  const DEV = '33333333-3333-4333-8333-333333333333';
+  const [u] = await one('SELECT data FROM prima.users WHERE id=$1', [SYSDEV_ID]);
+  assert.equal(u.data.dataLoader, true);
+  const companies = (await one(`SELECT count(*)::int n FROM prima.companies`))[0].n;
+  const lines = async () => (await one(`SELECT count(*)::int n FROM prima.grants WHERE data->>'userId'=$1`, [SYSDEV_ID]))[0].n;
+  assert.ok(companies > 0);
+  assert.equal(await lines(), companies);
+  // An account made before data loading (as on staging, 1 Dec 2026): the flag and lines go, the run adds them once.
+  await obs.query(`UPDATE prima.users SET data = data - 'dataLoader' WHERE id=$1`, [SYSDEV_ID]);
+  await obs.query(`DELETE FROM prima.grants WHERE data->>'userId'=$1`, [SYSDEV_ID]);
+  const l = quiet();
+  const r = await run(['execute', CONFIRM, DEV, 'new-sysdev'], env, acctDeps(deps()), l.log);
+  assert.deepEqual([r.status, r.made], ['done', companies + 1], JSON.stringify(l.lines));
+  assert.equal((await one('SELECT data FROM prima.users WHERE id=$1', [SYSDEV_ID]))[0].data.dataLoader, true);
+  assert.equal(await lines(), companies);
+  assert.equal((await one(`SELECT count(*)::int n FROM prima.audit WHERE data->>'action'='STAGING_DATA_LOADER' AND data->>'entityId'=$1`, [SYSDEV_ID]))[0].n, 1);
+  const r2 = await run(['execute', CONFIRM, DEV, 'new-sysdev'], env, acctDeps(deps()), quiet().log);
+  assert.deepEqual([r2.status, r2.made], ['done', 0]);
+  assert.equal((await one(`SELECT count(*)::int n FROM prima.audit WHERE data->>'action'='STAGING_DATA_LOADER'`))[0].n, 1);
+});
+
+it('hr-access gives the linked HR Admin a monitor line to one company, once, with that company\'s audit line', async () => {
+  const [co] = await one(`SELECT company_id AS id FROM prima.grants WHERE data->>'userId' <> $1 ORDER BY company_id LIMIT 1`, [SYSDEV_ID]);
+  const l = quiet();
+  const r = await run(['execute', CONFIRM, OID, 'hr-access', co.id], env, acctDeps(deps()), l.log);
+  assert.deepEqual([r.status, r.made], ['done', 1], JSON.stringify(l.lines));
+  const [g] = await one(`SELECT company_id, data FROM prima.grants WHERE id=$1`, [`g-hr-nurshahirah-${co.id}`]);
+  assert.deepEqual([g.company_id, g.data.userId, g.data.scope, g.data.validFrom, g.data.validTo], [co.id, NEW_ID, 'monitor', '2026-11-30', '2027-11-30']);
+  assert.equal((await one(`SELECT count(*)::int n FROM prima.audit WHERE data->>'action'='STAGING_HR_ACCESS' AND company_id=$1`, [co.id]))[0].n, 1);
+  // Again: nothing changes.
+  const r2 = await run(['execute', CONFIRM, OID, 'hr-access', co.id], env, acctDeps(deps()), quiet().log);
+  assert.deepEqual([r2.status, r2.made], ['done', 0]);
+  assert.equal((await one(`SELECT count(*)::int n FROM prima.audit WHERE data->>'action'='STAGING_HR_ACCESS'`))[0].n, 1);
+  // Refused: a Microsoft account with no HR Admin post, an unknown company, a bad company id.
+  let x = await run(['execute', CONFIRM, OTHER, 'hr-access', co.id], env, acctDeps(deps()), quiet().log);
+  assert.deepEqual([x.status, x.code], ['stopped', 'HR_ADMIN_NOT_LINKED']);
+  x = await run(['execute', CONFIRM, OID, 'hr-access', 'co-nowhere'], env, acctDeps(deps()), quiet().log);
+  assert.deepEqual([x.status, x.code], ['stopped', 'COMPANY_NOT_FOUND']);
+  const d = acctDeps(deps());
+  x = await run(['execute', CONFIRM, OID, 'hr-access', "x'; drop"], env, d, quiet().log);
+  assert.deepEqual([x.status, d.calls.connects.length], ['stopped', 0]);
+  assert.ok(!JSON.stringify(l.lines).includes(OID));
 });

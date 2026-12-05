@@ -105,8 +105,8 @@ devices), rule SITE-HOURS.
   Nobody else approves, including the COO and CEO; they see the board.
 - Stored in `prima.site_hours_approvals` (company wall, SELECT and INSERT only), in the same optional module as the
   pay formulas. The hours themselves are counted live from shifts and attendance.
-- Not yet: the guard pay run (draft PR #120) does not yet stop on a site that is over without approval; that is the
-  next step once both are reviewed. The board is per company and month; a group-wide list of flagged sites is not built.
+- The guard pay run lists a site that is over without approval, and sites heading over or over without approval are on
+  the OD's or OGM's Home, reaching the COO from 3 days before pay (audit fix 3, 1 Dec 2026).
 
 ## Public holidays (Fauzan, 6 Nov 2026)
 

@@ -26,6 +26,7 @@ import { readReceiptOnPhone } from '../ocr';
 import { phoneMarks } from '../receipt-phone-marks';
 import { readPaperWords } from '../paper-words';
 import '../styles/leave.css';
+import { takeScreenTab } from '../screenTarget';
 
 /**
  * Staff claims (Fauzan, 26 Oct 2026). Staff are everyone except guards, patrolling officers and officers. Medical
@@ -83,7 +84,9 @@ type ClaimTab = 'mine' | 'queue' | 'enter' | 'rates';
 export function ClaimsView() {
   const { data, error } = useLoad(() => api.staffClaims(), []);
   // P121: a link may open a tab (#claims/mine); one this person does not have falls back to their usual first tab.
-  const [tab, setTab] = useRouteTab<ClaimTab | ''>('', ['mine', 'queue', 'enter', 'rates']);
+  // A Home to-do line can ask for a tab too (upstream #243); a #view/tab link still wins.
+  const [screenTab] = useState(() => takeScreenTab<ClaimTab>('claims'));
+  const [tab, setTab] = useRouteTab<ClaimTab | ''>(screenTab ?? '', ['mine', 'queue', 'enter', 'rates']);
   if (error) return <ErrorNotice error={error} />;
   if (!data) return <Loading what="claims" />;
   const waiting =
@@ -96,7 +99,7 @@ export function ClaimsView() {
     <div className="page lv-page">
       <PageHead
         title="Claims"
-        sub="Medical with dental up to RM1,000 a year, optical RM500 every 2 years, the yearly check-up at a panel clinic separately, and travel at the published rate per km. Valet parking cannot be claimed."
+        sub="Medical with dental, optical and the check-up up to the limits on HR's claim clauses list (else RM1,000 a year and RM500 every 2 years), the yearly check-up at a panel clinic separately, and travel at the published rate per km. Valet parking cannot be claimed."
         actions={<SopHelp id="hr-staff-claim" />}
       >
         {data.canSetRates && data.missingRates.length > 0 && (
@@ -113,8 +116,8 @@ export function ClaimsView() {
       </PageHead>
       {data.limits && (
         <Stats>
-          <Stat label="Medical and dental left" value={rm(data.limits.medicalLeft)} note="This year, of RM1,000" icon={<FirstAidKitIcon />} tone="info" />
-          <Stat label="Optical left" value={rm(data.limits.opticalLeft)} note="Over 2 years, of RM500" icon={<EyeglassesIcon />} tone="info" />
+          <Stat label="Medical and dental left" value={rm(data.limits.medicalLeft)} note="From HR's claim clauses" icon={<FirstAidKitIcon />} tone="info" />
+          <Stat label="Optical left" value={rm(data.limits.opticalLeft)} note="From HR's claim clauses" icon={<EyeglassesIcon />} tone="info" />
           {hasQueue && (
             <Stat
               label="Waiting for you"
@@ -710,6 +713,23 @@ function NewClaim({ data, onDone, forPersonId, fromWallet }: { data: StaffClaims
     if (fromWallet) box.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
   }, [fromWallet]);
   const travel = kind === 'TRAVEL';
+  // Item 12 (Fauzan, 3 Dec 2026): the km Prima already knows for this day fills the box; the person may change it.
+  const [kmFrom, setKmFrom] = useState<{ km: number; from: string } | null>(null);
+  useEffect(() => {
+    if (!travel || forPersonId || !date) return setKmFrom(null);
+    let live = true;
+    api.claimKmSuggestion(date, trip.vehicle).then(
+      (r) => {
+        if (!live) return;
+        setKmFrom(r.km != null && r.from ? { km: r.km, from: r.from } : null);
+        if (r.km != null) setTrip((t) => (t.kmClaimed ? t : { ...t, kmClaimed: r.km! }));
+      },
+      () => live && setKmFrom(null),
+    );
+    return () => {
+      live = false;
+    };
+  }, [travel, forPersonId, date, trip.vehicle]);
   const earliest = new Date(Date.parse(today()) - data.claimMaxAgeDays * 86_400_000).toISOString().slice(0, 10);
   const usable = forPersonId ? [] : data.myTrips.filter((t) => t.status === 'approved' && !t.claimId && t.date <= today());
   const receiptsNeeded = (!travel || trip.toll + trip.parking + trip.hotel > 0) && !walletIds.length;
@@ -815,6 +835,11 @@ function NewClaim({ data, onDone, forPersonId, fromWallet }: { data: StaffClaims
                 value={trip.kmClaimed || ''}
                 onChange={(e) => setTrip({ ...trip, kmClaimed: num(e.target.value) })}
               />
+              {kmFrom && (
+                <span className="muted small" data-km-from>
+                  Prima: {kmFrom.km} km ({kmFrom.from})
+                </span>
+              )}
             </label>
             <label className="field">
               <span className="label">Toll (RM)</span>

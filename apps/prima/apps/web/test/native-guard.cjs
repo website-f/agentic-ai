@@ -4,8 +4,13 @@ const J = (x) => JSON.parse(JSON.stringify(x));
 const fs = require('node:fs'), vm = require('node:vm'), assert = require('node:assert/strict'), path = require('node:path'), ts = require('typescript');
 const source = fs.readFileSync(path.join(__dirname, '../src/native-guard.ts'), 'utf8');
 const compiled = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText;
-function load(native) {
+function load(native, platform = 'android') {
   const calls = [];
+  const beat = {
+    start: async (o) => calls.push(['beat-start', o]),
+    stop: async () => calls.push(['beat-stop']),
+    status: async () => ({ running: true, last: null }),
+  };
   const out = {};
   const plugin = {
     addWatcher: async (opts, cb) => (calls.push(['add', opts]), (plugin.cb = cb), 'w1'),
@@ -14,7 +19,7 @@ function load(native) {
   };
   vm.runInNewContext(compiled, {
     exports: out,
-    require: (id) => (id === '@capacitor/core' ? { Capacitor: { isNativePlatform: () => native }, registerPlugin: () => plugin } : {}),
+    require: (id) => (id === '@capacitor/core' ? { Capacitor: { isNativePlatform: () => native, getPlatform: () => platform }, registerPlugin: (n) => (n === 'DutyBeat' ? beat : plugin) } : {}),
     Date,
     URLSearchParams,
   });
@@ -63,6 +68,30 @@ function load(native) {
   stop();
   await new Promise((r) => setTimeout(r, 0));
   assert.deepEqual(J(app.calls.at(-1)), ['remove', 'w1']);
+
+  // 6. Android with the server address: the app's own service sends (the screen pauses when locked), with the token
+  //    and the rule interval, and no second watcher; it stops when the screen says so. A plain http address or no
+  //    sign-in falls back to the watcher; the iPhone always uses the watcher.
+  const target = { url: 'https://api.example/api/guard-phone/me/heartbeat', token: 'tok-1' };
+  assert.equal(app.nativeSender('android', target), true);
+  assert.equal(app.nativeSender('ios', target), false);
+  assert.equal(app.nativeSender('android', null), false);
+  assert.equal(app.nativeSender('android', { url: 'http://api.example/x', token: 't' }), false);
+  const droid = load(true, 'android');
+  const stopBeat = await droid.watchOnDuty(() => {}, () => {}, { target, intervalSec: 60 });
+  assert.equal(droid.calls.length, 1);
+  assert.equal(droid.calls[0][0], 'beat-start');
+  assert.deepEqual(J([droid.calls[0][1].url, droid.calls[0][1].token, droid.calls[0][1].intervalSec]), [target.url, 'tok-1', 60]);
+  assert.match(droid.calls[0][1].text, /only during your shift/);
+  stopBeat();
+  await new Promise((r) => setTimeout(r, 0));
+  assert.deepEqual(J(droid.calls.at(-1)), ['beat-stop']);
+  const iphone = load(true, 'ios');
+  await iphone.watchOnDuty(() => {}, () => {}, { target, intervalSec: 60 });
+  assert.equal(iphone.calls[0][0], 'add');
+  const noSign = load(true, 'android');
+  await noSign.watchOnDuty(() => {}, () => {}, { target: null, intervalSec: 60 });
+  assert.equal(noSign.calls[0][0], 'add');
   console.log('native-guard: all checks passed');
 })().catch((e) => {
   console.error(e);

@@ -72,7 +72,7 @@ export class PaperConsentService {
     if (pdpaRole(user) !== 'officer' && !(!user.integration && user.leadership === 'cos')) throw new AccessDenied('view', '(the PDPA officer or the Chief of Staff)');
     const why = String(reason ?? '').trim().slice(0, 300);
     if (why.length < 3) throw new BadRequest('Give the reason for the change.');
-    if (!(await this.installed())) throw new BadRequest('Paper consent is not installed in this database yet (module paper-consent-v1, run by the CEO).');
+    if (!(await this.installed())) throw new BadRequest('Paper consent is not switched on yet. Ask IT (module paper-consent-v1).');
     const at = this.now();
     return this.store.transaction(async (tx) => {
       await tx.lock?.('consentGates', 'switch');
@@ -92,7 +92,7 @@ export class PaperConsentService {
   /** Record a paper consent: person, face, location or both, date signed and the paper reference. No scan is needed. */
   async record(user: User, input: { personId?: unknown; staffNo?: unknown; scope?: unknown; signedOn?: unknown; paperRef?: unknown; noticeVersion?: unknown }) {
     this.officer(user);
-    if (!(await this.installed())) throw new BadRequest('Paper consent is not installed in this database yet (module paper-consent-v1, run by the CEO).');
+    if (!(await this.installed())) throw new BadRequest('Paper consent is not switched on yet. Ask IT (module paper-consent-v1).');
     const personId = String(input.personId ?? '').trim().slice(0, 80);
     const staffNo = String(input.staffNo ?? '').trim().toLowerCase().slice(0, 40);
     const p = personId ? await this.store.get('people', personId) : staffNo ? ((await this.store.list('people', {})).find((x) => x.staffNo.toLowerCase() === staffNo) ?? null) : null;

@@ -4,6 +4,10 @@ import { after, before, describe, it } from 'node:test';
 import { Client } from 'pg';
 import { Db, nowMyt } from '../src/db';
 import { resetDb } from '../src/reset-db';
+import { RULES } from '@prima/core';
+
+// These walls tests take the CEO's pilot stand-in steps (still in code, off since 2 Dec 2026); switch it on here only.
+(RULES.pilot.value as { shortcuts: boolean }).shortcuts = true;
 
 const URL = process.env.DATABASE_URL ?? 'postgres://postgres:localdev@localhost:5432/prima_test';
 process.env.DATABASE_URL = URL;

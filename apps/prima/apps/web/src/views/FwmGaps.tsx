@@ -1,7 +1,7 @@
 import { Help } from '../help';
 import { Named } from '../named';
 import { useState } from 'react';
-import type { FwBulkCheck, FwGapsService, ProofInput } from '@prima/core';
+import type { FwBulkCheck, FwGapsService, FwMedicalService, ProofInput } from '@prima/core';
 import { api } from '../api';
 import { Chip, ErrorNotice, Kpi, Loading, dateLabel, dateTimeLabel, useAction, useLoad, type Tone } from '../ui';
 import { ProofPicker } from './Proof';
@@ -25,7 +25,7 @@ function NotInstalled({ data }: { data: Board }) {
   return (
     <div className="panel" style={{ padding: 12 }}>
       <Chip tone="unknown">Not installed yet</Chip>{' '}
-      <span className="muted">Exit files, missing-worker cases, quotas and the caseload need database module fw-gaps-v1, which runs after the merge.</span>
+      <span className="muted">Exit files, missing-worker cases, quotas and the caseload are not switched on yet. Ask IT.</span>
     </div>
   );
 }
@@ -761,5 +761,106 @@ export function FwCaseloadPanel() {
         </div>
       </section>
     </>
+  );
+}
+
+// ---------- RM200 yearly medical ledger (rule FW-MEDICAL, 3 Dec 2026) ----------
+
+type MedBoard = Awaited<ReturnType<FwMedicalService['board']>>;
+
+function MedDecide({ id }: { id: string }) {
+  const act = useAction();
+  const [comment, setComment] = useState('');
+  return (
+    <div className="row" style={{ gap: 6, flexWrap: 'wrap', alignItems: 'flex-end' }}>
+      <Named label="Comment"><input className="input" aria-label="Comment" value={comment} onChange={(e) => setComment(e.target.value)} /></Named>
+      <button className="btn btn-sm btn-primary" disabled={act.busy} onClick={() => act.run(() => api.fwGapsAct('decideMedical', { id, approve: true, comment }), 'Approved: the covered part is on the ledger.')}>Approve</button>
+      <button className="btn btn-sm btn-decide-no" disabled={act.busy} onClick={() => act.run(() => api.fwGapsAct('decideMedical', { id, approve: false, comment }), 'Refused.')}>Refuse</button>
+      <ErrorNotice error={act.error} />
+    </div>
+  );
+}
+
+export function FwMedicalPanel() {
+  const [year, setYear] = useState(Number(today().slice(0, 4)));
+  const { data, error } = useLoad(() => api.fwGapsAct('medicalBoard', { year }) as Promise<MedBoard>, [year]);
+  const [f, setF] = useState({ personId: '', visitOn: today(), clinic: '', amount: '', note: '' });
+  const [receipt, setReceipt] = useState<ProofInput[]>([]);
+  const act = useAction();
+  if (error) return <ErrorNotice error={error} />;
+  if (!data) return <Loading what="the medical ledger" />;
+  const staffNo = (id: string) => data.workers.find((w) => w.id === id)?.staffNo ?? id;
+  return (
+    <section className="panel" data-fw-medical>
+      <div className="panel-head">
+        <h2>Medical ledger, RM{data.limit} a year</h2>
+        <Named label="Year"><input className="input" type="number" aria-label="Year" value={year} style={{ width: 90 }} onChange={(e) => Number(e.target.value) && setYear(Number(e.target.value))} /></Named>
+      </div>
+      <Help className="muted small" style={{ padding: '0 12px' }}>{data.rule.source}</Help>
+      {!data.installed && (
+        <div className="panel" style={{ padding: 12 }}>
+          <Chip tone="unknown">Not installed yet</Chip> <span className="muted">The medical ledger is not switched on yet. Ask IT.</span>
+        </div>
+      )}
+      {data.canRecord && data.installed && (
+        <div className="panel" style={{ margin: 12, padding: 10, display: 'flex', flexDirection: 'column', gap: 8 }}>
+          <strong>Record a clinic visit</strong>
+          <div className="grid-2">
+            <Named label="Worker"><select className="select" aria-label="Worker" value={f.personId} onChange={(e) => setF({ ...f, personId: e.target.value })}>
+              <option value="">Choose the worker</option>
+              {data.workers.map((w) => (
+                <option key={w.id} value={w.id}>
+                  {w.staffNo} (RM{w.left.toFixed(2)} left)
+                </option>
+              ))}
+            </select></Named>
+            <Named label="Visit on"><input className="input" type="date" aria-label="Visit on" value={f.visitOn} onChange={(e) => setF({ ...f, visitOn: e.target.value })} /></Named>
+            <Named label="Clinic"><input className="input" aria-label="Clinic" value={f.clinic} onChange={(e) => setF({ ...f, clinic: e.target.value })} /></Named>
+            <Named label="Receipt total (RM)"><input className="input" inputMode="decimal" aria-label="Receipt total" value={f.amount} onChange={(e) => setF({ ...f, amount: e.target.value })} /></Named>
+          </div>
+          <ProofPicker site={null} refText="Clinic receipt" items={receipt} onChange={setReceipt} documentsOnly required />
+          <ErrorNotice error={act.error} />
+          <button
+            className="btn btn-sm btn-primary"
+            disabled={act.busy || !f.personId}
+            onClick={async () => {
+              const ok = await act.run(() => api.fwGapsAct('recordMedical', { ...f, amount: Number(f.amount), receipt }), 'Clinic visit recorded. Someone else checks the receipt.');
+              if (ok) {
+                setF({ ...f, clinic: '', amount: '', note: '' });
+                setReceipt([]);
+              }
+            }}
+          >
+            Save
+          </button>
+        </div>
+      )}
+      <div className="list">
+        {data.claims.length === 0 && <div className="empty">No clinic visit on record for {year}.</div>}
+        {data.claims.map((c) => (
+          <div className="item" key={c.id}>
+            <Chip tone={c.status === 'waiting' ? 'warn' : c.status === 'approved' ? 'ok' : 'neutral'}>{c.status === 'waiting' ? 'Waiting for a check' : c.status === 'approved' ? 'Approved' : 'Refused'}</Chip>{' '}
+            <strong>{staffNo(c.personId) || c.staffNo}</strong> {dateLabel(c.visitOn)} · {c.clinic} · RM{c.amount.toFixed(2)}
+            {c.status === 'approved' && (
+              <span className="muted"> · covered RM{(c.covered ?? 0).toFixed(2)}{c.notCovered ? `, RM${c.notCovered.toFixed(2)} above the limit (not reimbursed)` : ''}</span>
+            )}
+            <div className="muted small">
+              Recorded by {c.recordedBy}
+              {c.decidedBy ? ` · ${c.status === 'approved' ? 'approved' : 'refused'} by ${c.decidedBy}: ${c.comment}` : ''}
+            </div>
+            {c.canDecide && <MedDecide id={c.id} />}
+          </div>
+        ))}
+      </div>
+      <h3 style={{ padding: '0 12px' }}>Each worker this year</h3>
+      <div className="list">
+        {data.workers.filter((w) => w.used > 0 || w.waiting > 0).map((w) => (
+          <div className="item" key={w.id}>
+            <strong>{w.staffNo}</strong> used RM{w.used.toFixed(2)} of RM{w.limit} · RM{w.left.toFixed(2)} left{w.waiting ? ` · RM${w.waiting.toFixed(2)} waiting` : ''}
+          </div>
+        ))}
+        {!data.workers.some((w) => w.used > 0 || w.waiting > 0) && <div className="empty">Every worker has the full RM{data.limit} this year.</div>}
+      </div>
+    </section>
   );
 }

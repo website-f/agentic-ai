@@ -1420,7 +1420,7 @@ export class BoardRegisterService {
       tag: string;
       title: string;
       detail: string;
-      go: { view: "registers"; companyId?: Id };
+      go: { view: "registers"; tab?: string; companyId?: Id };
     }[] = [];
     const tag = "Governance registers";
     if (b.deals) {
@@ -1435,7 +1435,7 @@ export class BoardRegisterService {
             tag,
             title: `Related-party deal recorded: ${d.deal.counterparty}`,
             detail: `${d.companyName} · RM${d.deal.amount.toLocaleString("en-MY")} · recorded by ${d.deal.recordedBy}`,
-            go: { view: "registers" },
+            go: { view: "registers", tab: "deals" },
           });
       }
       const review = deals.filter((d) => d.canReview);
@@ -1448,7 +1448,7 @@ export class BoardRegisterService {
             .slice(0, 3)
             .map((d) => `${d.companyName}: ${d.deal.counterparty}`)
             .join(", "),
-          go: { view: "registers" },
+          go: { view: "registers", tab: "deals" },
         });
       for (const d of deals.filter((x) => x.canAnswer || x.canRecordBoard))
         items.push({
@@ -1456,7 +1456,7 @@ export class BoardRegisterService {
           tag,
           title: `${d.deal.counterparty}: ${d.canAnswer ? "the Chief of Staff asked a question" : "record the board resolution"}`,
           detail: `${d.companyName} · RM${d.deal.amount.toLocaleString("en-MY")}`,
-          go: { view: "registers" },
+          go: { view: "registers", tab: "deals" },
         });
     }
     if (b.interests && !companyId) {
@@ -1466,7 +1466,7 @@ export class BoardRegisterService {
           tag,
           title: "Directors' declarations due",
           detail: `${b.interests.due} to collect this year`,
-          go: { view: "registers" },
+          go: { view: "registers", tab: "interests" },
         });
       if (b.interests.toRead)
         items.push({
@@ -1474,7 +1474,7 @@ export class BoardRegisterService {
           tag,
           title: `${b.interests.toRead} directors' declarations to read`,
           detail: "Recorded by the Deputy Chief of Staff",
-          go: { view: "registers" },
+          go: { view: "registers", tab: "interests" },
         });
     }
     if (b.committees)
@@ -1487,7 +1487,7 @@ export class BoardRegisterService {
           tag,
           title: `${c.committee.name}: meeting overdue`,
           detail: `${c.companyName} · last met ${c.last?.on ?? "never"}`,
-          go: { view: "registers" },
+          go: { view: "registers", tab: "committees" },
         });
     if (b.risks && b.risks.role !== "view" && !companyId) {
       const late = b.risks.rows.filter(
@@ -1506,7 +1506,7 @@ export class BoardRegisterService {
             .slice(0, 3)
             .map((r) => r.risk.title)
             .join(", "),
-          go: { view: "registers" },
+          go: { view: "registers", tab: "risks" },
         });
     }
     return items;

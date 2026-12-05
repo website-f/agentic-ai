@@ -12,6 +12,7 @@
     "entra:link": "node dist/src/entra-link.js",
     "guards:logins": "node dist/src/guard-logins.js",
     "locations:purge": "node dist/src/purge-locations.js",
+    "clockfiles:purge": "node dist/src/purge-clock-files.js",
     "db:setup": "node dist/src/db-setup.js",
     "pins:hash": "node dist/src/hash-pins.js",
     "reviews:tidy": "node dist/src/tidy-reviews.js",
@@ -29,14 +30,14 @@
     "@vladmandic/face-api": "1.7.15",
     "jpeg-js": "0.4.4",
     "pdfjs-dist": "^5.4.624",
-    "pg": "~8.16.0",
+    "pg": "~8.23.1",
     "reflect-metadata": "~0.2.2",
     "rxjs": "~7.8.2"
   },
   "devDependencies": {
     "@types/express": "~5.0.3",
-    "@types/node": "~22.15.30",
-    "@types/pg": "~8.15.4",
+    "@types/node": "~22.20.7",
+    "@types/pg": "~8.23.1",
     "typescript": "~5.8.3"
   }
 }

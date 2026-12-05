@@ -85,12 +85,14 @@ describe('public holidays (rule PAY-PUBLIC-HOLIDAYS)', () => {
 
   it('reminds the OGM from 1 December and flags the CEO after 10 December', async () => {
     // The OGM has no home page: the reminder shows on the operations board.
+    // Other reminders (contract-end take-back, site man-hours) share the board; these checks look at the holiday ones.
+    const hol = (r: { reminders: { tag: string }[] }) => r.reminders.filter((x) => !['Contract end', 'Site hours', 'Missing item', 'Store count'].includes(x.tag));
     const early = at('2026-11-20');
-    expect((await early.svc.regionalOps(user(early.ds, 'u-ogm'))).reminders).toEqual([]);
+    expect(hol(await early.svc.regionalOps(user(early.ds, 'u-ogm')))).toEqual([]);
     const dec = at('2026-12-03');
-    expect((await dec.svc.regionalOps(user(dec.ds, 'u-ogm'))).reminders[0]?.title).toMatch(/Set the 2027 public holidays by 2026-12-10/);
-    expect((await dec.svc.regionalOps(user(dec.ds, 'u-opsdir'))).reminders[0]?.detail).toMatch(/missing/);
-    expect((await dec.svc.regionalOps(user(dec.ds, 'u-om-klang'))).reminders).toEqual([]);
+    expect(hol(await dec.svc.regionalOps(user(dec.ds, 'u-ogm')))[0]?.title).toMatch(/Set the 2027 public holidays by 2026-12-10/);
+    expect((hol(await dec.svc.regionalOps(user(dec.ds, 'u-opsdir')))[0] as { detail?: string })?.detail).toMatch(/missing/);
+    expect(hol(await dec.svc.regionalOps(user(dec.ds, 'u-om-klang')))).toEqual([]);
     const ceo = dec.ds.users.find((u) => u.opsTier === 'ceo')!;
     const ceoBefore = await dec.svc.home(ceo);
     expect(JSON.stringify(ceoBefore)).not.toMatch(/2027 public holidays not set/);

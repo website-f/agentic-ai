@@ -133,7 +133,7 @@ Rule HR-JOIN-LEAVE. HR sees it on the HR monitor screen and on Home.
   - HR, or the company manager for their own company, raises a vacancy.
   - The CEO approves or refuses it, never one he raised himself. The company head then signs the approval: the company manager, or the HR Director for PWVSB central posts.
   - Every step needs a comment. HR or the company head marks the vacancy filled or cancels it.
-  - Who signs for central posts is my assumption; Fauzan can change it.
+  - Fauzan, 2 Dec 2026 ("Yes hr director or cos"): the HR Director (the CoS or the DCoS) signs PWVSB central posts after the CEO approves; never the person who raised it.
 - **Tests:**
   - `packages/core/test/hr-joining.test.ts` (7).
   - A database test in `apps/api/test/staff-security.test.ts`.
@@ -378,9 +378,11 @@ Rule `HR-JOB-ADVERT`. Code: `packages/core/src/hr-job-adverts.ts`, `PrimaService
 - Wording checks: an IC number or a mobile number that is not the official number in "How to apply" blocks
   sending; discriminatory wording, pay below the minimum wage, no pay and no way to apply are warnings for the
   approver.
-- Social publishing is switched off. Facebook, Instagram, LinkedIn, TikTok and JobStreet all show "not
-  connected" and Prima never shows a post as published. After approval HR can copy the wording, post by hand,
-  and record the link; that record is marked "recorded by HR, not checked by Prima".
+- Automatic posting (Fauzan, 2 Dec 2026: "Switch on"): an approved post goes out by itself to the company's
+  Facebook and LinkedIn pages once `JOB_ADS_PUBLISH=true` and the page keys are in `JOB_ADS_PAGES_JSON`
+  (`apps/api/src/job-ads-publish.ts`); Prima shows a post as posted only with the link the channel gave back, and a
+  failed one can be sent again. Instagram (needs a picture), TikTok and JobStreet have no open posting service: after
+  approval HR or the company head uses Post on, then records the link, marked "recorded by HR, not checked by Prima".
 - No new table: the post is kept on the vacancy row (`prima.vacancies.data`), so it adds no migration beyond the
   vacancies table already in this PR.
 

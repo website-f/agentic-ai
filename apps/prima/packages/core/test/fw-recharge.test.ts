@@ -187,5 +187,17 @@ describe('recharge cycle', () => {
       { kind: 'statutory', ref: own.ref, siteId: null, amount: own.total, note: 'Nepali EPF and SOCSO repaid to Sasa Security Services Sdn Bhd' },
     ]);
     expect(await c.svc.fwStatBranchLines('co-inas', 'br-inas-2', '2026-09')).toHaveLength(1);
+    // Recheck M3 (2 Dec 2026): the branch month picks the line up by itself, like the recruitment charges.
+    await c.svc.setBranchProjectCode(c.sasaFin, 'br-sasa-2', 'BR-SYN-2').catch(() => undefined);
+    const site = c.ds.sites.find((x) => x.branchId === 'br-sasa-2')!;
+    const m = await c.svc.prepareBranchSettlement(c.sasaFin, 'br-sasa-2', {
+      period: '2026-09',
+      payrollRef: 'JA-PAY-2026-09',
+      lines: [
+        { kind: 'billing', ref: 'IV-SYN-09', siteId: site.id, amount: 100_000 },
+        { kind: 'wages', ref: 'JA-PAY-2026-09', amount: 60_000 },
+      ],
+    });
+    expect(m.lines!.filter((l) => l.kind === 'statutory' && l.ref === own.ref).map((l) => l.amount)).toEqual([own.total]);
   });
 });

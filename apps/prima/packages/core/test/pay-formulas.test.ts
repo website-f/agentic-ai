@@ -127,6 +127,18 @@ describe('where a formula is used: site, then company, then region, then group',
     // Drivers have no site choice.
     expect(resolvePayFormulaUse([u('ds', 'site', 'st-1', 'X', '2026-11', 'driver_ot')], 'driver_ot', place, '2026-11')).toBeNull();
   });
+
+  it('a guard\'s own terms beat the post, and the post beats the site (gap list fix 4, 3 Dec 2026)', () => {
+    const uses = [u('s', 'site', 'st-1', 'S'), u('p', 'post', 'po-1', 'P'), u('g1', 'person', 'pe-1', 'G8', '2026-11'), u('g2', 'person', 'pe-1', 'G11', '2027-01')];
+    const place = { siteId: 'st-1', companyId: 'co-1', regionId: 'central', postId: 'po-1' };
+    expect(resolvePayFormulaUse(uses, 'guard_shift', place, '2026-11')?.formulaCode).toBe('P');
+    expect(resolvePayFormulaUse(uses, 'guard_shift', { ...place, personId: 'pe-1' }, '2026-12')?.formulaCode).toBe('G8');
+    // The guard's terms are kept by month: January uses the newer terms.
+    expect(resolvePayFormulaUse(uses, 'guard_shift', { ...place, personId: 'pe-1' }, '2027-01')?.formulaCode).toBe('G11');
+    expect(resolvePayFormulaUse(uses, 'guard_shift', { ...place, postId: 'po-2' }, '2026-11')?.formulaCode).toBe('S');
+    // Drivers and staff have no post or person choice.
+    expect(resolvePayFormulaUse([u('dp', 'person', 'pe-1', 'X', '2026-11', 'driver_ot')], 'driver_ot', { personId: 'pe-1' }, '2026-11')).toBeNull();
+  });
 });
 
 describe('who sets pay formulas', () => {
@@ -145,6 +157,32 @@ describe('who sets pay formulas', () => {
     expect((await svc.payFormulaAt(dir, { kind: 'guard_shift', siteId: site.id, month: '2026-11' })).formula?.code).toBe('STD-12H-R2');
     expect(ds.audit.some((a) => a.action === 'pay.formula.set' && a.entityId === f.id)).toBe(true);
     expect(ds.audit.some((a) => a.action === 'pay.formula.use')).toBe(true);
+  });
+
+  it('lets the ACT Director give one guard their own terms by staff number, and refuses a non-guard', async () => {
+    const { svc, ds } = fresh();
+    const dir = await svc.user('u-audit');
+    const f = await svc.savePayFormula(dir, guardInput({ shiftHours: 8, restHours: 0, normalHours: 8 }));
+    const guard = ds.people.find((p) => p.role === 'guard' && p.staffNo)!;
+    const use = await svc.setPayFormulaUse(dir, { kind: 'guard_shift', scope: 'person', scopeId: guard.staffNo!.toLowerCase(), formulaCode: f.code, effectiveFrom: '2026-12', reason: 'UAT guard on 8-hour shifts' });
+    expect(use).toMatchObject({ scope: 'person', scopeId: guard.id });
+    const staff = ds.people.find((p) => p.role === 'office')!;
+    await expect(svc.setPayFormulaUse(dir, { kind: 'guard_shift', scope: 'person', scopeId: staff.id, formulaCode: f.code, effectiveFrom: '2026-12', reason: 'UAT not a guard' })).rejects.toThrow(/Guard/);
+    await expect(svc.setPayFormulaUse(dir, { kind: 'driver_ot', scope: 'person', scopeId: guard.id, formulaCode: null, effectiveFrom: '2026-12', reason: 'UAT driver' })).rejects.toThrow();
+  });
+
+  it('keeps the pay method and roster engine settings on save (gap list, 3 Dec 2026)', async () => {
+    const { svc } = fresh();
+    const dir = await svc.user('u-audit');
+    const f = await svc.savePayFormula(
+      dir,
+      guardInput({ payMode: 'roster_hybrid', normalWorkingDaysPerMonth: 22, otRateBase: 'fixed', otFixedBase: 8.72, otRateRounding: 'rate_to_sen_first', restDayExtraTreatment: 'same_as_rest_day', restDayNormalRateBase: 'fixed', restDayOtMultiplier: 2 } as never),
+    );
+    expect(f.amounts).toMatchObject({ payMode: 'roster_hybrid', normalWorkingDaysPerMonth: 22, otRateBase: 'fixed', otFixedBase: 8.72, otRateRounding: 'rate_to_sen_first', restDayNormalRateBase: 'fixed', restDayOtMultiplier: 2 });
+    // What the engine cannot pay is refused: a fixed base with no amount, an hourly site with no rate.
+    await expect(svc.savePayFormula(dir, guardInput({ payMode: 'roster_hybrid', otRateBase: 'fixed' } as never))).rejects.toThrow(/fixed OT base/);
+    await expect(svc.savePayFormula(dir, guardInput({ payMode: 'hourly' } as never))).rejects.toThrow(/hourly rate/);
+    await expect(svc.savePayFormula(dir, guardInput({ payMode: 'weekly' } as never))).rejects.toThrow(/how the site is paid/);
   });
 
   it('keeps an ACT team change as a draft for the Director, who decides with a reason', async () => {

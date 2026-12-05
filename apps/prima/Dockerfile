@@ -37,6 +37,7 @@ COPY ops/combined-upgrade ops/combined-upgrade
 COPY ops/staging-catch-up ops/staging-catch-up
 COPY ops/staging-test-guard ops/staging-test-guard
 COPY ops/staging-office-account ops/staging-office-account
+COPY ops/staging-tender-watcher ops/staging-tender-watcher
 USER node
 EXPOSE 3000
 WORKDIR /app/apps/api

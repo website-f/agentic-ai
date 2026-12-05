@@ -92,7 +92,7 @@ export function DiligenceSection({ accountId }: { accountId: string }) {
           )}
       </div>
       {dd && (
-        <div className="table-wrap" style={{ marginTop: 6 }}>
+        <div className="table-wrap" tabIndex={0} style={{ marginTop: 6 }}>
           <table className="table small">
             <tbody>
               {dd.checks.map((k) => (

@@ -12,6 +12,10 @@ import {
   type Quotation,
   type Tender,
 } from "../src";
+import { RULES as TENDER_RULES } from '../src';
+// Rule TENDER-COMPANY-ONLY (Fauzan, 1 Dec 2026) pauses the central Marketing desk and the Director Office tender desk;
+// they are kept, not deleted. These tests keep the paused flows working for when the rule is switched off.
+TENDER_RULES.tenderCompanyOnly.value.on = false;
 
 const TODAY = "2026-11-04";
 const NOW = "2026-11-04T03:00:00.000Z";
@@ -342,12 +346,15 @@ describe("tender opportunities (Fauzan, 4 Nov 2026)", () => {
   };
 
   it("lets the Director Office record a tender and set companies, each getting its own tender record", async () => {
-    const { svc } = fresh();
+    const { ds, svc } = fresh();
     const doa = await svc.user("u-pwvsb-doa");
-    const o = await svc.recordTenderOpportunity(doa, {
+    const saved = await svc.recordTenderOpportunity(doa, {
       ...base,
       companyIds: ["co-sasa", "co-arsh"],
     });
+    // The save sends back only a confirmation; the stored record holds the entries.
+    expect(Object.keys(saved).sort()).toEqual(["id", "ok"]);
+    const o = ds.tenderOpportunities.find((x) => x.id === saved.id)!;
     expect(o.entries.map((e) => [e.companyId, e.setBy])).toEqual([
       ["co-sasa", "DOA"],
       ["co-arsh", "DOA"],
@@ -365,7 +372,7 @@ describe("tender opportunities (Fauzan, 4 Nov 2026)", () => {
   });
 
   it("lets a company enter by itself or just inform, and hides other companies’ entries", async () => {
-    const { svc } = fresh();
+    const { ds, svc } = fresh();
     const doa = await svc.user("u-pwvsb-doa");
     const o = await svc.recordTenderOpportunity(doa, {
       ...base,
@@ -391,7 +398,7 @@ describe("tender opportunities (Fauzan, 4 Nov 2026)", () => {
     ]);
 
     // A company tells the Director Office about one it found itself: no approval, the Director Office sees it.
-    const own = await svc.recordTenderOpportunity(ae, {
+    const ownSaved = await svc.recordTenderOpportunity(ae, {
       ...base,
       kind: "QUOTATION",
       ref: "",
@@ -399,6 +406,7 @@ describe("tender opportunities (Fauzan, 4 Nov 2026)", () => {
       channel: "PRIVATE",
       companyId: "co-arsh",
     });
+    const own = ds.tenderOpportunities.find((x) => x.id === ownSaved.id)!;
     expect(own.origin).toBe("COMPANY");
     expect(own.entries[0]).toMatchObject({
       companyId: "co-arsh",

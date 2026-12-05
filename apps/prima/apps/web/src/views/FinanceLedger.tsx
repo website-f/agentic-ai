@@ -1,5 +1,6 @@
 import { Select } from '../SearchSelect';
 import { Named } from '../named';
+import { Help } from '../help';
 import { useState } from 'react';
 import { api, type FinControls, type FinDesk } from '../api';
 import { Chip, ErrorNotice, dateTimeLabel, useAction, type Tone } from '../ui';
@@ -110,12 +111,12 @@ function StatementTests({ l, co, me, reviewer }: { l: L; co: Co; me: string; rev
       <div className="panel-head">
         <div>
           <h3>Statement checks FS-01 to FS-12 ({l.period})</h3>
-          <div className="muted small">
+          <Help className="muted small">
             Copy the month&apos;s totals from the SQL Account reports (trial balance, balance sheet, profit and loss, cash-flow statement, asset register, stock
             valuation, schedules). Prima works out each test. Someone else reviews the figures; only reviewed figures count for the close. FS-01, FS-02 and
             FS-06 must be RM0.00; any other test that does not agree is explained at the close. The cash-flow statement is the historical report, not the
             13-week forecast.
-          </div>
+          </Help>
         </div>
       </div>
       <ErrorNotice error={act.error} />

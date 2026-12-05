@@ -154,10 +154,24 @@ describe("JA's Monthly Salary Type 2 report", () => {
     expect(isJaSalaryType2(['staffNo', 'gross', 'net'])).toBe(false);
     const lines = fromJaSalaryType2([row, { textBox8: 'Note' }]);
     expect(lines).toHaveLength(1);
-    expect(lines[0]).toMatchObject({ otPay: '950', socso: '31', otherDeductions: '570', gross: '2750', net: '1957' });
+    // Each pay and deduction box keeps its own column (Fauzan, 3 Dec 2026), never one overtime or "other" total.
+    expect(lines[0]).toMatchObject({ otPay: '800', extraOtPay: '50', restDayPay: '100', holidayPay: '0', socso: '12', skbbk: '19', advance: '500', absenceDeduction: '60', otherDeductions: '10', gross: '2750', net: '1957' });
     const r = await svc.jaUploadPay(cm, { companyId: 'co-sasa', period: '2026-10', fileName: 'MonthlySalaryType2.csv', rows: lines });
+    expect(r.rejected).toEqual([]);
     expect(r.accepted).toBe(1);
     expect(r.rejected).toEqual([]);
+    const kept = (await store.list('jaRecords', { companyId: ['co-sasa'] })).find((x) => x.dataset === 'paySummary' && x.paySummary?.staffNo === g.staffNo.toUpperCase())!.paySummary!;
+    expect(kept.otPay).toBe(950);
+    expect(kept.payLines).toEqual([
+      { kind: 'Overtime', amount: 800 },
+      { kind: 'Extra overtime', amount: 50 },
+      { kind: 'Rest day pay', amount: 100 },
+    ]);
+    expect(kept.deductions.map((d) => d.kind)).toEqual(['EPF', 'SOCSO', 'SOCSO SKBBK', 'EIS', 'Advance', 'Absence', 'Other']);
+    // A file with only the old columns still reads, with overtime as one line.
+    const old = await svc.jaUploadPay(cm, { companyId: 'co-sasa', period: '2026-09', fileName: 'old.csv', rows: [{ staffNo: g.staffNo, basic: '1700', otPay: '950', allowances: '100', gross: '2750', net: '2750' }] });
+    expect(old.rejected).toEqual([]);
+    expect(old.accepted).toBe(1);
   });
 });
 

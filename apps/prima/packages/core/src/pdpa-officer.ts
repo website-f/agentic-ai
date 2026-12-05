@@ -130,7 +130,7 @@ export class PdpaOfficerService {
   }
 
   private async needInstalled() {
-    if (!(await this.installed())) throw new BadRequest('The PDPA inbox and clean-up OK are not installed in this database yet (module pdpa-officer-v1, run by the CEO).');
+    if (!(await this.installed())) throw new BadRequest('The PDPA inbox and clean-up OK are not switched on yet. Ask IT (module pdpa-officer-v1).');
   }
 
   private monitor(user: User) {
@@ -248,7 +248,10 @@ export class PdpaOfficerService {
 
   /** D3: the Chief of Staff's Home carries the PDPA work only while covering. */
   async homeItems(user: User): Promise<HomeItem[]> {
-    if ((await this.acts(user)) !== 'cover') return [];
+    const by = await this.acts(user);
+    // The officer's own Do today reaches the bell too (post map, Fauzan 3 Dec 2026: "each post ... fully mapped").
+    if (by === 'officer') return this.doToday(user);
+    if (by !== 'cover') return [];
     return (await this.doToday(user)).map((i) => ({ ...i, tag: `PDPA cover: ${i.tag}` }));
   }
 

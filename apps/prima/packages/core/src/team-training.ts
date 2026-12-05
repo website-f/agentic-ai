@@ -111,7 +111,7 @@ export const LEAD_TRACK: readonly { key: string; day: number; text: string }[] =
   { key: 'review', day: 90, text: 'Talked the 90 days through with their own manager and agreed what to work on next.' },
 ]);
 
-export const TEAM_TRAINING_MISSING = 'Train my team is not installed in this database yet (module team-training-v1).';
+export const TEAM_TRAINING_MISSING = 'Train my team is not switched on yet. Ask IT (module team-training-v1).';
 
 const tidy = (v: unknown) => (typeof v === 'string' ? v.replace(/\s+/g, ' ').trim() : '');
 const CONTROL = /[\u0000-\u0008\u000b-\u001f\u007f]/;
@@ -329,6 +329,26 @@ export class TeamTrainingService {
       handoverTo: installed && !closed ? handoverTo.map((u) => ({ id: u.id, name: u.name, title: u.title, post: label(postOf(u)) })) : [],
       handoverFrom: installed && !closed ? handoverFrom.map((u) => ({ id: u.id, name: u.name, title: u.title, self: u.id === me.id })) : [],
     };
+  }
+
+  /**
+   * Home and bell lines (recheck round 2): a handover the new holder must confirm, 90-day track items overdue that this
+   * person signs, and team members whose coaching has stalled.
+   */
+  async homeItems(user: User): Promise<{ tone: 'warn' | 'info'; tag: string; title: string; detail: string; go: { view: 'training' } }[]> {
+    if (user.integration || user.role === 'guard' || user.role === 'site_device') return [];
+    if (!(await this.installed())) return [];
+    const b = await this.board(user);
+    const go = { view: 'training' as const };
+    const out: { tone: 'warn' | 'info'; tag: string; title: string; detail: string; go: { view: 'training' } }[] = [];
+    for (const h of b.handovers.filter((x) => x.canReceive))
+      out.push({ tone: 'warn', tag: 'Handover', title: `Confirm the handover for ${h.post} from ${h.from}`, detail: 'Read it, then press I got it all or say what is missing.', go });
+    for (const t of b.teamsUnderMe.filter((x) => x.canSignTrack && x.track.overdue > 0))
+      out.push({ tone: 'warn', tag: 'New manager track', title: `${t.name}: ${t.track.overdue} track item${t.track.overdue === 1 ? '' : 's'} overdue`, detail: 'Sign each item that is done, with a note.', go });
+    const stuck = b.myTeam.filter((m) => m.canSign && m.stuck);
+    if (stuck.length)
+      out.push({ tone: 'info', tag: 'Coaching', title: `${stuck.length} of your team ${stuck.length === 1 ? 'has' : 'have'} no coaching step signed lately`, detail: stuck.slice(0, 3).map((m) => m.name).join(', '), go });
+    return out;
   }
 
   /** The coach signs one step of one skill line for a person on their team. */

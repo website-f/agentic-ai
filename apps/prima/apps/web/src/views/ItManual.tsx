@@ -51,10 +51,10 @@ export function ItManualPanel({mode,extra,prefill,onDone}:{mode:'intake'|'system
       const canRecord=data.canCreate&&(m.itResponsibleId===userId||data.canCheck);
       const canCheck=data.canCheck&&m.state==='guidance_given'&&m.guidanceById!==userId&&m.itResponsibleId!==userId;
       return <article className="card" key={record.id}>
-        <h4>{record.name}</h4><p><Chip tone="unknown">Not connected</Chip> {m.state==='manually_checked'?'Manual evidence checked — not a connection test':m.state==='guidance_given'?'Guidance recorded; independent check pending':'Recorded; guidance/setup pending'}</p>
+        <h4>{record.name}</h4><p><Chip tone="unknown">Not connected</Chip> {m.state==='manually_checked'?'Manual evidence checked, not a connection test':m.state==='guidance_given'?'Guidance recorded; independent check pending':'Recorded; guidance/setup pending'}</p>
         <p className="small">Owner: {name(m.siteOwnerUserId)} · IT responsible: {name(m.itResponsibleId)} · Next review: {m.nextReviewOn||'Not scheduled'}</p>
-        {!m.companyId&&<p className="small">Unlinked organization: {m.unitLabel||'Not provided'} — not a verified company association.</p>}
-        <p className="small">Site/library URL: {m.siteUrl||'Pending — no URL provided'}</p>
+        {!m.companyId&&<p className="small">Unlinked organization: {m.unitLabel||'Not provided'}, not a verified company association.</p>}
+        <p className="small">Site/library URL: {m.siteUrl||'Pending, no URL provided'}</p>
         {m.jobId&&<p className="small">Related IT job: {data.jobs?.find(j=>j.id===m.jobId)?.title??'Linked job'} ({m.jobId})</p>}
         <p className="small">Guidance note: {m.guidanceNote||'Not recorded'}</p><p className="small">Evidence: {m.evidence||'Not recorded'}</p>
         {review===record.id&&data.configuration==='ready'&&(canRecord||canCheck)?<GuidanceUpdate key={`${userId}:${record.id}:${m.version}`} record={record} board={data} check={canCheck} defaultCheck={reviewAsCheck} onClose={()=>{setReview(null);reload();}}/>:
@@ -62,11 +62,11 @@ export function ItManualPanel({mode,extra,prefill,onDone}:{mode:'intake'|'system
       </article>;
     })}
     {correctionVisible(me.user)&&<><ItCorrections mode={mode}/><ItCleanup mode={mode}/></>}
-    {mode==='systems'&&<p className="small"><Chip tone="unknown">Not connected</Chip> SharePoint guidance and pending URLs are administrative records, not approved tenant connections. Actual connections are managed separately.</p>}
+    {mode==='systems'&&<p className="small"><Chip tone="unknown">Not connected</Chip> SharePoint guidance and links waiting here are records only. They do not connect Prima to Microsoft; IT connects that separately.</p>}
   </section>;
 }
 function Select({label,value,onChange,items,optional=false}:{label:string;value:string;onChange:(value:string)=>void;items:Choice[];optional?:boolean}) {
-  return <label className="field">{label}<KSelect className="select" aria-label={label} value={value} onChange={e=>onChange(e.target.value)} required={!optional}><option value="">{optional?'Not linked / not provided':'Choose an authorized record'}</option>{items.map(x=><option key={x.id} value={x.id}>{x.name}{x.title?` — ${x.title}`:''}</option>)}</KSelect></label>;
+  return <label className="field">{label}<KSelect className="select" aria-label={label} value={value} onChange={e=>onChange(e.target.value)} required={!optional}><option value="">{optional?'Not linked / not provided':'Choose an authorized record'}</option>{items.map(x=><option key={x.id} value={x.id}>{x.name}{x.title?`, ${x.title}`:''}</option>)}</KSelect></label>;
 }
 function ManualEditor({kind,board,onClose,prefill}:{kind:ManualKind;board:Board;onClose:()=>void;prefill?:IntakePrefill}) {
   const [,render]=useReducer(x=>x+1,0);
@@ -102,7 +102,7 @@ function ManualEditor({kind,board,onClose,prefill}:{kind:ManualKind;board:Board;
         {kind==='intake'?<>
           <label className="field"><span className="label">Request type</span><select className="select" value={form.kind} onChange={e=>put('kind',e.target.value)}><option value="join">Joining</option><option value="leave">Leaving</option></select></label>
           {prefill?<p className="small">Person from HR: <b>{prefill.personName}</b> ({prefill.kind==='leave'?'leaving':'joining'} {prefill.on})</p>:<Select label="Existing authorized staff identity (optional)" value={form.personUserId??''} onChange={v=>put('personUserId',v)} items={board.staff} optional/>}
-          {!form.personUserId&&<>{field('Unlinked person name — not a verified staff account','personName','text',true)}<p className="small">This does not create a staff account or associate a typed name with an existing person.</p></>}
+          {!form.personUserId&&<>{field('Unlinked person name, not a verified staff account','personName','text',true)}<p className="small">This does not create a staff account or associate a typed name with an existing person.</p></>}
           {field('Job title','jobTitle','text',true)}{field('Joining / leaving date','on','date',true)}
         </>:kind==='asset'?<>
           <p className="small">Existing stock only. No purchase, cost, payment or rental record is created. The device starts unassigned.</p>

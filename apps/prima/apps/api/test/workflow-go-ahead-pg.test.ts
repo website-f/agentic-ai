@@ -80,7 +80,8 @@ describe('workflow go-ahead items (PostgreSQL)', () => {
     const client = await pool.connect();
     try {
       const co = (await admin('SELECT id FROM prima.companies LIMIT 1')).rows[0].id as string;
-      const old = new Date(Date.parse(NOW) - 120 * 86_400_000).toISOString();
+      // Kept 12 months (Fauzan, 1 Dec 2026): a reading 400 days old goes, one 5 days old stays.
+      const old = new Date(Date.parse(NOW) - 400 * 86_400_000).toISOString();
       const fresh = new Date(Date.parse(NOW) - 5 * 86_400_000).toISOString();
       for (const [id, at] of [['gpg-a12-old', old], ['gpg-a12-new', fresh]])
         await admin('INSERT INTO prima.guard_pings (id, company_id, data) VALUES ($1, $2, $3)', [id, co, { id, companyId: co, sessionId: 's', userId: 'u', personId: 'p', siteId: null, shiftId: null, capturedAt: at, receivedAt: at, lat: 3.1, lng: 101.6, accuracyM: null }]);
@@ -88,7 +89,7 @@ describe('workflow go-ahead items (PostgreSQL)', () => {
       assert.ok(dry.guard >= 1);
       assert.equal(Number((await admin(`SELECT count(*) FROM prima.guard_pings WHERE id = 'gpg-a12-old'`)).rows[0].count), 1);
       // D1 (Fauzan, 23 Nov 2026): deleting needs the PDPA officer's OK for the week; without the module nothing goes.
-      await assert.rejects(purgeLocations(client, 'Daily job', true, Date.parse(NOW)), /not installed/);
+      await assert.rejects(purgeLocations(client, 'Daily job', true, Date.parse(NOW)), /not (installed|switched on)/);
       await admin(readFileSync(resolve(__dirname, '../../../../db/modules/pdpa-officer-v1.sql'), 'utf8'));
       await assert.rejects(purgeLocations(client, 'Daily job', true, Date.parse(NOW)), /No PDPA officer OK/);
       assert.equal(Number((await admin(`SELECT count(*) FROM prima.guard_pings WHERE id = 'gpg-a12-old'`)).rows[0].count), 1);
@@ -119,6 +120,29 @@ describe('workflow go-ahead items (PostgreSQL)', () => {
       const runs = (await admin(`SELECT data->'runs' AS runs FROM prima.pdpa_purge_oks LIMIT 1`)).rows[0].runs as unknown[];
       assert.equal(runs.length, 2);
       await assert.rejects(purgeRetention(client, '', true), /--by/);
+    } finally {
+      client.release();
+    }
+  });
+  it('LOCATION-HOLD: a reading under an open hold stays; released, it goes', async () => {
+    const client = await pool.connect();
+    try {
+      await admin(readFileSync(resolve(__dirname, '../../../../db/modules/location-holds-v1.sql'), 'utf8'));
+      const r = await admin(`SELECT c.relrowsecurity, c.relforcerowsecurity, has_table_privilege('prima_app', c.oid, 'DELETE') AS del FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname = 'prima' AND c.relname = 'location_holds'`);
+      assert.deepEqual([r.rows[0].relrowsecurity, r.rows[0].relforcerowsecurity, r.rows[0].del], [true, true, false]);
+      const g = (await admin(`SELECT id, company_id FROM prima.people WHERE data->>'role' = 'guard' AND data->>'status' = 'active' LIMIT 1`)).rows[0];
+      const old = new Date(Date.parse(NOW) - 400 * 86_400_000).toISOString();
+      await admin('INSERT INTO prima.guard_pings (id, company_id, data) VALUES ($1, $2, $3)', ['gpg-hold-old', g.company_id, { id: 'gpg-hold-old', companyId: g.company_id, sessionId: 's', userId: 'u', personId: g.id, siteId: null, shiftId: null, capturedAt: old, receivedAt: old, lat: 3.1, lng: 101.6, accuracyM: null }]);
+      const day = old.slice(0, 10);
+      const h = await db.asUser('u-pwvsb-hr', (svc, u) => svc.placeLocationHold(u, { personId: g.id, from: day, to: day, reason: 'Late client complaint (synthetic)' }), () => NOW);
+      await assert.rejects(db.asUser('u-it-mgr', (svc, u) => svc.placeLocationHold(u, { personId: g.id, from: day, to: day, reason: 'Not my job (synthetic)' }), () => NOW), /location holds/);
+      await db.asUser('u-pdpa', (svc, u) => svc.pdpaOfficer.okCleanUp(u, { reason: 'Holds checked (synthetic)' }), () => NOW).catch(() => undefined);
+      const kept = await purgeLocations(client, 'Daily job', true, Date.parse(NOW));
+      assert.ok(kept.held >= 1);
+      assert.equal(Number((await admin(`SELECT count(*) FROM prima.guard_pings WHERE id = 'gpg-hold-old'`)).rows[0].count), 1);
+      await db.asUser('u-opsdir', (svc, u) => svc.releaseLocationHold(u, h.id, 'Complaint settled (synthetic)'), () => NOW);
+      await purgeLocations(client, 'Daily job', true, Date.parse(NOW));
+      assert.equal(Number((await admin(`SELECT count(*) FROM prima.guard_pings WHERE id = 'gpg-hold-old'`)).rows[0].count), 0);
     } finally {
       client.release();
     }

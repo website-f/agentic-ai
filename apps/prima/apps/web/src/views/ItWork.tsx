@@ -805,7 +805,7 @@ export function Team({ data }: { data: ItBoard }) {
           or IT Lead returned. Reopened counts fixes the person who asked said did not work. Tender steps counts eP tender steps finished, and how many took
           longer than their minutes.
         </Help>
-        <div className="table-wrap iw-table">
+        <div className="table-wrap iw-table" tabIndex={0}>
           <table className="table">
             <thead>
               <tr>

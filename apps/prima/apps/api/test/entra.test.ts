@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { createHmac, createSign, generateKeyPairSync, type KeyObject } from 'node:crypto';
-import { EntraTokenError, entraConfig, microsoftKeys, verifyEntraToken, type EntraConfig } from '../src/entra';
+import { EntraTokenError, entraConfig, microsoftKeys, verifyEntraSignInTime, verifyEntraToken, type EntraConfig } from '../src/entra';
 import { rateLimit } from '../src/security';
 
 const TENANT = '11111111-2222-3333-4444-555555555555';
@@ -383,5 +383,25 @@ describe('Microsoft sign-in settings', () => {
     assert.ok(later.every((s) => s === 429));
     assert.equal(verifications, before, 'no identity check once the address is over its limit');
     assert.equal(calls, 1);
+  });
+});
+
+describe('Sign-in check: the web app ID token gives the last password sign-in (rule SIGNIN-CHECK)', () => {
+  const idt = (over: Record<string, unknown> = {}, key = good.privateKey) => token({ aud: SPA, auth_time: sec - 3 * 86_400, scp: undefined, ...over }, {}, key);
+  it('reads auth_time from a Prima web app ID token for the same account', async () => {
+    assert.equal(await verifyEntraSignInTime(idt(), OID, cfg, keys), (sec - 3 * 86_400) * 1000);
+    assert.equal(await verifyEntraSignInTime(idt(), OID.toUpperCase(), cfg, keys), (sec - 3 * 86_400) * 1000);
+  });
+  it('refuses another account, another app, another tenant, a forged signature and a token without a sign-in time', async () => {
+    const no = (t: string, oid = OID) => assert.rejects(verifyEntraSignInTime(t, oid, cfg, keys), EntraTokenError);
+    await no(idt(), '00000000-0000-0000-0000-000000000000');
+    await no(idt({ aud: `api://${API}` }));
+    await no(idt({ tid: '22222222-2222-3333-4444-555555555555' }));
+    await no(idt({ iss: 'https://login.microsoftonline.com/other/v2.0' }));
+    await no(idt({}, other.privateKey));
+    await no(idt({ auth_time: undefined }));
+    await no(idt({ auth_time: 'yesterday' }));
+    await no(idt({ ver: '1.0' }));
+    await no('not.a-token');
   });
 });

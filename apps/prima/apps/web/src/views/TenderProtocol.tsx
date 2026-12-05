@@ -3,7 +3,7 @@ import { Named } from '../named';
 import { useState } from 'react';
 import type { TenderProtocolStep } from '@prima/core';
 import { api, type Commercial } from '../api';
-import { Chip, Drawer, ErrorNotice, dateLabel, dateTimeLabel, useAction } from '../ui';
+import { Chip, Drawer, ErrorNotice, dateLabel, dateTimeLabel, useAction, useLoad } from '../ui';
 import { DocList } from './Proof';
 
 type Protocol = Commercial['protocol'];
@@ -11,6 +11,9 @@ type Row = Commercial['tenders'][number];
 
 const BEFORE_LABEL = { preparing: 'Before pricing starts', submitted: 'Before submitting' } as const;
 const AUTO_LABEL = { MANAGER: "Ticked by the company manager's signature", SLIP: 'Ticked by the submission slip' } as const;
+
+/** Items that ask for a company paper kept in the paper library (SSM, MOF, KDN, bank, accounts, tax, insurance, experience). */
+const LIBRARY_WORDS = /\b(SSM|MOF|KDN|TCC|PPKKM|bank|penyata|akaun|accounts?|statement|insurans|insurance|sijil|certificate|lesen|licen[cs]e|pengalaman|experience|profil|profile|KWSP|PERKESO|EPF|SOCSO)\b/i;
 
 /** Steps in their guide sections, in order. */
 function groupSteps<T extends { section?: string }>(steps: T[]): [string, T[]][] {
@@ -179,14 +182,17 @@ export function TenderSteps({ row, canPrepare, isManager }: { row: Row; canPrepa
   const t = row.tender;
   const working = (t.status === 'open' || t.status === 'preparing') && !(t.verifications ?? []).length;
   const done = row.protocol.filter((s) => s.finished).length;
+  const sel = useTickSeveral();
+  const openCount = row.protocol.filter((s) => !s.done && !s.step.auto && (!s.step.managerOnly || isManager)).length;
   return (
-    <section>
+    <section data-anchor="tender-guide">
       <h3>
         Tender guide{' '}
         <Chip tone={done === row.protocol.length ? 'ok' : 'warn'}>
           {done} of {row.protocol.length} done
         </Chip>
       </h3>
+      {canPrepare && working && <TickSeveralBar tenderId={t.id} sel={sel} open={openCount} />}
       {groupSteps(row.protocol.map((p) => ({ ...p, section: p.step.section }))).map(([section, items]) => {
         const n = items.filter((x) => x.finished).length;
         const waiting = items.some((x) => x.done?.status === 'na' && !x.done.naConfirmedBy);
@@ -194,7 +200,7 @@ export function TenderSteps({ row, canPrepare, isManager }: { row: Row; canPrepa
           <details
             key={section}
             className="protocol-section"
-            open={working && n < items.length && items.some((x) => x.step.before === (t.status === 'open' ? 'preparing' : 'submitted'))}
+            open={(sel.on && n < items.length) || (working && n < items.length && items.some((x) => x.step.before === (t.status === 'open' ? 'preparing' : 'submitted')))}
           >
             <summary>
               <span style={{ fontWeight: 600 }}>{section}</span>{' '}
@@ -226,6 +232,8 @@ export function TenderSteps({ row, canPrepare, isManager }: { row: Row; canPrepa
                   canDo={canPrepare && working && !s.step.auto && (!s.step.managerOnly || isManager)}
                   canPlan={canPrepare && working && !s.step.auto}
                   canConfirm={row.canConfirmNa && working}
+                  companyId={t.companyId}
+                  select={sel.selectFor(s.step.id)}
                 />
               ))}
             </div>
@@ -250,6 +258,8 @@ export function StepRow({
   canPlan,
   canConfirm,
   extra,
+  companyId,
+  select,
 }: {
   t: string;
   item: { id: string; label: string; detail: string; needsDocument: boolean; sub: string };
@@ -260,8 +270,12 @@ export function StepRow({
   canPlan: boolean;
   canConfirm: boolean;
   extra?: React.ReactNode;
+  /** The tender's company, for picking papers from its paper library. */
+  companyId?: string;
+  /** Tick several (Fauzan, 1 Dec 2026): the box chooses the item instead of ticking it. */
+  select?: { on: boolean; toggle: (on: boolean) => void };
 }) {
-  const [open, setOpen] = useState<null | 'plan'>(null);
+  const [open, setOpen] = useState<null | 'plan' | 'library'>(null);
   const [pic, setPic] = useState(plan?.pic ?? '');
   const [due, setDue] = useState(plan?.due ?? '');
   const [naNote, setNaNote] = useState('');
@@ -272,10 +286,21 @@ export function StepRow({
   // Fauzan, 26 Oct 2026: just tick when it is done; untick a mistake before the bid is signed.
   const tick = (on: boolean) =>
     act.run(() => (on ? api.doTenderStep(t, item.id, '', []) : api.undoTenderStep(t, item.id)), on ? `${item.label} done.` : `${item.label} unticked.`);
+  const prima = !!done?.prima;
+  // The paper library is offered where an item asks for a company paper, not on every line.
+  const library = !!companyId && (item.needsDocument || LIBRARY_WORDS.test(`${item.label} ${item.detail}`));
   return (
     <div className="list-item" style={{ flexDirection: 'column', alignItems: 'stretch', gap: 6 }}>
       <div className="row" style={{ justifyContent: 'space-between', gap: 8, alignItems: 'flex-start' }}>
-        {canDo && !na && (
+        {select && canDo && !done ? (
+          <input
+            type="checkbox"
+            style={{ width: 22, height: 22, marginTop: 2, flexShrink: 0 }}
+            checked={select.on}
+            aria-label={`Choose: ${item.label}`}
+            onChange={(e) => select.toggle(e.target.checked)}
+          />
+        ) : canDo && !na && !prima && !select && (
           <input
             type="checkbox"
             style={{ width: 22, height: 22, marginTop: 2, flexShrink: 0 }}
@@ -296,6 +321,10 @@ export function StepRow({
           {extra}
           {!done ? (
             <Chip tone="warn">Not done</Chip>
+          ) : prima ? (
+            <Chip tone="ok" title="Prima ticks this from its own records; it opens again by itself if the reason stops being true.">
+              Prima checked
+            </Chip>
           ) : na ? (
             <Chip tone={naWaiting ? 'warn' : 'neutral'}>{naWaiting ? 'T/B, to confirm' : 'T/B'}</Chip>
           ) : (
@@ -309,10 +338,10 @@ export function StepRow({
             {na ? 'Not applicable: ' : ''}
             {done.note === 'Done' ? '' : done.note}
             {done.ref ? <span className="muted"> · ref {done.ref}</span> : null}{' '}
-            <span className="muted">
+            {!prima && <span className="muted">
               · {done.by}, {dateTimeLabel(done.at)}
               {done.naConfirmedBy ? ` · confirmed by ${done.naConfirmedBy}${done.naConfirmNote ? `: ${done.naConfirmNote}` : ''}` : ''}
-            </span>
+            </span>}
           </div>
           <DocList docs={docs} />
         </>
@@ -346,8 +375,13 @@ export function StepRow({
         </>
       )}
       {!done && <ErrorNotice error={act.error} />}
-      {!done && !open && canPlan && (
+      {!done && !open && !select && (canPlan || (canDo && library)) && (
         <div className="row" style={{ flexWrap: 'wrap' }}>
+          {canDo && library && (
+            <button className="btn btn-sm" onClick={() => setOpen('library')}>
+              Use from paper library
+            </button>
+          )}
           {canPlan && (
             <button className="btn btn-sm" onClick={() => setOpen('plan')}>
               {plan ? 'Change PIC' : 'Set PIC and date'}
@@ -355,6 +389,7 @@ export function StepRow({
           )}
         </div>
       )}
+      {open === 'library' && companyId && <LibraryPick tenderId={t} companyId={companyId} item={item} onClose={close} />}
       {open === 'plan' && (
         <>
           <div className="row" style={{ flexWrap: 'wrap', gap: 6 }}>
@@ -386,6 +421,117 @@ export function StepRow({
           </div>
         </>
       )}
+    </div>
+  );
+}
+
+/**
+ * Fauzan, 1 Dec 2026: a paper already in the company's paper library (SSM, MOF certificate, bank statements, accounts)
+ * is used for the item as it is, not uploaded again. Only current copies are offered.
+ */
+function LibraryPick({ tenderId, companyId, item, onClose }: { tenderId: string; companyId: string; item: { id: string; label: string }; onClose: () => void }) {
+  const { data, error } = useLoad(() => api.companyPapers(companyId), [companyId]);
+  const [ids, setIds] = useState<string[]>([]);
+  const [note, setNote] = useState('');
+  const act = useAction();
+  const papers = data?.installed ? data.papers.filter((p) => !p.replacedBy) : [];
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+      <ErrorNotice error={error} />
+      {data && !data.installed && <p className="muted small">The company paper library is not switched on yet. Upload the paper on the item instead.</p>}
+      {data?.installed && papers.length === 0 && <p className="muted small">No papers in the library yet. Add them in Company papers once and use them on every bid.</p>}
+      {papers.map((p) => (
+        <label key={p.id} className="row small" style={{ gap: 6 }}>
+          <input
+            type="checkbox"
+            aria-label={`Paper: ${p.title}`}
+            checked={ids.includes(p.id)}
+            onChange={(e) => setIds((v) => (e.target.checked ? [...v, p.id] : v.filter((x) => x !== p.id)))}
+          />
+          <span>
+            {p.title}
+            <span className="muted">{p.expiresOn ? ` · until ${dateLabel(p.expiresOn)}` : p.period ? ` · ${p.period}` : ''}</span>
+          </span>
+        </label>
+      ))}
+      {papers.length > 0 && (
+        <Named label="Note">
+          <input className="input" aria-label="Library note" placeholder="Note (optional)" value={note} onChange={(e) => setNote(e.target.value)} />
+        </Named>
+      )}
+      <ErrorNotice error={act.error} />
+      <div className="row">
+        <button
+          className="btn btn-primary btn-sm"
+          disabled={act.busy || !ids.length}
+          onClick={async () => {
+            const r = await act.run(() => api.doTenderStep(tenderId, item.id, note, [], { paperIds: ids }), `${item.label} done with ${ids.length} paper${ids.length === 1 ? '' : 's'} from the library.`);
+            if (r) onClose();
+          }}
+        >
+          Tick with these papers
+        </button>
+        <button className="btn btn-sm" onClick={onClose}>
+          Cancel
+        </button>
+      </div>
+    </div>
+  );
+}
+
+/** Tick several (Fauzan, 1 Dec 2026): choose the items that are done and tick them together with one note. */
+export function useTickSeveral() {
+  const [on, setOn] = useState(false);
+  const [ids, setIds] = useState<string[]>([]);
+  return {
+    on,
+    ids,
+    start: () => setOn(true),
+    stop: () => {
+      setOn(false);
+      setIds([]);
+    },
+    selectFor: (id: string) => (on ? { on: ids.includes(id), toggle: (v: boolean) => setIds((x) => (v ? [...x, id] : x.filter((y) => y !== id))) } : undefined),
+  };
+}
+
+export function TickSeveralBar({ tenderId, sel, open }: { tenderId: string; sel: ReturnType<typeof useTickSeveral>; open: number }) {
+  const [note, setNote] = useState('');
+  const act = useAction();
+  if (!sel.on)
+    return open > 1 ? (
+      <div className="row" style={{ marginBottom: 6 }}>
+        <button className="btn btn-sm" onClick={sel.start}>
+          Tick several
+        </button>
+      </div>
+    ) : null;
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 6, marginBottom: 6 }} data-tick-several>
+      <Help className="small">Choose the items that are done, then tick them together. One note for all; add papers on an item by itself.</Help>
+      <Named label="Note for the items">
+        <input className="input" aria-label="Note for the items" placeholder="Note (optional)" value={note} onChange={(e) => setNote(e.target.value)} />
+      </Named>
+      <ErrorNotice error={act.error} />
+      <div className="row">
+        <button
+          className="btn btn-primary btn-sm"
+          disabled={act.busy || !sel.ids.length}
+          onClick={async () => {
+            const n = sel.ids.length;
+            const r = await act.run(() => api.doTenderSteps(tenderId, sel.ids, note), `${n} item${n === 1 ? '' : 's'} ticked.`);
+            if (r) {
+              setNote('');
+              sel.stop();
+            }
+          }}
+        >
+          Tick {sel.ids.length || ''} chosen
+        </button>
+        <button className="btn btn-sm" onClick={sel.stop}>
+          Cancel
+        </button>
+      </div>
     </div>
   );
 }

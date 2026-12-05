@@ -14,6 +14,10 @@ export type GuardHeartbeat = R<'heartbeat'>;
 export type GuardSos = R<'sos'>;
 /** P93: the guard's own duty (roster, clock record, papers running out), the same view-only answer as /api/me/duty. */
 export type GuardDuty = Awaited<ReturnType<PrimaService['myDuty']>>;
+export type GuardMyLeave = R<'myLeave'>;
+export type GuardMyDuties = R<'myDuties'>;
+export type GuardDutyMarkInput = { planId: string; taskId: string; result: 'done' | 'not_done'; note?: string };
+export type GuardLeaveInput = Parameters<GuardPhoneService['requestLeave']>[2];
 export type GuardChallenge = { engine: 'phone' } | { engine: 'server'; token: string; steps: ('centre' | 'left' | 'right')[]; expiresAt: string };
 export type GuardSignInInput = { pin: string; descriptor?: number[]; live?: boolean; photo?: string; token?: string; frames?: string[] };
 export type GuardFix = { lat: number | null; lng: number | null; accuracyM: number | null };
@@ -34,7 +38,18 @@ export interface GuardPhoneClient {
   duty(): Promise<GuardDuty>;
   heartbeat(fix: GuardFix, battery: number | null): Promise<GuardHeartbeat>;
   sos(fix: GuardFix): Promise<GuardSos>;
+  /** The guard's own leave left and last requests, and asking for leave while signed in (Fauzan, 2 Dec 2026). */
+  myLeave(): Promise<GuardMyLeave>;
+  requestLeave(input: GuardLeaveInput): Promise<unknown>;
+  /** The guard's own duty plan, and marking a duty done or not done (Fauzan, 3 Dec 2026; rule OPS-DUTY-RUN). */
+  myDuties(): Promise<GuardMyDuties>;
+  markDuty(input: GuardDutyMarkInput): Promise<unknown>;
   signOut(): Promise<void>;
+  /**
+   * Where the phone app's own background service sends the heartbeat with the screen locked: the server address and
+   * this sign-in's token. Null in the test version, or when not signed in.
+   */
+  beatTarget(): { url: string; token: string } | null;
   /** Test version only: the company office issues a code for the sample guard, so the whole path can be tried. */
   demoCode?(): Promise<{ userId: string; phoneId: string; code: string; staffNo: string; name: string }>;
 }
@@ -155,9 +170,24 @@ export class HttpGuardPhone extends StoredDevice implements GuardPhoneClient {
     if (this.token) return this.call<GuardSos>('/me/sos', fix, true).catch(() => this.call<GuardSos>('/sos', { device: this.need(), ...fix }));
     return this.call<GuardSos>('/sos', { device: this.need(), ...fix });
   }
+  myLeave() {
+    return this.call<GuardMyLeave>('/me/leave', undefined, true);
+  }
+  requestLeave(input: GuardLeaveInput) {
+    return this.call<unknown>('/me/leave', input, true);
+  }
+  myDuties() {
+    return this.call<GuardMyDuties>('/me/duties', undefined, true);
+  }
+  markDuty(input: GuardDutyMarkInput) {
+    return this.call<unknown>('/me/duties/mark', input, true);
+  }
   async signOut() {
     await this.call('/me/sign-out', {}, true).catch(() => undefined);
     this.setToken(null);
+  }
+  beatTarget() {
+    return this.base && this.token ? { url: `${this.base}/api/guard-phone/me/heartbeat`, token: this.token } : null;
   }
 }
 
@@ -245,6 +275,21 @@ export class DemoGuardPhone extends StoredDevice implements GuardPhoneClient {
   sos(fix: GuardFix) {
     const d = this.need();
     return this.run(d.userId, (g, u) => g.sos(u, this.token ? { sessionId: this.token } : { device: d }, fix));
+  }
+  myLeave() {
+    return this.run(this.need().userId, (g, u) => g.myLeave(u, this.session()));
+  }
+  requestLeave(input: GuardLeaveInput) {
+    return this.run(this.need().userId, (g, u) => g.requestLeave(u, this.session(), input));
+  }
+  myDuties() {
+    return this.run(this.need().userId, (g, u) => g.myDuties(u, this.session()));
+  }
+  markDuty(input: GuardDutyMarkInput) {
+    return this.run(this.need().userId, (g, u) => g.markDuty(u, this.session(), input));
+  }
+  beatTarget() {
+    return null;
   }
   async signOut() {
     const d = this.dev;

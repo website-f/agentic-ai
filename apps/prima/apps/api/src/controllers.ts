@@ -1,5 +1,6 @@
 import { dutyOfflineContext } from './duty-offline-context';
 import {releaseState} from './release-state';
+import { HealthDetailGuard } from './health-key';
 import { companyOfficeProblems, companyRunLinkProblems } from './company-office-readiness';
 import { BadRequestException, Body, Controller, ForbiddenException, Get, HttpException, Param, Post, Query, Req, Res, ServiceUnavailableException, UseGuards } from '@nestjs/common';
 import type {
@@ -32,7 +33,7 @@ import { type DispatchLevel, type DispatchProof, type PostLogKind, type SealedBu
 import { ArishaBusy, ArishaUnavailable, IdentityToken, askArisha, askArishaOn, type ArishaModel } from './arisha';
 // P80: Arisha runs on the office's AI inside the Agentic Office (arisha-office.ts); Azure OpenAI stays the fallback.
 import { arishaProvider, officeModel, type ArishaProvider } from './arisha-office';
-import { AuthGuard, WebSessionId, DoorFeedGuard, pilotAdmits, FeedGuard, OfficeSystemGuard, PlannerFeedGuard, UserId, devLoginOn, entraSetup, issueToken, pilotSignInOnly, type AuthedRequest, AnalyticsFeedGuard, InhouseFeedGuard } from './auth';
+import { AuthGuard, WebSessionId, DoorFeedGuard, pilotAdmits, FeedGuard, OfficeSystemGuard, PlannerFeedGuard, UserId, devLoginOn, entraSetup, issueToken, pilotSignInOnly, type AuthedRequest, AnalyticsFeedGuard, InhouseFeedGuard, signInCheckSwitch } from './auth';
 import { officeSecret } from './office';
 import { ItemPdfError, readItemReportPdf } from './item-report-pdf';
 import { ContribFileError, contribFileGrids } from './contrib-file-read';
@@ -40,7 +41,7 @@ import type { PayKey } from '@prima/core';
 import { Db, schemaState } from './db';
 import { viewAsOf } from './view-as';
 import { FaceEngine, faceEngineConfig, issueFaceChallenge, openFaceChallenge } from './face-engine';
-import { BadRequest as CoreBadRequest } from '@prima/core';
+import { BadRequest as CoreBadRequest, idleMinutesFor, QMS_STANDARD_CODES } from '@prima/core';
 import { shareBase, shareCsp, shareGonePage, shareReportPage, shareSecret, shareSentPage, signShare, verifyShare } from './share-links';
 import type { Response } from 'express';
 import { WebConnectors, webConnectorConfig } from './web-connectors';
@@ -229,9 +230,9 @@ function vcRecordBody(b: Record<string, unknown>) {
   };
 }
 
-function proofList(v: unknown) {
+function proofList(v: unknown, max = 3) {
   if (v == null) return [];
-  if (!Array.isArray(v) || v.length > 3) throw new BadRequestException('proof must be a list of up to 3 items');
+  if (!Array.isArray(v) || v.length > max) throw new BadRequestException(`proof must be a list of up to ${max} items`);
   return v.map((x) => {
     const b = (x && typeof x === 'object' ? x : {}) as Record<string, unknown>;
     if (b.kind === 'photo') return { kind: 'photo' as const, ...evidence(b) };
@@ -253,6 +254,24 @@ function proofList(v: unknown) {
   });
 }
 
+/** The leave request fields, shared by the office screen, the site device and the guard's own phone. */
+export function leaveRequestBody(b: Record<string, unknown>) {
+  const kind = b.kind as LeaveKind;
+  if (!LEAVE_KINDS.includes(kind)) throw new BadRequestException('kind is not valid');
+  return {
+    kind,
+    from: str(b.from, 'from', 10),
+    to: str(b.to, 'to', 10),
+    reason: str(b.reason ?? '', 'reason', 1000),
+    illness: b.illness == null ? null : str(b.illness, 'illness', 120),
+    clinic: b.clinic == null ? null : str(b.clinic, 'clinic', 120),
+    mcNo: b.mcNo == null ? null : str(b.mcNo, 'mcNo', 40),
+    proof: proofList(b.proof),
+    // Correcting the caller's own refused request (Arisha review, 3 Nov 2026); the service checks it is theirs, refused, once.
+    correctsId: b.correctsId == null || b.correctsId === '' ? null : str(b.correctsId, 'correctsId', 100),
+  };
+}
+
 function evidence(b: Record<string, unknown>) {
   // Test pictures exist only in the browser test version; the live API takes the in-app camera only.
   if (b.source === 'test_picture') throw new BadRequestException('Take the photo with the in-app camera.');
@@ -264,6 +283,7 @@ function evidence(b: Record<string, unknown>) {
     capturedAt: typeof b.capturedAt === 'string' && b.capturedAt.length < 40 ? b.capturedAt : null,
     caption: typeof b.caption === 'string' ? b.caption.slice(0, 200) : '',
     source: 'in_app_camera' as const,
+    phash: typeof b.phash === 'string' && /^[0-9a-f]{16}$/.test(b.phash) ? b.phash : null,
   };
 }
 /** A staff clock photo. The live API takes the in-app camera only. */
@@ -367,6 +387,7 @@ export class HealthController {
 
   /** Heavy read-only complete-release diagnostic; no provider/authority readiness claim. */
   @Get('health/release')
+  @UseGuards(HealthDetailGuard)
   release(){return releaseState(this.db.pool);}
 
   /** Ready only when the database answers, the schema is in place and the API's own login may read staff accounts. */
@@ -378,6 +399,7 @@ export class HealthController {
 
   /** Whether cloud file storage is on. Says nothing about where; production checked it at start-up. */
   @Get('health/files')
+  @UseGuards(HealthDetailGuard)
   files() {
     return { files: this.db.files ? 'azure-blob' : 'off' };
   }
@@ -388,6 +410,7 @@ export class HealthController {
    */
   /** Names only: what is missing or drifted for the company office module (empty when installed as reviewed). */
   @Get('health/company-office')
+  @UseGuards(HealthDetailGuard)
   async companyOffice() {
     const problems = await companyOfficeProblems(this.db.pool);
     // Companies run by another office: a separate optional module. Missing is not a fault (the feature is simply off).
@@ -397,6 +420,7 @@ export class HealthController {
   }
 
   @Get('health/schema')
+  @UseGuards(HealthDetailGuard)
   schema() {
     return schemaState(this.db.pool);
   }
@@ -421,6 +445,11 @@ export class AuthController {
       guardPhone: process.env.GUARD_PHONE === 'on',
       // P66: the Agentic Office may sign people in (office.ts). A yes/no only; the secret never leaves the server.
       office: !!officeSecret(),
+      // Shared site phones (SITE_DEVICE_SIGNIN=on): the sign-in screen then offers "Set up this site phone".
+      siteDevice: process.env.SITE_DEVICE_SIGNIN === 'on',
+      // The Microsoft sign-in check (SIGNIN_CHECK=on, rule SIGNIN-CHECK): the tab sends its ID token, and a locked tab
+      // opens again through Microsoft's account page until the person's daily, weekly or monthly check is due.
+      signInCheck: signInCheckSwitch(),
     };
   }
 
@@ -748,6 +777,8 @@ export class AppController {
       now: svc.now(),
       keptVaultCompanyIds: await svc.keptVaultCompanyIds(user),
       dataMode: dataModeOf(process.env.PRIMA_DATA_MODE),
+      // The person's idle lock, with HR's setting when there is one (rule SIGNIN-CHECK).
+      lockMinutes: idleMinutesFor(user, await svc.mySignInCheck(user)),
     }));
   }
 
@@ -769,6 +800,12 @@ export class AppController {
   @Get('sites/:id')
   site(@UserId() uid: string, @Param('id') id: string) {
     return this.db.asUser(uid, (svc, u) => svc.siteDetail(u, id));
+  }
+
+  /** Audit fix 5: IT reads guard names and staff numbers only. */
+  @Get('companies/:id/guard-names')
+  guardNames(@UserId() uid: string, @Param('id') id: string, @Query('q') q = '') {
+    return this.db.asUser(uid, (svc, u) => svc.guardNames(u, id, String(q).slice(0, 100)));
   }
 
   @Get('companies/:id/people')
@@ -843,6 +880,7 @@ export class AppController {
         description: str(b.description, 'description', 1000),
         witnesses: b.witnesses == null ? '' : str(b.witnesses, 'witnesses', 300),
         caseId: b.caseId == null ? null : str(b.caseId, 'caseId', 80),
+        oshIncidentId: b.oshIncidentId == null ? null : str(b.oshIncidentId, 'oshIncidentId', 120),
       }),
     );
   }
@@ -1336,6 +1374,18 @@ export class AppController {
   }
 
   // ----- Staff claims (Fauzan, 26 Oct 2026) -----
+  // HR's MC panel names, as suggestions on the sick leave form (item 12, 3 Dec 2026).
+  @Get('leave/mc-panel-names')
+  mcPanelNames(@UserId() uid: string) {
+    return this.db.asUser(uid, (svc, u) => svc.mcPanelNames(u));
+  }
+
+  // The km Prima already knows for the person's own trip that day, to fill the claim form (item 12, 3 Dec 2026).
+  @Get('claims/km')
+  claimKmSuggestion(@UserId() uid: string, @Query('date') date?: string, @Query('vehicle') vehicle?: string) {
+    return this.db.asUser(uid, (svc, u) => svc.claimKmSuggestion(u, { date: String(date ?? '').slice(0, 10), vehicle: String(vehicle ?? '').slice(0, 20) as never }));
+  }
+
   @Get('claims')
   staffClaims(@UserId() uid: string) {
     return this.db.asUser(uid, (svc, u) => svc.staffClaims(u));
@@ -1460,6 +1510,24 @@ export class AppController {
   @Post('web-sessions/end-others')
   endMyOtherWebSessions(@UserId() uid: string, @WebSessionId() sid: string | null) {
     return this.db.asUser(uid, (svc, u) => svc.endMyOtherWebSessions(u, sid));
+  }
+
+  // ---------- Sign-in check (Fauzan, 1 Dec 2026; rule SIGNIN-CHECK; module sign-in-checks-v1) ----------
+  @Get('sign-in-checks')
+  signInChecks(@UserId() uid: string) {
+    return this.db.asUser(uid, async (svc, u) => ({ ...(await svc.signInChecksBoard(u)), on: signInCheckSwitch() }));
+  }
+
+  @Post('sign-in-checks')
+  setSignInCheck(@UserId() uid: string, @Body() b: { userId?: unknown; lockMinutes?: unknown; fresh?: unknown; reason?: unknown }) {
+    return this.db.asUser(uid, (svc, u) =>
+      svc.setSignInCheck(u, {
+        userId: str(b?.userId ?? '', 'userId', 120),
+        lockMinutes: b?.lockMinutes == null || b.lockMinutes === '' ? null : Number(b.lockMinutes),
+        fresh: b?.fresh == null || b.fresh === '' ? null : (str(b.fresh, 'fresh', 10) as 'daily' | 'weekly'),
+        reason: str(b?.reason ?? '', 'reason', 300),
+      }),
+    );
   }
 
   @Post('web-sessions/:id/end')
@@ -2278,6 +2346,24 @@ export class AppController {
   }
 
   // ----- PWVSB credit and collateral (V8, V10) -----
+  // PWVSB's agreement set (Fauzan, 2 Dec 2026): own wording now, the lawyer's version added in the app later.
+  @Get('credit/agreements')
+  creditAgreements(@UserId() uid: string) {
+    return this.db.asUser(uid, (svc, u) => svc.creditAgreementBoard(u));
+  }
+
+  @Post('credit/agreements')
+  addLawyerAgreement(@UserId() uid: string, @Body() b: Record<string, unknown>) {
+    return this.db.asUser(uid, (svc, u) =>
+      svc.addLawyerAgreement(u, { key: str(b.key, 'key', 30), text: str(b.text, 'text', 60_000), lawyer: str(b.lawyer, 'lawyer', 120), ref: str(b.ref, 'ref', 80), reason: str(b.reason, 'reason', 500) }),
+    );
+  }
+
+  @Get('credit/loans/:id/papers/:key')
+  creditAgreementPaper(@UserId() uid: string, @Param('id') id: string, @Param('key') key: string) {
+    return this.db.asUser(uid, (svc, u) => svc.creditAgreementPaper(u, id.slice(0, 120), key.slice(0, 30) as never));
+  }
+
   @Get('credit')
   creditBoard(@UserId() uid: string) {
     return this.db.asUser(uid, (svc, u) => svc.creditBoard(u));
@@ -2631,6 +2717,24 @@ export class AppController {
     return this.db.asUser(uid, (svc, u) => svc.releaseLegalHold(u, id.slice(0, 80), str(b.reason ?? '', 'reason', 300)));
   }
 
+  /** Location holds (Fauzan, 1 Dec 2026; rule LOCATION-HOLD): keep one person's location readings for a date range. */
+  @Get('location-holds/:personId')
+  locationHolds(@UserId() uid: string, @Param('personId') personId: string) {
+    return this.db.asUser(uid, (svc, u) => svc.locationHolds(u, personId.slice(0, 80)));
+  }
+
+  @Post('location-holds/:personId')
+  placeLocationHold(@UserId() uid: string, @Param('personId') personId: string, @Body() b: Record<string, unknown>) {
+    return this.db.asUser(uid, (svc, u) =>
+      svc.placeLocationHold(u, { personId: personId.slice(0, 80), from: str(b.from ?? '', 'from', 10), to: str(b.to ?? '', 'to', 10), reason: str(b.reason ?? '', 'reason', 300) }),
+    );
+  }
+
+  @Post('location-holds/item/:id/release')
+  releaseLocationHold(@UserId() uid: string, @Param('id') id: string, @Body() b: Record<string, unknown>) {
+    return this.db.asUser(uid, (svc, u) => svc.releaseLocationHold(u, id.slice(0, 120), str(b.reason ?? '', 'reason', 300)));
+  }
+
   /** Masterplan §243 critical-role inventory (Arisha main round 5). */
   @Post('critical-roles/:companyId')
   addCriticalRole(@UserId() uid: string, @Param('companyId') companyId: string, @Body() b: Record<string, unknown>) {
@@ -2689,8 +2793,16 @@ export class AppController {
   // ----- Quality and compliance: ISO 9001 + PIKM register and competency matrix (Fauzan, 5 Nov 2026) -----
   @Get('quality/register')
   qualityRegister(@UserId() uid: string, @Query('companyId') companyId?: string, @Query('standard') standard?: string) {
-    const std = standard === 'ISO9001' || standard === 'PIKM' ? standard : undefined;
+    const std = QMS_STANDARD_CODES.find((c) => c === standard);
     return this.db.asUser(uid, (svc, u) => svc.quality.register(u, { companyId: companyId?.slice(0, 80), standard: std }));
+  }
+
+  /** The ISO pack (Fauzan, 2 Dec 2026): one company and period, every clause with the workflow records Prima finds. Read only. */
+  @Get('quality/iso-pack')
+  qualityIsoPack(@UserId() uid: string, @Query('companyId') companyId?: string, @Query('standard') standard?: string, @Query('from') from?: string, @Query('to') to?: string) {
+    const std = QMS_STANDARD_CODES.find((c) => c === standard);
+    const day = (v?: string) => (v && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : undefined);
+    return this.db.asUser(uid, (svc, u) => svc.quality.isoPack(u, { companyId: companyId?.slice(0, 80), standard: std, from: day(from), to: day(to) }));
   }
 
   @Get('quality/foundation')
@@ -3103,6 +3215,8 @@ export class AppController {
           armed: p?.armed === true,
           rate: Number(p?.rate),
           contractedHours: p?.contractedHours == null ? undefined : Number(p.contractedHours),
+          hoursByWeekday: Array.isArray(p?.hoursByWeekday) ? (p.hoursByWeekday as unknown[]).slice(0, 7).map(Number) : null,
+          onlyDates: Array.isArray(p?.onlyDates) ? (p.onlyDates as unknown[]).slice(0, 400).map((x) => String(x).slice(0, 10)) : null,
         })),
         fixedFee: b.fixedFee == null ? null : Number(b.fixedFee),
         signedRef: str(b.signedRef ?? '', 'signedRef', 80),
@@ -3112,6 +3226,11 @@ export class AppController {
         expansion: b.expansion === true,
       }),
     );
+  }
+
+  @Post('contracts/:id/site-posts')
+  sitePostsFromContract(@UserId() uid: string, @Param('id') id: string, @Body() b: Record<string, unknown>) {
+    return this.db.asUser(uid, (svc, u) => svc.sitePostsFromContract(u, id, str(b.siteId, 'siteId', 120)));
   }
 
   @Post('contracts')
@@ -3143,6 +3262,8 @@ export class AppController {
               armed: p?.armed === true,
               rate: Number(p?.rate ?? 0),
               contractedHours: p?.contractedHours == null ? null : Number(p.contractedHours),
+              hoursByWeekday: Array.isArray(p?.hoursByWeekday) ? (p.hoursByWeekday as unknown[]).slice(0, 7).map(Number) : null,
+              onlyDates: Array.isArray(p?.onlyDates) ? (p.onlyDates as unknown[]).slice(0, 400).map((x) => String(x).slice(0, 10)) : null,
             }))
           : null,
         hoursPerDay: b.hoursPerDay == null ? null : Number(b.hoursPerDay),
@@ -3447,6 +3568,12 @@ export class AppController {
     return this.db.asUser(uid, (svc, u) => svc.recordSpotCheck(u, b));
   }
 
+  @Post('site-pnl/month-approve')
+  model4bMonthApprove(@UserId() uid: string, @Body() b: { month: string; reason: string }) {
+    if (!b || typeof b !== 'object') throw new BadRequestException('Send the month and the reason');
+    return this.db.asUser(uid, (svc, u) => svc.model4bMonthApprove(u, b));
+  }
+
   @Post('site-pnl/model-4b-hold')
   model4bHoldAct(@UserId() uid: string, @Body() b: { step: 'act_verified' | 'lift' | 'impose'; ref?: string; reason: string }) {
     if (!b || typeof b !== 'object') throw new BadRequestException('Send the step');
@@ -3516,6 +3643,13 @@ export class AppController {
   finSqlPostingPaste(@UserId() uid: string, @Body() b: { companyId: string; csv: string }) {
     if (!b || typeof b !== 'object' || typeof b.companyId !== 'string') throw new BadRequestException('Send the company and the listing');
     return this.db.asUser(uid, (svc, u) => svc.financeSqlPosting.pasteListing(u, b.companyId, b.csv));
+  }
+
+  // Upload file first (Fauzan, 1 Dec 2026): the waiting documents as a file for SQL Account's own import. Changes nothing.
+  @Post('finance/sql-posting/file')
+  finSqlPostingFile(@UserId() uid: string, @Body() b: { companyId: string; docType: string }) {
+    if (!b || typeof b !== 'object' || typeof b.companyId !== 'string') throw new BadRequestException('Send the company and the document type');
+    return this.db.asUser(uid, (svc, u) => svc.financeSqlPosting.uploadFile(u, b.companyId, b.docType));
   }
 
   @Post('finance/sql-posting/send')
@@ -3655,6 +3789,19 @@ export class AppController {
   @Get('guard-pay')
   guardPayroll(@UserId() uid: string) {
     return this.db.asUser(uid, (svc, u) => svc.guardPayroll(u));
+  }
+
+  // Shared patrol officers' pay split by each company's guards (rule OPS-SHARED-PAY, recheck M7).
+  @Get('guard-pay/shared-officers')
+  sharedOfficerPay(@UserId() uid: string, @Query('period') period?: string) {
+    return this.db.asUser(uid, (svc, u) => svc.sharedOfficerPay(u, { period: period?.slice(0, 7) || null }));
+  }
+
+  // Finance records a share as the inter-company recharge from the split (item 11, Fauzan 3 Dec 2026).
+  @Post('guard-pay/shared-officers/recharge')
+  recordSharedOfficerRecharge(@UserId() uid: string, @Body() b: { period?: unknown; officerId?: unknown; companyId?: unknown; sqlRef?: unknown; note?: unknown }) {
+    const s = (v: unknown, n: number) => String(v ?? '').slice(0, n);
+    return this.db.asUser(uid, (svc, u) => svc.recordSharedOfficerRecharge(u, { period: s(b?.period, 7), officerId: s(b?.officerId, 80), companyId: s(b?.companyId, 80), sqlRef: s(b?.sqlRef, 60), note: s(b?.note, 300) }));
   }
 
   // Wage advances (Fauzan, 6 Nov 2026): the OM sets, the OD or OGM approves, Finance pays.
@@ -3837,7 +3984,7 @@ export class AppController {
   setGuardPayLine(@UserId() uid: string, @Param('id') id: string, @Param('personId') personId: string, @Body() b: Record<string, unknown>) {
     const pcb = b.pcb === undefined ? undefined : b.pcb === null ? null : Number(b.pcb);
     const extra = Array.isArray(b.extra)
-      ? b.extra.slice(0, 6).map((a: Record<string, unknown>) => ({ label: String(a?.label ?? '').slice(0, 80), amount: Number(a?.amount), uniformNo: a?.uniformNo == null ? undefined : Number(a.uniformNo) }))
+      ? b.extra.slice(0, 6).map((a: Record<string, unknown>) => ({ label: String(a?.label ?? '').slice(0, 80), amount: Number(a?.amount), uniformNo: a?.uniformNo == null ? undefined : Number(a.uniformNo), disciplineId: typeof a?.disciplineId === 'string' ? a.disciplineId.slice(0, 120) : undefined }))
       : undefined;
     return this.db.asUser(uid, (svc, u) => svc.setGuardPayLine(u, id.slice(0, 120), personId.slice(0, 120), { pcb, extra }));
   }
@@ -4409,6 +4556,19 @@ export class AppController {
     return this.db.asUser(uid, (svc, u) => svc.payFormulaAt(u, { kind: k, siteId: id(siteId), companyId: id(companyId), regionId: id(regionId), month: month?.slice(0, 7) }));
   }
 
+  // Guard pay learnt from JA's salary file, per site, each month (Fauzan, 2 Dec 2026).
+  @Get('pay-formulas/ja-learn')
+  jaPayLearn(@UserId() uid: string, @Query('companyId') companyId?: string, @Query('month') month?: string) {
+    return this.db.asUser(uid, (svc, u) => svc.jaPayLearn(u, { companyId: companyId?.slice(0, 80), month: month?.slice(0, 7) }));
+  }
+
+  @Post('pay-formulas/ja-learn/use')
+  jaPayLearnUse(@UserId() uid: string, @Body() b: Record<string, unknown>) {
+    return this.db.asUser(uid, (svc, u) =>
+      svc.jaPayLearnUse(u, { companyId: str(b.companyId, 'companyId', 80), month: str(b.month, 'month', 7), siteId: str(b.siteId, 'siteId', 80), effectiveFrom: str(b.effectiveFrom, 'effectiveFrom', 7), reason: str(b.reason, 'reason', 500) }),
+    );
+  }
+
   @Post('pay-formulas')
   savePayFormula(@UserId() uid: string, @Body() b: Record<string, unknown>) {
     const kind = (['guard_shift', 'driver_ot', 'staff_ot'] as const).find((x) => x === b.kind);
@@ -4448,7 +4608,7 @@ export class AppController {
   @Post('pay-formula-uses')
   setPayFormulaUse(@UserId() uid: string, @Body() b: Record<string, unknown>) {
     const kind = (['guard_shift', 'driver_ot', 'staff_ot'] as const).find((x) => x === b.kind);
-    const scope = (['group', 'region', 'company', 'site'] as const).find((x) => x === b.scope);
+    const scope = (['group', 'region', 'company', 'site', 'post', 'person'] as const).find((x) => x === b.scope);
     if (!kind || !scope) throw new BadRequestException('kind and scope are required');
     return this.db.asUser(uid, (svc, u) =>
       svc.setPayFormulaUse(u, {
@@ -5468,6 +5628,12 @@ export class AppController {
     );
   }
 
+  /** Audit fix 2 (OPS-7): the COO lets one month's invoice go before the client's signed slip, with a reason. */
+  @Post('clients/:id/slip-waiver')
+  waiveClientSlip(@UserId() uid: string, @Param('id') id: string, @Body() b: { period?: unknown; reason?: unknown }) {
+    return this.db.asUser(uid, (svc, u) => svc.waiveClientSlip(u, id.slice(0, 120), str(b.period, 'period', 7), str(b.reason, 'reason', 500)));
+  }
+
   @Post('clients/:id/invoice')
   clientInvoice(@UserId() uid: string, @Param('id') id: string, @Body() b: { period?: unknown; channel?: unknown; amount?: unknown; proof?: unknown }) {
     const channel = (['hand', 'email', 'portal'] as const).find((c) => c === b.channel);
@@ -5586,6 +5752,12 @@ export class AppController {
   }
 
   /** Flow gaps batch 4 (29 Nov 2026): the person who prepared a request withdraws it before the final approval. */
+  /** Audit fix B1 (1 Dec 2026): office supplies move to Procurement as an office purchase. */
+  @Post('requests/:id/to-procurement')
+  expenseToProcurement(@UserId() uid: string, @Param('id') id: string) {
+    return this.db.asUser(uid, (svc, u) => svc.expenseToProcurement(u, id.slice(0, 120)));
+  }
+
   @Post('requests/:id/withdraw')
   withdrawExpense(@UserId() uid: string, @Param('id') id: string, @Body() b: { reason?: unknown }) {
     return this.db.asUser(uid, (svc, u) => svc.withdrawExpense(u, id.slice(0, 120), str(b?.reason ?? '', 'reason', 300)));
@@ -6453,6 +6625,29 @@ export class AppController {
     return this.db.asUser(uid, (svc, u) => svc.hrJoinLeave(u));
   }
 
+  // Audit fix H5 (Fauzan, 1 Dec 2026): one leaver case per leaver, read from each flow's own records.
+  @Get('hr/leaver-cases')
+  leaverCases(@UserId() uid: string) {
+    return this.db.asUser(uid, (svc, u) => svc.leaverCases(u));
+  }
+
+  // Audit fix batch 2 (Fauzan, 1 Dec 2026): the CoS, the Deputy or HR records the Vice Chairman's and the Chairman's answers.
+  @Get('hr/board-answers')
+  boardAnswersWaiting(@UserId() uid: string) {
+    return this.db.asUser(uid, (svc, u) => svc.boardAnswersWaiting(u));
+  }
+
+  @Post('hr/board-answers')
+  recordBoardAnswer(@UserId() uid: string, @Body() b: Record<string, unknown>) {
+    const items = Array.isArray(b.items)
+      ? b.items.slice(0, 20).map((x) => {
+          const o = (x ?? {}) as Record<string, unknown>;
+          return { kind: str(o.kind ?? '', 'kind', 20), id: str(o.id ?? '', 'id', 200), sub: o.sub == null ? undefined : str(String(o.sub), 'sub', 20) };
+        })
+      : [];
+    return this.db.asUser(uid, (svc, u) => svc.recordBoardAnswer(u, { ...vcRecordBody(b), who: b.who == null ? undefined : str(b.who, 'who', 20), items }));
+  }
+
   @Post('hr/filings')
   recordHrFiling(@UserId() uid: string, @Body() b: Record<string, unknown>) {
     return this.db.asUser(uid, (svc, u) =>
@@ -6633,10 +6828,20 @@ export class AppController {
     );
   }
 
-  // Job posts for open vacancies (rule HR-JOB-ADVERT, Fauzan 5 Nov 2026). Social publishing is switched off.
+  // Company job pages (Fauzan, 2 Dec 2026): the company head links the company's Facebook, LinkedIn and JobStreet pages.
+  @Post('companies/:id/job-pages')
+  setCompanyJobPages(@UserId() uid: string, @Param('id') id: string, @Body() b: Record<string, unknown>) {
+    const opt = (v: unknown, n: string) => (v == null ? '' : str(v, n, 300));
+    return this.db.asUser(uid, (svc, u) =>
+      svc.setCompanyJobPages(u, id.slice(0, 80), { facebook: opt(b.facebook, 'facebook'), linkedin: opt(b.linkedin, 'linkedin'), jobstreet: opt(b.jobstreet, 'jobstreet'), reason: opt(b.reason, 'reason') }),
+    );
+  }
+
+  // Job posts for open vacancies (rule HR-JOB-ADVERT, Fauzan 5 Nov 2026). 'send' posts to connected Facebook and LinkedIn
+  // pages (job-ads-publish.ts, off unless JOB_ADS_PUBLISH=true).
   @Post('vacancies/:id/advert/:action')
   advertStep(@UserId() uid: string, @Param('id') id: string, @Param('action') action: string, @Body() b: Record<string, unknown>) {
-    if (!['draft', 'submit', 'approve', 'return', 'record_posted', 'withdraw'].includes(action)) throw new BadRequestException('Unknown step');
+    if (!['draft', 'submit', 'approve', 'return', 'record_posted', 'withdraw', 'send'].includes(action)) throw new BadRequestException('Unknown step');
     const opt = (v: unknown, n: string, max: number) => (v == null ? undefined : str(v, n, max));
     if (b.version != null && (typeof b.version !== 'number' || !Number.isInteger(b.version))) throw new BadRequestException('version must be a whole number');
     if (b.channels != null && (!Array.isArray(b.channels) || b.channels.length > 10 || b.channels.some((c) => typeof c !== 'string' || c.length > 20))) {
@@ -6653,6 +6858,7 @@ export class AppController {
         link: opt(b.link, 'link', 300),
         where: opt(b.where, 'where', 120),
         version: b.version as number | undefined,
+        checked: b.checked === true,
       }),
     );
   }
@@ -7050,6 +7256,12 @@ export class AppController {
   @Get('staff-clock')
   staffClockBoard(@UserId() uid: string, @Query('date') d?: string) {
     return this.db.asUser(uid, (svc, u) => svc.staffClockBoard(u, d ? date(d, 'date') : undefined));
+  }
+
+  /** Staff attendance for a month (Fauzan, 2 Dec 2026): same people as the staff clock board. */
+  @Get('staff-attendance')
+  staffAttendanceMonth(@UserId() uid: string, @Query('month') m?: string) {
+    return this.db.asUser(uid, (svc, u) => svc.staffAttendanceMonth(u, typeof m === 'string' ? m.slice(0, 7) : undefined));
   }
 
   @Get('staff-clock/:id')
@@ -7468,22 +7680,11 @@ export class AppController {
 
   @Post('leave')
   requestLeave(@UserId() uid: string, @Body() b: Record<string, unknown>) {
-    const kind = b.kind as LeaveKind;
-    if (!LEAVE_KINDS.includes(kind)) throw new BadRequestException('kind is not valid');
     const input = {
       personId: b.personId == null ? null : str(b.personId, 'personId', 100),
       staffNo: b.staffNo == null ? null : str(b.staffNo, 'staffNo', 20),
       face: face(b.face),
-      kind,
-      from: str(b.from, 'from', 10),
-      to: str(b.to, 'to', 10),
-      reason: str(b.reason ?? '', 'reason', 1000),
-      illness: b.illness == null ? null : str(b.illness, 'illness', 120),
-      clinic: b.clinic == null ? null : str(b.clinic, 'clinic', 120),
-      mcNo: b.mcNo == null ? null : str(b.mcNo, 'mcNo', 40),
-      proof: proofList(b.proof),
-      // Correcting the caller's own refused request (Arisha review, 3 Nov 2026); the service checks it is theirs, refused, once.
-      correctsId: b.correctsId == null || b.correctsId === '' ? null : str(b.correctsId, 'correctsId', 100),
+      ...leaveRequestBody(b),
     };
     return this.db.asUser(uid, (svc, u) => svc.requestLeave(u, input));
   }
@@ -7494,6 +7695,13 @@ export class AppController {
     const approve = b.approve;
     const note = str(b.note ?? '', 'note', 1000);
     return this.db.asUser(uid, (svc, u) => svc.decideLeave(u, id, approve, note));
+  }
+
+  /** MC check with the clinic before the decision (rule LEAVE-MC-CHECK, Fauzan 30 Nov 2026). */
+  @Post('leave/:id/mc-check')
+  recordMcClinicCheck(@UserId() uid: string, @Param('id') id: string, @Body() b: Record<string, unknown>) {
+    const input = { how: b.how, result: b.result, contact: str(b.contact ?? '', 'contact', 120), note: str(b.note ?? '', 'note', 300) };
+    return this.db.asUser(uid, (svc, u) => svc.recordMcClinicCheck(u, id, input));
   }
 
   /** Flow gap 1 (Fauzan, 28 Nov 2026): withdraw a waiting request, cancel approved leave before it starts, or cut it short. */
@@ -8130,6 +8338,28 @@ export class AppController {
     return this.db.asUser(uid, (svc, u) => svc.cancelDispatch(u, id, note));
   }
 
+  /** Today's patrol officer visits against the published routes (rule CMS-VISIT-WATCH). */
+  @Get('cms/visits')
+  cmsVisits(@UserId() uid: string) {
+    return this.db.asUser(uid, (svc, u) => svc.cmsVisits(u));
+  }
+
+  /** A site's CMS runbook (rule CMS-RUNBOOK; module site-runbooks-v1). */
+  @Get('sites/:id/runbook')
+  siteRunbook(@UserId() uid: string, @Param('id') id: string) {
+    return this.db.asUser(uid, (svc, u) => svc.siteRunbook(u, id));
+  }
+
+  @Post('sites/:id/runbook')
+  siteRunbookAct(@UserId() uid: string, @Param('id') id: string, @Body() b: Record<string, unknown>) {
+    const op = b.op;
+    if (op !== 'save' && op !== 'send' && op !== 'approve' && op !== 'return') throw new BadRequestException('op must be save, send, approve or return');
+    if (b.entries !== undefined && (!Array.isArray(b.entries) || b.entries.length > 12)) throw new BadRequestException('entries must be a list of up to 12');
+    const comment = b.comment == null ? '' : str(b.comment, 'comment', 600);
+    const writtenAt = b.writtenAt == null ? undefined : str(b.writtenAt, 'writtenAt', 40);
+    return this.db.asUser(uid, (svc, u) => svc.siteRunbookAct(u, id, { op, entries: b.entries, comment, writtenAt }));
+  }
+
   @Post('device/scan')
   scan(@UserId() uid: string, @Body() b: Record<string, unknown>) {
     // Patrols are recorded by NFC tag only; QR codes can be photographed and scanned away from the post.
@@ -8718,6 +8948,8 @@ export class AppController {
       validDays: b.validDays == null ? 30 : num(b.validDays, 'validDays'),
       note: b.note == null ? '' : str(b.note, 'note', 2000),
       nepaliGuards: b.nepaliGuards == null ? 0 : num(b.nepaliGuards, 'nepaliGuards'),
+      // The deployment proposal is checked and worked out again by the service (carried through, 3 Dec 2026).
+      deployment: b.deployment == null ? undefined : (b.deployment as unknown),
     };
     return this.db.asUser(uid, (svc, u) => svc.createQuotation(u, id, input));
   }
@@ -8807,12 +9039,20 @@ export class AppController {
     @UserId() uid: string,
     @Param('id') id: string,
     @Param('stepId') stepId: string,
-    @Body() b: { note?: unknown; proof?: unknown; status?: unknown; ref?: unknown },
+    @Body() b: { note?: unknown; proof?: unknown; status?: unknown; ref?: unknown; paperIds?: unknown },
   ) {
-    const opts = { status: b.status === 'na' ? ('na' as const) : ('done' as const), ref: b.ref == null ? '' : str(b.ref, 'ref', 60) };
+    const paperIds = Array.isArray(b.paperIds) ? b.paperIds.slice(0, 10).map((x) => str(x, 'paperIds', 40)) : [];
+    const opts = { status: b.status === 'na' ? ('na' as const) : ('done' as const), ref: b.ref == null ? '' : str(b.ref, 'ref', 60), paperIds };
     return this.db.asUser(uid, (svc, u) =>
       svc.doTenderStep(u, id, stepId.slice(0, 40), b.note == null ? '' : str(b.note, 'note', 300), proofList(b.proof), opts),
     );
+  }
+
+  /** Several guide or checklist items ticked together with one note (Fauzan, 1 Dec 2026). */
+  @Post('tenders/:id/tick')
+  doTenderSteps(@UserId() uid: string, @Param('id') id: string, @Body() b: { stepIds?: unknown; note?: unknown }) {
+    const stepIds = Array.isArray(b.stepIds) ? b.stepIds.slice(0, 60).map((x) => str(x, 'stepIds', 40)) : [];
+    return this.db.asUser(uid, (svc, u) => svc.doTenderSteps(u, id, stepIds, b.note == null ? '' : str(b.note, 'note', 300)));
   }
 
   @Post('tenders/:id/steps/:stepId/undo')
@@ -8847,6 +9087,23 @@ export class AppController {
     return this.db.asUser(uid, (svc, u) => svc.setTenderRecord(u, id, b.record as TenderRecord, leadOnly));
   }
 
+  /** KKM guide (Fauzan, 2 Dec 2026, "All four"): add its checklist to a KKM tender. */
+  @Post('tenders/:id/kkm/checklist')
+  tenderKkmChecklist(@UserId() uid: string, @Param('id') id: string) {
+    return this.db.asUser(uid, (svc, u) => svc.addTenderKkmChecklist(u, str(id, 'id', 80)));
+  }
+
+  /** The company's own answers for the KKM score estimate and its own price for the HIJ check. */
+  @Post('tenders/:id/kkm')
+  tenderKkm(@UserId() uid: string, @Param('id') id: string, @Body() b: { answers?: unknown; ourMonthly?: unknown; variancePct?: unknown }) {
+    if (b?.answers != null && (typeof b.answers !== 'object' || Array.isArray(b.answers))) throw new BadRequestException('answers must be an object');
+    if (JSON.stringify(b ?? {}).length > 5_000) throw new BadRequestException('answers are too large');
+    const input: { answers?: unknown; ourMonthly?: unknown; variancePct?: unknown } = { answers: b?.answers ?? {} };
+    if (b && 'ourMonthly' in b) input.ourMonthly = b.ourMonthly;
+    if (b && 'variancePct' in b) input.variancePct = b.variancePct;
+    return this.db.asUser(uid, (svc, u) => svc.setTenderKkm(u, str(id, 'id', 80), input));
+  }
+
   @Post('tenders/:id/queries')
   addTenderQuery(@UserId() uid: string, @Param('id') id: string, @Body() b: { text?: unknown; ref?: unknown }) {
     return this.db.asUser(uid, (svc, u) => svc.addTenderQuery(u, id, str(b.text, 'text', 500), b.ref == null ? '' : str(b.ref, 'ref', 60)));
@@ -8878,9 +9135,33 @@ export class AppController {
     return this.db.asUser(uid, (svc, u) => svc.setTenderBidFiles(u, id, files));
   }
 
+  /** Audit fix A3 (1 Dec 2026): fill a bid file from the company paper library. */
+
   @Post('tenders/:id/files/:fileId')
   uploadTenderBidFile(@UserId() uid: string, @Param('id') id: string, @Param('fileId') fileId: string, @Body() b: { proof?: unknown }) {
-    return this.db.asUser(uid, (svc, u) => svc.uploadTenderBidFile(u, id, fileId.slice(0, 20), proofList(b.proof)));
+    // Up to 10 PDFs, joined into one bid file (Fauzan, 2 Dec 2026).
+    return this.db.asUser(uid, (svc, u) => svc.uploadTenderBidFile(u, id, fileId.slice(0, 20), proofList(b.proof, 10)));
+  }
+
+  /** The tender bot reads the tender papers and fills only what is empty (Fauzan, 1 Dec 2026, card "Build A to D"). */
+  @Post('tenders/:id/bot/read')
+  tenderBotRead(@UserId() uid: string, @Param('id') id: string) {
+    return this.db.asUser(uid, (svc, u) => svc.tenderBotRead(u, str(id, 'id', 80)));
+  }
+
+  /** The tender bot puts a library paper or a draft from Prima's records into one bid file slot. */
+  @Post('tenders/:id/files/:fileId/bot')
+  tenderBotFile(@UserId() uid: string, @Param('id') id: string, @Param('fileId') fileId: string, @Body() b: { paperId?: unknown; paperIds?: unknown; kind?: unknown }) {
+    const paperId = b?.paperId == null ? undefined : str(b.paperId, 'paperId', 80);
+    const paperIds = Array.isArray(b?.paperIds) ? b.paperIds.slice(0, 10).map((x) => str(x, 'paperIds', 80)) : undefined;
+    const kind = b?.kind == null ? undefined : str(b.kind, 'kind', 20);
+    return this.db.asUser(uid, (svc, u) => svc.tenderBotFile(u, str(id, 'id', 80), fileId.slice(0, 20), { paperId, paperIds, kind }));
+  }
+
+  /** Gather every uploaded bid file into one ZIP, one folder per envelope, with the upload list (Fauzan, 2 Dec 2026). */
+  @Post('tenders/:id/pack')
+  tenderBidPack(@UserId() uid: string, @Param('id') id: string) {
+    return this.db.asUser(uid, (svc, u) => svc.tenderBidPack(u, str(id, 'id', 80)));
   }
 
   @Post('tenders/:id/files/:fileId/check')
@@ -8921,8 +9202,9 @@ export class AppController {
   }
 
   @Post('tenders/:id/submit')
-  submitTender(@UserId() uid: string, @Param('id') id: string, @Body() b: { note?: unknown; proof?: unknown }) {
-    return this.db.asUser(uid, (svc, u) => svc.submitTender(u, id, b.note == null ? '' : str(b.note, 'note', 300), proofList(b.proof)));
+  submitTender(@UserId() uid: string, @Param('id') id: string, @Body() b: { note?: unknown; proof?: unknown; receipt?: unknown; lodgedAt?: unknown }) {
+    const slip = { receipt: b.receipt == null ? '' : str(b.receipt, 'receipt', 80), lodgedAt: b.lodgedAt == null || b.lodgedAt === '' ? undefined : str(b.lodgedAt, 'lodgedAt', 20) };
+    return this.db.asUser(uid, (svc, u) => svc.submitTender(u, id, b.note == null ? '' : str(b.note, 'note', 300), proofList(b.proof), slip));
   }
 
   @Get('reports')
@@ -9220,6 +9502,33 @@ export class AppController {
     if (!Array.isArray(b?.companyIds) || b.companyIds.length > 40) throw new BadRequestException('Choose the companies.');
     const ids = b.companyIds.map((x, i) => str(x, `companyIds[${i}]`, 40));
     return this.db.asUser(uid, (svc, u) => svc.enterTenderOpportunity(u, str(id, 'id', 80), ids, typeof b.note === 'string' ? b.note : ''));
+  }
+
+  @Post('tender-opportunities/:id/brief/papers')
+  addOpportunityPapers(@UserId() uid: string, @Param('id') id: string, @Body() b: { kind?: unknown; proof?: unknown }) {
+    const kind = (['IKLAN', 'ARAHAN', 'TEKNIKAL', 'KEWANGAN', 'HARGA', 'TAKLIMAT', 'PINDAAN', 'PENGHANTARAN'] as const).find((k) => k === b?.kind);
+    if (!kind) throw new BadRequestException('unknown kind of paper');
+    return this.db.asUser(uid, (svc, u) => svc.addOpportunityPapers(u, str(id, 'id', 80), kind, proofList(b.proof)));
+  }
+
+  @Post('tender-opportunities/:id/brief/review')
+  reviewOpportunityChecklist(@UserId() uid: string, @Param('id') id: string, @Body() b: { remove?: unknown; add?: unknown; note?: unknown }) {
+    return this.db.asUser(uid, (svc, u) => svc.reviewOpportunityChecklist(u, str(id, 'id', 80), { remove: b?.remove, add: b?.add, note: b?.note }));
+  }
+
+  @Post('tender-opportunities/:id/brief/facts')
+  setOpportunityFacts(@UserId() uid: string, @Param('id') id: string, @Body() b: Record<string, unknown>) {
+    return this.db.asUser(uid, (svc, u) => svc.setOpportunityFacts(u, str(id, 'id', 80), b && typeof b === 'object' ? b : {}));
+  }
+
+  @Post('tender-opportunities/:id/brief/share')
+  shareOpportunityBrief(@UserId() uid: string, @Param('id') id: string, @Body() b: { note?: unknown }) {
+    return this.db.asUser(uid, (svc, u) => svc.shareOpportunityBrief(u, str(id, 'id', 80), { note: b?.note }));
+  }
+
+  @Post('tender-opportunities/:id/pass')
+  passTenderOpportunity(@UserId() uid: string, @Param('id') id: string, @Body() b: { companyId?: unknown; reason?: unknown }) {
+    return this.db.asUser(uid, (svc, u) => svc.passTenderOpportunity(u, str(id, 'id', 80), str(b?.companyId, 'companyId', 40), b?.reason));
   }
 
   @Get('tender-sources')

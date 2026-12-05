@@ -98,7 +98,7 @@ export function ProblemReportsSection() {
   type Report = (typeof open)[number];
   const r = open.find((x) => x.id === openId) ?? null;
   return (
-    <section className="panel">
+    <section className="panel" data-anchor="problem-reports">
       <div className="panel-head">
         <h3>Problem reports from staff</h3>
         <span className="muted small">{open.filter((x) => x.status === 'open').length} to answer</span>

@@ -1,3 +1,4 @@
+import { EInvoiceScan } from './EInvoiceScan';
 import { Select } from '../SearchSelect';
 import { Help } from '../help';
 import { useState } from 'react';
@@ -130,7 +131,7 @@ export function PaymentsTab({ desk }: { desk: FinDesk }) {
       {/* P128: the rule folds to one line until opened. */}
       <FoldNotice id="fin.pay.rule" tone="info" summary="Prima approves; the bank portal pays.">
         <p>
-          One person never approves and releases the same payment. Approval is by subject (Fauzan, 1 Nov 2026: only the FD, the CEO and the COO approve
+          One person never approves and releases the same payment. Approval is by subject (only the FD, the CEO and the COO approve
           anything): Finance payments by the Finance Director or the CEO; payments for the departments the COO monitors by the COO or the CEO. Team leaders and
           deputies review; Finance releases. The CEO is also reminded of payments of {rm(desk.rule.ceoNoticeFrom)} or more.
         </p>
@@ -881,6 +882,7 @@ export function NewPayment({ desk, onClose }: { desk: FinDesk; onClose: () => vo
       )}
       <Field label="Supplier's e-Invoice UUID (from the validated e-Invoice or SQL Account; leave blank if none)">
         <input className="input" value={f.eInvoiceRef} onChange={(e) => set('eInvoiceRef')(e.target.value)} />
+        <EInvoiceScan onValue={(uuid) => set('eInvoiceRef')(uuid)} />
       </Field>
       <Field label="Supporting documents, one per line (file name or SharePoint link; never bank passwords or account numbers)">
         <textarea className="textarea" rows={3} value={f.evidence} onChange={(e) => set('evidence')(e.target.value)} />

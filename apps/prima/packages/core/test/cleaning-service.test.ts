@@ -285,6 +285,101 @@ describe('cleaning: who may do what (Fauzan, 4 Nov 2026)', () => {
     expect(hose.mayGive).toBeGreaterThan(0);
   });
 
+  it('returned kit: gift and destroy open one disposal case; nothing goes into stock (3 Dec 2026)', async () => {
+    const { ds } = fresh();
+    const kit = ds.siteKits[1];
+    ds.contracts.filter((c) => c.siteIds.includes(kit.siteId)).forEach((c) => Object.assign(c, { endOn: '2026-10-25', startOn: c.startOn > '2026-10-25' ? '2025-01-01' : c.startOn, state: 'active' }));
+    const svc = new PrimaService(new MemoryStore(ds), () => NOW);
+    const om = await svc.user('u-om-klang');
+    await svc.cleaning.recordTakeBack(om, kit.siteId, { date: TODAY, lines: [{ ref: 'kit:chair', takenBack: 2 }, { ref: 'kit:fan', takenBack: 0 }], note: '', proof: { image: png(), stampedAt: `${TODAY}T10:00` } });
+    const store = await svc.user('u-proc-store1');
+    const list = await svc.cleaning.closeOutList(store, kit.siteId);
+    const tb = list.takeBacks[0];
+    await svc.cleaning.confirmTakeBackReceipt(store, kit.siteId, tb.id, { lines: list.lines.map((l) => ({ ref: l.ref, received: l.ref === 'kit:chair' ? 2 : 0 })), note: '' });
+    const before = (await svc.store.list('stockItems', { companyId: ['goodwill'] })).reduce((n, x) => n + x.onHand, 0);
+    await expect(svc.sortTakeBack(store, kit.siteId, tb.id, { lines: [{ ref: 'kit:chair', usable: 1, choice: 'gift' }] })).rejects.toThrow(/given to/);
+    const row = await svc.sortTakeBack(store, kit.siteId, tb.id, { lines: [{ ref: 'kit:chair', usable: 1, choice: 'gift', giftTo: 'Synthetic community hall' }] });
+    const sorted = row.records.find((r) => r.id === tb.id)!.sorted!;
+    expect(sorted.disposalId).toBeTruthy();
+    expect(sorted.lines[0]).toMatchObject({ usable: 1, notUsable: 1, choice: 'gift', toStock: 0 });
+    const disp = (await svc.store.list('inventoryRecs', {})).find((r) => r.id === sorted.disposalId)!;
+    expect(disp.kind).toBe('disposal');
+    expect((disp.d as { lines: { qty: number; condition: string }[] }).lines[0]).toMatchObject({ qty: 2, condition: expect.stringMatching(/Gift to Synthetic community hall/) });
+    expect((await svc.store.list('stockItems', { companyId: ['goodwill'] })).reduce((n, x) => n + x.onHand, 0)).toBe(before);
+  });
+
+  it('contract end close-out: OM 7 days, then OD/OGM, then COO; store count; missing items explained, recovered or written off (audit fix 1)', async () => {
+    const { ds } = fresh();
+    const kit = ds.siteKits[1];
+    const site = ds.sites.find((x) => x.id === kit.siteId)!;
+    const covering = ds.contracts.filter((c) => c.siteIds.includes(kit.siteId));
+    const setEnd = (end: string) => covering.forEach((c) => Object.assign(c, { endOn: end, startOn: c.startOn > end ? '2025-01-01' : c.startOn, state: 'active' }));
+    // Ended 10 days ago: the OM is overdue, the OD or OGM is told, the COO not yet.
+    setEnd('2026-10-25');
+    let svc = new PrimaService(new MemoryStore(ds), () => NOW);
+    const om = await svc.user('u-om-klang');
+    const head = await svc.user(site.sector === 'government' ? 'u-ogm' : 'u-opsdir');
+    const other = await svc.user(site.sector === 'government' ? 'u-opsdir' : 'u-ogm');
+    const coo = await svc.user('u-coo');
+    const tag = (xs: { tag: string; tone: string }[]) => xs.filter((x) => x.tag === 'Contract end');
+    expect(covering.length).toBeGreaterThan(0);
+    expect(tag(await svc.cleaning.closeOutHome(om)).map((x) => x.tone)).toEqual(['crit']);
+    expect(tag(await svc.cleaning.closeOutHome(head))).toHaveLength(1);
+    expect(tag(await svc.cleaning.closeOutHome(other))).toHaveLength(0);
+    expect(tag(await svc.cleaning.closeOutHome(coo))).toHaveLength(0);
+    // Past 14 days: the COO too, on the home page.
+    setEnd('2026-10-15');
+    svc = new PrimaService(new MemoryStore(ds), () => NOW);
+    expect(tag(await svc.cleaning.closeOutHome(coo))).toHaveLength(1);
+    expect(tag((await svc.home(coo)).todo)).toHaveLength(1);
+    // The OM records the take back: 1 chair back, the fan not back.
+    const photo = () => ({ image: png(), stampedAt: `${TODAY}T10:00` });
+    await svc.cleaning.recordTakeBack(om, kit.siteId, { date: TODAY, lines: [{ ref: 'kit:chair', takenBack: 2 }, { ref: 'kit:fan', takenBack: 0 }], note: '', proof: photo() });
+    expect(tag(await svc.cleaning.closeOutHome(om))).toHaveLength(0);
+    const store = await svc.user('u-proc-store1');
+    expect((await svc.cleaning.closeOutHome(store)).map((x) => x.tag)).toEqual(['Store count']);
+    const list = await svc.cleaning.closeOutList(store, kit.siteId);
+    expect(list.canReceive).toBe(true);
+    const tb = list.takeBacks[0];
+    // Only the storekeeper counts, and every line must be counted.
+    await expect(svc.cleaning.confirmTakeBackReceipt(om, kit.siteId, tb.id, { lines: [], note: '' })).rejects.toThrow(/storekeeper/);
+    await expect(svc.cleaning.confirmTakeBackReceipt(store, kit.siteId, tb.id, { lines: [{ ref: 'kit:chair', received: 1 }], note: '' })).rejects.toThrow(/Count every line/);
+    // The store got only 1 chair: what is missing counts from the store, not the OM.
+    const counted = list.lines.map((l) => ({ ref: l.ref, received: l.ref === 'kit:chair' ? 1 : 0 }));
+    await svc.cleaning.confirmTakeBackReceipt(store, kit.siteId, tb.id, { lines: counted, note: 'One chair short' });
+    await expect(svc.cleaning.confirmTakeBackReceipt(store, kit.siteId, tb.id, { lines: counted, note: '' })).rejects.toThrow(/already/);
+    // Returned kit (3 Dec 2026): the store checks usability; no choice goes back into stock, usable only.
+    await expect(svc.sortTakeBack(om, kit.siteId, tb.id, { lines: [] })).rejects.toThrow(/storekeeper/);
+    await expect(svc.sortTakeBack(store, kit.siteId, tb.id, { lines: [{ ref: 'kit:chair', usable: 0 }] })).rejects.toThrow(/not usable/);
+    await expect(svc.sortTakeBack(store, kit.siteId, tb.id, { lines: [{ ref: 'kit:chair', usable: 1 }] })).rejects.toThrow(/store item/);
+    const stockItem = (await svc.store.list('stockItems', { companyId: ['goodwill'] }))[0];
+    await svc.sortTakeBack(store, kit.siteId, tb.id, { lines: [{ ref: 'kit:chair', usable: 1, stockItemId: stockItem.id }] });
+    expect((await svc.store.get('stockItems', stockItem.id))!.onHand).toBe(stockItem.onHand + 1);
+    expect((await svc.cleaning.closeOutList(store, kit.siteId)).takeBacks[0].sorted).toMatchObject({ toStock: 1, out: 0, disposalId: null });
+    expect((await svc.store.get('siteKits', kit.id))!.items.find((x) => x.id === 'chair')!.stockItemId).toBe(stockItem.id);
+    await expect(svc.sortTakeBack(store, kit.siteId, tb.id, { lines: [{ ref: 'kit:chair', usable: 1, stockItemId: stockItem.id }] })).rejects.toThrow(/already sorted/);
+    const after = await svc.cleaning.closeOutList(om, kit.siteId);
+    const missing = after.takeBacks[0].missing;
+    const chair = missing.find((m) => m.itemId === 'kit:chair')!;
+    expect(chair.qty).toBe(list.lines.find((l) => l.ref === 'kit:chair')!.inPlace - 1);
+    expect(after.lines.find((l) => l.ref === 'kit:chair')!.notRecovered).toBe(chair.qty);
+    expect((await svc.cleaning.closeOutHome(om)).filter((x) => x.tag === 'Missing item').length).toBe(missing.length);
+    // The COO cannot write off before the OM explains; the OM cannot write off at all.
+    await expect(svc.cleaning.settleMissing(coo, kit.siteId, tb.id, 'kit:chair', { action: 'write_off', note: 'Old and broken chairs' })).rejects.toThrow(/explains/);
+    await expect(svc.cleaning.settleMissing(om, kit.siteId, tb.id, 'kit:chair', { action: 'write_off', note: 'Old and broken chairs' })).rejects.toThrow(/COO/);
+    await expect(svc.cleaning.settleMissing(om, kit.siteId, tb.id, 'kit:chair', { action: 'explain', note: 'short' })).rejects.toThrow(/more/);
+    await svc.cleaning.settleMissing(om, kit.siteId, tb.id, 'kit:chair', { action: 'explain', note: 'Broken chair thrown away by the client' });
+    expect((await svc.cleaning.closeOutHome(coo)).filter((x) => x.tag === 'Missing item').length).toBe(1);
+    await svc.cleaning.settleMissing(coo, kit.siteId, tb.id, 'kit:chair', { action: 'write_off', note: 'Old chair, not worth chasing' });
+    await expect(svc.cleaning.settleMissing(om, kit.siteId, tb.id, 'kit:fan', { action: 'recovered', note: 'Collected from the client' })).rejects.toThrow(/photo/);
+    await svc.cleaning.settleMissing(om, kit.siteId, tb.id, 'kit:fan', { action: 'recovered', note: 'Collected from the client', proof: photo() });
+    const done = await svc.cleaning.closeOutList(om, kit.siteId);
+    expect(done.takeBacks[0].missing.every((m) => m.closed)).toBe(true);
+    const inv = await svc.cleaning.inventoryBoard(await svc.user('u-audit'));
+    expect(inv.totals.missingOpen).toBe(0);
+    expect(inv.totals.awaitingStore).toBe(0);
+  });
+
   it('marks a job not needed today with a reason and photo, and gives its time to other due work (Fauzan, 4 Nov 2026)', async () => {
     const { svc, ds } = fresh();
     const om = await svc.user('u-om-klang');

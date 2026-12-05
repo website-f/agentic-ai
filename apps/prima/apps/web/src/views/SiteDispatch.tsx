@@ -189,6 +189,39 @@ function Detections({ data, onSend }: { data: CmsDispatches; onSend: (d: { siteI
   );
 }
 
+/** The approved site runbook for this kind of alarm, so CMS stays within it (rule CMS-RUNBOOK). */
+function RunbookNote({ data, siteId, alarmId }: { data: CmsDispatches; siteId: string; alarmId: string | null }) {
+  if (data.runbooks === null) return null;
+  const kind = (alarmId && data.detections.find((x) => x.alarm.id === alarmId)?.alarm.kind) || 'GENERAL';
+  const label = data.runbookEvents.find((e) => e.id === kind)?.label ?? kind;
+  const rb = data.runbooks.find((r) => r.siteId === siteId);
+  if (!rb)
+    return (
+      <div className="notice" data-tone="info" data-runbook-note>
+        No approved runbook for this site. Ask the site to check if needed; the company decides the response.
+      </div>
+    );
+  const e = rb.entries.find((x) => x.event === kind);
+  return (
+    <div className="notice" data-tone={e ? 'info' : 'warn'} data-runbook-note>
+      <strong>Site runbook v{rb.version}</strong> (approved by {rb.approvedBy}) · {label}:{' '}
+      {e ? (
+        <>
+          {e.maxLevel === 'none' ? 'phone the company, not the site device' : `up to ${e.maxLevel === 'instruction' ? 'an instruction' : `an ${e.maxLevel}`}`}
+          {e.cmsCallsAuthorities ? '; CMS may call the police or Bomba' : '; the company calls the police'}
+          <ol className="small" style={{ margin: '4px 0 0 18px' }}>
+            {e.steps.map((s, i) => (
+              <li key={i}>{s}</li>
+            ))}
+          </ol>
+        </>
+      ) : (
+        'nothing written for this. Phone the company; the company decides.'
+      )}
+    </div>
+  );
+}
+
 function SendForm({ data, draft, onSent }: { data: CmsDispatches; draft: { siteId: string; alarmId: string | null; title: string; message: string; level: Level; proof: Proof }; onSent: () => void }) {
   const [f, setF] = useState(draft);
   const act = useAction();
@@ -211,6 +244,7 @@ function SendForm({ data, draft, onSent }: { data: CmsDispatches; draft: { siteI
             ))}
           </Select>
         </label>
+        <RunbookNote data={data} siteId={f.siteId} alarmId={f.alarmId} />
         <div className="field">
           <span className="label">Level</span>
           <div className="seg" style={{ alignSelf: 'flex-start' }}>

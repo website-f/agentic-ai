@@ -8,6 +8,11 @@ const NOW = myt(TODAY, '10:00');
 const G = GOV_OPS_COMPANY_ID;
 let n = 0;
 const doc = () => [{ kind: 'document' as const, name: `synthetic-${++n}.png`, data: `data:image/png;base64,${Buffer.from(`synthetic photo ${n} `.repeat(30)).toString('base64')}` }];
+const witness2 = (ds: Dataset, companyId: string, not: (string | null | undefined)[] = []) => {
+  const a = witness(ds, companyId, not);
+  const pa = ds.people.find((x) => x.companyId === companyId && x.staffNo === a.staffNo)!;
+  return [a, witness(ds, companyId, [...not, pa.id])];
+};
 const witness = (ds: Dataset, companyId: string, not: (string | null | undefined)[] = []) => {
   const p = ds.people.find((x) => x.companyId === companyId && x.status === 'active' && x.pinHash && !not.includes(x.id))!;
   return { staffNo: p.staffNo, pin: demoPin(p.staffNo) };
@@ -31,10 +36,10 @@ async function setup() {
   const guards = ds.people.filter((p) => p.companyId === 'co-sasa' && p.status === 'active' && p.role === 'guard').slice(0, 3);
   const po = ds.people.find((p) => p.companyId === 'co-sasa' && p.status === 'active' && p.role === 'patrol_officer')!;
   // A Goodwill storekeeper's witness: a synthetic Goodwill person with a PIN when the seed has none.
-  if (!ds.people.some((p) => p.companyId === G && p.status === 'active' && p.pinHash)) {
-    const src = ds.people.find((p) => p.status === 'active' && p.pinHash)!;
-    ds.people.push({ ...src, id: 'p-gw-witness', companyId: G, staffNo: src.staffNo, name: 'Synthetic store witness' });
-  }
+  // Two are needed for the disposal paper's Saksi 1 and Saksi 2 (2 Dec 2026).
+  const pinned = ds.people.filter((p) => p.status === 'active' && p.pinHash && p.companyId !== G);
+  for (const [k, src] of pinned.slice(0, Math.max(0, 2 - ds.people.filter((p) => p.companyId === G && p.status === 'active' && p.pinHash).length)).entries())
+    ds.people.push({ ...src, id: `p-gw-witness-${k}`, companyId: G, staffNo: src.staffNo, name: `Synthetic store witness ${k + 1}` });
   return {
     ds,
     store,
@@ -192,8 +197,13 @@ describe('Part U: inventory control', () => {
     await expect(inv.act(sk, 'disposalApprove', { id: r.id, ok: true, note: 'ok' })).rejects.toThrow(/OGM/);
     await inv.act(ogm, 'disposalApprove', { id: r.id, ok: true, note: 'Sell as rags after marks removed' });
     await expect(inv.act(sk2, 'disposalExecute', { id: r.id, n: 1, photos: doc() })).rejects.toThrow(/before and after/);
-    await expect(inv.act(sk2, 'disposalExecute', { id: r.id, n: 1, photos: [...doc(), ...doc()], witness: witness(ds, G, [sk2.personId]) })).rejects.toThrow(/marks removed/);
-    const ex = (await inv.act(sk2, 'disposalExecute', { id: r.id, n: 1, photos: [...doc(), ...doc()], marksRemoved: true, witness: witness(ds, G, [sk2.personId]) })) as InvRec;
+    await expect(inv.act(sk2, 'disposalExecute', { id: r.id, n: 1, photos: [...doc(), ...doc()], witnesses: witness2(ds, G, [sk2.personId]) })).rejects.toThrow(/marks removed/);
+    // The paper's two witnesses: one is not enough, and the same person twice is refused.
+    await expect(inv.act(sk2, 'disposalExecute', { id: r.id, n: 1, photos: [...doc(), ...doc()], marksRemoved: true, witness: witness(ds, G, [sk2.personId]) })).rejects.toThrow(/Two witnesses/);
+    const one = witness(ds, G, [sk2.personId]);
+    await expect(inv.act(sk2, 'disposalExecute', { id: r.id, n: 1, photos: [...doc(), ...doc()], marksRemoved: true, witnesses: [one, one] })).rejects.toThrow(/second person/);
+    const ex = (await inv.act(sk2, 'disposalExecute', { id: r.id, n: 1, photos: [...doc(), ...doc()], marksRemoved: true, witnesses: witness2(ds, G, [sk2.personId]) })) as InvRec;
+    expect((ex.d.lines as { done: { witnesses: unknown[] } }[])[0].done.witnesses).toHaveLength(2);
     expect(ex.status).toBe('bukti');
     await expect(inv.act(proc, 'disposalClose', { id: r.id })).rejects.toThrow(/receipt/);
     await inv.act(sk2, 'disposalEvidence', { id: r.id, n: 1, kind: 'receipt', ref: 'RCPT-SYN-1', file: doc() });

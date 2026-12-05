@@ -83,7 +83,19 @@ describe('Sign-in under the restricted API login (PostgreSQL)', () => {
     assert.equal((await sql(`SELECT data->>'userId' AS u FROM prima.web_sessions WHERE id = $1`, [tab])).rows[0].u, 'u-fin-t1-lead');
     await webSessionGate(db, req(tab), 'u-fin-t1-lead');
     await assert.rejects(webSessionGate(db, req(tab), 'u-it-mgr'), /another device/);
-    await assert.rejects(webSessionGate(db, req(tab, 16 * 60), 'u-fin-t1-lead'), /locked/);
+    await assert.rejects(webSessionGate(db, req(tab, 61 * 60), 'u-fin-t1-lead'), /locked/);
     assert.equal((await sql(`SELECT data->>'endReason' AS r FROM prima.web_sessions WHERE id = $1`, [tab])).rows[0].r, 'idle');
+  });
+
+  it('reads a guard phone session as that guard only (guard phone sign-in, staging 1 Dec 2026)', async () => {
+    await assert.rejects(db.pool.query('SELECT 1 FROM prima.guard_phone_sessions LIMIT 1'), /permission denied/);
+    const row = (id: string, userId: string) => ({ id, phoneId: 'gp-x', userId, personId: 'p-x', companyId: 'co-sasa', startedAt: NOW, expiresAt: myt(TODAY, '20:00'), endedAt: null });
+    await sql('INSERT INTO prima.guard_phone_sessions (id, company_id, data) VALUES ($1, $2, $3), ($4, $5, $6)', [
+      'gps-mine', 'co-sasa', row('gps-mine', 'u-guard-sasa-1'), 'gps-other', 'co-sasa', row('gps-other', 'u-guard-sasa-2'),
+    ]);
+    assert.equal((await db.guardPhoneSession('gps-mine', 'u-guard-sasa-1'))?.userId, 'u-guard-sasa-1');
+    // Another guard's session is not visible under the wall, even with its id.
+    assert.equal(await db.guardPhoneSession('gps-other', 'u-guard-sasa-1'), undefined);
+    assert.equal(await db.guardPhoneSession('gps-missing', 'u-guard-sasa-1'), undefined);
   });
 });

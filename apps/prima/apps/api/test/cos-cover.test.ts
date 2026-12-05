@@ -60,7 +60,7 @@ describe('Chief of Staff cover, in PostgreSQL', () => {
     const v = await db.asUser('u-cos', (svc, u) => svc.cosCoverView(u));
     assert.equal(v.installed, false);
     assert.equal(v.canSet, false);
-    await assert.rejects(db.asUser('u-cos', (svc, u) => svc.setCosCover(u, { item: 'staff_memo', to: ['dcos'], reason: 'Synthetic' })), /not installed/);
+    await assert.rejects(db.asUser('u-cos', (svc, u) => svc.setCosCover(u, { item: 'staff_memo', to: ['dcos'], reason: 'Synthetic' })), /not (installed|switched on)/);
   });
 
   it('installs twice cleanly, and the run-links readiness check stays clean with the cover policies', async () => {

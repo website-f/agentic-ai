@@ -97,7 +97,7 @@ test('actual card reports unavailable rather than NotConfigured after a failed s
 });
 test('actual card exposes scoped timestamp only after verification and escapes resource labels',async()=>{
   const f=fixture({getConfiguration:async()=>({...config(),resources:[{resourceKey:'site-a',label:'<script>secret()</script>'}]})});await selected(f);
-  let {ConnectionCard}=components(f.session.getSnapshot());let html=renderToStaticMarkup(React.createElement(ConnectionCard,{serviceId:'sharepoint',userId:'user-a',adapter:f.adapter}));assert.match(html,/Configured — check required/);assert.doesNotMatch(html,/Verified for you/);assert.match(html,/&lt;script&gt;secret\(\)&lt;\/script&gt;/);
+  let {ConnectionCard}=components(f.session.getSnapshot());let html=renderToStaticMarkup(React.createElement(ConnectionCard,{serviceId:'sharepoint',userId:'user-a',adapter:f.adapter}));assert.match(html,/Configured, check required/);assert.doesNotMatch(html,/Verified for you/);assert.match(html,/&lt;script&gt;secret\(\)&lt;\/script&gt;/);
   await f.session.checkAccess();({ConnectionCard}=components(f.session.getSnapshot()));html=renderToStaticMarkup(React.createElement(ConnectionCard,{serviceId:'sharepoint',userId:'user-a',adapter:f.adapter}));assert.match(html,/Verified for you at the time shown/);assert.ok(html.includes(time));assert.match(html,/not continuous monitoring or organization-wide connection/);
 });
 

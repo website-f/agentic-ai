@@ -7,6 +7,7 @@ import { join } from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
 import { createRequire } from 'node:module';
+import { openScreen } from './browser-nav.cjs';
 const require=createRequire(import.meta.url);const {generateDataset,myt}=require('../packages/core/dist');
 if(process.env.CI_SYNTHETIC_BROWSER!=='true'||!process.env.PLAYWRIGHT_MODULE||!process.env.CASH_WORKBOOK_PYTHON) throw Error('Synthetic opt-in and pinned browser required');
 const out=new URL('../artifacts/exceptional-cash/',import.meta.url);await mkdir(out,{recursive:true});
@@ -27,7 +28,7 @@ try {
     await page.setViewportSize({width:1440,height:1000});await page.goto(origin);await page.evaluate(u=>{localStorage.setItem('prima-demo-user',u);localStorage.setItem('prima-demo-all-staff','1');},uid);await page.reload();
     await page.getByRole('button',{name:/Saya setuju|I agree/}).click({timeout:2500}).catch(()=>{});await page.getByRole('button',{name:'EN',exact:true}).click({timeout:1500}).catch(()=>{});
     if(doa){await page.getByRole('button',{name:'Director Office',exact:true}).first().click();await page.getByLabel('Cash handover company').selectOption(site.companyId);}
-    else {await page.getByRole('button',{name:'Finance',exact:true}).first().click();await page.getByRole('tab',{name:/^Checks/}).first().click();await page.locator('label.field:has-text("Company") select').first().selectOption(site.companyId);await page.getByRole('tab',{name:/^Paying out/}).click();}
+    else {await openScreen(page,'Finance');await page.getByRole('tab',{name:/^Checks/}).first().click();await page.locator('label.field:has-text("Company") select').first().selectOption(site.companyId);await page.getByRole('tab',{name:/^Paying out/}).click();}
     const panel=page.getByRole('region',{name:'Exceptional guard cash',exact:true});await panel.getByRole('heading',{name:'Exceptional guard cash',exact:true}).waitFor();await page.setViewportSize({width,height:1000});return panel;
   };
   let panel=await as('u-pwvsb-doa',true);
@@ -71,9 +72,10 @@ w.save(p/'approved.xlsx')`,local]);
   assert.equal(await panel.evaluate(el=>el.scrollWidth>el.clientWidth+1),false,'cash panel fits viewport');
   await panel.screenshot({path:new URL(`complete-${width}.png`,out).pathname});
   await page.setViewportSize({width:1440,height:1000});await page.evaluate(()=>localStorage.setItem('prima-demo-user','u-fauzan'));await page.reload();
-  await page.getByRole('button',{name:/Saya setuju|I agree/}).click({timeout:2500}).catch(()=>{});
+  // The CEO's confidentiality gate can take a few seconds to show after the reload; accept it before the menu.
+  await page.getByRole('button',{name:/Saya setuju|I agree/}).click({timeout:8000}).catch(()=>{});
   await page.getByRole('button',{name:'EN',exact:true}).click({timeout:1500}).catch(()=>{});
-  await page.getByRole('button',{name:'Regional ops',exact:true}).first().click();
+  await openScreen(page,'Regional ops');
   const pnl=page.locator('section.panel').filter({has:page.getByRole('heading',{name:'Private sites: profit, pay and leave',exact:true})});
   await pnl.locator('th').filter({hasText:'Salary cost – cash payment'}).waitFor();
   const siteRow=pnl.getByRole('row').filter({has:page.getByRole('button',{name:site.name,exact:true})});await siteRow.waitFor();assert.match(await siteRow.innerText(),/RM120.00/);assert.match(await siteRow.innerText(),/journal-line/);

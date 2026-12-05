@@ -226,7 +226,7 @@ export interface SiteTeamMark {
    * act_verified: ACT records that it tested the P1 controls (ref: its test report); lift: the CEO lifts the hold with
    * the written authorisation (ref); impose: the hold is put back on.
    */
-  hold?: { step: 'act_verified' | 'lift' | 'impose'; ref: string } | null;
+  hold?: { step: 'act_verified' | 'lift' | 'impose' | 'month_ok'; ref: string } | null;
   /** spot_check (register G2): ACT's unannounced attendance check on a day of the month: guards seen against rostered. */
   spot?: { on: string; seen: number; expected: number; ref: string } | null;
   reason: string;
@@ -237,6 +237,21 @@ export interface SiteTeamMark {
 
 /** The group row's site id for the Model 4B hold steps. */
 export const MODEL_4B_HOLD_SITE = 'model-4b';
+/**
+ * The group row's site id for the CEO's approval of each month's awards before payment (Fauzan, 2 Dec 2026, preset
+ * numbers item 3: "Keep but need ceo approval every month before payment to proceed"). Kept as a 'hold' kind row with
+ * step 'month_ok' for that month.
+ */
+export const MODEL_4B_MONTH_SITE = 'model-4b-month';
+
+/** The CEO's approval of a month's team awards, if given. */
+export function model4bMonthOk(rows: SiteTeamMark[], month: string) {
+  const r = rows
+    .filter((x) => x.siteId === MODEL_4B_MONTH_SITE && x.kind === 'hold' && x.hold?.step === 'month_ok' && x.month === month)
+    .sort((a, b) => a.at.localeCompare(b.at) || a.seq - b.seq)
+    .at(-1);
+  return r ? { by: r.by, byId: r.byId, at: r.at, reason: r.reason } : null;
+}
 
 /**
  * The Model 4B hold (Fauzan, 28 Nov 2026, "Model 4B Remediation and Control Verification Register": no new live

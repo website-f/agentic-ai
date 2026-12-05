@@ -68,7 +68,10 @@ type Line = {
   released?: { by: string; reason: string } | null;
   allowance: { pieces: number; early: boolean; paid: { receiptNo: string; amount: number } | null } | null;
   changes: { from: number; to: number; reason: string; by: string }[];
+  variant?: string | null;
+  brand?: string | null;
 };
+type Other = { n: number; text: string; size: string | null; variant: string | null; qty: number; personName: string | null; staffNo: string | null; linked: { itemName: string; by: string } | null; dropped: { reason: string; by: string } | null };
 type Row = {
   id: string;
   ref: string;
@@ -82,6 +85,9 @@ type Row = {
   startedBy: { role: string; name: string };
   alsoSentBy: { channel: string | null; ref: string };
   lines: Line[];
+  others?: Other[];
+  purposeKind?: string | null;
+  purposeOther?: string | null;
   summary: { item: string; size: string | null; qty: number; guards: number }[];
   steps: { step: string; by: string; at: string; note: string }[];
   storeStages?: { stage: string; by: string; at: string }[];
@@ -115,7 +121,15 @@ type Options = {
   items: { id: string; name: string; kind: string; size: string | null; onHand: number; onTheWay: number; min: number; max: number | null; kit?: { name: string; qty: number }[] | null; partOf?: string[] }[];
   supplies: { id: string; name: string; unit: string; onHand: number | null; daysLeft: number | null; min: number | null; max: number | null }[];
   equipment: { id: string; name: string; required: number; working: number | null }[];
+  form: FormGrid;
 };
+type FormGrid = {
+  title: string;
+  askedByLabel: string;
+  purposes: { key: string; label: string }[];
+  rows: { key: string; name: string; brand: string | null; sizes: string[]; variants: string[]; cells: { key: string; size: string | null; variant: string | null; item: { id: string; name: string; onHand: number; brand: string | null } | null }[] }[];
+};
+const PURPOSE_BM: Record<string, string> = { new_site: 'Tender / site baru', year_2_3: 'Tahun ke-2/3', new_worker: 'Pengawal / pekerja baru', csg_tng: 'CSG / TNG', damaged_lost: 'Rosak / hilang', other: 'Lain-lain' };
 
 const send = (op: string) => (i: Record<string, unknown>) => api.siteSuppliesAct(op, i);
 const CONTRACT: Record<string, string> = { KBK: 'KBK', PKK_NEPAL: 'PKK Nepal', PKK: 'PKK Tempatan' };
@@ -330,6 +344,26 @@ function Detail({ r }: { r: Row }) {
           ))}
         </tbody>
       </table>
+      {r.purposeKind && (
+        <div className="small">
+          Tujuan: <strong>{PURPOSE_BM[r.purposeKind] ?? r.purposeKind}</strong>
+          {r.purposeOther ? `: ${r.purposeOther}` : ''}
+        </div>
+      )}
+      {(r.others ?? []).length > 0 && (
+        <div className="small">
+          <strong>Lain-lain (stor pautkan kepada barang stor sebelum semakan stok)</strong>
+          {(r.others ?? []).map((o) => (
+            <div key={o.n} className="item small">
+              {o.text}
+              {o.size ? ` (${o.size})` : ''}
+              {o.variant ? ` · ${o.variant}` : ''} x{o.qty}
+              {o.personName ? ` · ${o.personName} (${o.staffNo})` : ''}{' '}
+              {o.linked ? <Chip tone="ok">Dipautkan: {o.linked.itemName}</Chip> : o.dropped ? <Chip tone="info">Tiada di stor: {o.dropped.reason}</Chip> : ['baharu', 'semakan_awal', 'kelulusan', 'diluluskan'].includes(r.status) ? <LinkOther id={r.id} n={o.n} text={o.text} /> : null}
+            </div>
+          ))}
+        </div>
+      )}
       <div className="muted small">
         Ringkasan: {r.summary.map((x) => `${x.item}${x.size ? ` (${x.size})` : ''} ${x.qty}${x.guards ? `, ${x.guards} pengawal` : ''}`).join('; ')}
       </div>
@@ -408,6 +442,19 @@ function Detail({ r }: { r: Row }) {
         </>
       )}
       {r.status === 'tindakan' && <button className="btn btn-sm" disabled={act.busy} onClick={() => run('close', {}, 'Siap.')}>Tutup (Siap)</button>}
+      <button
+        className="btn btn-sm"
+        disabled={act.busy}
+        onClick={() =>
+          act.run(async () => {
+            const p = (await api.siteSuppliesAct('formPdf', { id: r.id })) as { name: string; base64: string };
+            await saveFile(p.name, `data:application/pdf;base64,${p.base64}`);
+            return p;
+          }, 'Borang permohonan barang dimuat turun.')
+        }
+      >
+        Cetak borang (seperti kertas)
+      </button>
       {r.lines.some((l) => l.issued && l.issued.via !== 'issue') && (
         <button
           className="btn btn-sm"
@@ -428,6 +475,50 @@ function Detail({ r }: { r: Row }) {
           .filter((l) => l.decision === 'issue' && !l.issued && !l.released)
           .map((l) => <OpForm key={l.n} title={`Lepaskan simpanan baris ${l.n} (OGM)`} op="release" send={send('release')} fixed={{ id: r.id, n: l.n }} fields={[{ k: 'reason', l: 'Sebab' }]} />)}
     </div>
+  );
+}
+
+/** The store links a Lain-lain line to a store item (and may remember it for the form), or says it is not kept. */
+function LinkOther({ id, n, text }: { id: string; n: number; text: string }) {
+  const act = useAction();
+  const [q, setQ] = useState(text.split(' ')[0] ?? '');
+  const [found, setFound] = useState<{ itemId: string; itemCode: string; description: string; sqty: number }[] | null>(null);
+  const [pick, setPick] = useState('');
+  const [remember, setRemember] = useState(true);
+  const [reason, setReason] = useState('');
+  return (
+    <span style={{ display: 'inline-flex', gap: 4, flexWrap: 'wrap', alignItems: 'center' }}>
+      <Named label={`Cari barang stor untuk ${text}`}><input className="input" style={{ width: 120 }} aria-label={`Cari barang stor untuk ${text}`} value={q} onChange={(e) => setQ(e.target.value)} /></Named>
+      <button className="btn btn-sm" disabled={act.busy} onClick={() => act.run(async () => setFound(((await api.inventoryAct('balance', { q })) as { rows: { itemId: string; itemCode: string; description: string; sqty: number }[] }).rows), 'Senarai stor dimuatkan.')}>
+        Cari
+      </button>
+      {found && (
+        <Named label={`Barang stor untuk ${text}`}>
+          <select className="select" aria-label={`Barang stor untuk ${text}`} value={pick} onChange={(e) => setPick(e.target.value)}>
+            <option value="">{found.length ? 'Pilih barang' : 'Tiada padanan'}</option>
+            {found.map((x) => (
+              <option key={x.itemId} value={x.itemId}>
+                {x.itemCode} · {x.description} · baki {x.sqty}
+              </option>
+            ))}
+          </select>
+        </Named>
+      )}
+      {pick && (
+        <>
+          <label className="small">
+            <input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} /> Ingat untuk borang
+          </label>
+          <button className="btn btn-sm" disabled={act.busy} onClick={() => act.run(() => api.siteSuppliesAct('linkOther', { id, n, stockItemId: pick, remember }), 'Dipautkan kepada barang stor.')}>
+            Pautkan
+          </button>
+        </>
+      )}
+      <Named label={`Sebab tiada di stor: ${text}`}><input className="input" style={{ width: 140 }} placeholder="Tiada di stor: sebab" aria-label={`Sebab tiada di stor: ${text}`} value={reason} onChange={(e) => setReason(e.target.value)} /></Named>
+      <button className="btn btn-sm" disabled={act.busy || !reason} onClick={() => act.run(() => api.siteSuppliesAct('linkOther', { id, n, drop: true, reason }), 'Direkod: tiada di stor.')}>
+        Tiada di stor
+      </button>
+    </span>
   );
 }
 
@@ -485,8 +576,83 @@ function BulkLine({ b, overdue }: { b: Bulk; overdue: boolean }) {
   );
 }
 
-type Draft = { stockItemId: string; qty: string; staffNo: string; supplyId: string; equipmentId: string; purpose: string; area: string; size: string; receiptNo: string; amount: string; maxReason: string };
+type Draft = { stockItemId: string; qty: string; staffNo: string; supplyId: string; equipmentId: string; purpose: string; area: string; size: string; receiptNo: string; amount: string; maxReason: string; variant?: string; formKey?: string };
 const empty = (): Draft => ({ stockItemId: '', qty: '1', staffNo: '', supplyId: '', equipmentId: '', purpose: '', area: '', size: '', receiptNo: '', amount: '', maxReason: '' });
+type OtherDraft = { text: string; qty: string; staffNo: string; size: string; variant: string; formKey: string };
+
+/**
+ * The paper form as a grid (2 Dec 2026): every row and box as printed, with the store's stock beside each box that
+ * matches a store item. Quantities typed go to the request as lines; a box with no store item goes as Lain-lain.
+ */
+function FormFill({ form, onAdd }: { form: FormGrid; onAdd: (lines: Draft[], others: OtherDraft[]) => void }) {
+  const [qty, setQty] = useState<Record<string, string>>({});
+  const [staffNo, setStaffNo] = useState('');
+  const [filter, setFilter] = useState('');
+  const rows = form.rows.filter((r) => !filter || r.name.toLowerCase().includes(filter.toLowerCase()));
+  return (
+    <div className="panel" style={{ display: 'flex', flexDirection: 'column', gap: 4 }} data-anchor="form-fill">
+      <strong>{form.title}</strong>
+      <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+        <Named label="Untuk pengawal / pekerja (no. staf)"><input className="input" style={{ width: 150 }} placeholder="No. staf (kosong = untuk tapak)" aria-label="Untuk pengawal / pekerja (no. staf)" value={staffNo} onChange={(e) => setStaffNo(e.target.value)} /></Named>
+        <Named label="Cari perkara"><input className="input" style={{ width: 140 }} aria-label="Cari perkara" value={filter} onChange={(e) => setFilter(e.target.value)} /></Named>
+      </div>
+      <div style={{ maxHeight: 360, overflowY: 'auto' }}>
+        <table className="table small">
+          <thead>
+            <tr>
+              <th>Perkara</th>
+              <th>Saiz / pilihan dan kuantiti</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((r) => (
+              <tr key={r.key}>
+                <td>
+                  {r.name}
+                  {r.brand ? <div className="muted">{r.brand}</div> : null}
+                </td>
+                <td style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
+                  {r.cells.map((c) => {
+                    const label = [c.size, c.variant].filter(Boolean).join(' ') || 'Kuantiti';
+                    return (
+                      <label key={c.key} className="small" style={{ display: 'inline-flex', flexDirection: 'column', alignItems: 'center' }} title={c.item ? `${c.item.name} · stor ${c.item.onHand}` : 'Tiada barang stor lagi: dihantar sebagai Lain-lain'}>
+                        <span>
+                          {label}
+                          {c.item ? '' : ' *'}
+                        </span>
+                        <input className="input" style={{ width: 48 }} inputMode="numeric" aria-label={`${r.name} ${label}`} value={qty[c.key] ?? ''} onChange={(e) => setQty({ ...qty, [c.key]: e.target.value })} />
+                        {c.item ? <span className="muted">stor {c.item.onHand}</span> : null}
+                      </label>
+                    );
+                  })}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <span className="muted small">* tiada barang stor lagi: dihantar sebagai Lain-lain dan stor akan pautkan.</span>
+      <button
+        className="btn btn-sm"
+        onClick={() => {
+          const lines: Draft[] = [];
+          const others: OtherDraft[] = [];
+          for (const r of form.rows)
+            for (const c of r.cells) {
+              const q = Number(qty[c.key] ?? 0);
+              if (!(q > 0)) continue;
+              if (c.item) lines.push({ ...empty(), stockItemId: c.item.id, qty: String(q), staffNo, size: c.size ?? '', variant: c.variant ?? '', formKey: c.key });
+              else others.push({ text: `${r.name}${c.size ? ` ${c.size}` : ''}${c.variant ? ` ${c.variant}` : ''}`, qty: String(q), staffNo, size: c.size ?? '', variant: c.variant ?? '', formKey: c.key });
+            }
+          onAdd(lines, others);
+          setQty({});
+        }}
+      >
+        Masukkan ke permohonan
+      </button>
+    </div>
+  );
+}
 
 function NewRequest() {
   const act = useAction();
@@ -501,6 +667,10 @@ function NewRequest() {
   const [notes, setNotes] = useState('');
   const [receiverUserId, setReceiver] = useState('');
   const [forNewSite, setNewSite] = useState(false);
+  const [purposeKind, setPurposeKind] = useState('');
+  const [purposeOther, setPurposeOther] = useState('');
+  const [others, setOthers] = useState<OtherDraft[]>([]);
+  const [showForm, setShowForm] = useState(true);
   if (!open)
     return (
       <button className="btn" onClick={() => setOpen(true)}>
@@ -543,6 +713,51 @@ function NewRequest() {
             <input type="checkbox" checked={forNewSite} onChange={(e) => setNewSite(e.target.checked)} /> Barang untuk tapak baharu (mula operasi)
           </label>
           {!opt.asOffice && opt.setting.startedBy !== 'om' && <Named label="Dimulakan oleh"><input className="input" placeholder={opt.setting.startedBy === 'supervisor' ? 'Nama penyelia yang meminta' : 'Nama peronda yang meminta'} aria-label="Dimulakan oleh" value={startedByName} onChange={(e) => setStarted(e.target.value)} /></Named>}
+          <div className="small" role="radiogroup" aria-label="Tujuan permohonan">
+            <strong>Tujuan permohonan: </strong>
+            {opt.form.purposes.map((p) => (
+              <label key={p.key} style={{ marginRight: 8 }}>
+                <input type="radio" name="purposeKind" checked={purposeKind === p.key} onChange={() => setPurposeKind(p.key)} /> {p.label}
+              </label>
+            ))}
+            {purposeKind === 'other' && <Named label="Tujuan lain"><input className="input" aria-label="Tujuan lain" value={purposeOther} onChange={(e) => setPurposeOther(e.target.value)} /></Named>}
+          </div>
+          <label className="small">
+            <input type="checkbox" checked={showForm} onChange={(e) => setShowForm(e.target.checked)} /> Isi ikut borang kertas
+          </label>
+          {showForm && (
+            <FormFill
+              form={opt.form}
+              onAdd={(ls, os) => {
+                setLines([...lines.filter((l) => l.stockItemId), ...ls]);
+                setOthers([...others, ...os]);
+              }}
+            />
+          )}
+          {others.map((o, k) => !o.formKey ? null : (
+            <div key={`o${k}`} className="item small">
+              Lain-lain: {o.text} x{o.qty}
+              {o.staffNo ? ` · ${o.staffNo}` : ''}{' '}
+              <button className="btn btn-sm" onClick={() => setOthers(others.filter((_, j) => j !== k))}>
+                Buang
+              </button>
+            </div>
+          ))}
+          <button className="btn btn-sm" onClick={() => setOthers([...others, { text: '', qty: '1', staffNo: '', size: '', variant: '', formKey: '' }])}>
+            Tambah Lain-lain (tuliskan)
+          </button>
+          {others.map((o, k) =>
+            o.formKey ? null : (
+              <div key={`oe${k}`} style={{ display: 'flex', gap: 4 }}>
+                <Named label={`Lain-lain ${k + 1}`}><input className="input" placeholder="Barang (tuliskan)" aria-label={`Lain-lain ${k + 1}`} value={o.text} onChange={(e) => setOthers(others.map((x, j) => (j === k ? { ...x, text: e.target.value } : x)))} /></Named>
+                <Named label={`Kuantiti Lain-lain ${k + 1}`}><input className="input" style={{ width: 60 }} aria-label={`Kuantiti Lain-lain ${k + 1}`} value={o.qty} onChange={(e) => setOthers(others.map((x, j) => (j === k ? { ...x, qty: e.target.value } : x)))} /></Named>
+                <Named label={`No staf Lain-lain ${k + 1}`}><input className="input" style={{ width: 110 }} placeholder="No. staf (pilihan)" aria-label={`No staf Lain-lain ${k + 1}`} value={o.staffNo} onChange={(e) => setOthers(others.map((x, j) => (j === k ? { ...x, staffNo: e.target.value } : x)))} /></Named>
+                <button className="btn btn-sm" onClick={() => setOthers(others.filter((_, j) => j !== k))}>
+                  Buang
+                </button>
+              </div>
+            ),
+          )}
           {lines.map((l, k) => {
             const item = opt.items.find((x) => x.id === l.stockItemId);
             return (
@@ -618,6 +833,9 @@ function NewRequest() {
                       alsoSentBy: alsoSentBy || null,
                       alsoSentRef,
                       paperPhoto: paper,
+                      purposeKind: purposeKind || null,
+                      purposeOther,
+                      others: others.filter((o) => o.text.trim()).map((o) => ({ text: o.text, qty: Number(o.qty), staffNo: o.staffNo, size: o.size, variant: o.variant, formKey: o.formKey })),
                       lines: lines
                         .filter((l) => l.stockItemId)
                         .map((l) => ({
@@ -629,12 +847,15 @@ function NewRequest() {
                           purpose: l.purpose,
                           area: l.area,
                           maxReason: l.maxReason,
+                          size: l.size,
+                          variant: l.variant,
+                          formKey: l.formKey,
                           ...(l.receiptNo ? { paid: { receiptNo: l.receiptNo, amount: Number(l.amount) } } : {}),
                         })),
                     }),
                   'Permohonan dihantar. Anda boleh melihat setiap langkah di sini.',
                 )
-                .then((x) => x && (setOpen(false), setLines([empty()]), setOpt(null)))
+                .then((x) => x && (setOpen(false), setLines([empty()]), setOthers([]), setPurposeKind(''), setOpt(null)))
             }
           >
             Hantar permohonan

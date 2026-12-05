@@ -31,6 +31,7 @@ import '../styles/salary-calc.css';
  */
 
 type Choice = { id: string; name: string; amounts: PayFormulaAmounts };
+const shapeOf = (a: PayFormulaAmounts) => ({ shiftHours: String(a.shiftHours ?? 12), restHours: String(a.restHours ?? 0), normalHoursPerDay: String(a.normalHoursPerDay) });
 const STANDARD: Choice[] = [2, 2.5, 3].map((r) => ({ id: `std-${r}`, name: `Standard: 12-hour shift, ${r} h rest`, amounts: standardGuardAmounts(r) }));
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const monthText = (ym: string) => `${MONTHS[Number(ym.slice(5, 7)) - 1] ?? ''} ${ym.slice(0, 4)}`;
@@ -132,6 +133,9 @@ export function SalaryCalcView() {
   const [month, setMonth] = useState<string>(thisMonth());
   const [choiceId, setChoiceId] = useState(STANDARD[0].id);
   const [basic, setBasic] = useState<string>(twoDp(STANDARD[0].amounts.basicMonthly));
+  // Guards work many shift lengths (Fauzan, 3 Dec 2026: "Some guard working 8 hours shift, some 11, many more"): the
+  // shift, its rest and the normal hours can be typed for any pattern, starting from the chosen formula's.
+  const [shape, setShape] = useState(shapeOf(STANDARD[0].amounts));
   const [v, setV] = useState<Days>(START_DAYS);
   const [about, setAbout] = useState<About>(START_ABOUT);
   const [attempt, setAttempt] = useState(0);
@@ -158,7 +162,16 @@ export function SalaryCalcView() {
   }, [attempt]);
 
   const choice = choices.find((c) => c.id === choiceId) ?? choices[0];
-  const m = salaryCalcModel(choice.amounts, basic, v, law, about, month);
+  const num = (x: string, fallback: number) => (x.trim() !== '' && Number.isFinite(Number(x)) && Number(x) >= 0 ? Number(x) : fallback);
+  const shiftHours = Math.min(24, num(shape.shiftHours, choice.amounts.shiftHours ?? 12));
+  // P176: the typed shift shape (upstream) goes into the office's calculator model; the model sets the basic pay.
+  const shaped: PayFormulaAmounts = {
+    ...choice.amounts,
+    shiftHours,
+    restHours: Math.min(shiftHours, num(shape.restHours, choice.amounts.restHours ?? 0)),
+    normalHoursPerDay: Math.max(1, Math.min(12, num(shape.normalHoursPerDay, choice.amounts.normalHoursPerDay))),
+  };
+  const m = salaryCalcModel(shaped, basic, v, law, about, month);
   const r = m.calc;
   const amounts = m.amounts;
   const bp = basicProblem(basic);
@@ -182,6 +195,7 @@ export function SalaryCalcView() {
   const reset = () => {
     setChoiceId(STANDARD[0].id);
     setBasic(twoDp(STANDARD[0].amounts.basicMonthly));
+    setShape(shapeOf(STANDARD[0].amounts));
     setV(START_DAYS);
     setAbout(START_ABOUT);
   };
@@ -310,6 +324,7 @@ export function SalaryCalcView() {
                     const c = choices.find((x) => x.id === e.target.value)!;
                     setChoiceId(c.id);
                     setBasic(twoDp(c.amounts.basicMonthly));
+                    setShape(shapeOf(c.amounts));
                   }}
                 >
                   {choices.map((c) => (
@@ -351,6 +366,40 @@ export function SalaryCalcView() {
                   {bp ?? 'Placeholder until ACT sets the real amount.'}
                 </span>
               </div>
+            </div>
+            <div className="sc-grid sc-grid-3">
+              {(
+                [
+                  ['shiftHours', 'Shift length (hours)', 'Any shift: 8, 11, 12 ...'],
+                  ['restHours', 'Rest in the shift (hours)', 'Unpaid only when relieved from the post'],
+                  ['normalHoursPerDay', 'Normal hours a day', 'Hours past this are overtime'],
+                ] as const
+              ).map(([k, label, hint]) => (
+                <div key={k} className="sc-field">
+                  <label htmlFor={`sc-${k}`} className="sc-label">
+                    {label}
+                  </label>
+                  <div className="sc-money">
+                    <input
+                      id={`sc-${k}`}
+                      className="sc-input sc-num"
+                      type="number"
+                      min={0}
+                      max={24}
+                      step={0.5}
+                      value={shape[k]}
+                      aria-describedby={`sc-${k}-hint`}
+                      onChange={(e) => setShape({ ...shape, [k]: e.target.value })}
+                    />
+                    <span className="sc-unit sc-unit-after" aria-hidden="true">
+                      h
+                    </span>
+                  </div>
+                  <span id={`sc-${k}-hint`} className="sc-hint">
+                    {hint}
+                  </span>
+                </div>
+              ))}
             </div>
             <dl className="sc-derived" aria-label="Worked out from the formula">
               <div>

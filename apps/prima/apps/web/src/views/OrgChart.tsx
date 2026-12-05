@@ -164,8 +164,8 @@ function Screen({ c }: { c: Chart }) {
       />
       <div className="org-notices">
         {!c.installed && (
-          <FoldNotice id="org.install" tone="warn" summary="Module not installed: the lines come from each job and cannot be changed yet.">
-            <p>The org chart settings are not installed in this database yet (module org-lines-v1). The lines shown come from each job; changes open once Fauzan runs the module.</p>
+          <FoldNotice id="org.install" tone="warn" summary="The lines come from each job and cannot be changed yet.">
+            <p>The lines shown come from each job. Changing them is not switched on yet. Ask IT.</p>
           </FoldNotice>
         )}
         <FoldNotice id="org.how" tone="info" summary="How the lines work">

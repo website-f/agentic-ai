@@ -128,6 +128,23 @@ describe('flow gap 4: incident to insurance to recovery', () => {
     expect(done.clientClaim).toMatchObject({ status: 'closed', recovery: { from: 'guard', amount: 300 } });
     expect(done.clientClaim!.recovery!.consentDocIds).toHaveLength(1);
   });
+
+  it('client loss claim: the guard is picked from those on duty and the recovery lands on their charges for HR (3 Dec 2026)', async () => {
+    const { svc, store, desk, cm, fd, k, ds } = await setup();
+    const guard = ds.people.find((p) => p.companyId === k.companyId && p.role === 'guard' && p.status !== 'left')!;
+    if (k.siteId) await store.insert('shifts', { ...ds.shifts[0], id: 'sh-claim-1', siteId: k.siteId, companyId: k.companyId, personId: guard.id, date: '2026-10-19' });
+    await svc.caseClientClaim(desk, k.id, 'record', { amount: 1200, clientRef: 'CL-2', what: 'Two laptops taken from the store', proof: [doc('client letter')] });
+    await svc.caseClientClaim(cm, k.id, 'agree', { amount: 1000, note: 'Checked CCTV; one laptop was already broken' });
+    await svc.caseClientClaim(fd, k.id, 'settle', { how: 'credit_note', ref: 'CN-2', on: TODAY });
+    if (k.siteId) expect((await svc.insurance(cm)).clientClaims.find((r) => r.caseId === k.id)!.guards.map((g) => g.id)).toContain(guard.id);
+    const other = ds.people.find((p) => p.companyId !== k.companyId && p.role === 'guard')!;
+    await expect(svc.caseClientClaim(cm, k.id, 'recover', { from: 'guard', amount: 300, personId: other.id, note: 'Agreed', proof: [doc('signed consent')] })).rejects.toThrow(/guard of this company/);
+    const done = await svc.caseClientClaim(cm, k.id, 'recover', { from: 'guard', amount: 300, personId: guard.id, note: 'Agreed to repay in three months', proof: [doc('signed consent')] });
+    const rec = done.clientClaim!.recovery!;
+    expect(rec).toMatchObject({ personId: guard.id, ref: `${guard.name} (${guard.staffNo})`, chargeId: expect.any(String) });
+    const charge = await store.get('inventoryRecs', rec.chargeId!);
+    expect(charge).toMatchObject({ kind: 'charge', status: 'due', d: expect.objectContaining({ personId: guard.id, amount: 300, sourceKind: 'client_claim', hr: null }) });
+  });
 });
 
 describe('flow gap 6: goods returned to the supplier hold the payment', () => {

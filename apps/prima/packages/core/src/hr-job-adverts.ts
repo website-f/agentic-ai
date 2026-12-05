@@ -5,8 +5,9 @@
 // - A post is drafted only for a vacancy that is open (CEO approved, company head or HR Director signed).
 // - A person approves each post before it can go out, and never the person who wrote the current wording.
 // - Approval is bound to the exact wording (version + SHA-256); any edit after approval sends it back to draft.
-// - Social publishing is switched off: no channel is connected, Prima never claims a post went out. HR may record
-//   a post it made by hand, and that record is marked as HR's own statement, not checked by Prima.
+// - Facebook and LinkedIn posts go out by themselves once approved, when JOB_ADS_PUBLISH=true and the company's page
+//   keys are set (Fauzan, 2 Dec 2026). Prima records a post only with the link the channel gave back. HR may record a
+//   post it made by hand, and that record is marked as HR's own statement, not checked by Prima.
 // - The draft uses only the vacancy's job facts (title, department, pay range, headcount, category, employer
 //   name). No staff names, IC numbers, phone numbers or other personal data go into a draft or an AI prompt.
 import { sha256Hex } from './audit';
@@ -24,11 +25,44 @@ export const ADVERT_CHANNELS: readonly { id: AdvertChannel; name: string; paid: 
 ];
 
 /**
- * The connection state of each social channel. Every channel is unconfigured until its account is connected and
- * verified separately (Fauzan gives the account access later). Nothing in Prima flips this to connected.
+ * Automatic posting (Fauzan, 2 Dec 2026, audit answer 7: "Switch on"). The API installs a live publisher when
+ * JOB_ADS_PUBLISH=true and a company's page keys are set (apps/api/src/job-ads-publish.ts). Only Facebook pages and
+ * LinkedIn company pages have a posting service open to Prima; Instagram needs a picture, and TikTok and JobStreet
+ * have no open posting service, so those stay "Post on" buttons and a link recorded by hand.
  */
-export function advertChannelState(_channel: AdvertChannel): { connected: false; publishing: 'off'; why: string } {
-  return { connected: false, publishing: 'off', why: 'Not connected yet. Publishing is switched off until the account is connected and checked.' };
+export const AUTO_POST_CHANNELS: readonly AdvertChannel[] = ['facebook', 'linkedin'];
+
+export interface JobAdPublisher {
+  readonly mode: 'off' | 'live';
+  /** True only when this company's account on this channel has its keys set. */
+  connected(channel: AdvertChannel, companyId: string): boolean;
+  /** Posts the approved wording and returns the post's https link. Errors never carry the channel's reply or a key. */
+  publish(channel: AdvertChannel, companyId: string, text: string): Promise<{ link: string }>;
+}
+
+export const offJobAdPublisher: JobAdPublisher = {
+  mode: 'off',
+  connected: () => false,
+  publish: async () => {
+    throw new Error('Automatic posting is switched off.');
+  },
+};
+
+/** The connection state of each social channel for one company (or for any company when none is named). */
+export function advertChannelState(
+  channel: AdvertChannel,
+  publisher: JobAdPublisher = offJobAdPublisher,
+  companyIds: readonly string[] = [],
+): { connected: boolean; publishing: 'on' | 'off'; why: string } {
+  if (!AUTO_POST_CHANNELS.includes(channel))
+    return { connected: false, publishing: 'off', why: 'No posting service is open for this channel. Use Post on, then record the link.' };
+  if (publisher.mode !== 'live') return { connected: false, publishing: 'off', why: 'Automatic posting is switched off on this server.' };
+  const on = companyIds.filter((c) => publisher.connected(channel, c)).length;
+  if (on && on < companyIds.length)
+    return { connected: true, publishing: 'on', why: 'Approved posts go out by themselves only for companies whose page is connected; each post shows which.' };
+  return on
+    ? { connected: true, publishing: 'on', why: 'Approved posts go out by themselves on this channel.' }
+    : { connected: false, publishing: 'off', why: 'This company’s page keys are not set yet. Use Post on, then record the link.' };
 }
 
 export type VacancyCategory = NonNullable<Vacancy['category']>;
@@ -223,4 +257,41 @@ export function advertMayPublish(
   if (!a || v.status !== 'open' || a.status !== 'approved' || !a.approved) return false;
   if (entry.status !== 'waiting_connection' || entry.version !== a.approved.version || entry.hash !== a.approved.hash) return false;
   return !a.closingDate || a.closingDate >= today;
+}
+
+// ---------- Company job pages (Fauzan, 2 Dec 2026: "Let company head link its facebook, linkedin and jobstreet") ----------
+
+export const JOB_PAGE_CHANNELS = ['facebook', 'linkedin', 'jobstreet'] as const;
+export type JobPageChannel = (typeof JOB_PAGE_CHANNELS)[number];
+
+const PAGE_HOSTS: Record<JobPageChannel, RegExp> = {
+  facebook: /(^|\.)(facebook\.com|fb\.com)$/,
+  linkedin: /(^|\.)linkedin\.com$/,
+  // JobStreet's employer site is run by SEEK.
+  jobstreet: /(^|\.)(jobstreet\.com(\.my)?|seek\.com(\.au)?)$/,
+};
+
+/** A company page link, cleaned: https on the channel's own site, no sign-in parts; '' clears it; null when not one. */
+export function cleanJobPage(channel: JobPageChannel, raw: unknown): string | null | '' {
+  const text = typeof raw === 'string' ? raw.trim() : '';
+  if (!text) return '';
+  if (text.length > 300) return null;
+  try {
+    const u = new URL(text);
+    if (u.protocol !== 'https:' || u.username || u.password || !PAGE_HOSTS[channel].test(u.hostname)) return null;
+    u.hash = '';
+    return u.href;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Where "Post on ..." opens. LinkedIn opens a new post with the approved wording filled in; Facebook and JobStreet open
+ * the company's own page or employer account, with the wording copied for pasting. The person posts from the
+ * company's signed-in account; Prima never signs in and never posts by itself.
+ */
+export function postNowUrl(channel: JobPageChannel, page: string, text: string): string {
+  if (channel === 'linkedin') return `https://www.linkedin.com/feed/?shareActive=true&text=${encodeURIComponent(text.slice(0, 2900))}`;
+  return page;
 }

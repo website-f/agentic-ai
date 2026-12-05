@@ -301,6 +301,24 @@ function Body({
                 <>
                   {p.jaGross == null ? <span className="muted">Not sent yet</span> : rm(p.jaGross)}
                   {p.jaOtHours != null ? <div className="muted small">OT {p.jaOtHours} h</div> : null}
+                  {p.jaPay ? (
+                    <details className="small" style={{ textAlign: 'left' }}>
+                      <summary>Pay types</summary>
+                      {p.jaPay.lines.map((l) => (
+                        <div key={l.kind}>
+                          {l.kind} {rm(l.amount)}
+                        </div>
+                      ))}
+                      {p.jaPay.deductions.map((d) => (
+                        <div key={d.kind} className="muted">
+                          {d.kind} -{rm(d.amount)}
+                        </div>
+                      ))}
+                      <div>
+                        <b>Net {rm(p.jaPay.net)}</b>
+                      </div>
+                    </details>
+                  ) : null}
                 </>
               ),
             },

@@ -1,3 +1,4 @@
+import { EInvoiceScan } from './EInvoiceScan';
 import { Help } from '../help';
 import { Named } from '../named';
 import { SiteSuppliesPanel } from './SiteSupplies';
@@ -33,6 +34,7 @@ import { Chip, Drawer, ErrorNotice, Loading, dateLabel, dateTimeLabel, useAction
 import '../styles/biz.css';
 import { useRouteTab } from '../App';
 import { SopHelp } from '../sop/SopHelp';
+import { takeScreenTab } from '../screenTarget';
 
 /**
  * Procurement and Inventory (Fauzan, 27 Oct 2026). A group department under the Operations General Manager, monitored by
@@ -46,7 +48,9 @@ type Tab = 'requests' | 'suppliers' | 'store';
 type ReqRow = PurBoard['requests'][number];
 type SupRow = PurBoard['suppliers'][number];
 /** "Buy more" from a low-stock row: fills the purchase form, nothing is bought by itself. */
-type BuyMore = { companyId: string; stockItemId: string; item: string; qty: number | null; unitPrice: number | null };
+type BuyLine = { stockItemId: string; item: string; qty: number | null; unitPrice: number | null };
+/** One low item, or (audit fix B6, 1 Dec 2026) every low item of a company at once. */
+type BuyMore = { companyId: string; lines: BuyLine[] };
 
 const rm = (n: number) => `RM${n.toLocaleString('en-MY', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
@@ -230,7 +234,9 @@ function F({ label, children, span }: { label: string; children: ReactNode; span
 export function PurchasingView() {
   const { data, error } = useLoad(() => api.purBoard(), []);
   // P121: '#purchasing/store' opens the Store tab (links from the SOP guide and the equipment requests screen).
-  const [tab, setTab] = useRouteTab<Tab>('requests', ['requests', 'suppliers', 'store']);
+  // P176: a Home to-do line's tab (upstream) opens first; otherwise the office's #view/tab route decides.
+  const [screenTab] = useState(() => takeScreenTab<Tab>('purchasing'));
+  const [tab, setTab] = useRouteTab<Tab>(screenTab ?? 'requests', ['requests', 'suppliers', 'store']);
   const [newReq, setNewReq] = useState(false);
   const [buy, setBuy] = useState<BuyMore | null>(null);
   if (error)
@@ -275,13 +281,13 @@ export function PurchasingView() {
           </>
         }
       >
-        <p className="bz-note">
+        <Help className="bz-note">
           Every purchase needs {r.quotesNeeded} quotes from approved suppliers and an online or marketplace price check, then the COO and the CEO approve.
           Nobody approves their own request, and an approver never receives the goods. Finance matches the order, the goods and the e-Invoice before the bill
           goes into SQL Account. The person who gets an item confirms it in their own details.
-        </p>
+        </Help>
         <p className="notice" data-tone="info">
-          Test data. A quote more than {r.onlineTolerancePct}% above the online price needs a reason. Uniforms and equipment are never charged to the guard.
+          A quote more than {r.onlineTolerancePct}% above the online price needs a reason. Uniforms and equipment are never charged to the guard.
         </p>
       </PageHead>
 
@@ -345,6 +351,7 @@ export function PurchasingView() {
           </button>
         ))}
       </div>
+      {tab === 'requests' && !buy && isProc(data.roles) && <RestockAll data={data} onBuyMore={setBuy} />}
       {tab === 'requests' && <Requests data={data} form={newReq} setForm={setNewReq} buy={buy} onBuyDone={() => setBuy(null)} />}
       {tab === 'suppliers' && <Suppliers data={data} />}
       {tab === 'store' && <><Store data={data} onBuyMore={(b) => { setBuy(b); setTab('requests'); }} /><WarrantyClaimsSection source="stock" /></>}
@@ -518,7 +525,7 @@ function Requests({ data, form, setForm, buy, onBuyDone }: { data: PurBoard; for
       )}
       {(form || buy) && (
         <Drawer
-          title={buy ? `Buy more: ${buy.item}` : 'New purchase'}
+          title={buy ? (buy.lines.length === 1 ? `Buy more: ${buy.lines[0].item}` : `Restock ${buy.lines.length} store items`) : 'New purchase'}
           sub="Procurement collects the quotes and checks the online price after you raise it."
           onClose={() => {
             setForm(false);
@@ -526,7 +533,7 @@ function Requests({ data, form, setForm, buy, onBuyDone }: { data: PurBoard; for
           }}
         >
           <NewRequest
-            key={buy ? `${buy.companyId}:${buy.stockItemId}` : 'new'}
+            key={buy ? `${buy.companyId}:${buy.lines.map((l) => l.stockItemId).join(',')}` : 'new'}
             data={data}
             initial={buy}
             onDone={() => {
@@ -704,7 +711,7 @@ function RequestDetail({ r: row, data }: { r: ReqRow; data: PurBoard }) {
 
       <section className="bz-sec">
         <h3>Items</h3>
-        <div className="table-wrap">
+        <div className="table-wrap" tabIndex={0}>
           <table className="table">
             <thead>
               <tr>
@@ -1102,7 +1109,7 @@ function RequestDetail({ r: row, data }: { r: ReqRow; data: PurBoard }) {
               <input className="input" placeholder="Invoice amount" inputMode="decimal" value={inv.amount} onChange={(e) => setInv({ ...inv, amount: e.target.value })} />
             </F>
             {r.chosenOnline == null && (
-              <F label="e-Invoice UUID" span>
+              <><F label="e-Invoice UUID" span>
                 <input
                   className="input"
                   placeholder="e-Invoice UUID (MyInvois)"
@@ -1110,6 +1117,7 @@ function RequestDetail({ r: row, data }: { r: ReqRow; data: PurBoard }) {
                   onChange={(e) => setInv({ ...inv, eInvoiceUuid: e.target.value })}
                 />
               </F>
+              <EInvoiceScan onValue={(uuid) => setInv((cur) => ({ ...cur, eInvoiceUuid: uuid }))} /></>
             )}
           </div>
           <div className="bz-actions">
@@ -1154,15 +1162,15 @@ function NewRequest({ data, onDone, initial }: { data: PurBoard; onDone: () => v
   const act = useAction();
   const companies = data.raiseFor.length ? data.raiseFor : companiesOf(data);
   const [companyId, setCompanyId] = useState(initial?.companyId ?? companies[0]?.id ?? '');
-  const [title, setTitle] = useState(initial ? `Restock ${initial.item}` : '');
+  const [title, setTitle] = useState(initial ? (initial.lines.length === 1 ? `Restock ${initial.lines[0].item}` : `Restock ${initial.lines.length} store items`) : '');
   const [category, setCategory] = useState<PurCategory>('UNIFORM');
   // choice: the picked store item ('stk:<id>' or 'sku:<id>'); stockItemId only when it is the company's own store item.
   const blank = { item: '', stockItemId: '', choice: '', qty: '', unitPrice: '' };
-  const [lines, setLines] = useState<(typeof blank)[]>([
-    initial
-      ? { item: initial.item, stockItemId: initial.stockItemId, choice: `stk:${initial.stockItemId}`, qty: initial.qty == null ? '' : String(initial.qty), unitPrice: initial.unitPrice == null ? '' : String(initial.unitPrice) }
-      : blank,
-  ]);
+  const [lines, setLines] = useState<(typeof blank)[]>(
+    initial?.lines.length
+      ? initial.lines.map((l) => ({ item: l.item, stockItemId: l.stockItemId, choice: `stk:${l.stockItemId}`, qty: l.qty == null ? '' : String(l.qty), unitPrice: l.unitPrice == null ? '' : String(l.unitPrice) }))
+      : [blank],
+  );
   // Fitri, 2 Dec 2026 ("why does the Store item dropdown have no options?"): the list comes from the server for the chosen
   // company: its own store, the Goodwill store (for those who may see it) and the item types in Items.
   const storeLoad = useLoad(() => (companyId ? api.purStoreItems(companyId) : Promise.resolve(null)), [companyId]);
@@ -1305,7 +1313,7 @@ function NewRequest({ data, onDone, initial }: { data: PurBoard; onDone: () => v
           <FlowChain flow={preview} compact />
         </section>
       )}
-      {initial && <p className="bz-note">Filled from the low-stock row. Check the quantity and price; nothing is bought until it is quoted and approved.</p>}
+      {initial && <p className="bz-note">Filled from the low-stock {initial.lines.length === 1 ? 'row' : 'rows'}. Check the quantity and price; nothing is bought until it is quoted and approved.</p>}
       <ErrorNotice error={act.error} />
       <div className="bz-form-foot">
         {initial && (
@@ -1998,6 +2006,42 @@ function SkuLink({ item, skus }: { item: PurBoard['stock'][number]['item']; skus
   );
 }
 
+const buyLine = (s: StockRow): BuyLine => ({ stockItemId: s.item.id, item: `${s.item.name}${s.item.size ? ` ${s.item.size}` : ''}`, qty: s.buyMore?.qty ?? null, unitPrice: s.item.unitCost ?? s.buyMore?.lastPrice ?? null });
+
+/**
+ * Audit fix B6 (Fauzan, 1 Dec 2026, "Let Prima fill it"): every store item at or below its reorder level, per company,
+ * goes into one purchase form at once with the suggested quantity and the last cost. Procurement checks it and raises
+ * it; nothing is bought by itself.
+ */
+function RestockAll({ data, onBuyMore }: { data: PurBoard; onBuyMore: (b: BuyMore) => void }) {
+  const low = data.stock.filter((s) => s.buyMore && !s.buyMore.onOrder);
+  const ids = [...new Set(low.map((s) => s.item.companyId))];
+  if (!ids.length) return null;
+  return (
+    <section className="panel" data-anchor="restock">
+      <div className="panel-head">
+        <h3>Restock</h3>
+      </div>
+      <div className="list">
+        {ids.map((id) => {
+          const rows = low.filter((s) => s.item.companyId === id);
+          return (
+            <div key={id} className="row" style={{ gap: 8, flexWrap: 'wrap', alignItems: 'center', padding: '6px 12px' }}>
+              <span>
+                {rows[0].companyName}: {rows.length} {rows.length === 1 ? 'item is' : 'items are'} at or below the reorder level
+                <div className="muted small">{rows.slice(0, 4).map((s) => `${s.item.name}${s.item.size ? ` ${s.item.size}` : ''} (${s.item.onHand})`).join(' · ')}{rows.length > 4 ? ' · …' : ''}. A blank price is typed in; the quotes set the real price.</div>
+              </span>
+              <button className="btn btn-sm btn-primary" onClick={() => onBuyMore({ companyId: id, lines: rows.map(buyLine) })}>
+                Restock all in one purchase ({rows.length})
+              </button>
+            </div>
+          );
+        })}
+      </div>
+    </section>
+  );
+}
+
 function Store({ data, onBuyMore }: { data: PurBoard; onBuyMore: (b: BuyMore) => void }) {
   const company = isStore(data.roles);
   // P91: Add and Import at the top of the Store tab, not under the follow-up lists.
@@ -2038,17 +2082,12 @@ function Store({ data, onBuyMore }: { data: PurBoard; onBuyMore: (b: BuyMore) =>
                   className="btn btn-sm"
                   title={s.buyMore.why}
                   onClick={() =>
-                    onBuyMore({
-                      companyId: s.item.companyId,
-                      stockItemId: s.item.id,
-                      item: `${s.item.name}${s.item.size ? ` ${s.item.size}` : ''}`,
-                      qty: s.buyMore!.qty,
-                      unitPrice: s.item.unitCost ?? null,
-                    })
+                    onBuyMore({ companyId: s.item.companyId, lines: [buyLine(s)] })
                   }
                 >
                   <ShoppingCartIcon size={14} aria-hidden="true" /> Buy more{s.buyMore.qty ? ` (${s.buyMore.qty})` : ''}
                 </button>
+                {s.buyMore.onOrder && <div className="muted small">Already in {s.buyMore.onOrder}</div>}
                 <div className="muted small">{s.buyMore.why}</div>
               </div>
             )}
@@ -2087,6 +2126,7 @@ function Store({ data, onBuyMore }: { data: PurBoard; onBuyMore: (b: BuyMore) =>
           </ul>
         </Card>
       )}
+      {isProc(data.roles) && <RestockAll data={data} onBuyMore={onBuyMore} />}
       <Card title="Stock" sub={`${data.stock.length} item${data.stock.length === 1 ? '' : 's'} in the store`} flush>
         {/* P107: the store's items as a data table (search, filters, sort, pages; a card per item on a phone). */}
         <DataTable

@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { api } from '../api';
 import { DataTable, type DtColumn, type DtFilter } from '../DataTable';
 import { saveFile } from '../save';
-import { Chip, Loading, dateLabel, useAction, useLoad } from '../ui';
+import { Chip, Loading, dateLabel, useAction, useLoad, statusWord } from '../ui';
 import { CentralAdminGuide } from './CentralAdminGuide';
 import { OpForm, type Field } from './ItPolicyPanel';
 
@@ -286,7 +286,7 @@ function ToolboxMeeting({ id, people }: { id: string; people: PickPerson[] }) {
       <strong>
         {data.title} · {data.bil}
       </strong>{' '}
-      <Chip tone={data.status === 'verified' ? 'ok' : data.status === 'submitted' ? 'info' : 'neutral'}>{MEETING_STATUS[data.status] ?? data.status}</Chip>
+      <Chip tone={data.status === 'verified' ? 'ok' : data.status === 'submitted' ? 'info' : 'neutral'}>{MEETING_STATUS[data.status] ?? statusWord(data.status)}</Chip>
       <div className="muted small">
         {data.packAt ? `Data setakat ${data.packAt.slice(0, 16).replace('T', ' ')}` : 'Pek status belum dibina'}
         {data.preparedBy ? ` · disediakan oleh ${data.preparedBy}` : ''}

@@ -70,6 +70,14 @@ export const PAID_LEAVE_STATUSES: readonly RosterStatus[] = ['AL', 'MC', 'HOSP']
 export const isDuty = (s: RosterStatus | null | undefined) => !!s && DUTY_STATUSES.includes(s);
 export const isOff = (s: RosterStatus | null | undefined) => !!s && OFF_STATUSES.includes(s);
 export const rosterDutyShift = (s: RosterStatus): 'D' | 'N' | null => (s === 'WORK_D' || s === 'RELIEF_D' ? 'D' : s === 'WORK_N' || s === 'RELIEF_N' ? 'N' : null);
+/** The coverage shift a duty fills: its own shift code (3 x 8 h, split shifts), else D or N from its status. */
+export const dayShiftCode = (d: Pick<RosterDay, 'planned'> & { shiftCode?: string | null }): string | null => (isDuty(d.planned) ? d.shiftCode || rosterDutyShift(d.planned) : null);
+/** A shift code: D, N or the site's own (M, A, S1 ...): a capital letter then up to 3 capitals or digits. */
+export const SHIFT_CODE = /^[A-Z][A-Z0-9]{0,3}$/;
+/** A night shift starts from 18:00 or before 05:00; D is always day and N always night. Night duties are WORK_N. */
+export const isNightShift = (s: { code: string; start: string }) => (s.code === 'N' ? true : s.code === 'D' ? false : s.start >= '18:00' || s.start < '05:00');
+/** Words for a shift code on findings: day, night or the site's own code. */
+export const shiftWords = (code: string) => (code === 'D' ? 'day' : code === 'N' ? 'night' : `shift ${code}`);
 
 /** One guard, one calendar date, at one site. A night duty belongs to the date it STARTS (never two days). */
 export interface RosterDay {
@@ -78,6 +86,11 @@ export interface RosterDay {
   postId: Id | null;
   date: IsoDate;
   planned: RosterStatus;
+  /**
+   * The coverage shift this duty fills when the site has more than a day and a night shift (3 x 8 h, split shifts;
+   * gap list fix 3, 3 Dec 2026). Missing means D for a day duty and N for a night duty.
+   */
+  shiftCode?: string | null;
   /** Set once the day is over; never overwrites planned. */
   actual: RosterStatus | null;
   plannedStart: IsoDateTime | null;
@@ -111,7 +124,8 @@ export type CoverageCalendar =
   | { kind: 'dates'; dates: IsoDate[] };
 
 export interface ShiftDefinition {
-  code: 'D' | 'N';
+  /** D (day) and N (night), or the site's own codes for more shifts a day: 3 x 8 h, split shifts (3 Dec 2026). */
+  code: string;
   /** HH:MM local; an end at or before the start ends the next day. */
   start: string;
   end: string;
@@ -161,15 +175,15 @@ export function coverageCoversDate(c: SiteCoverage, date: IsoDate): boolean {
 }
 
 /** Posts required per date and shift, and the month's total position-shifts. Never invents a second shift. */
-export function requiredCoverage(versions: SiteCoverage[], siteId: Id, month: string): { byDate: Record<IsoDate, { D: number; N: number }>; total: number } {
-  const byDate: Record<IsoDate, { D: number; N: number }> = {};
+export function requiredCoverage(versions: SiteCoverage[], siteId: Id, month: string): { byDate: Record<IsoDate, Record<string, number> & { D: number; N: number }>; total: number } {
+  const byDate: Record<IsoDate, Record<string, number> & { D: number; N: number }> = {};
   let total = 0;
   for (const d of monthDates(month)) {
     const c = coverageFor(versions, siteId, d);
-    const need = { D: 0, N: 0 };
-    if (c && coverageCoversDate(c, d)) for (const s of c.shifts) need[s.code] += s.posts;
+    const need: Record<string, number> & { D: number; N: number } = { D: 0, N: 0 };
+    if (c && coverageCoversDate(c, d)) for (const s of c.shifts) need[s.code] = (need[s.code] ?? 0) + s.posts;
     byDate[d] = need;
-    total += need.D + need.N;
+    for (const n of Object.values(need)) total += n;
   }
   return { byDate, total };
 }
@@ -177,6 +191,8 @@ export function requiredCoverage(versions: SiteCoverage[], siteId: Id, month: st
 export function coverageProblem(c: SiteCoverage): string | null {
   if (!c.reason.trim() || !c.documentRef.trim()) return 'A coverage change needs a reason and the contract document.';
   if (!c.shifts.length) return 'At least one shift is needed.';
+  if (c.shifts.length > 8) return 'At most 8 shifts a day.';
+  if (c.shifts.some((s) => !SHIFT_CODE.test(String(s.code ?? '')))) return 'A shift code is a capital letter, then up to 3 capitals or digits (D, N, M, S1).';
   if (new Set(c.shifts.map((s) => s.code)).size !== c.shifts.length) return 'Each shift code is used once.';
   if (c.shifts.some((s) => !Number.isInteger(s.posts) || s.posts < 1 || !/^\d\d:\d\d$/.test(s.start) || !/^\d\d:\d\d$/.test(s.end))) return 'Shift posts must be whole numbers and times HH:MM.';
   if (!Number.isInteger(c.minActive) || c.minActive < 0) return 'Minimum active guards must be a whole number.';
@@ -250,7 +266,7 @@ export interface RosterCheckInput {
   normalHoursPerDay: number;
   evidence: ComplianceEvidence[];
   /** Approved contract deviations (OD/OGM, with a document) that allow other post counts on given dates. */
-  deviations?: { date: IsoDate; shift: 'D' | 'N'; posts: number; documentRef: string }[];
+  deviations?: { date: IsoDate; shift: string; posts: number; documentRef: string }[];
   /** Site break plan, for the "break after 5 hours" flag. */
   breakPlan?: BreakPlan | null;
 }
@@ -280,12 +296,14 @@ export function checkRoster(i: RosterCheckInput): { findings: RosterFinding[]; c
 
   // Coverage: exactly the contracted posts, no more and no fewer, unless an approved deviation exists.
   for (const d of dates) {
-    for (const sh of ['D', 'N'] as const) {
+    const onDate = i.days.filter((x) => x.date === d && isDuty(x.planned));
+    const codes = [...new Set([...Object.keys(need.byDate[d]), ...onDate.map((x) => dayShiftCode(x)!)])];
+    for (const sh of codes) {
       const dev = i.deviations?.find((x) => x.date === d && x.shift === sh && x.documentRef.trim());
-      const want = dev ? dev.posts : need.byDate[d][sh];
-      const have = i.days.filter((x) => x.date === d && isDuty(x.planned) && rosterDutyShift(x.planned) === sh).length;
-      if (have < want) add('block', 'UNCOVERED', null, d, `${want - have} ${sh === 'D' ? 'day' : 'night'} post(s) not covered.`);
-      if (have > want) add('block', 'OVER_COVERAGE', null, d, `${have - want} ${sh === 'D' ? 'day' : 'night'} duty(ies) above the contract; needs a contract change from the OD/OGM.`, 'OD_OGM');
+      const want = dev ? dev.posts : (need.byDate[d][sh] ?? 0);
+      const have = onDate.filter((x) => dayShiftCode(x) === sh).length;
+      if (have < want) add('block', 'UNCOVERED', null, d, `${want - have} ${shiftWords(sh)} post(s) not covered.`);
+      if (have > want) add('block', 'OVER_COVERAGE', null, d, `${have - want} ${shiftWords(sh)} duty(ies) above the contract; needs a contract change from the OD/OGM.`, 'OD_OGM');
     }
   }
 
@@ -989,7 +1007,7 @@ export interface DutyLedgerLine {
   homeSiteId: Id | null;
   costSiteId: Id;
   date: IsoDate;
-  shift: 'D' | 'N' | null;
+  shift: string | null;
   plannedStart: IsoDateTime | null;
   plannedEnd: IsoDateTime | null;
   actualStart: IsoDateTime | null;

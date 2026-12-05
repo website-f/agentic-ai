@@ -1,5 +1,6 @@
 import { Select } from '../SearchSelect';
 import {ItPurchaseDecision} from './ItPurchaseDecision';
+import { ItSitePhonesPanel } from './SitePhones';
 import { WarrantyClaimsSection } from './Warranty';
 import { ProblemReportsSection } from './ReportProblem';
 import {WebTicketReview,WebTicketHistory} from './WebTicketReview';
@@ -30,6 +31,7 @@ import { IT_PRIORITY_HELP, IT_TICKET_PRIORITIES, type ProofInput } from '@prima/
 import { ItPolicyPanel } from './ItPolicyPanel';
 import { ProofPicker } from './Proof';
 import { RecordPrimaConfirm, ServiceReport, TicketPolicyFacts, TicketPolicyTools } from './ItPolicies';
+import { takeScreenTab } from '../screenTarget';
 
 /**
  * IT (Fauzan, 27 Oct 2026). IT runs the full lifecycle of IT and electronic assets: request, purchase, receive and tag,
@@ -89,7 +91,9 @@ export function ItView() {
   const { me } = useApp();
   const { data, error } = useLoad(() => api.itBoard(), []);
   // P121: the tab can come from a link (#it/mine). A tab this person does not have opens their first tab instead.
-  const [tab, setTab] = useRouteTab<Tab | 'start'>('start', LINK_TABS);
+  // Upstream (#243): a Home to-do line may also name the tab to open on (takeScreenTab, read once); a #it/<tab> link still wins.
+  const [asked] = useState(() => takeScreenTab<Tab>('it'));
+  const [tab, setTab] = useRouteTab<Tab | 'start'>(asked ?? 'start', LINK_TABS);
   if (error) return <ErrorNotice error={error} />;
   if (!data) return <Loading what="IT" />;
   const k = data.kpis;
@@ -270,7 +274,7 @@ export function ItView() {
             <Team data={data} />
           </>
         )}
-        {current === 'systems' && <>{manualItVisible(me.user)&&<ItManualPanel mode="systems"/>}<Systems data={data} /></>}
+        {current === 'systems' && <>{manualItVisible(me.user)&&<ItManualPanel mode="systems"/>}<Systems data={data} />{((me.user.department === 'it' && ['manager', 'lead'].includes(me.user.itRole ?? '')) || me.user.opsTier === 'ceo') && <ItSitePhonesPanel />}</>}
         {current === 'assets' && <>{manualItVisible(me.user)&&<ItManualPanel mode="assets" extra={<ImportButton kind="itAsset" label="Import IT equipment from file" />}/>}<Assets data={data} staff={staff} /><WarrantyClaimsSection source="it_asset" /></>}
         {current === 'purchases' && <Purchases data={data} staff={staff} />}
         {current === 'maintenance' && <><Maintenance data={data} staff={staff} /><ItOperations mode="inspection"/></>}
@@ -405,7 +409,7 @@ function AssetDrawer({ row: r, staff, manager, onClose }: { row: AssetRow; staff
             items={[
               ['Status', <Chip key="s" tone={STATUS[a.status][0]}>{STATUS[a.status][1]}</Chip>],
               ['With', a.assignedTo ?? a.location],
-              ['Bought', a.boughtOn ? dateLabel(a.boughtOn) : 'Unknown — no purchase date recorded'],
+              ['Bought', a.boughtOn ? dateLabel(a.boughtOn) : 'Unknown, no purchase date recorded'],
               ['Warranty to', a.warrantyTo ? dateLabel(a.warrantyTo) : 'Not recorded'],
               ['Legacy/general check (not health inspection)', a.lastCheckedOn ? dateLabel(a.lastCheckedOn) : 'Not recorded'],
               ...(a.nextServiceOn ? ([['Next service', dateLabel(a.nextServiceOn)]] as [string, string][]) : []),
@@ -1011,7 +1015,7 @@ type OnboardRow = NonNullable<ItBoard['onboarding']>[number];
 const onboardOrg = (o: OnboardRow) => (manualRecord(o.item) && !manualRecord(o.item)?.companyId ? `${manualRecord(o.item)?.unitLabel || 'Unlinked organization'} (not verified)` : o.ownerName);
 /** A joiner's or leaver's state chip: its tone and words. */
 function onboardState(o: OnboardRow): [Parameters<typeof Chip>[0]['tone'], string] {
-  return [o.late ? 'crit' : o.soon ? 'warn' : o.open ? 'info' : 'ok', o.open ? (o.late ? `${o.open} late` : `${o.open} to do`) : 'All steps recorded — not independently checked'];
+  return [o.late ? 'crit' : o.soon ? 'warn' : o.open ? 'info' : 'ok', o.open ? (o.late ? `${o.open} late` : `${o.open} to do`) : 'All steps recorded, not independently checked'];
 }
 /** P107: joining and leaving as a table (DataTable); a row opens its checklist. */
 const ONBOARD_COLUMNS: DtColumn<OnboardRow>[] = [

@@ -20,6 +20,7 @@ import {
   autoReportCsv,
   autoReportPdf,
   missingMust,
+  partsToCheck,
   prefsOf,
   buildClientReport,
   buildCompanyReport,
@@ -107,7 +108,7 @@ export class AutoReportService {
     return !this.store.hasTable || (await this.store.hasTable('autoReports'));
   }
   private async need() {
-    if (!(await this.installed())) throw new BadRequest('Monthly reports made by Prima are not installed in this database yet (module auto-reports-v1).');
+    if (!(await this.installed())) throw new BadRequest('Monthly reports made by Prima are not switched on yet. Ask IT (module auto-reports-v1).');
   }
   /** The month the reports are for: the month just ended, once the make day has come. */
   month(): string | null {
@@ -225,6 +226,8 @@ export class AutoReportService {
   }
   /** The weekly reports this sign-in makes: the same owners as the monthly ones, and the weekly group report for the CEO. */
   private async weeklyTargets(u: User): Promise<Target[]> {
+    // Fauzan, 2 Dec 2026 (preset numbers, item 6: "Rpt make it once a month"): Prima makes reports once a month only.
+    if (!RULES.autoReportsWeekly.value.on) return [];
     const out: Target[] = [];
     const defs = await this.weeklyDefs();
     const isMaker = this.maker(u) || isGroupLeader(u);
@@ -455,7 +458,7 @@ export class AutoReportService {
   async view(u: User, i: Record<string, unknown>) {
     const r = await this.one(u, i.id);
     const layout = await this.layoutOf(r.defId);
-    return { ...this.row(r, await this.owns(u, r)), sectionsList: r.sections, history: r.history, noteMax: RULES.autoReports.value.noteMax, ownParts: !layout || layout.ownParts, maxOwn: RULES.autoReports.value.maxOwnParts };
+    return { ...this.row(r, await this.owns(u, r)), sectionsList: r.sections, ...partsToCheck(r.sections), history: r.history, noteMax: RULES.autoReports.value.noteMax, ownParts: !layout || layout.ownParts, maxOwn: RULES.autoReports.value.maxOwnParts };
   }
   private async patch(u: User, r: AutoReport, p: Partial<AutoReport>, note: string) {
     const at = this.now();

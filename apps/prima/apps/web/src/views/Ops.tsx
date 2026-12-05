@@ -60,10 +60,16 @@ export function OpsView() {
   const detailed = data.rows.filter((r) => r.hasDetail);
   return (
     <div className="page">
-      {data.reminders.map((r) => (
-        <p key={r.title} className="notice" data-tone={r.tone === 'crit' ? 'crit' : 'warn'}>
+      {data.reminders.map((r, i) => (
+        <p key={`${r.title}-${i}`} className="notice" data-tone={r.tone === 'crit' ? 'crit' : 'warn'}>
           <strong>{r.title}.</strong> {r.detail}{' '}
-          <button className="btn btn-sm" onClick={() => go({ view: 'sitehours' })}>
+          <button
+            className="btn btn-sm"
+            onClick={() => {
+              if (r.go.companyId) setCompanyId(r.go.companyId);
+              go(r.go.view === 'sitestock' ? { view: 'sitestock', siteId: r.go.siteId } : r.go.view === 'clients' ? { view: 'clients' } : { view: 'sitehours' });
+            }}
+          >
             Open
           </button>
         </p>
@@ -185,7 +191,7 @@ export function OpsView() {
 
       <div className="op-stack">
         <Card title="Shifts with no guard, next 7 days" sub="The company fills them; you chase" flush>
-          <div className="table-wrap">
+          <div className="table-wrap" tabIndex={0}>
             <table className="ro-heat op-sticky-first">
               <thead>
                 <tr>

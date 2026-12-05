@@ -25,7 +25,7 @@ const extra=JSON.parse(readFileSync(resolve(ROOT,'db/office-non-release.json'),'
 const pending=JSON.parse(readFileSync(resolve(ROOT,'db/office-pending.json'),'utf8')).modules;
 const fpSrc=readFileSync(resolve(ROOT,'apps/api/src/release-module-fingerprints.ts'),'utf8');
 const Q=JSON.parse(/export const FINGERPRINT_QUERY = (".*");/.exec(fpSrc)[1]);
-const FP=JSON.parse(/export const MODULE_FINGERPRINTS: Record<string, Record<string, string>> = ([\s\S]*);\s*$/.exec(fpSrc)[1]);
+const FP=JSON.parse(/export const MODULE_FINGERPRINTS: Record<string, Record<string, string>> = ([\s\S]*?\n});/.exec(fpSrc)[1]);
 const OUT=resolve(ROOT,'apps/api/src/office-module-allowances.ts');
 const snap=async(c)=>new Map((await c.query(Q)).rows.map(r=>[r.k,r.v]));
 // What a step leaves on release modules' entries: a changed release entry, or a policy or trigger added on a release table.

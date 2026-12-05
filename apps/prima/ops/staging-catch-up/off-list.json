@@ -225,6 +225,66 @@
     {
       "file": "db/modules/sql-posting-v1.sql",
       "sha256": "67b1d38baa7b3317f3bb7d79dc3f4cd1e4276e84652b65439907424245872e50"
+    },
+    {
+      "file": "db/modules/mc-panel-v1.sql",
+      "sha256": "5683b812a68e0d9c6577188b055d7b66cb04f5f442a373be576b25f4eaadb767"
+    },
+    {
+      "file": "db/modules/site-device-links-v1.sql",
+      "sha256": "460b731bd8e1ae1d737626dfa71b0014f0f3b0a358503831b120312c460cef73"
+    },
+    {
+      "file": "db/modules/site-log-lock-v1.sql",
+      "sha256": "bfabc484c2dd5c4c2d5533a9e51e13eb6a035545a8ab1a44bdaa940b57cc23db"
+    },
+    {
+      "file": "db/modules/group-lists-walls-v1.sql",
+      "sha256": "f5ec7aaa92c3177d677367d9b86ef07c7ba87539a4eff1b3a572e211c8ec9d06"
+    },
+    {
+      "file": "db/modules/location-holds-v1.sql",
+      "sha256": "ecc55807e3798d54c619a7bbcb16931b4a8064d223f209b18f9f1b5106e18c78"
+    },
+    {
+      "file": "db/modules/tender-brief-walls-v1.sql",
+      "sha256": "7419c25ff4bb8771b40f4b2c08c3908bb65c541ab3124e9de2fa61e8cb64ce5a"
+    },
+    {
+      "file": "db/modules/it-rent-price-v1.sql",
+      "sha256": "cf0638c6df2b6c901db54f2329a76f5df9a0e0460a3545acae292b9a5ae4d840"
+    },
+    {
+      "file": "db/modules/sign-in-checks-v1.sql",
+      "sha256": "a12e87953837a614f87154eec656b25d46383b5ff1e122b358a9408116fb9ad8"
+    },
+    {
+      "file": "db/modules/clocking-files-v1.sql",
+      "sha256": "8484af40187489fc724efe6aef7fa6c7fb42866f5f853d1a1b2b7ceeaa5831f9"
+    },
+    {
+      "file": "db/modules/company-job-pages-v1.sql",
+      "sha256": "12fd9cf3167b8520c6b668c9f30cb88bfee36471b0dfb04795baa7c17f364509"
+    },
+    {
+      "file": "db/modules/credit-templates-v1.sql",
+      "sha256": "d78c2f9391b10c9b2489c3c5adf5b620d2cbc44651c3c2af8e01b17541989417"
+    },
+    {
+      "file": "db/modules/site-runbooks-v1.sql",
+      "sha256": "00e529f32825306da4358c6e38900095cdada51f25b788fb420b70d41e7e43c6"
+    },
+    {
+      "file": "db/modules/pay-formula-scopes-v1.sql",
+      "sha256": "90f4cc4037b95c9531622e1994d974fca670a9fbcac610abe21ee47c3aaa8050"
+    },
+    {
+      "file": "db/modules/fw-medical-v1.sql",
+      "sha256": "335295389d3c5e1ea0f90055a19962951bd683106c75034d2ca6c551e3b29622"
+    },
+    {
+      "file": "db/modules/duty-marks-v1.sql",
+      "sha256": "e6e18dc5afeb988a2273b64ad7a3414a65626d3c2c809b74ce6681b282d46f6b"
     }
   ],
   "heldBack": []

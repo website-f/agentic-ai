@@ -22,7 +22,7 @@ export function ConnectionCard({ serviceId, userId, adapter }: { serviceId: Serv
   const configured = state.configuration?.configuration === 'ConfiguredNotVerified';
   const status = state.failure ? 'Status unavailable' : state.phase === 'loadingConfiguration' ? 'Reading setup status'
     : state.evidence ? 'Verified for you at the time shown' : state.configuration?.configuration === 'NotConfigured' ? 'Not configured'
-    : configured ? 'Configured — check required' : 'Status not checked';
+    : configured ? 'Configured, check required' : 'Status not checked';
   const tone = state.failure ? 'crit' : state.evidence ? 'ok' : state.configuration?.configuration === 'NotConfigured' ? 'unknown' : 'warn';
   const Panel = adapter?.ProviderPanel;
   const panelCapability = adapter?.panelCapability;
@@ -38,7 +38,7 @@ export function ConnectionCard({ serviceId, userId, adapter }: { serviceId: Serv
       {!state.configuration?.resources.length ? <p>No approved resources are available to this account. Ask IT to check the current resource allowlist.</p> : <>
         <div className="field"><label className="label" htmlFor={`connection-${serviceId}-resource`}>Approved {serviceId === 'sharepoint' ? 'site' : 'resource'}</label>
         <select id={`connection-${serviceId}-resource`} className="select" value={state.selection?.resourceKey ?? ''} onChange={e => session.select(e.target.value)}>
-          <option value="">Choose — selection does not request metadata</option>
+          <option value="">Choose, selection does not request metadata</option>
           {state.configuration.resources.map(r => <option key={r.resourceKey} value={r.resourceKey}>{r.label}</option>)}
         </select></div>
         <div className="ix-actions"><button className="btn btn-primary" disabled={!state.selection || state.phase !== 'idle' || !state.configuration.capabilities.includes('checkAccess')} onClick={() => void session.checkAccess()}>Check my access</button></div>

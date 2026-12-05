@@ -1,5 +1,12 @@
-import { describe, expect, it } from 'vitest';
-import { MemoryStore, PrimaService, generateDataset, myt, planPeriod } from '../src';
+import { describe, expect, it, onTestFinished } from 'vitest';
+import { MemoryStore, PrimaService, RULES, generateDataset, myt, planPeriod } from '../src';
+
+// The pilot stand-ins are off since 2 Dec 2026; these tests switch them back on to check the switch still works.
+const withShortcuts = () => {
+  (RULES.pilot.value as { shortcuts: boolean }).shortcuts = true;
+  onTestFinished(() => void ((RULES.pilot.value as { shortcuts: boolean }).shortcuts = false));
+};
+
 
 // The IT plan (Fauzan, 28 Oct 2026), the working hours and the IT team's clock.
 const TODAY = '2026-10-28';
@@ -68,6 +75,7 @@ describe('Staff working hours and the IT team clock', () => {
 
 describe('Pilot phase 1: HR enters for IT staff, Finance pays, Merdeka Network', () => {
   it('lets HR enter a claim for an IT staff member, and the Finance Director pays it after the COO', async () => {
+    withShortcuts();
     const { svc, ds } = fresh();
     const hr = await svc.user('u-pwvsb-hr');
     const ex = await svc.user('u-it-ex2');

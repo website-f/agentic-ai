@@ -82,8 +82,12 @@ says the library is not installed.
 
 ## Not done
 
-- The online reader for what the rules miss (kind `assistant` in `AI_AGENT_KINDS`, USD 25 cap) is not built; the
-  helper is system-only now.
+- Built 2 Dec 2026: the online reader for what the rules miss (kind `assistant` in `AI_AGENT_KINDS`, USD 25 cap per
+  team a month; `packages/core/src/assistant-ai.ts`, `apps/api/src/assistant-ai.ts`, route `POST /api/assistant-ai`).
+  "Ask the online reader" shows when the rules could not tell the job or left a field empty. Only the person's words
+  go, with IC, phone, e-mail and long numbers taken out, and only the names of the person's jobs or the empty plain
+  fields (never a list of staff, sites, items or companies). Each value is checked against its field, fills only a gap,
+  is marked "online reader, check", and nothing is sent until the person presses Send. Metadata-only audit.
 - Approval steps and record forms beyond the jobs above open their own screen through the guide.
 
 ## Tests

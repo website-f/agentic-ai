@@ -4,6 +4,7 @@ import { createServer } from 'node:http';
 import { readFile, mkdir } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { pathToFileURL } from 'node:url';
+import { openScreen } from './browser-nav.cjs';
 const require = createRequire(import.meta.url);
 const { generateDataset, MemoryStore, PrimaService, myt } = require('../packages/core/dist');
 if (process.env.CI_SYNTHETIC_BROWSER !== 'true' || !process.env.PLAYWRIGHT_MODULE) throw Error('Synthetic browser opt-in required');
@@ -51,7 +52,7 @@ try {
     await page.reload();
     await page.getByRole('button', { name: /Saya setuju|I agree/ }).click({ timeout: 2500 }).catch(() => {});
     await page.getByRole('button', { name: 'EN', exact: true }).click({ timeout: 1000 }).catch(() => {});
-    await page.getByRole('button', { name: 'Guard pay', exact: true }).first().click();
+    await openScreen(page, 'Guard pay');
     await page.getByRole('button', { name: /^October 2026: Draft with the company/ }).first().click();
     const panel = page.locator('section').filter({ has: page.getByRole('heading', { name: 'How it is paid', exact: true }) });
     await panel.getByRole('heading', { name: 'How it is paid', exact: true }).waitFor();

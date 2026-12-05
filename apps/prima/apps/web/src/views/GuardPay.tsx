@@ -88,15 +88,76 @@ export function GuardPayView() {
       )}
       {!data.on && (
         <div className="notice" data-tone="warn">
-          The guard pay run is not switched on in this database yet. Nothing
-          can be prepared until the guard pay module is installed with
-          approval.
+          Guard pay is not switched on yet. Ask IT.
         </div>
       )}
       <ConsentLetters />
       <Runs data={data} onOpen={setOpen} />
+      <SharedOfficers />
       {open && <RunDrawer runId={open} onClose={() => setOpen(null)} />}
     </div>
+  );
+}
+
+/** Shared patrol officers (rule OPS-SHARED-PAY): each company's share of the officer's pay by its guards in the month. */
+function SharedOfficers() {
+  const [period, setPeriod] = useState<string | null>(null);
+  const { data } = useLoad(() => api.sharedOfficerPay(period), [period]);
+  if (!data || !data.officers.length) return null;
+  return (
+    <section className="panel" data-shared-officers data-anchor="shared-officers">
+      <div className="panel-head">
+        <h3>Shared patrol officers</h3>
+        <Named label="Month"><input className="input" type="month" style={{ maxWidth: 170 }} aria-label="Shared officers month" value={data.period} onChange={(e) => setPeriod(e.target.value || null)} /></Named>
+      </div>
+      <Help className="muted small">The home company pays the officer. Each other company owes its share, split by its guards under the officer that month.</Help>
+      <div className="list">
+        {data.officers.map((o) => (
+          <div key={o.userId} className="list-item" style={{ flexDirection: "column", alignItems: "stretch", gap: 4 }}>
+            <div>
+              <strong>{o.name}</strong> <span className="muted small">paid by {o.home}{o.salary != null ? `, ${rm(o.salary)} (${o.basis})` : o.basis === "none" ? ", no pay known yet" : ""}</span>
+            </div>
+            {o.shares.map((x) => (
+              <div key={x.companyId} className="small">
+                {x.company}: {x.guards} guard{x.guards === 1 ? "" : "s"}, {x.pct}%{x.amount != null ? ` = ${rm(x.amount)}` : ""}
+                {x.owesHome ? ` (owed to ${o.home})` : ""}
+                {x.recharged ? (
+                  <> <Chip tone="ok">recharged, {x.recharged.sqlRef}</Chip></>
+                ) : data.canRecord && x.owesHome && (x.amount ?? 0) > 0 ? (
+                  <ShareRecharge period={data.period} officerId={o.userId} companyId={x.companyId} amount={x.amount!} />
+                ) : null}
+              </div>
+            ))}
+          </div>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+/** Item 11 (Fauzan, 3 Dec 2026): Finance records the share as the inter-company recharge; only the debit note number is typed. */
+function ShareRecharge({ period, officerId, companyId, amount }: { period: string; officerId: string; companyId: string; amount: number }) {
+  const act = useAction();
+  const [open, setOpen] = useState(false);
+  const [sqlRef, setSqlRef] = useState("");
+  if (!open)
+    return (
+      <button className="btn btn-ghost btn-sm" style={{ marginLeft: 6 }} data-record-recharge onClick={() => setOpen(true)}>
+        Record recharge
+      </button>
+    );
+  return (
+    <span className="row" style={{ gap: 6, display: "inline-flex", marginLeft: 6 }}>
+      <input className="input" style={{ maxWidth: 200 }} aria-label="SQL Account debit note number" placeholder="Debit note number in SQL Account" value={sqlRef} onChange={(e) => setSqlRef(e.target.value)} />
+      <button
+        className="btn btn-primary btn-sm"
+        disabled={act.busy || sqlRef.trim().length < 3}
+        onClick={() => act.run(() => api.recordSharedOfficerRecharge({ period, officerId, companyId, sqlRef }), `Recorded: ${rm(amount)} recharged.`).then((r) => { if (r !== undefined) setOpen(false); })}
+      >
+        Save {rm(amount)}
+      </button>
+      <ErrorNotice error={act.error} />
+    </span>
   );
 }
 
@@ -437,7 +498,7 @@ function RunBody({
                 : `JA sent ${dateTimeLabel(data.ja.receivedAt)} · ${data.ja.status} · company totals only (upload JA's salary file to check each guard)`}
             </span>
           </div>
-          <div className="table-wrap">
+          <div className="table-wrap" tabIndex={0}>
             <table>
               <thead>
                 <tr>
@@ -865,6 +926,7 @@ function LineEdit({ runId, line, onChanged }: { runId: string; line: GuardPayLin
   const [label, setLabel] = useState("");
   const [amount, setAmount] = useState("");
   const [uniformNo, setUniformNo] = useState("");
+  const [disciplineId, setDisciplineId] = useState("");
   const extra = line.items.filter((x) => x.kind === "extra").map((x) => ({ label: x.label, amount: x.amount }));
   const save = async (patch: Parameters<typeof api.setGuardPayLine>[2], msg: string) => {
     if (await act.run(() => api.setGuardPayLine(runId, line.personId, patch), msg)) onChanged();
@@ -913,10 +975,20 @@ function LineEdit({ runId, line, onChanged }: { runId: string; line: GuardPayLin
           <option value="4">4th uniform (guard pays)</option>
           <option value="5">5th uniform (guard pays)</option>
         </select></Named>
+        {(line.penaltyRecords?.length ?? 0) > 0 && (
+          <Named label="Penalty for discipline record"><select className="input" style={{ maxWidth: 260 }} aria-label="Penalty for discipline record" value={disciplineId} onChange={(e) => setDisciplineId(e.target.value)}>
+            <option value="">Not a penalty</option>
+            {line.penaltyRecords!.map((r) => (
+              <option key={r.id} value={r.id}>
+                {r.date} {r.step.replace(/_/g, " ").toLowerCase()}: {r.note}
+              </option>
+            ))}
+          </select></Named>
+        )}
         <button
           className="btn btn-sm"
           disabled={act.busy || !label.trim() || !amount.trim()}
-          onClick={() => save({ extra: [...extra, { label: label.trim(), amount: Number(amount), uniformNo: uniformNo ? Number(uniformNo) : undefined }] }, "Item added. The COO sees it flagged.")}
+          onClick={() => save({ extra: [...extra, { label: label.trim(), amount: Number(amount), uniformNo: uniformNo ? Number(uniformNo) : undefined, disciplineId: disciplineId || undefined }] }, "Item added. The COO sees it flagged.")}
         >
           Add
         </button>
@@ -1420,9 +1492,8 @@ export function GuardAdvancesView() {
       <div className="page-head">
         <h1>Wage advances</h1>
         <Help className="muted">
-          Usually paid on the 20th to the guard's bank account or e-wallet. The OM sets the amount and date for one guard or for a site, zone or
-          region; the Operations Director (private sites) or the OGM (government sites) approves once, and any change needs one more approval. The
-          month's pay takes it back. An advance may not be more than last month's wages (EA s.22).
+          Paid on the {data.payDay}th to the guard's bank account or e-wallet. The OM picks {data.amounts.map((x) => `RM${x}`).join(", ")} for one guard or many; the OD
+          or OGM approves, and the month's pay takes it back.
         </Help>
         <div className="row" style={{ marginTop: 8 }}>
           <SopHelp id="pay-wage-advance" />
@@ -1430,8 +1501,8 @@ export function GuardAdvancesView() {
       </div>
       {!data.primaPays && (
         <div className="notice" data-tone="info">
-          Trial: the JA Group app still pays guards, so advances here are not paid from Prima. The trial pay run still takes approved advances back
-          so the figures can be compared.
+          The JA Group app still pays the month's wages. Finance pays the advances on the {data.payDay}th and records each one here; JA takes them back
+          in the month's pay.
         </div>
       )}
       {!data.on && (
@@ -1463,12 +1534,12 @@ export function GuardAdvancesView() {
 
 function AdvanceForm({ data, onDone }: { data: GuardAdvanceBoard; onDone: () => void }) {
   const act = useAction();
-  const [basis, setBasis] = useState<"guard" | "site" | "zone" | "region">("site");
+  const [basis, setBasis] = useState<"company" | "guard" | "site" | "zone" | "region">("company");
   const [ref, setRef] = useState("");
   const [amount, setAmount] = useState("");
-  const [payOn, setPayOn] = useState(`${data.period}-${data.payDay}`);
+  const [period, setPeriod] = useState(data.period);
   const [reason, setReason] = useState("");
-  const choices = basis === "guard" ? data.choices.guards : basis === "site" ? data.choices.sites : basis === "zone" ? data.choices.zones : data.choices.regions;
+  const choices = basis === "guard" ? data.choices.guards : basis === "site" ? data.choices.sites : basis === "zone" ? data.choices.zones : basis === "region" ? data.choices.regions : [];
   return (
     <section className="panel">
       <div className="panel-head">
@@ -1476,28 +1547,38 @@ function AdvanceForm({ data, onDone }: { data: GuardAdvanceBoard; onDone: () => 
       </div>
       <div className="row" style={{ gap: 6, flexWrap: "wrap" }}>
         <Named label="For"><select className="input" style={{ maxWidth: 140 }} aria-label="For" value={basis} onChange={(e) => { setBasis(e.target.value as typeof basis); setRef(""); }}>
+          <option value="company">All guards</option>
           <option value="guard">One guard</option>
           <option value="site">A site</option>
           <option value="zone">A zone (branch)</option>
           <option value="region">A region</option>
         </select></Named>
-        <Named label="Which"><Select className="input" style={{ maxWidth: 240 }} aria-label="Which" value={ref} onChange={(e) => setRef(e.target.value)}>
+        {basis !== "company" && (
+          <Named label="Which"><Select className="input" style={{ maxWidth: 240 }} aria-label="Which" value={ref} onChange={(e) => setRef(e.target.value)}>
+            <option value="">Pick…</option>
+            {choices.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.name}
+              </option>
+            ))}
+          </Select></Named>
+        )}
+        <Named label="Amount each"><select className="input" style={{ maxWidth: 120 }} aria-label="Amount each" value={amount} onChange={(e) => setAmount(e.target.value)}>
           <option value="">Pick…</option>
-          {choices.map((c) => (
-            <option key={c.id} value={c.id}>
-              {c.name}
+          {data.amounts.map((x) => (
+            <option key={x} value={x}>
+              RM{x}
             </option>
           ))}
-        </Select></Named>
-        <Named label="Amount each"><input className="input" style={{ maxWidth: 120 }} aria-label="Amount each" inputMode="decimal" placeholder="RM each" value={amount} onChange={(e) => setAmount(e.target.value)} /></Named>
-        <Named label="Pay date"><input className="input" type="date" style={{ maxWidth: 170 }} aria-label="Pay date" value={payOn} onChange={(e) => setPayOn(e.target.value)} /></Named>
+        </select></Named>
+        <Named label="Paid on"><input className="input" type="month" style={{ maxWidth: 170 }} aria-label="Advance month" value={period} onChange={(e) => setPeriod(e.target.value || data.period)} /></Named>
         <Named label="Reason"><input className="input" style={{ maxWidth: 240 }} aria-label="Reason" placeholder="Reason (optional)" value={reason} onChange={(e) => setReason(e.target.value)} /></Named>
         <button
           className="btn btn-primary btn-sm"
-          disabled={act.busy || !ref || !Number(amount)}
+          disabled={act.busy || (basis !== "company" && !ref) || !Number(amount)}
           onClick={async () => {
             const r = await act.run(
-              () => api.setGuardAdvances({ companyId: data.companyId, period: payOn.slice(0, 7), basis, ref, amount: Number(amount), payOn, reason }),
+              () => api.setGuardAdvances({ companyId: data.companyId, period, basis, ref, amount: Number(amount), reason }),
               "Advances set. They wait for the Operations Director or the OGM.",
             );
             if (r) {
@@ -1509,9 +1590,32 @@ function AdvanceForm({ data, onDone }: { data: GuardAdvanceBoard; onDone: () => 
           Set advances
         </button>
       </div>
-      <Help className="muted small">Guards with no bank account or e-wallet they can be paid into, or with an advance already this month, are skipped.</Help>
+      <Help className="muted small">
+        Paid on {dateLabel(`${period}-${String(data.payDay).padStart(2, "0")}`)}. Guards with no bank account or e-wallet, or with an advance already that month, are skipped.
+      </Help>
       <ErrorNotice error={act.error} />
     </section>
+  );
+}
+
+/** Finance records an approved advance as paid by the bank on the 20th, with the bank's reference. */
+function PayAdvance({ id, onPaid }: { id: string; onPaid: () => void }) {
+  const act = useAction();
+  const [bankRef, setBankRef] = useState("");
+  return (
+    <div className="row" style={{ gap: 6, flexWrap: "wrap" }}>
+      <Named label="Bank reference"><input className="input" style={{ maxWidth: 200 }} aria-label="Bank reference" value={bankRef} onChange={(e) => setBankRef(e.target.value)} /></Named>
+      <button
+        className="btn btn-primary btn-sm"
+        disabled={act.busy || !bankRef.trim()}
+        onClick={async () => {
+          if (await act.run(() => api.payGuardAdvance(id, { bankRef }), "Recorded as paid.")) onPaid();
+        }}
+      >
+        Record paid
+      </button>
+      <ErrorNotice error={act.error} />
+    </div>
   );
 }
 
@@ -1614,15 +1718,22 @@ function AdvanceList({ data, onChanged }: { data: GuardAdvanceBoard; onChanged: 
                     {f}
                   </div>
                 ))}
+                {a.can.pay && <PayAdvance id={a.id} onPaid={onChanged} />}
+                {a.paid && <div className="muted small">Paid {dateLabel(a.paid.paidOn)}, bank reference {a.paid.bankRef}, recorded by {a.paid.by}</div>}
                 {a.can.change && e && (
                   <div className="row" style={{ gap: 6, flexWrap: "wrap" }}>
-                    <Named label="New amount"><input className="input" style={{ maxWidth: 110 }} aria-label="New amount" inputMode="decimal" value={e.amount} onChange={(ev) => setEdit((x) => ({ ...x, [a.id]: { ...e, amount: ev.target.value } }))} /></Named>
-                    <Named label="New pay date"><input className="input" type="date" style={{ maxWidth: 170 }} aria-label="New pay date" value={e.payOn} onChange={(ev) => setEdit((x) => ({ ...x, [a.id]: { ...e, payOn: ev.target.value } }))} /></Named>
+                    <Named label="New amount"><select className="input" style={{ maxWidth: 110 }} aria-label="New amount" value={e.amount} onChange={(ev) => setEdit((x) => ({ ...x, [a.id]: { ...e, amount: ev.target.value } }))}>
+                      {data.amounts.map((x) => (
+                        <option key={x} value={x}>
+                          RM{x}
+                        </option>
+                      ))}
+                    </select></Named>
                     <Named label="Why it changes"><input className="input" style={{ maxWidth: 220 }} aria-label="Why it changes" placeholder="Why it changes" value={e.reason} onChange={(ev) => setEdit((x) => ({ ...x, [a.id]: { ...e, reason: ev.target.value } }))} /></Named>
                     <button
                       className="btn btn-sm"
                       disabled={act.busy || e.reason.trim().length < 3}
-                      onClick={() => done(() => api.changeGuardAdvance(a.id, { action: "change", amount: Number(e.amount), payOn: e.payOn, reason: e.reason }), a.status === "approved" ? "Changed. It needs one more approval." : "Changed.")}
+                      onClick={() => done(() => api.changeGuardAdvance(a.id, { action: "change", amount: Number(e.amount), reason: e.reason }), a.status === "approved" ? "Changed. It needs one more approval." : "Changed.")}
                     >
                       Save change
                     </button>
@@ -1732,12 +1843,12 @@ export function GuardLoansView() {
     <div className="page">
       <div className="page-head">
         <h1>Advances and loans</h1>
-        <p className="muted">
+        <Help className="muted">
           Each advance or loan has a limit, a purpose, a repayment period and the worker's signed agreement. HR records it, the Chief of Staff
           approves, then the CEO. Finance is told at each step, pays it out and watches what is owed. The guard pay run takes repayments only from
           these records, and all deductions together stay within half the month's wages (EA s.24(8)). The wage advance on the 20th is on its own
           screen. Exceptional guard cash support is additional pay, never a repayable loan or a wage deduction; use the separate manually approved DOA handover for that support.
-        </p>
+        </Help>
         <div className="row" style={{ marginTop: 8 }}>
           <SopHelp id="pay-advance-loan" />
         </div>
@@ -2014,7 +2125,7 @@ function JaGuardCheck({ g }: { g: JaGuards }) {
           : `All ${g.same} guard(s) match JA's salary file within RM1.`}
       </div>
       {g.differ.length > 0 && (
-        <div className="table-wrap">
+        <div className="table-wrap" tabIndex={0}>
           <table>
             <thead>
               <tr>

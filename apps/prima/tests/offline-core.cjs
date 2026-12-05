@@ -35,7 +35,7 @@ const {generateDataset,MemoryStore,PrimaService,demoPin,myt,AccessDenied}=requir
   if(id==='./duty-offline-context')return {dutyOfflineContext:parse};
   if(id==='./web-connectors')return {WebConnectors:class{}};
   if(id==='./arisha')return {IdentityToken:class{}};
-  if(id==='./auth')return {UserId:decorator};
+  if(id==='./auth')return {UserId:decorator,WebSessionId:decorator};
   return {};
  }});
  const forwarded=[];const port=new Proxy({}, {get:(_,method)=>(...args)=>{forwarded.push({method,body:args.at(-1)});return Promise.resolve()}});

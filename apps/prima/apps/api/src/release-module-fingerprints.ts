@@ -680,5 +680,12 @@ export const MODULE_OVERLAYS: Record<string, Record<string, string | null>> = {
  "db/modules/cos-cover-v1.sql": {
   "policy:company_run_links.run_links_cover_insert": "a,permissive,roles=public,using=none,check=748aca9f58944d176139d7c4e4fcce2a",
   "policy:company_run_links.run_links_cover_update": "w,permissive,roles=public,using=37daaa5e01236a840b577358d05ebe6e,check=748aca9f58944d176139d7c4e4fcce2a"
+ },
+ "db/modules/tender-brief-walls-v1.sql": {
+  "policy:tender_opportunities.tb_answer": "w,permissive,roles=public,using=c75394233d56bb3dbd0d7e22cb220ce8,check=654839ea85a6f203bc2c96cfce16b234",
+  "policy:tender_opportunities.tb_read": "r,permissive,roles=public,using=c75394233d56bb3dbd0d7e22cb220ce8,check=none"
+ },
+ "db/modules/pay-formula-scopes-v1.sql": {
+  "constraint:pay_formula_uses.pay_formula_uses_scope_known": "c,def=cf2fa3ad5ff12dc1e0527621fc09aa0d"
  }
 };

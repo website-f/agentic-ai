@@ -1,4 +1,4 @@
-import { hasOwnStaffRecord, isFinanceStaff, isGroupLeader, isHrDirector } from './access';
+import { hasOwnStaffRecord, isFinanceStaff, isGroupLeader, isHrDirector, pilotShortcuts, actsAsCoo } from './access';
 import { RULES } from './rules';
 import { registerRollout } from './rollouts';
 import type { User } from './types';
@@ -46,9 +46,9 @@ export function staffClockUser(user: User): boolean {
   return !user.integration && user.role !== 'guard' && user.role !== 'site_device' && hasOwnStaffRecord(user);
 }
 
-/** The Vice Chairman consents; the CEO stands in while the pilot rule is on (Fauzan, 28 Oct 2026). */
+/** The Vice Chairman consents; the CEO stood in only while the pilot stand-ins were on (off since 2 Dec 2026). */
 export function vcConsents(user: User): boolean {
-  return (user.role === 'pwvsb_officer' && user.leadership === 'vice_chairman') || (RULES.pilot.value.on && user.opsTier === 'ceo');
+  return (user.role === 'pwvsb_officer' && user.leadership === 'vice_chairman') || (pilotShortcuts() && user.opsTier === 'ceo');
 }
 
 /** Who may record a guard's papers in principle (the server then checks the company and area). */
@@ -63,7 +63,7 @@ export function staffPayRole(user: User): 'hr' | 'cos' | 'coo' | 'finance' | 'vi
   if (user.integration || user.role === 'guard' || user.role === 'site_device') return null;
   if (user.role === 'pwvsb_officer' && user.department === 'hr') return 'hr';
   if (isHrDirector(user)) return 'cos';
-  if (user.role === 'pwvsb_officer' && user.opsTier === 'coo') return 'coo';
+  if (user.role === 'pwvsb_officer' && actsAsCoo(user)) return 'coo';
   if (user.leadership === 'finance_director' || isFinanceStaff(user)) return 'finance';
   if (isGroupLeader(user) || user.role === 'company_manager') return 'view';
   return null;
@@ -72,7 +72,7 @@ export function staffPayRole(user: User): 'hr' | 'cos' | 'coo' | 'finance' | 'vi
 /** Who takes a step in the monthly staff payroll: HR, the HR Director, the COO, Finance's paying team, or the CEO standing in. */
 export function staffPayStepper(user: User): boolean {
   const r = staffPayRole(user);
-  return r === 'hr' || r === 'cos' || r === 'coo' || r === 'finance' || (!user.integration && RULES.pilot.value.on && user.opsTier === 'ceo');
+  return r === 'hr' || r === 'cos' || r === 'coo' || r === 'finance' || (!user.integration && pilotShortcuts() && user.opsTier === 'ceo');
 }
 
 // ---------- HR gaps of 23 Nov 2026 (Fauzan: "Do the gap") ----------

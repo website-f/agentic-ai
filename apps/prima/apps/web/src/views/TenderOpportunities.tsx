@@ -1,5 +1,6 @@
 import { Select } from '../SearchSelect';
 import { Help } from '../help';
+import { useApp } from '../App';
 import { useState } from "react";
 import { api } from "../api";
 import type {
@@ -19,6 +20,9 @@ import {
   useLoad,
 } from "../ui";
 import { Kpis } from '../kpis';
+import { Named } from '../named';
+import { TENDER_PAPER_LABEL, type ProofInput, type TenderPaperKind } from '@prima/core';
+import { ProofPicker } from './Proof';
 
 type Opp = TenderOpportunities["rows"][number];
 
@@ -50,8 +54,10 @@ export function TenderOpportunitiesPanel({
       </div>
       <Help className="muted small" style={{ margin: "0 0 8px" }}>
         {doa
-          ? "Record each tender or quotation found and set which companies enter it. Companies can also enter one themselves or tell you about one they found; that only informs you."
-          : "The Director Office lists what it found and may set your company to enter. You can also enter one yourself, or tell the Director Office about a tender or quotation you found or entered. No approval needed."}
+          ? data.canSetCompanies
+            ? "Record each tender or quotation found and set which companies enter it. Companies can also enter one themselves or tell you about one they found; that only informs you."
+            : "Record each tender or quotation found (the tender watcher's finds come from Tender sites below). Add the arahan petender you opened: Prima drafts the checklist, you check it, then share the brief. Every company gets the same brief at once and chooses by itself to enter or not; you see each answer."
+          : "The Director Office lists what it found and shares a brief with the checklist from the tender instructions. Your company chooses whether to enter, or says why not. You can also enter one yourself, or tell the Director Office about a tender or quotation you found or entered. No approval needed."}
       </Help>
       {doa && (
         <Kpis>
@@ -64,6 +70,10 @@ export function TenderOpportunitiesPanel({
           <Kpi
             label="Companies told you"
             value={data.rows.reduce((a, r) => a + r.informedByCompany, 0)}
+          />
+          <Kpi
+            label="Open, brief not shared"
+            value={open.filter((r) => r.kind === "TENDER" && !r.brief?.shared).length}
           />
         </Kpis>
       )}
@@ -138,9 +148,10 @@ function OppRow({
         ({r.foundBy}, {dateTimeLabel(r.foundAt)}){r.note ? ` · ${r.note}` : ""}
       </div>
       <div className="row" style={{ gap: 4, flexWrap: "wrap" }}>
-        {r.entries.length === 0 && (
+        {r.entries.length === 0 && (doa || !(r.passes ?? []).length) && (
           <Chip tone={r.closed ? "neutral" : "warn"}>
-            No company entering yet
+            {/* A company sees only its own answer, so it is never told about other companies. */}
+            {doa ? "No company entering yet" : "Your company has not answered yet"}
           </Chip>
         )}
         {r.entries.map((e) => (
@@ -153,8 +164,25 @@ function OppRow({
           </Chip>
         ))}
       </div>
+      {(r.passes ?? []).length > 0 && (
+        <div className="row" style={{ gap: 4, flexWrap: "wrap" }}>
+          {r.passes.map((p) => (
+            <Chip key={p.companyId} tone="neutral" title={`${p.by}, ${dateTimeLabel(p.at)}`}>
+              {p.companyName}: not entering ({p.reason})
+            </Chip>
+          ))}
+        </div>
+      )}
+      {doa && r.brief?.shared && data.companyCount > 0 && (
+        <div className="muted small">
+          Brief shared {dateTimeLabel(r.brief.shared.at)} by {r.brief.shared.by} ·{" "}
+          {r.entries.length + (r.passes ?? []).length} of {data.companyCount} companies answered
+        </div>
+      )}
+      <DocLinks docs={r.docLinks ?? []} title="Where to get the tender papers" />
+      <BriefPanel r={r} doa={doa} guide={data.tenderGuide} />
       <ErrorNotice error={act.error} />
-      {doa && !r.closed && r.canEnter.length > 0 && !pick && (
+      {doa && data.canSetCompanies && !r.closed && r.canEnter.length > 0 && !pick && (
         <button className="btn btn-sm" onClick={() => setPick(true)}>
           Set companies to enter
         </button>
@@ -204,19 +232,367 @@ function OppRow({
           </div>
         </div>
       )}
-      {!doa && mine && (
+      {!doa && mine && <EnterForm id={r.id} companyId={companyId!} tender={r.kind === 'TENDER'} />}
+      {!doa && companyId && (r.canPass ?? []).includes(companyId) && !(r.passes ?? []).some((p) => p.companyId === companyId) && (
+        <PassForm id={r.id} companyId={companyId} />
+      )}
+    </div>
+  );
+}
+
+/** Document links the tender watcher found (links only; the files stay on the buyer's site). */
+function DocLinks({ docs, title }: { docs: { name: string; url: string }[]; title: string }) {
+  if (!docs.length) return null;
+  return (
+    <div className="small" style={{ minWidth: 0, maxWidth: "100%" }}>
+      <span className="muted">{title}: </span>
+      {docs.map((d, i) => (
+        <span key={d.url}>
+          {i > 0 ? " · " : ""}
+          <a href={d.url} target="_blank" rel="noopener noreferrer" style={{ overflowWrap: "anywhere" }}>
+            {d.name}
+          </a>
+        </span>
+      ))}
+    </div>
+  );
+}
+
+/**
+ * The company enters. Fauzan, 1 Dec 2026: when the company manager enters a tender with a comment, that is also the
+ * decision to teruskan, so there is no second step; an admin executive's entry waits for the manager's decision.
+ */
+function EnterForm({ id, companyId, tender }: { id: string; companyId: string; tender: boolean }) {
+  const { me } = useApp();
+  const act = useAction();
+  const [note, setNote] = useState("");
+  const manager = me.user.role === "company_manager" && tender;
+  return (
+    <div className="field">
+      {manager && (
+        <Named label="Comment (also your decision to teruskan)">
+          <input
+            className="input"
+            aria-label="Entry comment"
+            value={note}
+            maxLength={300}
+            placeholder="For example: within our area, guards available"
+            onChange={(e) => setNote(e.target.value)}
+          />
+        </Named>
+      )}
+      <ErrorNotice error={act.error} />
+      <button
+        className="btn btn-sm"
+        disabled={act.busy}
+        onClick={() =>
+          act.run(
+            () => api.enterTenderOpportunity(id, [companyId], note),
+            manager && note.trim() ? "Entered, teruskan recorded. The Director Office is informed." : "Entered. The Director Office is informed.",
+          )
+        }
+      >
+        {manager && note.trim() ? "We are entering this: teruskan" : "We are entering this"}
+      </button>
+    </div>
+  );
+}
+
+/** A company says it is not entering, with the reason; the Director Office sees it (Fauzan, 1 Dec 2026). */
+function PassForm({ id, companyId }: { id: string; companyId: string }) {
+  const act = useAction();
+  const [open, setOpen] = useState(false);
+  const [reason, setReason] = useState("");
+  if (!open)
+    return (
+      <button className="btn btn-sm btn-ghost" onClick={() => setOpen(true)}>
+        We are not entering
+      </button>
+    );
+  return (
+    <div className="field">
+      <Named label="Why not (the Director Office sees this)">
+        <input
+          className="input"
+          value={reason}
+          maxLength={300}
+          placeholder="For example: outside our area, not enough guards"
+          onChange={(e) => setReason(e.target.value)}
+        />
+      </Named>
+      <ErrorNotice error={act.error} />
+      <div className="row" style={{ gap: 6 }}>
         <button
-          className="btn btn-sm"
-          disabled={act.busy}
-          onClick={() =>
-            act.run(
-              () => api.enterTenderOpportunity(r.id, [companyId!], ""),
-              "Entered. The Director Office is informed.",
-            )
-          }
+          className="btn btn-primary btn-sm"
+          disabled={act.busy || reason.trim().length < 3}
+          onClick={() => act.run(() => api.passTenderOpportunity(id, companyId, reason), "Answer sent to the Director Office.")}
         >
-          We are entering this
+          Send answer
         </button>
+        <button className="btn btn-ghost btn-sm" onClick={() => setOpen(false)}>
+          Cancel
+        </button>
+      </div>
+    </div>
+  );
+}
+
+type Facts = NonNullable<NonNullable<Opp["brief"]>["facts"]>;
+type Sums = NonNullable<Opp["brief"]>["sums"];
+const rm = (x: number) => `RM${x.toLocaleString("en-MY", { maximumFractionDigits: 2 })}`;
+
+/** The tender's facts and the buyer's own figures: budget, ceiling and floor price (Fauzan, 1 Dec 2026). */
+function FactsView({ f, sums }: { f: Facts; sums: Sums }) {
+  const lines = [
+    f.budgetTotal != null ? `Buyer's budget ${rm(f.budgetTotal)}${f.contractMonths ? ` for ${f.contractMonths} months` : ""} (${f.budgetSource})` : "No budget in the papers",
+    sums?.perMonth != null ? `about ${rm(sums.perMonth)} a month` : "",
+    sums?.perGuardMonth != null ? `about ${rm(sums.perGuardMonth)} per guard a month` : "",
+    f.ceilingPrice != null ? `Ceiling price ${rm(f.ceilingPrice)} ${f.priceUnit}` : "",
+    f.floorPrice != null ? `Floor price ${rm(f.floorPrice)} ${f.priceUnit}` : "",
+    sums?.posts ? `${f.dayPosts ?? 0} day and ${f.nightPosts ?? 0} night post(s)${f.shiftHours ? `, ${f.shiftHours}-hour shifts` : ""}, about ${sums.guards} guards with rest days` : "",
+    f.closesAt ? `closes at ${f.closesAt}` : "",
+    f.briefingOn ? `briefing ${dateLabel(f.briefingOn)}${f.briefingMandatory ? " (mandatory)" : ""}` : "",
+    f.siteVisitOn ? `site visit ${dateLabel(f.siteVisitOn)}${f.siteVisitMandatory ? " (mandatory)" : ""}` : "",
+    f.docsBy ? `documents by ${dateLabel(f.docsBy)}` : "",
+    f.mofCodes.length ? `MOF ${f.mofCodes.join(", ")}` : "",
+    f.kdnArea ? `KDN area ${f.kdnArea}` : "",
+    f.bumiputeraOnly ? "Bumiputera only" : "",
+  ].filter(Boolean);
+  return (
+    <div className="small">
+      {lines.join(" · ")}
+      <div className="muted">The buyer's own figures. Each company works out its own price for its bid.</div>
+    </div>
+  );
+}
+
+/** The Director Office keys in the tender's facts from the papers before sharing. */
+function FactsForm({ id, f }: { id: string; f: Facts | null }) {
+  const act = useAction();
+  const [open, setOpen] = useState(false);
+  const str = (v: number | null | undefined) => (v == null ? "" : String(v));
+  const [v, setV] = useState<Record<string, string | boolean>>({
+    budgetTotal: str(f?.budgetTotal),
+    budgetSource: f?.budgetSource ?? "",
+    ceilingPrice: str(f?.ceilingPrice),
+    floorPrice: str(f?.floorPrice),
+    priceUnit: f?.priceUnit ?? "RM per guard per month",
+    contractMonths: str(f?.contractMonths),
+    dayPosts: str(f?.dayPosts),
+    nightPosts: str(f?.nightPosts),
+    shiftHours: str(f?.shiftHours ?? 12),
+    closesAt: f?.closesAt ?? "",
+    briefingOn: f?.briefingOn ?? "",
+    briefingMandatory: f?.briefingMandatory ?? false,
+    siteVisitOn: f?.siteVisitOn ?? "",
+    siteVisitMandatory: f?.siteVisitMandatory ?? false,
+    docsBy: f?.docsBy ?? "",
+    mofCodes: (f?.mofCodes ?? []).join(", "),
+    kdnArea: f?.kdnArea ?? "",
+  });
+  if (!open)
+    return (
+      <button className="btn btn-sm" onClick={() => setOpen(true)}>
+        {f ? "Change the tender facts" : "Key in the tender facts (budget, ceiling and floor price)"}
+      </button>
+    );
+  const field = (k: string, label: string, type = "text") => (
+    <Named label={label}>
+      <input className="input" type={type} value={String(v[k] ?? "")} onChange={(e) => setV({ ...v, [k]: e.target.value })} />
+    </Named>
+  );
+  const tick = (k: string, label: string) => (
+    <label className="row" style={{ gap: 6 }}>
+      <input type="checkbox" checked={!!v[k]} onChange={(e) => setV({ ...v, [k]: e.target.checked })} />
+      {label}
+    </label>
+  );
+  return (
+    <div className="field">
+      {field("budgetTotal", "Buyer's budget for the whole term (RM)", "number")}
+      {field("budgetSource", "Where the budget is in the papers")}
+      {field("ceilingPrice", "Ceiling price given by the tender", "number")}
+      {field("floorPrice", "Floor price given by the tender", "number")}
+      {field("priceUnit", "Unit of the ceiling and floor")}
+      {field("contractMonths", "Contract months", "number")}
+      {field("dayPosts", "Day posts", "number")}
+      {field("nightPosts", "Night posts", "number")}
+      {field("shiftHours", "Shift hours", "number")}
+      {field("closesAt", "Closing time (HH:MM)")}
+      {field("briefingOn", "Briefing date", "date")}
+      {tick("briefingMandatory", "Briefing is mandatory")}
+      {field("siteVisitOn", "Site visit date", "date")}
+      {tick("siteVisitMandatory", "Site visit is mandatory")}
+      {field("docsBy", "Last day to get the documents", "date")}
+      {field("mofCodes", "MOF codes (6 digits, comma between)")}
+      {field("kdnArea", "KDN licence area")}
+      <ErrorNotice error={act.error} />
+      <div className="row" style={{ gap: 6 }}>
+        <button
+          className="btn btn-primary btn-sm"
+          disabled={act.busy}
+          onClick={async () => {
+            if (await act.run(() => api.setOpportunityFacts(id, v), "Tender facts saved.")) setOpen(false);
+          }}
+        >
+          Save facts
+        </button>
+        <button className="btn btn-ghost btn-sm" onClick={() => setOpen(false)}>
+          Cancel
+        </button>
+      </div>
+    </div>
+  );
+}
+
+const PAPER_KINDS: TenderPaperKind[] = ["ARAHAN", "IKLAN", "TEKNIKAL", "KEWANGAN", "HARGA", "TAKLIMAT", "PINDAAN", "PENGHANTARAN"];
+
+/**
+ * The Director Office's tender brief (Fauzan, 1 Dec 2026): the papers it opened, the checklist Prima drafted from the
+ * arahan petender and the Director Office checked, shared with every company at once.
+ */
+function BriefPanel({ r, doa, guide }: { r: Opp; doa: boolean; guide: TenderOpportunities["tenderGuide"] }) {
+  const act = useAction();
+  const [adding, setAdding] = useState(false);
+  const [kind, setKind] = useState<TenderPaperKind>("ARAHAN");
+  const [proof, setProof] = useState<ProofInput[]>([]);
+  const [remove, setRemove] = useState<string[]>([]);
+  const [label, setLabel] = useState("");
+  const [note, setNote] = useState("");
+  const [shareNote, setShareNote] = useState("");
+  const b = r.brief;
+  if (!b && !r.canBrief) return null;
+  return (
+    <div style={{ width: "100%", borderLeft: "3px solid var(--line, #ddd)", paddingLeft: 8 }}>
+      <div style={{ fontWeight: 600 }}>
+        Tender brief{" "}
+        {b?.shared ? <Chip tone="ok">Shared with every company</Chip> : <Chip tone="warn">Not shared yet</Chip>}
+      </div>
+      {b?.facts && <FactsView f={b.facts} sums={b.sums} />}
+      {b && b.papers.length > 0 && (
+        <div className="muted small">
+          Papers read:{" "}
+          {b.papers.map((p) => `${p.name} (${TENDER_PAPER_LABEL[p.kind]}${p.read ? "" : ", not readable: check by eye"})`).join(", ")}
+        </div>
+      )}
+      {b && b.checklist.length > 0 && (
+        <ol className="small" style={{ margin: "4px 0", paddingLeft: 20 }}>
+          {b.checklist.map((c) => (
+            <li key={c.id}>
+              {r.canBrief && (
+                <input
+                  type="checkbox"
+                  aria-label={`Remove ${c.label}`}
+                  title="Tick to remove"
+                  checked={remove.includes(c.id)}
+                  onChange={(e) => setRemove(e.target.checked ? [...remove, c.id] : remove.filter((x) => x !== c.id))}
+                />
+              )}{" "}
+              <strong>{c.label}</strong>
+              {c.needsDocument ? " (document)" : ""}
+              {c.detail ? <span className="muted"> · {c.detail}</span> : null}
+              {c.ref ? <span className="muted"> · {c.ref}</span> : null}
+            </li>
+          ))}
+        </ol>
+      )}
+      {b?.review && (
+        <div className="muted small">
+          Checked by {b.review.by}, {dateTimeLabel(b.review.at)}: {b.review.note}
+        </div>
+      )}
+      {b?.shared?.note ? <div className="muted small">Note to companies: {b.shared.note}</div> : null}
+      {b && guide.length > 0 && (
+        <details className="small">
+          <summary>Our tender guide (Panduan Kerja Tender): {guide.length} steps every company's bid follows</summary>
+          <ul style={{ margin: "4px 0", paddingLeft: 20 }}>
+            {guide.map((g) => (
+              <li key={g.code + g.label}>
+                {g.code} {g.label}
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
+      {doa && r.canBrief && <FactsForm id={r.id} f={b?.facts ?? null} />}
+      <ErrorNotice error={act.error} />
+      {doa && r.canBrief && !adding && (
+        <button className="btn btn-sm" onClick={() => setAdding(true)}>
+          Add tender papers
+        </button>
+      )}
+      {doa && r.canBrief && adding && (
+        <div className="field">
+          <Named label="Kind of paper">
+            <select className="select" value={kind} onChange={(e) => setKind(e.target.value as TenderPaperKind)}>
+              {PAPER_KINDS.map((k) => (
+                <option key={k} value={k}>
+                  {TENDER_PAPER_LABEL[k]}
+                </option>
+              ))}
+            </select>
+          </Named>
+          <ProofPicker site={null} refText="Tender" items={proof} onChange={setProof} documentsOnly required />
+          <div className="row" style={{ gap: 6 }}>
+            <button
+              className="btn btn-primary btn-sm"
+              disabled={act.busy || !proof.length}
+              onClick={async () => {
+                if (await act.run(() => api.addOpportunityPapers(r.id, kind, proof), "Papers read. Check the checklist.")) {
+                  setProof([]);
+                  setAdding(false);
+                }
+              }}
+            >
+              Read the papers
+            </button>
+            <button className="btn btn-ghost btn-sm" onClick={() => setAdding(false)}>
+              Cancel
+            </button>
+          </div>
+        </div>
+      )}
+      {doa && r.canBrief && b && b.checklist.length > 0 && (
+        <div className="field">
+          <Named label="Add a missing item (optional)">
+            <input className="input" value={label} maxLength={120} onChange={(e) => setLabel(e.target.value)} />
+          </Named>
+          <Named label="Note on your check">
+            <input className="input" value={note} maxLength={300} onChange={(e) => setNote(e.target.value)} />
+          </Named>
+          <button
+            className="btn btn-sm"
+            disabled={act.busy || note.trim().length < 3}
+            onClick={async () => {
+              if (
+                await act.run(
+                  () => api.reviewOpportunityChecklist(r.id, { remove, add: label.trim() ? [{ label }] : [], note }),
+                  "Checklist checked.",
+                )
+              ) {
+                setRemove([]);
+                setLabel("");
+                setNote("");
+              }
+            }}
+          >
+            Save my check
+          </button>
+        </div>
+      )}
+      {doa && r.canBrief && b?.review && (
+        <div className="field">
+          <Named label="Note to every company (optional)">
+            <input className="input" value={shareNote} maxLength={300} onChange={(e) => setShareNote(e.target.value)} />
+          </Named>
+          <button
+            className="btn btn-primary btn-sm"
+            disabled={act.busy}
+            onClick={() => act.run(() => api.shareOpportunityBrief(r.id, shareNote), "Shared with every company.")}
+          >
+            Share with every company
+          </button>
+        </div>
       )}
     </div>
   );
@@ -350,7 +726,11 @@ function RecordForm({
           placeholder="Briefing, site visit, conditions"
         />
       </label>
-      {doa ? (
+      {doa && !data.canSetCompanies ? (
+        <p className="muted small">
+          Shared on the list for every company. Each company chooses whether to enter it.
+        </p>
+      ) : doa ? (
         <div className="field">
           <span className="label">
             Companies to enter (you can also set them later)
@@ -444,15 +824,15 @@ export function TenderSourcesPanel() {
           </div>
         )}
       </div>
-      <p className="muted small" style={{ margin: "0 0 8px" }}>
-        Staff check each site and record what they saw. Where the Marketing
-        Manager or Deputy has read a site's terms and allowed it, the tender
-        watcher also reads its public pages once a day and lists the guarding
-        notices it finds (fixed rules, no AI). Prima never registers, fills
+      <Help className="muted small" style={{ margin: "0 0 8px" }}>
+        Staff check each site and record what they saw. Where the Director
+        Office has read a site's terms and allowed it, the tender watcher also
+        reads its public pages once a day, lists the guarding notices it finds
+        and the papers each notice links to (fixed rules, no AI). Prima never registers, fills
         forms or logs in to these sites. A page that could be read does not
         prove every tender or vendor invitation was seen; a failed or partly
         read page is checked again on the next sweep.
-      </p>
+      </Help>
       <Kpis>
         <Kpi label="Sites watched" value={data.summary.watched} />
         <Kpi label="Read by the watcher" value={data.summary.byWatcher} />
@@ -522,6 +902,8 @@ function SourceRow({
 }) {
   const [checking, setChecking] = useState(false);
   const [history, setHistory] = useState(false);
+  const [editing, setEditing] = useState(false);
+  const [pages, setPages] = useState("");
   const act = useAction();
   const last = r.checks[0];
   const tone = !last
@@ -595,6 +977,11 @@ function SourceRow({
               : `Earlier checks (${r.checks.length - 1})`}
           </button>
         )}
+        {canEdit && !editing && (
+          <button className="btn btn-ghost btn-sm" onClick={() => { setPages(r.urls.join("\n")); setEditing(true); }}>
+            Change pages
+          </button>
+        )}
         {canEdit && (
           <button
             className="btn btn-ghost btn-sm"
@@ -610,6 +997,29 @@ function SourceRow({
           </button>
         )}
       </div>
+      {editing && (
+        <div className="field">
+          <Named label="Pages to watch on this site (one web address a line, up to 6)">
+            <textarea className="input" rows={4} value={pages} onChange={(e) => setPages(e.target.value)} />
+          </Named>
+          <div className="muted small">A page on a new site needs that site's terms read again before the watcher reads it.</div>
+          <div className="row" style={{ gap: 6 }}>
+            <button
+              className="btn btn-primary btn-sm"
+              disabled={act.busy}
+              onClick={async () => {
+                const urls = pages.split(/\s+/).map((u) => u.trim()).filter(Boolean);
+                if (await act.run(() => api.updateTenderSource(r.id, { urls }), "Pages saved.")) setEditing(false);
+              }}
+            >
+              Save pages
+            </button>
+            <button className="btn btn-ghost btn-sm" onClick={() => setEditing(false)}>
+              Cancel
+            </button>
+          </div>
+        </div>
+      )}
       {checking && (
         <CheckForm
           id={r.id}
@@ -787,6 +1197,12 @@ function FindRow({
           </>
         )}
       </div>
+      <DocLinks docs={f.docs ?? []} title="Documents the watcher found on the notice" />
+      {(f.papers ?? []).length > 0 && (
+        <div className="muted small">
+          Papers the watcher read: {(f.papers ?? []).map((p) => `${p.name}${p.read ? "" : " (scanned: read by eye)"}`).join(", ")}. Recording it starts the brief with the checklist drafted from them.
+        </div>
+      )}
       <ErrorNotice error={act.error} />
       {canEdit && !mode && (
         <div className="row" style={{ gap: 6 }}>

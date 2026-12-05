@@ -121,7 +121,7 @@ export function CmsReadinessView() {
         <Kpi label="Connected" value={t.connected} note="Connections come later" />
       </Kpis>
       <section className="panel">
-        <div className="table-wrap">
+        <div className="table-wrap" tabIndex={0}>
           <table>
             <thead>
               <tr>

@@ -4,6 +4,7 @@
 // collection (S63-S74) and periodic office visits (S75-S84). One door: `act(user, op, input)`. Every step checks who
 // may take it here; the database module office-am-v1 adds the walls. Prima records; it never moves money, never
 // applies to a bank, and never makes a rent invoice number of its own.
+import { boardAnswer, boardBy, type BoardOnBehalf, type BoardWaiting } from './board-answer';
 import { actsAsOpsDirector, isOgm } from './ops-access';
 import { AccessDenied, GOV_OPS_COMPANY_ID, GROUP_EMPLOYER_ID, assetRole, isGroupLeader } from './access';
 import { BadRequest, NotFound, type ProofInput, type PrimaService } from './service';
@@ -736,7 +737,10 @@ export class OfficeAmService {
       ap.ad = step;
     } else if (pick.price > v.vcAbove && !ap.vc) {
       // D3 (Fauzan, 23 Nov 2026): one ladder for all Asset Management spending: the Vice Chairman consents above RM5,000.
-      if (!this.vc(user)) throw new BadRequest(`Above RM${v.vcAbove.toLocaleString('en-MY')} the Vice Chairman consents next.`);
+      // Batch 2 (1 Dec 2026): the CoS, the Deputy or HR may record the Vice Chairman's answer, never the Asset Director.
+      const rec = boardAnswer(user, ['vice_chairman'], i.onBehalf as BoardOnBehalf, this.today(), (ap.ad as { at: string }).at, `(above RM${v.vcAbove.toLocaleString('en-MY')} the Vice Chairman consents next)`);
+      if (rec && (ap.ad as { byId: Id }).byId === user.id) throw new BadRequest('You approved this as the Asset Director, so someone else records the consent.');
+      if (rec) Object.assign(step, { by: boardBy(user, rec), reason: rec.said, recorded: rec });
       ap.vc = step;
     } else if (pick.price > v.ceoAbove && !ap.ceo) {
       if (!this.ceo(user)) throw new BadRequest(`Above RM${v.ceoAbove.toLocaleString('en-MY')} the CEO approves.`);
@@ -1159,9 +1163,12 @@ export class OfficeAmService {
       const method = (DISPOSAL_METHODS as readonly string[]).includes(s(i.method, 30)) ? s(i.method, 30) : rep.method;
       ap.ad = { ...step, method };
     } else if (needVc && !ap.vc) {
-      if (!this.vc(user)) throw new BadRequest('The Vice Chairman consents next.');
-      if (i.decision === 'refuse') return this.save(user, r, { status: 'refused', d: { ...r.d, approvals: { ...ap, vc: step }, refused: step } }, 'refused', reason);
-      ap.vc = step;
+      // Batch 2 (1 Dec 2026): the CoS, the Deputy or HR may record the Vice Chairman's answer, never the Asset Director.
+      const rec = boardAnswer(user, ['vice_chairman'], i.onBehalf as BoardOnBehalf, this.today(), (ap.ad as { at: string }).at, '(the Vice Chairman consents next)');
+      if (rec && (ap.ad as { byId: Id }).byId === user.id) throw new BadRequest('You approved this as the Asset Director, so someone else records the consent.');
+      const vcStep = rec ? { ...step, by: boardBy(user, rec), reason: rec.said, recorded: rec } : step;
+      if (i.decision === 'refuse') return this.save(user, r, { status: 'refused', d: { ...r.d, approvals: { ...ap, vc: vcStep }, refused: vcStep } }, 'refused', reason);
+      ap.vc = vcStep;
     } else throw new BadRequest('Already approved.');
     const done = !!ap.ad && (!needVc || !!ap.vc);
     return this.save(user, r, { status: done ? 'approved' : 'for_approval', d: { ...r.d, approvals: ap, needVc } }, done ? 'approved' : 'approval_step', reason);
@@ -1972,12 +1979,31 @@ export class OfficeAmService {
     };
   }
 
+  /** Batch 2: office repairs and disposals waiting for the Vice Chairman, for the recorders' list (no access check here). */
+  async boardWaiting(): Promise<BoardWaiting[]> {
+    const rows = await this.all().catch(() => [] as OfficeAmRec[]);
+    const v = await this.values();
+    const out: BoardWaiting[] = [];
+    for (const r of rows) {
+      const ap = (r.d.approvals ?? {}) as Record<string, { at: string; byId: Id; reason?: string } | undefined>;
+      if (r.kind === 'repair' && !this.isBuy(r) && r.status === 'for_approval' && ap.ad && !ap.vc) {
+        const pick = r.d.pick as { contractor: string; price: number; byId: Id } | undefined;
+        if (pick && pick.price > v.repair.vcAbove) out.push({ kind: 'officeRepair', id: r.id, who: ['vice_chairman'], title: `Office repair ${r.ref}: ${pick.contractor} RM${pick.price.toLocaleString('en-MY')}`, detail: `Asset Director approved: ${ap.ad.reason ?? ''}`.slice(0, 200), since: ap.ad.at, canRefuse: false, notBy: [r.requesterId, pick.byId, ap.ad.byId].filter((x): x is Id => !!x) });
+      } else if (r.kind === 'disposal' && r.status === 'for_approval' && ap.ad && !ap.vc && r.d.needVc !== false) {
+        const rep = r.d.report as { method: string; nbv: number | null; outsideGroup: boolean; byId: Id } | undefined;
+        const needVc = !!rep && ((rep.nbv ?? 0) >= v.disposal.vcConsentNbv || rep.method === 'sale' || ((rep.method === 'donation' || rep.method === 'transfer') && rep.outsideGroup));
+        if (needVc) out.push({ kind: 'officeDisposal', id: r.id, who: ['vice_chairman'], title: `Disposal ${r.ref}: ${rep!.method}${rep!.nbv != null ? `, value RM${rep!.nbv.toLocaleString('en-MY')}` : ''}`, detail: `Asset Director approved: ${ap.ad.reason ?? ''}`.slice(0, 200), since: ap.ad.at, canRefuse: true, notBy: [r.requesterId, rep!.byId, ap.ad.byId].filter((x): x is Id => !!x) });
+      }
+    }
+    return out;
+  }
+
   async homeItems(user: User) {
     if (user.integration) return [];
     const b = await this.board(user).catch(() => null);
     if (!b) return [];
-    const go = { view: 'assets' as const };
-    const items: { tone: 'warn' | 'crit' | 'info'; tag: string; title: string; detail: string; go: { view: 'assets' | 'requests' } }[] = [];
+    const go = { view: 'assets' as const, tab: 'office' };
+    const items: { tone: 'warn' | 'crit' | 'info'; tag: string; title: string; detail: string; go: { view: 'assets' | 'requests'; tab?: string } }[] = [];
     const crit = b.records.filter((r) => r.kind === 'repair' && r.d.level === 'CRITICAL' && !['closed', 'paid'].includes(r.status));
     if (crit.length && (b.role === 'unit' || b.role === 'director' || b.role === 'office_head')) items.push({ tone: 'crit', tag: 'Penyelenggaraan', title: `${crit.length} kerosakan kritikal`, detail: crit.map((r) => r.ref).join(', '), go });
     if (b.alerts.length && (b.role === 'unit' || b.role === 'director')) items.push({ tone: 'warn', tag: 'Pejabat', title: `${b.alerts.length} perkara lewat sasaran`, detail: b.alerts.slice(0, 4).map((a) => `${a.ref} ${a.late}`).join('; '), go });

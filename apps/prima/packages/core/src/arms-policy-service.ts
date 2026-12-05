@@ -1645,6 +1645,19 @@ export class ArmsPolicyService {
         jacketsWarranty: jackets.filter((j) => j.d.warrantyEnd && daysBetween(today, String(j.d.warrantyEnd)) <= 90).map((j) => ({ id: j.id, ref: j.ref, warrantyEnd: j.d.warrantyEnd })),
         jacketInspectDays: jacketInspect,
         vaultsBlocked: mine(vaults as Vault[]).filter((v) => v.state === 'APPLYING').map((v) => ({ id: v.id, name: v.name })),
+        // Vault inspection due (Fauzan, 2 Dec 2026, preset numbers item 13: monthly): no inspection on record, or the
+        // last one older than the interval Arms Control keeps (rule ARMS-MAINT-DAYS vaultInspectDays).
+        vaultsInspectDue: (() => {
+          const every = m.vaultInspectDays;
+          if (!every) return [];
+          return mine(vaults as Vault[])
+            .filter((v) => v.state !== 'APPLYING')
+            .map((v) => {
+              const last = recs.filter((r) => r.kind === 'vaultInspect' && r.vaultId === v.id).map((r) => dateOf(r.at)).sort().pop() ?? null;
+              return { id: v.id, name: v.name, last, days: last ? daysBetween(last, today) : null };
+            })
+            .filter((v) => v.days === null || v.days >= every);
+        })(),
         // V14: this month's record per firearm (from November 2026): reminder from the 21st, red after the 28th.
         monthly: (() => {
           const month = today.slice(0, 7);

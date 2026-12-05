@@ -15,7 +15,7 @@ const count = (n: number | null) => (n == null ? 'Unknown' : String(n));
 function StageTable({ rows, empty }: { rows: Stage[]; empty: string }) {
   if (!rows.length) return <p className="muted">{empty}</p>;
   return (
-    <div className="table-wrap">
+    <div className="table-wrap" tabIndex={0}>
       <table>
         <thead>
           <tr>
@@ -50,7 +50,7 @@ function StageTable({ rows, empty }: { rows: Stage[]; empty: string }) {
 function QualityTable({ rows }: { rows: Quality[] }) {
   if (!rows.length) return <p className="muted">Nothing finished this month.</p>;
   return (
-    <div className="table-wrap">
+    <div className="table-wrap" tabIndex={0}>
       <table>
         <thead>
           <tr>

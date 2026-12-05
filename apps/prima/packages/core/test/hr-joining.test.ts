@@ -265,8 +265,8 @@ describe("Joining and leaving (slice 3B)", () => {
     expect((await svc.vacancyStep(cm, v.id, "close", "Hired")).status).toBe(
       "filled",
     );
-    // C2 (Fauzan, 11 Nov 2026): a central post raised by HR is signed by the CEO, no longer the HR Director; the CEO
-    // never approves a vacancy he raised.
+    // Fauzan, 2 Dec 2026 ("Yes hr director or cos"): a central post is signed by the HR Director (CoS or DCoS) after
+    // the CEO approves; the HR Administrator who raised it cannot sign.
     const hr = await svc.user("u-pwvsb-hr");
     const c = await svc.raiseVacancy(hr, {
       companyId: "pwvsb",
@@ -277,15 +277,15 @@ describe("Joining and leaving (slice 3B)", () => {
       payFrom: null,
       payTo: null,
     });
-    // The CEO's approval is also his signature: the post opens at once, and the HR Director cannot sign it.
-    const opened = await svc.vacancyStep(ceo, c.id, "ceo_approve", "Yes");
-    expect(opened.status).toBe("open");
-    expect(opened.head!.byId).toBe(ceo.id);
+    const approved = await svc.vacancyStep(ceo, c.id, "ceo_approve", "Yes");
+    expect(approved.status).toBe("waiting_head");
     expect(
-      (await svc.vacancies(await svc.user("u-cos"))).rows.find(
-        (r) => r.id === c.id,
-      )!.canSign,
+      (await svc.vacancies(ceo)).rows.find((r) => r.id === c.id)!.canSign,
     ).toBe(false);
+    const cos = await svc.user("u-cos");
+    const signed = await svc.vacancyStep(cos, c.id, "sign", "Signed for PWVSB");
+    expect(signed.status).toBe("open");
+    expect(signed.head!.byId).toBe(cos.id);
     await expect(
       svc.vacancies(await svc.user("u-it-ex3")),
     ).rejects.toBeInstanceOf(AccessDenied);

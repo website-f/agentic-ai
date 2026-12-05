@@ -2,6 +2,10 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { MemoryStore, PrimaService, addDays, generateDataset, myt, requireApprovalReason } from '../src';
+import { RULES as TENDER_RULES } from '../src';
+// Rule TENDER-COMPANY-ONLY (Fauzan, 1 Dec 2026) pauses the central Marketing desk and the Director Office tender desk;
+// they are kept, not deleted. These tests keep the paused flows working for when the rule is switched off.
+TENDER_RULES.tenderCompanyOnly.value.on = false;
 
 // Every approval in Prima has a reason, at least a short comment (Fauzan, 31 Oct 2026: "every approval need reason to
 // approve it. the smallest is ok"; "at least a comment", every approver). Dummy data only.

@@ -20,7 +20,8 @@ import type { IsoDateTime } from "./types";
 
 /** staff_ot: overtime for everyone else (Fauzan, 5 Nov 2026: "Act set formula for everyone overtime"). */
 export type PayFormulaKind = 'guard_shift' | 'driver_ot' | 'staff_ot';
-export type PayFormulaScope = 'group' | 'region' | 'company' | 'site';
+/** 'post' and 'person' (gap list, 3 Dec 2026): one site with posts on different shifts, or a guard on their own terms. */
+export type PayFormulaScope = 'group' | 'region' | 'company' | 'site' | 'post' | 'person';
 /** YYYY-MM, the first pay month a formula version or a use counts for. */
 export type PayMonth = string;
 
@@ -88,6 +89,15 @@ export interface PayFormulaAmounts {
   restDayOtMultiplier?: number;
   /** pay mode 'hourly': RM per normal hour (at least the minimum hourly wage). */
   hourlyRate?: number;
+  // ----- Guard pay items JA pays that Prima now pays too (gap list, 3 Dec 2026, card "Yes, build all six") -----
+  /** Fixed overtime: these overtime hours are paid every full month at the working-day overtime rate, whatever the clock shows; a short month pays its share. */
+  fixedOtHoursPerMonth?: number;
+  /** A daily-rated guard: RM a day paid for each day paid in the month, in place of the monthly basic. Count of days only. */
+  dailyRate?: number;
+  /** Fixed hour pay for non-Malaysian guards (JA's "Fixed Hour Pay, for non-Malaysian only"): hours a month at an RM rate. */
+  foreignFixedHours?: { hoursPerMonth: number; ratePerHour: number };
+  /** A 31-day month: a guard who works the 31st is paid one more day at the daily rate (JA's "31st extra pay"). */
+  pay31stDay?: boolean;
   // ----- Driver overtime formulas -----
   /** Meal allowance for each overtime day of at least mealAfterHours overtime, RM. 0 = none. */
   otMealAllowance?: number;
@@ -150,10 +160,12 @@ export const PAY_SCOPE_LABEL: Record<PayFormulaScope, string> = {
   region: 'Region',
   company: 'Company',
   site: 'Site',
+  post: 'Post at a site',
+  person: 'One guard (own shift terms)',
 };
 /** Driver and staff overtime formulas follow the employer, not a guard post, so they are set for the group, a region or a company. */
 export const PAY_SCOPES_FOR: Record<PayFormulaKind, PayFormulaScope[]> = {
-  guard_shift: ['group', 'region', 'company', 'site'],
+  guard_shift: ['group', 'region', 'company', 'site', 'post', 'person'],
   driver_ot: ['group', 'region', 'company'],
   staff_ot: ['group', 'region', 'company'],
 };
@@ -274,6 +286,11 @@ export function payFormulaLawCheck(kind: PayFormulaKind, a: PayFormulaAmounts, m
     if (!num(shift) || shift <= 0 || shift > 24) refuse.push('Enter the shift length in hours.');
     if (!num(rest) || rest < 0 || rest >= shift) refuse.push('Rest hours must be 0 or more and shorter than the shift.');
     if (!num(full) || full < 1 || full > 31) refuse.push('Enter the days counted as a full month.');
+    if (a.fixedOtHoursPerMonth != null && (!num(a.fixedOtHoursPerMonth) || a.fixedOtHoursPerMonth < 0 || a.fixedOtHoursPerMonth > 200)) refuse.push('Fixed overtime is 0 to 200 hours a month.');
+    if (a.dailyRate != null && (!num(a.dailyRate) || a.dailyRate < 0)) refuse.push('Enter the daily rate in RM.');
+    if (a.dailyRate && a.payMode && a.payMode !== 'count_days') refuse.push('A daily rate is paid on the count of days only.');
+    if (a.foreignFixedHours && (!num(a.foreignFixedHours.hoursPerMonth) || a.foreignFixedHours.hoursPerMonth < 0 || a.foreignFixedHours.hoursPerMonth > 200 || !num(a.foreignFixedHours.ratePerHour) || a.foreignFixedHours.ratePerHour < 0))
+      refuse.push('Fixed hour pay needs 0 to 200 hours a month and an RM rate an hour.');
   } else {
     for (const k of ['otMealAllowance', 'mealAfterHours', 'outstationPerNight'] as const)
       if (a[k] != null && (!num(a[k]) || (a[k] as number) < 0)) refuse.push(`Enter ${k} as 0 or more.`);
@@ -284,6 +301,8 @@ export function payFormulaLawCheck(kind: PayFormulaKind, a: PayFormulaAmounts, m
   const next = law.nextMinimumWage;
   const floor = next && next.gazetted && next.from <= month ? next.amount : law.minimumWage;
   if (a.basicMonthly < floor) flags.push(`Basic pay RM${a.basicMonthly} is below the minimum wage of RM${floor} a month (Minimum Wages Order).`);
+  if (a.dailyRate && a.dailyRate * law.ordinaryRateDivisor < floor)
+    flags.push(`Daily rate RM${a.dailyRate} is below the minimum wage of RM${r2(floor / law.ordinaryRateDivisor)} a day (RM${floor} / ${law.ordinaryRateDivisor}).`);
   if (next && !next.gazetted && next.from <= month && a.basicMonthly < next.amount)
     flags.push(`From ${next.from} the minimum wage is announced at RM${next.amount}. Raise the basic pay once it is gazetted.`);
   if (a.otNormalRate < law.otMinNormal) flags.push(`Overtime on a working day is below ${law.otMinNormal} times the hourly rate (EA s.60A(3)(a)).`);
@@ -391,14 +410,20 @@ export function payFormulaPreview(kind: PayFormulaKind, a: PayFormulaAmounts, in
 
 /** The place chain for a guard post, narrowest first. */
 export interface PayPlace {
+  /** The guard: a choice for one guard is their own shift terms, kept by month (23 Oct and 3 Dec 2026). */
+  personId?: Id | null;
+  /** The post the guard works most at this site in the month. */
+  postId?: Id | null;
   siteId?: Id | null;
   companyId?: Id | null;
   regionId?: Id | null;
 }
 
-/** The formula code used at a place for a month: site, then company, then region, then the whole group. */
+/** The formula code used at a place for a month: the guard, then the post, the site, the company, the region, the group. */
 export function resolvePayFormulaUse(uses: PayFormulaUse[], kind: PayFormulaKind, place: PayPlace, month: PayMonth): PayFormulaUse | null {
   const chain: [PayFormulaScope, Id | null | undefined][] = [
+    ['person', place.personId],
+    ['post', place.postId],
     ['site', place.siteId],
     ['company', place.companyId],
     ['region', place.regionId],

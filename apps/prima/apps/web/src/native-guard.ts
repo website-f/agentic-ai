@@ -64,12 +64,56 @@ export function enrolLinkParts(text: string): { userId: string; phoneId: string;
 
 const BackgroundGeolocation = registerPlugin<BackgroundGeolocationPlugin>('BackgroundGeolocation');
 
+interface DutyBeatPlugin {
+  start(options: { url: string; token: string; intervalSec: number; title: string; text: string }): Promise<void>;
+  stop(): Promise<void>;
+  status(): Promise<{ running: boolean; last: string | null }>;
+}
+// The Android app's own on-duty service (apps/guard-app, DutyBeatService): it reads the location and sends the
+// heartbeat itself, because Android pauses this screen's timers once the phone is locked (staging test, 2 Dec 2026).
+const DutyBeat = registerPlugin<DutyBeatPlugin>('DutyBeat');
+
+/** Android sends from its own service when the server address is known; iPhone and the browser do not. */
+export function nativeSender(platform: string, target: { url: string; token: string } | null): boolean {
+  return platform === 'android' && !!target && target.url.startsWith('https://');
+}
+
+function platform(): string {
+  try {
+    return Capacitor.getPlatform();
+  } catch {
+    return 'web';
+  }
+}
+
 /**
  * Starts the locked-screen location watcher while the duty screen is signed in. Each fix goes to onFix; the caller
  * sends the heartbeat when one is due. Returns a stop function. Outside the app it does nothing.
  */
-export async function watchOnDuty(onFix: (fix: NativeFix) => void, onError: (message: string) => void): Promise<() => void> {
+export async function watchOnDuty(
+  onFix: (fix: NativeFix) => void,
+  onError: (message: string) => void,
+  beat?: { target: { url: string; token: string } | null; intervalSec: number },
+): Promise<() => void> {
   if (!isNativeApp()) return () => {};
+  if (beat && nativeSender(platform(), beat.target)) {
+    // Android: the service sends the heartbeat and location itself and stops by itself when the server answers that
+    // the shift has ended or the sign-in is over. The screen still sends its own beats while it is open.
+    try {
+      await DutyBeat.start({
+        url: beat.target!.url,
+        token: beat.target!.token,
+        intervalSec: beat.intervalSec,
+        title: 'Prima: on duty',
+        text: 'Sending your duty heartbeat to CMS. Location is kept only during your shift.',
+      });
+    } catch (e) {
+      const m = e instanceof Error ? e.message : String(e);
+      onError(/not allowed|NOT_AUTHORIZED/i.test(m) ? 'Location is not allowed for Prima. Allow it in the phone settings.' : m);
+      return () => {};
+    }
+    return () => void DutyBeat.stop().catch(() => {});
+  }
   let id: string | null = null;
   try {
     id = await BackgroundGeolocation.addWatcher(

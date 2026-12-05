@@ -33,7 +33,7 @@ createRoot(document.getElementById('root')).render(<ItImportReview session={sess
    await page.goto(origin+'/?mode='+mode);await page.getByRole('heading',{name:'Review with Arisha'}).waitFor();
    assert.equal(await page.getByRole('button',{name:'Approve this batch once (CEO)',exact:true}).isEnabled(),false);
    const picker=page.getByRole('combobox');assert.equal(await picker.locator('option').count(),3);await picker.selectOption('staff-b');
-   assert.match(await picker.textContent(),/Synthetic Exact Name — lead \(staff-b\)/);
+   assert.match(await picker.textContent(),/Synthetic Exact Name, lead \(staff-b\)/);
    await page.getByRole('textbox',{name:'title',exact:true}).fill('Synthetic human edit');
    await page.getByText('Human-edited; not revalidated against the source.').first().waitFor();
    if(mode==='blocked') {assert.equal(await page.getByRole('button',{name:'Validate exact batch'}).isEnabled(),false);assert.equal(await page.evaluate(()=>window.__calls.preview),0);}

@@ -360,6 +360,26 @@ function ContractDrawer({ row: r, options, onClose }: { row: Row; options: AddOp
           {r.canConfirmPrice && <ConfirmPrice id={c.id} />}
         </section>
       )}
+      {manager && (r.planSites ?? []).length > 0 && (
+        <section className="panel" data-anchor="contract-plan-site-posts">
+          <div className="panel-head">
+            <h3>Site posts from the deployment proposal</h3>
+          </div>
+          <p className="small muted">{c.source?.ref} carries the posts and shifts the OM planned. Make them the site&apos;s posts so the roster, attendance and billing use them (keyed once).</p>
+          <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
+            {(r.planSites ?? []).map((sid) => (
+              <button
+                key={sid}
+                className="btn btn-sm"
+                disabled={act.busy}
+                onClick={() => act.run(() => api.sitePostsFromContract(c.id, sid), (x) => (x.made.length ? `Posts made: ${x.made.join(', ')}.` : 'The posts were already there.'))}
+              >
+                Make the posts at {r.siteNames.find((x) => x.id === sid)?.name ?? 'the site'}
+              </button>
+            ))}
+          </div>
+        </section>
+      )}
       {manager && c.state !== 'terminated' && (
         <section className="bz-sec">
           <h3>Company manager</h3>
@@ -962,7 +982,14 @@ function ReviewLine({ contractId, review: rv, canDo }: { contractId: string; rev
 
 // ---------- Posts and rates, shared by the new contract and the variation ----------
 
-type PostLine = { postId: string | null; label: string; guards: string; hoursPerDay: string; rate: string; armed: boolean; contractedHours: string };
+type PostLine = { postId: string | null; label: string; guards: string; hoursPerDay: string; rate: string; armed: boolean; contractedHours: string; week?: string; only?: string };
+const WEEK_HELP = 'Sun Mon Tue Wed Thu Fri Sat';
+/** Seven hours, Sunday first, from "0 12 12 12 12 12 5"; empty or not seven numbers = the same hours every day. */
+const weekOf = (t?: string) => {
+  const n = (t ?? '').trim().split(/[\s,]+/).filter(Boolean).map(Number);
+  return n.length === 7 && n.every((h) => Number.isFinite(h)) ? n : null;
+};
+const datesOf = (t?: string) => (t ?? '').split(/[\s,]+/).filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(d));
 
 function PostsEditor({ method, lines, onChange }: { method: BillingMethod; lines: PostLine[]; onChange: (l: PostLine[]) => void }) {
   const set = (k: number, patch: Partial<PostLine>) => onChange(lines.map((l, j) => (j === k ? { ...l, ...patch } : l)));
@@ -997,6 +1024,18 @@ function PostsEditor({ method, lines, onChange }: { method: BillingMethod; lines
               </label>
             )}
           </div>
+          {(method === 'M1' || method === 'M3') && (
+            <div className="bz-form" data-billing-week>
+              <label className="field">
+                <span className="label">Hours by weekday ({WEEK_HELP}), if they differ</span>
+                <input className="input" aria-label="Hours by weekday" placeholder="0 12 12 12 12 12 5" value={l.week ?? ''} onChange={(e) => set(k, { week: e.target.value })} />
+              </label>
+              <label className="field">
+                <span className="label">Only these days (YYYY-MM-DD, comma between)</span>
+                <input className="input" aria-label="Only these days" value={l.only ?? ''} onChange={(e) => set(k, { only: e.target.value })} />
+              </label>
+            </div>
+          )}
           <div className="bz-actions">
             <label className="bz-ct-check">
               <input type="checkbox" checked={l.armed} onChange={(e) => set(k, { armed: e.target.checked })} />
@@ -1029,6 +1068,8 @@ const toPosts = (lines: PostLine[]) =>
     rate: Number(l.rate || 0),
     armed: l.armed,
     contractedHours: l.contractedHours ? Number(l.contractedHours) : null,
+    hoursByWeekday: weekOf(l.week),
+    onlyDates: datesOf(l.only).length ? datesOf(l.only) : null,
   }));
 
 function VariationForm({ row: r, option, onDone }: { row: Row; option: AddOption | null; onDone: () => void }) {
@@ -1048,6 +1089,8 @@ function VariationForm({ row: r, option, onDone }: { row: Row; option: AddOption
       rate: String(p.rate || ''),
       armed: p.armed,
       contractedHours: String(p.contractedHours ?? 312),
+      week: p.hoursByWeekday?.join(' ') ?? '',
+      only: p.onlyDates?.join(', ') ?? '',
     })),
   );
   const [addSites, setAddSites] = useState<string[]>([]);
@@ -1700,6 +1743,11 @@ export function NewContractForm({ options, onDone, clientId: initialClient }: { 
                 ))}
               </Select>
             </label>
+            {winRow && winRow.planPosts > 0 && !posts.length && method !== 'FIXED' ? (
+              <p className="muted bz-span" data-anchor="contract-plan-posts">
+                {winRow.planPosts} post{winRow.planPosts === 1 ? '' : 's'} come from the deployment proposal on {winRow.ref}, one line per post and shift. Leave the rate empty to use the proposal's rate.
+              </p>
+            ) : null}
             {winRow?.monthly ? (
               <label className="field bz-span">
                 <span className="label">Reason if below the approved price</span>

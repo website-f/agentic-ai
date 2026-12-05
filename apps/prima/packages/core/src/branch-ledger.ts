@@ -1,3 +1,4 @@
+import type { FwCostCharge } from "./types";
 import type { Branch } from "./types";
 import type { BranchAccount } from "./types";
 import type { BranchPurchase } from "./types";
@@ -27,6 +28,7 @@ export const BRANCH_COST_KINDS = [
   'statutory',
   'transport',
   'hostel',
+  'recruitment_cost',
   'insurance',
   'equipment',
   'subcontract',
@@ -44,6 +46,7 @@ export const BRANCH_COST_LABEL: Record<BranchCostKind, string> = {
   statutory: 'EPF, SOCSO, EIS, PCB and levies',
   transport: 'Transport',
   hostel: 'Hostel and lodging',
+  recruitment_cost: 'Foreign worker recruitment cost (FWM charge)',
   insurance: 'Insurance',
   equipment: 'Uniforms and equipment',
   subcontract: 'Lawful subcontractors',
@@ -263,6 +266,23 @@ export function staffPayLines(pay: ReturnType<typeof branchStaffPay>): BranchSet
   if (pay.wages > 0) out.push({ kind: 'wages', ref: pay.runId, siteId: null, amount: pay.wages, note: `Branch staff pay, ${pay.people} staff (Prima staff payroll)` });
   if (pay.statutory > 0) out.push({ kind: 'statutory', ref: `${pay.runId}-ER`, siteId: null, amount: pay.statutory, note: 'Employer EPF, SOCSO, EIS and HRD for branch staff' });
   return out;
+}
+
+/**
+ * Foreign worker recruitment cost a host branch carries (FW recruitment cost review: "the host charge id, invoiceRef and
+ * total are ready to link as a recruitment_cost settlement line"). A charge FWM billed to the host company, for the
+ * month, adds this branch's share of its lines, citing the SQL Account invoice. Drafts, rejected and unbilled charges
+ * add nothing; the FWM payback to an owner company is not a branch cost.
+ */
+export function recruitmentCostLines(charges: FwCostCharge[] | undefined, branchId: string, period: string): BranchSettlementLine[] {
+  return (charges ?? [])
+    .filter((c) => c.direction === 'host_pays_fwm' && c.month === period && (c.status === 'billed' || c.status === 'paid') && !!c.invoiceRef)
+    .map((c) => {
+      const mine = c.lines.filter((l) => l.hostBranchId === branchId);
+      return { c, amount: r2(mine.reduce((t, l) => t + l.amount, 0)), workers: mine.length };
+    })
+    .filter((x) => x.amount > 0)
+    .map(({ c, amount, workers }) => ({ kind: 'recruitment_cost' as const, ref: c.invoiceRef!, siteId: null, amount, note: `FWM recruitment cost ${c.month}, ${workers} worker(s) placed here (charge ${c.id})`.slice(0, 200) }));
 }
 
 /** Add lines the month must carry that the preparer has not already listed (same kind and reference). */

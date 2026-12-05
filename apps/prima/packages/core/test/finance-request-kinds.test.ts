@@ -32,8 +32,8 @@ describe('payment request types (FIN-REQUEST-KINDS)', () => {
     const [cm] = await who(svc, 'u-cm-09');
     const list = await svc.financeRequests.list(cm);
     expect(list.kinds.map((k) => k.id)).toEqual(FIN_REQUEST_KINDS.map((k) => k.id));
-    expect(list.kinds.filter((k) => k.ceoOnly).map((k) => k.id)).toEqual(['hostel_transit', 'jv_expense', 'loan_disbursement']);
-    expect(list.kindsRule.label).toBe('Unverified');
+    expect(list.kinds.filter((k) => k.ceoOnly).map((k) => k.id)).toEqual(['jv_expense']);
+    expect(list.kindsRule.label).toBe('Policy');
     const r = await svc.financeRequests.create(cm, CO, { ...base, subject: 'finance' });
     expect(r.kind).toBe('general');
     expect((await svc.financeRequests.list(cm)).requests[0].kindLabel).toBe('Other payment');
@@ -58,7 +58,7 @@ describe('payment request types (FIN-REQUEST-KINDS)', () => {
     expect(r.status).toBe('head_review');
   });
 
-  it('hostel transit runs FWM Manager, the Operations Director, Finance, then the CEO alone (Fauzan, 28 Nov 2026)', async () => {
+  it('hostel transit runs FWM Manager, the Operations Director, Finance, then the COO (Fauzan, 28 Nov and 2 Dec 2026)', async () => {
     const { svc } = fresh();
     const [cm, fwm, od, lead, fd, coo, ceo] = await who(svc, 'u-cm-09', 'u-fwm-mgr', 'u-opsdir', 'u-fin-t1-lead', 'u-fd', 'u-coo', 'u-fauzan');
     const R = svc.financeRequests;
@@ -68,12 +68,12 @@ describe('payment request types (FIN-REQUEST-KINDS)', () => {
     await expect(R.step(lead, CO, r.id, 'verify', { comment: 'too early' })).rejects.toThrow();
     await expect(R.step(fwm, CO, r.id, 'od', { comment: 'twice' })).rejects.toThrow();
     const listed = (await R.list(cm)).requests.find((x) => x.id === r.id);
-    expect([listed?.odName, listed?.finalName]).toEqual(['Operations Director', 'CEO']);
+    expect([listed?.odName, listed?.finalName]).toEqual(['Operations Director', 'COO or CEO']);
     expect((await R.step(od, CO, r.id, 'od', { comment: 'Transit dates agree with the arrival list.' })).status).toBe('finance_verify');
     await R.step(lead, CO, r.id, 'verify', { comment: 'Receipt agrees.' });
     await expect(R.step(fd, CO, r.id, 'approve', { comment: 'ok' })).rejects.toThrow();
-    await expect(R.step(coo, CO, r.id, 'approve', { comment: 'ok' })).rejects.toThrow();
-    const done = await R.step(ceo, CO, r.id, 'approve', { comment: 'Approved.' });
+    void ceo;
+    const done = await R.step(coo, CO, r.id, 'approve', { comment: 'Approved.' });
     expect([done.status, done.steps.map((s) => s.step)]).toEqual(['approved', ['head_approved', 'od_approved', 'verified', 'approved']]);
   });
 
@@ -86,14 +86,22 @@ describe('payment request types (FIN-REQUEST-KINDS)', () => {
     expect((await R.list(cm)).requests.find((x) => x.id === r.id)?.odName).toBeNull();
   });
 
-  it('JV expenses and loan disbursements are approved by the CEO alone, never the Finance Director', async () => {
+  it('loan disbursements get the final approval from the COO (Fauzan, 2 Dec 2026), never the Finance Director', async () => {
+    const { svc } = fresh();
+    const [cm, lead, fd, coo] = await who(svc, 'u-cm-09', 'u-fin-t1-lead', 'u-fd', 'u-coo');
+    const R = svc.financeRequests;
+    const r = await R.create(cm, CO, { ...base, subject: 'finance', kind: 'loan_disbursement', details: { borrower: 'Mock Security Sdn Bhd', agreement: 'LA-2026-01 (mock)' } });
+    await R.step(lead, CO, r.id, 'verify', { comment: 'Calculation agrees.' });
+    await expect(R.step(fd, CO, r.id, 'approve', { comment: 'ok' })).rejects.toThrow(/Not allowed/);
+    expect((await R.list(cm)).requests.find((x) => x.id === r.id)?.finalName).toBe('COO or CEO');
+    expect((await R.step(coo, CO, r.id, 'approve', { comment: 'Approved.' })).status).toBe('approved');
+  });
+
+  it('JV expenses are approved by the CEO alone, never the Finance Director or the COO', async () => {
     const { svc } = fresh();
     const [cm, lead, fd, coo, ceo] = await who(svc, 'u-cm-09', 'u-fin-t1-lead', 'u-fd', 'u-coo', 'u-fauzan');
     const R = svc.financeRequests;
-    for (const [kind, details] of [
-      ['jv_expense', { project: 'JV guard post, Kedah (mock)' }],
-      ['loan_disbursement', { borrower: 'Mock Security Sdn Bhd', agreement: 'LA-2026-01 (mock)' }],
-    ] as const) {
+    for (const [kind, details] of [['jv_expense', { project: 'JV guard post, Kedah (mock)' }]] as const) {
       const r = await R.create(cm, CO, { ...base, subject: 'finance', kind, details });
       expect(r.status).toBe('finance_verify');
       await R.step(lead, CO, r.id, 'verify', { comment: 'Calculation agrees.' });

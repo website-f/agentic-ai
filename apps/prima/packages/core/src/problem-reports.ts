@@ -39,7 +39,7 @@ export class ProblemReportService {
 
   private async ready() {
     if (this.store.hasTable && !(await this.store.hasTable('problemReports')))
-      throw new BadRequest('Report a problem is not installed in this database yet (module problem-reports-v1, run by the CEO).');
+      throw new BadRequest('Report a problem is not switched on yet. Ask IT (module problem-reports-v1).');
   }
 
   async report(user: User, input: Record<string, unknown>) {
@@ -100,6 +100,6 @@ export class ProblemReportService {
     if (this.store.hasTable && !(await this.store.hasTable('problemReports'))) return [];
     const open = (await this.store.list('problemReports', {})).filter((r) => r.status === 'open' && r.reporterId !== user.id);
     if (!open.length) return [];
-    return [{ tone: 'warn' as const, tag: 'Support', title: `${open.length} problem report(s) to answer`, detail: open.slice(0, 3).map((r) => `${r.reporter} on ${r.screen}`).join(' · '), go: { view: 'it' as const } }];
+    return [{ tone: 'warn' as const, tag: 'Support', title: `${open.length} problem report(s) to answer`, detail: open.slice(0, 3).map((r) => `${r.reporter} on ${r.screen}`).join(' · '), go: { view: 'it' as const, tab: 'jobs', anchor: 'problem-reports' } }];
   }
 }

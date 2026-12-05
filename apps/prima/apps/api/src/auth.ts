@@ -1,12 +1,13 @@
 import { CanActivate, ExecutionContext, ForbiddenException, Injectable, ServiceUnavailableException, UnauthorizedException, createParamDecorator } from '@nestjs/common';
-import { RULES, accessClosed, dateOf, fromMs, inPilot, rolloutAdmits, rolloutsOn, type User, inFinanceRollout, checkWebSession, WEB_SESSION_ID, WEB_SESSION_MESSAGES, type WebSession } from '@prima/core';
+import { RULES, accessClosed, dateOf, fromMs, inPilot, rolloutAdmits, rolloutsOn, type User, inFinanceRollout, checkWebSession, WEB_SESSION_ID, WEB_SESSION_MESSAGES, type WebSession, type SignInCheck as HrSignInCheck, linkRefusal, type SiteDeviceLink } from '@prima/core';
 import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
 import type { Request } from 'express';
 import { Db } from './db';
-import { EntraTokenError, entraConfig, microsoftKeys, verifyEntraToken, type EntraConfig, type EntraIdentity, type KeySource } from './entra';
+import { EntraTokenError, entraConfig, microsoftKeys, verifyEntraSignInTime, verifyEntraToken, type EntraConfig, type EntraIdentity, type KeySource } from './entra';
 import { leadershipOnboardingPermits } from './arisha-pilot';
 import { isOfficeCall, verifyOffice, type OfficeCall } from './office';
 import { GUARD_TOKEN_PREFIX, guardPhoneConfig, verifyGuardToken } from './guard-phone';
+import { SITE_DEVICE_TOKEN_PREFIX, siteDeviceConfig, verifySiteDeviceToken } from './site-device';
 import { applyViewAs, viewAsAsked } from './view-as';
 import { choosePost, manyPostsAllowed } from './posts';
 
@@ -64,6 +65,24 @@ async function webSessionsOn(db: Db): Promise<boolean> {
 }
 export function resetWebSessionsCache(): void {
   webSessionsTable = null;
+  signInChecksTable = null;
+}
+
+/** Whether module sign-in-checks-v1 is applied; checked at most once a minute. */
+let signInChecksTable: { ok: boolean; at: number } | null = null;
+async function signInChecksOn(db: Db): Promise<boolean> {
+  if (signInChecksTable && Date.now() - signInChecksTable.at < 60_000) return signInChecksTable.ok;
+  const r = await db.pool.query(`SELECT to_regclass($1) IS NOT NULL AS ok`, ['prima.sign_in_checks']);
+  signInChecksTable = { ok: r?.rows?.[0]?.ok === true, at: Date.now() };
+  return signInChecksTable.ok;
+}
+
+/**
+ * The Microsoft sign-in check (rule SIGNIN-CHECK, Fauzan 1 Dec 2026) is enforced only when SIGNIN_CHECK=on, Microsoft
+ * sign-in is set up and module sign-in-checks-v1 is applied. Off, nothing changes.
+ */
+export function signInCheckSwitch(env: NodeJS.ProcessEnv = process.env): boolean {
+  return env.SIGNIN_CHECK === 'on';
 }
 
 const header1 = (req: Request, name: string): string => {
@@ -78,7 +97,7 @@ const header1 = (req: Request, name: string): string => {
  * Microsoft sign-in with the password. Without the module nothing is checked. A tab that sends no line is let through
  * unless WEB_SESSION_REQUIRED=true (set it once every staff browser runs the current Prima).
  */
-export async function webSessionGate(db: Db, req: AuthedRequest, userId: string, known?: User): Promise<void> {
+export async function webSessionGate(db: Db, req: AuthedRequest, userId: string, known?: User, oid?: string): Promise<void> {
   if (!(await webSessionsOn(db))) return;
   const id = header1(req, 'x-prima-session');
   if (!id) {
@@ -98,7 +117,20 @@ export async function webSessionGate(db: Db, req: AuthedRequest, userId: string,
     await client.query(`SELECT set_config('app.user_id', $1, true)`, [user.id]);
     await client.query(`SELECT set_config('app.group_user', 'off', true)`);
     const existing = ((await client.query('SELECT data FROM prima.web_sessions WHERE id = $1', [id])).rows[0]?.data as WebSession | undefined) ?? null;
-    c = checkWebSession({ existing, user, id, label: header1(req, 'x-prima-device'), idleSeconds: Number(header1(req, 'x-prima-idle')), nowMs: Date.now() });
+    // HR's idle lock and Microsoft sign-in check for this person (module sign-in-checks-v1), read as the person.
+    const checks = await signInChecksOn(db);
+    const setting = checks ? (((await client.query('SELECT data FROM prima.sign_in_checks WHERE id = $1', [user.id])).rows[0]?.data as HrSignInCheck | undefined) ?? null) : null;
+    let signedInMs: number | null | undefined;
+    const setup = entraSetup();
+    if (checks && oid && setup && signInCheckSwitch()) {
+      signedInMs = null;
+      // A new tab line proves when the person last signed in with the password, from the web app's ID token.
+      if (!existing) {
+        const idToken = header1(req, 'x-prima-id-token');
+        if (idToken) signedInMs = await verifyEntraSignInTime(idToken, oid, setup.cfg, setup.keys).catch(() => null);
+      }
+    }
+    c = checkWebSession({ existing, user, id, label: header1(req, 'x-prima-device'), idleSeconds: Number(header1(req, 'x-prima-idle')), nowMs: Date.now(), setting, ...(signedInMs !== undefined ? { signedInMs } : {}) });
     if (c.kind === 'new') {
       const ins = await client.query('INSERT INTO prima.web_sessions (id, company_id, data) VALUES ($1, $2, $3) ON CONFLICT (id) DO NOTHING', [id, c.session.companyId, c.session]);
       // A line id already held by someone else's tab (hidden by the row wall) is never shared.
@@ -115,7 +147,7 @@ export async function webSessionGate(db: Db, req: AuthedRequest, userId: string,
   } finally {
     client.release();
   }
-  if (c.kind === 'locked') throw new UnauthorizedException({ message: WEB_SESSION_MESSAGES[c.reason], code: 'session_locked' });
+  if (c.kind === 'locked') throw new UnauthorizedException({ message: WEB_SESSION_MESSAGES[c.reason], code: c.reason === 'fresh_sign_in' ? 'signin_check' : 'session_locked' });
   req.webSessionId = id;
 }
 
@@ -133,6 +165,38 @@ export async function guardPhoneAdmits(db: Db, userId: string): Promise<User> {
   if (pilotSignInOnly() && !pilotAdmits(user)) throw new ForbiddenException('Guards are not part of the pilot yet.');
   if (!leadershipOnboardingPermits(user)) throw new ForbiddenException('Prima is in leadership-only onboarding mode.');
   return user;
+}
+
+/**
+ * Whether a site phone's device account may be used at all (site-device.ts): a site_device account for one site, not
+ * closed, and past the pilot (rollout site_devices) and leadership-only modes. Checked when the phone opens a session
+ * and on every request.
+ */
+export async function siteDeviceAdmits(db: Db, userId: string): Promise<User> {
+  const res = await db.pool.query('SELECT data FROM prima.users WHERE id = $1', [userId]);
+  const user = res.rows[0]?.data as User | undefined;
+  if (!user || user.integration || user.role !== 'site_device' || (user.siteIds ?? []).length !== 1)
+    throw new UnauthorizedException('This phone is not set up. Ask the OM for a new device code.');
+  if (accessClosed(user, dateOf(fromMs(Date.now())))) throw new ForbiddenException('This site phone account was closed. Ask IT.');
+  if (RULES.pilot.value.on && !pilotAdmits(user)) throw new ForbiddenException('Site phones are not part of the pilot yet.');
+  if (!leadershipOnboardingPermits(user)) throw new ForbiddenException('Prima is in leadership-only onboarding mode.');
+  return user;
+}
+
+/** The phone's line must still be set up (not cut off); its last-seen time is touched at most every few minutes. */
+export async function siteDeviceLineOpen(db: Db, userId: string, linkId: string): Promise<void> {
+  const every = RULES.siteDeviceLink.value.seenEveryMinutes * 60_000;
+  const refusal = await db.asSiteDeviceLink(
+    linkId,
+    async (store) => {
+      const l = (await store.get('siteDeviceLinks', linkId)) as SiteDeviceLink | undefined;
+      const why = linkRefusal(l, userId);
+      if (!why && l && (!l.lastSeenAt || Date.now() - Date.parse(l.lastSeenAt) > every)) await store.update('siteDeviceLinks', linkId, { lastSeenAt: fromMs(Date.now()) });
+      return why;
+    },
+    userId,
+  );
+  if (refusal) throw new UnauthorizedException(refusal);
 }
 
 /** Request-local assertion, minted only after Microsoft verification AND Prima identity linking. */
@@ -297,8 +361,8 @@ export class AuthGuard implements CanActivate {
       const gp = guardPhoneConfig();
       const who = gp.on && gp.secret ? verifyGuardToken(gp.secret, token) : null;
       if (!who) throw new UnauthorizedException('Sign in again on your phone.');
-      const r = await this.db.pool.query('SELECT data FROM prima.guard_phone_sessions WHERE id = $1', [who.sessionId]);
-      const s = r.rows[0]?.data as { userId?: string; endedAt?: string | null; expiresAt?: string } | undefined;
+      // Read as the guard under the walls: the sign-in login itself has no rights on this table (staging, 1 Dec 2026).
+      const s = await this.db.guardPhoneSession(who.sessionId, who.userId);
       if (!s || s.userId !== who.userId || s.endedAt || !s.expiresAt || Date.parse(s.expiresAt) <= Date.now())
         throw new UnauthorizedException('Sign in again on your phone.');
       await guardPhoneAdmits(this.db, who.userId);
@@ -306,12 +370,23 @@ export class AuthGuard implements CanActivate {
       req.guardSessionId = who.sessionId;
       return true;
     }
+    // A shared site phone (SITE_DEVICE_SIGNIN=on): the signed session token, then its line must still be set up.
+    if (token.startsWith(SITE_DEVICE_TOKEN_PREFIX)) {
+      if (viewAsAsked(req)) throw new ForbiddenException('View as needs a Microsoft sign-in.');
+      const sd = siteDeviceConfig();
+      const who = sd.on && sd.secret ? verifySiteDeviceToken(sd.secret, token) : null;
+      if (!who) throw new UnauthorizedException('Open the site phone again.');
+      await siteDeviceAdmits(this.db, who.userId);
+      await siteDeviceLineOpen(this.db, who.userId, who.linkId);
+      req.userId = who.userId;
+      return true;
+    }
     const c = await signInCheck(req, header);
     if (c.kind === 'unavailable') throw new ServiceUnavailableException('Microsoft sign-in cannot be checked right now. Try again in a minute.');
     if (c.kind === 'invalid' && c.microsoft) throw new UnauthorizedException('Sign in again with Microsoft.');
     if (c.kind === 'entra') {
       const user = await userForEntra(this.db, c.who, req);
-      await webSessionGate(this.db, req, user.id, user);
+      await webSessionGate(this.db, req, user.id, user, c.who.oid);
       // Staging View as (view-as.ts): a listed viewer may read as another person; read only, logged, no Microsoft
       // assertion for the person viewed.
       const runAs = await applyViewAs(this.db, req, user, c.who.oid);

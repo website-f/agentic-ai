@@ -23,6 +23,8 @@ export interface SiteKitItem {
   handOverRef?: string;
   /** Part T10: the person responsible for shared equipment (patrolling officer or supervisor named by the OM). */
   responsible?: { name: string; role: 'patrol_officer' | 'supervisor' | 'other'; personId?: Id | null } | null;
+  /** The store item it goes back into after a take-back (set when the store first sorts it, 3 Dec 2026). */
+  stockItemId?: Id | null;
 }
 
 export interface SiteKitRecord {
@@ -39,6 +41,34 @@ export interface SiteKitRecord {
   byId: Id;
   at: IsoDateTime;
   proofIds: Id[];
+  /**
+   * take_back only (Fauzan, 1 Dec 2026, audit fix 1): the storekeeper's count of what actually arrived at the store.
+   * Once it is in, what is missing is counted from it, not from the OM's own count.
+   */
+  received?: { lines: { itemId: Id; received: number }[]; note: string; by: string; byId: Id; at: IsoDateTime } | null;
+  /** take_back only: one line per item still missing after the store's count. The OM explains it; it is then recovered, or the COO writes it off. */
+  missing?: SiteKitMissing[];
+  /**
+   * take_back only (Fauzan, 3 Dec 2026): after the count the store confirms what is usable and chooses gift or destroy;
+   * what has no choice goes straight back into store stock. Gift and destroy go through one disposal case (Part U).
+   */
+  sorted?: {
+    lines: { itemId: Id; usable: number; notUsable: number; choice: 'gift' | 'destroy' | null; giftTo: string; stockItemId: Id | null; toStock: number }[];
+    note: string;
+    by: string;
+    byId: Id;
+    at: IsoDateTime;
+    disposalId: Id | null;
+  } | null;
+}
+
+/** An item not back at contract end (Fauzan, 1 Dec 2026): it has an owner until it is recovered or written off. */
+export interface SiteKitMissing {
+  itemId: Id;
+  name: string;
+  qty: number;
+  explained: { note: string; by: string; byId: Id; at: IsoDateTime } | null;
+  closed: { how: 'recovered' | 'written_off'; note: string; by: string; byId: Id; at: IsoDateTime; proofIds: Id[] } | null;
 }
 
 export interface SiteKit {

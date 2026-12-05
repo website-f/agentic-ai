@@ -33,6 +33,18 @@ and 15: Prima passes both for staff.
 
 ## What still needs a decision
 
-- Database walls for the IT and website tables (item 1). Needs a new module and a careful check of who reads each
-  table, because the IT pilot uses them.
-- Whether the `/api/health/*` details (item 3) should need a deploy key. The deploy job reads them today.
+Both open items were built on 1 Dec 2026 (Fauzan: "Can we fix them?"), source only, nothing deployed or migrated:
+
+- **Item 1, database walls for the last group lists:** module `db/modules/group-lists-walls-v1.sql` (not on the release
+  list; last on `ops/staging-catch-up/off-list.json`, after `more-walls-v1`). It walls the 23 of the 28 tables the app
+  login can change. With it, 349 of 354 tables have forced RLS; the 5 left (`users`, `grants`, `schema_info`,
+  `speak_up_handlers`, `ai_spend`) cannot be changed by the app login at all. Who sees what is in
+  `docs/STAFF_DATA_SECURITY.md` ("Group lists"). Tests: `apps/api/test/group-lists-walls-pg.test.ts`, the whole API
+  suite run once with the module on every test database, and the staging catch-up rehearsal
+  (`ops/staging-catch-up/catch-up.pg.test.cjs`), whose API release check stays ready.
+- **Item 3, health detail key:** `/api/health` stays open for the probes. The detail pages (`release`, `schema`,
+  `files`, `company-office`, `org-links`) answer Not found without the key once `HEALTH_DETAIL_KEY` (16+ characters)
+  is set on the API (`apps/api/src/health-key.ts`). The deploy job sends the GitHub secret `HEALTH_DETAIL_KEY` and the
+  infra checks send `$HEALTH_DETAIL_KEY` in the `x-prima-health-key` header. Off until the same key is set in both
+  places (set the GitHub secret first, then the API setting). The old `deploy-exact-spa.yml` check, pinned to the
+  2 Nov base, does not send it.

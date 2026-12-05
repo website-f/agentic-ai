@@ -1,4 +1,4 @@
-import { AccessDenied } from "./access";
+import { AccessDenied, actsAsCoo, GOV_OPS_COMPANY_ID } from "./access";
 import { can } from "./access";
 import { isActHead } from "./access";
 import { isGroupLeader } from "./access";
@@ -33,15 +33,21 @@ import { siteKitStatus } from "./site-kit";
 import type { SiteKit } from "./site-kit";
 import type { SiteKitCategory } from "./site-kit";
 import type { SiteKitOwner } from "./site-kit";
+import type { SiteKitMissing } from "./site-kit";
+import type { SiteKitRecord } from "./site-kit";
+import { isOgm, isOpsDirector } from "./ops-access";
+import type { HomeItem } from "./service";
 import { BadRequest } from "./service";
 import { NotFound } from "./service";
 import { ReviewConflict } from "./service";
 import type { Store } from "./store";
 import { addDays } from "./time";
+import { daysBetween } from "./time";
 import { dateOf } from "./time";
 import { fromMs } from "./time";
 import { toMs } from "./time";
 import type { AuthorityGrant } from "./types";
+import type { Contract } from "./types";
 import type { EvidenceDoc } from "./types";
 import type { Id } from "./types";
 import type { IsoDate } from "./types";
@@ -1012,7 +1018,7 @@ export class CleaningService {
    */
   async approveGift(user: User, siteId: Id, input: { ref: string; qty: number; reason: string }) {
     const { site } = await this.siteOf(user, siteId);
-    const mgmt = user.role === 'director' || (user.role === 'pwvsb_officer' && (user.opsTier === 'coo' || user.opsTier === 'ceo'));
+    const mgmt = user.role === 'director' || (user.role === 'pwvsb_officer' && (actsAsCoo(user) || user.opsTier === 'ceo'));
     if (!mgmt) throw new AccessDenied('roster.publish', site.companyId);
     const reason = text(input.reason, 'Reason', 500);
     const qty = int(input.qty, 'Quantity', 1, 1000);
@@ -1061,14 +1067,201 @@ export class CleaningService {
       }),
     ];
     const done = kit?.records.filter((r) => r.kind === 'take_back') ?? [];
-    const back = (ref: string) => done.reduce((n, r) => n + (r.lines.find((l) => l.itemId === ref)?.takenBack ?? 0), 0);
+    const back = (ref: string) => done.reduce((n, r) => n + countedBack(r, ref), 0);
     const given = (ref: string) => done.reduce((n, r) => n + (r.lines.find((l) => l.itemId === ref)?.handedOver ?? 0), 0);
     const out = lines.map((l) => {
       const mayGive = l.atEnd === 'hand_over' ? l.inPlace : (l.gift?.qty ?? 0);
       const notRecovered = done.length ? Math.max(0, l.inPlace - back(l.ref) - given(l.ref)) : null;
       return { ...l, mayGive, takenBack: back(l.ref), handedOver: given(l.ref), notRecovered };
     });
-    return { site: { id: site.id, name: site.name, client: site.client }, access, lines: out, closed: done.length > 0, notRecovered: out.reduce((n, l) => n + (l.notRecovered ?? 0), 0) };
+    const today = this.today();
+    return {
+      site: { id: site.id, name: site.name, client: site.client },
+      access,
+      lines: out,
+      closed: done.length > 0,
+      notRecovered: out.reduce((n, l) => n + (l.notRecovered ?? 0), 0),
+      // Audit fix 1 (Fauzan, 1 Dec 2026): the store's count, and an owner for every missing item.
+      takeBacks: done.map((r) => ({
+        id: r.id,
+        date: r.date,
+        by: r.by,
+        received: r.received ? { by: r.received.by, at: r.received.at, note: r.received.note } : null,
+        missing: r.missing ?? [],
+        // Returned kit sorting (3 Dec 2026): what the store counted, and how it sorted it.
+        receivedLines: (r.received?.lines ?? []).filter((l) => l.received > 0).map((l) => ({ ref: l.itemId, name: this.refName(l.itemId, kit, setup) ?? l.itemId, received: l.received, stockItemId: kit?.items.find((x) => `kit:${x.id}` === l.itemId)?.stockItemId ?? null })),
+        sorted: r.sorted ? { by: r.sorted.by, at: r.sorted.at, disposalId: r.sorted.disposalId, toStock: r.sorted.lines.reduce((n, l) => n + l.toStock, 0), out: r.sorted.lines.reduce((n, l) => n + (l.choice ? l.usable + l.notUsable : 0), 0) } : null,
+      })),
+      storeItems: isStorekeeper(user) ? (await this.store.list('stockItems', { companyId: [GOV_OPS_COMPANY_ID] })).map((x) => ({ id: x.id, name: `${x.name}${x.size ? ` (${x.size})` : ''}` })) : [],
+      endedOn: await this.contractEndOf(site, today),
+      canReceive: isStorekeeper(user),
+      canWriteOff: isCoo(user),
+      rule: RULES.closeOut,
+    };
+  }
+
+  /** The last day of the site's contracts when none covers today any more (and it ended within the look-back), else null. */
+  private async contractEndOf(site: Site, today: IsoDate, all?: Contract[]): Promise<IsoDate | null> {
+    const list = (all ?? (await this.store.list('contracts', { companyId: site.companyId }))).filter((c) => c.siteIds.includes(site.id));
+    if (!list.length) return null;
+    const lastOf = (c: Contract) => (c.state === 'terminated' ? (c.endedOn ?? c.endOn) : c.endOn);
+    if (list.some((c) => c.startOn <= today && lastOf(c) >= today)) return null;
+    const ended = list.map(lastOf).filter((d) => d < today).sort();
+    const last = ended[ended.length - 1];
+    if (!last || daysBetween(last, today) > RULES.closeOut.value.lookbackDays) return null;
+    return last;
+  }
+
+  /**
+   * The storekeeper confirms what actually arrived at the store from a take-back (audit fix 1). From then on what is
+   * missing is counted from this, and each missing item gets its own open line.
+   */
+  async confirmTakeBackReceipt(user: User, siteId: Id, recordId: Id, input: { lines: unknown; note: string }) {
+    const { site } = await this.siteOf(user, siteId);
+    if (!isStorekeeper(user)) throw new AccessDenied('view', '(only the storekeeper confirms what arrived at the store)');
+    const note = text(input.note, 'Note', 500, false);
+    const now = this.now();
+    return this.store.transaction(async (tx) => {
+      await tx.lock?.('sites', siteId);
+      const kit = await tx.get('siteKits', `kit-${siteId}`);
+      const rec = kit?.records.find((r) => r.id === recordId && r.kind === 'take_back');
+      if (!kit || !rec) throw new NotFound('Take back');
+      if (rec.received) throw new BadRequest('The store has already confirmed this take back.');
+      const setup = await tx.get('cleaningSites', setupId(siteId));
+      const given = new Map((Array.isArray(input.lines) ? input.lines : []).map((x: Record<string, unknown>) => [String(x?.ref ?? ''), x?.received]));
+      const lines = rec.lines.map((l) => {
+        if (!given.has(l.itemId)) throw new BadRequest(`Count every line: ${this.refName(l.itemId, kit, setup) ?? l.itemId} is missing from the count.`);
+        return { itemId: l.itemId, received: int(given.get(l.itemId), 'Received', 0, Math.max(0, l.inPlace - (l.handedOver ?? 0))) };
+      });
+      const received = { lines, note, by: user.name, byId: user.id, at: now };
+      const missing: SiteKitMissing[] = rec.lines
+        .map((l) => ({ l, qty: Math.max(0, l.inPlace - (lines.find((x) => x.itemId === l.itemId)?.received ?? 0) - (l.handedOver ?? 0)) }))
+        .filter((x) => x.qty > 0)
+        .map((x) => ({ itemId: x.l.itemId, name: this.refName(x.l.itemId, kit, setup) ?? x.l.itemId, qty: x.qty, explained: null, closed: null }));
+      const records = kit.records.map((r) => (r.id === rec.id ? { ...r, received, missing } : r));
+      const row = { ...kit, records, version: kit.version + 1, updatedBy: user.name, updatedAt: now };
+      await tx.update('siteKits', row.id, row);
+      const short = rec.lines.reduce((n, l) => n + Math.max(0, (l.takenBack ?? 0) - (lines.find((x) => x.itemId === l.itemId)?.received ?? 0)), 0);
+      await tx.audit({
+        at: now,
+        actor: user.name,
+        companyId: site.companyId,
+        action: 'site_kit.take_back_received',
+        entity: 'site_kit',
+        entityId: row.id,
+        summary: `Store count for ${site.name} (${rec.date}): ${lines.reduce((n, l) => n + l.received, 0)} received${short ? `, ${short} fewer than the OM counted` : ''}; ${missing.reduce((n, m) => n + m.qty, 0)} missing.`,
+      });
+      return row;
+    });
+  }
+
+  /**
+   * A missing item at contract end (audit fix 1): the OM explains it, then the OM records it recovered with proof, or
+   * the COO writes it off with a reason. Never closed without the explanation first.
+   */
+  async settleMissing(user: User, siteId: Id, recordId: Id, itemId: Id, input: { action: 'explain' | 'recovered' | 'write_off'; note: string; proof?: CleaningProofInput | null }) {
+    const { site, access } = await this.siteOf(user, siteId);
+    const action = input.action;
+    if (action === 'explain' || action === 'recovered') {
+      if (access !== 'manage') throw new AccessDenied('roster.edit', site.companyId);
+    } else if (action === 'write_off') {
+      if (!isCoo(user)) throw new AccessDenied('view', '(only the COO writes off an item not recovered)');
+    } else throw new BadRequest('Unknown step.');
+    const note = text(input.note, action === 'explain' ? 'What happened to it' : action === 'recovered' ? 'How it was recovered' : 'Reason for the write-off', 500);
+    if (note.length < (action === 'recovered' ? 5 : RULES.closeOut.value.explainMin)) throw new BadRequest('Write a little more: say what happened.');
+    if (action === 'recovered' && !input.proof) throw new BadRequest('Attach a time-marked photo or document of the item recovered.');
+    const now = this.now();
+    return this.store.transaction(async (tx) => {
+      await tx.lock?.('sites', siteId);
+      const kit = await tx.get('siteKits', `kit-${siteId}`);
+      const rec = kit?.records.find((r) => r.id === recordId && r.kind === 'take_back');
+      const m = rec?.missing?.find((x) => x.itemId === itemId);
+      if (!kit || !rec || !m) throw new NotFound('Missing item');
+      if (m.closed) throw new BadRequest(`Already ${m.closed.how === 'recovered' ? 'recovered' : 'written off'}.`);
+      if (action === 'explain' && m.explained) throw new BadRequest('Already explained.');
+      if (action === 'write_off' && !m.explained) throw new BadRequest('The OM explains what happened before it can be written off.');
+      const stamp = { by: user.name, byId: user.id, at: now };
+      let next: SiteKitMissing;
+      if (action === 'explain') next = { ...m, explained: { note, ...stamp } };
+      else {
+        const proofIds: Id[] = [];
+        if (action === 'recovered') proofIds.push((await this.saveProof(tx, user, site.companyId, `${rec.id}-${itemId}`, this.today(), input.proof!, `${site.name}: ${m.name} recovered after contract end`)).id);
+        next = { ...m, closed: { how: action === 'recovered' ? 'recovered' : 'written_off', note, proofIds, ...stamp } };
+      }
+      const records = kit.records.map((r) => (r.id === rec.id ? { ...r, missing: (r.missing ?? []).map((x) => (x.itemId === itemId ? next : x)) } : r));
+      const row = { ...kit, records, version: kit.version + 1, updatedBy: user.name, updatedAt: now };
+      await tx.update('siteKits', row.id, row);
+      const word = action === 'explain' ? 'explained' : action === 'recovered' ? 'recovered' : 'written off';
+      await tx.audit({ at: now, actor: user.name, companyId: site.companyId, action: `site_kit.missing_${action}`, entity: 'site_kit', entityId: row.id, summary: `${site.name}: ${m.qty} ${m.name} not back at contract end, ${word}: ${note}` });
+      return row;
+    });
+  }
+
+  /**
+   * To-do lines for contract-end take-backs (audit fix 1, rule CLOSE-OUT): the OM for 7 days, then the Operations
+   * Director (private) or the OGM (government), then the COO after 14 days; the storekeeper for a count not yet
+   * confirmed; the OM to explain a missing item, and the COO to settle it.
+   */
+  async closeOutHome(user: User): Promise<HomeItem[]> {
+    const ops = user.role === 'pwvsb_officer' && user.department === 'operations';
+    const om = ops && (user.opsTier === 'om' || user.opsTier === 'regional');
+    const head = isOpsDirector(user) || isOgm(user);
+    const coo = isCoo(user);
+    const store = isStorekeeper(user);
+    if (!om && !head && !coo && !store) return [];
+    const today = this.today();
+    const ids = visibleCompanyIds(user, await this.grants(), today);
+    if (!ids.length) return [];
+    const r = RULES.closeOut.value;
+    const kits = new Map((await this.store.list('siteKits', { companyId: ids })).map((k) => [k.siteId, k]));
+    const setups = new Map((await this.store.list('cleaningSites', { companyId: ids })).map((x) => [x.siteId, x]));
+    if (!kits.size && !setups.size) return [];
+    const contracts = await this.store.list('contracts', { companyId: ids });
+    const sites = (await this.store.list('sites', { companyId: ids })).filter((s) => kits.has(s.id) || setups.has(s.id));
+    const scopes = new Map<Id, (s: Site) => boolean>();
+    const out: HomeItem[] = [];
+    for (const site of sites) {
+      const kit = kits.get(site.id);
+      const hasLines = (kit?.items ?? []).some((i) => i.owner !== 'client') || (setups.get(site.id)?.equipment.length ?? 0) > 0;
+      if (!hasLines) continue;
+      if (!scopes.has(site.companyId)) scopes.set(site.companyId, await this.siteScope(user, site.companyId));
+      const mine = scopes.get(site.companyId)!(site);
+      const go = { view: 'sitestock' as const, siteId: site.id, companyId: site.companyId };
+      const takeBacks = (kit?.records ?? []).filter((x) => x.kind === 'take_back');
+      const ended = await this.contractEndOf(site, today, contracts.filter((c) => c.companyId === site.companyId));
+      if (ended && !takeBacks.some((x) => x.date >= addDays(ended, -30))) {
+        const days = daysBetween(ended, today);
+        const due = addDays(ended, r.omDays);
+        const gov = site.sector === 'government';
+        const title = `${site.name}: take our items back (contract ended ${ended})`;
+        if (om && mine) out.push({ tone: days > r.omDays ? 'crit' : 'warn', tag: 'Contract end', title, detail: days > r.omDays ? `Overdue since ${due}; it has gone up to the ${gov ? 'OGM' : 'Operations Director'}` : `Record the take back with a time-marked photo by ${due}`, go });
+        else if (head && days > r.omDays && mine && (gov ? isOgm(user) : !isOgm(user)))
+          out.push({ tone: 'crit', tag: 'Contract end', title, detail: `The OM has not recorded the take back ${days - r.omDays} days after it was due; it goes to the COO after ${r.cooAfterDays} days`, go });
+        else if (coo && days > r.cooAfterDays) out.push({ tone: 'crit', tag: 'Contract end', title, detail: `No take back recorded ${days} days after the contract ended`, go });
+      }
+      for (const tb of takeBacks) {
+        if (!tb.received) {
+          // Not counted in time steps up like the take back itself (recheck round 2).
+          const late = daysBetween(tb.date, today);
+          const gov = site.sector === 'government';
+          if (head && mine && late > r.omDays && (gov ? isOgm(user) : !isOgm(user)))
+            out.push({ tone: 'crit', tag: 'Store count', title: `${site.name}: the store has not counted the take back of ${tb.date}`, detail: `${late} days since it came back; it goes to the COO after ${r.cooAfterDays} days`, go });
+          else if (coo && late > r.cooAfterDays) out.push({ tone: 'crit', tag: 'Store count', title: `${site.name}: the store has not counted the take back of ${tb.date}`, detail: `${late} days since it came back`, go });
+          if (store) out.push({ tone: 'warn', tag: 'Store count', title: `${site.name}: count what arrived from the take back of ${tb.date}`, detail: `The OM recorded ${tb.lines.reduce((n, l) => n + (l.takenBack ?? 0), 0)} items back; confirm what the store received`, go });
+          continue;
+        }
+        for (const m of tb.missing ?? []) {
+          if (m.closed) continue;
+          const age = daysBetween(tb.date, today);
+          if (!m.explained && !(om && mine) && head && mine && age > r.omDays && (site.sector === 'government' ? isOgm(user) : !isOgm(user)))
+            out.push({ tone: 'crit', tag: 'Missing item', title: `${site.name}: ${m.qty} ${m.name} not back, not explained`, detail: `The OM has not explained it ${age} days after the take back; it goes to the COO after ${r.cooAfterDays} days`, go });
+          else if (!m.explained && coo && age > r.cooAfterDays) out.push({ tone: 'crit', tag: 'Missing item', title: `${site.name}: ${m.qty} ${m.name} not back, not explained`, detail: `${age} days after the take back`, go });
+          if (!m.explained && om && mine) out.push({ tone: 'warn', tag: 'Missing item', title: `${site.name}: ${m.qty} ${m.name} not back`, detail: 'Explain what happened, then record it recovered, or the COO writes it off', go });
+          else if (m.explained && coo) out.push({ tone: 'warn', tag: 'Missing item', title: `${site.name}: ${m.qty} ${m.name} not back`, detail: `OM: ${m.explained.note}. Write it off with a reason, or wait for the OM to recover it`, go });
+        }
+      }
+    }
+    return out;
   }
 
   /** The OM records what came back from the site at contract end and what was handed over, with a time-marked photo. */
@@ -1127,7 +1320,7 @@ export class CleaningService {
     if (!all && !om) throw new AccessDenied('view', '(site inventory)');
     const today = this.today();
     const ids = visibleCompanyIds(user, await this.grants(), today);
-    if (!ids.length) return { rows: [], totals: { sites: 0, cleaningFlags: 0, noUniform: 0, unconfirmed: 0, disputed: 0, lostWaiting: 0, fittingsShort: 0, fittingsCheckDue: 0, notRecovered: 0 }, rule: RULES.cleaningStock };
+    if (!ids.length) return { rows: [], totals: { sites: 0, cleaningFlags: 0, noUniform: 0, unconfirmed: 0, disputed: 0, lostWaiting: 0, fittingsShort: 0, fittingsCheckDue: 0, notRecovered: 0, missingOpen: 0, awaitingStore: 0 }, todo: [] as HomeItem[], rule: RULES.cleaningStock };
     const companies = new Map((await this.store.list('companies', { id: ids })).map((c) => [c.id, c.name]));
     const sites = await this.store.list('sites', { companyId: ids });
     const setups = new Map((await this.store.list('cleaningSites', { companyId: ids })).map((x) => [x.siteId, x]));
@@ -1174,8 +1367,12 @@ export class CleaningService {
             lastRecord: ks.lastRecord,
             notRecovered: kit!.records
               .filter((r) => r.kind === 'take_back')
-              .flatMap((r) => r.lines)
-              .reduce((n, l) => n + Math.max(0, l.inPlace - (l.takenBack ?? 0) - (l.handedOver ?? 0)), 0),
+              .reduce((n, r) => n + r.lines.reduce((k, l) => k + Math.max(0, l.inPlace - countedBack(r, l.itemId) - (l.handedOver ?? 0)), 0), 0),
+            // Audit fix 1: missing items still open (ACT's flag list), and take-backs the store has not counted yet.
+            missingOpen: kit!.records
+              .filter((r) => r.kind === 'take_back')
+              .flatMap((r) => (r.missing ?? []).filter((m) => !m.closed).map((m) => ({ name: m.name, qty: m.qty, date: r.date, explained: m.explained?.note ?? null }))),
+            awaitingStore: kit!.records.filter((r) => r.kind === 'take_back' && !r.received).length,
           }
         : null;
       if (!cs && !security && !fittings) continue;
@@ -1209,7 +1406,10 @@ export class CleaningService {
         fittingsShort: rows.reduce((n, r) => n + (r.fittings?.items.length ?? 0), 0),
         fittingsCheckDue: rows.filter((r) => r.fittings?.checkDue).length,
         notRecovered: rows.reduce((n, r) => n + (r.fittings?.notRecovered ?? 0), 0),
+        missingOpen: rows.reduce((n, r) => n + (r.fittings?.missingOpen.length ?? 0), 0),
+        awaitingStore: rows.reduce((n, r) => n + (r.fittings?.awaitingStore ?? 0), 0),
       },
+      todo: await this.closeOutHome(user),
       rule: RULES.cleaningStock,
     };
   }
@@ -1339,4 +1539,22 @@ export class CleaningService {
       return row;
     });
   }
+}
+
+/** What counts as back from a take-back line: the store's count once it is in, else the OM's (audit fix 1). */
+function countedBack(r: SiteKitRecord, ref: string): number {
+  const line = r.lines.find((l) => l.itemId === ref);
+  if (!line) return 0;
+  if (r.received) return r.received.lines.find((l) => l.itemId === ref)?.received ?? 0;
+  return line.takenBack ?? 0;
+}
+
+/** Procurement and Inventory's storekeeper receives at the store. */
+function isStorekeeper(user: User): boolean {
+  return user.role === 'pwvsb_officer' && user.department === 'procurement' && user.procRole === 'storekeeper';
+}
+
+/** The COO writes off what was not recovered at contract end. */
+function isCoo(user: User): boolean {
+  return user.role === 'pwvsb_officer' && actsAsCoo(user);
 }

@@ -21,9 +21,9 @@
   --line: #e5e5ea;
   --primary: #0071e3;
   --on-primary: #ffffff;
-  --accent: #0066cc;
+  --accent: #005bb8; /* P176: upstream accessibility check (4.5:1 on the grey button fill) */
   --accent-soft: #e8f1fd;
-  --ok: #248a3d;
+  --ok: #1f7a36; /* P176: 4.5:1 on its soft fill */
   --ok-soft: #e7f6eb;
   --warn: #b25000;
   --warn-soft: #fff2e0;

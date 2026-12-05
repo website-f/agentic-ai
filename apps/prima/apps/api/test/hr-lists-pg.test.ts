@@ -49,4 +49,17 @@ describe('N17 HR lists (PostgreSQL)', () => {
     );
     await assert.rejects(admin(`SET ROLE prima_app; UPDATE prima.hr_lists SET data = data`), /permission denied/);
   });
+
+  it('MC panel (rule LEAVE-MC-CHECK): refused as a kind until mc-panel-v1, then HR keys it in; the module runs twice safely', async () => {
+    const panel = { from: '2026-01-01', reason: 'Synthetic panel', items: [{ name: 'Klinik Ujian', type: 'private_panel_clinic', place: 'Klang' }] };
+    await assert.rejects(db.asUser('u-pwvsb-hr', (svc, u) => svc.hrLists.set(u, 'mc_panel', panel), () => NOW), /check constraint|violates/);
+    const sql = readFileSync(resolve(__dirname, '../../../../db/modules/mc-panel-v1.sql'), 'utf8');
+    await admin(sql);
+    await admin(sql);
+    await db.asUser('u-pwvsb-hr', (svc, u) => svc.hrLists.set(u, 'mc_panel', panel), () => NOW);
+    const seen = await db.asUser('u-cm-sasa', (svc) => svc.hrLists.inForce('mc_panel', '2026-11-14'), () => NOW);
+    assert.equal(seen.set, true);
+    assert.deepEqual(seen.items[0], { name: 'Klinik Ujian', type: 'private_panel_clinic', place: 'Klang' });
+    await assert.rejects(admin(`INSERT INTO prima.hr_lists (id, data) SELECT 'hrl-bad', data || jsonb_build_object('id', 'hrl-bad', 'kind', 'other') FROM prima.hr_lists LIMIT 1`), /hr_lists_kind_known/);
+  });
 });

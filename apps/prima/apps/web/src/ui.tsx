@@ -178,6 +178,20 @@ export function chipText(c: ReactNode): ReactNode {
   return c;
 }
 
+/** A stored status code in plain words ("waiting_cm" -> "Waiting cm"), so the screen language can translate it. */
+const STATUS_WORDS: Record<string, string> = {
+  approved: 'Approved', rejected: 'Rejected', cancelled: 'Cancelled', pending: 'Pending', waiting: 'Waiting', returned: 'Sent back',
+  escalated: 'Moved up', resolved: 'Resolved', closed: 'Closed', open: 'Still open', reviewed: 'Reviewed', verified: 'Verified',
+  submitted: 'Sent', checked: 'Checked', withdrawn: 'Withdrawn', draft: 'Draft', paid: 'Paid', done: 'Done',
+};
+export function statusWord(status: string | null | undefined): string {
+  if (!status) return '';
+  const k = String(status).toLowerCase();
+  if (STATUS_WORDS[k]) return STATUS_WORDS[k];
+  const plain = k.replace(/_/g, ' ');
+  return plain.charAt(0).toUpperCase() + plain.slice(1);
+}
+
 export function Chip({ tone, children, title }: { tone: Tone; children: ReactNode; title?: string }) {
   const text = chipText(children);
   return (
@@ -197,7 +211,7 @@ export function ExpiryChip({ status, daysLeft, text: override }: { status: Expir
   if (status === 'OVERDUE' && daysLeft != null) text = `Expired ${-daysLeft} days`;
   if (override) text = override;
   return (
-    <Chip tone={EXPIRY_TONE[status]} title={status === 'UNKNOWN' ? 'No record yet. Unknown is never shown as compliant.' : undefined}>
+    <Chip tone={EXPIRY_TONE[status]} title={status === 'UNKNOWN' ? 'No record yet.' : undefined}>
       {text}
     </Chip>
   );

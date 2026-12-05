@@ -206,7 +206,7 @@ const TEXT: HrCardText[] = [
     ],
     source: { bm: 'Pelan tenaga kerja jabatan. Tanya ketua jabatan jika julat gaji tidak pasti.', en: 'The department’s staffing plan. Ask the department head if the pay range is unclear.' },
     reuse: { bm: 'Syarikat dan jabatan dipilih daripada senarai sedia ada.', en: 'Company and department come from existing lists.' },
-    after: { bm: 'CEO meluluskan atau menolak dengan komen, kemudian ketua syarikat menandatangani. Untuk jawatan pusat PWVSB, CEO menandatangani.', en: 'The CEO approves or refuses with a comment, then the company head signs. For PWVSB central posts the CEO signs.' },
+    after: { bm: 'CEO meluluskan atau menolak dengan komen, kemudian ketua syarikat menandatangani. Untuk jawatan pusat PWVSB, Pengarah HR (CoS atau DCoS) menandatangani.', en: 'The CEO approves or refuses with a comment, then the company head signs. For PWVSB central posts the HR Director (the CoS or the DCoS) signs.' },
     errors: { bm: 'Yang ditolak tidak boleh diubah; buka jawatan baharu dengan butiran yang betul.', en: 'A refused vacancy cannot be edited; raise a new one with the right details.' },
     checkedAgainst: 'raiseVacancy, vacancyStep',
   },
@@ -295,7 +295,7 @@ const TEXT: HrCardText[] = [
     ],
     source: { bm: 'Keputusan pengurusan tentang siapa layak.', en: 'Management’s decision on who is eligible.' },
     reuse: { bm: 'Kiraan guna gaji pokok dalam rekod staf.', en: 'The calculator uses the basic pay on the staff record.' },
-    after: { bm: 'Setiap perubahan disimpan dengan sejarah. Tuntutan dalam gaji bulanan belum tersedia (menunggu PR Kewangan #49).', en: 'Each change is kept with history. Claims inside the monthly payroll are not available yet (waiting for Finance PR #49).' },
+    after: { bm: 'Setiap perubahan disimpan dengan sejarah. Tuntutan lebih masa yang diluluskan masuk ke gaji bulanan sebagai baris sendiri.', en: 'Each change is kept with history. Approved overtime claims go into the monthly payroll as their own lines.' },
     errors: { bm: 'Kadar di bawah Akta ditolak.', en: 'Rates below the Act are refused.' },
     checkedAgainst: 'setStaffOvertime, overtimePreview',
   },
@@ -316,7 +316,6 @@ type Extra = Pick<HrGuideCardSpec, 'allowed' | 'status' | 'who' | 'sources' | 'n
 };
 
 const ASK_HR = (bm: string, en: string) => ({ what: t(bm, en), askDesk: 'hr' as const });
-const NOT_IN_BROWSER = t('Belum diuji dalam pelayar; disemak terhadap peraturan pelayan sahaja.', 'Not yet walked through in a browser; checked against the server rules only.');
 const NONE = t('Tiada pemulangan; jika ditolak, sebabnya ditunjuk.', 'Nothing is returned; if refused, the reason is shown.');
 
 const EXTRA: Record<string, Extra> = {
@@ -358,7 +357,7 @@ const EXTRA: Record<string, Extra> = {
     save: t('Tekan Hantar.', 'Press Send.'),
     returned: NONE,
     done: t('Selesai apabila HR menjawab dengan komen.', 'Done when HR answers with a comment.'),
-    notVerified: [NOT_IN_BROWSER],
+    notVerified: [],
   },
   'policies-appraisal': {
     allowed: staffClockUser,
@@ -371,11 +370,11 @@ const EXTRA: Record<string, Extra> = {
     save: t('Buka polisi, tekan Acknowledge; atau tulis komen penilaian dan simpan.', 'Open the policy and press Acknowledge; or write your appraisal comment and save.'),
     returned: NONE,
     done: t('Selesai apabila pengesahan atau komen anda ditunjuk.', 'Done when your acknowledgement or comment shows.'),
-    notVerified: [NOT_IN_BROWSER],
+    notVerified: [],
   },
   'osh-incident': {
     allowed: (u) => hrKeeps(u) || (!u.integration && u.role === 'company_manager'),
-    status: 'partial',
+    status: 'ready',
     who: t('HR, pengurus syarikat, dan penyelaras OSH syarikat itu.', 'HR, the company manager, and that company’s OSH coordinator.'),
     view: 'hr',
     name: 'HR',
@@ -385,7 +384,7 @@ const EXTRA: Record<string, Extra> = {
     returned: NONE,
     done: t('Selesai apabila rujukan DOSH direkod.', 'Done when the DOSH reference is recorded.'),
     notVerified: [
-      t('Penyelaras OSH yang bukan HR atau pengurus syarikat belum nampak kad ini (pelayan tetap membenarkan mereka melapor).', 'An OSH coordinator who is not HR or a company manager does not see this card yet (the server still lets them report).'),
+      t('Penyelaras OSH di luar HR melapor dari Kerja saya > Kehadiran; mereka nampak senarai kemalangan setelah HR menghidupkannya dengan sebab.', 'An OSH coordinator outside HR reports from My work > Attendance and sees the accident list once HR switches it on with a reason.'),
       t('Prima tidak menghantar laporan kepada DOSH.', 'Prima does not send the report to DOSH.'),
     ],
   },
@@ -431,7 +430,7 @@ const EXTRA: Record<string, Extra> = {
     save: t('Tekan Simpan.', 'Press Save.'),
     returned: NONE,
     done: t('Selesai apabila peringatan hilang dari Laman Utama.', 'Done when the reminder leaves Home.'),
-    notVerified: [t('Prima tidak menghantar borang ke portal.', 'Prima does not file on the portals.'), NOT_IN_BROWSER],
+    notVerified: [t('Prima tidak menghantar borang ke portal.', 'Prima does not file on the portals.')],
   },
   vacancy: {
     allowed: (u) => hrKeeps(u) || (!u.integration && (u.role === 'company_manager' || u.opsTier === 'ceo')),
@@ -444,7 +443,7 @@ const EXTRA: Record<string, Extra> = {
     save: t('Tekan Hantar.', 'Press Send.'),
     returned: t('Yang ditolak tidak boleh diubah; buka jawatan baharu.', 'A refused vacancy cannot be edited; raise a new one.'),
     done: t('Selesai apabila ketua syarikat menandatangani.', 'Done when the company head signs.'),
-    notVerified: [t('Penandatangan jawatan pusat PWVSB ialah andaian (Pengarah HR), menunggu keputusan CEO.', 'The signer for PWVSB central posts is an assumption (the HR Director), awaiting the CEO’s decision.'), NOT_IN_BROWSER],
+    notVerified: [],
   },
   'hr-case': {
     allowed: (u) => hrKeeps(u) || (!u.integration && u.opsTier === 'ceo'),
@@ -457,7 +456,7 @@ const EXTRA: Record<string, Extra> = {
     save: t('Tekan Buka kes, kemudian rekod setiap langkah dengan nota.', 'Press Open case, then record each step with a note.'),
     returned: NONE,
     done: t('Selesai apabila keputusan direkod.', 'Done when the outcome is recorded.'),
-    notVerified: [NOT_IN_BROWSER],
+    notVerified: [],
   },
   'guard-papers': {
     allowed: guardPaperKeeper,
@@ -470,7 +469,7 @@ const EXTRA: Record<string, Extra> = {
     save: t('Tekan Simpan.', 'Press Save.'),
     returned: NONE,
     done: t('Selesai apabila status CSG atau KDN dikemas kini.', 'Done when the CSG or KDN status updates.'),
-    notVerified: [t('Suapan dokumen dari aplikasi JA belum disambung.', 'The papers feed from the JA app is not connected yet.'), NOT_IN_BROWSER],
+    notVerified: [t('Suapan dokumen dari aplikasi JA belum disambung.', 'The papers feed from the JA app is not connected yet.')],
   },
   'training-appraisal-hr': {
     allowed: hrKeeps,
@@ -483,7 +482,7 @@ const EXTRA: Record<string, Extra> = {
     save: t('Tekan Simpan.', 'Press Save.'),
     returned: NONE,
     done: t('Selesai apabila HR menutup penilaian dengan komen.', 'Done when HR closes the appraisal with a comment.'),
-    notVerified: [NOT_IN_BROWSER],
+    notVerified: [],
   },
   'pay-change': {
     allowed: (u) => hrKeeps(u) || isHrDirector(u) || vcConsents(u),
@@ -496,11 +495,11 @@ const EXTRA: Record<string, Extra> = {
     save: t('Tulis komen, kemudian Verify atau Refuse.', 'Write a comment, then Verify or Refuse.'),
     returned: t('Yang ditolak perlu sebab; HR membuat perubahan baharu.', 'A refusal needs a reason; HR makes a new change.'),
     done: t('Selesai selepas persetujuan Naib Pengerusi.', 'Done after the Vice Chairman’s consent.'),
-    notVerified: [NOT_IN_BROWSER],
+    notVerified: [],
   },
   'staff-payroll': {
     allowed: staffPayStepper,
-    status: 'partial',
+    status: 'ready',
     who: t('HR menyediakan, Ketua Staf meluluskan, COO meluluskan, Kewangan membayar.', 'HR prepares, the Chief of Staff approves, the COO approves, Finance pays.'),
     view: 'staffpay',
     name: 'Staff payroll',
@@ -509,11 +508,11 @@ const EXTRA: Record<string, Extra> = {
     save: t('Tulis komen, kemudian tekan langkah anda.', 'Write a comment, then press your step.'),
     returned: t('Jika dipulangkan, HR membetulkan dan menghantar semula.', 'If returned, HR corrects it and sends it again.'),
     done: t('Selesai apabila Kewangan merekod rujukan bank.', 'Done when Finance records the bank reference.'),
-    notVerified: [t('Tuntutan lebih masa dalam gaji menunggu PR Kewangan #49. Prima tidak memindahkan wang.', 'Overtime claims in payroll wait for Finance PR #49. Prima moves no money.'), NOT_IN_BROWSER],
+    notVerified: [t('Prima tidak memindahkan wang; Kewangan membayar melalui bank.', 'Prima moves no money; Finance pays through the bank.')],
   },
   overtime: {
     allowed: hrKeeps,
-    status: 'partial',
+    status: 'ready',
     who: t('HR sahaja.', 'HR only.'),
     view: 'hr',
     name: 'HR',
@@ -522,7 +521,7 @@ const EXTRA: Record<string, Extra> = {
     save: t('Tulis sebab, kemudian Simpan.', 'Write the reason, then Save.'),
     returned: NONE,
     done: t('Selesai apabila tetapan baharu muncul dengan sejarahnya.', 'Done when the new setting shows with its history.'),
-    notVerified: [t('Tuntutan dalam gaji bulanan menunggu PR Kewangan #49.', 'Claims inside the monthly payroll wait for Finance PR #49.'), NOT_IN_BROWSER],
+    notVerified: [t('Tuntutan dibayar hanya untuk staf yang HR hidupkan lebih masa.', 'Claims are paid only for staff HR has switched overtime on for.')],
   },
 };
 

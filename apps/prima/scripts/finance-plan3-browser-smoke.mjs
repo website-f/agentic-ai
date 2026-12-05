@@ -7,6 +7,7 @@ import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { extname, resolve, sep } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { openScreen } from './browser-nav.cjs';
 
 if (process.env.CI_SYNTHETIC_BROWSER !== 'true' || !process.env.PLAYWRIGHT_MODULE)
   throw Error('Existing synthetic CI browser tooling required; no local fallback.');
@@ -63,7 +64,7 @@ try {
         .getByRole('button', { name: 'EN', exact: true })
         .click({ timeout: 2000 })
         .catch(() => {});
-      await page.getByRole('button', { name: 'Finance', exact: true }).first().click();
+      await openScreen(page, 'Finance');
       await page
         .getByRole('tab', { name: /^Checks/ })
         .first()

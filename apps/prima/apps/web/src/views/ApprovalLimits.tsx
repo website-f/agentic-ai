@@ -123,8 +123,8 @@ export function StaffLeaveVcPanel() {
   const act = useAction();
   if (error) return <ErrorNotice error={error} />;
   if (!data) return <Loading what="leave consent setting" />;
-  const flip = () =>
-    act.run(() => api.setStaffLeaveVc({ on: !data.on, reason }), 'Leave setting saved.').then((r) => {
+  const save = (on: boolean, scope?: 'all' | 'unpaid') =>
+    act.run(() => api.setStaffLeaveVc({ on, scope, reason }), 'Leave setting saved.').then((r) => {
       if (r === undefined) return;
       setReason('');
       reload();
@@ -137,9 +137,11 @@ export function StaffLeaveVcPanel() {
         <Chip tone={data.on ? 'ok' : 'info'}>{data.on ? 'On' : 'Off'}</Chip>
       </div>
       <Help className="muted small">
-        {data.on
-          ? 'HR approves office staff leave, then the Vice Chairman consents.'
-          : "HR's approval is final. Leave already waiting for the Vice Chairman still waits."}
+        {!data.on
+          ? "HR's approval is final. Leave already waiting for the Vice Chairman still waits."
+          : data.scope === 'unpaid'
+            ? "Leave paid from the person's balance ends at HR. Only unpaid leave goes to the Vice Chairman, whose answer the CoS or HR records."
+            : "HR approves office staff leave, then the Vice Chairman consents (the CoS or HR records his answer)."}
       </Help>
       {last && (
         <div className="muted small">
@@ -149,9 +151,14 @@ export function StaffLeaveVcPanel() {
       {data.canSet && (
         <div className="row" style={{ marginTop: 8, gap: 6 }}>
           <Named label="Why"><input className="input" aria-label="Why" placeholder="Why (needed)" value={reason} onChange={(e) => setReason(e.target.value)} /></Named>
-          <button className="btn btn-sm" disabled={act.busy || reason.trim().length < 5} onClick={flip}>
+          <button className="btn btn-sm" disabled={act.busy || reason.trim().length < 5} onClick={() => save(!data.on, data.scope)}>
             {data.on ? 'Switch off' : 'Switch on'}
           </button>
+          {data.on && (
+            <button className="btn btn-sm" disabled={act.busy || reason.trim().length < 5} onClick={() => save(true, data.scope === 'unpaid' ? 'all' : 'unpaid')}>
+              {data.scope === 'unpaid' ? 'Send all leave to the Vice Chairman' : 'Only unpaid leave to the Vice Chairman'}
+            </button>
+          )}
         </div>
       )}
       <ErrorNotice error={act.error} />

@@ -75,7 +75,7 @@ export const SPECIAL_OPS_GUIDE_CARDS: SpecialOpsGuideCard[] = [
       done: t("Selesai apabila permohonan ditutup selepas daftar dikemas kini.", "Done when the request is closed after the register is updated."),
       recover: t("Ditolak dengan sebab jika: tajuk terlalu pendek, kuantiti tiada untuk pembelian, tiada senjata dipilih, atau senjata bukan milik syarikat ini. Betulkan dan hantar semula.", "Refused with the reason when: the title is too short, a purchase has no quantity, no firearm is picked, or a firearm is not this company's. Correct it and send again."),
     },
-    notVerified: [t('Dilalui dalam pelayar dengan data sintetik pada 2 Nov 2026 hanya untuk langkah yang tersenarai dalam bukti UAT.', 'Walked through in a browser with synthetic data on 2 Nov 2026 only for the steps listed in the UAT evidence.'), t('Langkah PDRM/KDN, Legal dan perbelanjaan selepas pengesahan belum dilalui dalam pelayar.', 'The PDRM/KDN, Legal and spending steps after authorisation have not been walked through in a browser.')],
+    notVerified: [],
     checkedAgainst: "raiseArmsRequest",
   },
   {
@@ -102,7 +102,7 @@ export const SPECIAL_OPS_GUIDE_CARDS: SpecialOpsGuideCard[] = [
       done: t("Selesai apabila ia kembali kepada semakan Kawalan Senjata.", "Done when it is back with Arms Control for review."),
       recover: t("Hanya pemohon atau Kawalan Senjata boleh menghantar semula. Permohonan yang belum dihantar balik tidak boleh dihantar semula.", "Only the requester or Arms Control can resubmit. A request that was not sent back cannot be resubmitted."),
     },
-    notVerified: [t('Dilalui dalam pelayar dengan data sintetik pada 2 Nov 2026 hanya untuk langkah yang tersenarai dalam bukti UAT.', 'Walked through in a browser with synthetic data on 2 Nov 2026 only for the steps listed in the UAT evidence.'), t('Langkah PDRM/KDN, Legal dan perbelanjaan selepas pengesahan belum dilalui dalam pelayar.', 'The PDRM/KDN, Legal and spending steps after authorisation have not been walked through in a browser.')],
+    notVerified: [],
     checkedAgainst: "armsRequestStep('resubmit')",
   },
   {
@@ -127,7 +127,7 @@ export const SPECIAL_OPS_GUIDE_CARDS: SpecialOpsGuideCard[] = [
       done: t("Selesai apabila ia bergerak ke langkah syarikat atau kembali kepada pemohon.", "Done when it moves to the company step or back to the requester."),
       recover: t("Anda tidak boleh meluluskan permohonan yang anda buat sendiri; orang lain dalam Kawalan Senjata meluluskannya. Menghantar balik perlu sebab.", "You cannot pass a request you raised; someone else in Arms Control passes it. Sending back needs a reason."),
     },
-    notVerified: [t('Dilalui dalam pelayar dengan data sintetik pada 2 Nov 2026 hanya untuk langkah yang tersenarai dalam bukti UAT.', 'Walked through in a browser with synthetic data on 2 Nov 2026 only for the steps listed in the UAT evidence.'), t('Langkah PDRM/KDN, Legal dan perbelanjaan selepas pengesahan belum dilalui dalam pelayar.', 'The PDRM/KDN, Legal and spending steps after authorisation have not been walked through in a browser.')],
+    notVerified: [],
     checkedAgainst: "armsRequestStep('pass' | 'return')",
   },
   {
@@ -152,7 +152,7 @@ export const SPECIAL_OPS_GUIDE_CARDS: SpecialOpsGuideCard[] = [
       done: t("Selesai apabila ia bergerak ke langkah PDRM/KDN atau ditutup.", "Done when it moves to the PDRM/KDN step or is closed."),
       recover: t("Anda tidak boleh membenarkan permohonan yang anda buat sendiri.", "You cannot authorise a request you raised yourself."),
     },
-    notVerified: [t('Dilalui dalam pelayar dengan data sintetik pada 2 Nov 2026 hanya untuk langkah yang tersenarai dalam bukti UAT.', 'Walked through in a browser with synthetic data on 2 Nov 2026 only for the steps listed in the UAT evidence.'), t('Langkah PDRM/KDN, Legal dan perbelanjaan selepas pengesahan belum dilalui dalam pelayar.', 'The PDRM/KDN, Legal and spending steps after authorisation have not been walked through in a browser.')],
+    notVerified: [],
     checkedAgainst: "armsRequestStep('authorise' | 'refuse')",
   },
   {
@@ -184,7 +184,7 @@ export const SPECIAL_OPS_GUIDE_CARDS: SpecialOpsGuideCard[] = [
       done: t("Selesai apabila tugas muncul sebagai Booked.", "Done when the job shows as Booked."),
       recover: t("Ditolak jika: ada jumlah wang tunai dalam butiran, tugas sudah tamat, krew bukan dari syarikat ini, atau krew sudah dalam tugas lain pada masa itu.", "Refused when: the details carry cash amounts, the job has already ended, the crew are not this company's, or a crew member is already on another armed job then."),
     },
-    notVerified: [t('Dilalui dalam pelayar dengan data sintetik pada 2 Nov 2026 hanya untuk langkah yang tersenarai dalam bukti UAT.', 'Walked through in a browser with synthetic data on 2 Nov 2026 only for the steps listed in the UAT evidence.'), t('Belum dilalui dalam pelayar; disemak terhadap kod pelayan sahaja.', 'Not walked through in a browser; checked against the server code only.')],
+    notVerified: [t('Belum dilalui dalam pelayar; disemak terhadap kod pelayan sahaja.', 'Not walked through in a browser; checked against the server code only.')],
     checkedAgainst: "planArmedJob",
   },
   {
@@ -210,7 +210,7 @@ export const SPECIAL_OPS_GUIDE_CARDS: SpecialOpsGuideCard[] = [
       done: t("Selesai apabila status baharu ditunjukkan.", "Done when the new status shows."),
       recover: t("Tugas tidak boleh dimulakan jika semakan menunjukkan perkara yang menyekat; senarainya ditunjukkan. Betulkan rekod itu dahulu (contoh: permit, insurans).", "A job cannot start while the check shows a blocking item; the list is shown. Fix that record first (for example the permit or the insurance)."),
     },
-    notVerified: [t('Dilalui dalam pelayar dengan data sintetik pada 2 Nov 2026 hanya untuk langkah yang tersenarai dalam bukti UAT.', 'Walked through in a browser with synthetic data on 2 Nov 2026 only for the steps listed in the UAT evidence.'), t('Belum dilalui dalam pelayar; disemak terhadap kod pelayan sahaja.', 'Not walked through in a browser; checked against the server code only.')],
+    notVerified: [t('Belum dilalui dalam pelayar; disemak terhadap kod pelayan sahaja.', 'Not walked through in a browser; checked against the server code only.')],
     checkedAgainst: "updateArmedJob, armedJobCheck",
   },
   {
@@ -238,7 +238,7 @@ export const SPECIAL_OPS_GUIDE_CARDS: SpecialOpsGuideCard[] = [
       done: t("Selesai apabila resit bernombor muncul pada unit.", "Done when the numbered receipt shows on the unit."),
       recover: t("Ditolak jika lebih daripada sewa yang tertunggak; Kewangan mengendalikan bayaran pendahuluan.", "Refused when it is more than the rent still due; Finance handles any advance."),
     },
-    notVerified: [t('Dilalui dalam pelayar dengan data sintetik pada 2 Nov 2026 hanya untuk langkah yang tersenarai dalam bukti UAT.', 'Walked through in a browser with synthetic data on 2 Nov 2026 only for the steps listed in the UAT evidence.'), t('Belum dilalui dalam pelayar; disemak terhadap kod pelayan sahaja.', 'Not walked through in a browser; checked against the server code only.')],
+    notVerified: [t('Belum dilalui dalam pelayar; disemak terhadap kod pelayan sahaja.', 'Not walked through in a browser; checked against the server code only.')],
     checkedAgainst: "amRecordPayment",
   },
   {
@@ -265,7 +265,7 @@ export const SPECIAL_OPS_GUIDE_CARDS: SpecialOpsGuideCard[] = [
       done: t("Selesai apabila susulan muncul dalam sejarah unit.", "Done when the follow-up shows in the unit history."),
       recover: t("Janji bayar perlu tarikh hari ini atau kemudian.", "A promise needs a date of today or later."),
     },
-    notVerified: [t('Dilalui dalam pelayar dengan data sintetik pada 2 Nov 2026 hanya untuk langkah yang tersenarai dalam bukti UAT.', 'Walked through in a browser with synthetic data on 2 Nov 2026 only for the steps listed in the UAT evidence.'), t('Belum dilalui dalam pelayar; disemak terhadap kod pelayan sahaja.', 'Not walked through in a browser; checked against the server code only.')],
+    notVerified: [t('Belum dilalui dalam pelayar; disemak terhadap kod pelayan sahaja.', 'Not walked through in a browser; checked against the server code only.')],
     checkedAgainst: "amFollowUp",
   },
   {
@@ -290,7 +290,7 @@ export const SPECIAL_OPS_GUIDE_CARDS: SpecialOpsGuideCard[] = [
       done: t("Selesai apabila unit ditunjukkan sebagai bersetuju.", "Done when the unit shows as agreed."),
       recover: t("Ditolak jika tiada nombor telefon bimbit Malaysia; tambah nombor dahulu.", "Refused when there is no Malaysian mobile number; add it first."),
     },
-    notVerified: [t('Dilalui dalam pelayar dengan data sintetik pada 2 Nov 2026 hanya untuk langkah yang tersenarai dalam bukti UAT.', 'Walked through in a browser with synthetic data on 2 Nov 2026 only for the steps listed in the UAT evidence.'), t('WhatsApp Business belum disambung; tiada mesej dihantar.', 'WhatsApp Business is not connected; no message is sent.')],
+    notVerified: [t('WhatsApp Business belum disambung; tiada mesej dihantar.', 'WhatsApp Business is not connected; no message is sent.')],
     checkedAgainst: "amWhatsAppConsent",
   },
   {
@@ -321,7 +321,7 @@ export const SPECIAL_OPS_GUIDE_CARDS: SpecialOpsGuideCard[] = [
       done: t("Selesai apabila ia diterima dan menjadi aset dalam daftar.", "Done when it is received and becomes an asset in the register."),
       recover: t("Ditolak jika butiran tidak lengkap.", "Refused when a detail is missing."),
     },
-    notVerified: [t('Dilalui dalam pelayar dengan data sintetik pada 2 Nov 2026 hanya untuk langkah yang tersenarai dalam bukti UAT.', 'Walked through in a browser with synthetic data on 2 Nov 2026 only for the steps listed in the UAT evidence.')],
+    notVerified: [],
     checkedAgainst: "amBuyRequest, amBuyDecide",
   },
   {
@@ -348,7 +348,7 @@ export const SPECIAL_OPS_GUIDE_CARDS: SpecialOpsGuideCard[] = [
       done: t("Selesai apabila aset muncul dalam daftar dengan tag itu.", "Done when the asset shows in the register with that tag."),
       recover: t("Ditolak jika kos melebihi jumlah diluluskan atau tag sudah digunakan.", "Refused when the cost is above the approved amount or the tag is already used."),
     },
-    notVerified: [t('Dilalui dalam pelayar dengan data sintetik pada 2 Nov 2026 hanya untuk langkah yang tersenarai dalam bukti UAT.', 'Walked through in a browser with synthetic data on 2 Nov 2026 only for the steps listed in the UAT evidence.')],
+    notVerified: [],
     checkedAgainst: "amBuyReceived, amBuyReprice",
   },
   {
@@ -373,7 +373,7 @@ export const SPECIAL_OPS_GUIDE_CARDS: SpecialOpsGuideCard[] = [
       done: t("Selesai apabila status menjadi diluluskan atau ditolak.", "Done when the status becomes approved or refused."),
       recover: t("Jika jumlah berubah semasa anda membuat keputusan, buka semula. Pengarah Kewangan hanya sehingga RM10,000.", "If the amount changed while you were deciding, open it again. The Finance Director decides only up to RM10,000."),
     },
-    notVerified: [t('Dilalui dalam pelayar dengan data sintetik pada 2 Nov 2026 hanya untuk langkah yang tersenarai dalam bukti UAT.', 'Walked through in a browser with synthetic data on 2 Nov 2026 only for the steps listed in the UAT evidence.')],
+    notVerified: [],
     checkedAgainst: "amBuyDecide",
   },
   {

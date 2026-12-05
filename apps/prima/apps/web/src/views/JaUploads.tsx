@@ -12,7 +12,8 @@ import { parseCsv } from './JaSwitch';
  * salary is worked out there; the OM covering the site or the company office saves JA's export as CSV and uploads it here.
  */
 
-const PAY_COLUMNS = ['staffNo', 'basic', 'otHours', 'otPay', 'allowances', 'epf', 'socso', 'eis', 'pcb', 'otherDeductions', 'gross', 'net', 'paidOn'];
+// Each type of pay and each deduction has its own column (Fauzan, 3 Dec 2026); the extra ones may be left empty.
+const PAY_COLUMNS = ['staffNo', 'basic', 'otHours', 'otPay', 'extraOtPay', 'restDayPay', 'holidayPay', 'day31Pay', 'allowances', 'epf', 'socso', 'skbbk', 'eis', 'pcb', 'advance', 'absenceDeduction', 'otherDeductions', 'gross', 'net', 'paidOn'];
 const ROSTER_COLUMNS = ['staffNo', 'date', 'start', 'end', 'post'];
 
 /** Column names in JA's file may be written "Staff No", "staff_no" or "STAFFNO"; they all read as staffNo. */
@@ -78,7 +79,7 @@ export function JaUploadsPanel() {
             has one post). <a href={templateHref(ROSTER_COLUMNS)} download="ja-roster-template.csv">Template</a>
           </div>
           <div className="row" style={{ flexWrap: 'wrap', gap: 8, marginTop: 6 }}>
-            <select className="select" value={siteId} onChange={(e) => setSite(e.target.value)} style={{ maxWidth: 320 }}>
+            <select className="select" aria-label="Site" value={siteId} onChange={(e) => setSite(e.target.value)} style={{ maxWidth: 320 }}>
               {o.rosterSites.map((s) => (
                 <option key={s.id} value={s.id}>
                   {s.companyName} · {s.name}
@@ -95,7 +96,7 @@ export function JaUploadsPanel() {
                 if (r)
                   setResult({
                     title: `Roster ${r.month}`,
-                    lines: [`${r.published} duty line(s) published`, `${r.removed} earlier duty line(s) taken off from today`],
+                    lines: [`${r.published} duty line(s) published`, ...(r.byJaNumber ? [`${r.byJaNumber} found by the JA number in the guard's numbers file`] : []), `${r.removed} earlier duty line(s) taken off from today`],
                     rejected: r.rejected,
                   });
               }}
@@ -116,7 +117,7 @@ export function JaUploadsPanel() {
             it. <a href={templateHref(PAY_COLUMNS)} download="ja-salary-template.csv">Template</a>
           </div>
           <div className="row" style={{ flexWrap: 'wrap', gap: 8, marginTop: 6 }}>
-            <select className="select" value={companyId} onChange={(e) => setPayCompany(e.target.value)} style={{ maxWidth: 320 }}>
+            <select className="select" aria-label="Company" value={companyId} onChange={(e) => setPayCompany(e.target.value)} style={{ maxWidth: 320 }}>
               {o.payCompanies.map((c) => (
                 <option key={c.id} value={c.id}>
                   {c.name}
@@ -130,7 +131,7 @@ export function JaUploadsPanel() {
               disabled={pay.busy || !payFile || !companyId}
               onClick={async () => {
                 const r = await pay.run(() => api.jaUploadPay({ companyId, period: payMonth, fileName: payFile!.name, rows: payFile!.rows }), 'Salary file uploaded');
-                if (r) setResult({ title: `Salary ${r.period}`, lines: [`${r.accepted} guard line(s) kept`, `Total net RM${r.totalNet.toFixed(2)}`], rejected: r.rejected });
+                if (r) setResult({ title: `Salary ${r.period}`, lines: [`${r.accepted} guard line(s) kept`, ...(r.byJaNumber ? [`${r.byJaNumber} found by the JA number in the guard's numbers file`] : []), `Total net RM${r.totalNet.toFixed(2)}`], rejected: r.rejected });
               }}
             >
               Upload salary

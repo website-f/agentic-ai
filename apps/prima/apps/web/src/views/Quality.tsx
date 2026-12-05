@@ -11,6 +11,8 @@ import {
   QMS_FOUNDATION_LABEL,
   type QmsFoundationKind,
   QMS_STATE_LABEL,
+  QMS_STANDARD_SHORT,
+  type QmsStandardCode,
   type CompMethod,
   type CompState,
   type QmsEvidenceKind,
@@ -22,7 +24,9 @@ import { Chip, Drawer, ErrorNotice, Kpi, Loading, dateLabel, useAction, useLoad 
 import { Faults, Items, Suppliers } from './QualityOps';
 import { useRouteTab } from '../App';
 import { SopHelp } from '../sop/SopHelp';
+import { IsoPackPanel, Procedures } from './IsoPack';
 import { Kpis } from '../kpis';
+import { takeScreenTab } from '../screenTarget';
 
 /**
  * Quality and compliance (Fauzan, 5 Nov 2026). One requirements and evidence register for ISO 9001:2015 and the
@@ -30,11 +34,13 @@ import { Kpis } from '../kpis';
  * matrix (HR keeps the role profiles; managers and officers assess). Prima never declares a company compliant.
  */
 
-type Tab = 'register' | 'foundation' | 'matrix' | 'faults' | 'suppliers' | 'objectives' | 'documents' | 'review';
+type Tab = 'register' | 'isopack' | 'procedures' | 'foundation' | 'matrix' | 'faults' | 'suppliers' | 'objectives' | 'documents' | 'review';
 /** P121: the tabs a link may ask for (#quality/faults); the screen still opens only the tabs this person has. */
-const QUALITY_TABS: readonly (Tab | '')[] = ['register', 'foundation', 'matrix', 'faults', 'suppliers', 'objectives', 'documents', 'review'];
+const QUALITY_TABS: readonly (Tab | '')[] = ['register', 'isopack', 'procedures', 'foundation', 'matrix', 'faults', 'suppliers', 'objectives', 'documents', 'review'];
 const QUALITY_SOP: Record<Tab, string> = {
   register: 'gov-quality-evidence',
+  isopack: 'gov-quality-evidence',
+  procedures: 'gov-controlled-document',
   foundation: 'gov-quality-evidence',
   matrix: 'gov-competency',
   faults: 'gov-service-fault',
@@ -60,7 +66,7 @@ const head = { justifyContent: 'space-between', gap: 6, flexWrap: 'wrap' } as co
 
 export function QualityView() {
   const [companyId, setCompanyId] = useState<string | undefined>(undefined);
-  const [standard, setStandard] = useState<'ISO9001' | 'PIKM' | undefined>(undefined);
+  const [standard, setStandard] = useState<QmsStandardCode | undefined>(undefined);
   const reg = useLoad(() => api.qualityRegister({ companyId, standard }), [companyId, standard]);
   const mat = useLoad(() => api.qualityMatrix({ companyId }), [companyId]);
   const fnd = useLoad(() => api.qualityFoundation(), []);
@@ -70,10 +76,14 @@ export function QualityView() {
   const hasReg = !!reg.data;
   const hasFnd = !!fnd.data;
   const hasMat = !!mat.data;
-  const [tabPick, setTab] = useRouteTab<Tab | ''>('', QUALITY_TABS);
+  // P176: a Home to-do line's tab (upstream) opens first; otherwise the office's #view/tab route decides.
+  const [screenTab] = useState(() => takeScreenTab<Tab>('quality'));
+  const [tabPick, setTab] = useRouteTab<Tab | ''>(screenTab ?? '', QUALITY_TABS);
   const tabs = (
     [
       ['register', 'Requirements register', hasReg],
+      ['isopack', 'ISO pack', hasReg],
+      ['procedures', 'Procedures', hasReg],
       ['faults', 'Service faults', !!o && o.role !== 'proc'],
       ['suppliers', 'Supplier ratings', !!o && o.role !== 'ops'],
       ['objectives', 'Objectives', !!o && o.role !== 'proc'],
@@ -129,7 +139,7 @@ export function QualityView() {
       <div className="page-head">
         <h1>Quality and compliance</h1>
         <p className="muted">
-          One list of what ISO 9001 and the PIKM code ask for, with the Prima records that show it is done, and what each role needs to be competent. Staff do
+          One list of what ISO 9001, the PIKM code, ISO 18788, ISO 27001 and ISO 45001 ask for, with the Prima records that show it is done, and what each role needs to be competent. Staff do
           their normal work once; Prima links it here. Prima never says a company is compliant: a person checks the evidence.
         </p>
         <Help className="notice" data-tone="info">
@@ -137,7 +147,7 @@ export function QualityView() {
         </Help>
         <span style={{ alignSelf: 'flex-start' }}><SopHelp id={QUALITY_SOP[tab]} /></span>
       </div>
-      {companies.length > 1 && tab !== 'foundation' && tab !== 'suppliers' && tab !== 'objectives' && tab !== 'documents' && tab !== 'review' && (
+      {companies.length > 1 && tab !== 'isopack' && tab !== 'procedures' && tab !== 'foundation' && tab !== 'suppliers' && tab !== 'objectives' && tab !== 'documents' && tab !== 'review' && (
         <Named label="Company"><Select className="select" aria-label="Company" value={current} onChange={(e) => setCompanyId(e.target.value)} style={{ maxWidth: 360, marginBottom: 8 }}>
           {companies.map((c) => (
             <option key={c.id} value={c.id}>
@@ -156,6 +166,8 @@ export function QualityView() {
         </div>
       )}
       {tab === 'register' && reg.data && <Register data={reg.data} standard={standard} setStandard={setStandard} />}
+      {tab === 'isopack' && reg.data && <IsoPackPanel board={reg.data} />}
+      {tab === 'procedures' && reg.data && <Procedures canControl={o?.role === 'act' || o?.role === 'keep'} />}
       {tab === 'matrix' && mat.data && <Matrix data={mat.data} />}
       {tab === 'foundation' && fnd.data && <Foundation data={fnd.data} />}
       {tab === 'faults' && o && <Faults data={o} />}
@@ -169,7 +181,7 @@ export function QualityView() {
 
 // ---------- Register ----------
 
-function Register({ data, standard, setStandard }: { data: QmsBoard; standard?: 'ISO9001' | 'PIKM'; setStandard: (s: 'ISO9001' | 'PIKM' | undefined) => void }) {
+function Register({ data, standard, setStandard }: { data: QmsBoard; standard?: QmsStandardCode; setStandard: (s: QmsStandardCode | undefined) => void }) {
   const k = data.kpis;
   const act = useAction();
   const [filter, setFilter] = useState<'open' | 'all'>('open');
@@ -196,10 +208,13 @@ function Register({ data, standard, setStandard }: { data: QmsBoard; standard?: 
         <div className="panel-head">
           <h3>{data.companyName}</h3>
           <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
-            <Named label="Standard"><select className="select" aria-label="Standard" value={standard ?? ''} onChange={(e) => setStandard((e.target.value || undefined) as 'ISO9001' | 'PIKM' | undefined)}>
-              <option value="">Both standards</option>
-              <option value="ISO9001">ISO 9001:2015</option>
-              <option value="PIKM">PIKM code</option>
+            <Named label="Standard"><select className="select" aria-label="Standard" value={standard ?? ''} onChange={(e) => setStandard((e.target.value || undefined) as QmsStandardCode | undefined)}>
+              <option value="">All standards</option>
+              {data.standards.map((s) => (
+                <option key={s.code} value={s.code}>
+                  {s.name}
+                </option>
+              ))}
             </select></Named>
             <button className="btn btn-sm" onClick={() => setFilter(filter === 'open' ? 'all' : 'open')}>
               {filter === 'open' ? 'Show all' : 'Show open only'}
@@ -280,7 +295,7 @@ function RequirementLine({ row, data, inDrawer }: { row: RegRow; data: QmsBoard;
       <div className="row" style={head}>
         <div style={{ minWidth: 0 }}>
           <div style={{ fontWeight: 600 }}>
-            {r.standard === 'ISO9001' ? 'ISO 9001' : 'PIKM'} {r.ref}: {r.title}
+            {QMS_STANDARD_SHORT[r.standard]} {r.ref}: {r.title}
           </div>
           <div className="muted small">
             Owner: {r.ownerTitle}

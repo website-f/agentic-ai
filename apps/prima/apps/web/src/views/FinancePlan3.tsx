@@ -222,11 +222,11 @@ export function Plan3({ v, pv, canAct, me }: { v: FinControls; pv: PV; canAct: b
       )}
 
       <h4 className="fin-subhead">Three-statement forecasts</h4>
-      <p className="muted small">
+      <Help className="muted small">
         Profit and loss, balance sheet and cash flow, linked: Prima works the cash flow out from the profit and the balance sheet movements, and the closing
         cash ties to the balance sheet. The opening must balance and agree to the reviewed SQL Account figures for that month, including the cash, when there
         are any. The FD or the CEO approves, never whoever prepared or sent it.
-      </p>
+      </Help>
       {pv.threeStatements.map((x) => (
         <details key={x.id} className="list-item small fin-block">
           <summary>

@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, onTestFinished } from 'vitest';
 import { AccessDenied, BadRequest, MemoryStore, PrimaService, RULES, generateDataset } from '../src';
 
 /**
@@ -24,6 +24,9 @@ afterEach(() => {
 describe('P78: the owner in People and HR', () => {
   it('prepares a staff payroll month and keys its lines, and never approves a month it prepared', async () => {
     (RULES.pilot.value as { on: boolean }).on = true;
+    // Upstream 2 Dec 2026: the pilot stand-ins are a separate switch (off by default); this test is about them.
+    (RULES.pilot.value as { shortcuts: boolean }).shortcuts = true;
+    onTestFinished(() => void ((RULES.pilot.value as { shortcuts: boolean }).shortcuts = false));
     const { svc, store } = fresh();
     const owner = await svc.user('u-fauzan');
     const hr = await svc.user('u-pwvsb-hr');

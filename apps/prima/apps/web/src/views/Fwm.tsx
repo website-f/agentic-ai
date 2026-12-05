@@ -29,7 +29,8 @@ import { FwmRecruitmentPanel } from './FwmRecruitment';
 import { FwAddMenu, NoAddNote } from './FwmAdd';
 import { GuardPhoneCard } from './GuardPhoneOffice';
 import '../styles/hrx.css';
-import { FwBulkLoadPanel, FwCaseloadPanel, FwExitsPanel, FwHostelCertsPanel, FwQuotaPanel, FwTodoPanel, LevyForm } from './FwmGaps';
+import { FwBulkLoadPanel, FwCaseloadPanel, FwExitsPanel, FwHostelCertsPanel, FwMedicalPanel, FwQuotaPanel, FwTodoPanel, LevyForm } from './FwmGaps';
+import { takeScreenTab } from '../screenTarget';
 
 /**
  * Foreign Worker Management (Fauzan, 26 Oct 2026). FWM renews every foreign worker's papers and sends the OMs dated
@@ -85,7 +86,10 @@ const stripe = (t: Tone) => (t === 'crit' || t === 'warn' || t === 'unknown' ? t
 export function FwmView() {
   const { data, error } = useLoad(() => api.fwmBoard(), []);
   // P121: a link may open a tab (#fwm/recruit); 'auto' (or a tab this person does not have) opens their usual first tab.
-  const [tab, setTab] = useRouteTab<'auto' | 'papers' | 'workers' | 'align' | 'year10' | 'tasks' | 'welfare' | 'recruit' | 'load' | 'exits' | 'quotas' | 'certs' | 'team'>('auto', [
+  // Upstream (1 Dec 2026): a Home to-do line may also name the tab to open on (takeScreenTab, read once).
+  type FwTab = 'auto' | 'papers' | 'workers' | 'align' | 'year10' | 'tasks' | 'welfare' | 'recruit' | 'load' | 'exits' | 'quotas' | 'certs' | 'team' | 'medical';
+  const [asked] = useState(() => takeScreenTab<FwTab>('fwm'));
+  const [tab, setTab] = useRouteTab<FwTab>(asked ?? 'auto', [
     'papers',
     'workers',
     'align',
@@ -98,6 +102,7 @@ export function FwmView() {
     'quotas',
     'certs',
     'team',
+    'medical',
   ]);
   const { me } = useApp();
   const [mine, setMine] = useState(true);
@@ -141,6 +146,7 @@ export function FwmView() {
     quotas: board,
     certs: board,
     team: data.canWork || data.role === 'escalation',
+    medical: data.role !== 'despatch',
   };
   const view = has[tab] ? tab : board ? 'papers' : 'tasks';
   const forMeFirst = data.role === 'escalation' && mine;
@@ -329,6 +335,11 @@ export function FwmView() {
             Hostel certificates
           </button>
         )}
+        {data.role !== 'despatch' && (
+          <button role="tab" aria-selected={view === 'medical'} onClick={() => setTab('medical')}>
+            Medical RM200
+          </button>
+        )}
         {(data.canWork || data.role === 'escalation') && (
           <button role="tab" aria-selected={view === 'team'} onClick={() => setTab('team')}>
             Who owns which company
@@ -342,6 +353,7 @@ export function FwmView() {
       {view === 'quotas' && <FwQuotaPanel />}
       {view === 'certs' && <FwHostelCertsPanel />}
       {view === 'team' && <FwCaseloadPanel />}
+      {view === 'medical' && <FwMedicalPanel />}
       {view === 'recruit' && <FwmRecruitmentPanel />}
 
       {(view === 'papers' || view === 'year10' || view === 'tasks') && (

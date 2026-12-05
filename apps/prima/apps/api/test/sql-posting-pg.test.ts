@@ -48,7 +48,7 @@ describe('SQL Account posting link on PostgreSQL', () => {
     const view = await db.asUser('u-fd', (svc, u) => svc.financeSqlPosting.view(u));
     assert.equal(view.installed, false);
     assert.equal((await owner.query("SELECT to_regclass('prima.sql_postings') AS t")).rows[0].t, null);
-    await assert.rejects(db.asUser('u-fd', (svc, u) => svc.financeSqlPosting.setSwitch(u, T1, { on: false, reason: 'Testing the switch here.' })), /not installed/);
+    await assert.rejects(db.asUser('u-fd', (svc, u) => svc.financeSqlPosting.setSwitch(u, T1, { on: false, reason: 'Testing the switch here.' })), /not (installed|switched on)/);
     assert.ok(id);
   });
 
@@ -77,5 +77,31 @@ describe('SQL Account posting link on PostgreSQL', () => {
     // And one key, one row.
     const dup = { ...rows.rows[0].data, id: 'sqlp-dup' };
     await assert.rejects(owner.query('INSERT INTO prima.sql_postings (id, company_id, data) VALUES ($1, $2, $3)', ['sqlp-dup', T1, dup]), /sql_postings_key_unique/);
+  });
+  it('upload file first (1 Dec 2026): codes checked, posting off; the file lists it and a pasted listing marks it posted once', async () => {
+    const id = await releaseOne(db, 333.33, 3);
+    // The confirmed set-up and an approved chart of accounts with bank codes (synthetic), written by the owner.
+    const f = (await owner.query("SELECT data FROM prima.fin_status WHERE company_id = $1", [T1])).rows[0].data;
+    const sign = { by: 'u-fd', byId: 'u-fd', at: '2026-11-01T02:00:00.000Z', comment: 'synthetic' };
+    f.sqlDiscovery = { companyFile: 'SYN-BOOK', copyBook: 'SYN-COPY', deployment: 'on_premises', version: 'x', modules: { restApi: 'unknown', asset: 'unknown', project: 'unknown', consolidation: 'unknown', bankFeed: 'unknown' }, partnerDoc: 'p.pdf', recorded: sign, confirmed: sign };
+    f.coaMaps = [{ version: 1, from: '2026-01', accounts: [], na: [], banks: f.banks.map((b: { id: string }, i: number) => ({ bankId: b.id, code: `310-00${i}` })), projects: [], note: '', proposed: sign, approved: sign, returned: null }];
+    await owner.query('UPDATE prima.fin_status SET data = $2 WHERE company_id = $1', [T1, f]);
+    await db.asUser('u-fin-t1-de1', (svc, u) => svc.financeSqlPosting.codeAction(u, T1, 'payeeCode', { payeeId: PAYEE, code: '400-S001' }));
+    await db.asUser('u-fin-t1-dep', (svc, u) => svc.financeSqlPosting.codeAction(u, T1, 'payeeCodeCheck', { payeeId: PAYEE, comment: 'Matches the supplier list' }));
+
+    const file = await db.asUser('u-fin-t1-de1', (svc, u) => svc.financeSqlPosting.uploadFile(u, T1, 'GL_PV'));
+    const ref = `PRIMA-${id}-r1`;
+    assert.ok(file.csv.includes(`"${ref}"`));
+    await assert.rejects(db.asUser('u-cm-sasa', (svc, u) => svc.financeSqlPosting.uploadFile(u, T1, 'GL_PV')));
+
+    const job = (await owner.query("SELECT data FROM prima.sql_postings WHERE data->>'sourceId' = $1", [id])).rows[0].data;
+    const line = `PV-PG-1,${job.payload.date},333.33,${ref}`;
+    const r = await db.asUser('u-fin-t1-de1', (svc, u) => svc.financeSqlPosting.pasteListing(u, T1, line));
+    assert.equal(r.uploaded, 1);
+    const after = (await owner.query("SELECT data FROM prima.sql_postings WHERE data->>'sourceId' = $1", [id])).rows[0].data;
+    assert.equal(after.status, 'posted');
+    assert.equal(after.sqlDocNo, 'PV-PG-1');
+    const again = await db.asUser('u-fin-t1-de1', (svc, u) => svc.financeSqlPosting.pasteListing(u, T1, line));
+    assert.equal(again.uploaded, 0);
   });
 });

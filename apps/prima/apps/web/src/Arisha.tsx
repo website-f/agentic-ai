@@ -178,7 +178,7 @@ const T: Record<string, Record<Lang, string>> = {
   save: { en: 'Submit for review', ms: 'Hantar untuk semakan', mix: 'Submit untuk review' },
   saveAll: { en: 'Submit all {n}', ms: 'Hantar semua {n}', mix: 'Submit semua {n}' },
   drop: { en: 'Drop', ms: 'Buang', mix: 'Buang' },
-  saved: { en: 'Submitted — not saved', ms: 'Dihantar — belum disimpan', mix: 'Submitted — belum saved' },
+  saved: { en: 'Submitted, not saved', ms: 'Dihantar, belum disimpan', mix: 'Submitted, belum saved' },
   fillHint: {
     en: 'I can prepare new sites, posts, checkpoints and IT domains. Check each draft, then submit for an authorized human reviewer. Other records are not supported yet. Do not paste passwords, identity, banking or medical details.',
     ms: 'Saya boleh sediakan draf tapak, pos, checkpoint dan domain IT baharu. Semak dan hantar kepada penyemak manusia yang berkuasa. Jangan tampal kata laluan atau butiran identiti, bank dan perubatan.',
@@ -212,9 +212,9 @@ HOW PRIMA WORKS
 IT WORKFLOWS (button names as on screen in English)
 - Jobs: the IT Manager presses "Give a job", names the doer and due date, then "Give the job". The doer presses "Start", then "Submit as done" with proof. A technical job is checked by the IT Lead first. The IT Manager presses "Accept", or "Send back" with a note; the doer fixes it and submits again. Nobody accepts their own work. Late 3 days goes to the COO, 7 days to the CEO.
 - Help requests (Help requests tab): "Log a request" with who asked and what is wrong, then "Log it". An executive presses "Take it", fixes it, then "Resolve" with what fixed it. The person who asked confirms ("They say it is fixed") within 3 days or it counts as confirmed. Time limits: P1 4 hours, P2 24, P3 72.
-- Buying (Purchases tab): "Ask to buy" with item, quantity and why. The IT Manager agrees the need. The buyer adds 3 quotes ("Add quote") and an online price ("Add online price"), then "Send for COO then CEO approval". The COO and the CEO press "Approve" in Prima, or the buyer records an approval given in Teams with "Record approval". Then "Passed to Finance to pay" with the reference sent to Finance; the Finance Director records "Finance has paid" with the payment reference; IT presses "Received: tag the items" with the delivery order.
+- Buying (Purchases tab): "Ask to buy" with item, quantity and why. The IT Manager agrees the need (the COO when the IT Manager asked). It then goes to Procurement, who get the quotes and the approvals and buy it. When the storekeeper has received it, IT presses "Received: tag the items".
 - Tenders (Tenders (eP) tab): the IT Manager uses "Add a tender found" and runs each stage; one IT Executive does the tender work, the IT Lead checks the technical part, the COO or CEO sees the price, the executive submits in eP and saves the slip.
-- Pilot: the CEO approves and consents in place of the Chief of Staff and Vice Chairman, who are not on the system yet; the Finance Director only pays.
+- Approvals: the Chief of Staff, the Vice Chairman and Finance take their own steps; the CEO does not stand in for them.
 `.trim();
 
 /** P90: the IT workflows part of GUIDE goes only with an IT screen or an IT question (a shorter brief, a faster answer). */
@@ -651,7 +651,7 @@ ${q}`;
               <p>{d.label} · {d.companyId} · {d.pack} / {d.itemId}</p>
               <p className="small">Proposed change: todo → prepared. No payment, approval or sending. Check the source before submitting.</p>
               {d.note && <p role="alert">{d.note}</p>}
-              {d.state === 'saved' ? <p>Submitted — not saved. Open Draft reviews for the separate human review step.</p> : <div className="row" style={{ gap: 6 }}>
+              {d.state === 'saved' ? <p>Submitted, not saved. Open Draft reviews for the separate human review step.</p> : <div className="row" style={{ gap: 6 }}>
                 <button className="btn btn-sm btn-primary" disabled={d.state === 'saving'} onClick={() => void submitFinance(d)}>Submit for review</button>
                 <button className="btn btn-sm" disabled={d.state === 'saving'} onClick={() => setFinanceDrafts((ds) => ds.filter((_, index) => index !== i))}>Drop</button>
               </div>}

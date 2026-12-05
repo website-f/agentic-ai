@@ -1021,6 +1021,13 @@
  },
  {
   "method": "POST",
+  "path": "api/assistant-ai",
+  "name": "assistantOnline",
+  "doc": "The Prima helper's online reader (kind 'assistant'): the rules read first as the person; only what they left goes online, outside any transaction; then the rules run again and the reader's values fill only the gaps, as the person. Nothing is sent: the person checks the form and presses Send.",
+  "body": "Record<string, unknown>"
+ },
+ {
+  "method": "POST",
   "path": "api/assistant/:op",
   "name": "assistantAct",
   "params": [
@@ -1454,6 +1461,15 @@
  },
  {
   "method": "GET",
+  "path": "api/claims/km",
+  "name": "claimKmSuggestion",
+  "query": [
+   "date",
+   "vehicle"
+  ]
+ },
+ {
+  "method": "GET",
   "path": "api/claims/receipts",
   "name": "myReceipts"
  },
@@ -1699,6 +1715,16 @@
  },
  {
   "method": "POST",
+  "path": "api/clients/:id/slip-waiver",
+  "name": "waiveClientSlip",
+  "doc": "Audit fix 2 (OPS-7): the COO lets one month's invoice go before the client's signed slip, with a reason.",
+  "params": [
+   "id"
+  ],
+  "body": "{ period?: unknown; reason?: unknown }"
+ },
+ {
+  "method": "POST",
   "path": "api/clients/:id/step",
   "name": "clientStep",
   "params": [
@@ -1712,6 +1738,22 @@
   "name": "clientWorkAck",
   "params": [
    "id"
+  ],
+  "body": "Record<string, unknown>"
+ },
+ {
+  "method": "POST",
+  "path": "api/clock-files-ai",
+  "name": "clockFilesAi",
+  "doc": "The online reader for one clocking file's lines left unread (body { fileId }) or a staff list's numbers left over (body { companyId, system, unknown }). Three short steps: what to send (a read as the person), the provider call outside any transaction, then what can be checked is kept (as the person).",
+  "body": "Record<string, unknown>"
+ },
+ {
+  "method": "POST",
+  "path": "api/clock-files/:op",
+  "name": "clockFiles",
+  "params": [
+   "op"
   ],
   "body": "Record<string, unknown>"
  },
@@ -1940,6 +1982,12 @@
   "body": "Record<string, unknown>"
  },
  {
+  "method": "GET",
+  "path": "api/cms/visits",
+  "name": "cmsVisits",
+  "doc": "Today's patrol officer visits against the published routes (rule CMS-VISIT-WATCH)."
+ },
+ {
   "method": "POST",
   "path": "api/companies",
   "name": "addCompany",
@@ -2070,6 +2118,18 @@
  },
  {
   "method": "GET",
+  "path": "api/companies/:id/guard-names",
+  "name": "guardNames",
+  "doc": "Audit fix 5: IT reads guard names and staff numbers only.",
+  "query": [
+   "q"
+  ],
+  "params": [
+   "id"
+  ]
+ },
+ {
+  "method": "GET",
   "path": "api/companies/:id/guard-phones",
   "name": "phones",
   "params": [
@@ -2080,6 +2140,15 @@
   "method": "POST",
   "path": "api/companies/:id/guard-phones/codes",
   "name": "issueCodes",
+  "params": [
+   "id"
+  ],
+  "body": "Record<string, unknown>"
+ },
+ {
+  "method": "POST",
+  "path": "api/companies/:id/job-pages",
+  "name": "setCompanyJobPages",
   "params": [
    "id"
   ],
@@ -2626,6 +2695,15 @@
  },
  {
   "method": "POST",
+  "path": "api/contracts/:id/site-posts",
+  "name": "sitePostsFromContract",
+  "params": [
+   "id"
+  ],
+  "body": "Record<string, unknown>"
+ },
+ {
+  "method": "POST",
   "path": "api/contracts/:id/step/:action",
   "name": "contractStep",
   "params": [
@@ -2851,6 +2929,17 @@
   "body": "Record<string, unknown>"
  },
  {
+  "method": "GET",
+  "path": "api/credit/agreements",
+  "name": "creditAgreements"
+ },
+ {
+  "method": "POST",
+  "path": "api/credit/agreements",
+  "name": "addLawyerAgreement",
+  "body": "Record<string, unknown>"
+ },
+ {
   "method": "POST",
   "path": "api/credit/cases/:id/:action",
   "name": "creditDecide",
@@ -2922,6 +3011,15 @@
    "id"
   ],
   "body": "Record<string, unknown>"
+ },
+ {
+  "method": "GET",
+  "path": "api/credit/loans/:id/papers/:key",
+  "name": "creditAgreementPaper",
+  "params": [
+   "id",
+   "key"
+  ]
  },
  {
   "method": "POST",
@@ -3654,6 +3752,12 @@
   "path": "api/finance/sql-posting/exception",
   "name": "finSqlPostingException",
   "body": "{ id: string; action: string } & Record<string, unknown>"
+ },
+ {
+  "method": "POST",
+  "path": "api/finance/sql-posting/file",
+  "name": "finSqlPostingFile",
+  "body": "{ companyId: string; docType: string }"
  },
  {
   "method": "POST",
@@ -4513,13 +4617,49 @@
  },
  {
   "method": "GET",
+  "path": "api/guard-pay/shared-officers",
+  "name": "sharedOfficerPay",
+  "query": [
+   "period"
+  ]
+ },
+ {
+  "method": "POST",
+  "path": "api/guard-pay/shared-officers/recharge",
+  "name": "recordSharedOfficerRecharge",
+  "body": "{ period?: unknown; officerId?: unknown; companyId?: unknown; sqlRef?: unknown; note?: unknown }"
+ },
+ {
+  "method": "GET",
   "path": "api/guard-phone/me",
   "name": "me"
+ },
+ {
+  "method": "GET",
+  "path": "api/guard-phone/me/duties",
+  "name": "myDuties"
+ },
+ {
+  "method": "POST",
+  "path": "api/guard-phone/me/duties/mark",
+  "name": "markDuty",
+  "body": "Record<string, unknown>"
  },
  {
   "method": "POST",
   "path": "api/guard-phone/me/heartbeat",
   "name": "heartbeat",
+  "body": "Record<string, unknown>"
+ },
+ {
+  "method": "GET",
+  "path": "api/guard-phone/me/leave",
+  "name": "myLeave"
+ },
+ {
+  "method": "POST",
+  "path": "api/guard-phone/me/leave",
+  "name": "requestLeave",
   "body": "Record<string, unknown>"
  },
  {
@@ -4650,6 +4790,17 @@
   "params": [
    "id"
   ],
+  "body": "Record<string, unknown>"
+ },
+ {
+  "method": "GET",
+  "path": "api/hr/board-answers",
+  "name": "boardAnswersWaiting"
+ },
+ {
+  "method": "POST",
+  "path": "api/hr/board-answers",
+  "name": "recordBoardAnswer",
   "body": "Record<string, unknown>"
  },
  {
@@ -4829,6 +4980,11 @@
   "method": "GET",
   "path": "api/hr/leave-settings",
   "name": "hrLeaveSettings"
+ },
+ {
+  "method": "GET",
+  "path": "api/hr/leaver-cases",
+  "name": "leaverCases"
  },
  {
   "method": "GET",
@@ -5612,6 +5768,16 @@
  },
  {
   "method": "POST",
+  "path": "api/leave/:id/mc-check",
+  "name": "recordMcClinicCheck",
+  "doc": "MC check with the clinic before the decision (rule LEAVE-MC-CHECK, Fauzan 30 Nov 2026).",
+  "params": [
+   "id"
+  ],
+  "body": "Record<string, unknown>"
+ },
+ {
+  "method": "POST",
   "path": "api/leave/:id/vc-record",
   "name": "recordLeaveVc",
   "doc": "B1 (Fauzan, 23 Nov 2026): HR records the Vice Chairman's answer on staff leave, with how he gave it and the proof.",
@@ -5619,6 +5785,11 @@
    "id"
   ],
   "body": "Record<string, unknown>"
+ },
+ {
+  "method": "GET",
+  "path": "api/leave/mc-panel-names",
+  "name": "mcPanelNames"
  },
  {
   "method": "GET",
@@ -5639,6 +5810,33 @@
   "method": "POST",
   "path": "api/legal-holds/item/:id/release",
   "name": "releaseLegalHold",
+  "params": [
+   "id"
+  ],
+  "body": "Record<string, unknown>"
+ },
+ {
+  "method": "GET",
+  "path": "api/location-holds/:personId",
+  "name": "locationHolds",
+  "doc": "Location holds (Fauzan, 1 Dec 2026; rule LOCATION-HOLD): keep one person's location readings for a date range.",
+  "params": [
+   "personId"
+  ]
+ },
+ {
+  "method": "POST",
+  "path": "api/location-holds/:personId",
+  "name": "placeLocationHold",
+  "params": [
+   "personId"
+  ],
+  "body": "Record<string, unknown>"
+ },
+ {
+  "method": "POST",
+  "path": "api/location-holds/item/:id/release",
+  "name": "releaseLocationHold",
   "params": [
    "id"
   ],
@@ -6408,6 +6606,21 @@
   ]
  },
  {
+  "method": "GET",
+  "path": "api/pay-formulas/ja-learn",
+  "name": "jaPayLearn",
+  "query": [
+   "companyId",
+   "month"
+  ]
+ },
+ {
+  "method": "POST",
+  "path": "api/pay-formulas/ja-learn/use",
+  "name": "jaPayLearnUse",
+  "body": "Record<string, unknown>"
+ },
+ {
   "method": "POST",
   "path": "api/pay-law",
   "name": "savePayLaw",
@@ -7009,6 +7222,18 @@
  },
  {
   "method": "GET",
+  "path": "api/quality/iso-pack",
+  "name": "qualityIsoPack",
+  "doc": "The ISO pack (Fauzan, 2 Dec 2026): one company and period, every clause with the workflow records Prima finds. Read only.",
+  "query": [
+   "companyId",
+   "standard",
+   "from",
+   "to"
+  ]
+ },
+ {
+  "method": "GET",
   "path": "api/quality/matrix",
   "name": "qualityMatrix",
   "query": [
@@ -7056,6 +7281,17 @@
    "id"
   ],
   "body": "Record<string, unknown>"
+ },
+ {
+  "method": "GET",
+  "path": "api/quote-sheet",
+  "name": "status"
+ },
+ {
+  "method": "POST",
+  "path": "api/quote-sheet/ai",
+  "name": "fill",
+  "body": "unknown"
  },
  {
   "method": "GET",
@@ -7268,9 +7504,17 @@
  },
  {
   "method": "POST",
+  "path": "api/requests/:id/to-procurement",
+  "name": "expenseToProcurement",
+  "doc": "Audit fix B1 (1 Dec 2026): office supplies move to Procurement as an office purchase.",
+  "params": [
+   "id"
+  ]
+ },
+ {
+  "method": "POST",
   "path": "api/requests/:id/withdraw",
   "name": "withdrawExpense",
-  "doc": "Flow gaps batch 4 (29 Nov 2026): the person who prepared a request withdraws it before the final approval.",
   "params": [
    "id"
   ],
@@ -7348,6 +7592,26 @@
  },
  {
   "method": "GET",
+  "path": "api/sign-in-checks",
+  "name": "signInChecks"
+ },
+ {
+  "method": "POST",
+  "path": "api/sign-in-checks",
+  "name": "setSignInCheck",
+  "body": "{ userId?: unknown; lockMinutes?: unknown; fresh?: unknown; reason?: unknown }"
+ },
+ {
+  "method": "POST",
+  "path": "api/site-devices/:op",
+  "name": "act",
+  "params": [
+   "op"
+  ],
+  "body": "Record<string, unknown>"
+ },
+ {
+  "method": "GET",
   "path": "api/site-hours",
   "name": "siteHoursBoard",
   "query": [
@@ -7398,6 +7662,12 @@
   "path": "api/site-pnl/model-4b-hold",
   "name": "model4bHoldAct",
   "body": "{ step: 'act_verified' | 'lift' | 'impose'; ref?: string; reason: string }"
+ },
+ {
+  "method": "POST",
+  "path": "api/site-pnl/month-approve",
+  "name": "model4bMonthApprove",
+  "body": "{ month: string; reason: string }"
  },
  {
   "method": "POST",
@@ -7576,6 +7846,24 @@
   "method": "POST",
   "path": "api/sites/:id/roster/shifts",
   "name": "addShifts",
+  "params": [
+   "id"
+  ],
+  "body": "Record<string, unknown>"
+ },
+ {
+  "method": "GET",
+  "path": "api/sites/:id/runbook",
+  "name": "siteRunbook",
+  "doc": "A site's CMS runbook (rule CMS-RUNBOOK; module site-runbooks-v1).",
+  "params": [
+   "id"
+  ]
+ },
+ {
+  "method": "POST",
+  "path": "api/sites/:id/runbook",
+  "name": "siteRunbookAct",
   "params": [
    "id"
   ],
@@ -7811,6 +8099,15 @@
    "id"
   ],
   "body": "Record<string, unknown>"
+ },
+ {
+  "method": "GET",
+  "path": "api/staff-attendance",
+  "name": "staffAttendanceMonth",
+  "doc": "Staff attendance for a month (Fauzan, 2 Dec 2026): same people as the staff clock board.",
+  "query": [
+   "month"
+  ]
  },
  {
   "method": "GET",
@@ -8090,12 +8387,57 @@
  },
  {
   "method": "POST",
+  "path": "api/tender-opportunities/:id/brief/facts",
+  "name": "setOpportunityFacts",
+  "params": [
+   "id"
+  ],
+  "body": "Record<string, unknown>"
+ },
+ {
+  "method": "POST",
+  "path": "api/tender-opportunities/:id/brief/papers",
+  "name": "addOpportunityPapers",
+  "params": [
+   "id"
+  ],
+  "body": "{ kind?: unknown; proof?: unknown }"
+ },
+ {
+  "method": "POST",
+  "path": "api/tender-opportunities/:id/brief/review",
+  "name": "reviewOpportunityChecklist",
+  "params": [
+   "id"
+  ],
+  "body": "{ remove?: unknown; add?: unknown; note?: unknown }"
+ },
+ {
+  "method": "POST",
+  "path": "api/tender-opportunities/:id/brief/share",
+  "name": "shareOpportunityBrief",
+  "params": [
+   "id"
+  ],
+  "body": "{ note?: unknown }"
+ },
+ {
+  "method": "POST",
   "path": "api/tender-opportunities/:id/enter",
   "name": "enterTenderOpportunity",
   "params": [
    "id"
   ],
   "body": "{ companyIds?: unknown; note?: unknown }"
+ },
+ {
+  "method": "POST",
+  "path": "api/tender-opportunities/:id/pass",
+  "name": "passTenderOpportunity",
+  "params": [
+   "id"
+  ],
+  "body": "{ companyId?: unknown; reason?: unknown }"
  },
  {
   "method": "GET",
@@ -8191,6 +8533,15 @@
  },
  {
   "method": "POST",
+  "path": "api/tenders/:id/bot/read",
+  "name": "tenderBotRead",
+  "doc": "The tender bot reads the tender papers and fills only what is empty (Fauzan, 1 Dec 2026, card \"Build A to D\").",
+  "params": [
+   "id"
+  ]
+ },
+ {
+  "method": "POST",
   "path": "api/tenders/:id/checklist/draft",
   "name": "draftChecklist",
   "params": [
@@ -8228,11 +8579,23 @@
   "method": "POST",
   "path": "api/tenders/:id/files/:fileId",
   "name": "uploadTenderBidFile",
+  "doc": "Audit fix A3 (1 Dec 2026): fill a bid file from the company paper library.",
   "params": [
    "id",
    "fileId"
   ],
   "body": "{ proof?: unknown }"
+ },
+ {
+  "method": "POST",
+  "path": "api/tenders/:id/files/:fileId/bot",
+  "name": "tenderBotFile",
+  "doc": "The tender bot puts a library paper or a draft from Prima's records into one bid file slot.",
+  "params": [
+   "id",
+   "fileId"
+  ],
+  "body": "{ paperId?: unknown; paperIds?: unknown; kind?: unknown }"
  },
  {
   "method": "POST",
@@ -8251,6 +8614,34 @@
    "id"
   ],
   "body": "{ hours?: unknown; note?: unknown }"
+ },
+ {
+  "method": "POST",
+  "path": "api/tenders/:id/kkm",
+  "name": "tenderKkm",
+  "doc": "The company's own answers for the KKM score estimate and its own price for the HIJ check.",
+  "params": [
+   "id"
+  ],
+  "body": "{ answers?: unknown; ourMonthly?: unknown; variancePct?: unknown }"
+ },
+ {
+  "method": "POST",
+  "path": "api/tenders/:id/kkm/checklist",
+  "name": "tenderKkmChecklist",
+  "doc": "KKM guide (Fauzan, 2 Dec 2026, \"All four\"): add its checklist to a KKM tender.",
+  "params": [
+   "id"
+  ]
+ },
+ {
+  "method": "POST",
+  "path": "api/tenders/:id/pack",
+  "name": "tenderBidPack",
+  "doc": "Gather every uploaded bid file into one ZIP, one folder per envelope, with the upload list (Fauzan, 2 Dec 2026).",
+  "params": [
+   "id"
+  ]
  },
  {
   "method": "POST",
@@ -8314,7 +8705,7 @@
    "id",
    "stepId"
   ],
-  "body": "{ note?: unknown; proof?: unknown; status?: unknown; ref?: unknown },"
+  "body": "{ note?: unknown; proof?: unknown; status?: unknown; ref?: unknown; paperIds?: unknown },"
  },
  {
   "method": "POST",
@@ -8352,7 +8743,17 @@
   "params": [
    "id"
   ],
-  "body": "{ note?: unknown; proof?: unknown }"
+  "body": "{ note?: unknown; proof?: unknown; receipt?: unknown; lodgedAt?: unknown }"
+ },
+ {
+  "method": "POST",
+  "path": "api/tenders/:id/tick",
+  "name": "doTenderSteps",
+  "doc": "Several guide or checklist items ticked together with one note (Fauzan, 1 Dec 2026).",
+  "params": [
+   "id"
+  ],
+  "body": "{ stepIds?: unknown; note?: unknown }"
  },
  {
   "method": "POST",

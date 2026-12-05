@@ -57,7 +57,7 @@ export function RentalPanel() {
   const { data, error } = useLoad(() => api.amRentalAct('board', {}) as Promise<Board>, []);
   const [tab, setTab] = useState<'today' | 'letting' | 'apps' | 'agree' | 'rent' | 'arrears' | 'out' | 'repair' | 'setup'>('today');
   const act = useAction();
-  if (error) return <Help className="small muted">Rekod rumah sewa belum dipasang dalam pangkalan data ini (modul am-rental-v1, dijalankan oleh CEO).</Help>;
+  if (error) return <Help className="small muted">Rekod rumah sewa belum dihidupkan. Hubungi IT.</Help>;
   if (!data) return <Loading what="rumah sewa" />;
   const team = data.role === 'team' || data.role === 'director';
   // Units are picked by their code; the id still travels (ease-of-work map, 28 Nov 2026).

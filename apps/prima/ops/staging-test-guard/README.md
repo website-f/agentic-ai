@@ -16,7 +16,11 @@ pattern as `infra/staging-catch-up.sh`), then puts the job back to its own image
      active, at the site's branch, with no PIN and no face;
    - their own-view guard sign-in (`guardLoginFor`, as the bulk guard sign-in script makes);
    - published duty shifts at the site's first post for today and the next 6 days, 09:00-18:00 Malaysia time, so the
-     phone sends location on duty and stops after 18:00;
+     phone sends location on duty and stops after 18:00. They are written as `+08:00` times like every other shift
+     (Fauzan, 2 Dec 2026: the first run wrote UTC `Z` times, shown on screens as 01:00-10:00; a later run corrects
+     this guard's existing shifts);
+   - each of this guard's shifts excused for a no-show (Fauzan, 2 Dec 2026, "Yes"): the test guard signs in on the
+     phone but never clocks in, so otherwise the site's person in charge gets a no-show alert every 5 minutes;
    - one audit entry `STAGING_TEST_GUARD`. A second run changes nothing.
 
 After the handover the Azure admin login owns nothing, so the step signs in as `primaadmin` and uses `SET LOCAL ROLE

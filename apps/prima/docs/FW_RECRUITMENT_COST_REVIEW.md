@@ -86,8 +86,10 @@ The script is `scripts/fw-recruitment-cost-browser-smoke.mjs`. It runs in CI on 
 
 - **Module install and manifest entry.** This is the release owner's step and needs authorization. Until it is installed, the page fails on a real database. Demo mode works.
 - **Rates.** None are set. The FD or CEO enters them in the app.
-- **Branch treasury integration (PR #61).** Not connected. The host charge id, `invoiceRef` and `total` are ready to link as a `recruitment_cost` settlement line.
-- **Legal flags.** The CEO log exists only for this module. It is not linked to the directors' legal flags view (PR #52) or to a group-wide CEO log.
+- **Branch month.** Linked (2 Dec 2026): a charge billed to the host company adds each host branch's share to that branch's
+  month as a `recruitment_cost` line citing the SQL Account invoice (`recruitmentCostLines`, `packages/core/src/branch-ledger.ts`).
+- **Legal flags.** Kept on the CEO log only, by Fauzan's decision (3 Nov 2026: only the CEO sees it and records the details);
+  it is not copied to the directors' legal flags view.
 - **SQL Account.** The app records invoice numbers and payments. It does not post to SQL Account.
 - **Adjustments for corrections to settled months.** Not built, by Fauzan's decision (08:55Z): charged months are locked.
 - **Not tested.** Real Entra sign-in and Azure staging.

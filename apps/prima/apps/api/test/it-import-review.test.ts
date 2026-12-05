@@ -35,7 +35,8 @@ async function asRole(userId: string, sql: string, params: unknown[] = []) {
   try {
     await c.query('BEGIN');
     await c.query('SET LOCAL ROLE prima_app');
-    await c.query(`SELECT set_config('app.user_id', $1, true), set_config('app.company_ids', '', true)`, [userId]);
+    // Group staff, as the API sets for the CEO (the IT request wall, group-lists-walls-v1, shows them every request).
+    await c.query(`SELECT set_config('app.user_id', $1, true), set_config('app.company_ids', '', true), set_config('app.group_user', 'on', true)`, [userId]);
     const res = await c.query(sql, params);
     await c.query('COMMIT');
     return res;

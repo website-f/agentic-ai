@@ -14,6 +14,7 @@
 // the pre-installed one is used. BASE_URL defaults to the local preview on 127.0.0.1:4179.
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE ? require('node:path').dirname(process.env.PLAYWRIGHT_MODULE) : 'playwright');
 const { openPersonaChooser } = require('./browser-persona.cjs');
+const { findScreen, menuOffers } = require('./browser-nav.cjs');
 const BASE = process.env.BASE_URL || 'http://127.0.0.1:4179';
 const S = process.argv[2] || '.';
 const results = [];
@@ -43,13 +44,15 @@ const REASON = 'Sulit alasan peribadi sintetik';
         await p.locator('.scrim').first().evaluate((e) => e.click()).catch(() => {}); await p.waitForTimeout(400);
       }
     };
-    const visibleButton = async (names) => { for (const n of names) for (const x of await p.getByRole('button', { name: n, exact: true }).all()) if (await x.isVisible()) return x; return null; };
+    // The first of the names this person's menu offers (grouped menu: sidebar, phone More sheet, closed sections).
     const nav = async (...names) => {
-      let btn = await visibleButton(names);
-      if (!btn) { const more = p.getByRole('button', { name: 'More', exact: true }); if (await more.count()) { await more.last().click(); await p.waitForTimeout(600); } btn = await visibleButton(names); }
-      if (!btn) { await closeSheet(); return false; }
-      await btn.scrollIntoViewIfNeeded().catch(() => {}); await btn.click({ timeout: 3000 }).catch(() => btn.evaluate((e) => e.click())); await p.waitForTimeout(1500);
-      return true;
+      for (const n of names) {
+        const btn = await findScreen(p, n);
+        if (!btn) continue;
+        await btn.scrollIntoViewIfNeeded().catch(() => {}); await btn.click({ timeout: 3000 }).catch(() => btn.evaluate((e) => e.click())); await p.waitForTimeout(1500);
+        return true;
+      }
+      await closeSheet(); return false;
     };
     const movement = () => p.locator('section[aria-label="Staff movement"]');
 
@@ -72,7 +75,7 @@ const REASON = 'Sulit alasan peribadi sintetik';
     await movement().getByRole('button', { name: 'Send for approval' }).click(); await p.waitForTimeout(1500);
     step('HR prepares the transfer with new pay and a private reason', (await movement().innerText()).includes('IT Executive 2'));
 
-    // 2. The receiving company head, then the CEO (standing in for the HR Director in the pilot), approve; it applies today.
+    // 2. The receiving company head, then the Chief of Staff as HR Director (no pilot stand-in since 2 Dec 2026), approve; it applies today.
     const approve = async (note) => {
       await closeSheet();
       const box = movement().getByLabel('Comment on IT Executive 2 (mock) movement').first();
@@ -81,20 +84,21 @@ const REASON = 'Sulit alasan peribadi sintetik';
     };
     await asId('u-cm-inas'); if (!(await nav('Company today'))) await nav('Company'); await movement().waitFor({ timeout: 8000 }).catch(() => {});
     await approve('Kami terima (sintetik)');
-    await asPersona('Fauzan'); await nav('HR monitor', 'HR');
-    await approve('Untuk Pengarah HR (sintetik)');
+    await asId('u-cos'); await nav('HR monitor', 'HR');
+    await approve('Pengarah HR lulus (sintetik)');
     let t = await movement().innerText();
     step('the transfer is approved and applied on its date', !/Not applied yet|due to apply/.test(t) && /applied \d/.test(t), (t.match(/Not applied yet[^\n]*/) ?? [''])[0]);
 
-    // 3. The Chief of Staff (HR Director) authorises the login move from the HR screen.
-    await asId('u-cos'); await nav('HR monitor', 'HR');
+    // 3. The CoS's approval applied the move, so another person authorises the login move: the CEO, from the HR screen.
+    await asPersona('Fauzan'); await nav('HR monitor', 'HR');
     await movement().getByLabel('Login comment for IT Executive 2 (mock)').fill('Pindah log masuk (sintetik)');
     await movement().getByRole('button', { name: 'Authorise login move' }).click(); await p.waitForTimeout(1500);
-    step('the HR Director authorises the login move', /authorised/i.test(await movement().innerText()));
+    step('someone other than who applied it authorises the login move', /authorised/i.test(await movement().innerText()));
 
     // 4. An ordinary IT account works the handover from the IT page only.
     await asPersona('IT Executive 1');
-    const hasHr = !!(await visibleButton(['HR monitor', 'HR'])) || (await (async () => { const more = p.getByRole('button', { name: 'More', exact: true }); if (!(await more.count())) return false; await more.last().click(); await p.waitForTimeout(500); const r = !!(await visibleButton(['HR monitor', 'HR'])); await p.keyboard.press('Escape'); await p.waitForTimeout(300); return r; })());
+    // Looked for through the phone More sheet and every closed menu section, so a hidden entry still counts.
+    const hasHr = (await menuOffers(p, 'HR monitor')) || (await menuOffers(p, 'HR'));
     await nav('IT'); await closeSheet();
     const panel = p.locator('section[aria-label="Login handovers"]');
     step('the IT page shows the login handover', (await panel.count()) === 1 && (await panel.innerText()).includes('IT Executive 2'));

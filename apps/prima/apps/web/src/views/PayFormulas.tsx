@@ -2,7 +2,7 @@ import { Select } from '../SearchSelect';
 import { Help } from '../help';
 import { Named } from '../named';
 import { useState } from 'react';
-import { api, type PayFormulaBoard, type PayFormulaSaveInput } from '../api';
+import { api, type JaPayLearn, type PayFormulaBoard, type PayFormulaSaveInput } from '../api';
 import { Chip, ErrorNotice, Loading, dateTimeLabel, useAction, useLoad } from '../ui';
 import { DataTable, type DtColumn, type DtFilter } from '../DataTable';
 import { SopHelp } from '../sop/SopHelp';
@@ -21,8 +21,8 @@ type Amounts = Formula['amounts'];
 type Scope = PayFormulaBoard['uses'][number]['use']['scope'];
 
 const KIND: Record<Kind, string> = { guard_shift: 'Guard salary (shift)', driver_ot: 'Driver overtime', staff_ot: 'Staff overtime' };
-const SCOPE: Record<Scope, string> = { group: 'Whole group', region: 'Region', company: 'Company', site: 'Site' };
-const SCOPES: Record<Kind, Scope[]> = { guard_shift: ['group', 'region', 'company', 'site'], driver_ot: ['group', 'region', 'company'], staff_ot: ['group', 'region', 'company'] };
+const SCOPE: Record<Scope, string> = { group: 'Whole group', region: 'Region', company: 'Company', site: 'Site', post: 'Post at a site', person: 'One guard (own shift terms)' };
+const SCOPES: Record<Kind, Scope[]> = { guard_shift: ['group', 'region', 'company', 'site', 'post', 'person'], driver_ot: ['group', 'region', 'company'], staff_ot: ['group', 'region', 'company'] };
 const STATUS: Record<Formula['status'], [string, 'ok' | 'warn' | 'crit' | 'info']> = {
   draft: ['Waiting for the ACT Director', 'warn'],
   live: ['Set live', 'ok'],
@@ -112,6 +112,7 @@ export function PayFormulasView() {
       )}
 
       <Uses data={data} />
+      <JaLearn />
       <Checker data={data} />
       <LawSettings data={data} />
 
@@ -141,12 +142,6 @@ export function PayFormulasView() {
           </div>
         )}
       </section>
-      <p className="muted small">
-        Rule {data.rule.id}: {data.rule.source}
-      </p>
-      <p className="muted small">
-        Rule {data.restRule.id}: {data.restRule.source}
-      </p>
     </div>
   );
 }
@@ -154,7 +149,13 @@ export function PayFormulasView() {
 function amountSummary(kind: Kind, a: Amounts): string {
   const base = `Basic ${rm(a.basicMonthly)} · ${a.normalHoursPerDay} normal hours a day, ${a.workDaysPerWeek} days a week · overtime ${a.otNormalRate}x, rest day ${a.otRestDayRate}x, public holiday ${a.otPublicHolidayRate}x`;
   if (kind === 'guard_shift')
-    return `${a.shiftHours}-hour shift, ${a.restHours} hours rest${a.restRelieved ? ' (relieved, unpaid)' : ' (not relieved, paid)'} · full month ${a.fullMonthDays} days · ${base}`;
+    return `${a.shiftHours}-hour shift, ${a.restHours} hours rest${a.restRelieved ? ' (relieved, unpaid)' : ' (not relieved, paid)'} · ${
+      a.payMode === 'roster_hybrid'
+        ? `roster engine, ${a.normalWorkingDaysPerMonth ?? 26} working days${a.otRateBase === 'fixed' && a.otFixedBase ? `, OT base ${rm(a.otFixedBase)}` : ''}`
+        : a.payMode === 'hourly'
+          ? `paid by the hour${a.hourlyRate ? ` at ${rm(a.hourlyRate)}` : ''}`
+          : `count of days, full month ${a.fullMonthDays} days`
+    } · ${base}`;
   const extras = [a.otMealAllowance ? `meal ${rm(a.otMealAllowance)} after ${a.mealAfterHours} hours` : '', a.outstationPerNight ? `outstation ${rm(a.outstationPerNight)} a night` : '']
     .filter(Boolean)
     .join(' · ');
@@ -297,7 +298,7 @@ function Worked({ example, kind }: { example: Row['example']; kind: Kind }) {
           : 'Example: 20 overtime hours on working days and 2 rest days worked.'}{' '}
         Daily rate {rm(example.dailyRate)} (basic / 26), hourly rate {rm(example.hourlyRate)} (daily / normal hours), {example.otHours} overtime hours.
       </div>
-      <div className="table-wrap">
+      <div className="table-wrap" tabIndex={0}>
         <table>
           <thead>
             <tr>
@@ -342,6 +343,8 @@ const NUM_FIELDS: { k: keyof Amounts; label: string; step: string; kinds: Kind[]
   { k: 'otPublicHolidayRate', label: 'Overtime, public holiday (x hourly)', step: '0.1', kinds: ['guard_shift', 'driver_ot', 'staff_ot'] },
   { k: 'restDayDays', label: 'Rest day worked (extra days’ wages)', step: '0.5', kinds: ['guard_shift', 'driver_ot', 'staff_ot'] },
   { k: 'publicHolidayDays', label: 'Public holiday worked (extra days’ wages)', step: '0.5', kinds: ['guard_shift', 'driver_ot', 'staff_ot'] },
+  { k: 'fixedOtHoursPerMonth', label: 'Fixed overtime (hours a month, 0 = none)', step: '0.5', kinds: ['guard_shift'] },
+  { k: 'dailyRate', label: 'Daily-rated guard: RM a day (0 = monthly basic)', step: '0.01', kinds: ['guard_shift'] },
   { k: 'otMealAllowance', label: 'Overtime meal allowance (RM a day, 0 = none)', step: '0.01', kinds: ['driver_ot', 'staff_ot'] },
   { k: 'mealAfterHours', label: 'Meal allowance after (overtime hours)', step: '0.5', kinds: ['driver_ot', 'staff_ot'] },
   { k: 'outstationPerNight', label: 'Outstation allowance (RM a night, 0 = none)', step: '0.01', kinds: ['driver_ot', 'staff_ot'] },
@@ -414,6 +417,103 @@ function FormulaForm({ data, from, kind, onDone }: { data: PayFormulaBoard; from
             <input type="checkbox" checked={a.deductShortDays !== false} onChange={(e) => setA({ ...a, deductShortDays: e.target.checked })} />
             Deduct days short of the full month at the daily rate (untick: only approved unpaid leave is deducted)
           </label>
+          <div style={{ display: 'grid', gap: 8, gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))' }} data-pay-items>
+            <label className="small" style={{ display: 'grid', gap: 4 }}>
+              Fixed hour pay, non-Malaysian guards (hours a month)
+              <input
+                className="input"
+                type="number"
+                min="0"
+                step="0.5"
+                value={String(a.foreignFixedHours?.hoursPerMonth ?? '')}
+                onChange={(e) => setA({ ...a, foreignFixedHours: { hoursPerMonth: Number(e.target.value), ratePerHour: a.foreignFixedHours?.ratePerHour ?? 0 } })}
+              />
+            </label>
+            <label className="small" style={{ display: 'grid', gap: 4 }}>
+              Fixed hour pay rate (RM an hour)
+              <input
+                className="input"
+                type="number"
+                min="0"
+                step="0.01"
+                value={String(a.foreignFixedHours?.ratePerHour ?? '')}
+                onChange={(e) => setA({ ...a, foreignFixedHours: { hoursPerMonth: a.foreignFixedHours?.hoursPerMonth ?? 0, ratePerHour: Number(e.target.value) } })}
+              />
+            </label>
+          </div>
+          <label className="small row" style={{ gap: 6 }}>
+            <input type="checkbox" checked={!!a.pay31stDay} onChange={(e) => setA({ ...a, pay31stDay: e.target.checked })} />
+            In a 31-day month, a guard who works the 31st is paid one more day (31st day pay)
+          </label>
+          <div className="small" style={{ fontWeight: 600, marginTop: 6 }} data-pay-mode>
+            How this formula pays (Part O)
+          </div>
+          <label className="small" style={{ display: 'grid', gap: 4, maxWidth: 420 }}>
+            Pay method
+            <select className="input" value={a.payMode ?? 'count_days'} onChange={(e) => setA({ ...a, payMode: e.target.value as 'count_days' | 'roster_hybrid' | 'hourly' })}>
+              <option value="count_days">Count of days (the old method)</option>
+              <option value="roster_hybrid">Roster engine: basic guaranteed, overtime from verified duty minutes</option>
+              <option value="hourly">Paid by the hour</option>
+            </select>
+          </label>
+          {(a.payMode === 'roster_hybrid' || a.payMode === 'hourly') && (
+            <div style={{ display: 'grid', gap: 8, gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))' }}>
+              <label className="small" style={{ display: 'grid', gap: 4 }}>
+                Normal working days a month (part month and unpaid days)
+                <input className="input" type="number" min="20" max="31" step="1" value={String(a.normalWorkingDaysPerMonth ?? 26)} onChange={(e) => set('normalWorkingDaysPerMonth', e.target.value)} />
+              </label>
+              <label className="small" style={{ display: 'grid', gap: 4 }}>
+                Part month counted by
+                <select className="input" value={a.incompleteMonthMethod ?? 'working_days'} onChange={(e) => setA({ ...a, incompleteMonthMethod: e.target.value as 'working_days' | 's18A_calendar' })}>
+                  <option value="working_days">Normal working days</option>
+                  <option value="s18A_calendar">Calendar days (EA s.18A)</option>
+                </select>
+              </label>
+              <label className="small" style={{ display: 'grid', gap: 4 }}>
+                Overtime base
+                <select className="input" value={a.otRateBase ?? 'statutory'} onChange={(e) => setA({ ...a, otRateBase: e.target.value as 'statutory' | 'fixed' })}>
+                  <option value="statutory">Statutory (basic / 26 / normal hours)</option>
+                  <option value="fixed">Fixed RM an hour (the higher of this and statutory is paid)</option>
+                </select>
+              </label>
+              <label className="small" style={{ display: 'grid', gap: 4 }}>
+                Fixed base (RM an hour, e.g. 8.72)
+                <input className="input" type="number" min="0" step="0.01" value={String(a.otFixedBase ?? '')} onChange={(e) => set('otFixedBase', e.target.value)} />
+              </label>
+              <label className="small" style={{ display: 'grid', gap: 4 }}>
+                Overtime rate rounding
+                <select className="input" value={a.otRateRounding ?? 'exact'} onChange={(e) => setA({ ...a, otRateRounding: e.target.value as 'rate_to_sen_first' | 'exact' })}>
+                  <option value="rate_to_sen_first">Rate to the sen first (8.72 x 1.5 = 13.08)</option>
+                  <option value="exact">Exact until the final sum</option>
+                </select>
+              </label>
+              <label className="small" style={{ display: 'grid', gap: 4 }}>
+                Work on an extra OFF day
+                <select className="input" value={a.restDayExtraTreatment ?? 'same_as_rest_day'} onChange={(e) => setA({ ...a, restDayExtraTreatment: e.target.value as 'same_as_rest_day' | 'ordinary_ot' | 'ask_each_time' })}>
+                  <option value="same_as_rest_day">Paid like rest-day work</option>
+                  <option value="ordinary_ot">Ordinary overtime</option>
+                  <option value="ask_each_time">Held for a decision each time</option>
+                </select>
+              </label>
+              <label className="small" style={{ display: 'grid', gap: 4 }}>
+                Rest-day normal hours paid at
+                <select className="input" value={a.restDayNormalRateBase ?? 'statutory'} onChange={(e) => setA({ ...a, restDayNormalRateBase: e.target.value as 'statutory' | 'fixed' })}>
+                  <option value="statutory">Statutory</option>
+                  <option value="fixed">The fixed base (higher of this and statutory)</option>
+                </select>
+              </label>
+              <label className="small" style={{ display: 'grid', gap: 4 }}>
+                Rest-day hours above normal (x base)
+                <input className="input" type="number" min="2" step="0.1" value={String(a.restDayOtMultiplier ?? a.otRestDayRate)} onChange={(e) => set('restDayOtMultiplier', e.target.value)} />
+              </label>
+              {a.payMode === 'hourly' && (
+                <label className="small" style={{ display: 'grid', gap: 4 }}>
+                  Hourly rate (RM a normal hour)
+                  <input className="input" type="number" min="0" step="0.01" value={String(a.hourlyRate ?? '')} onChange={(e) => set('hourlyRate', e.target.value)} />
+                </label>
+              )}
+            </div>
+          )}
           <div className="small muted" data-epf-note>
             EPF is not charged on overtime or on pay for work on rest days and public holidays. SOCSO, EIS and LINDUNG count all of it.
           </div>
@@ -478,7 +578,7 @@ function Uses({ data }: { data: PayFormulaBoard }) {
   const [reason, setReason] = useState('');
   const act = useAction();
   const director = data.role === 'director' && data.ready;
-  const places = scope === 'region' ? data.places.regions : scope === 'company' ? data.places.companies : scope === 'site' ? data.places.sites : [];
+  const places = scope === 'region' ? data.places.regions : scope === 'company' ? data.places.companies : scope === 'site' ? data.places.sites : scope === 'post' ? data.places.posts : [];
   const codes = [...new Map(data.formulas.filter((r) => r.formula.status === 'live' && r.formula.kind === kind).map((r) => [r.formula.code, r.formula.name])).entries()];
   type Use = PayFormulaBoard['uses'][number];
   const statusOf = (u: Use) => (u.current ? (u.use.effectiveFrom > data.month ? `From ${u.use.effectiveFrom}` : 'Current') : 'Replaced');
@@ -599,7 +699,10 @@ function Uses({ data }: { data: PayFormulaBoard }) {
                 </option>
               ))}
             </Select></Named>
-            {scope !== 'group' && (
+            {scope === 'person' && (
+              <Named label="Guard's staff number"><input className="input" aria-label="Guard's staff number" placeholder="Staff number" value={scopeId} onChange={(e) => setScopeId(e.target.value.trim())} /></Named>
+            )}
+            {scope !== 'group' && scope !== 'person' && (
               <Named label="Place"><Select className="input" aria-label="Place" value={scopeId} onChange={(e) => setScopeId(e.target.value)}>
                 <option value="">Pick the {SCOPE[scope].toLowerCase()}</option>
                 {places.map((p) => (
@@ -843,6 +946,126 @@ function LawSettings({ data }: { data: PayFormulaBoard }) {
           </div>
         </div>
       )}
+    </section>
+  );
+}
+
+/**
+ * Guard pay learnt from JA's salary file (Fauzan, 2 Dec 2026: "Calculate guard pay to learn it from uploaded ja document
+ * monthly"). Each site's basic, overtime rate and allowances as most guards were paid, how many fit, who does not, what
+ * moved since last month and how it compares with the site's formula. Prima never changes a formula by itself.
+ */
+function JaLearn() {
+  const [companyId, setCompanyId] = useState('');
+  const [month, setMonth] = useState('');
+  const { data, error, reload } = useLoad(() => api.jaPayLearn({ companyId: companyId || undefined, month: month || undefined }), [companyId, month]);
+  const [using, setUsing] = useState<string | null>(null);
+  const [reason, setReason] = useState('');
+  const [from, setFrom] = useState('');
+  const act = useAction();
+  if (error) return null;
+  if (!data) return <Loading what="pay learnt from JA" />;
+  type Site = JaPayLearn['sites'][number];
+  const fig = (f: Site['proposal']['basic'], unit = '') => (f ? `${rm(f.value)}${unit} (${f.fits} of ${f.of})` : 'Not in the file');
+  return (
+    <section className="panel" data-anchor="ja-learn" data-testid="ja-pay-learn">
+      <div className="panel-head">
+        <h2>Gaji yang Prima pelajari dari fail JA / Pay learnt from JA</h2>
+      </div>
+      <Help className="muted small">
+        Each month Prima reads the guard lines in JA&apos;s uploaded salary file, site by site, and shows the basic, overtime rate per hour and allowances
+        most guards were paid, beside the site&apos;s formula. A guard&apos;s site is where they clocked most days. Prima changes no formula by itself:
+        {data.director ? ' you make a site’s figures its formula with a reason.' : data.canUse ? ' your formula goes to the ACT Director as a draft.' : ' ACT decides.'}
+      </Help>
+      <div className="row" style={{ gap: 6, flexWrap: 'wrap', marginBottom: 8 }}>
+        <select className="input" value={data.companyId} onChange={(e) => setCompanyId(e.target.value)} style={{ maxWidth: 260 }} aria-label="Company">
+          {data.companies.map((c) => (
+            <option key={c.id} value={c.id}>
+              {c.name}
+            </option>
+          ))}
+        </select>
+        <input className="input" type="month" value={data.month} onChange={(e) => setMonth(e.target.value)} style={{ maxWidth: 160 }} aria-label="Month" />
+      </div>
+      {data.sites.length === 0 ? (
+        <div className="empty">No JA salary file for {data.month} yet. The OM or the company office uploads it under JA uploads.</div>
+      ) : (
+        <p className="muted small">
+          {data.guards} guard line(s) from JA for {data.month}
+          {data.unmatched ? `; ${data.unmatched} line(s) match no guard in Prima` : ''}.
+        </p>
+      )}
+      <div className="list">
+        {data.sites.map((s) => (
+          <div key={s.siteId ?? 'none'} className="card" data-testid="ja-learn-site">
+            <div className="row" style={{ justifyContent: 'space-between', flexWrap: 'wrap', gap: 6 }}>
+              <strong>{s.siteName}</strong>
+              <Chip tone={s.differs.length ? 'warn' : 'ok'}>{s.differs.length ? 'Differs from the formula' : 'Same as the formula'}</Chip>
+            </div>
+            <div className="small">
+              {s.proposal.guards} guard(s) · basic {fig(s.proposal.basic)} · overtime {fig(s.proposal.otRate, ' an hour')} · allowances {fig(s.proposal.allowances)}
+            </div>
+            <div className="muted small">
+              {s.formula
+                ? `Formula ${s.formula.code} v${s.formula.version} (${s.formula.name}): basic ${rm(s.formula.basic)}, overtime ${rm(s.formula.otRate)} an hour, allowances ${rm(s.formula.allowances)}`
+                : 'No formula for this site yet.'}
+            </div>
+            {s.differs.map((d) => (
+              <div key={d} className="small" data-tone="warn">
+                {d}
+              </div>
+            ))}
+            {s.changes.map((d) => (
+              <div key={d} className="small muted">
+                Since last month: {d}
+              </div>
+            ))}
+            {s.notes.map((d) => (
+              <div key={d} className="small muted">
+                {d}
+              </div>
+            ))}
+            {s.proposal.outliers.length > 0 && (
+              <details className="small">
+                <summary>{s.proposal.outliers.length} guard(s) do not fit</summary>
+                {s.proposal.outliers.slice(0, 50).map((o) => (
+                  <div key={o.staffNo}>
+                    {o.staffNo} {o.name}: {o.why.join('; ')}
+                  </div>
+                ))}
+              </details>
+            )}
+            {data.canUse && s.siteId && s.proposal.basic && s.differs.length > 0 && using !== s.siteId && (
+              <button className="btn btn-sm" onClick={() => { setUsing(s.siteId); setReason(''); setFrom(nextMonth(data.month)); }}>
+                {data.director ? 'Make this the site formula' : 'Prepare a formula from this'}
+              </button>
+            )}
+            {using === s.siteId && (
+              <div className="stack" style={{ gap: 6 }}>
+                <label className="small">
+                  Starts from{' '}
+                  <input className="input" type="month" value={from} onChange={(e) => setFrom(e.target.value)} style={{ maxWidth: 160 }} />
+                </label>
+                <textarea className="input" rows={2} placeholder="Why (at least 10 characters)" value={reason} onChange={(e) => setReason(e.target.value)} />
+                <div className="row" style={{ gap: 6 }}>
+                  <button
+                    className="btn btn-primary btn-sm"
+                    disabled={act.busy || reason.trim().length < 10 || !from}
+                    onClick={async () => {
+                      const r = await act.run(() => api.jaPayLearnUse({ companyId: data.companyId, month: data.month, siteId: s.siteId!, effectiveFrom: from, reason }), data.director ? 'Formula set for the site' : 'Formula sent to the ACT Director');
+                      if (r) { setUsing(null); reload(); }
+                    }}
+                  >
+                    {data.director ? 'Set it' : 'Send to the ACT Director'}
+                  </button>
+                  <button className="btn btn-sm" onClick={() => setUsing(null)}>Cancel</button>
+                </div>
+                <ErrorNotice error={act.error} />
+              </div>
+            )}
+          </div>
+        ))}
+      </div>
     </section>
   );
 }

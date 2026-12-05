@@ -42,10 +42,30 @@ export interface PublicHolidayList {
   lawFlags: string[];
 }
 
+/**
+ * How many paid holidays a guard list holds in a state (Fauzan, 3 Dec 2026: "staff have different amount of public
+ * holiday then guard. And sabah and sarawak guard got different amount of public holiday"). Peninsular guards: exactly
+ * the Act's 11. Sabah and Sarawak guards follow their Labour Ordinances: at least the rule's number for that state (Sabah
+ * 15, Sarawak 18; Fauzan, 4 Dec 2026), more when the state declares extra holidays. Staff take every day on HR's holiday
+ * list for their state, so they may have more.
+ */
+export function guardHolidayCount(state: string | null, byState: Record<string, number | null> = {}): { exact: number | null; min: number } {
+  const key = state ? Object.keys(byState).find((k) => k.toLowerCase() === state.toLowerCase()) : undefined;
+  if (key === undefined) return { exact: PUBLIC_HOLIDAYS_A_YEAR, min: PUBLIC_HOLIDAYS_A_YEAR };
+  const n = byState[key];
+  return { exact: null, min: n == null ? PUBLIC_HOLIDAYS_A_YEAR : n };
+}
+
 /** Refuse only what cannot be used; every labour law point is a flag. */
-export function holidayListCheck(year: number, days: PublicHolidayDay[]): { refuse: string | null; flags: string[] } {
+export function holidayListCheck(
+  year: number,
+  days: PublicHolidayDay[],
+  count: { exact: number | null; min: number } = { exact: PUBLIC_HOLIDAYS_A_YEAR, min: PUBLIC_HOLIDAYS_A_YEAR },
+  state: string | null = null,
+): { refuse: string | null; flags: string[] } {
   if (!Number.isInteger(year) || year < 2000 || year > 2100) return { refuse: 'Pick the year.', flags: [] };
-  if (days.length !== PUBLIC_HOLIDAYS_A_YEAR) return { refuse: `Enter exactly ${PUBLIC_HOLIDAYS_A_YEAR} public holidays (you entered ${days.length}).`, flags: [] };
+  if (count.exact != null && days.length !== count.exact) return { refuse: `Enter exactly ${count.exact} public holidays (you entered ${days.length}).`, flags: [] };
+  if (count.exact == null && (days.length < count.min || days.length > 25)) return { refuse: `Enter at least ${count.min} public holidays, as the state's Labour Ordinance gives (you entered ${days.length}).`, flags: [] };
   const seen = new Set<string>();
   for (const d of days) {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(d.date) || Number.isNaN(Date.parse(`${d.date}T00:00:00Z`)) || new Date(`${d.date}T00:00:00Z`).toISOString().slice(0, 10) !== d.date)
@@ -58,13 +78,29 @@ export function holidayListCheck(year: number, days: PublicHolidayDay[]): { refu
   const flags: string[] = [];
   const has = (mmdd: string) => seen.has(`${year}-${mmdd}`);
   const named = (re: RegExp) => days.some((d) => re.test(d.label));
-  if (!has('05-01')) flags.push('Labour Day (1 May) is one of the five compulsory holidays (EA s.60D(1)(a)).');
-  if (!has('08-31')) flags.push('National Day (31 August) is one of the five compulsory holidays (EA s.60D(1)(a)).');
-  if (!has('09-16')) flags.push('Malaysia Day (16 September) is one of the five compulsory holidays (EA s.60D(1)(a)).');
-  if (!named(/agong/i)) flags.push("The Yang di-Pertuan Agong's birthday is one of the five compulsory holidays; no holiday is named for it.");
+  const st = (state ?? '').toLowerCase();
+  const law = st === 'sabah' ? 'Sabah Labour Ordinance s.103(1)(a)' : st === 'sarawak' ? 'Sarawak Labour Ordinance' : 'EA s.60D(1)(a)';
+  const fixed = st === 'sarawak' ? 'six' : 'five';
+  if (!has('05-01')) flags.push(`Labour Day (1 May) is one of the ${fixed} compulsory holidays (${law}).`);
+  if (!has('08-31')) flags.push(`National Day (31 August) is one of the ${fixed} compulsory holidays (${law}).`);
+  if (!has('09-16')) flags.push(`Malaysia Day (16 September) is one of the ${fixed} compulsory holidays (${law}).`);
+  if (st === 'sarawak' && !has('07-22')) flags.push(`Sarawak Independence Day (22 July) is one of the six compulsory holidays (${law}).`);
+  if (!named(/agong/i)) flags.push(`The Yang di-Pertuan Agong's birthday is one of the ${fixed} compulsory holidays; no holiday is named for it.`);
   if (!named(/sultan|raja|ruler|yang di-pertua\b|governor|tyt|wilayah|federal territory/i))
-    flags.push("The Ruler's (or Governor's) birthday, or Federal Territory Day, is one of the five compulsory holidays; no holiday is named for it.");
+    flags.push(`The Ruler's (or Governor's) birthday, or Federal Territory Day, is one of the ${fixed} compulsory holidays; no holiday is named for it.`);
   return { refuse: null, flags };
+}
+
+/**
+ * One holiday list (Fauzan, 3 Dec 2026: "We can do one list"): HR's group holiday list gives the dates for a state; the
+ * guard list for that state is picked from it. Days the guard list holds that HR's list does not are flagged, never
+ * refused (a replacement day the company gives).
+ */
+export function groupDaysFor(list: { date: IsoDate; name: string; states: string[] | null; removed?: unknown }[], state: string | null, year: number): PublicHolidayDay[] {
+  return list
+    .filter((h) => !h.removed && h.date.startsWith(`${year}-`) && (h.states === null || (state !== null && h.states.includes(state))))
+    .map((h) => ({ date: h.date, label: h.name }))
+    .sort((a, b) => a.date.localeCompare(b.date));
 }
 
 /** The list in force for a place: the state's own list, else the whole-company list. Replaced lists are ignored. */

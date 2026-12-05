@@ -432,12 +432,12 @@ export const CENTRAL_ADMIN_GUIDE: GuideCard[] = [
     ),
     evidence: t('Log audit untuk setiap tambah, semakan dan pengeluaran.', 'The audit log for every add, review and removal.'),
     recover: t(
-      'Mesej "The panel list is not set up on this database yet" bermaksud jadual firma panel belum dipasang; audit disemak dengan senarai permulaan.',
-      'The message "The panel list is not set up on this database yet" means the panel table is not installed; audits are checked against the starting list.',
+      'Mesej "The panel list is not switched on yet" bermaksud senarai firma panel belum dihidupkan; audit disemak dengan senarai permulaan.',
+      'The message "The panel list is not switched on yet" means the panel list is not on; audits are checked against the starting list.',
     ),
     limits: t(
-      'Jadual firma panel ialah modul cadangan yang belum dipasang di mana-mana pangkalan data.',
-      'The panel table is a proposed module not installed in any database yet.',
+      'Jadual firma panel memerlukan modul central-admin-panel-v1; skrin memaklumkan jika ia belum dipasang pada pangkalan data ini.',
+      'The panel table needs module central-admin-panel-v1; the screen says so when it is not installed on this database.',
     ),
   },
   {
@@ -746,8 +746,8 @@ export const CENTRAL_ADMIN_GUIDE: GuideCard[] = [
     returned: t('Tiada pulangan; tamatkan dan rekod semula jika salah.', 'No return; end it and record again if wrong.'),
     evidence: t('Log audit "delegation".', 'The audit log entries "delegation".'),
     recover: t(
-      'Mesej "The delegation register is not set up on this database yet" bermaksud modul daftar belum dipasang.',
-      'The message "The delegation register is not set up on this database yet" means the register module is not installed.',
+      'Mesej "The delegation register is not switched on yet" bermaksud daftar belum dihidupkan; hubungi IT.',
+      'The message "The delegation register is not switched on yet" means the register is not on yet; ask IT.',
     ),
     limits: t(
       'Daftar sahaja: ia tidak memberi sesiapa akses atau hak kelulusan dalam Prima.',
@@ -878,21 +878,21 @@ const EXTRA: Record<string, Pick<SharedGuideCardSpec, 'status' | 'sources' | 'no
     status: 'ready',
     sources: [{ what: st('', ''), askDesk: 'company_office' }],
     review: st('Pengarah yang mempengerusikan, pengurus syarikat, ketua jabatan atau pengarah pusat mengesahkan; bukan penyedia.', 'The director who chairs, the company manager, the department head or the central director verifies; never the preparer.'),
-    notVerified: [st('Modul rekod toolbox belum dipasang di mana-mana pangkalan data.', 'The toolbox records module is not installed in any database yet.')],
+    notVerified: [st('Rekod toolbox memerlukan modul toolbox-v1; skrin memaklumkan jika ia belum dipasang pada pangkalan data ini.', 'Toolbox records need module toolbox-v1; the screen says so when it is not installed on this database.')],
     actions: ['toolbox.'],
   },
   'group-monthly': {
     status: 'ready',
     sources: [{ what: st('', ''), askDesk: 'company_office' }],
     review: st('Pengurus syarikat mengesahkan laporan syarikat; ketua unit untuk laporan unit; bukan penyedia.', 'The company manager verifies the company report; the unit head the unit report; never the preparer.'),
-    notVerified: [st('Modul rekod mesyuarat bulanan belum dipasang di mana-mana pangkalan data.', 'The monthly meeting records module is not installed in any database yet.')],
+    notVerified: [st('Rekod mesyuarat bulanan memerlukan modul group-monthly-v1; skrin memaklumkan jika ia belum dipasang pada pangkalan data ini.', 'Monthly meeting records need module group-monthly-v1; the screen says so when it is not installed on this database.')],
     actions: ['groupMonth.report.', 'groupMonth.jtk', 'groupMonth.payMethod'],
   },
   'duty-checklist': {
     status: 'ready',
     sources: [{ what: st('', ''), askDesk: 'company_office' }],
     review: st('Pengurus, ketua atau penyemak yang dinamakan menerima atau mengembalikan tugas; bukan orang yang membuatnya.', 'The manager, head or named checker accepts or returns the task; never the person who did it.'),
-    notVerified: [st('Modul rekod mesyuarat bulanan dan modul daftar tugas belum dipasang di mana-mana pangkalan data.', 'The monthly meeting records module and the duty registers module are not installed in any database yet.')],
+    notVerified: [st('Memerlukan modul group-monthly-v1 dan duty-registers-v1; skrin memaklumkan jika ia belum dipasang pada pangkalan data ini.', 'Needs modules group-monthly-v1 and duty-registers-v1; the screen says so when it is not installed on this database.')],
     actions: ['groupMonth.duty'],
   },
   'renewal-kdn': {
@@ -904,7 +904,7 @@ const EXTRA: Record<string, Pick<SharedGuideCardSpec, 'status' | 'sources' | 'no
     review: st('Pengurus syarikat menyemak; seorang pengarah syarikat menandatangani, bukan penyedia atau penyemak.', 'The company manager checks; a director of the company signs, never the preparer or the checker.'),
     notVerified: [
       st('Tiada sambungan ke eSIMS; janji temu dan penghantaran dibuat di luar aplikasi.', 'No connection to eSIMS; the appointment and lodging happen outside the app.'),
-      st('Modul rekod KDN belum dipasang di mana-mana pangkalan data.', 'The KDN records module is not installed in any database yet.'),
+      st('Rekod KDN memerlukan modul kdn-renewal-v1; skrin memaklumkan jika ia belum dipasang pada pangkalan data ini.', 'KDN records need module kdn-renewal-v1; the screen says so when it is not installed on this database.'),
     ],
     actions: ['renewal.kdn.'],
   },
@@ -912,7 +912,7 @@ const EXTRA: Record<string, Pick<SharedGuideCardSpec, 'status' | 'sources' | 'no
     status: 'partial',
     sources: [{ what: st('', ''), askDesk: 'legal' }],
     review: st('Tiada penyemak; semakan tahunan direkod dengan nota.', 'No reviewer; the yearly review is recorded with a note.'),
-    notVerified: [st('Jadual firma panel belum dipasang di mana-mana pangkalan data.', 'The panel table is not installed in any database yet.')],
+    notVerified: [st('Jadual firma panel memerlukan modul central-admin-panel-v1; skrin memaklumkan jika ia belum dipasang pada pangkalan data ini.', 'The panel table needs module central-admin-panel-v1; the screen says so when it is not installed on this database.')],
     actions: ['panel.'],
   },
   'credit-loan': {
@@ -922,7 +922,7 @@ const EXTRA: Record<string, Pick<SharedGuideCardSpec, 'status' | 'sources' | 'no
       { what: st('Penyata bank.', 'The bank statement.'), askDesk: 'finance' },
     ],
     review: st('Tiada penyemak untuk pembetulan; ia diaudit dengan sebab.', 'No reviewer for a correction; it is audited with the reason.'),
-    notVerified: [st('Templat perjanjian menunggu kelulusan peguam.', 'The agreement template awaits counsel’s approval.')],
+    notVerified: [st('Kertas perjanjian versi 1 ialah teks PWVSB sendiri, belum disemak peguam; versi peguam ditambah dalam aplikasi apabila tiba.', 'Version 1 of the agreement papers is PWVSB’s own wording, not yet checked by a lawyer; the lawyer’s version is added in the app when it arrives.')],
     actions: ['credit.'],
   },
   'director-office-lists': {
@@ -966,7 +966,7 @@ const EXTRA: Record<string, Pick<SharedGuideCardSpec, 'status' | 'sources' | 'no
     ],
     review: st('Pengarah Kewangan bersetuju bajet; orang lain menyemak invois.', 'The Finance Director agrees budgets; someone else checks invoices.'),
     notVerified: [
-      st('Bergantung pada jadual firma panel yang belum dipasang.', 'Depends on the panel table, not installed yet.'),
+      st('Bergantung pada jadual firma panel (modul central-admin-panel-v1).', 'Depends on the panel table (module central-admin-panel-v1).'),
       st('Tiada sambungan ke SQL Account; bayaran dibuat oleh Kewangan.', 'No connection to SQL Account; Finance makes the payment.'),
     ],
     actions: ['panel.money.'],
@@ -979,7 +979,7 @@ const EXTRA: Record<string, Pick<SharedGuideCardSpec, 'status' | 'sources' | 'no
       'The CEO or the Chief of Staff approves; never the recorder or the person who acts.',
     ),
     notVerified: [
-      st('Modul daftar perwakilan belum dipasang di mana-mana pangkalan data.', 'The delegation register module is not installed in any database yet.'),
+      st('Daftar perwakilan memerlukan modul central-admin-delegations-v1; skrin memaklumkan jika ia belum dipasang pada pangkalan data ini.', 'The delegation register needs module central-admin-delegations-v1; the screen says so when it is not installed on this database.'),
       st('Tidak menukar akses sesiapa dalam Prima.', 'It does not change anyone’s access in Prima.'),
     ],
     actions: ['delegation.'],

@@ -167,6 +167,6 @@ HR's allowance list and per-staff monthly allowances, as described in `docs/HR_P
 - **Decided (Fauzan, 4 Nov 2026 03:16Z):** an allowance change can start from the first day of last month at the earliest.
 - **Payroll subject-matter checks:** the HRD basis for one-offs and the allowance ticks need HR/HRD Corp confirmation before payroll is called finished.
 - **Browser runs:** only the leave journey and the login handover have browser runs. The other HR journeys are covered by service and database tests only.
-- **Vacancy signer for PWVSB central posts:** the HR Director, as an assumption. The CEO's decision is pending.
+- **Vacancy signer for PWVSB central posts:** the HR Director (the CoS or the DCoS), decided by Fauzan on 2 Dec 2026.
 - **Merges:** expected overlaps with Special Ops / Central Admin (`access.ts` wall list), Sasa Team (`Ja.tsx`, JA service) and Finance #49 (payroll). Each can be resolved in merge order.
 - **HR KPI:** on hold until pilot test 1.

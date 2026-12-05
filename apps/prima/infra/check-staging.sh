@@ -43,7 +43,8 @@ geo=$(q postgres flexible-server show -g "$RG" -n "$PG" --query backup.backupRet
 
 echo "API $API_APP"
 env_json=$(az containerapp show -g "$RG" -n "$API_APP" --query "properties.template.containers[0].env" -o json 2>/dev/null || echo '[]')
-envv() { jq -r --arg k "$1" '.[] | select(.name==$k) | (.value // ("secretref:" + .secretRef))' <<<"$env_json"; }
+# A secret-backed setting may come back with value:"" beside secretRef; "" is not a value, so read the secretRef then.
+envv() { jq -r --arg k "$1" '.[] | select(.name==$k) | if ((.value // "") | length) > 0 then .value elif ((.secretRef // "") | length) > 0 then "secretref:" + .secretRef else "" end' <<<"$env_json"; }
 [ "$(envv ALLOW_DEV_LOGIN)" != true ] && ok "development sign-in off" || no "ALLOW_DEV_LOGIN=true on the API"
 [ -z "$(envv DEV_TOKEN_SECRET)" ] && ok "no development token secret" || no "DEV_TOKEN_SECRET is set on the API; remove it"
 # Azure may return secretRef together with value:""; jq's // treats "" as present, so the
@@ -120,7 +121,8 @@ if az containerapp job show -g "$RG" -n "$SETUP_JOB" -o none 2>/dev/null; then
 fi
 
 echo "Database schema"
-schema=$(curl -fsS --max-time 10 "$API_URL/api/health/schema" 2>/dev/null || true)
+# HEALTH_DETAIL_KEY (optional): the key the API asks for on its health detail pages once it is set there.
+schema=$(curl -fsS --max-time 10 "$API_URL/api/health/schema" -H "x-prima-health-key: ${HEALTH_DETAIL_KEY:-}" 2>/dev/null || true)
 want=$(sha256sum db/migrations/001_init.sql | cut -d' ' -f1)
 if [ -z "$schema" ]; then
   warn "the running API does not report its schema version yet (older image); the next deploy's new API checks it at start-up"

@@ -432,7 +432,7 @@ export const ORG_FLOWS: readonly OrgFlow[] = Object.freeze([
       { desk: 'cms', kind: 'info', task: 'A new site will need monitoring from its start date.' },
     ],
     status: 'live',
-    note: 'The W15 stop (an expired licence blocks a new contract) is Central Admin 5C, not built yet.',
+    note: 'The W15 stop (an expired licence blocks a new contract) is built in Central Admin 5C (see the licence link below).',
   },
   {
     id: 'contract_change',

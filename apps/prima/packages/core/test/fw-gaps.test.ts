@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { AccessDenied, MemoryStore, PrimaService, addDays, fwLevyFor, fwLevyShare, fwListDate, fwListPaper, generateDataset, myt } from '../src';
+import { AccessDenied, MemoryStore, PrimaService, addDays, fwLevyFor, fwLevyShare, fwListDate, fwListPaper, fwMedicalLedger, fwMedicalSplit, generateDataset, myt, type FwMedicalClaim } from '../src';
 
 // FWM department check gaps (Fauzan, 23 Nov 2026: "Do the gap"): bulk paper dates, hostel certificate reminders, levy on
 // the work permit renewal and its share on the EPF/SOCSO debit note, exit files, absconding cases raised by the OM (never
@@ -172,5 +172,30 @@ describe('D3 quotas, B5 caseload, B2 hostel certificates', () => {
     await svc.fwMoves.act(await svc.user('u-fwm-ex1'), 'hostelDetails', body);
     const b = (await act(svc, 'u-fwm-ex1', 'board')) as { certs: { certNo: string; daysLeft: number }[] };
     expect(b.certs.find((c) => c.certNo === 'CERT-446-2')?.daysLeft).toBe(20);
+  });
+});
+
+describe('RM200 yearly medical ledger for each foreign worker (rule FW-MEDICAL, 3 Dec 2026)', () => {
+  it('splits a visit at what is left of the year, receipts only, decided by someone else', async () => {
+    const { svc, np, my } = fresh();
+    expect(fwMedicalSplit(80, 200)).toEqual({ covered: 80, notCovered: 0 });
+    expect(fwMedicalSplit(80, 50)).toEqual({ covered: 50, notCovered: 30 });
+    // Receipts only: no receipt, no line.
+    await expect(act(svc, 'u-om-klang', 'recordMedical', { personId: np.id, visitOn: '2026-11-20', clinic: 'Klinik UAT (mock)', amount: 120 })).rejects.toThrow(/receipt/);
+    await expect(act(svc, 'u-om-klang', 'recordMedical', { personId: my.id, visitOn: '2026-11-20', clinic: 'Klinik UAT (mock)', amount: 50, receipt: [pdf('r0')] })).rejects.toThrow(/foreign workers only/);
+    const a = (await act(svc, 'u-om-klang', 'recordMedical', { personId: np.id, visitOn: '2026-11-20', clinic: 'Klinik UAT (mock)', amount: 120, receipt: [pdf('r1')] })) as FwMedicalClaim;
+    const b = (await act(svc, 'u-fwm-ex1', 'recordMedical', { personId: np.id, visitOn: '2026-11-21', clinic: 'Klinik UAT (mock)', amount: 110, receipt: [pdf('r2')] })) as FwMedicalClaim;
+    // Nobody decides their own line, and the OM does not decide.
+    await expect(act(svc, 'u-fwm-ex1', 'decideMedical', { id: b.id, approve: true, comment: 'Receipt checked' })).rejects.toBeInstanceOf(AccessDenied);
+    await expect(act(svc, 'u-om-klang', 'decideMedical', { id: a.id, approve: true, comment: 'Receipt checked' })).rejects.toBeInstanceOf(AccessDenied);
+    await expect(act(svc, 'u-fwm-ex1', 'decideMedical', { id: a.id, approve: true, comment: '' })).rejects.toThrow(/comment/);
+    expect(await act(svc, 'u-fwm-ex1', 'decideMedical', { id: a.id, approve: true, comment: 'Receipt checked' })).toMatchObject({ status: 'approved', covered: 120, notCovered: 0 });
+    // The second visit takes only the RM80 left; the RM30 above it is not reimbursed.
+    expect(await act(svc, 'u-pwvsb-hr', 'decideMedical', { id: b.id, approve: true, comment: 'Receipt checked' })).toMatchObject({ covered: 80, notCovered: 30 });
+    await expect(act(svc, 'u-pwvsb-hr', 'decideMedical', { id: b.id, approve: false, comment: 'Second try' })).rejects.toThrow(/already decided/);
+    const board = (await act(svc, 'u-fwm-ex1', 'medicalBoard', { year: 2026 })) as { workers: { id: string; used: number; left: number }[] };
+    expect(board.workers.find((w) => w.id === np.id)).toMatchObject({ used: 200, left: 0 });
+    // A new year starts again at RM200.
+    expect(fwMedicalLedger([{ personId: np.id, year: 2026, status: 'approved', amount: 120, covered: 120 }], np.id, 2027).left).toBe(200);
   });
 });

@@ -78,14 +78,22 @@ export function contractBilling(v: ContractVersion, period: string, daysPerMonth
   const days = new Date(Date.UTC(y, m, 0)).getUTCDate();
   const r2 = (n: number) => Math.round(n * 100) / 100;
   if (v.billingMethod === 'FIXED') return { days, lines: [{ label: 'Fixed monthly fee', hours: 0, amount: r2(v.fixedFee ?? 0) }], total: r2(v.fixedFee ?? 0) };
+  const dates = Array.from({ length: days }, (_, k) => `${period}-${String(k + 1).padStart(2, '0')}`);
   const lines = v.posts.map((p) => {
+    // Hours by weekday or on selected dates only (gap list fix 6, 3 Dec 2026).
+    const week = p.hoursByWeekday?.length === 7 ? p.hoursByWeekday : null;
+    const on = (d: string) => (week ? week[new Date(`${d}T00:00:00Z`).getUTCDay()] : p.hoursPerDay);
+    const only = p.onlyDates?.length ? new Set(p.onlyDates) : null;
+    const actual = () => p.guards * dates.filter((d) => !only || only.has(d)).reduce((n, d) => n + on(d), 0);
     const hours =
-      v.billingMethod === 'M1'
-        ? p.guards * p.hoursPerDay * daysPerMonthM1
-        : v.billingMethod === 'M2'
-          ? p.guards * (p.contractedHours ?? 0)
-          : p.guards * p.hoursPerDay * days;
-    return { label: p.label, hours, amount: r2(hours * p.rate) };
+      v.billingMethod === 'M2'
+        ? p.guards * (p.contractedHours ?? 0)
+        : v.billingMethod === 'M3' || only
+          ? actual()
+          : week
+            ? (p.guards * week.reduce((n, h) => n + h, 0) * daysPerMonthM1) / 7
+            : p.guards * p.hoursPerDay * daysPerMonthM1;
+    return { label: p.label, hours: Math.round(hours * 100) / 100, amount: r2(hours * p.rate) };
   });
   return { days, lines, total: r2(lines.reduce((n, l) => n + l.amount, 0)) };
 }

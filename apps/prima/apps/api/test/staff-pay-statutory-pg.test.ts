@@ -8,9 +8,11 @@ import { preparePayout } from './payout-helper';
 import { Db } from '../src/db';
 import { resetDb } from '../src/reset-db';
 
-const URL = process.env.DATABASE_URL;
-if (!URL || !['127.0.0.1', 'localhost', '[::1]'].includes(new globalThis.URL(URL).hostname))
-  throw new Error('This regression requires an explicitly supplied disposable loopback DATABASE_URL.');
+// Same throwaway local database as the other PostgreSQL tests unless DATABASE_URL names another; loopback only.
+const URL = process.env.DATABASE_URL ?? 'postgres://postgres:localdev@localhost:5432/prima_test';
+process.env.DATABASE_URL = URL;
+if (!['127.0.0.1', 'localhost', '[::1]'].includes(new globalThis.URL(URL).hostname))
+  throw new Error('This regression requires a disposable loopback DATABASE_URL.');
 const NOW = myt('2026-11-07', '10:00');
 let tick = Date.parse(NOW);
 const clock = () => new Date(tick += 1000).toISOString();

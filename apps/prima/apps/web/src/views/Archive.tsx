@@ -20,6 +20,7 @@ import { api } from '../api';
 import { useLang } from '../i18n';
 import { readPaperWords } from '../paper-words';
 import { Chip, ErrorNotice, Kpi, Loading, dateLabel, dateTimeLabel, useAction, useLoad } from '../ui';
+import { takeScreenTab } from '../screenTarget';
 
 /**
  * Data and file manager, "Fail lama" (Fauzan, 23 Nov 2026: "Do also a data and file manager. As staff upload all old
@@ -72,7 +73,7 @@ const T = {
     ms: 'Storan fail belum dihidupkan, jadi fail belum boleh disimpan. CEO menghidupkannya.',
     en: 'File storage is not switched on yet, so files cannot be kept. The CEO switches it on.',
   },
-  notInstalled: { ms: 'Pengurus fail belum dipasang dalam pangkalan data ini.', en: 'The file manager is not installed in this database yet.' },
+  notInstalled: { ms: 'Pengurus fail belum dihidupkan. Hubungi IT.', en: 'The file manager is not switched on yet. Ask IT.' },
 };
 
 type Row = {
@@ -94,6 +95,24 @@ const base64Of = (bytes: Uint8Array): string => {
   for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
   return btoa(s);
 };
+
+/**
+ * Keeps one file in the file library from another screen (Fauzan, 2 Dec 2026: "Old files are store in one library"):
+ * the same steps as Add files, already checked. Returns the library's answer, or throws with the reason.
+ */
+export async function keepInLibrary(file: File, d: { owner: string; folder: string; title: string; words: string; origin: 'file' | 'scan' }) {
+  const details = { folder: d.folder, title: d.title.slice(0, 120), docDate: null, ref: null, origin: d.origin };
+  const s = await api.archiveStart({ owner: d.owner, fileName: file.name, size: file.size, words: d.words, ...details });
+  let next = 0;
+  const lane = async () => {
+    while (next < s.parts) {
+      const i = next++;
+      await api.archivePart(s.id, i, base64Of(new Uint8Array(await file.slice(i * s.partBytes, (i + 1) * s.partBytes).arrayBuffer())));
+    }
+  };
+  await Promise.all([lane(), lane(), lane()]);
+  return api.archiveFinish(s.id, { ...details, checked: true });
+}
 const sizeLabel = (n: number) => (n >= 1_048_576 ? `${(n / 1_048_576).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`);
 const ownerLabel = (o: string) => (o.startsWith('company:') ? o.slice(8) : o.slice(5).replace(/_/g, ' '));
 
@@ -102,7 +121,7 @@ export function ArchiveView() {
   const t = (k: keyof typeof T) => (lang === 'en' ? T[k].en : lang === 'ms' ? T[k].ms : `${T[k].ms} / ${T[k].en}`);
   const folderName = (f: ArchiveFolder) => (lang === 'en' ? ARCHIVE_FOLDER_LABELS[f].en : ARCHIVE_FOLDER_LABELS[f].bm);
   const [folder, setFolder] = useState('');
-  const [status, setStatus] = useState<'filed' | 'to_check' | 'mine' | 'set_aside' | 'to_sort' | 'past_keep'>('filed');
+  const [status, setStatus] = useState<'filed' | 'to_check' | 'mine' | 'set_aside' | 'to_sort' | 'past_keep'>(() => takeScreenTab<'filed' | 'to_check' | 'mine' | 'set_aside' | 'to_sort' | 'past_keep'>('archive') ?? 'filed');
   const [about, setAbout] = useState<{ key: string; label: string } | null>(null);
   const [q, setQ] = useState('');
   const [asked, setAsked] = useState('');

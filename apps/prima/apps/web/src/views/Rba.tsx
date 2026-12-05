@@ -7,6 +7,7 @@ import { Chip, Drawer, ErrorNotice, Kpi, Loading, dateLabel, useAction, useLoad,
 import { Kpis } from '../kpis';
 import { useRouteTab } from '../App';
 import { SopHelp } from '../sop/SopHelp';
+import { takeScreenTab } from '../screenTarget';
 
 /**
  * RBA readiness (Fauzan, 8 Nov 2026, after the RBA Code v8.0 checklist review): the monthly dashboard, red items that
@@ -38,7 +39,9 @@ const ROLE_LABEL: Record<string, string> = {
 
 export function RbaView() {
   const [companyId, setCompanyId] = useState<string | null>(null);
-  const [tab, setTab] = useRouteTab<Tab>('dashboard', RBA_TABS);
+  // P176: a Home to-do line's tab (upstream) opens first; otherwise the office's #view/tab route decides.
+  const [screenTab] = useState(() => takeScreenTab<Tab>('rba'));
+  const [tab, setTab] = useRouteTab<Tab>(screenTab ?? 'dashboard', RBA_TABS);
   const board = useLoad(() => api.rbaBoard(companyId), [companyId]);
   // Everyone in the office signs the ethics declaration once on entering service, even without an RBA role.
   if (board.error)
@@ -213,7 +216,7 @@ function Committee({ b }: { b: RbaBoard }) {
         )}
       </div>
       <span className="muted small" style={{ padding: '0 12px' }}>
-        The Operations Director and a few company heads; the Chief of Staff chooses up to 6 members every year (Fauzan, 7 and 8 Nov 2026). Each company head sees their own company here; the Operations Director sees every company.
+        The Operations Director and a few company heads; the Chief of Staff chooses up to 6 members every year. Each company head sees their own company here; the Operations Director sees every company.
       </span>
       <ErrorNotice error={act.error} />
       {!edit && (

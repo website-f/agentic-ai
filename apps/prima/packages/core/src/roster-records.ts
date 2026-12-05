@@ -6,6 +6,7 @@
  */
 import type { Attendance, Id, IsoDate, IsoDateTime } from './types';
 import {
+  isNightShift,
   addDaysIso,
   allowanceLines, allowanceLostDays,
   isDuty,
@@ -277,45 +278,77 @@ export function rosterPayInput(i: {
  *   on across months without a break (the cross-month check still runs on the result).
  * - Fair counts: a guard who already has more duties than the others over the last months starts on the later offset.
  * - A guard beyond the posts needed that day is marked as an extra OFF (OFF_ADD), never a ghost duty.
+ * The OM chooses (Fauzan, 2 Dec 2026: "Yes for auto roster proposal but let om choose what they want"): the pattern
+ * (also 4 on / 2 off), fixed teams or day and night swapping every week, a guard kept on day or night, and a guard's
+ * rest day on a weekday they ask for (7-day patterns).
  */
+export type RosterPattern = '5on2off' | '6on1off' | '4on2off';
+export const ROSTER_PATTERNS: readonly RosterPattern[] = ['5on2off', '6on1off', '4on2off'];
+
 export function proposeRoster(i: {
   month: string;
   coverage: SiteCoverage[];
   siteId: Id;
   personIds: Id[];
-  pattern: '5on2off' | '6on1off';
+  pattern: RosterPattern;
+  /** Fixed day and night teams, or the two teams swap every week (Monday). */
+  teams?: 'fixed' | 'swap_weekly';
+  /** Guards the OM keeps on a shift's team: D, N or the site's own shift code (3 x 8 h, split shifts). */
+  teamOf?: Record<Id, string>;
+  /** A guard's rest day on this weekday (0 Sunday to 6 Saturday), for the 7-day patterns. */
+  restDayOf?: Record<Id, number>;
   /** Duties per guard over the previous months, for fairness (more duties = later start). */
   pastDuties?: Record<Id, number>;
   /** Dates a guard is not available (leave, before joining, after leaving): marked PENDING for the OM to fill. */
   unavailable?: Record<Id, IsoDate[]>;
-}): { lines: { personId: Id; date: IsoDate; planned: RosterStatus; plannedStart: IsoDateTime | null; plannedEnd: IsoDateTime | null }[]; uncovered: { date: IsoDate; shift: 'D' | 'N'; short: number }[] } {
-  const cycle = 7;
-  const work = i.pattern === '5on2off' ? 5 : 6;
+}): { lines: { personId: Id; date: IsoDate; planned: RosterStatus; plannedStart: IsoDateTime | null; plannedEnd: IsoDateTime | null; shiftCode?: string }[]; uncovered: { date: IsoDate; shift: string; short: number }[] } {
+  const cycle = i.pattern === '4on2off' ? 6 : 7;
+  const work = i.pattern === '5on2off' ? 5 : i.pattern === '6on1off' ? 6 : 4;
   const dates = monthDates(i.month);
-  const need: Record<IsoDate, { D: number; N: number }> = {};
+  const need: Record<IsoDate, Record<string, number>> = {};
   for (const d of dates) {
     const c = [...i.coverage].filter((x) => x.siteId === i.siteId && x.effectiveFrom <= d).sort((a, b) => b.effectiveFrom.localeCompare(a.effectiveFrom))[0];
-    need[d] = { D: 0, N: 0 };
+    need[d] = {};
     if (!c) continue;
     const covered = c.calendar.kind === 'every_day' || (c.calendar.kind === 'weekdays' ? c.calendar.weekdays.includes(new Date(`${d}T00:00:00Z`).getUTCDay()) : c.calendar.dates.includes(d));
-    if (covered) for (const s of c.shifts) need[d][s.code] += s.posts;
+    if (covered) for (const s of c.shifts) need[d][s.code] = (need[d][s.code] ?? 0) + s.posts;
   }
   const latest = [...i.coverage].filter((x) => x.siteId === i.siteId && x.effectiveFrom <= dates.at(-1)!).sort((a, b) => b.effectiveFrom.localeCompare(a.effectiveFrom))[0];
-  const shiftOf = (code: 'D' | 'N') => latest?.shifts.find((s) => s.code === code) ?? null;
-  const dayPosts = shiftOf('D')?.posts ?? 0;
-  const nightPosts = shiftOf('N')?.posts ?? 0;
+  const shiftOf = (code: string) => latest?.shifts.find((s) => s.code === code) ?? null;
+  // The site's shifts, day first, then night, then its own codes (3 x 8 h, split shifts; 3 Dec 2026).
+  const rank = (c: string) => (c === 'D' ? 0 : c === 'N' ? 1 : 2);
+  const codes = latest?.shifts.length ? latest.shifts.map((s) => s.code).sort((a, b) => rank(a) - rank(b)) : ['D', 'N'];
+  const postsOf = (code: string) => shiftOf(code)?.posts ?? 0;
+  const allPosts = codes.reduce((n, c) => n + postsOf(c), 0);
   // Fair order: fewer past duties first (earlier offsets give slightly more duties in a month).
   const people = [...i.personIds].sort((a, b) => (i.pastDuties?.[a] ?? 0) - (i.pastDuties?.[b] ?? 0) || a.localeCompare(b));
-  const nightCount = dayPosts + nightPosts ? Math.round((people.length * nightPosts) / (dayPosts + nightPosts)) : 0;
-  const team = new Map<Id, 'D' | 'N'>(people.map((p, k) => [p, k < people.length - nightCount ? 'D' : 'N']));
+  // The OM's kept teams first, then the others in fair order: each later shift takes its share of the guards (by its
+  // posts) from the end of the list, and the first shift (the day) takes the rest.
+  const team = new Map<Id, string>();
+  for (const p of people) if (i.teamOf?.[p] && codes.includes(i.teamOf[p])) team.set(p, i.teamOf[p]);
+  const free = [...people].reverse().filter((p) => !team.has(p));
+  for (const c of codes.slice(1)) {
+    let left = Math.max(0, (allPosts ? Math.round((people.length * postsOf(c)) / allPosts) : 0) - [...team.values()].filter((t) => t === c).length);
+    while (left > 0 && free.length) {
+      team.set(free.shift()!, c);
+      left--;
+    }
+  }
+  for (const p of free) team.set(p, codes[0]);
   const offset = new Map<Id, number>();
   // Spread the starts evenly over the cycle so OFF days overlap as little as possible.
-  for (const t of ['D', 'N'] as const) {
+  for (const t of codes) {
     const members = people.filter((p) => team.get(p) === t);
     members.forEach((p, k) => offset.set(p, Math.floor((k * cycle) / Math.max(1, members.length)) % cycle));
   }
+  // A rest day the OM set: the cycle's first OFF falls on that weekday (the anchor below is a Monday).
+  if (cycle === 7)
+    for (const p of people) {
+      const wd = i.restDayOf?.[p];
+      if (typeof wd === 'number' && Number.isInteger(wd) && wd >= 0 && wd <= 6) offset.set(p, (work - ((wd + 6) % 7) + 7) % 7);
+    }
   const anchor = Date.parse('2026-01-05T00:00:00Z'); // a Monday; cycles count from here so months chain
-  const times = (date: IsoDate, code: 'D' | 'N') => {
+  const times = (date: IsoDate, code: string) => {
     const s = shiftOf(code);
     if (!s) return { plannedStart: null, plannedEnd: null };
     const endDate = s.end <= s.start ? addDaysIso(date, 1) : date;
@@ -325,9 +358,15 @@ export function proposeRoster(i: {
   const uncovered: ReturnType<typeof proposeRoster>['uncovered'] = [];
   for (const d of dates) {
     const n = Math.round((Date.parse(`${d}T00:00:00Z`) - anchor) / 86_400_000);
-    for (const t of ['D', 'N'] as const) {
+    // Swapping teams move to the next shift every week (day and night swap when there are two).
+    const turn = i.teams === 'swap_weekly' ? Math.floor(n / 7) % codes.length : 0;
+    const teamOn = (p: Id) => (turn && !i.teamOf?.[p] ? codes[(codes.indexOf(team.get(p)!) + turn) % codes.length] : team.get(p));
+    for (const t of codes) {
+      const want = need[d][t] ?? 0;
+      const sh = shiftOf(t);
+      const planned: RosterStatus = sh ? (isNightShift(sh) ? 'WORK_N' : 'WORK_D') : t === 'N' ? 'WORK_N' : 'WORK_D';
       let filled = 0;
-      for (const p of people.filter((x) => team.get(x) === t)) {
+      for (const p of people.filter((x) => teamOn(x) === t)) {
         if (i.unavailable?.[p]?.includes(d)) {
           lines.push({ personId: p, date: d, planned: 'PENDING', plannedStart: null, plannedEnd: null });
           continue;
@@ -335,12 +374,12 @@ export function proposeRoster(i: {
         const pos = (((n + offset.get(p)!) % cycle) + cycle) % cycle;
         if (pos >= work) {
           lines.push({ personId: p, date: d, planned: pos === work ? 'OFF_REST' : 'OFF_ADD', plannedStart: null, plannedEnd: null });
-        } else if (filled < need[d][t]) {
+        } else if (filled < want) {
           filled++;
-          lines.push({ personId: p, date: d, planned: t === 'D' ? 'WORK_D' : 'WORK_N', ...times(d, t) });
+          lines.push({ personId: p, date: d, planned, ...times(d, t), ...(t === 'D' || t === 'N' ? {} : { shiftCode: t }) });
         } else lines.push({ personId: p, date: d, planned: 'OFF_ADD', plannedStart: null, plannedEnd: null });
       }
-      if (filled < need[d][t]) uncovered.push({ date: d, shift: t, short: need[d][t] - filled });
+      if (filled < want) uncovered.push({ date: d, shift: t, short: want - filled });
     }
   }
   return { lines, uncovered };

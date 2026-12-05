@@ -107,7 +107,7 @@ export function DelegationsPanel() {
       </p>
       {!data.installed && (
         <p className="notice" data-tone="warn">
-          The delegation register is not set up on this database yet. Ask the release owner to install it.
+          The delegation register is not switched on yet. Ask IT.
         </p>
       )}
 

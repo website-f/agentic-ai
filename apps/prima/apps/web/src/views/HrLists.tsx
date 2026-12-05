@@ -8,7 +8,7 @@ import { ErrorNotice, Loading, useAction, useLoad } from '../ui';
  * keyed in by the HR Administrator, each version from a date with a reason. Old versions stay; a record uses the version
  * in force on its date. The HR Director views them. Until HR keys one in, the screens say "not set by HR".
  */
-type Kind = 'guard_courses' | 'claim_clauses' | 'discipline_steps';
+type Kind = 'guard_courses' | 'claim_clauses' | 'discipline_steps' | 'mc_panel';
 
 const COLS: Record<Kind, [string, string][]> = {
   guard_courses: [
@@ -21,6 +21,14 @@ const COLS: Record<Kind, [string, string][]> = {
     ['item', 'Item'],
     ['covered', 'Covered'],
     ['note', 'Note'],
+    ['claim', 'Limit for: medical, dental, optical or check-up (empty for none)'],
+    ['limitRm', 'Limit in RM'],
+    ['years', 'Over how many years (1 or 2)'],
+  ],
+  mc_panel: [
+    ['name', 'Hospital or clinic name (as on the MC)'],
+    ['type', 'government hospital, government clinic, private panel clinic or private hospital'],
+    ['place', 'Town or state'],
   ],
   discipline_steps: [
     ['step', 'Step'],

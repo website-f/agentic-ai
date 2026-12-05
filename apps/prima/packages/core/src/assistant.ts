@@ -710,7 +710,7 @@ export interface AssistantLists {
   pick?: Record<string, { id: Id; name: string; code?: string }[]>;
 }
 
-export type AssistantOrigin = 'said' | 'skill' | 'usual' | 'words' | 'text' | 'default';
+export type AssistantOrigin = 'said' | 'skill' | 'usual' | 'words' | 'text' | 'default' | 'ai';
 export interface AssistantDraft {
   actionId: string | null;
   /** Other actions that also fit, for the person to choose instead. */

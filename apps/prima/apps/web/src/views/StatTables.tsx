@@ -112,7 +112,7 @@ export function StatTablesView() {
 function Rows({ t }: { t: StatTable }) {
   let from = 0;
   return (
-    <div className="table-wrap" style={{ maxHeight: 360, overflow: "auto", marginTop: 6 }}>
+    <div className="table-wrap" tabIndex={0} style={{ maxHeight: 360, overflow: "auto", marginTop: 6 }}>
       <table>
         <thead>
           <tr>

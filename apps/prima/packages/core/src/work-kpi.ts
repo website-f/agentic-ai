@@ -1,5 +1,5 @@
 import { isOgm, isOpsDirector } from './ops-access';
-import { isActHead } from "./access";
+import { isActHead, actsAsCoo } from "./access";
 import { isHrDirector } from "./access";
 import { visibleCompanyIds } from "./access";
 import { RULES } from "./rules";
@@ -446,7 +446,7 @@ export function workKpiScope(user: User, grants: AuthorityGrant[], today: IsoDat
   const all = { depts: workKpiCoveredDepts(), companyIds: null };
   if (user.role === 'director') return { ...all, label: 'All departments' };
   if (user.role === 'pwvsb_officer') {
-    if (user.opsTier === 'ceo' || user.opsTier === 'coo' || isActHead(user) || isHrDirector(user) || user.department === 'hr') return { ...all, label: 'All departments' };
+    if (user.opsTier === 'ceo' || actsAsCoo(user) || isActHead(user) || isHrDirector(user) || user.department === 'hr') return { ...all, label: 'All departments' };
     // Each department's head or lead, as the department's adapters declare them.
     const covered = workKpiCoveredDepts();
     const own = covered.filter((d) => ADAPTERS.some((a) => (a.heads ?? []).some((h) => h.dept === d && h.is(user))));

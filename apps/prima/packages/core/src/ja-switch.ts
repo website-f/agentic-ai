@@ -1,3 +1,4 @@
+import { actsAsCoo } from "./access";
 import { AccessDenied } from "./access";
 import { GROUP_EMPLOYER_ID } from "./access";
 import { isActHead } from "./access";
@@ -8,6 +9,7 @@ import { sha256Hex } from "./audit";
 import { RULES } from "./rules";
 import { BadRequest as BadInput } from "./service";
 import type { Store } from "./store";
+import { jaNumberResolver, type ClockNumbers } from "./clock-files";
 import { addDays } from "./time";
 import { daysBetween } from "./time";
 import { dateOf } from "./time";
@@ -103,6 +105,8 @@ export interface JaImportBatch {
   counts: { new: number; same: number; changed: number };
   /** Staff numbers in the file that are not on Prima's people list for the company (HR adds them; the import never creates people). */
   unknownStaff: string[];
+  /** Rows whose JA number was matched to a guard through the guard's numbers file (plan step 3, 2 Dec 2026). */
+  byJaNumber?: number;
   rows: JaHistoryRow[];
   staged: { by: string; byId: Id; at: IsoDateTime };
   decision: { decision: 'approved' | 'rejected'; by: string; byId: Id; at: IsoDateTime; note: string } | null;
@@ -199,7 +203,7 @@ export interface JaSettingsRecord {
 // ---------- Who may do what ----------
 
 const isCeo = (u: User) => u.opsTier === 'ceo';
-const isCoo = (u: User) => u.opsTier === 'coo';
+const isCoo = (u: User) => actsAsCoo(u);
 const isAct = (u: User) => u.role === 'pwvsb_officer' && u.department === 'audit' && !!u.actRole;
 /** The ACT Director (actRole 'lead') checks the difference report and approves imports (proposed; the plan suggested ACT). */
 const isActChecker = (u: User) => isAct(u) && u.actRole === 'lead';
@@ -672,6 +676,8 @@ export class JaSwitchService {
     private store: Store,
     private clock: () => IsoDateTime,
     private grants: () => Promise<AuthorityGrant[]>,
+    /** The company's guard numbers files (plan step 3, 2 Dec 2026); none until clocking-files-v1 is installed. */
+    private numbers: (companyId: Id) => Promise<ClockNumbers[]> = async () => [],
   ) {}
 
   private today(): IsoDate {
@@ -936,6 +942,7 @@ export class JaSwitchService {
           counts: b.counts,
           unknownStaff: b.unknownStaff.slice(0, 50),
           unknownStaffCount: b.unknownStaff.length,
+          byJaNumber: b.byJaNumber ?? 0,
           staged: b.staged,
           decision: b.decision,
           written: b.written,
@@ -1143,6 +1150,19 @@ export class JaSwitchService {
     });
     refused.sort((a, b) => a.line - b.line);
     if (!rows.length) throw new BadInput(`No row could be used. First problem: line ${refused[0]?.line}: ${refused[0]?.reason}`);
+    // Plan step 3 (Fauzan, 2 Dec 2026): a JA number confirmed in a guard's numbers file becomes Prima's staff number, so
+    // the side-by-side check compares the same guard on both sides. A number neither side knows stays as sent.
+    const people = await this.store.list('people', { companyId: c.id });
+    const find = jaNumberResolver(people, await this.numbers(c.id));
+    let byJaNumber = 0;
+    for (const r of rows)
+      if ('staffNo' in r) {
+        const hit = find(r.staffNo);
+        if (hit.person && hit.via === 'ja') {
+          r.staffNo = hit.person.staffNo;
+          byJaNumber++;
+        }
+      }
     const fileHash = jaHash({ kind, from, to, rows });
     const existing = await this.store.list('jaRecords', { companyId: c.id, dataset: 'import' });
     if (existing.some((r) => r.jaImport?.fileHash === fileHash && r.jaImport.decision?.decision !== 'rejected'))
@@ -1154,7 +1174,7 @@ export class JaSwitchService {
       else if (jaHash(old.jaRow) === jaHash(r)) counts.same++;
       else counts.changed++;
     }
-    const known = new Set((await this.store.list('people', { companyId: c.id })).map((p) => p.staffNo));
+    const known = new Set(people.map((p) => p.staffNo));
     const unknownStaff = [...new Set(rows.flatMap((r) => ('staffNo' in r && !known.has(r.staffNo) ? [r.staffNo] : [])))].sort();
     const at = this.clock();
     const id = `jaimport-${c.id}-${kind}-${toMs(at)}-${fileHash.slice(0, 8)}`;
@@ -1171,6 +1191,7 @@ export class JaSwitchService {
       refused,
       counts,
       unknownStaff,
+      byJaNumber,
       rows,
       staged: { by: user.name, byId: user.id, at },
       decision: null,
@@ -1188,7 +1209,7 @@ export class JaSwitchService {
         summary: `Staged JA ${kind} file ${fileName} (${from} to ${to}): ${rows.length} kept, ${refused.length} refused, sha256 ${fileHash}.`,
       });
     });
-    return { id, fileHash, kept: rows.length, refused: refused.length, counts, unknownStaff: unknownStaff.length, ignoredColumns: parsed.ignoredColumns };
+    return { id, fileHash, kept: rows.length, refused: refused.length, counts, unknownStaff: unknownStaff.length, byJaNumber, ignoredColumns: parsed.ignoredColumns };
   }
 
   async decideImport(user: User, idIn: unknown, body: Record<string, unknown>) {

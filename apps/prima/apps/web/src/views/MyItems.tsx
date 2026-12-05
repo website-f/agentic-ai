@@ -5,7 +5,7 @@ import { SiteSuppliesPanel } from './SiteSupplies';
 import { useState, type ReactNode } from 'react';
 import type { ProofInput } from '@prima/core';
 import { api, type MyItems, type UniformRequests } from '../api';
-import { Chip, ErrorNotice, dateLabel, useAction, useLoad } from '../ui';
+import { Chip, ErrorNotice, dateLabel, useAction, useLoad, statusWord } from '../ui';
 import { ProofPicker } from './Proof';
 import { SignaturePad } from './SignaturePad';
 
@@ -55,7 +55,7 @@ function MyCharges() {
       </div>
       {data.rows.map((r) => (
         <div key={r.id} className="item small">
-          {r.item} · {r.cause} · {r.amount === null ? 'menunggu harga' : `RM${r.amount.toFixed(2)} pada gaji ${r.period}`} <Chip tone={r.status === 'cancelled' ? 'ok' : 'warn'}>{r.status}</Chip>
+          {r.item} · {r.cause} · {r.amount === null ? 'menunggu harga' : `RM${r.amount.toFixed(2)} pada gaji ${r.period}`} <Chip tone={r.status === 'cancelled' ? 'ok' : 'warn'}>{statusWord(r.status)}</Chip>
           {r.hr ? ` · HR: ${r.hr.decision} (${r.hr.note})` : ' · menunggu semakan HR'}
         </div>
       ))}
@@ -386,7 +386,16 @@ function UniformRequestPanel() {
       </p>
       {open && (
         <div style={{ display: 'grid', gap: 6 }}>
-          <Named label="Guard staff number"><input className="input" aria-label="Guard staff number" placeholder="Guard's staff number" value={staffNo} onChange={(e) => setStaffNo(e.target.value)} /></Named>
+          <Named label="Guard staff number">
+            <input className="input" aria-label="Guard staff number" placeholder="Type the guard's name or staff number" list="uniform-guards" value={staffNo} onChange={(e) => setStaffNo(e.target.value)} />
+          </Named>
+          <datalist id="uniform-guards">
+            {(data.guards ?? []).map((g) => (
+              <option key={g.staffNo} value={g.staffNo}>
+                {g.label}
+              </option>
+            ))}
+          </datalist>
           <Named label="Uniform"><Select className="input" aria-label="Uniform" value={itemId} onChange={(e) => setItemId(e.target.value)}>
             <option value="">Uniform and size…</option>
             {data.uniforms.map((u) => (

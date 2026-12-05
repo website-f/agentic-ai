@@ -10,7 +10,7 @@ import { CheckCircleIcon, FileXIcon, PhoneIcon, ProhibitIcon, UsersThreeIcon, Wa
 import { ATTENDANCE_ISSUE_LABEL, GROUP_EMPLOYER_ID, LEAVE_LABEL, RULES, ageOn, isGroupLeader, jaOwns, missingStaffFacts, p91MayImport, staffHistoryRole } from '@prima/core';
 import { api, type GuardProfile, type PersonDetail } from '../api';
 import { useApp } from '../App';
-import { Chip, Drawer, ErrorNotice, ExpiryChip, Findings, Kpi, Loading, dateLabel, dayLabel, hhmm, useAction, useLoad } from '../ui';
+import { Chip, Drawer, ErrorNotice, ExpiryChip, Findings, Kpi, Loading, dateLabel, dayLabel, hhmm, useAction, useLoad, statusWord } from '../ui';
 import { Avatar, Card, Facts, PageHead, Person, Stat, Stats } from '../kit';
 import { LeaveChangeButtons, LeaveForm } from './Leave';
 import { SocsoTab } from './Socso';
@@ -27,8 +27,58 @@ import { StaffBulkBar, StaffPersonActions, useStaffChangeRights, type BulkPerson
 import { OfficeMemberCard } from './OfficeMemberCard';
 import '../styles/people.css';
 import { Kpis } from '../kpis';
+import { takeScreenTab } from '../screenTarget';
+
+/** Audit fix 5 (Fauzan, 1 Dec 2026): IT reads guard names and staff numbers only, nothing else. */
+function GuardNamesForIt() {
+  const { companyId } = useApp();
+  const [q, setQ] = useState('');
+  const { data, error } = useLoad(() => api.guardNames(companyId, q), [companyId, q]);
+  return (
+    <div className="page">
+      <div className="page-head">
+        <div>
+          <h1>Guards</h1>
+          <p>Names and staff numbers only, read only, to match devices and accounts to the right guard.</p>
+        </div>
+        <input className="input" placeholder="Search name or staff number" aria-label="Search name or staff number" value={q} onChange={(e) => setQ(e.target.value)} />
+      </div>
+      <ErrorNotice error={error} />
+      {!data && !error && <Loading what="guards" />}
+      {data && (
+        <section className="panel">
+          <div className="table-wrap" tabIndex={0}>
+            <table data-guard-names>
+              <thead>
+                <tr>
+                  <th>Name</th>
+                  <th>Staff number</th>
+                </tr>
+              </thead>
+              <tbody>
+                {data.map((g) => (
+                  <tr key={g.id}>
+                    <td>{g.name}</td>
+                    <td className="mono">{g.staffNo}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          {!data.length && <div className="empty">No guards found.</div>}
+        </section>
+      )}
+    </div>
+  );
+}
 
 export function People({ openPersonId }: { openPersonId?: string }) {
+  const { me } = useApp();
+  if (me.user.department === 'it' && me.user.role === 'pwvsb_officer') return <GuardNamesForIt />;
+  return <PeopleFull openPersonId={openPersonId} />;
+}
+
+function PeopleFull({ openPersonId }: { openPersonId?: string }) {
   const { companyId: chosen, me } = useApp();
   // HR and group leadership also open PWVSB's own central staff (Fauzan, 27 Oct 2026).
   const hr = me.user.department === 'hr' || isGroupLeader(me.user);
@@ -265,7 +315,7 @@ function PersonDrawer({ personId, rights, titles, onClose }: { personId: string;
   const prof = useLoad(() => api.guardProfile(personId), [personId]);
   const basic = useLoad(() => (prof.error ? api.person(personId) : Promise.resolve(null)), [personId, !!prof.error]);
   const data = prof.data ?? basic.data;
-  const [tab, setTab] = useState<Tab>('work');
+  const [tab, setTab] = useState<Tab>(() => takeScreenTab<Tab>('people') ?? 'work');
   const { me } = useApp();
   const p = data?.person;
   // Group employment history (Fauzan, 4 Nov 2026): on the profile for HR only; everyone else looks up by number.
@@ -448,6 +498,7 @@ export function WorkTab({ data }: { data: PersonDetail }) {
       )}
       {'hiring' in data && <HiringChecklist d={data as GuardProfile} />}
       <AgeExceptionSection data={data} />
+      <LocationHoldSection personId={data.person.id} />
       {(data.canSetPin || data.accounts.length > 0) && <AccessSection data={data} />}
       {p.role !== 'office' && (
         <Sec title="Shifts, last and next 7 days">
@@ -736,7 +787,6 @@ export function LeaveTab({ d, personId, self }: { d: GuardProfile; personId: str
           {b.years} year{b.years === 1 ? '' : 's'} of service. {b.note ? `${b.note} ` : ''}
           {b.lapse ? `${b.lapse.days} annual leave day(s) left lapse on ${b.lapse.on}${b.lapse.carryForward ? ` (up to ${b.lapse.carryForward} carry into next year)` : ''}. ` : ''}
           {b.opening ? `Includes the opening balance before Prima (to ${b.opening.asAt}): annual ${b.opening.annual}, sick ${b.opening.sick}, hospital ${b.opening.hospital} days. ` : ''}
-          {!self && b.rule.source}
         </Help>
         {d.access.requestLeave && !asking && (
           <button className="btn btn-sm btn-primary" onClick={() => setAsking(true)}>
@@ -765,7 +815,7 @@ export function LeaveTab({ d, personId, self }: { d: GuardProfile; personId: str
                 </div>
               </div>
               <div className="pp-chips">
-                <Chip tone={q.status === 'approved' ? 'ok' : q.status === 'rejected' ? 'crit' : q.status === 'cancelled' ? 'info' : 'warn'}>{q.status}</Chip>
+                <Chip tone={q.status === 'approved' ? 'ok' : q.status === 'rejected' ? 'crit' : q.status === 'cancelled' ? 'info' : 'warn'}>{statusWord(q.status)}</Chip>
                 <LeaveChangeButtons id={q.id} can={q.canChange} from={q.from} to={q.to} />
                 {q.status === 'rejected' && d.access.requestLeave && !asking && !d.leave.requests.some((x) => x.correctsId === q.id) && (
                   <button
@@ -1011,6 +1061,71 @@ function LeaverSharedLogins({ userId }: { userId: string }) {
       ))}
       <span className="muted">Each owner is told on Home to change the password within 3 working days. If this person is the owner or the backup, IT names a new one.</span>
     </div>
+  );
+}
+
+/**
+ * Keep this person's location readings (Fauzan, 1 Dec 2026; rule LOCATION-HOLD). Readings are kept 12 months; an open
+ * case, SOCSO claim or HR case keeps the days around it by itself. Here HR, the OD or OGM, ACT, the PDPA officer, legal
+ * or a group leader keeps a date range for a late issue, with a reason. Hidden from anyone else (the server refuses).
+ */
+function LocationHoldSection({ personId }: { personId: string }) {
+  const { me } = useApp();
+  const act = useAction();
+  const [n, setN] = useState(0);
+  const [from, setFrom] = useState('');
+  const [to, setTo] = useState('');
+  const [reason, setReason] = useState('');
+  const [why, setWhy] = useState<Record<string, string>>({});
+  const r = useLoad(() => api.locationHolds(personId).then((d) => ({ d, err: '' }), (e: Error) => ({ d: null, err: e.message })), [personId, n]);
+  if (!r.data) return null;
+  if (!r.data.d) return /not installed|not switched on/i.test(r.data.err) ? <p className="muted small">Keeping location readings for an issue is not switched on yet. Ask IT.</p> : null;
+  const d = r.data.d;
+  const today = me.now.slice(0, 10);
+  return (
+    <section data-location-holds>
+      <h3>Keep location readings</h3>
+      <p className="muted small">
+        Location readings are kept {Math.round(d.keepDays / 30)} months, then deleted. An open case, SOCSO claim or HR case keeps the {d.rule.value.beforeDays} days before and{' '}
+        {d.rule.value.afterDays} days after it by itself, for as long as it is open. Keep other dates here when an issue comes up later.
+      </p>
+      {d.holds.map((h) => (
+        <div key={h.id} className="small" style={{ display: 'grid', gap: 4, marginBottom: 6 }}>
+          <div>
+            {h.released ? <Chip tone="info">Released</Chip> : <Chip tone="warn">Kept</Chip>} {dateLabel(h.from)} to {dateLabel(h.to)}, by {h.by}: {h.reason}
+            {h.released && <span className="muted"> (released by {h.released.by}: {h.released.reason})</span>}
+          </div>
+          {!h.released && (
+            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+              <Named label="Why release"><input className="input" aria-label="Why release" placeholder="Why the readings no longer need keeping" value={why[h.id] ?? ''} onChange={(e) => setWhy({ ...why, [h.id]: e.target.value })} /></Named>
+              <button className="btn" disabled={act.busy || (why[h.id] ?? '').trim().length < 5} onClick={() => act.run(() => api.releaseLocationHold(h.id, why[h.id] ?? ''), 'Hold released.').then(() => setN(n + 1))}>
+                Release
+              </button>
+            </div>
+          )}
+        </div>
+      ))}
+      <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'end' }}>
+        <Named label="Keep from"><input className="input" type="date" aria-label="Keep from" max={today} value={from} onChange={(e) => setFrom(e.target.value)} /></Named>
+        <Named label="Keep to"><input className="input" type="date" aria-label="Keep to" value={to} onChange={(e) => setTo(e.target.value)} /></Named>
+        <Named label="Reason"><input className="input" aria-label="Reason for keeping" placeholder="Why (e.g. client complaint about 3 March night)" value={reason} onChange={(e) => setReason(e.target.value)} /></Named>
+        <button
+          className="btn btn-primary"
+          disabled={act.busy || !from || !to || reason.trim().length < 5}
+          onClick={() =>
+            act.run(() => api.placeLocationHold({ personId, from, to, reason }), 'Readings kept.').then(() => {
+              setFrom('');
+              setTo('');
+              setReason('');
+              setN(n + 1);
+            })
+          }
+        >
+          Keep these readings
+        </button>
+      </div>
+      {act.error && <ErrorNotice error={act.error} />}
+    </section>
   );
 }
 

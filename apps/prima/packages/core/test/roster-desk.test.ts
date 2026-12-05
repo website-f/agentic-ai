@@ -47,6 +47,22 @@ async function people(svc: PrimaService, ds: ReturnType<typeof generateDataset>)
 }
 
 describe('guard roster desk (Part O screens)', () => {
+  it('a site with its own shift codes (3 x 8 h) saves duties on each shift; an unknown code is refused (3 Dec 2026)', async () => {
+    const { svc, ds, store } = setup();
+    const om = await svc.user('u-om-klang');
+    const od = await svc.user('u-opsdir');
+    const { a, b } = await people(svc, ds);
+    await svc.saveSiteCoverage(od, SITE, { ...coverage, shifts: [{ code: 'M', start: '07:00', end: '15:00', posts: 1 }, { code: 'A', start: '15:00', end: '23:00', posts: 1 }] });
+    const days = monthDates(MONTH).flatMap((date) => [
+      { personId: a, date, planned: 'WORK_D' as RosterStatus, shiftCode: 'M', plannedStart: `${date}T07:00:00+08:00`, plannedEnd: `${date}T15:00:00+08:00` },
+      { personId: b, date, planned: 'WORK_D' as RosterStatus, shiftCode: 'A', plannedStart: `${date}T15:00:00+08:00`, plannedEnd: `${date}T23:00:00+08:00` },
+    ]);
+    await expect(svc.saveRosterDraft(om, SITE, MONTH, { days: days.map((d, k) => (k === 0 ? { ...d, shiftCode: 'Z' } : d)) })).rejects.toThrow(/not in this site/);
+    const saved = await svc.saveRosterDraft(om, SITE, MONTH, { days });
+    expect(saved.findings.filter((f) => f.code === 'UNCOVERED' || f.code === 'OVER_COVERAGE')).toEqual([]);
+    expect((await store.list('rosterDays', {})).filter((d) => d.shiftCode === 'A').length).toBe(31);
+  });
+
   it('runs OM prepare -> Operations Director publish, refuses wrong roles and self-approval, freezes the published version', async () => {
     const { svc, ds } = setup();
     const om = await svc.user('u-om-klang');
@@ -290,6 +306,17 @@ describe('guard roster desk (Part O screens)', () => {
       expect(p.lines.filter((l) => l.date === d && l.planned === 'WORK_N').length).toBe(2);
     }
     expect(await store.list('rosterVersions', {})).toEqual([]);
+    // The OM's choices (Fauzan, 2 Dec 2026): one guard always at night with Friday rest, teams swap weekly, 4 on / 2 off.
+    const chosen = await svc.proposeRosterMonth(om, SITE, MONTH, { pattern: '6on1off', personIds: ids, teamOf: { [ids[0]]: 'N' }, restDayOf: { [ids[0]]: 5 } });
+    const first = chosen.lines.filter((l) => l.personId === ids[0]);
+    expect(first.every((l) => l.planned !== 'WORK_D')).toBe(true);
+    for (const l of first.filter((x) => x.planned === 'OFF_REST')) expect(new Date(`${l.date}T00:00:00Z`).getUTCDay()).toBe(5);
+    const swap = await svc.proposeRosterMonth(om, SITE, MONTH, { pattern: '5on2off', personIds: ids, teams: 'swap_weekly' });
+    const someone = ids.find((id) => swap.lines.some((l) => l.personId === id && l.planned === 'WORK_D') && swap.lines.some((l) => l.personId === id && l.planned === 'WORK_N'));
+    expect(someone).toBeDefined();
+    const four = await svc.proposeRosterMonth(om, SITE, MONTH, { pattern: '4on2off', personIds: ids });
+    expect(four.lines.filter((l) => l.personId === ids[0] && l.planned.startsWith('OFF')).length).toBeGreaterThanOrEqual(10);
+    await expect(svc.proposeRosterMonth(om, SITE, MONTH, { pattern: '3on1off' as never, personIds: ids })).rejects.toThrow(/4 on \/ 2 off/);
   });
 
   it('ACT checks evidence once; nobody else does', async () => {

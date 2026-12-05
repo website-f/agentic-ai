@@ -145,7 +145,7 @@ function AreasPanel({ data, onOpen }: { data: JaSwitchBoard; onOpen: (x: { compa
                   return !s ? (
                     '–'
                   ) : !s.primaReady ? (
-                    <Chip tone="unknown">Prima side not built</Chip>
+                    <Chip tone="unknown">Prima records not ready</Chip>
                   ) : (
                     <>
                       <Chip tone={s.differences === s.explained ? 'ok' : 'warn'}>
@@ -538,6 +538,7 @@ function FilesPanel({ data }: { data: JaSwitchBoard }) {
             refused.
           </div>
           {b.ignoredColumns.length > 0 && <div className="muted small">Ignored columns: {b.ignoredColumns.join(', ')}</div>}
+          {b.byJaNumber > 0 && <div className="muted small">{b.byJaNumber} row(s) matched by the JA number in the guard's numbers file.</div>}
           {b.unknownStaffCount > 0 && (
             <div className="notice small" data-tone="warn">
               {b.unknownStaffCount} staff number(s) not on Prima's people list ({b.unknownStaff.slice(0, 8).join(', ')}
@@ -583,7 +584,7 @@ function HistoryPanel({ data }: { data: JaSwitchBoard }) {
         {data.history.incidents} incidents, {data.history.patrol} patrol days, {data.history.hostels} hostel months.
       </Help>
       <div className="row">
-        <Select className="select" value={companyId} onChange={(e) => setCompanyId(e.target.value)}>
+        <Select className="select" aria-label="Company" value={companyId} onChange={(e) => setCompanyId(e.target.value)}>
           {data.companies.map((c) => (
             <option key={c.id} value={c.id}>
               {c.name}

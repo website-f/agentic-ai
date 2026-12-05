@@ -4,6 +4,8 @@
 //   node scripts/hr-job-posts-browser-uat.cjs <screenshot-dir>
 // Demo build only: synthetic people, no backend, every request outside the local preview is blocked.
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE ? require('node:path').dirname(process.env.PLAYWRIGHT_MODULE) : 'playwright');
+const { findScreen } = require('./browser-nav.cjs');
+const { openPersonaChooser } = require('./browser-persona.cjs');
 const BASE = process.env.BASE_URL || 'http://127.0.0.1:4179';
 const S = process.argv[2] || '.';
 const results = [];
@@ -41,8 +43,8 @@ const TAG = 'UAT synthetic';
     const shot = (name) => p.screenshot({ path: `${S}/${w}-${name}.png`, fullPage: false });
     const as = async (who) => {
       await p.locator('.persona, .topbar').first().waitFor();
-      if (!(await p.locator('.persona').count())) await p.getByRole('button', { name: /Switch person|Tukar user|Tukar pengguna/ }).first().click();
-      await p.waitForSelector('.persona');
+      // On a phone, Switch person sits in the More sheet (English screen language is set above).
+      await openPersonaChooser(p, 'Switch person');
       await p.locator('.persona', { hasText: who }).first().click();
       await p.waitForTimeout(1500);
       const ok = p.getByRole('button', { name: /I agree and will keep it confidential|Saya setuju/ });
@@ -51,25 +53,18 @@ const TAG = 'UAT synthetic';
         await p.waitForTimeout(500);
       }
     };
+    // The first of the names this person's menu offers, in the order given (a later name is only a fallback):
+    // the grouped menu hides most screens in closed sections, so each name is looked for through them all.
     const nav = async (names) => {
-      const visible = async () => {
-        for (const n of names) for (const x of await p.getByRole('button', { name: n, exact: true }).all()) if (await x.isVisible()) return x;
-        return null;
-      };
-      let btn = await visible();
-      if (!btn) {
-        const more = p.getByRole('button', { name: 'More', exact: true });
-        if (await more.count()) {
-          await more.last().click();
-          await p.waitForTimeout(500);
-        }
-        btn = await visible();
+      for (const name of names) {
+        const btn = await findScreen(p, name);
+        if (!btn) continue;
+        await btn.scrollIntoViewIfNeeded().catch(() => {});
+        await btn.click({ timeout: 3000 }).catch(() => btn.evaluate((e) => e.click()));
+        await p.waitForTimeout(1200);
+        return;
       }
-      if (!btn) for (const h of await p.locator('[data-nav-section][aria-expanded="false"]').all()) { if (!(await h.isVisible())) continue; await h.click(); await p.waitForTimeout(200); btn = await visible(); if (btn) break; }
-      if (!btn) throw new Error('No visible button ' + names.join('/'));
-      await btn.scrollIntoViewIfNeeded().catch(() => {});
-      await btn.click({ timeout: 3000 }).catch(() => btn.evaluate((e) => e.click()));
-      await p.waitForTimeout(1200);
+      throw new Error('No visible button ' + names.join('/'));
     };
     const vac = (title) => p.locator('.list-item', { hasText: title }).first();
     const text = () => p.$eval('.page', (e) => e.innerText);
@@ -122,9 +117,16 @@ const TAG = 'UAT synthetic';
     step('company manager sees no applicant list', !(await vac(GUARD).getByRole('button', { name: /^Applicants/ }).count()));
     await as('Aisyah binti Rahman');
     await nav(['HR monitor', 'HR', 'People']);
-    // C2 (Fauzan, 11 Nov 2026): the CEO signs a PWVSB central post, so his approval already opened it;
-    // the HR Director has nothing to sign.
-    step('central vacancy is open on the CEO signature; the HR Director has no sign button', /open/.test(await vac(CLERK).innerText()) && !(await vac(CLERK).getByRole('button', { name: 'Sign the approval' }).count()));
+    // Fauzan, 2 Dec 2026 ("Yes hr director or cos", replaces C2 of 11 Nov): the CEO approves a PWVSB central post,
+    // then the HR Director (CoS or DCoS) signs it; the CEO's approval alone does not open it.
+    step('central vacancy waits for the HR Director after the CEO approves', (await vac(CLERK).getByRole('button', { name: 'Sign the approval' }).count()) > 0);
+    {
+      const it = vac(CLERK);
+      await it.getByLabel(`Comment on ${CLERK}`).fill('Signed (synthetic)');
+      await it.getByRole('button', { name: 'Sign the approval' }).click();
+      await p.waitForTimeout(900);
+    }
+    step('the HR Director signs the central vacancy and it opens', /open/.test(await vac(CLERK).innerText()) && !(await vac(CLERK).getByRole('button', { name: 'Sign the approval' }).count()));
 
     // 3. HR drafts the guard job post, checks JobStreet is marked paid, sends it for approval.
     await as('PWVSB HR');
@@ -164,7 +166,7 @@ const TAG = 'UAT synthetic';
     await vac(GUARD).getByRole('button', { name: 'Approve wording' }).click();
     await p.waitForTimeout(900);
     gt = await vac(GUARD).innerText();
-    step('OM approves; queued per channel, nothing posted', /approved, not published/.test(gt) && /waiting for the account to be connected/.test(gt) && !/\bposted\b(?! by hand)/i.test(gt.replace(/Posted by hand.*$/m, '')));
+    step('OM approves; queued per channel, nothing posted', /approved, not published/.test(gt) && /not connected, use Post on/.test(gt) && !/\bposted\b(?! by hand)/i.test(gt.replace(/Posted by hand.*$/m, '')));
     await vac(GUARD).scrollIntoViewIfNeeded();
     await shot('02-om-approved-queued');
     await as('Tan Boon Huat');

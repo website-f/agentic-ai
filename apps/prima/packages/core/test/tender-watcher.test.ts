@@ -1,6 +1,10 @@
 // The tender watcher (Marketing item AH11; Fauzan 22-23 Nov 2026). Fixed rules on synthetic pages, no network.
 import { describe, expect, it } from 'vitest';
 import { AccessDenied, MemoryStore, PrimaService, closingDate, generateDataset, noticeRef, robotsAllows, watchPage } from '../src';
+import { RULES as TENDER_RULES } from '../src';
+// Rule TENDER-COMPANY-ONLY (Fauzan, 1 Dec 2026) pauses the central Marketing desk and the Director Office tender desk;
+// they are kept, not deleted. These tests keep the paused flows working for when the rule is switched off.
+TENDER_RULES.tenderCompanyOnly.value.on = false;
 
 const TODAY = '2026-11-23';
 const NOW = '2026-11-23T03:00:00.000Z';
@@ -60,7 +64,7 @@ describe('tender watcher flow (AH11)', () => {
     await expect(svc.setTenderSourceWatch(mgr, site.id, { allowed: true, note: '' })).rejects.toThrow(/terms/);
     await expect(svc.recordTenderWatch(watcher, site.id, { pages: [{ url: PAGE, outcome: 'READ', note: '' }], finds: [] })).rejects.toThrow(/not allowed/);
     await svc.setTenderSourceWatch(mgr, site.id, { allowed: true, note: 'Terms of use page read 23 Nov: public notices, no ban on reading' });
-    expect(await svc.tenderWatchPlan(watcher)).toEqual([{ id: site.id, buyer: 'Buyer Example (mock)', urls: [PAGE] }]);
+    expect(await svc.tenderWatchPlan(watcher)).toEqual([{ id: site.id, buyer: 'Buyer Example (mock)', urls: [PAGE], known: [] }]);
 
     const finds = watchPage(HTML, PAGE);
     const r1 = await svc.recordTenderWatch(watcher, site.id, { pages: [{ url: PAGE, outcome: 'READ', note: '' }], finds });
@@ -83,8 +87,8 @@ describe('tender watcher flow (AH11)', () => {
     await expect(svc.answerTenderWatchFind(mgr, site.id, a.key, { action: 'NOT_FOR_US', note: '' })).rejects.toThrow(/reason/);
     await svc.answerTenderWatchFind(exec, site.id, a.key, { action: 'NOT_FOR_US', note: 'Outside our areas' });
     await expect(svc.answerTenderWatchFind(mgr, site.id, a.key, { action: 'NOT_FOR_US', note: 'Again' })).rejects.toThrow(/already/);
-    const done = await svc.answerTenderWatchFind(mgr, site.id, b.key, { action: 'RECORD', channel: 'GOVERNMENT', kind: 'TENDER', closesOn: b.closesOn ?? '2026-12-20' });
-    const recorded = done.watchFinds!.find((f) => f.key === b.key)!;
+    await svc.answerTenderWatchFind(mgr, site.id, b.key, { action: 'RECORD', channel: 'GOVERNMENT', kind: 'TENDER', closesOn: b.closesOn ?? '2026-12-20' });
+    const recorded = ds.tenderSources.find((x) => x.id === site.id)!.watchFinds!.find((f) => f.key === b.key)!;
     expect(recorded.state).toBe('RECORDED');
     const opp = ds.tenderOpportunities.find((o) => o.id === recorded.answer!.opportunityId)!;
     expect(opp).toMatchObject({ buyer: 'Buyer Example (mock)', origin: 'DOA' });

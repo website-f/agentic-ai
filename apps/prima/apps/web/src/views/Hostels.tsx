@@ -14,6 +14,7 @@ import { ImportButton } from './ImportDrawer';
 import '../styles/hrx.css';
 import { FwHostelPanel } from './FwHostel';
 import { useRouteTab } from '../App';
+import { takeScreenTab } from '../screenTarget';
 
 /**
  * Hostel bills and utility excess (Fauzan, 26 Oct 2026). Each bill belongs to the company that owns or rents the
@@ -38,7 +39,9 @@ function billTone(b: BillRow): Tone {
 export function HostelsView() {
   const { data, error } = useLoad(() => api.hostelBoard(), []);
   // P121: a link may open a tab (#hostels/utility); the moves, needs and repairs tabs are in FwHostelPanel.
-  const [tab, setTab] = useRouteTab<'auto' | 'bills' | 'utility' | 'stays'>('auto', ['bills', 'utility', 'stays']);
+  // Upstream (1 Dec 2026): a Home to-do line may name the tab to open on (read once).
+  const [asked] = useState(() => takeScreenTab<'bills' | 'utility' | 'stays'>('hostels'));
+  const [tab, setTab] = useRouteTab<'auto' | 'bills' | 'utility' | 'stays'>(asked ?? 'auto', ['bills', 'utility', 'stays']);
   const [q, setQ] = useState('');
   if (error)
     return (
@@ -89,7 +92,9 @@ export function HostelsView() {
         )}
       </Stats>
       {/* P105: the moves / needs / checks panel sits above the hostel tabs (as upstream), not inside the tab bar. */}
-      <FwHostelPanel />
+      <div data-anchor="fw-hostels">
+        <FwHostelPanel />
+      </div>
       <div className="tabbar hx-tabs" role="tablist" aria-label="Hostel sections">
         <button role="tab" aria-selected={view === 'bills'} onClick={() => setTab('bills')}>
           Bills

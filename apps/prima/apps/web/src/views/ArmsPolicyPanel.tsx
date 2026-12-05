@@ -31,6 +31,7 @@ type Board = {
     jacketsQuarantined: number;
     jacketsWarranty: { id: string; ref: string; warrantyEnd: string }[];
     vaultsBlocked: { id: string; name: string }[];
+    vaultsInspectDue?: { id: string; name: string; last: string | null; days: number | null }[];
     monthly: { month: string; due: string; missing: { firearmId: string; tag: string; companyId: string }[]; state: string };
     extinguishers: { vaultId: string; name: string; expiresOn: string | null; state: string }[];
     vaults?: { id: string; name: string; companyId: string; state: string; amra: string | null; amraPersonId: string | null; aLicence: string | null; aLicencePersonId: string | null; authorised: { personId: string | null; name: string }[] }[];
@@ -288,6 +289,11 @@ export function ArmsPolicyPanel() {
             <div className="kpi-label">Bilik kebal dalam permohonan</div>
             <div className="kpi-value">{t.vaultsBlocked.length}</div>
             <div className="kpi-note">tiada senjata boleh disimpan</div>
+          </div>
+          <div className="kpi" data-testid="vault-inspect-due">
+            <div className="kpi-label">Pemeriksaan bilik kebal perlu</div>
+            <div className="kpi-value">{t.vaultsInspectDue?.length ?? 0}</div>
+            <div className="kpi-note">setiap bulan{t.vaultsInspectDue?.length ? `: ${t.vaultsInspectDue.slice(0, 3).map((v) => v.name).join(', ')}` : ''}</div>
           </div>
         </Kpis>
       )}

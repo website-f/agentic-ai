@@ -199,6 +199,27 @@ export class CleaningController {
     return this.db.asUser(uid, (svc, u) => svc.cleaning.recordTakeBack(u, id(siteId, 'siteId'), { date: date(b.date), lines: lines(b.lines, 200), note: note(b.note), proof: proof(b.proof)! }));
   }
 
+  /** Audit fix 1 (Fauzan, 1 Dec 2026): the storekeeper counts what arrived at the store from a take back. */
+  @Post('sites/:siteId/close-out/:recordId/received')
+  takeBackReceived(@UserId() uid: string, @Param('siteId') siteId: string, @Param('recordId') recordId: string, @Body() b: Record<string, unknown>) {
+    return this.db.asUser(uid, (svc, u) => svc.cleaning.confirmTakeBackReceipt(u, id(siteId, 'siteId'), id(recordId, 'recordId'), { lines: lines(b.lines, 200), note: note(b.note) }));
+  }
+
+  /** Returned kit (3 Dec 2026): the storekeeper confirms usability, chooses gift or destroy, the rest goes back into stock. */
+  @Post('sites/:siteId/close-out/:recordId/sorted')
+  takeBackSorted(@UserId() uid: string, @Param('siteId') siteId: string, @Param('recordId') recordId: string, @Body() b: Record<string, unknown>) {
+    return this.db.asUser(uid, (svc, u) => svc.sortTakeBack(u, id(siteId, 'siteId'), id(recordId, 'recordId'), { lines: lines(b.lines, 200), note: note(b.note) }));
+  }
+
+  /** A missing item: the OM explains it or records it recovered with proof; the COO writes it off with a reason. */
+  @Post('sites/:siteId/close-out/:recordId/missing/:itemId')
+  settleMissing(@UserId() uid: string, @Param('siteId') siteId: string, @Param('recordId') recordId: string, @Param('itemId') itemId: string, @Body() b: Record<string, unknown>) {
+    if (b.action !== 'explain' && b.action !== 'recovered' && b.action !== 'write_off') throw new BadRequestException('action must be explain, recovered or write_off');
+    const action: 'explain' | 'recovered' | 'write_off' = b.action;
+    if (typeof itemId !== 'string' || !/^(clean:)?[A-Za-z0-9_-]{1,60}$/.test(itemId)) throw new BadRequestException('itemId is not valid');
+    return this.db.asUser(uid, (svc, u) => svc.cleaning.settleMissing(u, id(siteId, 'siteId'), id(recordId, 'recordId'), itemId, { action, note: note(b.note), proof: proof(b.proof) }));
+  }
+
   @Get('duty/sites/:siteId')
   duty(@UserId() uid: string, @Param('siteId') siteId: string, @Query('date') d: string) {
     return this.db.asUser(uid, (svc, u) => svc.duty.posts(u, id(siteId, 'siteId'), date(d)));

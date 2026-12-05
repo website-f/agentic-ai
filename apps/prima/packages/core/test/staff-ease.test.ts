@@ -35,7 +35,7 @@ describe('guard clock alerts on the Company Manager home (rule ATT-ESCALATE-CM)'
       else expect(count, time).toBeUndefined();
       // A guard already alerting is not listed a second time as a no-show.
       const alerted = new Set(issues.map((i) => i.personName).filter(Boolean));
-      for (const t of todo.filter((x) => x.tag === 'No-show')) expect(alerted.has(t.title.replace(/ has not clocked in$/, '')), t.title).toBe(false);
+      for (const t of todo.filter((x) => x.tag === 'No-show')) expect(alerted.has(t.title.replace(/^Call (.+): not clocked in$/, '$1')), t.title).toBe(false);
     }
   });
 });

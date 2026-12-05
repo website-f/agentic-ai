@@ -36,7 +36,7 @@ describe('rental homes on PostgreSQL', () => {
   });
 
   it('says in words that the module is not installed yet', async () => {
-    await assert.rejects(db.asUser('u-asset-re1', (svc, u) => svc.amRentalAct(u, 'listingOpen', { unitId })), /not installed/);
+    await assert.rejects(db.asUser('u-asset-re1', (svc, u) => svc.amRentalAct(u, 'listingOpen', { unitId })), /not (installed|switched on)/);
   });
 
   it('records behind the Asset Management wall; proposer cannot approve; history append-only; nothing deleted', async () => {

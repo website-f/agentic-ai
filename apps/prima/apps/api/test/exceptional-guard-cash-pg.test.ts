@@ -6,6 +6,8 @@ import { Db } from '../src/db';
 import { resetDb } from '../src/reset-db';
 import { Client } from 'pg';
 const url=process.env.DATABASE_URL ?? 'postgres://postgres:localdev@localhost:5432/prima_test';
+// Db() reads DATABASE_URL itself, so the default must reach it too (otherwise it opens a different database).
+process.env.DATABASE_URL=url;
 const now=myt('2026-10-31','12:00');
 const doc=(s:string)=>({name:s+'.pdf',data:'data:application/pdf;base64,'+Buffer.from('SYNTHETIC '+s).toString('base64')});
 describe('exceptional guard cash real PostgreSQL company lock and RLS',()=>{

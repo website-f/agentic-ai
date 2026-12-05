@@ -5,6 +5,7 @@ const { localOnly } = require('./browser-local-only.cjs');
 // Browser UAT on the demo build (synthetic data only, all in the browser; no API, no provider).
 const { chromium } = require('playwright');
 const assert = require('node:assert/strict');
+const { openScreen, menuOffers } = require('./browser-nav.cjs');
 const OUT = process.argv[2];
 const W = Number(process.argv[3] || 1280);
 const results = [];
@@ -27,34 +28,18 @@ const step = async (name, fn) => {
     await p.evaluate((u) => localStorage.setItem('prima-demo-user', u), id);
     await p.reload();
     await p.waitForTimeout(800);
-    const agree = p.getByRole('button', { name: /Saya setuju|I agree|agree/i });
+    const agree = p.getByRole('button', { name: /Saya setuju|I agree|agree/i }).first();
     if (await agree.waitFor({ timeout: 4000 }).then(() => true, () => false)) await agree.click();
     await p.waitForTimeout(300);
   };
   const dismiss = async () => { const g = p.locator('.confid-gate button'); if (await g.isVisible().catch(() => false)) { await g.first().click(); await p.waitForTimeout(300); } };
-  const SHORT = { 'Arms control': 'Arms', 'Asset Management': 'Asset' };
+  // The grouped menu: sidebar, phone bar and More sheet, opening closed sections as a person would.
   const nav = async (label) => {
     await p.waitForTimeout(500); await dismiss();
-    if (W >= 800) {
-      const btn = p.locator('nav:visible button').filter({ hasText: new RegExp('^' + label + '$') }).first();
-      if ((await btn.getAttribute('aria-current').catch(() => null)) !== 'page') await btn.click();
-    } else {
-      const bar = p.locator('nav:visible button').filter({ hasText: new RegExp('^(' + label + '|' + (SHORT[label] || label) + ')$') });
-      if (await bar.count()) { if ((await bar.first().getAttribute('aria-current')) !== 'page') await bar.first().click(); }
-      else { await p.locator('nav:visible button').filter({ hasText: /^More$/ }).click(); await p.locator('[role=dialog] button, .sheet button, .more button').filter({ hasText: new RegExp('^' + label + '$') }).first().click(); }
-    }
-    await p.waitForTimeout(700);
+    await openScreen(p, label, { settle: 700 });
   };
   // Is a menu entry offered at all (desktop sidebar, or the phone bar plus its More sheet)?
-  const offered = async (label) => {
-    await dismiss();
-    if (W >= 800) return (await p.locator('nav:visible button').filter({ hasText: new RegExp('^' + label + '$') }).count()) > 0;
-    const bar = await p.locator('nav:visible button').filter({ hasText: new RegExp('^(' + label + '|' + (SHORT[label] || label) + ')$') }).count();
-    if (bar) return true;
-    await p.locator('nav:visible button').filter({ hasText: /^More$/ }).click(); await p.waitForTimeout(300);
-    const n = await p.locator('[role=dialog] button, .sheet button, .more button').filter({ hasText: new RegExp('^' + label + '$') }).count();
-    await p.keyboard.press('Escape'); return n > 0;
-  };
+  const offered = async (label) => { await dismiss(); return menuOffers(p, label); };
   const toast = async (re) => { await p.getByText(re).first().waitFor({ timeout: 4000 }); };
   await p.goto(process.env.UAT_URL || 'http://localhost:5180/');
   await p.evaluate(() => { localStorage.removeItem('prima-demo-log-v1'); localStorage.setItem('prima.lang', 'en'); });
@@ -81,8 +66,20 @@ const step = async (name, fn) => {
     await p.getByText('Arms control → your company → Arms requests → New arms request').first().waitFor();
     await shot('arms-guide');
   });
-  await step('Arms Control assistant cannot send it back without a reason (button disabled), then sends it back', async () => {
+  await step('Arms Control: no send back without a reason; the Assistant is refused (the Manager decides) and the Manager sends it back', async () => {
+    // D1 (Arms Control and CMS gaps, 23 Nov 2026): the Arms Control Manager decides; the Assistant prepares.
     await signIn('u-pwvsb-arms-asst');
+    await nav('Arms control');
+    await p.locator('[role=tab]:visible', { hasText: /^Requests/ }).first().click();
+    {
+      const item = p.locator('.list-item').filter({ hasText: TITLE }).first();
+      await item.waitFor();
+      assert.equal(await item.getByRole('button', { name: 'Send back' }).isDisabled(), true);
+      await item.getByPlaceholder('Reason (needed for a decision)').fill('Two sessions need 400 at most');
+      await item.getByRole('button', { name: 'Send back' }).click();
+      await toast(/Only the Arms Control Manager decides this/);
+    }
+    await signIn('u-pwvsb-arms');
     await nav('Arms control');
     await p.locator('[role=tab]:visible', { hasText: /^Requests/ }).first().click();
     const item = p.locator('.list-item').filter({ hasText: TITLE }).first();
@@ -116,8 +113,8 @@ const step = async (name, fn) => {
     await p.locator('.list-item').filter({ hasText: TITLE }).first().getByText(/400 pcs/).waitFor();
     await shot('arms-resubmitted');
   });
-  await step('Arms Control passes the corrected request to the company', async () => {
-    await signIn('u-pwvsb-arms-asst');
+  await step('The Arms Control Manager passes the corrected request to the company', async () => {
+    await signIn('u-pwvsb-arms');
     await nav('Arms control');
     await p.locator('[role=tab]:visible', { hasText: /^Requests/ }).first().click();
     const item = p.locator('.list-item').filter({ hasText: TITLE }).first();
@@ -159,6 +156,8 @@ const step = async (name, fn) => {
     await signIn('u-asset-re1');
     await nav('Asset Management');
     await p.getByRole('tab', { name: 'Purchases' }).click();
+    // Asset Management buys only for its own places and spare stock; a company office uses Beli baru.
+    await p.getByLabel('For', { exact: true }).selectOption('SPARE');
     await p.getByLabel('What to buy').fill(ITEM);
     await p.getByLabel('Quantity').first().fill('6');
     await p.getByLabel('Estimated cost (RM)').fill('5000');

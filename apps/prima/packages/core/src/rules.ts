@@ -94,6 +94,12 @@ export const RULES = {
   maxHoursPerDay: rule('OPS-HOURS-MAX', 12, 'Law', 'Employment Act 1955 s.60A: not more than 12 hours a day including overtime'),
   minRestHours: rule('OPS-REST-MIN', 8, 'Policy', 'Approved by Fauzan, 11 Nov 2026 (G5): minimum rest between shifts stays 8 hours'),
   maxConsecutiveDays: rule('OPS-REST-DAY', 6, 'Law', 'Employment Act 1955 s.59: one rest day each week'),
+  clockFiles: rule(
+    'CLOCK-FILES',
+    { dueDay: 3, hoursGap: 4, ai: { lines: 150, guards: 300 }, keepMonths: 12 },
+    'Policy',
+    'Fauzan, 2 Dec 2026, plan "GEP, TrackerHero and clocking device uploads" (ticked: "Let it be uploaded monthly"; who uploads, the 4-hour gap and go to build): each site\'s clocking file (GEP, TrackerHero, thumbprint machine, punch card scan or clocking device) for a month is uploaded by the OM covering the site or the company office; from the 3rd of the next month a site with duties and no file is on their Home list. Rostered and clocked hours for a guard more than 4 hours apart in the month are flagged only. Fauzan, 2 Dec 2026: "Old files are store in one library" (each uploaded file is kept in the file library, Document desk, under its keep periods); "Do ai reading" (the online reader takes at most 150 lines a file and 300 guards to match, my proposal, and only what the rules left); "Use ai to coorelate staff numbering in our system, with ja system. With gep with tracker hero. So each guard need a files of its numbering". Fauzan, 2 Dec 2026, plan "Finish the unfinished workflows" step 4 and card "Build steps 2-5, library 7 years": what Prima read from a clocking file (times, scans and unread lines) is cleared 12 months after its month; the attendance and patrol records filled from it are pay records and stay; the file in the library keeps the normal 7-year period.',
+  ),
   lateGraceMin: rule('OPS-LATE-GRACE', 10, 'Policy', 'Approved by Fauzan, 11 Nov 2026: 10 minutes clock-in grace (G5, was 15); a guard 11 minutes late is marked late'),
   earlyLeaveGraceMin: rule('OPS-EARLY-GRACE', 10, 'Policy', 'Approved by Fauzan, 11 Nov 2026: 10 minutes early clock-out grace (G5, was 15)'),
   offlineSyncMin: rule('OPS-OFFLINE', 5, 'Policy', 'Records reaching the server 5+ minutes late are marked as offline sync'),
@@ -185,9 +191,9 @@ export const RULES = {
   ),
   armsMaint: rule(
     'ARMS-MAINT-DAYS',
-    { maintenanceDays: 120, dueSoonDays: 14, inspectDays: null as number | null, vaultInspectDays: null as number | null, jacketInspectDays: null as number | null },
+    { maintenanceDays: 120, dueSoonDays: 14, inspectDays: 120 as number | null, vaultInspectDays: 30 as number | null, jacketInspectDays: 182 as number | null },
     'Policy',
-    'Fauzan 14 Nov 2026 00:24Z (R-X11, inventory workshop day 3): every firearm gets a maintenance check every 120 days, due from its last maintenance record; due in 14 days shows on the Arms Control board, overdue warns at issue. Routine firearm inspection, vault inspection and bulletproof jacket inspection frequencies are "belum ditetapkan" until Arms Control sets them.',
+    'Fauzan 14 Nov 2026 00:24Z (R-X11, inventory workshop day 3): every firearm gets a maintenance check every 120 days, due from its last maintenance record; due in 14 days shows on the Arms Control board, overdue warns at issue. Routine firearm inspection, vault inspection and bulletproof jacket inspection frequencies are "belum ditetapkan" until Arms Control sets them. Fauzan, 2 Dec 2026 (preset numbers, item 13, "Yes"): routine firearm inspection every 120 days (with the maintenance check), vault inspection every month (30 days, listed on the Arms Control board when due) and bulletproof jacket inspection every 6 months (182 days); Arms Control can still change a value with a reason.',
   ),
   armsPolicy: rule(
     'ARMS-POLICY',
@@ -245,7 +251,7 @@ export const RULES = {
     'TENDER-FILES',
     { parts: ['TEKNIKAL', 'KEWANGAN', 'HARGA', 'LAIN'] },
     'Policy',
-    'Fauzan, 28 Oct 2026: when a tender is filled, every file is named as the tender asks, never by the company name. The technical part must not show the company name anywhere. The app blocks a file whose name differs from the name asked for or carries the company name, and a technical file whose readable text or file properties carry it; the person who prepared the bid confirms each technical file was checked page by page, because a scan or picture cannot be read in full.',
+    'Fauzan, 28 Oct 2026: when a tender is filled, every file is named as the tender asks, never by the company name. The technical part must not show the company name anywhere. The app blocks a file whose name differs from the name asked for or carries the company name, and a technical file whose readable text or file properties carry it; the person who prepared the bid confirms each technical file was checked page by page, because a scan or picture cannot be read in full. Built into the workflow itself; this entry records the decision, and changing it alone changes nothing.',
   ),
   tenderPapers: rule(
     'TENDER-PAPERS',
@@ -269,6 +275,34 @@ export const RULES = {
     'Policy',
     'Fauzan, 22-23 Nov 2026: one central Marketing department (1 Manager, 1 Deputy, 7 Tender Executives, under the COO) prepares and lodges every tender and proposal for the group companies; quotations stay with the company ("Marketing does all", no hybrid). Each company stays the bidder. The company manager has 1 day to say "do not bid" and silence means go ("Give 1 day to reply"). The Marketing preparer signs, the Marketing Manager or Deputy checks (never the preparer), and the company manager alone approves the price and the bid at every value ("Company Manager for all is enough"). Each executive looks after 5 to 6 companies. A bid not at the check 3 days before closing is flagged to the executive and the Marketing Manager, and 1 day before closing to the COO; an approval not given within 1 day is chased. The 3-day, 1-day and reminder timings are proposals. Site visits and briefings (item AH13, 23 Nov 2026): the company names who attends from day 1; a mandatory one with nobody named 3 days before also goes to the COO (proposal).',
   ),
+  tenderCompanyOnly: rule(
+    'TENDER-COMPANY-ONLY',
+    { on: true },
+    'Policy',
+    'Fauzan, 1 Dec 2026: "So for now off the marketing department first. Let tender agent be in each company." and "Continue the director office. It just give the information and take back information. Company still choose enter or not." Each group company is a stand-alone entity; PWVSB is the management company and bills a management fee only. While on: the central Marketing desk is paused (not deleted; it returns when this is switched off); each company\'s own staff prepare its bids, and the company manager decides whether to bid and answers the tender agent\'s points; the Director Office shares tenders it finds, checks checklists and monitors, but never puts a company into a tender (no setting companies, no joint entries, no bid decision for a company).',
+  ),
+  kkmTender: rule(
+    'KKM-TENDER',
+    {
+      passPct: 70,
+      wageMonth: 1700,
+      workDays: 26,
+      normalHours: 7.5,
+      otHours: 4.5,
+      restDays: 3.5,
+      publicHolidays: 1,
+      monthDays: 30.5,
+      shiftHours: 12,
+      overheads: { kwsp: 221, perkeso: 69.15, sip: 7.9, peralatan: 0.3, pentadbiran: 0.3 },
+      marginPct: 10,
+      serviceTaxPct: 8,
+      contractMonths: 36,
+      retenderMonths: 8,
+      papersMonths: 3,
+    },
+    'Policy',
+    'KKM "Garis Panduan Pematuhan Dokumen Tender Kawalan Keselamatan" Edisi 2, 30 Sep 2025 (KKM-57/T4/30 Jld.55(31), replaces Jld.55(14) of 16 Jul 2024), uploaded by Fauzan 2 Dec 2026 ("Kkm ruling"); decision card 2 Dec 2026 "All four": TCC missing, not compliant, expired or false fails the bid at opening; Jadual 2 technical Wajib/Am, Jadual 3 financial (all Wajib); Jadual 4 and Jadual 6 marks with a 70% pass mark each; HIJ per Jadual 1 on PGM 2024 (P.U.(A) 376, RM1,700, 26 days, 7.5 normal and 4.5 overtime hours, 4 rest days as 3.5, 1 public holiday, overheads KWSP 221.00, PERKESO 69.15, SIP 7.90, equipment 0.30, administration 0.30, 10% of the monthly cost, 30.5 days); contract 3 years, 8% service tax, tender out 8 months and papers to procurement 3 months before the contract ends. The wage follows the minimum wage order in force; each tender document decides.',
+  ),
   staffDoorCheck: rule(
     'HR-STAFF-DOOR',
     { leftBeforeSignOutMin: 30 },
@@ -283,9 +317,15 @@ export const RULES = {
   ),
   staffTrackKeepDays: rule(
     'HR-STAFF-KEEP',
-    90,
+    365,
     'Policy',
-    'Proposed retention of location readings, to confirm with the PDPA notice to staff (location and face are personal data; face is biometric). Approved by Fauzan, 11 Nov 2026 (round 3, G9).',
+    'Staff clock location readings are kept 12 months, then deleted unless an open hold keeps them (rule LOCATION-HOLD). Fauzan, 1 Dec 2026, decision card "Keep 12 months, holds as proposed" (was 90 days, approved 11 Nov 2026, round 3, G9): an issue can come up months later, such as a late complaint or a lawyer\'s letter. The PDPA notice to staff must say 12 months (location and face are personal data; face is biometric).',
+  ),
+  locationHold: rule(
+    'LOCATION-HOLD',
+    { beforeDays: 7, afterDays: 7 },
+    'Policy',
+    'Fauzan, 1 Dec 2026, decision card "Keep 12 months, holds as proposed": location readings under an open hold are not deleted. An open site case keeps the guard phone readings at that site, and an open SOCSO claim or HR case keeps that person\'s readings, from 7 days before to 7 days after the event, for as long as the record stays open. HR, the Operations Director, the OGM, ACT, the PDPA officer, PWVSB legal or a group leader may keep one person\'s readings for any date range with a reason; it stays until released with a reason. The 7 days either side are proposals.',
   ),
   remotePlanMin: rule(
     'HR-WFH-PLAN',
@@ -373,7 +413,7 @@ export const RULES = {
     'ARMS-WITNESS',
     true,
     'Policy',
-    'V13/V14: every issue and return has a second person as witness; KDN Circular 1/2006 requires a register of every movement out and in',
+    'V13/V14: every issue and return has a second person as witness; KDN Circular 1/2006 requires a register of every movement out and in. Built into the workflow itself; this entry records the decision, and changing it alone changes nothing.',
   ),
   patrolGapMin: rule(
     'OPS-PATROL-GAP',
@@ -556,7 +596,7 @@ export const RULES = {
     'HR-VACANCY',
     { needsCeo: true, headSigns: true },
     'Policy',
-    "Fauzan, 2 Nov 2026: a vacancy is approved by the CEO, and the company head signs the approval (the company is the employer). HR or the company manager raises it; for PWVSB central posts the CEO signs (Fauzan, 11 Nov 2026, C2: changed from the HR Director); his approval is the signature. Every step carries a comment; nobody approves their own request.",
+    "Fauzan, 2 Nov 2026: a vacancy is approved by the CEO, and the company head signs the approval (the company is the employer). HR or the company manager raises it; for PWVSB central posts the HR Director (the CoS or the DCoS) signs after the CEO approves (Fauzan, 2 Dec 2026: \"Yes hr director or cos\", replacing C2 of 11 Nov 2026 where the CEO signed). Every step carries a comment; nobody approves their own request.",
   ),
   perkesoVacancy: rule(
     'HR-PERKESO-VACANCY',
@@ -568,7 +608,7 @@ export const RULES = {
     'HR-JOB-ADVERT',
     { staffApprover: 'hr_director', guardApprover: 'om_of_state', channelsConnected: 0, maxChars: 3000, maxClosingDays: 90 },
     'Policy',
-    "Fauzan, 5 Nov 2026 (audit decision 6): post vacancies for guards and all staff, with AI drafting and publishing to social media. Fauzan confirmed 5 Nov 2026: a person approves each post before it goes out; for guard and patrolling officer posts the Operations Manager approves (the OM covering the post's state, or the Regional OM of its region as backup), for all other staff the HR Director. An approved post goes out by itself once each account is connected; JobStreet is paid per post. HR or the company manager drafts for an open vacancy; the approver is never the person who wrote the current wording; approval is bound to the exact wording and any edit sends it back. Social accounts are not connected, so publishing is switched off and Prima never shows a post as published; HR may record a post it made by hand, marked as not checked by Prima. Wording is checked for IC and mobile numbers (blocked) and for discriminatory wording, pay below the minimum wage and missing pay (warnings for the approver).",
+    "Fauzan, 5 Nov 2026 (audit decision 6): post vacancies for guards and all staff, with AI drafting and publishing to social media. Fauzan confirmed 5 Nov 2026: a person approves each post before it goes out; for guard and patrolling officer posts the Operations Manager approves (the OM covering the post's state, or the Regional OM of its region as backup), for all other staff the HR Director. An approved post goes out by itself once each account is connected; JobStreet is paid per post. HR or the company manager drafts for an open vacancy; the approver is never the person who wrote the current wording; approval is bound to the exact wording and any edit sends it back. Fauzan, 2 Dec 2026 (Switch on): an approved post goes out by itself to the company's Facebook and LinkedIn pages once JOB_ADS_PUBLISH=true and its page keys are set, recorded only with the link the channel gives back; Instagram, TikTok and JobStreet have no open posting service and stay Post on with the link recorded by hand; HR may record a post it made by hand, marked as not checked by Prima. Wording is checked for IC and mobile numbers (blocked) and for discriminatory wording, pay below the minimum wage and missing pay (warnings for the approver).",
   ),
   hrCases: rule(
     'HR-CASE',
@@ -835,15 +875,27 @@ export const RULES = {
   ),
   pilot: rule(
     'PILOT-IT',
-    { on: true, area: 'it' as const, leaders: ['coo', 'ceo'] as ('coo' | 'ceo')[], stack: 'Microsoft 365 Business Basic' },
+    {
+      on: true,
+      /**
+       * The pilot stand-ins: the CEO for the Vice Chairman and the Chief of Staff, only the Finance Director pays, HR keys
+       * in claims and trips for the IT team, the IT Manager records website answers given on Teams. Off (Fauzan, 2 Dec
+       * 2026, card "Both, then fix all"): every department is live since 18 Nov 2026. `on` still keeps the sign-in gate
+       * that the rollouts open.
+       */
+      shortcuts: false,
+      area: 'it' as const,
+      leaders: ['coo', 'ceo'] as ('coo' | 'ceo')[],
+      stack: 'Microsoft 365 Business Basic',
+    },
     'Policy',
-    'Fauzan, 28 Oct 2026: the system is built for the IT department first; every other department and company is not part of the system yet, and IT must understand how it works before more are added. Only IT staff, the COO and the CEO sign in. Everyone else reaches IT the way they do today (Teams, email, phone, in person) and IT records it. The group runs Microsoft 365 Basic, so Prima works around it: approvals in Teams, files in SharePoint and OneDrive, no device management (Intune) and no Power Automate premium connectors.',
+    'Fauzan, 28 Oct 2026: the system is built for the IT department first; every other department and company is not part of the system yet, and IT must understand how it works before more are added. Only IT staff, the COO and the CEO sign in. Everyone else reaches IT the way they do today (Teams, email, phone, in person) and IT records it. The group runs Microsoft 365 Basic, so Prima works around it: approvals in Teams, files in SharePoint and OneDrive, no device management (Intune) and no Power Automate premium connectors. Fauzan, 2 Dec 2026 (workflow recheck, card "Both, then fix all"): the pilot stand-ins are off (shortcuts false); the sign-in gate stays and the rollouts open it.',
   ),
   itBuy: rule(
     'IT-BUY',
-    { quotesNeeded: 3, onlineChecksNeeded: 1, onlineTolerancePct: 5, approvers: ['coo', 'ceo'] as ('coo' | 'ceo')[], route: 'it' as 'it' | 'procurement' },
+    { quotesNeeded: 3, onlineChecksNeeded: 1, onlineTolerancePct: 5, approvers: ['coo', 'ceo'] as ('coo' | 'ceo')[], route: 'procurement' as 'it' | 'procurement' },
     'Policy',
-    'Fauzan, 27 and 28 Oct 2026: every IT and electronic purchase follows the group buying rule: three supplier quotes and an online or marketplace price check, all with documents; the chosen quote more than 5% above the online price needs a reason (10% proposed, cut to 5% by Fauzan on 28 Oct); the COO and then the CEO approve before anything is bought; approvals are given in Microsoft Teams (Approvals) or in Prima; the approval then goes to Finance, who pay. IT receives and tags the goods against the delivery order. During the pilot IT runs these steps itself because Procurement and Finance are not on the system yet. Merdeka IT policies, 13 Nov 2026 (Q-X3 "Prima"): the counts stay 3 supplier quotes and 1 online price with the 5% tolerance; each quote now records its type (physical or online), number, date, warranty, lead time, payment terms, contact and expiry, and IT (the IT Lead or an IT Executive, never the IT Manager who agrees the need) recommends one with a reason. Q-X4: the assigned Merdeka Finance person records the budget check before the PO; two payment routes: (a) pay after delivery and invoice match, the default, or (b) pay before delivery when the supplier\'s terms need it, covered by the same COO and CEO approval, with delivery, inspection and invoice match recorded afterwards and an undelivered paid purchase flagged after the quoted lead time. A staff claim for IT equipment or software without an approved IT purchase is refused (circular MN/CIR/IT/003/2026 point 3). Fauzan, 23 Nov 2026 (IT department check, "Do the gap"): IT buys its own equipment and gets the quotes itself (route "it"), whether or not the pilot switch is on; Procurement buys for operations, not for IT (his 31 Oct 2026 split of the three kinds of procurement).',
+    'Fauzan, 27 and 28 Oct 2026: every IT and electronic purchase follows the group buying rule: three supplier quotes and an online or marketplace price check, all with documents; the chosen quote more than 5% above the online price needs a reason (10% proposed, cut to 5% by Fauzan on 28 Oct); the COO and then the CEO approve before anything is bought; approvals are given in Microsoft Teams (Approvals) or in Prima; the approval then goes to Finance, who pay. IT receives and tags the goods against the delivery order. During the pilot IT runs these steps itself because Procurement and Finance are not on the system yet. Merdeka IT policies, 13 Nov 2026 (Q-X3 "Prima"): the counts stay 3 supplier quotes and 1 online price with the 5% tolerance; each quote now records its type (physical or online), number, date, warranty, lead time, payment terms, contact and expiry, and IT (the IT Lead or an IT Executive, never the IT Manager who agrees the need) recommends one with a reason. Q-X4: the assigned Merdeka Finance person records the budget check before the PO; two payment routes: (a) pay after delivery and invoice match, the default, or (b) pay before delivery when the supplier\'s terms need it, covered by the same COO and CEO approval, with delivery, inspection and invoice match recorded afterwards and an undelivered paid purchase flagged after the quoted lead time. A staff claim for IT equipment or software without an approved IT purchase is refused (circular MN/CIR/IT/003/2026 point 3). Fauzan, 23 Nov 2026 (IT department check, "Do the gap"): IT buys its own equipment and gets the quotes itself (route "it"), whether or not the pilot switch is on; Procurement buys for operations, not for IT (his 31 Oct 2026 split of the three kinds of procurement). Replaced 2 Dec 2026 (workflow recheck, card "Both, then fix all"): IT asks and the IT Manager agrees the need (the COO when the IT Manager asked), then Procurement buys it (route "procurement"), so the group has one buying chain.',
   ),
   itTender: rule(
     'IT-TENDER',
@@ -894,7 +946,18 @@ export const RULES = {
       billByDay: 7,
     },
     'Unverified',
-    'Fauzan, 28 Oct 2026: the IT department works through Merdeka Network Sdn Bhd. Merdeka employs and pays the IT team, pays every IT cost and bills from itself; every device is owned by Merdeka and rented to the group companies. Each month Merdeka bills each company for the devices it has in use or in repair (spares are not billed); Fauzan, 1 Nov 2026: the IT Manager enters actual rental rates, IT staff prepare billing records and migrate existing asset/actual historical billing records, while Finance retains payment-record authority. Stored monthly values here are DEMO SIMULATION ONLY and are never a production fallback; real preparation requires effective-dated Manager-entered rates and immutable snapshots. Proposed: the bill goes out by the 7th of the month.',
+    'Fauzan, 28 Oct 2026: the IT department works through Merdeka Network Sdn Bhd. Merdeka employs and pays the IT team, pays every IT cost and bills from itself; every device is owned by Merdeka and rented to the group companies. Each month Merdeka bills each company for the devices it has in use or in repair (spares are not billed); Fauzan, 1 Nov 2026: the IT Manager enters actual rental rates, IT staff prepare billing records and migrate existing asset/actual historical billing records, while Finance retains payment-record authority. Stored monthly values here are DEMO SIMULATION ONLY and are never a production fallback (the real rent is rule IT-RENT-PRICE, from the buying price, Fauzan 2 Dec 2026); real preparation requires effective-dated Manager-entered rates and immutable snapshots. Proposed: the bill goes out by the 7th of the month.',
+  ),
+  itRentPrice: rule(
+    'IT-RENT-PRICE',
+    {
+      /** A device's rent is its buying price spread over this many months; after that it is paid in full and not billed. */
+      months: 36,
+      /** An old device with no buying price in Prima: RM300 a month for the same 36 months. */
+      noPriceMonthly: 300,
+    },
+    'Policy',
+    'Fauzan, 2 Dec 2026 (preset answer 1): "Ok. Just read buying price. For what old item, we charge 300 per month for 36 month." The monthly rent of a device is its buying price (the unit price of its kind on the IT purchase it came from, the lowest when there are several) divided by 36, the 36th month taking the remaining sen; an old device with no buying price is RM300 a month. The months are counted from the bills that already charged the device this way, so after 36 billed months it is paid in full and billed no more. The database module it-rent-price-v1 checks the same sums; a change to these numbers needs that module changed too.',
   ),
   itPlan: rule(
     'IT-PLAN',
@@ -932,6 +995,24 @@ export const RULES = {
     { modes: ['count_days', 'roster_hybrid', 'hourly'], defaultMode: 'count_days', incompleteMonth: 'working_days', offDayWork: 'same_as_rest_day', lumpSumConsentNeverWaives: true },
     'Policy',
     'Proposed, Part O O7/O8 (Fauzan, 13 Nov 2026): pay mode per site on the ACT Director formula (PO-4); part month = basic / the site\'s normal working days (IKEA 22, some 24, default 26) (PO-3, 23:13Z); OFF-day work at fixed base x1 / x2 or the statutory amount if higher (23:16Z); OT rate the higher of company and statutory. Lump-sum agreements built fully (Fauzan, 14 Nov 2026): a target never lowers what is due. Guard pay stays trial (PAY-GUARD).',
+  ),
+  guardAdvance: rule(
+    'GUARD-ADVANCE',
+    { amounts: [200, 300, 500, 700] as number[], payDay: 20, paidByFinance: true },
+    'Policy',
+    'Fauzan, 6 Nov 2026: an advance usually paid on the 20th, set by the OM for one guard or in bulk, approved once by the OD or OGM, one more approval after a change. Fauzan, 2 Dec 2026 (workflow recheck M8: "Build it. As advances are paid for all guard on 20th"; "200 or 300 or 500 or 700"): the OM picks RM200, RM300, RM500 or RM700, for one guard, a site, a zone, a region or all the company\'s guards; it is paid on the 20th; Finance records each one paid with the bank reference even while the JA Group app still pays the month\'s wages, and JA takes it back in the month\'s pay. The EA s.22 cap (no more than last month\'s wages) still applies.',
+  ),
+  fwMedical: rule(
+    'FW-MEDICAL',
+    { yearlyLimit: 200, receiptsOnly: true },
+    'Policy',
+    'HR Leave / Medical / Billing addendum v3.0, 23 Oct 2026 (RM200 a year foreign-worker medical reimbursement ledger, receipts only, never a cash allowance); Fauzan, 3 Dec 2026, decision card "Yes, build all six" (fix 6). Each foreign worker has RM200 a calendar year for clinic visits; a visit is recorded with its receipt and checked by someone else; the part above what is left that year is not reimbursed. Hospital bills go to SPIKPA, work injuries to SOCSO.',
+  ),
+  guardPenalty: rule(
+    'GUARD-PENALTY',
+    { needsDisciplineRecord: true, needsSignedLetter: true, refusedWhileAppealOpen: true, withinDeductionCap: true, lawFlag: true },
+    'Policy',
+    'Fauzan, 3 Dec 2026, decision card "Allow penalties" (asked after the 8 Nov 2026 RBA rule of no fines): a penalty can be taken in the guard pay run only against the guard\'s own decided discipline record with its signed letter uploaded, never while an appeal is open or after the step was overturned, one penalty for each record, inside the 50% deduction limit. Fines for leaving, deposits and fees stay refused. EA s.24 allows no penalty deductions from wages and RBA and IWAY clients audit fines, so every penalty line carries a labour law flag for the CEO.',
   ),
   guardPayroll: rule(
     'PAY-GUARD',
@@ -975,15 +1056,27 @@ export const RULES = {
   ),
   siteHours: rule(
     'SITE-HOURS',
-    { approverPrivate: 'ops_director', approverGovernment: 'ogm', reasonRequired: true },
+    { approverPrivate: 'ops_director', approverGovernment: 'ogm', reasonRequired: true, payByDay: 7, cooDaysBeforePay: 3 },
     'Policy',
-    'Fauzan, 6 Nov 2026: guard total hours are watched when salary is done. A site that needs 2 guards per 12-hour shift for a 30-day month needs 4 people and cannot go over 1,440 man-hours (guards per shift x hours covered a day x days in the month, added up for every post). Any total above that is flagged, and the Operations Director (private site) or the OGM (government site) approves the extra hours with a reason before salary, usually for training, annual leave or on-the-job training.',
+    'Fauzan, 1 Dec 2026 (audit fix 3, "Proceed"): the OD or OGM gets a to-do when a site is heading over or over without approval; a site still over without approval goes to the COO 3 days before pay (wages due by the 7th). Fauzan, 6 Nov 2026: guard total hours are watched when salary is done. A site that needs 2 guards per 12-hour shift for a 30-day month needs 4 people and cannot go over 1,440 man-hours (guards per shift x hours covered a day x days in the month, added up for every post). Any total above that is flagged, and the Operations Director (private site) or the OGM (government site) approves the extra hours with a reason before salary, usually for training, annual leave or on-the-job training.',
   ),
   guardPublicHolidays: rule(
     'PAY-PUBLIC-HOLIDAYS',
-    { perYear: 11, dueDay: 10, remindFrom: 1, setters: ['ops_director', 'ogm'] },
+    {
+      perYear: 11,
+      /**
+       * Sabah and Sarawak guards follow their own Labour Ordinances: at least this many paid public holidays (more when
+       * the state declares extra ones). Sabah 15 (Act A1753, s.31 amending Sabah Labour Ordinance s.103(1)(a): fourteen
+       * to fifteen, five fixed incl. Malaysia Day). Sarawak 18, six fixed incl. Sarawak Independence Day (JTK Sarawak
+       * leaflet "Cuti di bawah Ordinan Buruh (Sarawak Bab 76)"). Fauzan, 4 Dec 2026: "Only sarawak different"; card "15 for Sabah, as the Act says".
+       */
+      byState: { Sabah: 15, Sarawak: 18 } as Record<string, number | null>,
+      dueDay: 10,
+      remindFrom: 1,
+      setters: ['ops_director', 'ogm'],
+    },
     'Law',
-    'Employment Act 1955 s.60D: 11 paid public holidays a year, five of them National Day, the Agong’s birthday, the Ruler’s birthday or Federal Territory Day, Labour Day and Malaysia Day; the list is posted at the workplace before the year starts. A holiday on a rest day moves to the next working day; a holiday during annual or sick leave is a holiday, not leave; absence without consent on the working day before or after loses that holiday’s pay (s.60D(2)). Fauzan, 6 Nov 2026: the Operations Director or the OGM (not the OM) sets the 11 days for each year by 10 December; a guard not working on a holiday is still paid 7.5 hours, one normal day.',
+    'Employment Act 1955 s.60D: 11 paid public holidays a year, five of them National Day, the Agong’s birthday, the Ruler’s birthday or Federal Territory Day, Labour Day and Malaysia Day; the list is posted at the workplace before the year starts. A holiday on a rest day moves to the next working day; a holiday during annual or sick leave is a holiday, not leave; absence without consent on the working day before or after loses that holiday’s pay (s.60D(2)). Fauzan, 6 Nov 2026: the Operations Director or the OGM (not the OM) sets the 11 days for each year by 10 December; a guard not working on a holiday is still paid 7.5 hours, one normal day. Sabah Labour Ordinance s.103 as amended by Act A1753: at least 15 (five fixed: National Day, the Agong’s birthday, the Yang di-Pertua Negeri’s birthday, Labour Day, Malaysia Day). Sarawak Labour Ordinance (Cap. 76): at least 18 (six fixed: the same five with the Yang di-Pertua Negeri of Sarawak, and Sarawak Independence Day, 22 July), plus extra holidays the state declares. Peninsular guards keep exactly 11.',
   ),
   lindung: rule(
     'PAY-LINDUNG',
@@ -1010,7 +1103,10 @@ export const RULES = {
       stampDays: 30,
       stampWarnDays: 20,
       defaultCureDays: 14,
-      /** Agreement templates counsel has approved for enforcement steps 7 to 9. None yet. */
+      /**
+       * Older templates counsel approved for enforcement steps 7 to 9. Every paper of PWVSB's own agreement set
+       * (credit-agreements.ts) and every lawyer's version added in the app opens them too (Fauzan, 2 Dec 2026).
+       */
       counselApprovedTemplates: [] as string[],
       enforcementSteps: [
         'Notice of default sent to the company',
@@ -1025,7 +1121,7 @@ export const RULES = {
       ],
     },
     'Law',
-    "V8 and V10 (24 Oct 2026): a beneficiary agreement is collateral only. A verified default automatically opens the enforcement workflow, never an ownership or share change. Moneylenders Act 1951 s.17A: interest at most 12% a year secured and 18% unsecured; s.29B bars oppressive recovery. Companies Act 2016 s.352: a charge is lodged with SSM within 30 days of creation. A missed instalment opens an investigation; a default is confirmed only when the bank and subledger are reconciled, no dispute or deferral is open and the cure period has passed, by the credit officer and then Finance (legal too on a template's first default). Steps 7 to 9 stay off until counsel approves the template; ownership records change only by the company secretary's verified update. Proposed step wording and 14-day cure, for counsel to confirm.",
+    "V8 and V10 (24 Oct 2026): a beneficiary agreement is collateral only. A verified default automatically opens the enforcement workflow, never an ownership or share change. Moneylenders Act 1951 s.17A: interest at most 12% a year secured and 18% unsecured; s.29B bars oppressive recovery. Companies Act 2016 s.352: a charge is lodged with SSM within 30 days of creation. A missed instalment opens an investigation; a default is confirmed only when the bank and subledger are reconciled, no dispute or deferral is open and the cure period has passed, by the credit officer and then Finance (legal too on a template's first default). Steps 7 to 9 stay off until counsel approves the template; Fauzan, 2 Dec 2026 (\"We create our own set of aggrement first. Then we update new one in app when we get from lawyer\"): PWVSB's own agreement set counts, and the lawyer's version is added in the app later. Ownership records change only by the company secretary's verified update. Proposed step wording and 14-day cure, for counsel to confirm.",
   ),
   procurement: rule(
     'PUR-DOA',
@@ -1208,9 +1304,45 @@ export const RULES = {
   ),
   webSessions: rule(
     'WEB-IDLE-LOCK',
-    { moneyHrIdleMinutes: 15, otherIdleMinutes: 60 },
+    { moneyHrIdleMinutes: 60, otherIdleMinutes: 120 },
     'Policy',
-    'Fauzan, 29 Nov 2026 (gap review round 3, item 3 "Yes"; decision card "Remote sign-out and lock"): a Prima tab left with no use locks and needs a new Microsoft sign-in, after 15 minutes for money and HR jobs (group leaders, Finance, HR, company heads) and 60 minutes for everyone else. Each person sees the computers they are signed in on and can sign any out from another device; the CEO or the IT Manager can sign out anyone\'s with a reason (only the CEO a group leader\'s). Full remote control of company PCs is done with Microsoft Intune (Fauzan, 29 Nov 2026: "Yes intune"), not in Prima.',
+    'Fauzan, 29 Nov 2026 (gap review round 3, item 3 "Yes"; decision card "Remote sign-out and lock"): a Prima tab left with no use locks and needs a new Microsoft sign-in, after 15 minutes for money and HR jobs (group leaders, Finance, HR, company heads) and 60 minutes for everyone else. Each person sees the computers they are signed in on and can sign any out from another device; the CEO or the IT Manager can sign out anyone\'s with a reason (only the CEO a group leader\'s). Full remote control of company PCs is done with Microsoft Intune (Fauzan, 29 Nov 2026: "Yes intune"), not in Prima. Fauzan, 1 Dec 2026: "make the idle longer. 1 hour for important. 2 hours for others": 60 minutes for money and HR jobs, 120 for everyone else.',
+  ),
+  signInCheck: rule(
+    'SIGNIN-CHECK',
+    {
+      moneyHrFresh: 'daily' as 'daily' | 'weekly',
+      otherFresh: 'weekly' as 'daily' | 'weekly',
+      days: { daily: 1, weekly: 7, monthly: 30 },
+      lockChoices: [30, 60, 120, 240],
+      reasonMin: 10,
+    },
+    'Policy',
+    'Fauzan, 1 Dec 2026: "authenticator requested once a day or a week"; "let hr set what needed for each staff"; decision card "HR sets per staff in Prima"; "Let act director and ceo wont need authenticator. Just done once a month". HR (the HR Admin or the HR Director) sets, per person, the idle lock (30, 60, 120 or 240 minutes) and how often a fresh Microsoft sign-in with the password is needed (daily or weekly), with a reason, never for themselves. Until HR sets a person, money and HR jobs check daily and everyone else weekly (proposed defaults). The CEO and the ACT Director check once a month, fixed. Between checks a locked tab opens again through Microsoft\'s account page with no password. Whether Microsoft shows the Authenticator at a fresh sign-in is the tenant\'s own policy, set by IT. Enforced only when SIGNIN_CHECK=on; the HR setting needs module sign-in-checks-v1.',
+  ),
+  leaveMcCheck: rule(
+    'LEAVE-MC-CHECK',
+    { checkFromDays: 3 },
+    'Policy',
+    'Fauzan, 30 Nov 2026 (after Shahirah\'s OPS 4 test: "does the apps identify the documents, whether its really governed MC or forged?"; "Agreed all your recommend. Panel also goverment hospital or clinic and panel of private clinic. And also private hospital"): Prima cannot tell a real MC from a forged one by itself. HR keys in the MC panel (government hospitals and clinics, private panel clinics and private hospitals) as an HR list. Once the panel is set, an MC from a place not on it, or an MC of 3 days or more (proposed), needs the approver to record "checked with clinic" (how, who they spoke to, the answer) before approving; an MC the clinic does not confirm cannot be approved. MCs on a day next to a weekend or public holiday are flagged for the approver, never refused. The serial number is still used once only, and the MC is still attached. Fauzan, 2 Dec 2026 (preset numbers, item 7, "Keep"): 3 days confirmed.',
+  ),
+  deployProposal: rule(
+    'DEPLOY-PROPOSAL',
+    { restDaysPerWeek: 1, leaveReliefPct: 10, normalHoursPerWeek: 45, normalHoursPerDay: 8, maxShiftHours: 12, maxOtHoursMonth: 104 },
+    'Policy',
+    'Fauzan, 30 Nov 2026 (after Shahirah\'s OPS 6 test: "can also use as propose mechanism in structuring, deploy guard, allocate post, can show to client that guards accommodate the parameters"; "Agreed all your recommend"): the Deployment proposal in Guard duty plans works out guards on duty, relief guards and the month\'s price from the client\'s posts and shifts, and ticks each client term and our legal limits. Values proposed from the Employment Act 1955 (45 normal hours a week and 8 a day, at most 12 hours a day, one rest day a week, overtime at most 104 hours a month unless the Labour Department exempts) plus 10% relief for leave and MC (proposed). A planning aid only: it saves nothing and changes no roster. Fauzan, 2 Dec 2026 (preset numbers, item 9: "Yes. But let om can set accordingly. As some site have different requirement"): these are the usual values; the OM sets a site\'s own rest days, relief, normal hours, longest shift and overtime on the proposal, stricter than the law but never looser.',
+  ),
+  deploySizing: rule(
+    'DEPLOY-SIZING',
+    { vehiclesPerGuardHour: 60, visitorsPerGuardHour: 40, camerasPerGuard: 32, walkMetresPerMin: 50, minutesPerPoint: 1, minOnSiteAtNight: 2, nightFrom: '22:00', nightTo: '06:00', supervisorFromOnDuty: 8 },
+    'Policy',
+    'Fauzan, 1 Dec 2026 (on the Deployment proposal: "perhaps there also have parameters included in deployment guards, so client has realistic in deploy amount of guards"): each post can carry the premise\'s own parameters, and Prima works out how many guards the post needs on a shift and shows the client how. Proposed values: one guard checks about 60 vehicles an hour at a gate and about 40 visitors an hour at a lobby or pedestrian gate, one guard watches about 32 cameras live, a guard walks a patrol route at about 50 metres a minute and spends about 1 minute at each tour point, a patrol needs as many guards as it takes to finish each round before the next is due, a post marked two-person always has two, and at least 2 guards are on the premise on any shift that runs into 22:00 to 06:00 (no lone guard at night). Premise survey (decision card, 1 Dec 2026, recommended "Combine both"): the OM records the premise (gates open 24 hours or by day, busiest-hour vehicles and visitors, lobbies, cameras, patrol route and round interval, risk); Prima lists the posts the premise needs with the reason for each, sizes each with these values, gives a high-risk main gate and patrol two guards together, adds a shift supervisor from 8 guards on duty (proposed), and ticks whether the plan has the guards each shift needs. Day-only posts run on shifts starting 05:00 to 13:59. Planning only. Fauzan, 2 Dec 2026 (preset numbers, item 10, "Keep"): values confirmed; recheck after 3 months against real sites.',
+  ),
+  siteDeviceLink: rule(
+    'SITE-DEVICE-LINK',
+    { codeHours: 2, approvedDays: 7, maxTries: 5, sessionHours: 12, seenEveryMinutes: 5 },
+    'Policy',
+    'Fauzan, 30 Nov 2026 (decision card "Prima device code", after Shahirah\'s OPS test asked who signs in as the site device): the shared phone kept at a post signs in with a one-time Prima device code, not a Microsoft account per phone. The OM who covers the site asks for it with a reason, the IT Manager or IT Lead approves with a comment (never their own request), the OM shows the code once at the post, and IT, the CEO or the OM can cut the phone off with a reason. Proposed values: the code works for 2 hours after it is shown, an approved request waits 7 days for its code, 5 wrong codes stop it, a phone session lasts 12 hours before the phone renews it with its own key. Fauzan, 2 Dec 2026 (preset numbers, item 11, "Keep"): values confirmed.',
   ),
   archiveKeep: rule(
     'ARCHIVE-KEEP',
@@ -1257,7 +1389,7 @@ export const RULES = {
     'OPS-MONTHLY-MEETING',
     { remindFromDay: 1 },
     'Policy',
-    'Fauzan, 26 Oct 2026: the COO monitors all operations and holds a monthly operations meeting with each company under operations; reminded until held with minutes filed.',
+    'Fauzan, 26 Oct 2026: the COO monitors all operations and holds a monthly operations meeting with each company under operations; reminded until held with minutes filed. Replaced by OPS-MEETING, which the app reads; this entry records the decision only.',
   ),
   productCerts: rule(
     'PDPA-PRODUCT-CERT',
@@ -1398,6 +1530,18 @@ export const RULES = {
     'Policy',
     'Fauzan, 25 Oct 2026: a request from a guard or officer is approved or rejected only by the Operations Manager or higher. If it gets no go-ahead or rejection within 1 working day, it moves up a level: OM, Regional OM, head of operations, COO, CEO. Fauzan, 11 Nov 2026 (C3): 1 working day per level, weekends and public holidays not counted. The value (12 hours) is kept for office staff leave at HR, which moves up every 12 hours once the Company Manager has authorised it.',
   ),
+  leaveEscalateTop: rule(
+    'LEAVE-ESCALATE-TOP',
+    'HEAD' as 'HEAD' | 'COO' | 'CEO',
+    'Policy',
+    'Fauzan, 2 Dec 2026 ("yes stop at company head"): an undecided guard or officer leave request climbs OM, Regional OM, then the head of operations (the Operations Director or the OGM) and stops there. Audit fix O1 (1 Dec 2026, batch 4 "lighter approvals"): the highest level an undecided guard or officer leave request climbs to. CEO keeps the ladder set on 25 Oct 2026 (OM, Regional OM, head of operations, COO, CEO). HEAD stops it at the Operations Director or the OGM, COO at the COO; the request then stays there with the hours it has waited. Anyone above may still decide it at any time.',
+  ),
+  staffLeaveVcScope: rule(
+    'LEAVE-VC-SCOPE',
+    'unpaid' as 'all' | 'unpaid',
+    'Policy',
+    'Fauzan, 2 Dec 2026 ("Yes"), audit fix H3: while the Vice Chairman\'s consent on office staff leave is on, only unpaid leave goes to him; leave paid from the person\'s balance ends at HR. The CEO can still send all leave to him in the app (Approval limits), with a reason.',
+  ),
   upgradeCourses: rule(
     'HR-UPGRADE',
     [
@@ -1412,14 +1556,14 @@ export const RULES = {
         needs: 'Malaysian, 21 or older, no warning in 12 months',
       },
     ],
-    'Unverified',
-    'Fauzan, 25 Oct 2026: the profile shows each guard the chances to upgrade, such as courses and certification the company or government provides in their field. This list is a placeholder until Group HR gives the real course catalogue, providers and HRD Corp claim rules.',
+    'Policy',
+    'Fauzan, 25 Oct 2026: the profile shows each guard the chances to upgrade, such as courses and certification the company or government provides in their field. This list is a placeholder until Group HR gives the real course catalogue, providers and HRD Corp claim rules. Fauzan, 2 Dec 2026 (preset numbers, item 8, "Yes"): the upgrade list comes from the guard course list HR keys in each year (its optional courses); this starter list shows only until HR sets that list.',
   ),
   claimsPolicy: rule(
     'HR-CLAIMS',
     [] as { clause: string; item: string; covered: string; note: string }[],
     'Policy',
-    'Set by the HR Administrator in the app (Fauzan, 14 Nov 2026: the list usually changes per year). Each version runs from a date with a reason; a record uses the version in force on its date. Until HR keys it in, the screen says "not set by HR". The draft clauses of 26 Oct 2026 are no longer preset.',
+    'Replaced by the claim clauses HR keys in the app (HR lists, claim_clauses); this value is not read. Set by the HR Administrator in the app (Fauzan, 14 Nov 2026: the list usually changes per year). Each version runs from a date with a reason; a record uses the version in force on its date. Until HR keys it in, the screen says "not set by HR". The draft clauses of 26 Oct 2026 are no longer preset.',
   ),
   hospitalDocs: rule(
     'HR-HOSP-DOCS',
@@ -1512,6 +1656,23 @@ export const RULES = {
     'Policy',
     'Fauzan, 6 Nov 2026: CMS can send an instruction, an alert or an urgent alert to a site shared device, also when AI analytics on CCTV or a sensor pin-points something. The guard verifies with a time-stamped photo, or a video from the device or a bodycam linked to it. CMS monitors and tells; the company decides. Timings, video length and the 90-day keep period are proposed; video is personal data under PDPA (notice, viewers and keep period need the PDPA officer). Approved by Fauzan, 11 Nov 2026 (round 3, G8).',
   ),
+  cmsVisitWatch: rule(
+    'CMS-VISIT-WATCH',
+    {
+      /** Minutes after a planned visit's end before CMS counts it missed (or a visit started then as late). */
+      graceMin: 30,
+      /** A visit started up to this many minutes before the planned start still counts for it. */
+      earlyMin: 60,
+    },
+    'Unverified',
+    'Fauzan, 2 Dec 2026 ("Built"): CMS watches patrol officer site visits against the route the OM published (V3 E28). CMS calls the officer and the OM about a missed visit; nothing is held against the officer automatically. The 30 and 60 minutes are proposals.',
+  ),
+  cmsRunbook: rule(
+    'CMS-RUNBOOK',
+    { maxSteps: 8, stepMax: 200, commentMin: 5 },
+    'Unverified',
+    'Fauzan, 2 Dec 2026 ("Built"): the site runbook (V13 s.2, W17). The OM covering the site writes what CMS does for each kind of alarm, the most CMS may send to the site device and whether CMS may call the police or fire brigade itself; the company manager approves with a comment, never their own writing. A CMS message to the site device stays within the approved runbook; with none, CMS may ask the site to check and the company decides. Step limits are proposals.',
+  ),
   evidenceGeo: rule(
     'EVID-GEO',
     { maxAccuracyM: 100, sentLaterMin: 10, clockAheadMin: 2, maxImageBytes: 700_000 },
@@ -1533,8 +1694,8 @@ export const RULES = {
   armsTradeStock: rule(
     'ARMS-TRADE-STOCK',
     3,
-    'Unverified',
-    'Fauzan, 25 Oct 2026: three licensed security companies will hold an arms dealer licence and keep trade stock in their own vault to save cost. Trade stock is registered apart from operational firearms and is never issued to a guard. Whether an armoury approved for operational firearms may also hold dealer stock needs PDRM and counsel confirmation (KDN Circular 1/2006 limits a security company to its own firearms).',
+    'Policy',
+    'Fauzan, 25 Oct 2026: three licensed security companies will hold an arms dealer licence and keep trade stock in their own vault to save cost. Trade stock is registered apart from operational firearms and is never issued to a guard. Whether an armoury approved for operational firearms may also hold dealer stock needs PDRM and counsel confirmation (KDN Circular 1/2006 limits a security company to its own firearms). Fauzan, 2 Dec 2026 (preset numbers, item 14, "Yes"): 3 companies confirmed; arms trading stays off until a dealer licence is held.',
   ),
   vaultDoorMatchMin: rule(
     'ARMS-DOOR-MATCH',
@@ -1690,9 +1851,9 @@ export const RULES = {
   ),
   financeRequestKinds: rule(
     'FIN-REQUEST-KINDS',
-    { ceoOnlyKinds: ['jv_expense', 'loan_disbursement', 'hostel_transit'] as string[], odKinds: ['hostel_transit'] as string[], maxDetails: 6 },
-    'Unverified',
-    "Fauzan, 28 Nov 2026 (\"Settle the gap\"): the payment approvals HR runs today in Microsoft Teams Approvals (Nurshahirah's notebook \"APPROVAL APP TEMPLATE\", sections Finance, FWM, Goodwill, HR Admin, HR related finance, JV or Loan, Logistic and Sasa Teams, memos dated 31 Jul to 27 Nov 2026) become request types on Prima's Payment requests. Each type fixes which department it belongs to (so the existing chain applies: department head, Finance checks the calculation, then the COO or the CEO, or the Finance Director or the CEO for Finance) and asks its own fields. Types: guard pay (emolumen pengawal keselamatan, Goodwill for government or Operations for private sites), cleaner pay (emolumen pekerja pembersihan, Goodwill), operations fuel (tuntutan perbelanjaan bahan api operasi), state or private operations claims (tuntutan operasi negeri, private sector operational claim), company vehicle servicing (Logistic / Transport), asset maintenance, insurance and bond (HQ, Finance), hostel transit refunds (FWM; template titled \"APPROVER FWM, EN AZRI, EN FAUZAN\"), and joint venture project expenses and loan disbursements, which the CEO alone approves (templates titled \"SOLELY FAUZAN AS APPROVER\"). UNVERIFIED: built from the template titles only; the notebook pages (form fields and exact approver steps) could not be opened yet. Confirm each type's fields and approvers against HR's pages before switching any of them on. Prima does not work out guard or cleaner pay (guard pay stays in JA and trial-only); the request carries the amount and its working for Finance to check. DECIDED (Fauzan, 28 Nov 2026): HQ payments are submitted by the company head (\"Company head\"), as Prima does for every payment request; Fauzan, 29 Nov 2026 (\"Company leader or the person needed\"): the company head may also name the people a payment needs to submit for that company, each with a reason, and remove them; hostel transit refunds go to the FWM Manager, then the Operations Director (\"Azri is the operation director\"), then Finance checks the calculation, and only the CEO gives the final approval (the template's FWM, En Azri, En Fauzan).",
+    { ceoOnlyKinds: ['jv_expense'] as string[], cooKinds: ['loan_disbursement', 'hostel_transit'] as string[], odKinds: ['hostel_transit'] as string[], maxDetails: 6 },
+    'Policy',
+    "Fauzan, 28 Nov 2026 (\"Settle the gap\"): the payment approvals HR runs today in Microsoft Teams Approvals (Nurshahirah's notebook \"APPROVAL APP TEMPLATE\", sections Finance, FWM, Goodwill, HR Admin, HR related finance, JV or Loan, Logistic and Sasa Teams, memos dated 31 Jul to 27 Nov 2026) become request types on Prima's Payment requests. Each type fixes which department it belongs to (so the existing chain applies: department head, Finance checks the calculation, then the COO or the CEO, or the Finance Director or the CEO for Finance) and asks its own fields. Types: guard pay (emolumen pengawal keselamatan, Goodwill for government or Operations for private sites), cleaner pay (emolumen pekerja pembersihan, Goodwill), operations fuel (tuntutan perbelanjaan bahan api operasi), state or private operations claims (tuntutan operasi negeri, private sector operational claim), company vehicle servicing (Logistic / Transport), asset maintenance, insurance and bond (HQ, Finance), hostel transit refunds (FWM; template titled \"APPROVER FWM, EN AZRI, EN FAUZAN\"), and joint venture project expenses and loan disbursements, which the CEO alone approves (templates titled \"SOLELY FAUZAN AS APPROVER\"). UNVERIFIED: built from the template titles only; the notebook pages (form fields and exact approver steps) could not be opened yet. Confirm each type's fields and approvers against HR's pages before switching any of them on. Prima does not work out guard or cleaner pay (guard pay stays in JA and trial-only); the request carries the amount and its working for Finance to check. DECIDED (Fauzan, 28 Nov 2026): HQ payments are submitted by the company head (\"Company head\"), as Prima does for every payment request; Fauzan, 29 Nov 2026 (\"Company leader or the person needed\"): the company head may also name the people a payment needs to submit for that company, each with a reason, and remove them; hostel transit refunds go to the FWM Manager, then the Operations Director (\"Azri is the operation director\"), then Finance checks the calculation, and only the CEO gives the final approval (the template's FWM, En Azri, En Fauzan). Fauzan, 2 Dec 2026 (preset numbers, item 2: \"Jv expense keep. Loan and hostel goes to coo.\"): JV project expenses stay with the CEO alone; loan disbursements and hostel transit refunds get their final approval from the COO (the CEO can still approve).",
   ),
   financeSst: rule(
     'FIN-SST',
@@ -1792,6 +1953,8 @@ export const RULES = {
     {
       /** Retained net margin after the award and employer costs must stay strictly above this. */
       retainedFloor: 0.1,
+      /** The CEO approves each month's awards before any is paid (Fauzan, 2 Dec 2026). */
+      ceoMonthlyOk: true,
       /** Planning reserve for employer EPF/SOCSO/EIS on the award until payroll works the exact amount. */
       employerReserve: 0.15,
       /** Marketing credit runs for this many service months after mobilisation. */
@@ -1863,8 +2026,8 @@ export const RULES = {
         spotCheckPct: 10,
       },
     },
-    'Unverified',
-    "Model 4B v2.0 (25 Nov 2026) lists these as proposed policy settings for the CEO to confirm before live launch: retained-margin floor, 15% employer reserve (planning only), 12 service-month marketing credit, KPI 80/100. Fauzan, 28 Nov 2026 (\"Make sure the system automatically calculate all the amount\"; chose \"Fix 1-5, rounding, automate\"): Prima proposes the site KPI from its own records (coverage from clocked against contracted hours, client service from the share of the month's complaints resolved, retention from whether a renewal is open when the contract ends within 90 days, collection support from the client's overdue days, full at 30 days or less and none from 90, cost control from net margin against the FD's target); patrols come from the JA Group app, so the COO enters that part. The COO confirms or changes the proposal with a reason. The 30, 90 and 90 days are proposals to confirm. Cost-bloating controls (Fauzan, 28 Nov 2026, decision card \"Build all six\"): cost spikes against the site's own months and similar sites hold the award until cleared with a reason, one-off costs over RM2,000 spread over 12 months, OM fuel against other OMs, a purchase order for site purchases, ACT checks every flagged site and 5% of the rest, and an award resting on bloated cost is recovered from the OM's later awards (never salary) with no award on that site for 3 months; the 20%, RM500, RM2,000, 12, RM300, 5% and 3 months are proposals, and recovery wording needs counsel before any payout. Fauzan, 28 Nov 2026: \"Sst is 8% from billing in Malaysia\": an SST-registered company's invoice is taken as including 8% SST. Fauzan, 28 Nov 2026 (\"So what flaw of our plan?. Do research is this the best way to improve profitability. Find any way anyone can try to fools the system\"; chose \"All 7 incl. improvement\"): no award under 95% face-verified coverage; held while more than 10% of hours are off the roster, guard pay is still estimated, cash payroll awaits evidence, a guard is past the first-year CSG deadline, required insurance is not in force, or the client's monthly slip is missing; a shared contract or invoice is split by each site's contracted posts; a closed month whose live net profit falls by more than RM1 is held and worked on the lower figure; close from the 10th of the next month; KPI cost control = hours clocked over the contract (full at 2% or less, none from 10%); a patrol score needs the JA patrol report reference; a duty weights change holds the award until someone else clears it; gates and rate over a rolling 3 months, the rate on a straight line between the tiers; the pool is the rate on net profit above the site's own baseline margin (its last 12 closed months, at least 3, never under the 10% gate). The 95%, 10%, 2%, 10%, 3, 12, 3, 10th, RM1 and 180 days are proposals. Fauzan, 28 Nov 2026 (register F3/G11): \"Minimum is csg. Arm handling and csg for arm guard\": every guard needs CSG; on an armed site each guard also needs a firearm permit in force and arms handling (range practice) not yet due, or the award is held.",
+    'Policy',
+    "Model 4B v2.0 (25 Nov 2026) lists these as proposed policy settings for the CEO to confirm before live launch: retained-margin floor, 15% employer reserve (planning only), 12 service-month marketing credit, KPI 80/100. Fauzan, 28 Nov 2026 (\"Make sure the system automatically calculate all the amount\"; chose \"Fix 1-5, rounding, automate\"): Prima proposes the site KPI from its own records (coverage from clocked against contracted hours, client service from the share of the month's complaints resolved, retention from whether a renewal is open when the contract ends within 90 days, collection support from the client's overdue days, full at 30 days or less and none from 90, cost control from net margin against the FD's target); patrols come from the JA Group app, so the COO enters that part. The COO confirms or changes the proposal with a reason. The 30, 90 and 90 days are proposals to confirm. Cost-bloating controls (Fauzan, 28 Nov 2026, decision card \"Build all six\"): cost spikes against the site's own months and similar sites hold the award until cleared with a reason, one-off costs over RM2,000 spread over 12 months, OM fuel against other OMs, a purchase order for site purchases, ACT checks every flagged site and 5% of the rest, and an award resting on bloated cost is recovered from the OM's later awards (never salary) with no award on that site for 3 months; the 20%, RM500, RM2,000, 12, RM300, 5% and 3 months are proposals, and recovery wording needs counsel before any payout. Fauzan, 28 Nov 2026: \"Sst is 8% from billing in Malaysia\": an SST-registered company's invoice is taken as including 8% SST. Fauzan, 28 Nov 2026 (\"So what flaw of our plan?. Do research is this the best way to improve profitability. Find any way anyone can try to fools the system\"; chose \"All 7 incl. improvement\"): no award under 95% face-verified coverage; held while more than 10% of hours are off the roster, guard pay is still estimated, cash payroll awaits evidence, a guard is past the first-year CSG deadline, required insurance is not in force, or the client's monthly slip is missing; a shared contract or invoice is split by each site's contracted posts; a closed month whose live net profit falls by more than RM1 is held and worked on the lower figure; close from the 10th of the next month; KPI cost control = hours clocked over the contract (full at 2% or less, none from 10%); a patrol score needs the JA patrol report reference; a duty weights change holds the award until someone else clears it; gates and rate over a rolling 3 months, the rate on a straight line between the tiers; the pool is the rate on net profit above the site's own baseline margin (its last 12 closed months, at least 3, never under the 10% gate). The 95%, 10%, 2%, 10%, 3, 12, 3, 10th, RM1 and 180 days are proposals. Fauzan, 28 Nov 2026 (register F3/G11): \"Minimum is csg. Arm handling and csg for arm guard\": every guard needs CSG; on an armed site each guard also needs a firearm permit in force and arms handling (range practice) not yet due, or the award is held. Fauzan, 2 Dec 2026 (preset numbers, item 3: \"Keep but need ceo approval every month before payment to proceed\"): the values above stand, and each month the CEO approves the month's awards (Site profit, Team award) before any is paid; until then every award of the month is held.",
   ),
   financeMoneyIn: rule(
     'FIN-MONEYIN',
@@ -2517,6 +2680,8 @@ export const RULES = {
   autoReportsWeekly: rule(
     'RPT-AUTO-WEEKLY',
     {
+      /** Off (Fauzan, 2 Dec 2026): Prima makes reports once a month only, never weekly ones. */
+      on: false,
       /** A weekly report covers the 7 days before its due day; Prima makes it on the due day. */
       days: 7,
       /** Prima sends an unsent company or department weekly report this many days after its due day, marked Not checked. */
@@ -2524,8 +2689,8 @@ export const RULES = {
       /** The weekly group report for the CEO from the Director Office is due on this weekday (1 is Monday). */
       groupDueWeekday: 1,
     },
-    'Unverified',
-    'Fauzan, 29 Nov 2026: "Can we build known gap" (the weekly reports were the open gap in docs/AUTO_MONTHLY_REPORTS.md). The rest follows RPT-AUTO (the owner checks, Prima sends if the owner has not, the Director Office sets the parts). The 7 days before the due day, Prima\'s own send the day after, and Monday for the weekly group report are proposals.',
+    'Policy',
+    'Fauzan, 29 Nov 2026: "Can we build known gap" (the weekly reports were the open gap in docs/AUTO_MONTHLY_REPORTS.md). The rest follows RPT-AUTO (the owner checks, Prima sends if the owner has not, the Director Office sets the parts). The 7 days before the due day, Prima\'s own send the day after, and Monday for the weekly group report are proposals. Fauzan, 2 Dec 2026 (preset numbers, item 6: "Rpt make it once a month"): switched off. Prima makes reports once a month only (rule RPT-AUTO); it makes no weekly report and no weekly group report. The weekly values stay for if it is switched on again.',
   ),
   workRebalance: rule(
     'WORK-REBALANCE',
@@ -2604,7 +2769,7 @@ export const RULES = {
     'FWM-PASSPORT-CONSENT',
     true,
     'Policy',
-    'Approved by Fauzan, 3 Nov 2026: a document attached to a passport check or follow-up counts as the worker\'s consent to company safekeeping. The app does not read the document, so it cannot tell whether it is a real, voluntary consent signed by the worker; the FWM officer attaching it is responsible for that. Legal flag kept (Passports Act 1966 s.12(1)(f)): reviewed by the directors, not shown to routine staff.',
+    'Approved by Fauzan, 3 Nov 2026: a document attached to a passport check or follow-up counts as the worker\'s consent to company safekeeping. The app does not read the document, so it cannot tell whether it is a real, voluntary consent signed by the worker; the FWM officer attaching it is responsible for that. Legal flag kept (Passports Act 1966 s.12(1)(f)): reviewed by the directors, not shown to routine staff. Built into the workflow itself; this entry records the decision, and changing it alone changes nothing.',
   ),
   fwmZeroFee: rule(
     'FWM-ZERO-FEE',
@@ -2641,6 +2806,12 @@ export const RULES = {
     { overUsePct: 100, underUsePct: 50, reorderDays: 7 },
     'Policy',
     'Fauzan, 4 Nov 2026: cleaning equipment and supplies are planned, monitored and managed, with no over-use and no under-giving. Set by Fauzan (4 Nov 2026): use above 100% of the budget is over-use; below 50% means supplies may not reach the areas or were under-given; reorder when stock covers fewer than 7 working days (proposed); a received count below what was sent is a short delivery.',
+  ),
+  closeOut: rule(
+    'CLOSE-OUT',
+    { omDays: 7, cooAfterDays: 14, lookbackDays: 120, explainMin: 10 },
+    'Policy',
+    'Fauzan, 1 Dec 2026 (audit fix 1, "Proceed"): when a site\'s contract ends, the take-back of our fittings and cleaning equipment goes on the OM\'s to-do with 7 days to finish; after that it goes up to the Operations Director (private site) or the OGM (government site), and after 14 days to the COO. The storekeeper confirms what actually arrived at the store and Prima counts from that. Each missing item stays open with an owner: the OM explains it, then it is recovered (with proof) or the COO writes it off with a reason. ACT sees the open list on the inventory board. Sites whose contract ended more than 120 days ago are not chased.',
   ),
   cleaningProof: rule(
     'CLEAN-PROOF',
@@ -2725,8 +2896,8 @@ export const RULES = {
   fwmExit: rule(
     'FWM-EXIT',
     { reportDays: { END: 30, YEAR10: 30, REPATRIATED: 30, RESIGNED: 14, ABSCONDED: 14, TERMINATED: 14, DIED: 14, OTHER: 14 } as Record<string, number> },
-    'Unverified',
-    'Fauzan, 23 Nov 2026 (FWM check B4): FWM keeps one exit file for every foreign worker who leaves: reason, last day, check-out memo, flight (when going home), the report to the Labour Department and Immigration with its due date and proof. Report days (30 days for contract end or going home, 14 days for resigning, absconding, termination or death) are from the October 2026 lifecycle study, a secondary source; HR or FWM confirms them before go-live.',
+    'Policy',
+    'Fauzan, 23 Nov 2026 (FWM check B4): FWM keeps one exit file for every foreign worker who leaves: reason, last day, check-out memo, flight (when going home), the report to the Labour Department and Immigration with its due date and proof. Report days (30 days for contract end or going home, 14 days for resigning, absconding, termination or death) are from the October 2026 lifecycle study, a secondary source; HR or FWM confirms them before go-live. Fauzan, 2 Dec 2026 (preset numbers, item 12, "Keep"): values confirmed; the FWM head checks them against the Immigration and Labour rules.',
   ),
   fwmAbscond: rule(
     'FWM-ABSCOND',
@@ -2952,6 +3123,10 @@ export const RULES = {
       standards: [
         { code: 'ISO9001', edition: '2015', name: 'ISO 9001:2015 Quality management systems', text: 'headings' },
         { code: 'PIKM', edition: '1:2022 draft', name: 'PIKM-KDN/SIRIM Code of practice for private security agencies, Part 1: management and Part 2: security screening', text: 'headings' },
+        /** Added by Fauzan, 2 Dec 2026 (decision card "Also add ISO 18788/27001/45001"). Rows are our own summaries; ISO 18788 rows wait until ACT checks them against the bought standard. */
+        { code: 'ISO18788', edition: '2015', name: 'ISO 18788:2015 Management system for private security operations', text: 'headings' },
+        { code: 'ISO27001', edition: '2022', name: 'ISO/IEC 27001:2022 Information security management systems', text: 'headings' },
+        { code: 'ISO45001', edition: '2018', name: 'ISO 45001:2018 Occupational health and safety management systems', text: 'headings' },
       ],
       /** Each requirement with checked evidence is looked at again this often (approved by Fauzan, 8 Nov 2026). */
       reviewEveryMonths: 12,
@@ -2961,7 +3136,7 @@ export const RULES = {
       defaultRefreshMonths: 12,
     },
     'Policy',
-    "Fauzan, 5 Nov 2026: extend the existing Prima modules into one connected quality and compliance system for the SIRIM/PIKM code and ISO 9001:2015, not a separate app. One requirements and evidence register for both standards, each standard and edition kept separate. ACT keeps the list, links existing approved records and checks the evidence; a person who links evidence never checks it. The app never declares a company compliant: missing evidence shows Unknown. Gaps go to an ACT finding (the existing corrective-action steps), not a second CAPA system. Competency matrix per role in HR: credentials are read from the existing records; skills are assessed by a manager or officer, never by the person themselves. Staff never see or fill in clause checklists. Fauzan, 8 Nov 2026 approved as built: 12-month evidence review, 60-day due-soon, refreshers every 12 months for guards and officers and 24 months for office Prima and PDPA training, the four starter role profiles, the screening check lists, repeat screening every 36 months (staff and guards) and 12 months (directors and shareholders), and OM or company manager recording code-of-conduct briefings.",
+    "Fauzan, 5 Nov 2026: extend the existing Prima modules into one connected quality and compliance system for the SIRIM/PIKM code and ISO 9001:2015, not a separate app. One requirements and evidence register for both standards, each standard and edition kept separate. ACT keeps the list, links existing approved records and checks the evidence; a person who links evidence never checks it. The app never declares a company compliant: missing evidence shows Unknown. Gaps go to an ACT finding (the existing corrective-action steps), not a second CAPA system. Competency matrix per role in HR: credentials are read from the existing records; skills are assessed by a manager or officer, never by the person themselves. Staff never see or fill in clause checklists. Fauzan, 8 Nov 2026 approved as built: 12-month evidence review, 60-day due-soon, refreshers every 12 months for guards and officers and 24 months for office Prima and PDPA training, the four starter role profiles, the screening check lists, repeat screening every 36 months (staff and guards) and 12 months (directors and shareholders), and OM or company manager recording code-of-conduct briefings. Fauzan, 2 Dec 2026 (decision card 'Also add ISO 18788/27001/45001'): Prima makes the ISO evidence itself, an ISO pack per company and period: each clause lists the matching workflow records it finds (counted as the person asking, never names behind a wall), one procedure per workflow written from the workflow list, and a download for the auditor; ISO 18788, ISO/IEC 27001 and ISO 45001 join the register. Still never a compliant statement: ACT checks the evidence.",
   ),
   fwRecharge: rule(
     'FW-RECHARGE',
@@ -3051,10 +3226,16 @@ export const RULES = {
       lockMin: 30,
       dutyMarginMin: 30,
       sosRepeatMin: 10,
-      keepPingsDays: 90,
+      keepPingsDays: 365,
     },
     'Policy',
-    'Third audit item 2, Fauzan 5 Nov 2026: guards sign in on their own phones with face plus PIN, live patrol location, SOS button and a heartbeat to CMS. Heartbeat every 60 s and offline after 5 min follow the JA requirements (2 Nov 2026). Location only on duty (30 min either side of the shift); Fauzan, 5 Nov 2026: no PDPA notice step on the phone. Keeping readings 90 days and the code, session, lock and SOS numbers are PROPOSED. Approved by Fauzan, 11 Nov 2026 (round 3, G16).',
+    'Third audit item 2, Fauzan 5 Nov 2026: guards sign in on their own phones with face plus PIN, live patrol location, SOS button and a heartbeat to CMS. Heartbeat every 60 s and offline after 5 min follow the JA requirements (2 Nov 2026). Location only on duty (30 min either side of the shift); Fauzan, 5 Nov 2026: no PDPA notice step on the phone. The code, session, lock and SOS numbers are PROPOSED. Approved by Fauzan, 11 Nov 2026 (round 3, G16). Readings are kept 12 months unless an open hold keeps them longer (Fauzan, 1 Dec 2026, decision card "Keep 12 months, holds as proposed"; was 90 days; rule LOCATION-HOLD).',
+  ),
+  dutyRun: rule<{ openBeforeMin: number; lateAfterMin: number; closeAfterMin: number; noteMinChars: number }>(
+    'OPS-DUTY-RUN',
+    { openBeforeMin: 10, lateAfterMin: 15, closeAfterMin: 120, noteMinChars: 5 },
+    'Policy',
+    'Fauzan, 3 Dec 2026: "Work run in prima need to be ready. As we gind pilot sites for prima" and "Yes" to building the guard duty plan from the published monthly roster and showing it on the guard\'s own phone. Fauzan, 3 Dec 2026: "Make it at all sites not just pilot": no per-site switch; at every site the guard marks each duty on the published plan done (or not done, with a reason) on their own signed-in phone; the OM and the OD or OGM see done, late and missed. A mark can be made from 10 minutes before the duty starts until 2 hours after it ends, is late 15 minutes after the end, and is never changed afterwards. Fauzan, 4 Dec 2026: "Yes" to the minute numbers (open 10 minutes before, late after 15, missed after 120).',
   ),
   qualityOps: rule(
     'QMS-OPERATIONS',
@@ -3095,7 +3276,7 @@ export const RULES = {
     'FWM-HOSTEL-NEED',
     { verifiedBy: 'fwm', approvedBy: ['ops_director', 'ogm'], onePurchasePerNeed: true },
     'Policy',
-    'Fauzan, 13-14 Nov 2026 (Fitri package Part P, FWM papers T1-T3): the OM raises a hostel need showing the residents and the items already there, FWM verifies, the Operations Director or OGM approves with a reason (never the raiser), and Asset Management buys once against the approved need; the OM confirms receipt with a photo and the hostel list updates.',
+    'Fauzan, 13-14 Nov 2026 (Fitri package Part P, FWM papers T1-T3): the OM raises a hostel need showing the residents and the items already there, FWM verifies, the Operations Director or OGM approves with a reason (never the raiser), and Asset Management buys once against the approved need; the OM confirms receipt with a photo and the hostel list updates. Built into the workflow itself; this entry records the decision, and changing it alone changes nothing.',
   ),
   shortStays: rule(
     'AM-SHORT-STAY',

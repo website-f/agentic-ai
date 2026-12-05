@@ -238,7 +238,7 @@ export class AccountsAccessService {
 
   private async ready(tx: Store = this.store) {
     if (tx.hasTable && !(await tx.hasTable('accountRequests')))
-      throw new BadRequest('Accounts and Access is not installed in this database yet (module accounts-access-v1).');
+      throw new BadRequest('Accounts and Access is not switched on yet. Ask IT (module accounts-access-v1).');
   }
 
   private async actor(user: User, tx: Store = this.store) {

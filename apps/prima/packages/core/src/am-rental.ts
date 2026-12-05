@@ -5,6 +5,7 @@
 // until the checked LHDN certificate is uploaded, and never locks a tenant out until the company's lawyer confirms in
 // writing. Tenants have no Prima login: the team records what the tenant sent. Synthetic test data only.
 import { AccessDenied, assetRole } from './access';
+import { boardAnswer, boardBy, type BoardOnBehalf, type BoardWaiting } from './board-answer';
 import { BadRequest, NotFound, requireApprovalReason } from './service';
 import type { PrimaService, ProofInput } from './service';
 import type { Store } from './store';
@@ -180,7 +181,7 @@ export class RentalService {
     return (await this.all()).some((r) => r.unitId === unitId);
   }
   private async need() {
-    if (!(await this.installed())) throw new BadRequest('Rental home records are not installed in this database yet (module am-rental-v1, run by the CEO).');
+    if (!(await this.installed())) throw new BadRequest('Rental home records are not switched on yet. Ask IT (module am-rental-v1).');
   }
   private reason(v: unknown, what = 'a reason') {
     const r = s(v, 500);
@@ -882,11 +883,12 @@ export class RentalService {
         return this.save(user, a, { status: approve ? 'UNTUK_KEPUTUSAN' : 'TIDAK_LULUS', d }, step, approve ? 'approved by the Asset Director; waiting for the Chairman or Vice Chairman' : `refused: ${note}`);
       }
       case 'consent': {
-        if (!this.chairVc(user)) throw new AccessDenied('view', '(the Chairman or Vice Chairman consents to a new tenant)');
+        // Batch 2 (1 Dec 2026): the CoS, the Deputy or HR may record the Chairman's or Vice Chairman's answer.
+        const rec = boardAnswer(user, ['chairman', 'vice_chairman'], i.onBehalf as BoardOnBehalf, this.today(), d.decision?.at ?? null, '(the Chairman or Vice Chairman consents to a new tenant)');
         if (!d.decision?.approve || d.consent) throw new BadRequest('No approved application waiting for consent.');
         if (d.decision.byId === user.id) throw new BadRequest('You approved it, so the consent is someone else\'s.');
         const yes = i.consent !== false;
-        d.consent = { yes, note: requireApprovalReason(note, 'consent'), by: user.name, byId: user.id, at: this.now() };
+        d.consent = { yes, note: requireApprovalReason(rec?.said ?? note, 'consent'), by: boardBy(user, rec), byId: user.id, at: this.now(), ...(rec ? { recorded: rec } : {}) };
         return this.save(user, a, { status: yes ? 'LULUS' : 'TIDAK_LULUS', d }, step, yes ? 'consented: LULUS' : `not consented: ${note}`);
       }
       case 'told': {
@@ -1129,9 +1131,10 @@ export class RentalService {
           if (c.decision) throw new BadRequest('Already decided.');
           c.decision = { approve: bool(i.approve), note: requireApprovalReason(note), by: user.name, byId: user.id, at: this.now() };
         } else {
-          if (!this.chairVc(user)) throw new AccessDenied('view', '(the Chairman or Vice Chairman consents to a change of rent, deposit or term)');
+          const rec = boardAnswer(user, ['chairman', 'vice_chairman'], i.onBehalf as BoardOnBehalf, this.today(), c.decision?.at ?? null, '(the Chairman or Vice Chairman consents to a change of rent, deposit or term)');
           if (!money || !c.decision?.approve || c.consent) throw new BadRequest('No change waiting for consent.');
-          c.consent = { yes: i.consent !== false, note: requireApprovalReason(note, 'consent'), by: user.name, at: this.now() };
+          if (c.decision.byId === user.id || c.byId === user.id) throw new BadRequest('You proposed or approved this change, so someone else records the consent.');
+          c.consent = { yes: i.consent !== false, note: requireApprovalReason(rec?.said ?? note, 'consent'), by: boardBy(user, rec), at: this.now(), ...(rec ? { recorded: rec } : {}) };
         }
         const applies = c.decision?.approve && (!money || c.consent?.yes);
         if (applies && !c.applied) {
@@ -2126,6 +2129,12 @@ export class RentalService {
         if (!d.approval) throw new BadRequest('The Asset Director approves first.');
         if (this.vc(user) && d.approval.needs.vc && !d.approval.vc) d.approval.vc = { by: user.name, at: this.now(), note: requireApprovalReason(note, 'consent') };
         else if (this.ceo(user) && d.approval.needs.ceo && !d.approval.ceo) d.approval.ceo = { by: user.name, at: this.now(), note: requireApprovalReason(note) };
+        else if (i.onBehalf && d.approval.needs.vc && !d.approval.vc) {
+          // Batch 2: the Vice Chairman's consent recorded by the CoS, the Deputy or HR, never by the approver.
+          const rec = boardAnswer(user, ['vice_chairman'], i.onBehalf as BoardOnBehalf, this.today(), d.approval.at, '(the Vice Chairman above RM5,000)')!;
+          if (d.approval.byId === user.id || d.decision?.byId === user.id) throw new BadRequest('You decided or approved this repair, so someone else records the consent.');
+          d.approval.vc = { by: boardBy(user, rec), at: this.now(), note: requireApprovalReason(rec.said, 'consent'), recorded: rec };
+        }
         else throw new AccessDenied('view', '(the Vice Chairman above RM5,000, the CEO above RM50,000)');
         const done = (!d.approval.needs.vc || d.approval.vc) && (!d.approval.needs.ceo || d.approval.ceo);
         return this.save(user, r, { status: done ? 'APPROVED' : 'WAITING_CONSENT', d }, step, done ? 'consents complete: approved' : 'consent recorded');
@@ -2264,13 +2273,14 @@ export class RentalService {
       if (i.step === 'approve') {
         this.needDirector(user, 'approves panel contractors');
         if (p.byId === user.id) throw new BadRequest('You proposed this panel, so someone else approves it.');
-        d.approved = { by: user.name, at: this.now(), note: requireApprovalReason(s(i.note, 300)) };
+        d.approved = { by: user.name, byId: user.id, at: this.now(), note: requireApprovalReason(s(i.note, 300)) };
         return this.save(user, p, { status: 'WAITING_VC', d }, 'approve', 'approved; waiting for the Vice Chairman');
       }
       if (i.step === 'consent') {
-        if (!this.vc(user)) throw new AccessDenied('view', '(the Vice Chairman consents to panel contractors)');
+        const rec = boardAnswer(user, ['vice_chairman'], i.onBehalf as BoardOnBehalf, this.today(), d.approved?.at ?? null, '(the Vice Chairman consents to panel contractors)');
         if (p.status !== 'WAITING_VC') throw new BadRequest('Not waiting for consent.');
-        d.consent = { by: user.name, at: this.now(), note: requireApprovalReason(s(i.note, 300), 'consent') };
+        if (rec && (p.byId === user.id || d.approved?.byId === user.id)) throw new BadRequest('You proposed or approved this panel, so someone else records the consent.');
+        d.consent = { by: boardBy(user, rec), at: this.now(), note: requireApprovalReason(rec?.said ?? s(i.note, 300), 'consent'), ...(rec ? { recorded: rec } : {}) };
         return this.save(user, p, { status: 'APPROVED', d }, 'consent', 'panel in force');
       }
       throw new BadRequest('Unknown panel step.');
@@ -2490,8 +2500,31 @@ export class RentalService {
     return { name: `sewa-${month}.csv`, mime: 'text/csv', csv: rows.join('\n') };
   }
 
+  /** Batch 2: rental steps waiting for the Chairman or the Vice Chairman, for the recorders' list (no access check here). */
+  async boardWaiting(): Promise<BoardWaiting[]> {
+    if (!(await this.installed())) return [];
+    const out: BoardWaiting[] = [];
+    const ids = (...x: unknown[]) => x.filter((v): v is Id => typeof v === 'string' && !!v);
+    for (const r of await this.all()) {
+      const d = r.d as Record<string, any>;
+      if (r.kind === 'application' && r.status === 'UNTUK_KEPUTUSAN' && d.decision?.approve && !d.consent) {
+        out.push({ kind: 'rentalTenant', id: r.id, who: ['chairman', 'vice_chairman'], title: `New tenant ${r.ref}`, detail: `Asset Director approved: ${d.decision.note ?? ''}`.slice(0, 200), since: d.decision.at, canRefuse: true, notBy: ids(r.byId, d.decision.byId, d.assessment?.byId, d.steps?.forDecision?.byId) });
+      } else if (r.kind === 'agreement') {
+        for (const c of (d.changes ?? []) as any[]) {
+          const money = ['rent', 'deposit', 'advance', 'total', 'termMonths', 'startOn', 'endOn'].includes(c.field);
+          if (money && c.decision?.approve && !c.consent) out.push({ kind: 'rentalChange', id: r.id, sub: c.n, who: ['chairman', 'vice_chairman'], title: `Tenancy change ${r.ref}: ${c.field} to ${String(c.value)}`, detail: `Why: ${c.why ?? ''}`.slice(0, 200), since: c.decision.at, canRefuse: true, notBy: ids(c.byId, c.decision.byId) });
+        }
+      } else if (r.kind === 'repair' && r.status === 'WAITING_CONSENT' && d.approval?.needs?.vc && !d.approval.vc) {
+        out.push({ kind: 'rentalRepair', id: r.id, who: ['vice_chairman'], title: `Rental home repair ${r.ref}: RM${Number(d.approval.cost ?? 0).toLocaleString('en-MY')}`, detail: `Asset Director approved: ${d.approval.reason ?? ''}`.slice(0, 200), since: d.approval.at, canRefuse: false, notBy: ids(r.byId, d.approval.byId, d.decision?.byId) });
+      } else if (r.kind === 'panel' && r.status === 'WAITING_VC') {
+        out.push({ kind: 'rentalPanel', id: r.id, who: ['vice_chairman'], title: `Repair panel contractors ${r.ref}`, detail: `Asset Director approved: ${d.approved?.note ?? ''}`.slice(0, 200), since: d.approved?.at ?? r.at, canRefuse: false, notBy: ids(r.byId, d.approved?.byId) });
+      }
+    }
+    return out;
+  }
+
   /** Do today lines for the team, Finance, the Asset Director and the Chairman / Vice Chairman. */
-  async homeItems(user: User): Promise<{ tone: 'crit' | 'warn' | 'info'; tag: string; title: string; detail: string; go: { view: 'assets' } }[]> {
+  async homeItems(user: User): Promise<{ tone: 'crit' | 'warn' | 'info'; tag: string; title: string; detail: string; go: { view: 'assets'; tab: string } }[]> {
     if (!(await this.installed())) return [];
     if (!this.team(user) && !this.finance(user) && !this.chairVc(user)) return [];
     const b = await this.board(user).catch(() => null);
@@ -2500,6 +2533,6 @@ export class RentalService {
     return b.late
       .filter((x) => mine(x.who) || (this.director(user) && x.who === 'Asset Director'))
       .slice(0, 30)
-      .map((x) => ({ tone: /critical|late|Asset Director|reply/i.test(x.what) ? ('crit' as const) : ('warn' as const), tag: 'Sewaan', title: `${x.unit}: ${x.what}`, detail: x.ref, go: { view: 'assets' as const } }));
+      .map((x) => ({ tone: /critical|late|Asset Director|reply/i.test(x.what) ? ('crit' as const) : ('warn' as const), tag: 'Sewaan', title: `${x.unit}: ${x.what}`, detail: x.ref, go: { view: 'assets' as const, tab: 'homes' } }));
   }
 }

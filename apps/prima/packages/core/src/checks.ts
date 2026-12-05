@@ -293,11 +293,16 @@ export function checkAssignment(args: { person: Person; credentials: Credential[
 
   const hours = shiftHours(shift);
   const sameDayHours = hours + otherShifts.filter((s) => s.date === shift.date).reduce((sum, s) => sum + shiftHours(s), 0);
-  if (sameDayHours > RULES.maxHoursPerDay.value) {
+  // Guards work 8, 11, 12, 13, 14, 16 and 19-hour shifts (Fauzan, 3 Dec 2026). Security guards are exempt from the hours
+  // limits (Fauzan, 5 Nov 2026) and law points are flags, not blocks (13 Nov 2026): over 12 hours is flagged; only more
+  // than 24 hours in a day, which cannot be real, is refused.
+  if (sameDayHours > 24) {
+    findings.push({ level: 'block', code: 'OVER_24_HOURS', message: `${sameDayHours} hours on ${shift.date}: a day has only 24 hours.` });
+  } else if (sameDayHours > RULES.maxHoursPerDay.value) {
     findings.push({
-      level: 'block',
+      level: 'warn',
       code: 'OVER_12_HOURS',
-      message: `${sameDayHours} hours on ${shift.date}. The legal limit is ${RULES.maxHoursPerDay.value}.`,
+      message: `${sameDayHours} hours on ${shift.date}, more than the Act's ${RULES.maxHoursPerDay.value}. Allowed for guards on the exemption; keep the exemption or permit on file.`,
       ruleId: RULES.maxHoursPerDay.id,
     });
   }

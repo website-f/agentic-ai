@@ -5,6 +5,7 @@ import type { QmsEntry } from "./quality";
 import type { QmsFoundationItem } from "./quality";
 import type { QmsRequirement } from "./quality";
 import type { QmsSignal } from "./quality";
+import type { QmsStandardCode } from "./quality";
 import { addDays } from "./time";
 import { myt } from "./time";
 import type { Dataset } from "./types";
@@ -123,17 +124,98 @@ const PROFILES: Record<PersonRole, CompItem[]> = {
 
 const ROLE_NAME: Record<PersonRole, string> = { guard: 'Guard', supervisor: 'Officer (stationed)', patrol_officer: 'Patrolling officer', office: 'Office staff' };
 
-/** The starter requirement list: ISO 9001:2015 and PIKM Parts 1 and 2 (2022 drafts) clauses with our own summaries. */
+// ISO 18788:2015, management system for private security operations. Added by Fauzan, 2 Dec 2026. Our own one-line
+// summaries; every row waits ("waiting for the text") until ACT checks the clause number and summary against the bought
+// standard, because the operations clauses (8) are not numbered here from the text.
+const ISO18788: Row[] = [
+  ['4.1-4.2', 'Know the security context, the risks to people and human rights, and what clients, authorities and communities expect', 'Chief Executive Officer', 'QMS foundation; governance obligations', 'CORPORATE', 'foundation'],
+  ['4.3-4.4', 'Scope of the security operations management system, and its processes', 'Chief Executive Officer', 'QMS foundation (scope and process map)', 'CORPORATE', 'foundation'],
+  ['5.1-5.2', 'Top management leads; a policy that commits to the law, human rights and safe security work', 'Chief Executive Officer', 'Quality policy; memos', 'CORPORATE', 'foundation'],
+  ['5.3', 'Roles, authority and accountability for security operations assigned', 'Chief of Staff', 'Staff posts; delegation limits', 'CORPORATE', 'none'],
+  ['6.1', 'Risks to the operation, people and human rights assessed and treated before work starts', 'Operations Director', 'Site survey and risk; governance risks', 'ROSTER', 'none'],
+  ['6.1.2', 'Legal and other requirements known and kept up to date (licences, arms law, labour law)', 'Chief Executive Officer', 'Governance obligations; licences', 'CORPORATE', 'licences'],
+  ['6.2', 'Security objectives set, measured and followed up', 'Chief of Staff', 'Quality objectives', 'CORPORATE', 'none'],
+  ['7.1', 'Resources provided: people, equipment, vehicles and the command centre', 'Company Manager', 'Roster; equipment; CMS', 'ROSTER', 'none'],
+  ['7.2', 'Personnel selected, screened, vetted, trained and assessed as competent for the post', 'HR Director', 'Screening case file; competency matrix', 'LICENSING', 'competency'],
+  ['7.3', 'Personnel aware of the policy, the code of conduct and the rules on force and weapons', 'HR Director', 'Code of conduct acknowledgements; site talks', 'LICENSING', 'none'],
+  ['7.4', 'Communication inside and outside, including a way for anyone to raise a grievance', 'Chief of Staff', 'Memos; speak-up; client complaints', 'ETHICS', 'none'],
+  ['7.5', 'Documented information controlled and kept', 'Chief of Staff', 'Controlled documents; procedures from Prima', 'IT', 'none'],
+  ['8.1', 'Security operations planned and controlled: assignment instructions, posts and supervision', 'Company Manager', 'Assignment instructions; roster; patrols', 'ROSTER', 'none'],
+  ['8 (conduct)', 'Code of ethical conduct and respect for human rights in every operation', 'HR Director', 'Guard code of conduct', 'ETHICS', 'none'],
+  ['8 (force and weapons)', 'Use of force kept to the minimum; weapons issued, carried and returned only by licensed, trained people', 'Arms Control Manager', 'Arms Control; vault; armed jobs', 'ARMS', 'none'],
+  ['8 (incidents)', 'Incidents reported, investigated and the authorities told when the law needs it', 'Operations Director', 'Cases; police help', 'PATROL', 'none'],
+  ['8 (emergencies)', 'Emergencies and disruptive events prepared for and practised', 'Operations Director', 'Business continuity drills; site emergency plans', 'CORPORATE', 'none'],
+  ['8 (subcontractors)', 'Subcontractors and suppliers held to the same standard', 'Procurement Executive', 'Supplier ratings; procurement', 'PURCHASING', 'none'],
+  ['9.1', 'Performance and legal compliance monitored and evaluated', 'Company Manager', 'Work KPIs; client reports; obligations', 'CORPORATE', 'none'],
+  ['9.2', 'Internal audits by competent, independent auditors', 'ACT Lead', 'ACT audit plan', 'CORPORATE', 'act_findings'],
+  ['9.3', 'Management review with decisions recorded', 'Chief Executive Officer', 'Management review', 'CORPORATE', 'none'],
+  ['10', 'Nonconformity, corrective action and continual improvement', 'ACT Lead', 'ACT findings; service faults; improvements', 'CORPORATE', 'act_findings'],
+];
+
+// ISO/IEC 27001:2022, information security management systems. Added by Fauzan, 2 Dec 2026. Clauses 4 to 10 and the
+// Annex A controls that matter most for Prima, with our own one-line summaries.
+const ISO27001: Row[] = [
+  ['4.1-4.2', 'Know the information security issues and what clients, staff and regulators need', 'IT Manager', 'QMS foundation; PDPA', 'IT', 'foundation'],
+  ['4.3', 'Scope of the information security system (Prima, Microsoft 365, office PCs, CMS)', 'IT Manager', 'QMS foundation (scope)', 'IT', 'foundation'],
+  ['5.1-5.2', 'Top management leads; an information security policy approved and communicated', 'Chief Executive Officer', 'IT policies; memos', 'IT', 'none'],
+  ['5.3', 'Information security roles and authority assigned', 'IT Manager', 'Staff posts; IT systems and access', 'IT', 'none'],
+  ['6.1.2-6.1.3', 'Information security risks assessed and treated; statement of applicability kept', 'IT Manager', 'Governance risks; this register (applicability)', 'IT', 'none'],
+  ['6.2', 'Information security objectives set and measured', 'IT Manager', 'Quality objectives', 'IT', 'none'],
+  ['7.2-7.3', 'Staff competent and aware of their security duties', 'HR Director', 'Training log; confidentiality acceptance', 'IT', 'none'],
+  ['7.5', 'Documented information controlled', 'IT Manager', 'Controlled documents; procedures from Prima', 'IT', 'none'],
+  ['8.1', 'Security work planned and controlled, changes managed', 'IT Lead', 'IT jobs; IT checking', 'IT', 'none'],
+  ['9.1', 'Information security monitored and measured', 'IT Manager', 'IT tickets; signed-in computers', 'IT', 'none'],
+  ['9.2', 'Internal audits of the information security system', 'ACT Lead', 'ACT audit plan', 'IT', 'act_findings'],
+  ['9.3', 'Management review of information security', 'Chief Executive Officer', 'Management review', 'IT', 'none'],
+  ['10', 'Nonconformity, corrective action and continual improvement', 'ACT Lead', 'ACT findings; improvements', 'IT', 'act_findings'],
+  ['A.5.9', 'Inventory of information and devices with an owner', 'IT Manager', 'IT assets register', 'IT', 'none'],
+  ['A.5.15-5.18', 'Access given by job need, approved, reviewed and removed when people leave', 'IT Manager', 'IT systems and access; 90-day access review; leavers', 'IT', 'none'],
+  ['A.5.19-5.22', 'Suppliers and cloud services held to security terms', 'IT Manager', 'Procurement suppliers; IT purchases', 'IT', 'none'],
+  ['A.5.24-5.28', 'Security incidents reported, handled, learned from and evidence kept', 'IT Lead', 'IT tickets; PDPA breach cases', 'IT', 'none'],
+  ['A.5.29-5.30', 'Security kept during disruption; systems ready for business continuity', 'IT Manager', 'Business continuity systems and drills', 'IT', 'none'],
+  ['A.5.31-5.34', 'Legal duties met, records protected and personal data handled under the PDPA', 'PDPA Officer', 'PDPA cases and requests; governance obligations', 'PDPA', 'none'],
+  ['A.6.1-6.3', 'People screened before joining, terms signed and security training given', 'HR Director', 'Screening case file; confidentiality acceptance; training log', 'LICENSING', 'none'],
+  ['A.7', 'Offices, server rooms and equipment physically protected', 'IT Manager', 'Keys register; door alarms; IT assets', 'IT', 'none'],
+  ['A.8.13-8.16', 'Backups taken and tested; activity logged and watched', 'IT Lead', 'Business continuity copies; audit log', 'IT', 'none'],
+];
+
+// ISO 45001:2018, occupational health and safety management systems. Added by Fauzan, 2 Dec 2026. Our own one-line
+// summaries of the clause headings.
+const ISO45001: Row[] = [
+  ['4.1-4.2', 'Know the safety and health issues and what workers and authorities (DOSH, PERKESO) need', 'Chief Executive Officer', 'QMS foundation; governance obligations', 'OSH', 'foundation'],
+  ['4.3-4.4', 'Scope of the safety and health system, and its processes', 'Chief Executive Officer', 'QMS foundation (scope)', 'OSH', 'foundation'],
+  ['5.1-5.2', 'Top management leads; a safety and health policy approved and communicated', 'Chief Executive Officer', 'HR policies; memos', 'OSH', 'none'],
+  ['5.3', 'Safety roles and authority assigned', 'Chief of Staff', 'Staff posts', 'OSH', 'none'],
+  ['5.4', 'Workers consulted and taking part (safety committee, site talks)', 'Company Manager', 'Site talks; meetings', 'OSH', 'none'],
+  ['6.1.2', 'Hazards found and risks assessed at each site and office', 'Operations Manager', 'OSH assessments (HIRARC)', 'OSH', 'none'],
+  ['6.1.3', 'Legal and other safety requirements known (OSHA 1994, Factories and Machinery, SOCSO)', 'Chief of Staff', 'Governance obligations', 'OSH', 'licences'],
+  ['6.2', 'Safety objectives set and measured', 'Chief of Staff', 'Quality objectives', 'OSH', 'none'],
+  ['7.2-7.3', 'Workers competent and aware of hazards and how to stay safe', 'HR Director', 'Competency matrix; site talks; risk briefings', 'OSH', 'competency'],
+  ['7.4', 'Safety communication inside and outside', 'Chief of Staff', 'Memos; site talks', 'OSH', 'none'],
+  ['7.5', 'Documented information controlled', 'Chief of Staff', 'Controlled documents; procedures from Prima', 'OSH', 'none'],
+  ['8.1', 'Work planned to remove hazards and cut risks: hours, rest, equipment', 'Operations Manager', 'Roster checks (hours, rest days); equipment', 'OSH', 'none'],
+  ['8.1.4', 'Buying and contractors controlled for safety', 'Procurement Executive', 'Procurement; supplier ratings', 'PURCHASING', 'none'],
+  ['8.2', 'Emergencies prepared for and practised', 'Operations Director', 'Business continuity drills; site emergency plans', 'OSH', 'none'],
+  ['9.1', 'Safety performance monitored, measured and legal compliance evaluated', 'Chief of Staff', 'OSH assessments; SOCSO claims; obligations', 'OSH', 'none'],
+  ['9.2', 'Internal audits of the safety system', 'ACT Lead', 'ACT audit plan', 'OSH', 'act_findings'],
+  ['9.3', 'Management review of safety', 'Chief Executive Officer', 'Management review', 'OSH', 'none'],
+  ['10.2', 'Incidents and nonconformities investigated, fixed and checked', 'ACT Lead', 'Cases; SOCSO claims; ACT findings', 'OSH', 'act_findings'],
+  ['10.3', 'Continual improvement of safety', 'ACT Lead', 'ACT improvements', 'OSH', 'none'],
+];
+
+const EDITION: Record<Exclude<QmsStandardCode, 'PIKM'>, string> = { ISO9001: '2015', ISO18788: '2015', ISO27001: '2022', ISO45001: '2018' };
+
+/** The starter requirement list: ISO 9001:2015, PIKM Parts 1 and 2 (2022 drafts), ISO 18788, ISO/IEC 27001 and ISO 45001 clauses with our own summaries. */
 export function starterRequirements(by: { by: string; byId: string }, at: string): QmsRequirement[] {
-  const rows = (std: 'ISO9001' | 'PIKM', list: Row[]) =>
+  const rows = (std: QmsStandardCode, list: Row[]) =>
     list.map(
       ([ref, title, ownerTitle, workflow, actArea, signal]): QmsRequirement => ({
         id: `qr-${std.toLowerCase()}-${ref.replace(/[^0-9a-z]+/gi, '-').toLowerCase()}`,
         standard: std,
-        edition: std === 'ISO9001' ? '2015' : ref.startsWith('2:') ? '2:2022 draft' : '1:2022 draft',
+        edition: std === 'PIKM' ? (ref.startsWith('2:') ? '2:2022 draft' : '1:2022 draft') : EDITION[std],
         ref,
         title,
-        placeholder: false,
+        placeholder: std === 'ISO18788',
         ownerTitle,
         workflow,
         actArea,
@@ -144,7 +226,7 @@ export function starterRequirements(by: { by: string; byId: string }, at: string
         history: [],
       }),
     );
-  return [...rows('ISO9001', ISO), ...rows('PIKM', PIKM)];
+  return [...rows('ISO9001', ISO), ...rows('PIKM', PIKM), ...rows('ISO18788', ISO18788), ...rows('ISO27001', ISO27001), ...rows('ISO45001', ISO45001)];
 }
 
 /** Starter role profiles (version 1). On a real install they arrive as proposals for the HR Director. */

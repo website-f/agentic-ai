@@ -7,7 +7,11 @@
 #   IMAGE_TAG=<40-character commit ID> infra/staging-office-account.sh plan <sign-in name>            who it is linked to
 #   IMAGE_TAG=<...> infra/staging-office-account.sh execute <sign-in name> new-hr-admin               add a central HR Admin
 #     (new-hr-admin on a Microsoft account that already has one account makes it a second post: staging post switch)
+#   IMAGE_TAG=<...> infra/staging-office-account.sh execute <sign-in name> new-sysdev                 add the System Developer
+#     and Integrator (IT Lead rights; sees every screen through staging View as, read only)
 #   IMAGE_TAG=<...> infra/staging-office-account.sh execute <sign-in name> link <prima user id>       link an existing account
+#   IMAGE_TAG=<...> infra/staging-office-account.sh execute <sign-in name> hr-access <company id>     monitor access to that
+#     company for the HR Admin post on that Microsoft account (central HR approves that company's guard faces)
 #
 # The Microsoft object ID is looked up here (az ad user show) and passed to the job; it is not printed.
 # Needs: az signed in as someone allowed to update caj-prima-dbsetup-staging and read users. SETUP_JOB=<name> if renamed.
@@ -19,15 +23,15 @@ TAG=${IMAGE_TAG:-}
 UID_RE='^[A-Za-z0-9][A-Za-z0-9_.:-]{0,99}$'
 MODE=${1:-}
 WHO=${2:-}
-usage() { echo "Usage: $0 plan <sign-in name> | execute <sign-in name> new-hr-admin | execute <sign-in name> link <prima user id>"; exit 2; }
+usage() { echo "Usage: $0 plan <sign-in name> | execute <sign-in name> new-hr-admin|new-sysdev | execute <sign-in name> link <prima user id> | execute <sign-in name> hr-access <company id>"; exit 2; }
 [ -n "$WHO" ] || usage
 OID=$(az ad user show --id "$WHO" --query id -o tsv 2>/dev/null || true)
 [[ "$OID" =~ ^[0-9a-fA-F-]{36}$ ]] || { echo "No Microsoft account $WHO in this tenant (or no right to read users). Nothing was changed."; exit 1; }
 case "$MODE" in
   plan) [ $# -eq 2 ] || usage; JOBARGS=(/app/ops/staging-office-account/office-account.cjs plan "$OID") ;;
   execute)
-    if [ $# -eq 3 ] && [ "$3" = new-hr-admin ]; then JOBARGS=(/app/ops/staging-office-account/office-account.cjs execute OFFICE_ACCOUNT_STAGING "$OID" "$3")
-    elif [ $# -eq 4 ] && [ "$3" = link ] && [[ "$4" =~ $UID_RE ]]; then JOBARGS=(/app/ops/staging-office-account/office-account.cjs execute OFFICE_ACCOUNT_STAGING "$OID" link "$4")
+    if [ $# -eq 3 ] && { [ "$3" = new-hr-admin ] || [ "$3" = new-sysdev ]; }; then JOBARGS=(/app/ops/staging-office-account/office-account.cjs execute OFFICE_ACCOUNT_STAGING "$OID" "$3")
+    elif [ $# -eq 4 ] && { [ "$3" = link ] || [ "$3" = hr-access ]; } && [[ "$4" =~ $UID_RE ]]; then JOBARGS=(/app/ops/staging-office-account/office-account.cjs execute OFFICE_ACCOUNT_STAGING "$OID" "$3" "$4")
     else usage; fi ;;
   *) usage ;;
 esac
@@ -46,7 +50,7 @@ echo "Setup job:  $JOB (image now $CURRENT)"
 echo "Run image:  $IMAGE"
 echo "Step:       $MODE for $WHO ${JOBARGS[*]:4}"
 if [ "$MODE" = execute ]; then
-  read -r -p "Type ACCOUNT to add or link this office account on staging: " answer </dev/tty
+  read -r -p "Type ACCOUNT to make this office account change on staging: " answer </dev/tty
   [ "$answer" = ACCOUNT ] || { echo "Stopped; nothing was changed."; exit 1; }
 fi
 

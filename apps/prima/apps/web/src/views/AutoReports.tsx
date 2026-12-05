@@ -56,6 +56,9 @@ interface Detail extends Row {
   noteMax: number;
   ownParts: boolean;
   maxOwn: number;
+  /** Audit fix O2: the parts a person wrote or added, which ACT checks; the rest are Prima's figures from the records. */
+  toCheck?: string[];
+  fromRecords?: number;
 }
 type Use = 'must' | 'optional' | 'off';
 interface Layout {
@@ -105,10 +108,10 @@ export function AutoReportsPanel() {
       <section className="panel">
         <div className="panel-head">
           <h3>Monthly and weekly reports made by Prima</h3>
-          <Chip tone="unknown">Not installed</Chip>
+          <Chip tone="unknown">Not switched on</Chip>
         </div>
         <Help className="muted small" style={{ padding: 12 }}>
-          Prima makes every monthly report on the 1st once the database module auto-reports-v1 is installed.
+          Prima makes every monthly report on the 1st once IT switches this on.
         </Help>
       </section>
     );
@@ -198,6 +201,11 @@ function AutoReportDetail({ id }: { id: string }) {
   const can = data.owner && data.status === 'made';
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+      {data.kind === 'department' && data.toCheck && (
+        <div className="small muted" data-testid="act-to-check">
+          {data.toCheck.length ? `ACT checks only the parts a person wrote or added: ${data.toCheck.join(', ')}.` : 'Nothing for ACT to check: every part is Prima’s figures from the records.'} {data.fromRecords ? `${data.fromRecords} part${data.fromRecords === 1 ? ' is' : 's are'} Prima’s figures from the records.` : ''}
+        </div>
+      )}
       {data.sectionsList.map((s, i) => (
         <div key={i} style={{ borderLeft: '3px solid var(--line, #ddd)', paddingLeft: 8, opacity: s.hidden ? 0.6 : 1 }}>
           <div className="small row" style={{ fontWeight: 600, gap: 6, flexWrap: 'wrap' }}>

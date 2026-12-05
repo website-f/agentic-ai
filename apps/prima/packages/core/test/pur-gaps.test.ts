@@ -97,7 +97,10 @@ describe('Procurement and store gaps (23 Nov 2026)', () => {
     const board = await svc.purBoard(im);
     const row = board.stock.find((s) => s.item.id === 'stk-goodwill-test-radio')!;
     // No usage or lead time yet: up to Max (20 - 2).
-    expect(row.buyMore).toEqual({ qty: 18, why: 'up to the Max level' });
+    expect(row.buyMore).toMatchObject({ qty: 18, why: 'up to the Max level', onOrder: null });
+    // Audit fix B6 (1 Dec 2026): the Procurement executive gets the line too, opening the Restock part.
+    const exec = await svc.user('u-proc-exec');
+    expect(JSON.stringify(await svc.alertItems(exec))).toMatch(/restock in one purchase.*"anchor":"restock"/);
   });
 
   it('prints the Purchase Order only after ordering, for those who see the purchase', async () => {

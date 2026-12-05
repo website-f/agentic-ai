@@ -51,7 +51,7 @@ function BankPanel({ data }: { data: Board }) {
       <Help className="muted small">After a pay month is paid, another Finance person loads the bank's result file. Prima matches every line with the approved pay by account number and amount. Lines that differ go to the Finance Director, and ACT sees them.</Help>
       {due.length > 0 && (
         <div className="item">
-          <select className="input" value={runKey} onChange={(e) => setRunKey(e.target.value)}>
+          <select className="input" aria-label="Paid month" value={runKey} onChange={(e) => setRunKey(e.target.value)}>
             <option value="">Choose a paid month</option>
             {due.map((d) => (
               <option key={d.runId} value={`${d.runKind}|${d.runId}`}>
@@ -59,7 +59,7 @@ function BankPanel({ data }: { data: Board }) {
               </option>
             ))}
           </select>
-          <input className="input" type="file" accept=".csv,text/csv" onChange={async (e) => { const f = e.target.files?.[0]; if (f) { setFileName(f.name); setCsv(await f.text()); } }} />
+          <input className="input" aria-label="Bank result file (CSV)" type="file" accept=".csv,text/csv" onChange={async (e) => { const f = e.target.files?.[0]; if (f) { setFileName(f.name); setCsv(await f.text()); } }} />
           <div className="muted small">CSV columns: account number, amount, staff number (optional), name (optional).</div>
           <button
             className="btn btn-sm"
@@ -123,7 +123,7 @@ function HrPanel({ data }: { data: Board }) {
             <strong>{p.name}</strong> <span className="muted small">{p.staffNo}, joined {dateLabel(p.hiredOn)}</span>
             {data.canHrDirector && (
               <div>
-                <select className="input" value={applicant} onChange={(e) => setApplicant(e.target.value)}>
+                <select className="input" aria-label="How the person was checked" value={applicant} onChange={(e) => setApplicant(e.target.value)}>
                   <option value="">Seen in person (attach a photo)</option>
                   {hired.filter((a) => a.companyId === p.companyId).map((a) => <option key={a.id} value={a.id}>Hired applicant: {a.name}</option>)}
                 </select>
@@ -157,7 +157,7 @@ function HrPanel({ data }: { data: Board }) {
         <h3>Overpayments</h3>
         <Help className="muted small">Pay given by mistake is recorded, agreed in writing with the staff member and repaid, or written off by the HR Director with a reason.</Help>
         <div className="item">
-          <select className="input" value={op.personId} onChange={(e) => setOp({ ...op, personId: e.target.value })}>
+          <select className="input" aria-label="Staff member" value={op.personId} onChange={(e) => setOp({ ...op, personId: e.target.value })}>
             <option value="">Staff member</option>
             {(data.staff ?? []).map((p: any) => <option key={p.personId} value={p.personId}>{p.name} ({p.staffNo})</option>)}
           </select>
@@ -268,11 +268,11 @@ function CompanyPanel({ data }: { data: Board }) {
         <h3>Client price revisions</h3>
         <Help className="muted small">When the minimum wage or a statutory rate goes up, record the new rate for each client, the letter sent and the client's answer.</Help>
         <div className="item">
-          <select className="input" value={rev.accountId} onChange={(e) => setRev({ ...rev, accountId: e.target.value })}>
+          <select className="input" aria-label="Client" value={rev.accountId} onChange={(e) => setRev({ ...rev, accountId: e.target.value })}>
             <option value="">Client</option>
             {(data.clients ?? []).map((c: any) => <option key={c.id} value={c.id}>{c.name}</option>)}
           </select>
-          <select className="input" value={rev.cause} onChange={(e) => setRev({ ...rev, cause: e.target.value })}>
+          <select className="input" aria-label="Why the price changes" value={rev.cause} onChange={(e) => setRev({ ...rev, cause: e.target.value })}>
             <option value="min_wage">Minimum wage</option>
             <option value="statutory">Statutory rate</option>
             <option value="other">Other</option>
@@ -333,7 +333,7 @@ function ActPanel({ data }: { data: Board }) {
     <div className="panel">
       <h3>Proof-of-life samples</h3>
       <Help className="muted small">Each quarter ACT has Prima pick a few staff and guards of a company. The company manager or the OM sees each one in person with a photo. Anyone not found is followed up by ACT. The other patterns are on the ACT screen.</Help>
-      <select className="input" value={companyId} onChange={(e) => setCompanyId(e.target.value)}>
+      <select className="input" aria-label="Company" value={companyId} onChange={(e) => setCompanyId(e.target.value)}>
         <option value="">Company</option>
         {(data.companies ?? []).map((c: any) => <option key={c.id} value={c.id}>{c.name}</option>)}
       </select>{' '}

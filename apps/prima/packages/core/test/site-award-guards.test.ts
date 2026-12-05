@@ -134,7 +134,7 @@ describe('award gates from Prima records', () => {
     await x.svc.recordSiteTeamMark(coo, { siteId: x.site.id, kind: 'kpi', month: M, patrolRef: 'JA-PTL-1', reason: 'October site review done', parts: { coverage: 90, patrol: 90, client: 90, retention: null, cost: 90, collection: 90 } });
     await x.svc.recordSiteTeamMark(x.fd, { siteId: x.site.id, kind: 'collection', month: M, reason: 'Client paid in full on 20 Nov', paid: true, receiptRef: 'OR-0001' });
     const before = await teamOf(x);
-    expect(before.held).toEqual(['Finance has not closed the month', 'Model 4B is on hold (directive of 28 Nov 2026): no award is released until ACT has verified the controls and the CEO lifts the hold']);
+    expect(before.held).toEqual(['Finance has not closed the month', 'Model 4B is on hold (directive of 28 Nov 2026): no award is released until ACT has verified the controls and the CEO lifts the hold', "Waiting for the CEO's approval of this month's awards before payment"]);
     expect(before.coveragePct).toBeGreaterThanOrEqual(95);
     await x.svc.closeSitePnlMonth(x.fd, { outstandingChecked: true, companyId: x.site.companyId, month: M, reason: 'October books closed in SQL Account' });
     expect((await teamOf(x)).status).toBe('held');
@@ -144,6 +144,9 @@ describe('award gates from Prima records', () => {
       await svc.recordSpotCheck(await svc.user('u-act-mgr'), { siteId: x.site.id, month: M, on: `${M}-15`, seen: 3, expected: 3, ref: 'SPOT-SYN-1', reason: 'Synthetic: all rostered guards on post' });
     await svc.model4bHoldAct(await svc.user('u-act-mgr'), { step: 'act_verified', ref: 'ACT-TEST-SYN-1', reason: 'Synthetic: P1 controls tested on sampled sites' });
     await svc.model4bHoldAct(await svc.user('u-fauzan'), { step: 'lift', ref: 'AUTH-SYN-1', reason: 'Synthetic: written release after ACT verification' });
+    // The CEO approves each month's awards before any is paid (Fauzan, 2 Dec 2026).
+    expect((await teamOf(x)).held).toEqual(["Waiting for the CEO's approval of this month's awards before payment"]);
+    await svc.model4bMonthApprove(await svc.user('u-fauzan'), { month: M, reason: 'Synthetic: October awards checked' });
     expect((await teamOf(x)).status).toBe('ready');
   });
 

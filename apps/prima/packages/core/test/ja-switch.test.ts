@@ -254,6 +254,16 @@ describe('guard pay side by side on test data', () => {
     const done = await svc.jaSwitchAct(ceo, 'co-arsh', 'payroll', 'switch', { reportHash: r.reportHash, reason: 'One month of guard pay matched' });
     expect(done.state).toBe('prima');
 
+    // Recheck M1 (2 Dec 2026): after the switch the JA feed no longer writes guard pay for this company from the switch
+    // month; an older month still comes in.
+    const feed = await svc.user('u-ja-sync');
+    const code = (await svc.store.list('companies', {})).find((x) => x.id === 'co-arsh')!.code;
+    const pay = (externalId: string, period: string) => ({ company: code, externalId, updatedAt: `${done.switched!.on}T10:00:00+08:00`, period, status: 'approved', headcount: 3, gross: 6000, net: 5000, employerEpf: 700, employerSocso: 100, employerEis: 12, pcb: 0, paidOn: null });
+    const fed = await svc.jaIngest(feed, 'payroll', [pay('PAY-AFTER', done.switched!.on.slice(0, 7)), pay('PAY-BEFORE', '2026-08')]);
+    expect(fed.accepted).toBe(1);
+    expect(fed.rejected.map((x) => x.externalId)).toEqual(['PAY-AFTER']);
+    expect(fed.rejected[0].reason).toMatch(/run in Prima since .*read-only/);
+
     // A later change to the tolerance does not move the checked report.
     await svc.jaSwitchSettings(lead, { values: { payToleranceRm: 0 }, reason: 'Pay must now match to the sen' });
     expect((await svc.jaSwitchReport(lead, 'co-arsh', 'payroll')).reportHash).toBe(r.reportHash);

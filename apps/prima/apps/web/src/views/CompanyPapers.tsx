@@ -41,7 +41,7 @@ export function CompanyPapersPanel({ companyId }: { companyId: string }) {
           <h3>Company papers for tenders</h3>
           <Chip tone="unknown">Not installed</Chip>
         </div>
-        <p className="muted small">The paper library is not installed in this database yet, so what is on file is unknown.</p>
+        <p className="muted small">The paper library is not switched on yet, so what is on file is not known. Ask IT.</p>
       </section>
     );
   const needs = data.needs![channel];

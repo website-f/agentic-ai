@@ -168,6 +168,7 @@ export function AssistantView() {
   const draftRef = useRef<HTMLElement>(null);
   const jobsHead = useId();
   const skillsHead = useId();
+  const [onlineNote, setOnlineNote] = useState<string | null>(null);
   const act = useAction();
   const L = (x: { bm: string; en: string }) => (en ? x.en : x.bm);
 
@@ -204,6 +205,28 @@ export function AssistantView() {
     setValues({ ...r.draft.values });
     setPicked('');
     if (from === 'compose') requestAnimationFrame(() => draftRef.current?.scrollIntoView({ block: 'nearest' }));
+  };
+  const online = async () => {
+    setOnlineNote(null);
+    setWhere('compose');
+    const r = await act.run(() => api.assistantOnline({ text, actionId: actionId || null, lang }));
+    if (!r) return;
+    if (r.draft) {
+      setU(r as Understood);
+      setActionId(r.draft.actionId ?? '');
+      setValues({ ...r.draft.values });
+    }
+    const said: Record<string, [string, string]> = {
+      filled: ['The online reader filled what it could. Check the boxes marked online reader.', 'Pembaca dalam talian mengisi apa yang boleh. Semak kotak bertanda pembaca dalam talian.'],
+      job: ['The online reader picked the job. Check it is the right one.', 'Pembaca dalam talian memilih kerja. Semak ia betul.'],
+      nothing: ['The online reader found nothing more in your words.', 'Pembaca dalam talian tidak menemui apa-apa lagi.'],
+      'not-needed': ['Nothing left for the online reader: fill the rest yourself.', 'Tiada lagi untuk pembaca dalam talian: isi selebihnya sendiri.'],
+      off: ['The online reader is switched off.', 'Pembaca dalam talian dimatikan.'],
+      limit: ["This month's online reader budget is used up.", 'Bajet pembaca dalam talian bulan ini sudah habis.'],
+      failed: ['The online reader did not answer. Fill the rest yourself.', 'Pembaca dalam talian tidak menjawab. Isi selebihnya sendiri.'],
+    };
+    const m = said[r.online] ?? said.failed;
+    setOnlineNote(en ? m[0] : m[1]);
   };
   const send = async () => {
     if (!action) return;
@@ -279,7 +302,9 @@ export function AssistantView() {
             ? ['neutral', en ? 'Your usual' : 'Kebiasaan anda']
             : o === 'default'
               ? ['warn', en ? 'The only one, check' : 'Satu-satunya, semak']
-              : ['ok', en ? 'From your text' : 'Daripada teks anda'];
+              : o === 'ai'
+                ? ['warn', en ? 'Online reader, check' : 'Pembaca dalam talian, semak']
+                : ['ok', en ? 'From your text' : 'Daripada teks anda'];
     return (
       <span className="as-origin">
         <Chip tone={tone}>{label}</Chip>
@@ -457,6 +482,11 @@ export function AssistantView() {
             {act.busy && where === 'compose' ? <CircleNotchIcon className="as-spin" size={16} weight="bold" aria-hidden="true" /> : <ChatCircleTextIcon size={16} weight="bold" aria-hidden="true" />}
             {en ? 'Fill the form' : 'Isi borang'}
           </button>
+          {u && (!u.draft.actionId || u.draft.missing.length > 0) && (
+            <button type="button" className="btn" disabled={act.busy} onClick={() => void online()} title={en ? 'Only what the rules missed goes online, without IC or phone numbers' : 'Hanya yang tertinggal dihantar dalam talian, tanpa nombor IC atau telefon'}>
+              {en ? 'Ask the online reader' : 'Tanya pembaca dalam talian'}
+            </button>
+          )}
           {!u && (text || done || picked) && (
             <button type="button" className="btn btn-ghost" onClick={startAgain}>
               <ArrowCounterClockwiseIcon size={16} aria-hidden="true" />
@@ -467,6 +497,11 @@ export function AssistantView() {
         {act.busy && where === 'compose' && (
           <p className="as-busy" role="status">
             Reading your words
+          </p>
+        )}
+        {onlineNote && (
+          <p className="muted small" role="status">
+            {onlineNote}
           </p>
         )}
         {where === 'compose' && act.error && <ErrorNotice error={act.error} />}
@@ -765,7 +800,7 @@ export function AssistantView() {
           <div className="fold-sec-body as-skills">
             {!home.installed ? (
               <div className="notice" data-tone="neutral">
-                {en ? 'The skill library is not installed in this database yet. The helper still fills forms; it does not remember yet.' : 'Pustaka kemahiran belum dipasang dalam pangkalan data ini. Pembantu masih mengisi borang tetapi belum mengingat.'}
+                {en ? 'The helper still fills forms. Remembering your style is not switched on yet.' : 'Pembantu masih mengisi borang. Fungsi mengingat belum dihidupkan.'}
               </div>
             ) : (
               <>

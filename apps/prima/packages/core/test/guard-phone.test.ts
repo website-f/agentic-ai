@@ -384,3 +384,30 @@ describe('guard phones rollout (Fauzan, 30 Nov 2026)', () => {
     expect(rolloutAdmits(test, rolloutsOn({ PRIMA_ROLLOUTS: 'all_office' }))).toBe(false);
   });
 });
+
+describe('Guard phone: leave on the guard\'s own phone (Fauzan, 2 Dec 2026)', () => {
+  it('the signed-in guard sees leave left and asks for their own leave; the OM decides as usual', async () => {
+    const f = await signedIn();
+    const before = await f.svc.guardPhone.myLeave(f.g, f.session.id);
+    expect(before.annual.entitled).toBeGreaterThan(0);
+    const q = await f.svc.guardPhone.requestLeave(f.g, f.session.id, { kind: 'ANNUAL', from: '2026-11-10', to: '2026-11-11', reason: 'Family matter (synthetic)' });
+    const row = f.ds.leaveRequests.find((x) => x.personId === f.person.id && x.from === '2026-11-10')!;
+    expect(row).toBeTruthy();
+    expect(row.via).toBe('guard_phone');
+    expect(row.status).toBe('pending');
+    expect(row.requestedBy).toContain('own phone, signed in with face');
+    expect(q).toBeTruthy();
+    const after = await f.svc.guardPhone.myLeave(f.g, f.session.id);
+    expect(after.requests[0]).toMatchObject({ from: '2026-11-10', status: 'pending' });
+  });
+
+  it('needs an open sign-in on the phone, and never asks for a colleague', async () => {
+    const f = await signedIn();
+    await f.svc.guardPhone.signOut(f.g, f.session.id);
+    await expect(f.svc.guardPhone.requestLeave(f.g, f.session.id, { kind: 'ANNUAL', from: '2026-11-10', to: '2026-11-10', reason: 'Family matter' })).rejects.toBeInstanceOf(AccessDenied);
+    await expect(f.svc.guardPhone.myLeave(f.g, f.session.id)).rejects.toBeInstanceOf(AccessDenied);
+    // An office user cannot use the guard phone route for anyone.
+    const office = await f.svc.user('u-proc-exec');
+    await expect(f.svc.requestLeave(office, { personId: f.person.id, kind: 'ANNUAL', from: '2026-11-10', to: '2026-11-10', reason: 'x x x' }, { guardPhone: true })).rejects.toBeInstanceOf(AccessDenied);
+  });
+});

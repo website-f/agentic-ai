@@ -85,9 +85,9 @@ describe('Monthly reports made by Prima (PostgreSQL)', () => {
   it('sends a checked report to the Director Office, then refuses changes and deletes', async () => {
     const sasa = (await as('u-cm-sasa', (svc, u) => svc.autoReportAct(u, 'mine', {}))) as Mine;
     const r = sasa.reports.find((x) => x.kind === 'company' && x.status === 'made' && x.period === '2026-11')!;
-    // The weekly operations report (rule RPT-AUTO-WEEKLY) is kept too, under its week.
+    // Weekly reports are off (rule RPT-AUTO-WEEKLY, Fauzan 2 Dec 2026: "Rpt make it once a month"): none is made.
     const weekly = await sql(`SELECT count(*)::int AS n FROM prima.auto_reports WHERE company_id = 'co-sasa' AND data->>'period' ~ '^2026-W'`);
-    assert.ok(weekly.rows[0].n >= 1);
+    assert.equal(weekly.rows[0].n, 0);
     await as('u-cm-sasa', (svc, u) => svc.autoReportAct(u, 'note', { id: r.id, index: 0, text: 'Checked against the bank.' }));
     await as('u-cm-sasa', (svc, u) => svc.autoReportAct(u, 'send', { id: r.id, note: 'Checked.' }));
     const subs = await sql(`SELECT count(*)::int AS n FROM prima.report_submissions WHERE data->>'companyId' = 'co-sasa' AND data->>'period' = '2026-11'`);

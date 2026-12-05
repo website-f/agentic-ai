@@ -180,7 +180,7 @@ export function SurveysView({ ownerId, offline = false }: { ownerId: string; off
       {setup && setup.companies.length === 0 && <div className="notice">You have no company to survey for. Ask your manager.</div>}
 
       {!offline && (
-        <div className="seg" role="tablist" style={{ alignSelf: 'flex-start' }}>
+        <div className="seg" role="group" aria-label="Survey list" style={{ alignSelf: 'flex-start' }}>
           <button aria-pressed={tab === 'phone'} onClick={() => setTab('phone')}>
             On this phone
           </button>

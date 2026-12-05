@@ -14,8 +14,12 @@
 //  1. one synthetic guard person p-test-guard-<company>, staff number TEST-GUARD-1, name "Test Guard (synthetic)",
 //     active, at the site's branch, no PIN and no face yet (the office sets the PIN in People, as for any guard);
 //  2. their own-view guard sign-in, made by the same guardLoginFor the bulk guard sign-in script uses;
-//  3. published duty shifts at that site's first post for today and the next 6 days, 09:00-18:00 Malaysia time;
-//  4. one audit entry. Anything already there is left as it is, so a second run changes nothing.
+//  3. published duty shifts at that site's first post for today and the next 6 days, 09:00-18:00 Malaysia time,
+//     written as +08:00 times like every other shift (Fauzan, 2 Dec 2026: the first run wrote UTC "Z" times, which
+//     screens show as 01:00-10:00; a later run corrects this guard's existing shifts);
+//  4. each of this guard's shifts excused for a no-show (Fauzan, 2 Dec 2026, "Yes"): the test guard signs in on the
+//     phone but never clocks in, so without this the site's person in charge gets a no-show alert every 5 minutes;
+//  5. one audit entry. Anything already right is left as it is, so a second run changes nothing.
 // Output is one JSON line per step with fixed fields only: never a URL, password, server message or personal data.
 const path = require('node:path');
 const { parseTarget, Refusal, ADMIN, OWNER } = require('../staging-catch-up/catch-up.cjs');
@@ -47,13 +51,28 @@ function records(core, { companyId, site, postId, nowMs }) {
   };
   const user = core.guardLoginFor(person);
   const shifts = days(nowMs).map((date) => {
-    const midnight = Date.parse(`${date}T00:00:00Z`) - MYT_MS;
     return {
       id: `sh-test-guard-${companyId}-${date}`.slice(0, 120), companyId, siteId: site.id, postId, personId: person.id, date,
-      start: new Date(midnight + 9 * 3600_000).toISOString(), end: new Date(midnight + 18 * 3600_000).toISOString(), status: 'published',
+      ...shiftTimes(core, date), status: 'published',
     };
   });
   return { person, user, shifts };
+}
+
+/** 09:00-18:00 Malaysia time on that date, in the +08:00 form every other shift uses. */
+function shiftTimes(core, date) {
+  return { start: core.myt(date, '09:00'), end: core.myt(date, '18:00') };
+}
+
+/** The no-show excuse for one of the test guard's shifts: it closes the alert, as a company's own Excused does. */
+function excuse(core, shift) {
+  return {
+    id: `fu-test-guard-${shift.id}`.slice(0, 120), companyId: shift.companyId, siteId: shift.siteId, postId: shift.postId ?? null,
+    shiftId: shift.id, attendanceId: null, personId: shift.personId, date: shift.date, issue: 'NO_SHOW', kind: 'EXCUSED',
+    at: shift.start, by: 'Staging test guard job', byDesk: 'company',
+    note: 'Synthetic test guard for the guard phone test: no clock-in is expected (staging only).',
+    replacementShiftId: null, replacementPersonId: null, discipline: null,
+  };
 }
 
 function parseArgs(args) {
@@ -138,7 +157,7 @@ async function execute(c, core, PgStore, { company, site: siteArg, lat, lng }, n
     await c.query('SELECT pg_advisory_xact_lock(4177002)');
     const [co] = await q(c, 'SELECT id FROM prima.companies WHERE id = $1 AND id = ANY (prima.visible_companies())', [company]);
     need(co, 'COMPANY_NOT_FOUND');
-    const made = { branch: 0, site: 0, post: 0, person: 0, signIn: 0, shifts: 0 };
+    const made = { branch: 0, site: 0, post: 0, person: 0, signIn: 0, shifts: 0, shiftTimes: 0, excused: 0 };
     let siteId = siteArg;
     if (siteArg === 'new') {
       let [b] = await q(c, 'SELECT id FROM prima.branches WHERE company_id=$1 ORDER BY id LIMIT 1', [company]);
@@ -187,10 +206,24 @@ async function execute(c, core, PgStore, { company, site: siteArg, lat, lng }, n
       await c.query('INSERT INTO prima.shifts (id, company_id, data) VALUES ($1, $2, $3)', [sh.id, company, sh]);
       made.shifts++;
     }
+    // Every shift of this test guard, also from an earlier run: correct the times, then excuse the no-show.
+    const mine = await q(c, "SELECT id, data FROM prima.shifts WHERE company_id=$1 AND data->>'personId'=$2 AND id LIKE 'sh-test-guard-%' ORDER BY id", [company, r.person.id]);
+    for (const row of mine) {
+      const t = shiftTimes(core, row.data.date);
+      if (row.data.start !== t.start || row.data.end !== t.end) {
+        await c.query('UPDATE prima.shifts SET data = data || $2::jsonb WHERE id=$1', [row.id, JSON.stringify(t)]);
+        made.shiftTimes++;
+      }
+      const fu = excuse(core, { ...row.data, ...t });
+      if (!(await q(c, 'SELECT 1 FROM prima.attendance_followups WHERE id=$1', [fu.id])).length) {
+        await c.query('INSERT INTO prima.attendance_followups (id, company_id, data) VALUES ($1, $2, $3)', [fu.id, company, fu]);
+        made.excused++;
+      }
+    }
     if (Object.values(made).some((n) => n > 0)) {
       await new PgStore(c).audit({
         at: core.fromMs(nowMs), actor: 'Staging test guard job', companyId: company, action: 'STAGING_TEST_GUARD', entity: 'person', entityId: r.person.id,
-        summary: `Synthetic test guard ${STAFF_NO} at site ${siteId}: ${made.branch} branch, ${made.site} site, ${made.post} post, ${made.person} person, ${made.signIn} sign-in, ${made.shifts} duty shift(s) 09:00-18:00 (staging only)`,
+        summary: `Synthetic test guard ${STAFF_NO} at site ${siteId}: ${made.branch} branch, ${made.site} site, ${made.post} post, ${made.person} person, ${made.signIn} sign-in, ${made.shifts} duty shift(s) 09:00-18:00, ${made.shiftTimes} shift time(s) corrected, ${made.excused} no-show(s) excused (staging only)`,
       });
     }
     await c.query('COMMIT');
@@ -232,5 +265,5 @@ async function run(args = process.argv.slice(2), env = process.env, deps = defau
   }
 }
 
-module.exports = { run, records, days, parseArgs, testSite, CONFIRM, STAFF_NO };
+module.exports = { run, records, days, parseArgs, testSite, shiftTimes, excuse, CONFIRM, STAFF_NO };
 if (require.main === module) run().then((r) => { if (r.status !== 'done' && r.status !== 'plan_only') process.exitCode = 1; });

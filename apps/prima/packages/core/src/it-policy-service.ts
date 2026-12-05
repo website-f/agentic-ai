@@ -5,7 +5,7 @@
 // and requests, new domains and domain security, and the IP register. One table (prima.it_policy_recs) holds them;
 // each record keeps an append-only history. Records are what IT and the approvers wrote: a ticked box or a saved
 // setting is never proof that Microsoft 365, a registrar or a vendor did anything. Synthetic test data only.
-import { AccessDenied } from './access';
+import { AccessDenied, actsAsCoo } from './access';
 import { BadRequest, NotFound } from './service';
 import type { PrimaService } from './service';
 import type { Store } from './store';
@@ -1050,7 +1050,7 @@ export class ItPolicyService {
   private async webProject(user: User, i: Record<string, unknown>) {
     if (user.integration) throw new AccessDenied('view', '(website requests)');
     const companyId = s(i.companyId, 60);
-    if (!companyId || (!(user.role === 'company_manager' && user.companyIds.includes(companyId)) && !(user.opsTier === 'ceo' || user.opsTier === 'coo')))
+    if (!companyId || (!(user.role === 'company_manager' && user.companyIds.includes(companyId)) && !(user.opsTier === 'ceo' || actsAsCoo(user))))
       throw new AccessDenied('view', '(the head of the company asks for its new website)');
     const kind = i.kind === 'redesign' ? 'redesign' : 'new';
     const owner = (k: string, what: string) => {
@@ -1324,8 +1324,9 @@ export class ItPolicyService {
   async homeItems(user: User) {
     if (user.integration) return [];
     const recs = await this.all().catch(() => [] as ItPolicyRec[]);
-    const items: { tone: 'warn' | 'info' | 'crit'; tag: string; title: string; detail: string; go: { view: 'it' } }[] = [];
-    const go = { view: 'it' as const };
+    const items: { tone: 'warn' | 'info' | 'crit'; tag: string; title: string; detail: string; go: { view: 'it'; tab: string } }[] = [];
+    // Fauzan, 1 Dec 2026: each line opens the IT tab where the work is done.
+    const go = { view: 'it' as const, tab: 'policy' };
     const push = (rs: ItPolicyRec[], tag: string, title: string) => rs.length && items.push({ tone: 'warn', tag, title: `${rs.length} ${title}`, detail: rs.slice(0, 3).map((r) => r.ref).join(', '), go });
     push(recs.filter((r) => r.kind === 'acctReq' && r.status === 'submitted' && r.lineManagerId === user.id), 'Akaun M365', 'account request(s) for you to support');
     if (this.cos(user)) push(recs.filter((r) => r.kind === 'acctReq' && r.status === 'verified' && r.requesterId !== user.id), 'Akaun M365', 'account request(s) for your approval');
@@ -1362,9 +1363,9 @@ export class ItPolicyService {
       ]);
       const rows = itFromHr({ users, accountRequests, onboarding, assets, policyRecs: recs, today });
       const holding = rows.filter((r) => r.kind === 'leave' && r.devices.length);
-      if (holding.length) items.push({ tone: 'crit', tag: 'Leaver', title: `${holding.length} leaver(s) still hold IT devices`, detail: holding.slice(0, 3).map((r) => `${r.name} (${r.devices.length})`).join(', '), go });
+      if (holding.length) items.push({ tone: 'crit', tag: 'Leaver', title: `${holding.length} leaver(s) still hold IT devices`, detail: holding.slice(0, 3).map((r) => `${r.name} (${r.devices.length})`).join(', '), go: { ...go, tab: 'onboarding' } });
       const notStarted = rows.filter((r) => !r.checklist);
-      if (notStarted.length) items.push({ tone: 'warn', tag: 'From HR', title: `${notStarted.length} joiner(s) or leaver(s) from HR with no IT checklist`, detail: notStarted.slice(0, 3).map((r) => `${r.name} (${r.kind === 'join' ? 'joining' : 'leaving'})`).join(', '), go });
+      if (notStarted.length) items.push({ tone: 'warn', tag: 'From HR', title: `${notStarted.length} joiner(s) or leaver(s) from HR with no IT checklist`, detail: notStarted.slice(0, 3).map((r) => `${r.name} (${r.kind === 'join' ? 'joining' : 'leaving'})`).join(', '), go: { ...go, tab: 'onboarding' } });
     }
     if (this.finance(user)) {
       push(recs.filter((r) => r.kind === 'disposal' && r.status === 'disposed' && r.d.writeOff === 'finance_to_record'), 'Hapus kira', 'IT disposal(s): record the write-off');

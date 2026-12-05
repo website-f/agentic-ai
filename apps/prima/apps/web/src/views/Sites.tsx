@@ -9,9 +9,11 @@ import { DataTable, useTableState, type DtColumn, type DtFilter } from '../DataT
 import { SiteVisitsSection } from './Visits';
 import { SiteDutyLogView } from './DutyDevice';
 import { SiteTasksView } from './SiteTasks';
+import { SitePhonesSection } from './SitePhones';
+import { SiteRunbookSection } from './SiteRunbook';
 import { RecordButton, RecordDrawer, useRecordKinds } from './RecordForm';
 import { ImportButton } from './ImportDrawer';
-import { Chip, Drawer, ErrorNotice, Loading, Sev, hhmm, useAction, useLoad } from '../ui';
+import { Chip, Drawer, ErrorNotice, Loading, Sev, hhmm, useAction, useLoad, statusWord } from '../ui';
 import { SHIFT_STATE } from './shared';
 import '../styles/ops.css';
 
@@ -161,7 +163,10 @@ export function Sites({ openSiteId }: { openSiteId?: string }) {
 }
 
 export function SiteDrawer({ siteId, onClose }: { siteId: string; onClose: () => void }) {
-  const { go } = useApp();
+  const { go, me } = useApp();
+  // OPS 5 (Shahirah's test, 30 Nov 2026): an OM could not find where to set site tasks. Operations managers, who set
+  // them, get the section open; others keep it folded. The server still decides who may set a task.
+  const setsTasks = ['om', 'regional', 'ogm', 'ops_director'].includes(me.user.opsTier ?? '');
   const { data, error } = useLoad(() => api.site(siteId), [siteId]);
   return (
     <Drawer title={data?.site.name ?? 'Site'} sub={data ? `${data.site.code} · ${data.site.client}` : undefined} onClose={onClose}>
@@ -191,11 +196,25 @@ export function SiteDrawer({ siteId, onClose }: { siteId: string; onClose: () =>
           <SiteVisitsSection siteId={siteId} />
 
           {/* What the client needs and the tasks the OM sets from it (Fauzan, 6 Nov 2026). */}
-          <details className="op-sec">
+          <details className="op-sec" open={setsTasks} data-site-tasks>
             <summary className="op-sec-head" style={{ cursor: 'pointer' }}>
-              <h3>Client needs and site tasks</h3>
+              <h3>Site tasks for the site device, and client needs</h3>
             </summary>
             <SiteTasksView siteId={siteId} />
+          </details>
+          {/* What CMS does for each kind of alarm, approved by the company manager (Fauzan, 2 Dec 2026; rule CMS-RUNBOOK). */}
+          <details className="op-sec" data-site-runbook-section data-anchor="cms-runbook">
+            <summary className="op-sec-head" style={{ cursor: 'pointer' }}>
+              <h3>CMS runbook: what CMS does for each alarm</h3>
+            </summary>
+            <SiteRunbookSection siteId={siteId} />
+          </details>
+          {/* The site's shared phone and its one-time Prima device code (Fauzan, 30 Nov 2026; rule SITE-DEVICE-LINK). */}
+          <details className="op-sec" data-site-phones>
+            <summary className="op-sec-head" style={{ cursor: 'pointer' }}>
+              <h3>Site phone: set up with a device code</h3>
+            </summary>
+            <SitePhonesSection siteId={siteId} />
           </details>
 
           {/* Post log and gate log from the site's shared device (Fauzan, 6 Nov 2026). */}
@@ -246,7 +265,7 @@ export function SiteDrawer({ siteId, onClose }: { siteId: string; onClose: () =>
                       <Sev s={c.severity} />
                       <span className="op-title">{c.title}</span>
                     </div>
-                    <Chip tone="neutral">{c.status}</Chip>
+                    <Chip tone="neutral">{statusWord(c.status)}</Chip>
                   </div>
                 </button>
               ))}
@@ -269,7 +288,7 @@ export function SiteDrawer({ siteId, onClose }: { siteId: string; onClose: () =>
                     <div className="op-main">
                       <span className="op-title">{p.name}</span>
                       <span className="op-meta">
-                        Pattern {p.shiftStructure} · {p.guardsPerShift} per shift
+                        {p.shiftStructure === 'X' ? `Own hours: ${(p.shiftsPerDay ?? 1) > 1 ? `${p.shiftsPerDay} x ` : ''}${p.shiftHours} h${p.restHours ? `, ${p.restHours} h rest` : ''}` : `Pattern ${p.shiftStructure}`} · {p.guardsPerShift} per shift
                       </span>
                     </div>
                     <RecordButton kind="post" id={p.id} />

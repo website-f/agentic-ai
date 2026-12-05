@@ -7,3 +7,4 @@ coverage/
 !.env.example
 dist-demo/
 artifacts/
+.connections-browser-*/

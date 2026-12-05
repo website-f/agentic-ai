@@ -32,6 +32,8 @@ import {
   sqlWaitsForCodes,
   sqlWorkingDaysAfter,
   sqlSwitchOrderProblem,
+  sqlUploadCsv,
+  sqlUploadReasons,
 } from './sql-posting';
 import type { FinSqlCode, SqlAccountPoster, SqlAttempt, SqlDocType, SqlExceptionKind, SqlPayload, SqlPostedDoc, SqlPostingException, SqlPostingJob } from './sql-posting';
 import { addDays, dateOf } from './time';
@@ -107,7 +109,7 @@ export class FinanceSqlPostingService {
     return sqlPostingInstalled(tx);
   }
   private notInstalled(): never {
-    throw new BadRequest('The SQL Account posting link is not installed in this database yet (module sql-posting-v1, run by the CEO).');
+    throw new BadRequest('The SQL Account posting link is not switched on yet. Ask IT (module sql-posting-v1).');
   }
 
   private async jobsOf(tx: Store, companyId: Id) {
@@ -351,7 +353,7 @@ export class FinanceSqlPostingService {
     const out = { sent: 0, posted: 0, refused: 0, retry: 0, unknown: 0 };
     if (this.opts.enabled && !this.opts.poster && this.opts.connector) return { ...out, off: 'Documents go through the office connector, which collects them every minute.' };
     if (!this.opts.enabled || !this.opts.poster) return { ...out, off: !this.opts.enabled ? 'SQL Account posting is switched off in Prima.' : 'No SQL Account posting adapter is installed.' };
-    if (!(await this.installed())) return { ...out, off: 'The SQL Account posting link is not installed in this database yet.' };
+    if (!(await this.installed())) return { ...out, off: 'The SQL Account posting link is not switched on yet. Ask IT.' };
     if (senderBusy) return { ...out, busy: true };
     senderBusy = true;
     try {
@@ -515,7 +517,7 @@ export class FinanceSqlPostingService {
    */
   async connectorNext(max = 5, companyIds?: Id[]): Promise<{ tasks: SqlConnectorTask[]; off?: string }> {
     if (!this.opts.enabled || !this.opts.connector) return { tasks: [], off: !this.opts.enabled ? 'SQL Account posting is switched off in Prima.' : 'The office connector is not set up on the API.' };
-    if (!(await this.installed())) return { tasks: [], off: 'The SQL Account posting link is not installed in this database yet.' };
+    if (!(await this.installed())) return { tasks: [], off: 'The SQL Account posting link is not switched on yet. Ask IT.' };
     const cap = Math.min(Math.max(Math.floor(max) || 1, 1), 20);
     const waitMs = RULES.financeSqlPosting.value.connectorAnswerMinutes * 60_000;
     const now = Date.parse(this.now());
@@ -741,6 +743,35 @@ export class FinanceSqlPostingService {
     return { checked, failed, raised };
   }
 
+  /**
+   * The upload file (Fauzan, 1 Dec 2026: "Sql we use upload document first in test"): the waiting documents of one type
+   * as a file for SQL Account's own import into the test book. Changes nothing; after the import Finance pastes SQL
+   * Account's listing, and each line carrying a job's reference marks that job posted with its document number.
+   */
+  async uploadFile(user: User, companyId: Id, docType: unknown) {
+    const a = await this.actor(user);
+    if (docType !== 'GL_PV' && docType !== 'AR_PM') throw new BadRequest('Pick payment vouchers or customer payments.');
+    return this.store.transaction(async (tx) => {
+      if (!(await this.installed(tx))) this.notInstalled();
+      const f = await this.desk.row(tx, user, a, typeof companyId === 'string' ? companyId.slice(0, 120) : '');
+      const payloads: SqlPayload[] = [];
+      const skipped: { ourRef: string; amount: number; reasons: string[] }[] = [];
+      for (const j of await this.jobsOf(tx, f.companyId)) {
+        if (j.docType !== docType || (j.status !== 'not_ready' && j.status !== 'ready')) continue;
+        const change = sqlSourceChange(f, j);
+        const payload = sqlRefreshCodes(j, this.fresh(f, j)) ?? j.payload;
+        const reasons = change ? [change] : sqlUploadReasons(f, { ...j, payload });
+        if (reasons.length) skipped.push({ ourRef: j.payload.ourRef, amount: j.payload.amount, reasons });
+        else payloads.push(payload);
+      }
+      payloads.sort((x, y) => x.date.localeCompare(y.date) || x.ourRef.localeCompare(y.ourRef));
+      const book = sqlConfirmedBook(f) ?? 'book';
+      const fileName = `prima-${docType === 'GL_PV' ? 'payment-vouchers' : 'customer-payments'}-${book.replace(/[^A-Za-z0-9-]/g, '')}-${this.today()}.csv`;
+      await this.log(tx, user, f, 'finance.sqlpost.file', `Upload file for SQL Account: ${payloads.length} ${SQL_DOC_LABEL[docType].toLowerCase()} (RM${payloads.reduce((n, p) => n + p.amount, 0).toFixed(2)}); ${skipped.length} left out`);
+      return { fileName, csv: sqlUploadCsv(docType, payloads), included: payloads.length, total: Math.round(payloads.reduce((n, p) => n + p.amount, 0) * 100) / 100, skipped };
+    });
+  }
+
   /** Finance pastes SQL Account's daily document listing when the API cannot list (labelled "from a pasted export"). */
   async pasteListing(user: User, companyId: Id, csv: unknown) {
     const a = await this.actor(user);
@@ -750,13 +781,48 @@ export class FinanceSqlPostingService {
     return this.store.transaction(async (tx) => {
       if (!(await this.installed(tx))) this.notInstalled();
       const f = await this.desk.row(tx, user, a, companyId);
-      const jobs = await this.jobsOf(tx, f.companyId);
+      let jobs = await this.jobsOf(tx, f.companyId);
       let raised = 0;
+      // Uploaded by file: a line carrying a waiting job's reference marks it posted, once and only on an exact match.
+      let uploaded = 0;
+      for (const j of jobs) {
+        if (j.status !== 'not_ready' && j.status !== 'ready') continue;
+        const hits = rows.filter((r) => r.ref === j.payload.ourRef);
+        if (!hits.length) continue;
+        await tx.lock?.('sqlPostings', j.id);
+        const cur = (await tx.get('sqlPostings', j.id))!;
+        if (cur.status !== 'not_ready' && cur.status !== 'ready') continue;
+        const docs = [...new Set(hits.map((h) => h.docNo))];
+        if (docs.length > 1) {
+          if (await this.raise(tx, cur, 'differs', `${cur.payload.ourRef} is in SQL Account ${docs.length} times (${docs.join(', ')}): imported twice? Reverse the extra one, then paste the listing again.`, 'finance', { origin: 'pasted_export', key: `${cur.id}-twice` })) raised += 1;
+          continue;
+        }
+        const h = hits[0];
+        if (h.date !== cur.payload.date || Math.abs(h.amount - cur.payload.amount) >= 0.005) {
+          if (await this.raise(tx, { ...cur, sqlDocNo: h.docNo }, 'differs', `${h.docNo} carries ${cur.payload.ourRef} but shows ${h.date} RM${h.amount.toFixed(2)}; Prima has ${cur.payload.date} RM${cur.payload.amount.toFixed(2)}. Correct it in SQL Account, then paste again.`, 'finance', { origin: 'pasted_export', key: `${cur.id}-${h.docNo}` })) raised += 1;
+          continue;
+        }
+        await tx.update('sqlPostings', cur.id, {
+          status: 'posted',
+          reasons: [],
+          sqlDocNo: h.docNo,
+          sqlDocKey: null,
+          postedAt: this.now(),
+          attempts: [...cur.attempts, { at: this.now(), outcome: 'posted', note: `Uploaded by file; ${h.docNo} found in the pasted SQL Account listing by ${user.name}.` }],
+        });
+        const fNow = cur.sourceKind === 'payment' ? await tx.get('finStatus', f.id) : null;
+        if (fNow)
+          await tx.update('finStatus', f.id, { payments: (fNow.payments ?? []).map((p) => (p.id === cur.sourceId ? { ...p, sqlPost: { docNo: h.docNo, on: this.today() } } : p)) });
+        if (cur.payload.docType === 'GL_PV' && cur.payload.paysSqlDoc)
+          await this.raise(tx, { ...cur, sqlDocNo: h.docNo }, 'knock_off', `${h.docNo} pays ${cur.payload.paysSqlDoc} (${cur.payload.payee} RM${cur.payload.amount.toFixed(2)}): knock off the bill against this voucher in SQL Account by hand.`, 'finance');
+        uploaded += 1;
+      }
+      if (uploaded) jobs = await this.jobsOf(tx, f.companyId);
       for (const h of sqlLookalikes(jobs, rows))
         if (await this.raise(tx, null, 'not_from_prima', `${h.docNo} on ${h.date} RM${h.amount.toFixed(2)} was not posted by Prima but matches a Prima posting: typed by hand as well?`, 'finance', { companyId: f.companyId, key: h.docNo, origin: 'pasted_export' }))
           raised += 1;
-      await this.log(tx, user, f, 'finance.sqlpost.paste', `SQL Account listing pasted (${rows.length} line(s)); ${raised} look-alike(s) listed`);
-      return { lines: rows.length, raised };
+      await this.log(tx, user, f, 'finance.sqlpost.paste', `SQL Account listing pasted (${rows.length} line(s)); ${uploaded} uploaded document(s) matched; ${raised} listed to look at`);
+      return { lines: rows.length, uploaded, raised };
     });
   }
 

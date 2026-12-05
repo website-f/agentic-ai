@@ -9,6 +9,7 @@ import { createRequire } from 'node:module';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { extname, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { openScreen } from './browser-nav.cjs';
 
 const root = resolve(fileURLToPath(new URL('..', import.meta.url)));
 const dist = resolve(root, 'apps/web/dist-demo');
@@ -78,15 +79,7 @@ async function walk(browser, W) {
         await p.waitForTimeout(300);
       } else break;
     }
-    const re = new RegExp(`^\\s*${label}\\s*$`);
-    const vis = p.locator('nav button:visible, nav a:visible').filter({ hasText: re });
-    if (await vis.count()) await vis.first().click();
-    else {
-      await p.locator('nav.tabs button', { hasText: 'More' }).click();
-      await p.waitForTimeout(300);
-      await p.locator('.sheet-item', { hasText: re }).first().evaluate((el) => el.click());
-    }
-    await p.waitForTimeout(1200);
+    await openScreen(p, label, { settle: 1200 });
   };
   const ask = async (from, to, reason) => {
     const open = p.getByRole('button', { name: 'Ask for a time slip' });
@@ -101,6 +94,13 @@ async function walk(browser, W) {
     await p.waitForTimeout(1000);
   };
   const has = async (re) => (await p.getByText(re).count()) > 0;
+  // The current approver sits behind the panel's ? Explain button (Help, since the staff ease recheck).
+  const approverNow = async (re) => {
+    const panel = p.locator('section.panel', { has: p.getByRole('heading', { name: 'Who approves time slips' }) });
+    const explain = panel.getByRole('button', { name: 'Explain' }).first();
+    if ((await explain.getAttribute('aria-expanded')) !== 'true') await explain.click();
+    return (await panel.getByText(re).count()) > 0;
+  };
   const slipsTab = async () => {
     await nav('Staff clock');
     await p.getByRole('button', { name: 'Time slips', exact: true }).click();
@@ -186,7 +186,7 @@ async function walk(browser, W) {
   await p.getByLabel('Reason for the change').fill('Pilot: HR approves for now');
   await p.getByRole('button', { name: /^Change to HR approves/ }).click();
   await p.waitForTimeout(1000);
-  log('HR: setting now HR', await has(/set by PWVSB HR/));
+  log('HR: setting now HR', await approverNow(/set by PWVSB HR/));
   await as('Siti Hajar binti Rosli');
   await nav('Clock');
   log('company staff: approver now HR', await has(/Approved by: HR/));
@@ -202,7 +202,7 @@ async function walk(browser, W) {
   await p.getByLabel('Reason for the change').fill('Back to the default');
   await p.getByRole('button', { name: /^Change to company or department head/ }).click();
   await p.waitForTimeout(1000);
-  log('HR: setting back to head', await has(/the company head \(company staff\) or the department head/));
+  log('HR: setting back to head', await approverNow(/the company head \(company staff\) or the department head/));
   log('no page errors', errs.length === 0);
   // The page's web-font stylesheet is blocked like everything else; it is styling only, not data.
   log('no external calls except the blocked web font (all blocked)', external.every((o) => o === 'https://fonts.googleapis.com' || o === 'https://fonts.gstatic.com'));

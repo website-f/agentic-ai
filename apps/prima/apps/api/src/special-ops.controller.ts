@@ -8,6 +8,11 @@ import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
 import type { Request } from 'express';
 import { AuthGuard, UserId } from './auth';
 import { Db } from './db';
+import { IdentityToken } from './arisha';
+import { PgAiBudget } from './ai-budget';
+import { AzureClockAiModel, ClockAiService, clockAiConfig } from './clock-files-ai';
+import { AssistantAiService, AzureAssistantAiModel, assistantAiConfig } from './assistant-ai';
+import { RULES as CORE_RULES } from '@prima/core';
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -386,6 +391,93 @@ export class SpecialOpsController {
     if (!/^[a-zA-Z]{2,30}$/.test(op)) throw new BadRequestException('Unknown register action');
     if (!b || typeof b !== 'object' || Array.isArray(b)) throw new BadRequestException('Send the details as an object');
     return this.db.asUser(uid, (svc, u) => svc.registerAct(u, op, b));
+  }
+
+  // ---------- Clocking files: GEP, TrackerHero, thumbprint, punch card scans, clocking devices (Fauzan, 2 Dec 2026) ----------
+
+  @Post('clock-files/:op')
+  clockFiles(@UserId() uid: string, @Param('op') op: string, @Body() b: Record<string, unknown>) {
+    if (!/^[a-zA-Z]{2,30}$/.test(op)) throw new BadRequestException('Unknown clocking file action');
+    if (!b || typeof b !== 'object' || Array.isArray(b)) throw new BadRequestException('Send the details as an object');
+    return this.db.asUser(uid, (svc, u) => svc.clockFilesAct(u, op, b));
+  }
+
+  private clockAi?: ClockAiService;
+  private clockAiService(): ClockAiService {
+    if (!this.clockAi) {
+      const cfg = clockAiConfig();
+      const capUsd = CORE_RULES.aiAgentBudget.value.usdPerAgentPerMonth;
+      const token = new IdentityToken();
+      this.clockAi = new ClockAiService(
+        cfg ? { model: new AzureClockAiModel(cfg, (signal) => token.get(signal)), price: cfg.price } : null,
+        {
+          append: async (e) => {
+            await this.db.asUser(e.actorId, async (_svc, _u, store) => {
+              await store.audit({ at: e.at, actor: e.actorId, companyId: null, action: 'clock-files.online', entity: 'clock_files', entityId: e.readId, summary: JSON.stringify({ team: e.team, inputSha256: e.inputSha256, lines: e.lines, unknown: e.unknown, tokensIn: e.tokensIn, tokensOut: e.tokensOut, costUsd: Number(e.costUsd.toFixed(6)), outcome: e.outcome }) });
+            });
+          },
+        },
+        { timeoutMs: 60_000, now: Date.now, capUsd },
+        new PgAiBudget(this.db.pool, capUsd),
+      );
+    }
+    return this.clockAi;
+  }
+
+  private assistantAi?: AssistantAiService;
+  private assistantAiService(): AssistantAiService {
+    if (!this.assistantAi) {
+      const cfg = assistantAiConfig();
+      const capUsd = CORE_RULES.aiAgentBudget.value.usdPerAgentPerMonth;
+      const token = new IdentityToken();
+      this.assistantAi = new AssistantAiService(
+        cfg ? { model: new AzureAssistantAiModel(cfg, (signal) => token.get(signal)), price: cfg.price } : null,
+        {
+          append: async (e) => {
+            await this.db.asUser(e.actorId, async (_svc, _u, store) => {
+              await store.audit({ at: e.at, actor: e.actorId, companyId: null, action: 'assistant.online', entity: 'assistant', entityId: e.readId, summary: JSON.stringify({ team: e.team, inputSha256: e.inputSha256, jobs: e.jobs, fields: e.fields, tokensIn: e.tokensIn, tokensOut: e.tokensOut, costUsd: Number(e.costUsd.toFixed(6)), outcome: e.outcome }) });
+            });
+          },
+        },
+        { timeoutMs: 30_000, now: Date.now, capUsd },
+        new PgAiBudget(this.db.pool, capUsd),
+      );
+    }
+    return this.assistantAi;
+  }
+
+  /**
+   * The Prima helper's online reader (kind 'assistant'): the rules read first as the person; only what they left goes
+   * online, outside any transaction; then the rules run again and the reader's values fill only the gaps, as the
+   * person. Nothing is sent: the person checks the form and presses Send.
+   */
+  @Post('assistant-ai')
+  async assistantOnline(@UserId() uid: string, @Body() b: Record<string, unknown>) {
+    if (!b || typeof b !== 'object' || Array.isArray(b)) throw new BadRequestException('Send the details as an object');
+    const input = { text: b.text, actionId: b.actionId, lang: b.lang };
+    const ai = this.assistantAiService();
+    const prep = await this.db.asUser(uid, async (svc, u) => ({ user: u, prep: await svc.assistant.aiPrep(u, input) }));
+    if (!prep.prep) return { online: 'not-needed' as const };
+    const answer = await ai.read(prep.user, prep.prep.input);
+    if (answer.outcome !== 'used') return { online: answer.outcome };
+    return this.db.asUser(uid, (svc, u) => svc.assistant.aiApply(u, input, prep.prep!.input, answer.raw));
+  }
+
+  /**
+   * The online reader for one clocking file's lines left unread (body { fileId }) or a staff list's numbers left over
+   * (body { companyId, system, unknown }). Three short steps: what to send (a read as the person), the provider call
+   * outside any transaction, then what can be checked is kept (as the person).
+   */
+  @Post('clock-files-ai')
+  async clockFilesAi(@UserId() uid: string, @Body() b: Record<string, unknown>) {
+    if (!b || typeof b !== 'object' || Array.isArray(b)) throw new BadRequestException('Send the details as an object');
+    const ai = this.clockAiService();
+    const prep = await this.db.asUser(uid, async (svc, u) => ({ user: u, prep: await svc.clockFilesAiPrep(u, b) }));
+    if (!prep.prep) return { online: 'not-needed', linesRead: 0, suggested: 0 };
+    const answer = await ai.read(prep.user, prep.prep.input);
+    if (answer.outcome !== 'used') return { online: answer.outcome, linesRead: 0, suggested: 0 };
+    const kept = await this.db.asUser(uid, (svc, u) => svc.clockFilesAiApply(u, b, prep.prep!.input, answer.raw));
+    return { online: 'used', ...kept };
   }
 
   // ---------- Part T: site supplies requests (KBK, PKK Nepal, PKK Local), Min/Max, bulk, uniform record ----------

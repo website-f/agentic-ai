@@ -1,11 +1,14 @@
 import { useState } from 'react';
 import { ArrowRightIcon, CaretDownIcon } from '@phosphor-icons/react';
-import { isGroupLeader, type HomeItem, type HomeLink } from '@prima/core';
+import { HOME_AREA_LABEL, homeAreas, isGroupLeader, type HomeArea, type HomeItem, type HomeLink } from '@prima/core';
+import { savedLang } from '../i18n';
 import { GrowthPanel, iconFor } from './Growth';
 import { ApprovalLimitsPanel, StaffLeaveVcPanel } from './ApprovalLimits';
 import { CashStandInPanel } from './CashStandIn';
 import { ActingPanel, MandatoryLeavePanel } from './FiveGaps';
 import { setFinTarget } from '../finTarget';
+import { setScreenTarget } from '../screenTarget';
+import type { FinTarget } from '../finTarget';
 import { api } from '../api';
 import { forMe, myName } from '../office-access';
 import { useApp } from '../App';
@@ -115,6 +118,7 @@ function GroupedList({
   empty,
   open,
   groupsOpen,
+  byArea = false,
 }: {
   id: string;
   title: string;
@@ -122,11 +126,14 @@ function GroupedList({
   empty: string;
   open: (l: HomeLink) => void;
   groupsOpen: boolean;
+  /** Upstream Figma v2 (2 Dec 2026): a long Monitor list (more than 8) comes in six areas with counts, red ones first. */
+  byArea?: boolean;
 }) {
   const [unfolded, setUnfolded] = useState<Record<string, boolean>>({});
   const folds = useFoldMap(`${id}.areas`, groupsOpen);
   const groups = new Map<string, HomeItem[]>();
-  for (const t of items) groups.set(homeKind(t), [...(groups.get(homeKind(t)) ?? []), t]);
+  if (byArea && items.length > 8) for (const a of homeAreas(items)) groups.set(areaName(a.area), a.items);
+  else for (const t of items) groups.set(homeKind(t), [...(groups.get(homeKind(t)) ?? []), t]);
   const tags = [...groups.keys()];
   const anyOpen = tags.some((t) => folds.isOpen(t));
   return (
@@ -247,7 +254,8 @@ export function HomeView() {
       </div>
     );
   const open = (l: HomeLink) => {
-    if (l.view === 'finance' && l.tab) setFinTarget({ tab: l.tab, section: l.section, companyId: l.companyId });
+    setScreenTarget(l.tab || l.anchor ? { view: l.view, tab: l.tab, anchor: l.anchor } : null);
+    if (l.view === 'finance' && l.tab) setFinTarget({ tab: l.tab as FinTarget['tab'], section: l.section, companyId: l.companyId });
     else if (l.companyId) setCompanyId(l.companyId);
     go({ view: l.view, siteId: l.siteId, personId: l.personId, caseId: l.caseId, tenderId: l.tenderId });
   };
@@ -303,13 +311,24 @@ export function HomeView() {
       {/* P129: every screen is in the side menu's sections; Home keeps the shortcuts only. */}
       {!apps && (menu ?? []).length <= 8 && <AllScreens />}
       {/* Growth for group leadership (Fauzan, 3 Nov 2026): after the decisions and key numbers, before the monitor list. */}
-      {isGroupLeader(me.user) && !companyScoped && <GrowthPanel />}
+      {/* Upstream Figma v2 (2 Dec 2026): growth folds away, one tap to open (closed until opened). */}
+      {isGroupLeader(me.user) && !companyScoped && (
+        <FoldSection
+          id="home.growth"
+          className="home-section"
+          title={L('Pertumbuhan kumpulan', 'Group growth')}
+          defaultOpen={false}
+          summary={L('Nilai kontrak, syif, saluran pelanggan', 'Contract value, shifts, sales pipeline')}
+        >
+          <GrowthPanel />
+        </FoldSection>
+      )}
       {/* P128: the leadership switches fold under one heading (closed until opened), so the dashboard stays short. */}
       {!companyScoped && (me.user.opsTier === 'ceo' || me.user.leadership === 'finance_director') && (
         <FoldSection
           id="home.lead"
           className="home-section"
-          title="Leadership settings"
+          title={L('Tetapan kelulusan', 'Approval settings')}
           defaultOpen={false}
           summary={
             <>
@@ -334,13 +353,18 @@ export function HomeView() {
       <ActingPanel />
       <MandatoryLeavePanel />
       {data.watch ? (
-        <GroupedList id="home.watch" title={data.watchTitle ?? 'Monitor'} items={data.watch} empty="Nothing to watch right now." open={open} groupsOpen={false} />
+        <GroupedList id="home.watch" title={data.watchTitle ?? 'Monitor'} items={data.watch} empty="Nothing to watch right now." open={open} groupsOpen={false} byArea />
       ) : (
         <GroupedList id="home.todo" title={data.todoTitle ?? 'To do now'} items={data.todo} empty="Nothing needs you right now." open={open} groupsOpen />
       )}
     </div>
   );
 }
+
+const L = (ms: string, en: string) => (savedLang() === 'en' ? en : ms);
+
+/** An upstream Home area's name in the chosen language (Figma v2 six areas). */
+const areaName = (area: HomeArea) => (savedLang() === 'en' ? HOME_AREA_LABEL[area].en : HOME_AREA_LABEL[area].ms);
 
 type HomeRow = { kind: 'one'; item: HomeItem } | { kind: 'group'; key: string; tone: HomeItem['tone']; items: HomeItem[] };
 

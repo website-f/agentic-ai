@@ -25,5 +25,5 @@ export function createMetricsSession(owner:string,call:(a:string,i:Record<string
 export const minutes=(v:number|null|undefined)=>v==null?'Unknown':Number.isFinite(v)&&v>=0?`${Number(v.toFixed(2))} min`:'Unknown';
 export const knownFlag=(v:boolean|null)=>v===null?'Unknown':v?'Recorded yes':'Recorded no';
 export const knownCount=(v:number|null)=>v===null?'Unknown':String(v);
-export function knownRate(passed:number,known:number){return known===0?'Unknown — no known outcomes':`${Number((100*passed/known).toFixed(1))}% (${passed}/${known} known outcomes)`}
+export function knownRate(passed:number,known:number){return known===0?'Unknown, no known outcomes':`${Number((100*passed/known).toFixed(1))}% (${passed}/${known} known outcomes)`}
 export function malaysiaReviewTime(value:string){if(!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(value))throw Error('Enter an actual next-review date and time in Malaysia time.');const date=new Date(value+':00+08:00');if(!Number.isFinite(date.getTime())||new Date(date.getTime()+8*3600000).toISOString().slice(0,16)!==value)throw Error('The review date or time is invalid.');return date.toISOString()}

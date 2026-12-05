@@ -1,4 +1,5 @@
 import type { MetricStream } from "./it-workflow-metrics-types";
+import type { KkmAnswers } from "./kkm-tender";
 import type { MetricReceipt } from "./it-workflow-metrics-types";
 import type { MetricTarget } from "./it-workflow-metrics-types";
 import type { MetricCalendar } from "./it-workflow-metrics-types";
@@ -77,7 +78,12 @@ export type IsoDate = string;
 export type IsoDateTime = string;
 
 export type BranchModel = 'A' | 'B' | 'C';
-export type ShiftStructure = 'A' | 'B' | 'C' | 'D' | 'E';
+/**
+ * A-E are the fixed patterns (A 2 x 12 h, B 3 x 8 h, C day 12 h, D night 12 h, E office 9 h). X is the post's own hours
+ * (Fauzan, 3 Dec 2026: "Some guard working 8 hours shift, some 11"; "We have shift for 13 14 16 19"): any shift length up
+ * to 24 hours, the shifts a day and the rest inside each shift, set on the post.
+ */
+export type ShiftStructure = 'A' | 'B' | 'C' | 'D' | 'E' | 'X';
 export type Nationality = 'MY' | 'NP';
 export type Severity = 'P1' | 'P2' | 'P3' | 'P4';
 
@@ -303,6 +309,14 @@ export interface Post {
   name: string;
   shiftStructure: ShiftStructure;
   guardsPerShift: number;
+  /** Pattern X only: hours of each shift, 1 to 24 (13, 14, 16, 19 and so on). */
+  shiftHours?: number | null;
+  /** Pattern X only: shifts a day, back to back (1 to 6). Shifts x hours is at most 24. */
+  shiftsPerDay?: number | null;
+  /** Pattern X only: rest hours inside each shift (0 to 3.5, the v3 roster rulebook). */
+  restHours?: number | null;
+  /** Pattern X only: when the first shift starts (HH:MM), 07:00 when not given. */
+  firstStart?: string | null;
 }
 
 /** 'office' is company staff other than guards and officers: managers, admin executives (Fauzan, 25 Oct 2026). */
@@ -612,7 +626,8 @@ export interface LeaveRequest {
   proofIds: Id[];
   requestedAt: IsoDateTime;
   requestedBy: string;
-  via: 'site_device' | 'company';
+  /** guard_phone: the guard on their own phone, signed in with face and PIN (Fauzan, 2 Dec 2026). */
+  via: 'site_device' | 'company' | 'guard_phone';
   /** cancelled: withdrawn while waiting, or approved leave called off before it started (flow gaps, 28 Nov 2026). */
   status: 'pending' | 'approved' | 'rejected' | 'cancelled';
   decidedBy: string | null;
@@ -624,6 +639,17 @@ export interface LeaveRequest {
   clinic?: string;
   /** The serial printed on the MC; one MC is used once. */
   mcNo?: string;
+  /**
+   * MC check (Fauzan, 30 Nov 2026; rule LEAVE-MC-CHECK): whether the clinic is on HR's MC panel, the flags Prima raised,
+   * and the approver's record of checking the MC with the clinic. Prima never says an MC is genuine by itself.
+   */
+  mcCheck?: {
+    panelSet: boolean;
+    panel: import('./hr-lists').McPanelType | null;
+    flags: ('not_on_panel' | 'long_mc' | 'next_to_rest_day' | 'panel_not_set')[];
+    needsClinicCheck: boolean;
+    checked: { how: 'phone' | 'email' | 'portal' | 'visit'; contact: string; result: 'confirmed' | 'not_confirmed'; note: string; by: string; byId: Id; at: IsoDateTime } | null;
+  };
   /** The staff member's own refused request this one corrects; its MC documents are reused (Arisha review, 3 Nov 2026). */
   correctsId?: Id;
   /** Hospitalisation only: the claim papers and where the claim is (Shahirah, 26 Oct 2026). */
@@ -814,7 +840,9 @@ export type AttendanceFlag =
   | 'NOT_ROSTERED'
   | 'FACE_NOT_MATCHED'
   | 'NO_LIVENESS'
-  | 'NO_FACE_ENROLMENT';
+  | 'NO_FACE_ENROLMENT'
+  /** Taken from an uploaded clocking file (GEP, TrackerHero, thumbprint, punch card or clocking device), not clocked on Prima. */
+  | 'FROM_FILE';
 
 export interface Attendance {
   id: Id;
@@ -945,6 +973,8 @@ export interface EvidencePhoto {
   bodycamId?: string | null;
   /** Proof for a cleaning task check or a cleaning stock check or delivery (Fauzan, 4 Nov 2026). */
   cleaningId?: Id | null;
+  /** The phone's 64-bit difference hash of the frame before the stamp (photo-hash.ts), for the reused photo check. */
+  phash?: string | null;
 }
 
 /**
@@ -1103,7 +1133,8 @@ export interface CaseClientClaim {
   received: { by: string; byId: Id; at: IsoDateTime; docIds: Id[] };
   decided: { by: string; byId: Id; at: IsoDateTime; note: string; amount: number } | null;
   settled: { how: 'paid' | 'credit_note'; ref: string; on: IsoDate; by: string; byId: Id; at: IsoDateTime } | null;
-  recovery: { from: 'insurer' | 'guard' | 'none'; ref: string; amount: number; note: string; consentDocIds: Id[]; by: string; byId: Id; at: IsoDateTime } | null;
+  /** personId and chargeId (3 Dec 2026): the guard picked from the list and the charge HR reviews for the recovery. */
+  recovery: { from: 'insurer' | 'guard' | 'none'; ref: string; amount: number; note: string; consentDocIds: Id[]; personId?: Id; chargeId?: Id; by: string; byId: Id; at: IsoDateTime } | null;
 }
 
 export interface PatrolCheckpoint {
@@ -1122,7 +1153,7 @@ export interface PatrolScan {
   personId: Id;
   at: IsoDateTime;
   /** Patrols are recorded only by tapping a coded NFC tag (Fauzan, 24 Oct 2026). */
-  method: 'NFC';
+  method: 'NFC' | 'FILE';
   /** Chip serial number read from the tag, kept so a copied tag can be spotted later. */
   tagSerial?: string | null;
 }
@@ -1401,6 +1432,8 @@ export interface SocsoClaim {
   witnesses: string;
   /** The incident case this claim belongs to, if any. */
   caseId: Id | null;
+  /** The office safety (OSH) accident report the claim was started from (item 12, 3 Dec 2026): one accident record. */
+  oshIncidentId?: Id | null;
   openedBy: string;
   openedAt: IsoDateTime;
   perkesoRef: string | null;
@@ -1869,14 +1902,29 @@ export interface Tender {
   papers?: TenderPaper[];
   /** The files the bid must carry, each under the name the tender asks for. */
   bidFiles?: TenderBidFile[];
+  /**
+   * What the tender bot read from the papers (Fauzan, 1 Dec 2026), each find with its words, so a person checks it.
+   * Only empty record fields and an empty file list are filled.
+   */
+  botRead?: { at: IsoDateTime; by: string; read: string[]; unread: string[]; filled: string[]; warnings?: string[]; finds: { field: string; value: string; quote: string; paper: string }[] } | null;
   /** What to do on this tender, drafted by the AI agent from the papers or added by the Director Office. */
   checklist?: TenderCheckItem[];
+  /**
+   * KKM guide (Fauzan, 2 Dec 2026, "All four"): the company's own answers for the score estimate, and its own price a
+   * guard a month with the variance the tender gives, for the HIJ check. Each company prices its own; Prima only shows
+   * where the price sits.
+   */
+  kkm?: { answers: KkmAnswers; ourMonthly: number | null; variancePct: number | null; by: string; at: IsoDateTime } | null;
   /** The Director Office Administrator checked the drafted checklist. */
   checklistReview?: { by: string; at: IsoDateTime; note: string; reader: string } | null;
   /** Checks before the bid is lodged: the company's manager, a second manager, then the CEO. */
   verifications?: TenderVerification[];
   /** The bid was lodged; the submission slip is the proof. */
-  submission?: { by: string; at: IsoDateTime; note: string; proofIds: Id[] } | null;
+  /**
+   * The bid as lodged, with the slip. receipt and lodgedAt (Fauzan, 1 Dec 2026): the buyer's receipt or transaction
+   * number and the time it was lodged, checked against the closing time.
+   */
+  submission?: { by: string; at: IsoDateTime; note: string; proofIds: Id[]; receipt?: string; lodgedAt?: IsoDateTime } | null;
   /** Tender record and buyer's mandatory dates (Director Office guide V1.0 section 01 and data list, 11 Oct 2026). */
   record?: TenderRecord;
   /** Who does each protocol step or checklist item, and by when. */
@@ -2204,6 +2252,8 @@ export interface TenderBidFile {
   /** Technical files: the preparer checked every page, header, footer, stamp, letterhead and file properties. */
   confirmedBy?: string | null;
   confirmedAt?: IsoDateTime | null;
+  /** The tender bot put this file in (Fauzan, 1 Dec 2026): a library paper, or a draft made from Prima's records. */
+  made?: { what: string; at: IsoDateTime } | null;
 }
 
 export type TenderPaperKind = 'IKLAN' | 'ARAHAN' | 'TEKNIKAL' | 'KEWANGAN' | 'HARGA' | 'TAKLIMAT' | 'PINDAAN' | 'PENGHANTARAN';
@@ -2297,6 +2347,8 @@ export interface TenderStepDone {
   naConfirmedBy?: string | null;
   naConfirmedAt?: IsoDateTime | null;
   naConfirmNote?: string | null;
+  /** Ticked by Prima from its own records (Fauzan, 1 Dec 2026); never stored, worked out each time it is read. */
+  prima?: boolean;
 }
 
 // ---------- Armed operations (Arms Control monitors, Fauzan 25 Oct 2026) ----------
@@ -2625,6 +2677,8 @@ export interface SiteDispatch {
   replyAt: IsoDateTime | null;
   status: DispatchStatus;
   closed: { at: IsoDateTime; by: string; outcome: DispatchOutcome; note: string; caseId: Id | null } | null;
+  /** The approved site runbook the message stayed within, if the site has one (rule CMS-RUNBOOK). */
+  runbook?: { version: number; event: string } | null;
 }
 
 /**
@@ -3142,6 +3196,8 @@ export interface Quotation {
   costCheck?: import('./quotation-cost').QuotationCostCheck;
   /** Build 6 (Fauzan, 28 Nov 2026): the margin floor at submit or approval; under it the CEO approved. */
   marginFloor?: { floorPct: number; overheadPct: number; marginPct: number | null; needsCeo: boolean; text: string; ceo?: { by: string; at: IsoDateTime; reason: string } };
+  /** The OM's deployment proposal this quotation was made from (Fauzan, 3 Dec 2026: "Yes carry through"). */
+  deployment?: import('./deployment-proposal').CarriedDeployment;
 }
 
 /**
@@ -3264,6 +3320,13 @@ export interface User {
   /** IT department (Fauzan, 27 Oct 2026): 1 IT Manager, 1 IT Lead and 4 IT Executives. */
   itRole?: 'manager' | 'lead' | 'executive';
   /**
+   * The System Developer and Integrator's data loading (Fauzan, 1 Dec 2026: "Make sure it can push in all real data").
+   * He keys in and bulk loads the plain records of every department (IMPORTABLE_KINDS) for the companies he has access
+   * lines to. Set only by the staging office-account step; never by Accounts and Access. It never lets him approve,
+   * pay, sign, or change a salary account, and company master records stay with the CEO and Corporate Admin.
+   */
+  dataLoader?: boolean;
+  /**
    * ACT, Audit, Compliance and Transformation (Fauzan, 2 Nov 2026): 1 Director ('lead', kept for the Arisha pilot
    * record) and 2 teams, each with 1 Auditor and 1 Enforcement officer. Department 'audit'.
    */
@@ -3279,6 +3342,8 @@ export interface User {
   assetRole?: 'director';
   /** D8 (23 Nov 2026): set on the signed-in user only, while an approved delegation line makes them acting Asset Director. Never stored. */
   actingAssetDirector?: { holderName: string; to: IsoDate | null } | null;
+  /** Set at sign-in while this Operations Director or the CEO covers the COO under a delegation line (3 Dec 2026). */
+  actingCoo?: { holderName: string; to: IsoDate | null } | null;
   /** Acting head (Fauzan, 29 Nov 2026): set on the signed-in user only, while a head has named them to act. Never stored. */
   acting?: { lineId: Id; holderId: Id; holderName: string; post: string; to: IsoDate } | null;
   /**
@@ -3506,8 +3571,12 @@ export interface Dataset {
   groupMonthRecs: import('./group-month-service').GmRec[];
   /** Part Z: duty map registers (factoring, school contributions, notices, HRDF, PTPTN, Protégé, welfare fund, Nepal unit, audit, key log, set-up checklist, payback, OM records). */
   dutyRegisterRecs: import('./duty-registers').RegRec[];
+  /** Clocking files (module clocking-files-v1): one row per uploaded GEP, TrackerHero, thumbprint, punch card or clocking device file. */
+  clockFiles: import('./clock-files').ClockFileBatch[];
+  clockNumbers: import('./clock-files').ClockNumbers[];
   /** FWM check gaps (Fauzan, 23 Nov 2026): exit files, absconding cases, quotas and caseload (module fw-gaps-v1). */
   fwGapRecs: import('./fw-gaps').FwGapRec[];
+  fwMedicalClaims: import('./fw-medical').FwMedicalClaim[];
   integrityRecs: import('./integrity').IntegrityRec[];
   /** Part U: stock counts, variance, week closes, adjustments, disposal cases, damage charges, monthly reports. */
   inventoryRecs: import('./inventory-control').InvRec[];
@@ -3757,6 +3826,14 @@ export interface Dataset {
   delegations: Delegation[];
   criticalRoles: CriticalRole[];
   legalHolds: LegalHold[];
+  /** Holds that keep one person's location readings past the keep period (rule LOCATION-HOLD, module location-holds-v1). */
+  locationHolds: LocationHold[];
+  /** Each company's own Facebook, LinkedIn and JobStreet pages for job posts (module company-job-pages-v1). */
+  companyJobPages: CompanyJobPages[];
+  /** The lawyer's versions of PWVSB's financing papers (credit-agreements.ts; module credit-templates-v1). */
+  creditTemplates: (import('./credit-agreements').AgreementVersion & { companyId: Id })[];
+  /** Each site's CMS runbook the company approved (cms-patrol-runbook.ts; module site-runbooks-v1). */
+  siteRunbooks: import('./cms-patrol-runbook').SiteRunbook[];
   legalHoldVersions: LegalHoldVersion[];
   /** Hand-overs between departments (org-links.ts): events, hand-over items, in-app notices, import receipts. */
   orgEvents: import('./org-links').OrgEvent[];
@@ -3832,6 +3909,9 @@ export interface Dataset {
   siteKeys: SiteKey[];
   /** Signed-in computers (Fauzan, 29 Nov 2026; module web-sessions-v1): one line per signed-in browser tab. */
   webSessions: import('./web-sessions').WebSession[];
+  signInChecks: import('./web-sessions').SignInCheck[];
+  /** Site phone sign-in by a Prima device code (Fauzan, 30 Nov 2026; module site-device-links-v1). */
+  siteDeviceLinks: import('./site-device-links').SiteDeviceLink[];
   /** Keep periods for the data and file manager's folders (rule ARCHIVE-KEEP; module archive-keep-v1). One row, id 'keep'. */
   archiveKeep: { id: 'keep'; years: import('./archive').ArchiveKeepYears; by: string; byId: Id; at: IsoDateTime; history: { at: IsoDateTime; by: string; what: string; reason: string }[] }[];
   lostItems: LostItem[];
@@ -3862,6 +3942,7 @@ export interface Dataset {
   siteKits: import('./site-kit').SiteKit[];
   /** Published guard duty plans per site and patrolling officer routes (Fauzan, 4 Nov 2026). */
   dutyPlans: import('./security-plan').DutyPlan[];
+  dutyMarks: import('./security-plan').DutyMark[];
   /** Each guarded site's contract terms for the duty planner: guards per shift, rate per guard-hour (Fauzan, 4 Nov 2026). */
   guardTerms: import('./security-plan').GuardTerms[];
   personLinks: PersonLink[];
@@ -4420,6 +4501,11 @@ export interface ClientAccount {
     /** What will be done about a complaint. */
     action: string;
   }[];
+  /**
+   * Audit fix 2 (Fauzan, 1 Dec 2026, OPS-7): a month's invoice waits for the client's signed slip; the COO may let one
+   * month's invoice go without it, with a reason.
+   */
+  slipWaivers?: { period: string; reason: string; by: string; byId: Id; at: IsoDateTime }[];
   /** When offboarding started (Client CRM), to count clients lost in a period. */
   offboardedAt?: IsoDateTime | null;
   /** The client's signed orders for hours above the contract (profit controls, Fauzan 28 Nov 2026). */
@@ -4852,6 +4938,13 @@ export interface ContractPost {
   rate: number;
   /** Method 2 only: contracted hours a month per guard position. */
   contractedHours?: number;
+  /**
+   * Hours by weekday, Sunday first (HR addendum v3.0, 23 Oct 2026; gap list fix 6, 3 Dec 2026): a post covered 12 hours
+   * on weekdays, 5 on Saturday and none on Sunday. Methods 1 and 3 bill these hours instead of the same hours every day.
+   */
+  hoursByWeekday?: number[] | null;
+  /** Only these dates are covered (a school calendar, selected days). Billed on the actual dates, under Methods 1 and 3. */
+  onlyDates?: IsoDate[] | null;
 }
 
 export interface ContractVersion {
@@ -5000,7 +5093,8 @@ export interface ConfidentialityAck {
 export interface ItRentalBill {
   /** Derived only; original stored bill remains unchanged. */
   originalBillId?: string; correctionReplacementId?: string; rentalCorrectionState?: 'current'|'replacement'|'unverified';
-  source?: "configured_rates"|"historical_record";
+  /** buying_price: rent from the device's buying price (rule IT-RENT-PRICE, Fauzan 2 Dec 2026). */
+  source?: "configured_rates"|"historical_record"|"buying_price";
   currency?: "MYR";
   rateId?: string|null; rateVersion?:number|null; rateEffectiveOn?:string|null;
   assetSnapshot?: {id:string;tag:string;kind:ItAssetKind;ownerId:string;status:string;version:string}[];
@@ -5009,7 +5103,7 @@ export interface ItRentalBill {
   companyId: Id;
   /** YYYY-MM */
   period: string;
-  lines: { kind: ItAssetKind; count: number; rate: number; amount: number }[];
+  lines: { kind: ItAssetKind; count: number; rate: number; amount: number; basis?: 'buying_price' | 'no_price' }[];
   total: number;
   invoiceRef: string;
   issuedBy: string;
@@ -5636,6 +5730,8 @@ export interface FinStatus {
   /** Intercompany month-end balances, kept on PWVSB's row for the whole group (Fauzan, 2 Nov 2026). */
   intercompany?: import('./finance-intercompany').FinIcEntry[];
   icExplained?: import('./finance-intercompany').FinIcExplain[];
+  /** Shared patrol officer recharges recorded from the split, on the home company's row (item 11, Fauzan 3 Dec 2026). */
+  sharedOfficerRecharges?: { period: string; officerId: Id; officerName: string; fromCompanyId: Id; toCompanyId: Id; guards: number; pct: number; amount: number; basis: string; sqlRef: string; sign: FinSign }[];
   /** 13-week cash forecast: Finance's own lines and the weekly reviews (Fauzan, 2 Nov 2026). */
   cash13?: import('./finance-forecast13').FinCash13Line[];
   cash13Reviews?: (FinSign & { lowest: number; firstShortWeek: number | null })[];
@@ -5653,7 +5749,8 @@ export interface FinStatus {
   /** B2: the CEO's cash stand-in for the Finance Director (group row only). */
   cashStandIn?: import('./cash-stand-in').CashStandIn;
   /** B3: the CEO's switch for the Vice Chairman's consent on office staff leave (group row only). Last entry in force; default on. */
-  staffLeaveVcConsent?: { on: boolean; reason: string; by: string; byId: Id; at: IsoDateTime }[];
+  /** scope (audit fix H3, 1 Dec 2026): 'unpaid' sends only unpaid leave to the Vice Chairman; missing means all leave. */
+  staffLeaveVcConsent?: { on: boolean; scope?: 'all' | 'unpaid'; reason: string; by: string; byId: Id; at: IsoDateTime }[];
   /** Every change to this company's management fees, with the reason, who and when. Append-only. */
   managementFeeLog?: ManagementFeeChange[];
 }
@@ -5690,6 +5787,8 @@ export type JaPaper = 'PLKS' | 'PASSPORT' | 'FOMEMA' | 'FWIG' | 'SPIKPA' | 'KDN_
 /** One foreign worker as the JA app holds them: papers with expiry dates, status and where they are. */
 export interface JaWorker {
   staffNo: string;
+  /** The number JA sent, when it was a JA number matched through the guard's numbers file (plan step 3, 2 Dec 2026). */
+  jaNo?: string;
   name: string;
   nationality: string;
   status: 'active' | 'home_leave' | 'exit_pending' | 'exited' | 'absconded' | 'other';
@@ -6646,6 +6745,16 @@ export interface StockItem {
    * Manager; null or missing means not linked.
    */
   itemSkuId?: Id | null;
+  /**
+   * SQL Account's units (Fauzan, 2 Dec 2026, the "Stock Qty Balance with Multi-UOM" report): onHand is always in the
+   * base unit `uom` (S.UOM, UNIT when missing); `multiUom` is the bigger unit and `multiRate` how many base units it
+   * holds (BULK x12 = 72 UNIT). Missing means the item has one unit only. Kept by the Procurement executive.
+   */
+  uom?: string | null;
+  multiUom?: string | null;
+  multiRate?: number | null;
+  /** The brand on the KBK form (Jenama), e.g. EVERCLEAN; missing means not recorded. */
+  brand?: string | null;
 }
 
 /**
@@ -7020,14 +7129,14 @@ export interface VacancyAdvertEvent {
   at: IsoDateTime;
   by: string;
   byId: Id;
-  action: 'draft' | 'edit' | 'submit' | 'approve' | 'return' | 'record_posted' | 'withdraw';
+  action: 'draft' | 'edit' | 'submit' | 'approve' | 'return' | 'record_posted' | 'withdraw' | 'auto_post';
   version: number;
   note: string;
 }
 
 /**
  * A job advert (rule HR-JOB-ADVERT): drafted, checked by a person, approved by someone other than the writer of the
- * current wording, then held because social publishing is switched off. HR may record a post made by hand.
+ * current wording, then sent by itself to connected Facebook and LinkedIn pages. HR may record a post made by hand.
  */
 export interface VacancyAdvert {
   version: number;
@@ -7046,11 +7155,20 @@ export interface VacancyAdvert {
   status: 'draft' | 'waiting_approval' | 'approved' | 'withdrawn';
   approved: { by: string; byId: Id; at: IsoDateTime; note: string; version: number; hash: string } | null;
   /**
-   * Automatic posting (Fauzan, 5 Nov 2026: an approved post goes out by itself once the account is connected). One
-   * entry per chosen channel, made on approval. 'waiting_connection' until that channel is connected and checked;
-   * only a connected publisher may set 'posted', with the link the channel returns.
+   * Automatic posting (Fauzan, 5 Nov 2026: an approved post goes out by itself once the account is connected; switched
+   * on 2 Dec 2026). One entry per chosen channel, made on approval. 'waiting_connection' until that page is connected;
+   * only the live publisher sets 'posted', with the link the channel returns, or 'failed' with a short reason.
    */
-  outbox?: { channel: VacancyAdvert['channels'][number]; status: 'waiting_connection' | 'posted' | 'failed'; version: number; hash: string; at: IsoDateTime; link: string | null }[];
+  outbox?: {
+    channel: VacancyAdvert['channels'][number];
+    /** 'sending' while Prima calls the page; 'unknown' when the page gave no clear answer (a person checks the page). */
+    status: 'waiting_connection' | 'sending' | 'posted' | 'failed' | 'unknown';
+    version: number;
+    hash: string;
+    at: IsoDateTime;
+    link: string | null;
+    error?: string | null;
+  }[];
   /** Posts HR says it made by hand; Prima has not checked them. */
   manualPosts: {
     /** A connected-type channel (with its link), or a place with no link (Fauzan, 5 Nov 2026). */
@@ -7079,6 +7197,8 @@ export interface StaffMovementStep {
   note: string;
   /** The CEO standing in for the HR Director or Vice Chairman during the pilot. */
   standIn?: boolean;
+  /** Batch 2 (1 Dec 2026): the Vice Chairman's answer recorded by the CoS, the Deputy or HR. */
+  recorded?: import('./board-answer').BoardRecord;
 }
 
 /**
@@ -8627,6 +8747,43 @@ export interface LegalHold {
   released: { by: string; byId: Id; at: IsoDateTime } | null;
 }
 
+/**
+ * A hold on one person's location readings for a date range (Fauzan, 1 Dec 2026; rule LOCATION-HOLD): the daily clean-up
+ * keeps those readings until the hold is released with a reason. Kept under the person's company.
+ */
+/**
+ * A company's own job pages (Fauzan, 2 Dec 2026: "Job post. Let company head link its facebook, linkedin and
+ * jobstreet"). Set by the company head; one row per company (id = companyId). Prima keeps the page links only, never a
+ * password or a token: the company head posts from the company's own signed-in account.
+ */
+export interface CompanyJobPages {
+  id: Id;
+  companyId: Id;
+  facebook: string | null;
+  linkedin: string | null;
+  jobstreet: string | null;
+  by: string;
+  byId: Id;
+  at: IsoDateTime;
+  reason: string;
+  history: { facebook: string | null; linkedin: string | null; jobstreet: string | null; by: string; at: IsoDateTime; reason: string }[];
+}
+
+export interface LocationHold {
+  id: Id;
+  companyId: Id;
+  personId: Id;
+  /** Name and staff number when the hold was placed, so the list reads without opening the HR file. */
+  personLabel: string;
+  from: IsoDate;
+  to: IsoDate;
+  reason: string;
+  by: string;
+  byId: Id;
+  at: IsoDateTime;
+  released: { by: string; byId: Id; at: IsoDateTime; reason: string } | null;
+}
+
 /** The content of a held record just before a change, kept by the database (append only; legal wall reads). */
 export interface LegalHoldVersion {
   id: Id;
@@ -8776,10 +8933,18 @@ export interface ManagementFee {
  */
 export interface JaPaySummary {
   staffNo: string;
+  /** The number JA sent, when it was a JA number matched through the guard's numbers file (plan step 3, 2 Dec 2026). */
+  jaNo?: string;
   period: string;
   basic: number;
   otHours: number;
+  /** All overtime-type pay added together (normal and extra overtime, rest-day, public holiday and 31st-day pay). */
   otPay: number;
+  /**
+   * Each kind of pay above basic as JA paid it (Fauzan, 3 Dec 2026: "Why there is only 3 type of pay for guard?"), so a
+   * guard's pay shows every type rather than one overtime total. Missing on lines saved before this was kept.
+   */
+  payLines?: { kind: string; amount: number }[];
   allowances: number;
   deductions: { kind: string; amount: number }[];
   gross: number;
@@ -9471,6 +9636,10 @@ export interface TenderWatchFind {
   link: string | null;
   page: string;
   word: string;
+  /** The tender documents the notice page links to, found by the watcher (links only, never the files). */
+  docs?: { name: string; url: string }[];
+  /** The public PDF papers the watcher fetched and read (text only, never the file); they start the brief when recorded. */
+  papers?: { name: string; url: string; text: string | null }[];
   foundAt: IsoDateTime;
   /** NEW = waiting for Marketing; RECORDED = put on the opportunities list; NOT_FOR_US = dropped with a reason. */
   state: 'NEW' | 'RECORDED' | 'NOT_FOR_US';
@@ -9496,6 +9665,80 @@ export interface TenderOpportunity {
   foundBy: string;
   foundAt: IsoDateTime;
   entries: TenderOpportunityEntry[];
+  /**
+   * The Director Office's tender brief (Fauzan, 1 Dec 2026: "Let director office find tender using tender watcher bot.
+   * Then create a checklist from tender instruction she opened. Then give to every company. To choose what to enter or
+   * not"; "We do like tenderdirect.com that give tender info to anyone who subscribed"). The same notice and checklist
+   * go to every company at once; no company's bid is in it.
+   */
+  brief?: TenderOpportunityBrief;
+  /** Companies that said they are not entering, with the reason, so the Director Office takes the answer back. */
+  passes?: TenderOpportunityPass[];
+  /** Where to get the tender papers: the document links the watcher found on the notice (links only). */
+  docLinks?: { name: string; url: string }[];
+}
+
+/** One tender paper the Director Office read for the brief. Only its readable text is kept, never the file. */
+export interface TenderBriefPaper {
+  name: string;
+  kind: TenderPaperKind;
+  /** The readable text, kept so the checklist can be drafted again when another paper is added (null: not readable). */
+  text: string | null;
+  by: string;
+  at: IsoDateTime;
+}
+
+export interface TenderOpportunityBrief {
+  papers: TenderBriefPaper[];
+  checklist: TenderCheckItem[];
+  /** The reader that drafted the checklist, and which papers it could read. */
+  reader: string | null;
+  review: { by: string; at: IsoDateTime; note: string } | null;
+  /** Shared with every company; nothing in the brief changes after this. */
+  shared: { by: string; byId: Id; at: IsoDateTime; note: string } | null;
+  /** The tender's facts from its papers, the buyer's budget included (Fauzan, 1 Dec 2026: "With budget"). */
+  facts?: TenderBriefFacts | null;
+}
+
+/**
+ * Facts the Director Office reads from the tender papers. The budget is the buyer's own published figure, never a price
+ * of ours: each company works out its own price behind the bid wall.
+ */
+export interface TenderBriefFacts {
+  /** The buyer's budget or indicative value for the whole term, RM; null when the papers give none. */
+  budgetTotal: number | null;
+  /** Where the figure is, e.g. "Iklan, para 3" or "Jadual harga, anggaran jabatan". */
+  budgetSource: string;
+  /**
+   * The ceiling and floor prices the tender itself gives (Fauzan, 1 Dec 2026: "estimate ceiling and floor price given by
+   * tender already"), in the unit the tender uses; null when the papers give none. The buyer's figures, never ours.
+   */
+  ceilingPrice: number | null;
+  floorPrice: number | null;
+  /** The unit of the ceiling and floor, e.g. "RM per guard per month". */
+  priceUnit: string;
+  contractMonths: number | null;
+  dayPosts: number | null;
+  nightPosts: number | null;
+  shiftHours: number | null;
+  /** Closing time, 'HH:MM' MYT. */
+  closesAt: string;
+  briefingOn: IsoDate | null;
+  briefingMandatory: boolean;
+  siteVisitOn: IsoDate | null;
+  siteVisitMandatory: boolean;
+  docsBy: IsoDate | null;
+  mofCodes: string[];
+  kdnArea: string;
+  bumiputeraOnly: boolean | null;
+}
+
+export interface TenderOpportunityPass {
+  companyId: Id;
+  userId: Id;
+  by: string;
+  at: IsoDateTime;
+  reason: string;
 }
 
 /**

@@ -20,6 +20,8 @@ import type { Person } from "./types";
 import type { Shift } from "./types";
 import type { Site } from "./types";
 import type { User } from "./types";
+import { coverageFor, isDuty } from "./roster-engine";
+import type { SiteCoverageRow } from "./roster-records";
 
 
 export type DutyKind = 'handover' | 'patrol' | 'post' | 'meal' | 'log' | 'visit' | 'travel' | 'lunch';
@@ -350,6 +352,11 @@ export function planPosts(input: {
   /** Rostered guards' records and credentials, to flag the contract's own guard rules. */
   guards?: Person[];
   credentials?: Credential[];
+  /**
+   * The site's break plan from the monthly roster, used only with the client's written permission (Fauzan, 13 Nov 2026
+   * L2: IKEA breaks are paid by IKEA). Without it the planner keeps its own meal breaks.
+   */
+  breaks?: { minutesPerShift: number; maxSegmentMinutes: number; paid: boolean } | null;
 }): { tasks: DutyTask[]; warnings: string[] } {
   const R = DUTY_RULES;
   const every = input.site.patrolIntervalMin ?? RULES.patrolGapMin.value;
@@ -388,7 +395,15 @@ export function planPosts(input: {
     // Rounds: one guard each time, in turns; a lone guard locks the post while on a round.
     const rounds: number[] = [];
     for (let t = R.firstRoundAfterMin; t + roundMin <= len - R.handoverMin; t += every) rounds.push(t);
-    const meals = len >= 11 * 60 ? [Math.round(len / 3), Math.round((2 * len) / 3)] : len >= 6 * 60 ? [Math.round(len / 2)] : [];
+    const B = input.breaks && input.breaks.minutesPerShift > 0 && input.breaks.maxSegmentMinutes > 0 ? input.breaks : null;
+    // Roster break plan: the shift's break minutes in pieces no longer than the plan allows, spread over the shift.
+    const pieces: number[] = [];
+    if (B) for (let left = B.minutesPerShift; left > 0; left -= Math.min(left, B.maxSegmentMinutes)) pieces.push(Math.min(left, B.maxSegmentMinutes));
+    const meals = B
+      ? pieces.map((_, i) => Math.round((len * (i + 1)) / (pieces.length + 1)))
+      : len >= 11 * 60 ? [Math.round(len / 3), Math.round((2 * len) / 3)] : len >= 6 * 60 ? [Math.round(len / 2)] : [];
+    // Breaks already placed for other guards on this post: two never go at once, so the post is never empty.
+    const away: [number, number][] = [];
     filled.forEach((s, gi) => {
       const who = s.personId!;
       const busy: [number, number, DutyKind, string][] = [];
@@ -407,9 +422,12 @@ export function planPosts(input: {
       }
       for (const [mi, m] of meals.entries()) {
         // Staggered: each guard on the post eats at a different time so the post is never empty.
-        let at = m + gi * R.mealMin;
-        while (busy.some(([a, b]) => at < b && at + R.mealMin > a)) at += 5;
-        if (at + R.mealMin <= len - R.handoverMin) busy.push([at, at + R.mealMin, 'meal', filled.length > 1 ? `Meal break ${mi + 1} (in turns)` : `Meal break ${mi + 1} (at the post: no relief)`]);
+        const dur = B ? pieces[mi] : R.mealMin;
+        let at = m + gi * dur;
+        while (busy.some(([a, b]) => at < b && at + dur > a) || (filled.length > 1 && away.some(([a, b]) => at < b && at + dur > a))) at += 5;
+        away.push([at, at + dur]);
+        const label = B ? `Break ${mi + 1} (${B.paid ? 'paid' : 'unpaid'}${filled.length > 1 ? ', in turns' : ''})` : filled.length > 1 ? `Meal break ${mi + 1} (in turns)` : `Meal break ${mi + 1} (at the post: no relief)`;
+        if (at + dur <= len - R.handoverMin) busy.push([at, at + dur, 'meal', label]);
       }
       for (let t = R.logEveryMin; t < len - R.handoverMin; t += R.logEveryMin) {
         let at = t;
@@ -530,6 +548,94 @@ export function planRoute(input: {
   return { tasks, warnings };
 }
 
+// ----------------------------------------------------------------------------------------------------------------------
+// Work run in Prima (Fauzan, 3 Dec 2026: "Work run in prima need to be ready"; "Make it at all sites not just pilot").
+// The duty plan is made from the published monthly roster; each guard marks their own duties on their phone.
+// ----------------------------------------------------------------------------------------------------------------------
+
+/**
+ * Reads a table from an optional database module (guard-roster-v1, duty-marks-v1) as empty until the module is
+ * installed, so the duty plan and the guard phone keep working without it.
+ */
+async function optionalRows<T>(read: Promise<T[]>): Promise<T[]> {
+  try {
+    return await read;
+  } catch (e) {
+    if (e instanceof BadRequest && /not switched on yet/.test(e.message)) return [];
+    throw e;
+  }
+}
+
+/** A guard's mark on one duty of a published plan: written once on their own phone, never changed. */
+export interface DutyMark {
+  /** dmk-<task id> */
+  id: Id;
+  companyId: Id;
+  siteId: Id;
+  planId: Id;
+  taskId: Id;
+  personId: Id;
+  date: IsoDate;
+  kind: DutyKind;
+  title: string;
+  plannedStart: IsoDateTime;
+  plannedEnd: IsoDateTime;
+  result: 'done' | 'not_done';
+  /** Required when not done. */
+  note: string;
+  /** Server time of the mark. */
+  at: IsoDateTime;
+  late: boolean;
+}
+
+export type DutyRunState = 'done' | 'late' | 'not_done' | 'missed' | 'now' | 'to_come';
+export const DUTY_RUN_LABEL: Record<DutyRunState, string> = {
+  done: 'Done',
+  late: 'Done late',
+  not_done: 'Not done (reason given)',
+  missed: 'Missed',
+  now: 'Due now',
+  to_come: 'To come',
+};
+
+/** Where a planned duty stands at a moment: marked, open for a mark, or missed. */
+export function dutyRunState(task: Pick<DutyTask, 'start' | 'end'>, mark: Pick<DutyMark, 'result' | 'late'> | null | undefined, nowMs: number): DutyRunState {
+  const r = RULES.dutyRun.value;
+  if (mark) return mark.result === 'not_done' ? 'not_done' : mark.late ? 'late' : 'done';
+  if (nowMs > toMs(task.end) + r.closeAfterMin * 60_000) return 'missed';
+  if (nowMs >= toMs(task.start) - r.openBeforeMin * 60_000) return 'now';
+  return 'to_come';
+}
+
+/** Whether a mark may be made now, and whether it is late. */
+export function dutyMarkWindow(task: Pick<DutyTask, 'start' | 'end'>, nowMs: number): { open: boolean; late: boolean; reason: string | null } {
+  const r = RULES.dutyRun.value;
+  if (nowMs < toMs(task.start) - r.openBeforeMin * 60_000) return { open: false, late: false, reason: `This duty opens ${r.openBeforeMin} minutes before it starts.` };
+  if (nowMs > toMs(task.end) + r.closeAfterMin * 60_000) return { open: false, late: true, reason: 'This duty closed: it shows as missed. Tell your OM.' };
+  return { open: true, late: nowMs > toMs(task.end) + r.lateAfterMin * 60_000, reason: null };
+}
+
+/**
+ * Duties from the published monthly roster (Part O) as shifts for the planner and the guard's phone: one per duty day
+ * with planned times. A site with no published roster for the month keeps the older shift list.
+ */
+export async function publishedRosterShifts(store: Store, filter: { companyId: Id; siteId?: Id; personId?: Id; dates: IsoDate[] }): Promise<Shift[]> {
+  const versions = (await optionalRows(store.list('rosterVersions', { companyId: filter.companyId }))).filter((v) => v.status === 'published' && (!filter.siteId || v.siteId === filter.siteId));
+  if (!versions.length) return [];
+  const ids = new Set(versions.map((v) => v.id));
+  const days = (await optionalRows(store.list('rosterDays', { companyId: filter.companyId }))).filter(
+    (d) => ids.has(d.rosterVersionId) && !d.removed && filter.dates.includes(d.date) && (!filter.siteId || d.siteId === filter.siteId) && (!filter.personId || d.personId === filter.personId),
+  );
+  return days
+    .filter((d) => isDuty(d.planned) && d.plannedStart && d.plannedEnd)
+    .map((d) => ({ id: d.id, companyId: d.companyId, siteId: d.siteId, postId: d.postId ?? `roster-${d.siteId}`, personId: d.personId, date: d.date, start: d.plannedStart!, end: d.plannedEnd!, status: 'published' as const }));
+}
+
+/** Whether a site has a published monthly roster covering the month of a date. */
+async function rosterMonthPublished(store: Store, companyId: Id, siteId: Id, date: IsoDate): Promise<boolean> {
+  return (await optionalRows(store.list('rosterVersions', { companyId }))).some((v) => v.siteId === siteId && v.month === date.slice(0, 7) && v.status === 'published');
+}
+
 export class SecurityPlanService {
   constructor(
     private store: Store,
@@ -542,8 +648,15 @@ export class SecurityPlanService {
   }
 
   private async postInput(siteId: Id, date: IsoDate, site: Site) {
-    const shifts = (await this.store.list('shifts', { siteId })).filter((s) => s.date === date);
+    // The published monthly roster wins; a site with none for the month keeps the older shift list.
+    const fromRoster = await rosterMonthPublished(this.store, site.companyId, siteId, date);
+    const shifts = fromRoster
+      ? await publishedRosterShifts(this.store, { companyId: site.companyId, siteId, dates: [date] })
+      : (await this.store.list('shifts', { siteId })).filter((s) => s.date === date);
+    const cov = fromRoster ? coverageFor((await optionalRows(this.store.list('siteCoverage', { siteId }))) as SiteCoverageRow[], siteId, date) : null;
+    const breaks = cov && cov.breakPermissionRef && (cov as SiteCoverageRow).breakPlan ? (cov as SiteCoverageRow).breakPlan : null;
     const posts = (await this.store.list('posts', { siteId })).map((p) => ({ id: p.id, name: p.name, guardsPerShift: p.guardsPerShift }));
+    if (fromRoster && shifts.some((s) => s.postId === `roster-${siteId}`)) posts.push({ id: `roster-${siteId}`, name: 'Site post', guardsPerShift: 1 });
     const checkpoints = (await this.store.list('checkpoints', { siteId })).length;
     const all = await this.store.list('people', { companyId: site.companyId });
     const people = new Map(all.map((p) => [p.id, p.name]));
@@ -551,8 +664,11 @@ export class SecurityPlanService {
     const guards = all.filter((p) => onRoster.has(p.id));
     const credentials = guards.length ? (await this.store.list('credentials', { companyId: site.companyId })).filter((c) => onRoster.has(c.personId)) : [];
     const terms = (await this.store.get('guardTerms', `gterms-${siteId}`)) ?? null;
-    const basis = shifts.map((s) => `${s.id}:${s.personId ?? '-'}`).sort().join(',') + (terms ? `|terms v${terms.version}` : '');
-    return { shifts, posts, checkpoints, names: people, basis, terms, guards, credentials };
+    const basis =
+      shifts.map((s) => `${s.id}:${s.personId ?? '-'}${fromRoster ? `:${s.start}:${s.end}` : ''}`).sort().join(',') +
+      (terms ? `|terms v${terms.version}` : '') +
+      (breaks ? `|breaks ${breaks.minutesPerShift}/${breaks.maxSegmentMinutes}/${breaks.paid ? 'paid' : 'unpaid'}` : '');
+    return { shifts, posts, checkpoints, names: people, basis, terms, guards, credentials, breaks: breaks ? { minutesPerShift: breaks.minutesPerShift, maxSegmentMinutes: breaks.maxSegmentMinutes, paid: breaks.paid } : null, fromRoster };
   }
 
   /** The site's guard duties for a date: the published plan if any (and whether the roster changed since), else a preview. */
@@ -565,10 +681,23 @@ export class SecurityPlanService {
     const inp = await this.postInput(siteId, date, site);
     const saved = await this.store.get('dutyPlans', `duty-${siteId}-${date}`);
     const preview = planPosts({ site, date, ...inp });
+    // How the published plan is going: each duty's mark by the guard, or due, missed, to come.
+    const nowMs = toMs(this.clock());
+    const marks = saved ? new Map((await optionalRows(this.store.list('dutyMarks', { siteId }))).filter((m) => m.planId === saved.id).map((m) => [m.taskId, m])) : new Map<Id, DutyMark>();
+    const run = saved
+      ? saved.tasks.map((t) => {
+          const m = marks.get(t.id) ?? null;
+          return { taskId: t.id, state: dutyRunState(t, m, nowMs), at: m?.at ?? null, note: m?.note ?? '' };
+        })
+      : [];
+    const count = (st: DutyRunState) => run.filter((r) => r.state === st).length;
     return {
       site: { id: site.id, name: site.name, client: site.client, armed: site.armed, patrolEvery: site.patrolIntervalMin ?? RULES.patrolGapMin.value, checkpoints: inp.checkpoints },
       access,
       date,
+      source: inp.fromRoster ? ('monthly_roster' as const) : ('shifts' as const),
+      run,
+      runTotals: { done: count('done'), late: count('late'), notDone: count('not_done'), missed: count('missed'), now: count('now'), toCome: count('to_come') },
       saved: saved ?? null,
       outOfDate: !!saved && saved.basis !== inp.basis,
       preview,
@@ -624,7 +753,17 @@ export class SecurityPlanService {
       const out = planPosts({ site, date, ...inp });
       const id = `duty-${siteId}-${date}`;
       const cur = await tx.get('dutyPlans', id);
-      const row: DutyPlan = { id, companyId: site.companyId, kind: 'post', siteId, officerId: null, date, status: 'published', tasks: out.tasks, warnings: out.warnings, basis: inp.basis, publishedAt: now, publishedBy: user.name };
+      // Publishing again keeps every duty a guard already marked; that guard's new plan starts after their last mark.
+      let tasks = out.tasks;
+      if (cur) {
+        const marked = new Set((await optionalRows(tx.list('dutyMarks', { siteId }))).filter((m) => m.planId === id).map((m) => m.taskId));
+        const kept = cur.tasks.filter((t) => marked.has(t.id));
+        const lastEnd = new Map<Id, string>();
+        for (const t of kept) if ((lastEnd.get(t.who) ?? '') < t.end) lastEnd.set(t.who, t.end);
+        const keptIds = new Set(kept.map((t) => t.id));
+        tasks = [...kept, ...out.tasks.filter((t) => !keptIds.has(t.id) && (!lastEnd.has(t.who) || toMs(t.start) >= toMs(lastEnd.get(t.who)!)))].sort((a, b) => a.who.localeCompare(b.who) || a.start.localeCompare(b.start));
+      }
+      const row: DutyPlan = { id, companyId: site.companyId, kind: 'post', siteId, officerId: null, date, status: 'published', tasks, warnings: out.warnings, basis: inp.basis, publishedAt: now, publishedBy: user.name };
       if (cur) await tx.update('dutyPlans', id, row);
       else await tx.insert('dutyPlans', row);
       await tx.audit({ at: now, actor: user.name, companyId: site.companyId, action: cur ? 'duty.posts.republish' : 'duty.posts.publish', entity: 'duty_plan', entityId: id, summary: `Guard duty plan for ${site.name} on ${date}: ${out.tasks.filter((t) => t.kind === 'patrol').length} rounds, ${inp.shifts.length} shifts` });
@@ -720,6 +859,88 @@ export class SecurityPlanService {
       else await tx.insert('dutyPlans', row);
       await tx.audit({ at: now, actor: user.name, companyId, action: 'duty.route.publish', entity: 'duty_plan', entityId: id, summary: `Route for ${r.o.name} on ${date}: ${out.tasks.filter((t) => t.kind === 'visit').length} visits${h ? `, hours ${h.start}-${h.end}` : ""}` });
       return row;
+    });
+  }
+
+  // ---------- The guard's own duties (on their own signed-in phone) ----------
+
+  /** The guard's duties on published plans from yesterday to tomorrow, with where each stands. */
+  async myDuties(p: Person) {
+    const today = this.today();
+    const dates = [addDays(today, -1), today, addDays(today, 1)];
+    const plans = (await this.store.list('dutyPlans', { companyId: p.companyId })).filter((d) => d.kind === 'post' && dates.includes(d.date) && d.tasks.some((t) => t.who === p.id));
+    const marks = new Map((await optionalRows(this.store.list('dutyMarks', { companyId: p.companyId }))).filter((m) => m.personId === p.id && dates.includes(m.date)).map((m) => [m.taskId, m]));
+    const nowMs = toMs(this.clock());
+    const sites = new Map<Id, string>();
+    for (const pl of plans) if (pl.siteId && !sites.has(pl.siteId)) sites.set(pl.siteId, (await this.store.get('sites', pl.siteId))?.name ?? pl.siteId);
+    const duties = plans
+      .flatMap((pl) => pl.tasks.filter((t) => t.who === p.id).map((t) => ({ pl, t })))
+      // Leave out what finished more than 12 hours ago.
+      .filter(({ t }) => toMs(t.end) > nowMs - 12 * 3600_000)
+      .sort((a, b) => a.t.start.localeCompare(b.t.start))
+      .map(({ pl, t }) => {
+        const m = marks.get(t.id) ?? null;
+        const w = dutyMarkWindow(t, nowMs);
+        return {
+          planId: pl.id,
+          taskId: t.id,
+          siteName: pl.siteId ? sites.get(pl.siteId) ?? '' : '',
+          kind: t.kind,
+          title: t.title,
+          start: t.start,
+          end: t.end,
+          minutes: t.minutes,
+          state: dutyRunState(t, m, nowMs),
+          canMark: !m && w.open,
+          markedAt: m?.at ?? null,
+        };
+      });
+    return { duties, rule: { id: RULES.dutyRun.id, ...RULES.dutyRun.value } };
+  }
+
+  /**
+   * The guard marks one of their own duties done, or not done with a reason. Written once; a second mark is refused.
+   * Only the guard named on the duty, only inside the window, only on a published plan.
+   */
+  async markDuty(user: User, p: Person, input: { planId?: unknown; taskId?: unknown; result?: unknown; note?: unknown }) {
+    const planId = typeof input.planId === 'string' ? input.planId : '';
+    const taskId = typeof input.taskId === 'string' ? input.taskId : '';
+    const result = input.result === 'done' || input.result === 'not_done' ? input.result : null;
+    const note = typeof input.note === 'string' ? input.note.trim().slice(0, 500) : '';
+    if (!planId || !taskId || !result) throw new BadRequest('Choose a duty and say done or not done.');
+    const r = RULES.dutyRun.value;
+    if (result === 'not_done' && note.length < r.noteMinChars) throw new BadRequest('Say why it was not done.');
+    const now = fromMs(toMs(this.clock()));
+    return this.store.transaction(async (tx) => {
+      const plan = await tx.get('dutyPlans', planId);
+      if (!plan || plan.kind !== 'post' || plan.companyId !== p.companyId || !plan.siteId) throw new NotFound('Duty plan');
+      const task = plan.tasks.find((t) => t.id === taskId);
+      if (!task) throw new NotFound('Duty');
+      if (task.who !== p.id) throw new AccessDenied('view', '(only the guard on this duty marks it)');
+      const id = `dmk-${task.id}`;
+      if (await tx.get('dutyMarks', id)) throw new BadRequest('This duty is already marked.');
+      const w = dutyMarkWindow(task, toMs(now));
+      if (!w.open) throw new BadRequest(w.reason ?? 'This duty cannot be marked now.');
+      const row: DutyMark = {
+        id,
+        companyId: plan.companyId,
+        siteId: plan.siteId,
+        planId: plan.id,
+        taskId: task.id,
+        personId: p.id,
+        date: plan.date,
+        kind: task.kind,
+        title: task.title,
+        plannedStart: task.start,
+        plannedEnd: task.end,
+        result,
+        note,
+        at: now,
+        late: w.late,
+      };
+      await tx.insert('dutyMarks', row);
+      await tx.audit({ at: now, actor: user.name, companyId: plan.companyId, action: 'duty.mark', entity: 'duty_plan', entityId: plan.id, summary: `${p.staffNo} marked "${task.title}" ${result === 'done' ? (w.late ? 'done late' : 'done') : `not done: ${note}`}` });
+      return { id: row.id, ok: true as const, late: row.late };
     });
   }
 }

@@ -172,7 +172,7 @@ export function ScreeningPanel() {
                     Opened by {c.openedBy} on {dateLabel(c.at.slice(0, 10))}. ID
                     on file: {c.idMasked || "not given"}.
                   </div>
-                  <div className="table-wrap">
+                  <div className="table-wrap" tabIndex={0}>
                     <table className="table small">
                       <thead>
                         <tr>

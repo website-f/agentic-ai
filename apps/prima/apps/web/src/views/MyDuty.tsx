@@ -313,7 +313,7 @@ export function MyDuty() {
 
       <Help className="ss-note">
         {staff
-          ? 'Your own record: payslips, contributions and clock-in records are here. Ask for leave under Leave; you clock in and out on the Clock screen.'
+          ? 'Your own record: payslips, contributions and clock-in records are here. To ask for leave, open the Leave tab above and press Ask for leave; you clock in and out on the Clock screen.'
           : 'View only. To ask for leave or give a reason for an absence, use the site device or inform your Operations Manager (OM).'}
       </Help>
     </div>

@@ -524,7 +524,7 @@ function Matrix({ data }: { data: GovBoard }) {
   return (
     <div className="gv-stack">
       <Card title="Controlled by the company, monitored by PWVSB" flush>
-        <div className="table-wrap">
+        <div className="table-wrap" tabIndex={0}>
           <table className="table">
             <thead>
               <tr>

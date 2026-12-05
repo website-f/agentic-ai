@@ -1,4 +1,4 @@
-import { Injectable, OnModuleDestroy } from '@nestjs/common';
+import { BadRequestException, Injectable, OnModuleDestroy } from '@nestjs/common';
 import { AccessClosed, DEMO_PIN_KEY, PrimaService, accessClosed, dataWalls, dateOf, fromMs, isGroupRole, pinKeeper, tenantCompanyIds, RefusedAfterSave, type AuthorityGrant, type PinKeeper, type User, type Store, orgLinksEnabled, withOrgLinks, withFinPayments, withRunCompanies, overlayOne, withActing, type ActingHead, GROUP_EMPLOYER_ID, idLinker, type IdLinker } from '@prima/core';
 import { Pool } from 'pg';
 import { PgStore, TABLE } from './pg-store';
@@ -9,6 +9,8 @@ import { BackendArchiveBytes } from './archive-bytes';
 import { migrationSha } from './schema';
 import { timeQueries, timedConnect } from './server-timing';
 import { readOnlyRequest } from './view-as';
+import { GraphPlannerGateway, plannerGraphConfiguration } from './planner-graph';
+import { LiveJobAdPublisher, jobAdsConfiguration } from './job-ads-publish';
 
 export function nowMyt(): string {
   return fromMs(Date.now());
@@ -92,6 +94,16 @@ export class Db implements OnModuleDestroy {
   /** PRIMA_ORG_LINKS=true, read once at start (org-links.ts); off by default. */
   readonly orgLinks = orgLinksEnabled(process.env);
   readonly inhouseKey = apiInhouseKey();
+  /** Prima to Planner sender (step 7): the stand-in stays unless PLANNER_OUT_ENABLED=true with every setting given. */
+  readonly planner = (() => {
+    const cfg = plannerGraphConfiguration(process.env);
+    return cfg ? new GraphPlannerGateway(cfg) : null;
+  })();
+  /** Job posts to the companies' Facebook and LinkedIn pages: off unless JOB_ADS_PUBLISH=true with page keys. */
+  readonly jobAds = (() => {
+    const cfg = jobAdsConfiguration(process.env);
+    return cfg ? new LiveJobAdPublisher(cfg) : null;
+  })();
 
   async onModuleDestroy(): Promise<void> {
     await this.pool.end();
@@ -185,6 +197,8 @@ export class Db implements OnModuleDestroy {
       svc.sqlConnector = !!process.env.SQL_CONNECTOR_API_KEY?.trim() && !!process.env.SQL_CONNECTOR_SIGNING_SECRET?.trim();
       svc.teamsServiceOid = process.env.TEAMS_FLOW_SERVICE_OID ?? '';
       svc.homeShare = (key, build) => this.shareHome(key, build);
+      if (this.planner) svc.plannerGateway = this.planner;
+      if (this.jobAds) svc.jobAdPublisher = this.jobAds;
       const out = await fn(svc, user, store);
       await client.query('COMMIT');
       return out;
@@ -214,6 +228,78 @@ export class Db implements OnModuleDestroy {
       const store: Store = this.files ? this.files.wrap(new PgStore(client)) : new PgStore(client);
       const svc = new PrimaService(store, clock);
       const out = await fn(svc, store);
+      await client.query('COMMIT');
+      return out;
+    } catch (e) {
+      await client.query('ROLLBACK').catch(() => undefined);
+      throw e;
+    } finally {
+      client.release();
+    }
+  }
+
+  /**
+   * A guard phone token's session row, read under the database walls as that guard (guard phone sign-in on staging,
+   * 1 Dec 2026). The API's sign-in login may read only users, grants and schema_info, so the row is read as prima_app
+   * with app.user_id set to the token's own user: the guard_phone_wall shows a guard only their own sessions. Read only.
+   */
+  async guardPhoneSession(sessionId: string, userId: string): Promise<{ userId?: string; endedAt?: string | null; expiresAt?: string } | undefined> {
+    const client = await this.pool.connect();
+    try {
+      await client.query('BEGIN READ ONLY');
+      await client.query('SET LOCAL ROLE prima_app');
+      await client.query(`SELECT set_config('app.user_id', $1, true)`, [userId]);
+      await client.query(`SELECT set_config('app.user_role', 'guard', true)`);
+      await client.query(`SELECT set_config('app.group_user', 'off', true)`);
+      await client.query(`SELECT set_config('app.walls', '', true)`);
+      await client.query(`SELECT set_config('app.company_ids', '', true)`);
+      const r = await client.query('SELECT data FROM prima.guard_phone_sessions WHERE id = $1', [sessionId]);
+      await client.query('COMMIT');
+      return r.rows[0]?.data;
+    } catch (e) {
+      await client.query('ROLLBACK').catch(() => undefined);
+      throw e;
+    } finally {
+      client.release();
+    }
+  }
+
+  /**
+   * Site phone sign-in (site-device-links-v1). Before the phone has a session it is nobody: the transaction drops to
+   * prima_app and can read only the one line its code or key names (app.site_device_link). The line's company is set
+   * only while the line's own audit entry is written. No department wall, no group access.
+   * With a signed-in phone (userId), only that device account's own lines are readable.
+   */
+  async asSiteDeviceLink<R>(linkId: string, fn: (store: Store) => Promise<R>, userId?: string): Promise<R> {
+    const client = await this.pool.connect();
+    try {
+      await client.query('BEGIN');
+      await client.query('SET LOCAL ROLE prima_app');
+      const has = await client.query(`SELECT to_regclass('prima.site_device_links') IS NOT NULL AS ok`);
+      if (!has.rows[0]?.ok) throw new BadRequestException('Site phone sign-in is not set up on this database yet.');
+      await client.query(`SELECT set_config('app.user_id', $1, true)`, [userId ?? 'site-device-link']);
+      await client.query(`SELECT set_config('app.group_user', 'off', true)`);
+      await client.query(`SELECT set_config('app.walls', '', true)`);
+      await client.query(`SELECT set_config('app.site_device_link', $1, true)`, [userId ? '' : linkId]);
+      await client.query(`SELECT set_config('app.company_ids', '', true)`);
+      const row = (await client.query('SELECT company_id FROM prima.site_device_links WHERE id = $1', [linkId])).rows[0];
+      const pg = new PgStore(client);
+      // The line's company is opened only for the moment its own audit entry is written, never for reading.
+      const store = new Proxy(pg, {
+        get(target, prop, receiver) {
+          if (prop !== 'audit') return Reflect.get(target, prop, receiver);
+          return async (body: Parameters<PgStore['audit']>[0]) => {
+            if (!row || body.companyId !== row.company_id) throw new BadRequestException('A site phone entry is written only for its own company.');
+            await client.query(`SELECT set_config('app.company_ids', $1, true)`, [row.company_id]);
+            try {
+              return await target.audit(body);
+            } finally {
+              await client.query(`SELECT set_config('app.company_ids', '', true)`);
+            }
+          };
+        },
+      });
+      const out = await fn(store);
       await client.query('COMMIT');
       return out;
     } catch (e) {

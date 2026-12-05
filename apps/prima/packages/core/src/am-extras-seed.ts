@@ -184,7 +184,7 @@ export function seedAmExtras(ds: Dataset, today: IsoDate) {
   // ---- Resorts: rooms, a mock price list and bookings around today. ----
   // Rates from published guidance (service tax 8%, tourism tax RM10 per room-night for foreign guests, Pahang
   // Lestari fee RM3 per room-night). Not confirmed: Finance checks with Customs and the state before any real use.
-  const TAXES: AmStayTaxes = { sstPct: 8, tourismTaxPerNight: 10, stateFeePerNight: 3, stateFeeName: '', note: 'From published guidance (mock); Finance to confirm with Customs and the state before use' };
+  const TAXES: AmStayTaxes = { sstPct: 0, tourismTaxPerNight: 10, stateFeePerNight: 3, stateFeeName: '', note: 'No service tax: the resort company is under the RM500,000 a year SST threshold (Fauzan, 2 Dec 2026). Tourism tax and state fee are samples (mock); Finance confirms before use' };
   const resorts = ds.amProperties.filter((p) => p.kind === 'RESORT');
   resorts.forEach((p, j) => {
     p.stay = {

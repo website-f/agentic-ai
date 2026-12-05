@@ -41,27 +41,36 @@ const num = (v: unknown) => {
   const n = Number(String(v ?? '').replace(/,/g, '').trim() || 0);
   return Number.isFinite(n) ? n : NaN;
 };
-const r2 = (n: number) => Math.round(n * 100) / 100;
 
-/** Turns JA's report lines into Prima's salary upload lines (staffNo, basic, otPay, allowances, epf, socso, eis, otherDeductions, gross, net). */
+/**
+ * Turns JA's report lines into Prima's salary upload lines. Every pay and deduction box keeps its own column (Fauzan,
+ * 3 Dec 2026: "Why there is only 3 type of pay for guard?"): normal overtime, extra overtime, rest-day (off-day) pay,
+ * public holiday pay and 31st-day pay are not added into one overtime figure, and SKBBK, the advance and the absence
+ * deduction are not added into SOCSO or other deductions.
+ */
 export function fromJaSalaryType2(rows: Record<string, string>[]): Record<string, string>[] {
   const b = JA_SALARY_TYPE2;
   return rows
     .filter((r) => String(r[b.staffNo] ?? '').trim())
     .map((r) => {
-      const otPay = num(r[b.otPay]) + num(r[b.extraOt]) + num(r[b.offDayPay]) + num(r[b.holidayPay]) + num(r[b.day31Pay]);
-      const other = num(r[b.deduction]) + num(r[b.advance]) + num(r[b.absenceDeduction]);
       return {
         staffNo: String(r[b.staffNo]).trim(),
         basic: String(num(r[b.basic])),
         otHours: '',
-        otPay: String(r2(otPay)),
+        otPay: String(num(r[b.otPay])),
+        extraOtPay: String(num(r[b.extraOt])),
+        restDayPay: String(num(r[b.offDayPay])),
+        holidayPay: String(num(r[b.holidayPay])),
+        day31Pay: String(num(r[b.day31Pay])),
         allowances: String(num(r[b.allowances])),
         epf: String(num(r[b.epf])),
-        socso: String(r2(num(r[b.socso]) + num(r[b.socsoSkbbk]))),
+        socso: String(num(r[b.socso])),
+        skbbk: String(num(r[b.socsoSkbbk])),
         eis: String(num(r[b.eis])),
         pcb: '',
-        otherDeductions: String(r2(other)),
+        advance: String(num(r[b.advance])),
+        absenceDeduction: String(num(r[b.absenceDeduction])),
+        otherDeductions: String(num(r[b.deduction])),
         gross: String(num(r[b.gross])),
         net: String(num(r[b.net])),
         paidOn: '',

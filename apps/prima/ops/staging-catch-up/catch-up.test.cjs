@@ -24,7 +24,8 @@ it('every pinned off-list file matches its bytes (a changed module needs this li
 it('modules that must run after another one come after it', () => {
   const at = (n) => list.install.findIndex((m) => m.file === `db/modules/${n}.sql`);
   for (const [first, then] of [['accounts-access-v1', 'marketing-accounts-v1'], ['accounts-access-v1', 'staff-posts-v1'], ['marketing-accounts-v1', 'finance-account-manager-v1'],
-    ['accounts-access-v1', 'shared-logins-v1'], ['office-am-v1', 'office-am-buy-v1'], ['archive-v1', 'archive-keep-v1']]) {
+    ['accounts-access-v1', 'shared-logins-v1'], ['office-am-v1', 'office-am-buy-v1'], ['archive-v1', 'archive-keep-v1'],
+    ['more-walls-v1', 'group-lists-walls-v1'], ['m365-usage-v1', 'group-lists-walls-v1'], ['business-walls-v1', 'tender-brief-walls-v1']]) {
     assert.ok(at(first) >= 0 && at(first) < at(then), `${first} before ${then}`);
   }
   // Fauzan (CEO), 30 Nov 2026: "proceed" on the three modules held for his go-ahead; installing them switches nothing on.

@@ -38,7 +38,7 @@ describe('PDPA officer inbox and clean-up OK (PostgreSQL)', () => {
   it('says not installed before the module, then keeps each question to its asker and the PDPA wall', async () => {
     const staffId = (await admin(`SELECT id FROM prima.users WHERE data->>'role' = 'pwvsb_officer' AND data->>'department' = 'finance' AND data->>'personId' IS NOT NULL LIMIT 1`)).rows[0].id as string;
     const otherId = (await admin(`SELECT id FROM prima.users WHERE data->>'role' = 'pwvsb_officer' AND data->>'department' = 'it' AND data->>'personId' IS NOT NULL LIMIT 1`)).rows[0].id as string;
-    await assert.rejects(db.asUser(staffId, (svc, u) => svc.pdpaOfficer.ask(u, { kind: 'ACCESS', detail: 'Copy of my file (synthetic)' }), () => NOW), /not installed/);
+    await assert.rejects(db.asUser(staffId, (svc, u) => svc.pdpaOfficer.ask(u, { kind: 'ACCESS', detail: 'Copy of my file (synthetic)' }), () => NOW), /not (installed|switched on)/);
     assert.equal((await db.asUser(staffId, (svc, u) => svc.pdpaOfficer.myAsks(u), () => NOW)).installed, false);
     await admin(readFileSync(resolve(__dirname, '../../../../db/modules/pdpa-officer-v1.sql'), 'utf8'));
     // Repeat-safe.

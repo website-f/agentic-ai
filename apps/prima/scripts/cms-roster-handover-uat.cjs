@@ -6,6 +6,7 @@ const { localOnly } = require('./browser-local-only.cjs');
 // the browser; no API, no provider). The browser clock is fixed at 06:35 Malaysia time so the night shift is ending.
 const { chromium } = require('playwright');
 const assert = require('node:assert/strict');
+const { openScreen } = require('./browser-nav.cjs');
 const OUT = process.argv[2];
 const W = Number(process.argv[3] || 1280);
 const results = [];
@@ -29,23 +30,15 @@ const step = async (name, fn) => {
     await p.evaluate((u) => localStorage.setItem('prima-demo-user', u), id);
     await p.reload();
     await p.waitForTimeout(800);
-    const agree = p.getByRole('button', { name: /Saya setuju|I agree|agree/i });
+    const agree = p.getByRole('button', { name: /Saya setuju|I agree|agree/i }).first();
     if (await agree.waitFor({ timeout: 4000 }).then(() => true, () => false)) await agree.click();
     await p.waitForTimeout(300);
   };
   const dismiss = async () => { const g = p.locator('.confid-gate button'); if (await g.isVisible().catch(() => false)) { await g.first().click(); await p.waitForTimeout(300); } };
+  // The grouped menu: sidebar, phone bar and More sheet, opening closed sections as a person would.
   const nav = async (label) => {
     await p.waitForTimeout(500); await dismiss();
-    if (W >= 800) {
-      const btn = p.locator('nav:visible button').filter({ hasText: new RegExp('^' + label + '$') }).first();
-      if ((await btn.getAttribute('aria-current').catch(() => null)) !== 'page') await btn.click();
-    } else {
-      const SHORT = { 'HR monitor': 'HR' };
-      const bar = p.locator('nav:visible button').filter({ hasText: new RegExp('^(' + label + '|' + (SHORT[label] || label) + ')$') });
-      if (await bar.count()) { if ((await bar.first().getAttribute('aria-current')) !== 'page') await bar.first().click(); }
-      else { await p.locator('nav:visible button').filter({ hasText: /^More$/ }).click(); await p.locator('[role=dialog] button, .sheet button, .more button').filter({ hasText: new RegExp('^' + label + '$') }).first().click(); }
-    }
-    await p.waitForTimeout(700);
+    await openScreen(p, label, { settle: 700 });
   };
   const tab = async (name) => { await p.getByRole('tab', { name: new RegExp('^' + name + '$') }).first().click(); await p.waitForTimeout(300); };
   const toast = async (re) => { await p.getByText(re).first().waitFor({ timeout: 4000 }); };
@@ -61,11 +54,12 @@ const step = async (name, fn) => {
     const why = p.getByLabel(new RegExp('^Why take .* off ' + DAY + '$'));
     await why.scrollIntoViewIfNeeded();
     await why.fill('Annual leave (mock)');
-    await why.locator('xpath=..').getByRole('button', { name: 'Take off' }).click();
+    // The box sits inside its name label (Named), so the row with the button is two levels up.
+    await why.locator('xpath=../..').getByRole('button', { name: 'Take off' }).click();
     await toast(/Taken off the seat/);
     const pick = p.getByLabel(`Who sits Head Control ${DAY}`);
     await pick.selectOption('Hafiz bin Rahman');
-    await pick.locator('xpath=..').getByRole('button', { name: 'Set' }).click();
+    await pick.locator('xpath=../..').getByRole('button', { name: 'Set' }).click();
     await toast(/Hafiz bin Rahman is on the seat/);
     await p.getByText(/taken off: .*Annual leave \(mock\)/).first().waitFor({ state: 'detached' }).catch(() => {});
     await p.getByLabel(`Who sits Head Control ${DAY}`).scrollIntoViewIfNeeded();
@@ -142,9 +136,12 @@ const step = async (name, fn) => {
     const h = p.getByRole('heading', { name: 'CMS staff hours' });
     await h.waitFor();
     await h.scrollIntoViewIfNeeded();
+    // The view-only note sits behind the panel's ? Explain button (Help); that button changes nothing.
+    const panel = p.locator('section').filter({ has: h });
+    await panel.getByRole('button', { name: 'Explain' }).first().click();
     await p.getByText(/View only\. Arms Control sets the roster and the rest between shifts: now \d+ hours/).waitFor();
     await p.getByRole('row').filter({ hasText: 'Hafiz bin Rahman' }).first().waitFor();
-    assert.equal(await p.locator('section').filter({ has: h }).getByRole('button').count(), 0, 'HR must have no buttons here');
+    assert.equal(await panel.locator('button:not(.help-q)').count(), 0, 'HR must have no buttons here');
     await noSideScroll();
     await shot('hr-cms-hours-view');
   });

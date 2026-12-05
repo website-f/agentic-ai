@@ -17,6 +17,7 @@
     "dev:api": "npm run start:dev -w @prima/api",
     "dev:web": "npm run dev -w @prima/web",
     "demo:build": "npm run build:demo -w @prima/web",
+    "demo:sql-connector": "cd apps/sql-connector && tsc -p tsconfig.json && node dist/src/demo.js",
     "test:sql-connector": "cd apps/sql-connector && tsc -p tsconfig.json && node --test dist/test/*.test.js"
   },
   "engines": {

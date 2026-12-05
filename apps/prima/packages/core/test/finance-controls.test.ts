@@ -387,7 +387,7 @@ describe('check after payment (Fauzan, 1 Nov 2026)', () => {
     const [de, dep, fd] = await who(svc, 'u-fin-t1-de1', 'u-fin-t1-dep', 'u-fd');
     const bankId = F().banks[0].id;
     const make = async (sqlRef: string, amount: number) => {
-      const p = await svc.finance.createPayment(de, T1, { payeeId: 'payee-pwvsb-001', purpose: 'Stationery', amount, dueOn: '2026-11-20', bankId, sqlRef, evidence: ['inv.pdf'], eInvoiceRef: 'ABCDEFGHIJ0123456789XYZABC' });
+      const p = await svc.finance.createPayment(de, T1, { payeeId: 'payee-pwvsb-001', purpose: 'Stationery', amount, dueOn: '2026-11-20', bankId, sqlRef, evidence: ['inv.pdf'], eInvoiceRef: `ABCDEFGHIJ0123456789${sqlRef.replace(/\W/g, '').slice(-6).toUpperCase().padStart(6, 'X')}` });
       await svc.finance.paymentStep(dep, T1, p.id, 'review', { comment: 'Agrees to invoice.' });
       await svc.finance.paymentStep(fd, T1, p.id, 'approve', { comment: 'Approved.' });
       return p;
@@ -421,7 +421,7 @@ describe('check after payment (Fauzan, 1 Nov 2026)', () => {
   it('a release dated before its approval, or without the portal check, fails the check', async () => {
     const { svc, F } = fresh();
     const [de, de2, dep, fd] = await who(svc, 'u-fin-t1-de1', 'u-fin-t1-de2', 'u-fin-t1-dep', 'u-fd');
-    const p = await svc.finance.createPayment(de, T1, { payeeId: 'payee-pwvsb-001', purpose: 'Stationery', amount: 40, dueOn: '2026-11-20', bankId: F().banks[0].id, sqlRef: 'PI-AP-3', evidence: ['inv.pdf'], eInvoiceRef: 'ABCDEFGHIJ0123456789XYZABC' });
+    const p = await svc.finance.createPayment(de, T1, { payeeId: 'payee-pwvsb-001', purpose: 'Stationery', amount: 40, dueOn: '2026-11-20', bankId: F().banks[0].id, sqlRef: 'PI-AP-3', evidence: ['inv.pdf'], eInvoiceRef: 'ABCDEFGHIJ0123456789PIAP3X' });
     await svc.finance.paymentStep(dep, T1, p.id, 'review', { comment: 'ok' });
     await svc.finance.paymentStep(fd, T1, p.id, 'approve', { comment: 'ok' });
     await expect(svc.finance.paymentStep(de2, T1, p.id, 'release', { bankRef: 'REF-AP-0003', releasedOn: '2026-10-01', accountLast4: '1000', accountName: 'SYARIKAT BEKALAN PEJABAT' })).rejects.toThrow(/before the approval/);
@@ -840,7 +840,7 @@ describe('review findings on 4f07420 (Arisha main, 1 Nov 2026)', () => {
     const [de, dep, fd] = await who(svc, 'u-fin-t1-de1', 'u-fin-t1-dep', 'u-fd');
     const bankId = F().banks[0].id;
     const make = async (sqlRef: string, amount: number) => {
-      const p = await svc.finance.createPayment(de, T1, { payeeId: 'payee-pwvsb-001', purpose: 'Stationery', amount, dueOn: '2026-11-20', bankId, sqlRef, evidence: ['inv.pdf'], eInvoiceRef: 'ABCDEFGHIJ0123456789XYZABC' });
+      const p = await svc.finance.createPayment(de, T1, { payeeId: 'payee-pwvsb-001', purpose: 'Stationery', amount, dueOn: '2026-11-20', bankId, sqlRef, evidence: ['inv.pdf'], eInvoiceRef: `ABCDEFGHIJ0123456789${sqlRef.replace(/\W/g, '').slice(-6).toUpperCase().padStart(6, 'X')}` });
       await svc.finance.paymentStep(dep, T1, p.id, 'review', { comment: 'ok' });
       await svc.finance.paymentStep(fd, T1, p.id, 'approve', { comment: 'ok' });
       return p;

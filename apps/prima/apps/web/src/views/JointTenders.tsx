@@ -28,7 +28,7 @@ export function JointTenders({ board }: { board?: TenderBoard }) {
             manager sign, then the slip.
           </Help>
         </div>
-        {isDesk && !creating && (
+        {isDesk && board?.canSetCompanies && !creating && (
           <button className="btn btn-sm" onClick={() => setCreating(true)}>
             Enter more companies
           </button>

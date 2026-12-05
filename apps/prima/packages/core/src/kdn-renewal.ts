@@ -4,7 +4,7 @@
 // day, the director's signature, Finance's no-SST-arrears tick, the CSG/TNG counts confirmed by the company head,
 // Nepali guards in eSIMS, the 2(b) investigators line, the anti-corruption pledge kept for ACT, the pendrive pack and
 // the group board for 31 December. Prima records only: it never logs in to eSIMS, never lodges and never pays.
-import { AccessDenied, isGroupLeader } from './access';
+import { AccessDenied, isGroupLeader, actsAsCoo } from './access';
 import { isCorpAdminOwner } from './central-admin';
 import { RULES } from './rules';
 import { BadRequest, NotFound, type HomeItem, type PrimaService, type ProofInput } from './service';
@@ -491,7 +491,7 @@ export class KdnRenewalService {
   }
   async fwEsims(user: User, i: Record<string, unknown>) {
     if (!this.fwm(user)) throw new AccessDenied('view', '(FWM marks foreign guards entered in eSIMS)');
-    if (!(await this.hasRecs())) throw new BadRequest('KDN records are not installed in this database yet (module kdn-renewal-v1, run by the CEO).');
+    if (!(await this.hasRecs())) throw new BadRequest('KDN records are not switched on yet. Ask IT (module kdn-renewal-v1).');
     const p = await this.store.get('people', s(i.personId, 120));
     if (!p || p.nationality !== 'NP') throw new BadRequest('Choose a Nepali guard.');
     const on = isDate(i.on) ? String(i.on) : this.today();
@@ -511,7 +511,7 @@ export class KdnRenewalService {
   /** W12: Finance ticks no SST arrears with JKDM for the company (MySST statement reference). */
   async sst(user: User, i: Record<string, unknown>) {
     if (!this.finance(user)) throw new AccessDenied('view', '(Finance confirms no SST arrears)');
-    if (!(await this.hasRecs())) throw new BadRequest('KDN records are not installed in this database yet (module kdn-renewal-v1, run by the CEO).');
+    if (!(await this.hasRecs())) throw new BadRequest('KDN records are not switched on yet. Ask IT (module kdn-renewal-v1).');
     const companyId = s(i.companyId, 60);
     if (!(await this.store.get('companies', companyId))) throw new BadRequest('Choose the company.');
     const ref = s(i.ref, 80);
@@ -675,7 +675,7 @@ export class KdnRenewalService {
   /** W14 and the company rows: every KDN licence this person may see, with stage, papers, SST, counts and countdown. */
   async board(user: User) {
     if (user.integration) throw new AccessDenied('view', '(KDN renewal)');
-    const group = isGroupLeader(user) || this.central(user) || user.opsTier === 'coo';
+    const group = isGroupLeader(user) || this.central(user) || actsAsCoo(user);
     const act = user.department === 'audit';
     const companies = (await this.store.list('companies', {})).filter((c) => group || act || this.companyStaff(user, c.id) || this.finance(user) || this.fwm(user));
     if (!companies.length) throw new AccessDenied('view', '(KDN renewal)');
@@ -768,7 +768,7 @@ export class KdnRenewalService {
   /** Central Admin loads next year's template or window with a reason (W1, W6). */
   async setSetting(user: User, i: Record<string, unknown>) {
     if (!this.central(user)) throw new AccessDenied('view', '(Central Admin loads the KDN template)');
-    if (!(await this.hasRecs())) throw new BadRequest('KDN records are not installed in this database yet (module kdn-renewal-v1, run by the CEO).');
+    if (!(await this.hasRecs())) throw new BadRequest('KDN records are not switched on yet. Ask IT (module kdn-renewal-v1).');
     const kind = i.kind === 'window' ? 'window' : i.kind === 'template' ? 'template' : null;
     if (!kind) throw new BadRequest('Template or window?');
     const why = s(i.reason, 300);

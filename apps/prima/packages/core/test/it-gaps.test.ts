@@ -1,6 +1,10 @@
 // IT department gaps (Fauzan, 23 Nov 2026: "Do the gap"). Made-up staff, devices and requests only.
 import { describe, expect, it } from 'vitest';
 import { MemoryStore, PrimaService, RULES, generateDataset, itFromHr, myt } from '../src';
+import { RULES as TENDER_RULES } from '../src';
+// Rule TENDER-COMPANY-ONLY (Fauzan, 1 Dec 2026) pauses the central Marketing desk and the Director Office tender desk;
+// they are kept, not deleted. These tests keep the paused flows working for when the rule is switched off.
+TENDER_RULES.tenderCompanyOnly.value.on = false;
 
 const TODAY = '2026-11-23';
 const NOW = myt(TODAY, '10:00');
@@ -82,19 +86,21 @@ describe('D1 one door for a new joiner', () => {
   });
 });
 
-describe('B2 IT buying stays with IT', () => {
-  it('with the pilot switch off, an agreed IT purchase goes to IT quoting, not to Procurement', async () => {
+describe('One buying chain: IT buys through Procurement (Fauzan, 2 Dec 2026)', () => {
+  it('an agreed IT purchase goes to Procurement, and route "it" still sends it to IT quoting', async () => {
     const { svc, as } = setup();
-    const was = RULES.pilot.value.on;
-    RULES.pilot.value.on = false;
+    const exec = await as('u-it-ex1');
+    const p = await svc.raiseItPurchase(exec, { ownerId: 'merdeka', reason: 'Replacement laptop (mock)', items: [{ kind: 'LAPTOP', description: 'Laptop', qty: 1, unitPrice: 3000 }] });
+    const after = await svc.itPurchaseStep(await as('u-it-mgr'), p.id, 'approve', { note: 'Needed for the new executive.' });
+    expect(after.status).toBe('procurement');
+    expect(after.purRequestId).toBeTruthy();
+    const was = RULES.itBuy.value.route;
+    RULES.itBuy.value.route = 'it';
     try {
-      const exec = await as('u-it-ex1');
-      const p = await svc.raiseItPurchase(exec, { ownerId: 'merdeka', reason: 'Replacement laptop (mock)', items: [{ kind: 'LAPTOP', description: 'Laptop', qty: 1, unitPrice: 3000 }] });
-      const after = await svc.itPurchaseStep(await as('u-it-mgr'), p.id, 'approve', { note: 'Needed for the new executive.' });
-      expect(after.status).toBe('quoting');
-      expect(after.purRequestId ?? null).toBeNull();
+      const q = await svc.raiseItPurchase(exec, { ownerId: 'merdeka', reason: 'Spare monitor (mock)', items: [{ kind: 'MONITOR', description: 'Monitor', qty: 1, unitPrice: 600 }] });
+      expect((await svc.itPurchaseStep(await as('u-it-mgr'), q.id, 'approve', { note: 'Needed for the help desk.' })).status).toBe('quoting');
     } finally {
-      RULES.pilot.value.on = was;
+      RULES.itBuy.value.route = was;
     }
   });
 });

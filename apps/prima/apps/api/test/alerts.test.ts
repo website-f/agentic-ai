@@ -165,7 +165,7 @@ describe('alerts endpoint', () => {
     await assert.rejects(c.run(undefined, 'urgent'), /key not valid/);
     await assert.rejects(c.run(key, 'all'), /mode must be/);
     const notReady = new AlertsController(db, new AlertsRuntime(alertsConfiguration(env()) as AlertsConfig, Object.assign(new MemoryAlertLedger(), { ready: async () => false }), null));
-    await assert.rejects(notReady.run(key, 'urgent'), /not installed/);
+    await assert.rejects(notReady.run(key, 'urgent'), /not (installed|switched on)/);
     assert.deepEqual(await c.run(key, 'digest'), { mode: 'digest', people: 0, emails: 0, teamsPosts: 0, nothingToSend: 0, noAddress: 0, failed: 0 });
   });
 });

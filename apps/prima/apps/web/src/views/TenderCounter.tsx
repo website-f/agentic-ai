@@ -71,7 +71,7 @@ export function TenderCounterPanel({ companyId }: { companyId?: string }) {
       {companyId ? (
         <CompanyDetail row={rows[0]} data={data} h={h} />
       ) : (
-        <div className="table-wrap">
+        <div className="table-wrap" tabIndex={0}>
           <table>
             <thead>
               <tr>
@@ -156,7 +156,7 @@ function CompanyDetail({
   ].filter(Boolean);
   return (
     <div style={{ display: "grid", gap: 12 }}>
-      <div className="table-wrap">
+      <div className="table-wrap" tabIndex={0}>
         <table>
           <thead>
             <tr>
@@ -191,7 +191,7 @@ function CompanyDetail({
           </tbody>
         </table>
       </div>
-      <div className="table-wrap">
+      <div className="table-wrap" tabIndex={0}>
         <table>
           <thead>
             <tr>
@@ -260,7 +260,7 @@ function StaffTable({
     a.name.localeCompare(b.name),
   );
   return (
-    <div className="table-wrap">
+    <div className="table-wrap" tabIndex={0}>
       <table>
         <thead>
           <tr>

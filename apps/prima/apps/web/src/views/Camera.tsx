@@ -1,6 +1,6 @@
 import { Named } from '../named';
 import { useEffect, useRef, useState } from 'react';
-import { EVIDENCE_PLACE_LABEL, EVIDENCE_TIME_LABEL, fromMs, type EvidencePhoto } from '@prima/core';
+import { EVIDENCE_PLACE_LABEL, EVIDENCE_TIME_LABEL, dHashHex, fromMs, type EvidencePhoto } from '@prima/core';
 import { api, type PhotoInput } from '../api';
 import { Chip, ErrorNotice, dateTimeLabel, useAction } from '../ui';
 import { openCamera } from './camera-stream';
@@ -47,6 +47,24 @@ export function stamp(ctx: CanvasRenderingContext2D, w: number, h: number, lines
  * camera, never the gallery, and carry a burned-in time and GPS stamp. The server checks the location against
  * the site and keeps its own time and a SHA-256 of the image.
  */
+/** 9 x 8 grey dots of the frame, hashed as 16 hex characters; null when the browser cannot read the canvas. */
+export function frameHash(src: HTMLCanvasElement): string | null {
+  try {
+    const c = document.createElement('canvas');
+    c.width = 9;
+    c.height = 8;
+    const x = c.getContext('2d', { willReadFrequently: true });
+    if (!x) return null;
+    x.drawImage(src, 0, 0, 9, 8);
+    const px = x.getImageData(0, 0, 9, 8).data;
+    const gray: number[] = [];
+    for (let i = 0; i < 72; i++) gray.push(px[i * 4] * 0.299 + px[i * 4 + 1] * 0.587 + px[i * 4 + 2] * 0.114);
+    return dHashHex(gray);
+  } catch {
+    return null;
+  }
+}
+
 export function EvidenceCamera({
   site,
   refText,
@@ -126,6 +144,8 @@ export function EvidenceCamera({
       ctx.font = `${Math.round(w / 18)}px sans-serif`;
       ctx.fillText('TEST PICTURE', w * 0.27, h * 0.45);
     }
+    // Picture fingerprint for the reused photo check, taken before the stamp (camera photos only).
+    const phash = useCamera ? frameHash(canvas) : null;
     const now = Date.now();
     const t = TIME.format(now).replace(',', '');
     stamp(ctx, w, h, [
@@ -138,6 +158,7 @@ export function EvidenceCamera({
       capturedAt: fromMs(now),
       ...f,
       source: useCamera ? 'in_app_camera' : 'test_picture',
+      phash,
     });
   };
 

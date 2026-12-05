@@ -1,5 +1,12 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, onTestFinished } from 'vitest';
 import { AccessDenied, BadRequest, MemoryStore, PrimaService, RULES, generateDataset, type User } from '../src';
+
+// The pilot stand-ins are off since 2 Dec 2026; these tests switch them back on to check the switch still works.
+const withShortcuts = () => {
+  (RULES.pilot.value as { shortcuts: boolean }).shortcuts = true;
+  onTestFinished(() => void ((RULES.pilot.value as { shortcuts: boolean }).shortcuts = false));
+};
+
 
 const TODAY = '2026-11-03';
 const NOW = '2026-11-03T02:00:00.000Z';
@@ -144,6 +151,7 @@ describe('staff movement (Fauzan, 3 Nov 2026)', () => {
   });
 
   it('pilot: the CEO stands in for the HR Director and the Vice Chairman, and each stand-in is labelled', async () => {
+    withShortcuts();
     (RULES.pilot.value as { on: boolean }).on = true;
     const { svc, hr, ceo, person } = fresh();
     const m = await svc.prepareStaffMovement(hr, { personId: person.id, kind: 'promotion', toCompanyId: null, effectiveOn: TODAY, reason: 'Naik pangkat (synthetic)', jobTitle: 'Senior IT Executive' });

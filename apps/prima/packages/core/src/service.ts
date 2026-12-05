@@ -1,4 +1,12 @@
+import { carryDeployment, deploymentProposal, quotationFromDeployment, contractPostsFromDeployment, sitePostFromDeployment } from "./deployment-proposal";
+import { leaverParts } from './leaver-case';
+import { claimLimitsFrom } from './hr-lists';
+import { boardAnswer, boardBy, isBoardMember, type BoardOnBehalf, type BoardRecord, type BoardWaiting, BOARD_WHO } from './board-answer';
+import type { PostHandover } from './team-training';
+import { invoiceSuggestion } from './fill-in';
+import type { FinBillingLine } from "./finance-billing";
 import { RecordRemoval } from './record-remove';
+import { checkRunbookEntries, runbookAllows, visitWatch, RUNBOOK_EVENTS, RUNBOOK_EVENT_LABEL, type RunbookEvent, type SiteRunbook } from './cms-patrol-runbook';
 import { applyArrivalRecovery, checkArrivalSnapshot, recordArrivalRepayments, cashCeo } from './arrival-cash';
 import { FinanceSqlPostingService } from './finance-sql-posting';
 import type { SqlAccountPoster } from './sql-posting';
@@ -6,6 +14,8 @@ import { withLeavePersonLock } from './leave-lock';
 import { staffZakatReleaseProblem, staffSqlOtherSharesProblem } from './staff-zakat-guards';
 import { medicalSickDays, medicalLeaveUsage } from './medical-leave';
 import type { DutyOfflineContext } from "./types";
+import type { CompanyJobPages } from "./types";
+import { AGREEMENT_KEYS, AGREEMENT_TITLES, agreementInSet, agreementSet, currentAgreement, fillAgreement, type AgreementKey, type AgreementVersion } from "./credit-agreements";
 import type { TenderAttendance, TenderAttendanceKind } from "./types";
 import { LEAVING_CAUSE_LABEL } from "./types";
 import { COMPANY_STATUS_LABEL, type CompanyStatus, type CompanyCloseTick } from "./types";
@@ -52,8 +62,9 @@ import { itImportInputHash } from "./it-import";
 import { previewItImport } from "./it-import";
 import type { ItImportKind } from "./it-import";
 import type { ItImportPreview } from "./it-import";
-import { seesCompanyOverview } from "./access";
+import { seesCompanyOverview, actsAsCoo } from "./access";
 import { AccessDenied } from "./access";
+import { pilotShortcuts } from "./access";
 import { holdsCompanyAdd } from "./company-add";
 import { ProblemReportService } from "./problem-reports";
 import { ARCHIVE_FOLDERS, ARCHIVE_FOLDER_LABELS, ARCHIVE_KEEP_DEFAULT, ArchiveService, type ArchiveBytes, type ArchiveFolder, type ArchiveKeepYears } from "./archive";
@@ -67,7 +78,7 @@ import { TeamTrainingService } from "./team-training";
 import { AccountsAccessService } from "./accounts-access";
 import { SharedLoginService } from "./shared-logins";
 import { SHARED_LOGIN_PLACE_LABEL, TENDER_LOGIN_KINDS, mayBeOnSharedLogin } from "./shared-logins";
-import { HrListService } from "./hr-lists";
+import { HrListService, panelKey } from "./hr-lists";
 import { PaperConsentService } from "./paper-consent";
 import { FwMoveService, addWorkingDaysExcept } from "./fw-moves";
 import { ShortStayService } from "./short-stays";
@@ -148,7 +159,7 @@ import { officeLeaveDays } from "./hr-leave";
 import { withOverride } from "./hr-leave";
 import { workingDayDeadlines, workingHourDeadlines } from "./hr-leave";
 import { ADVERT_CHANNELS } from "./hr-job-adverts";
-import { advertChannelState } from "./hr-job-adverts";
+import { advertChannelState, offJobAdPublisher, type JobAdPublisher } from "./hr-job-adverts";
 import { advertFacts } from "./hr-job-adverts";
 import { advertHash } from "./hr-job-adverts";
 import { advertLinkMatches } from "./hr-job-adverts";
@@ -156,6 +167,7 @@ import { checkAdvert } from "./hr-job-adverts";
 import { findIcNumbers } from "./hr-job-adverts";
 import { findMobileNumbers } from "./hr-job-adverts";
 import { templateDrafter } from "./hr-job-adverts";
+import { JOB_PAGE_CHANNELS, cleanJobPage, postNowUrl, type JobPageChannel } from "./hr-job-adverts";
 import type { AdvertDrafter } from "./hr-job-adverts";
 import { faceScore } from "./face";
 import { validFaceDescriptor } from "./face";
@@ -234,7 +246,9 @@ import type { PayFormulaUse } from "./pay-formulas";
 import type { PayPlace } from "./pay-formulas";
 import { DEFAULT_PAY_LAW } from "./pay-formulas";
 import { payLawFor } from "./pay-formulas";
-import { model4bHold, MODEL_4B_HOLD_SITE } from "./team-commission";
+import { standardGuardAmounts } from "./pay-formulas";
+import { amountsFromLearnt, formulaAllowances, formulaOtRate, learnJaPay, learntChanges, learntVsFormula, type JaPayLearnLine } from "./ja-pay-learn";
+import { model4bHold, model4bMonthOk, MODEL_4B_HOLD_SITE, MODEL_4B_MONTH_SITE } from "./team-commission";
 import { LAW_HOURS } from "./pay-formulas";
 import { agedInvoices, COLLECTION_STEP, contractCostRow, renewalNeedsCeo, daysToCollect, extraHoursRow, fixExitDue, nextMonth, orderedHours, OVERDUE_CHOICE, rosterOverOrder, SITE_PLAN_ACTION, siteContractHours, sitePlanResult } from "./profit-controls";
 import type { ClientCollectionLog, CollectionStep, ContractCostRow, ContractReprice, ExtraWorkOrder, OverdueChoice, SitePlan, SitePlanAction } from "./profit-controls";
@@ -254,13 +268,15 @@ import type { PayLawVersion } from "./pay-formulas";
 import { SITE_HOURS_CAUSE_LABEL } from "./site-hours";
 import { attendanceHours } from "./site-hours";
 import { attendanceMonth } from "./site-hours";
+import { postShiftTimes } from "./site-hours";
 import { siteAllowedHours } from "./site-hours";
+import { postHoursProblem } from "./site-hours";
 import { siteHoursApproverTier } from "./site-hours";
 import { siteHoursCheck } from "./site-hours";
 import type { SiteHoursApproval } from "./site-hours";
 import type { SiteHoursCause } from "./site-hours";
 import type { SiteHoursStatus } from "./site-hours";
-import { holidayListCheck } from "./public-holidays";
+import { holidayListCheck, guardHolidayCount, groupDaysFor } from "./public-holidays";
 import { holidayListDue } from "./public-holidays";
 import { holidayListFor } from "./public-holidays";
 import { holidaysInMonth } from "./public-holidays";
@@ -299,7 +315,8 @@ import { KWSP_HEADING, kwspRow } from "./kwsp-ecaruman";
 import { cp39Detail, cp39File, cp39Filename, type Cp39Line } from "./lhdn-cp39";
 import { bytesToBase64, hlbPayrollXlsx, hlbRow } from "./hlb-payroll";
 import { MAYBANK_TO_CHECK, maybankCsvParts, maybankRow } from "./maybank-m2u-biz";
-import { canEndOthers, idleMinutesFor, type WebSession } from "./web-sessions";
+import { canEndOthers, freshFixedMonthly, freshSignInFor, idleMinutesFor, locksSoon, type SignInCheck, type WebSession } from "./web-sessions";
+import { codeHashOf, linkView, randomCode, siteDeviceUser, siteDeviceUserId, type SiteDeviceLink, type SiteDeviceLinkView } from "./site-device-links";
 import { zipFiles } from "./am-bq-xlsx";
 import { socsoPayrollTreatment } from "./socso";
 import { socsoRtwOffered } from "./socso";
@@ -311,7 +328,6 @@ import { fwStage } from "./fw";
 import type { FwLevel } from "./fw";
 import { TENDER_BID_PART_LABEL } from "./tender";
 import { TENDER_PAPER_LABEL } from "./tender";
-import { bidFileNameProblem } from "./tender";
 import { companyNameForms } from "./tender";
 import { hasCompanyName } from "./tender";
 import { itemPart } from "./tender";
@@ -322,6 +338,10 @@ import type { TenderAiCheck, TenderAiFlag } from "./types";
 import { tenderHourly } from "./tender";
 import { PROPOSAL_CHECKLIST, tenderPriority } from "./tender";
 import { ATTENDANCE_LABEL, attendanceGaps, attendanceUrgent, tenderAttendance } from "./tender-attendance";
+import { bidFileGapsOf, checkLodgedAt, namedAsAsked, closingTimeKnown, doneWithPrima, fromBrief, primaTicks, tenderClosesAt, tenderNextStep } from "./tender-flow";
+import type { TenderNextStep } from "./tender-flow";
+import { KKM_CHECKLIST, KKM_EQUIPMENT, isKkmBuyer, kkmEnvelopeWarnings, kkmHij, kkmPriceCheck, kkmRetender, kkmScore, withKkmChecklist, type KkmAnswers } from "./kkm-tender";
+import { BOT_FILE_LABEL, PACK_FOLDER, botPdf, bytesDataUrl, dataUrlBytes, experienceLines, guardLines, joinPdfs, operationPlanLines, readTenderPapers } from "./tender-bot";
 import type { TenderReader } from "./tender";
 import type { Store, Filter as StoreFilter, Row as StoreRow } from "./store";
 import { addDays } from "./time";
@@ -367,14 +387,16 @@ import { statutoryProblem } from "./statutory";
 import type { StatutorySettings } from "./statutory";
 import type { StatutoryVersion } from "./statutory";
 import { GUARD_PAY_CALCULATION_VERSION } from "./guard-pay";
+import { FwMedicalService } from "./fw-medical";
 import { GUARD_PAY_ROLES } from "./guard-pay";
 import { attendanceDate } from "./guard-pay";
 import { buildGuardPayLine } from "./guard-pay";
 import { cleanGuardPayImportRow, guardPayImportDiffs, guardPayImportItems, matchGuardPayRow, mergeGuardPayExtras, GUARD_PAY_IMPORT_RULE, type GuardPayExtra, type GuardPayImportPerson } from "./guard-pay-import";
-import { checkRoster, coverageProblem, isDuty, lateChange, lumpSumConsentProblem, monthDates, rosterDashboard, rosterExceptions, rosterStepProblem, ROSTER_STATUS_LABEL } from "./roster-engine";
+import { hybridSettingsFrom } from "./guard-pay";
+import { checkRoster, coverageProblem, hybridSettingsCheck, isDuty, lateChange, lumpSumConsentProblem, monthDates, rosterDashboard, rosterExceptions, rosterStepProblem, ROSTER_STATUS_LABEL } from "./roster-engine";
 import type { ComplianceEvidence, LawRule, LumpSumAgreement, RosterPerson, RosterRole, RosterStatus, RosterStep } from "./roster-engine";
-import { carryCompletedDays, currentVersion, lumpSumText, proposeRoster, rosterLeaveOn, rosterPayInput } from "./roster-records";
-import type { AttendanceBreakRow, GuardAllowanceRow, LumpSumRow, RosterEvidenceRow, RosterVersionRow, SiteCoverageRow } from "./roster-records";
+import { carryCompletedDays, currentVersion, lumpSumText, proposeRoster, ROSTER_PATTERNS, rosterLeaveOn, rosterPayInput } from "./roster-records";
+import type { RosterPattern, AttendanceBreakRow, GuardAllowanceRow, LumpSumRow, RosterEvidenceRow, RosterVersionRow, SiteCoverageRow } from "./roster-records";
 import { guardPayOverDeductionCap } from "./guard-pay";
 import { guardPayTotals } from "./guard-pay";
 import { loanDue } from "./guard-pay";
@@ -478,9 +500,10 @@ import { KdnRenewalService } from "./kdn-renewal";
 import { ToolboxService } from "./toolbox-service";
 import { GroupMonthService } from "./group-month-service";
 import { DutyRegisterService } from "./duty-registers";
+import { ClockFilesService } from './clock-files';
 import { FwGapsService, fwLevyFor, fwLevyShare } from "./fw-gaps";
 import { IntegrityService, INTEGRITY_MISSING } from "./integrity";
-import { SiteSuppliesService } from "./site-supplies";
+import { SiteSuppliesService, SS_OPEN_STEPS, type SupplyRequestStatus } from "./site-supplies";
 import { InventoryControlService, reorderSuggestion } from "./inventory-control";
 import { RentalService } from "./am-rental";
 import { IT_TICKET_CATEGORIES, IT_TICKET_PRIORITIES, claimItPoNote, claimSoftwareNote, itServiceReport, rootCauseRequired, securityPriority, ticketConfirmState, ticketDuplicateOf, ticketResponse } from "./it-policies";
@@ -666,6 +689,7 @@ import type { StaffMovementStep } from "./types";
 import type { LeaveOverrideKind } from "./types";
 import type { OpeningBalance } from "./types";
 import { parseCsv } from "./org-import";
+import { IMPORTABLE_KINDS } from "./org-import";
 import type { PublicHoliday } from "./types";
 import type { StaffIdentity } from "./types";
 import type { Post } from "./types";
@@ -763,6 +787,7 @@ import type { AdviserInvoice } from "./types";
 import type { Delegation } from "./types";
 import type { CriticalRole } from "./types";
 import type { LegalHold } from "./types";
+import type { LocationHold } from "./types";
 import type { LegalHoldTable } from "./types";
 import type { TableName } from "./types";
 import type { MeetingRepeat } from "./types";
@@ -896,6 +921,9 @@ import { isJvBranch } from "./branch-ledger";
 import { purchaseLines } from "./branch-ledger";
 import { staffPayLines } from "./branch-ledger";
 import { withAutoLines } from "./branch-ledger";
+import { recruitmentCostLines } from "./branch-ledger";
+import { eInvoiceRefOf } from "./einvoice-qr";
+import { PHOTO_HASH } from "./photo-hash";
 import { BRANCH_LOW_MARGIN_PCT } from "./branch-ledger";
 import { accountProblem } from "./branch-ledger";
 import { branchActivationGaps } from "./branch-ledger";
@@ -957,6 +985,8 @@ import type { PoliceHelpKind } from "./types";
 import type { PoliceHelpReason } from "./types";
 import type { PoliceHelpStep } from "./types";
 import { allocateMakeUp } from "./time-slip";
+import { jaNumberResolver } from "./clock-files";
+import { staffMonthDay, staffMonthTotals, type StaffMonthDay } from "./staff-attendance";
 import { makeUpByOf } from "./time-slip";
 import { shortfallLeaveDays } from "./time-slip";
 import { slipApprovers } from "./time-slip";
@@ -1004,11 +1034,11 @@ import { countCompanyTenders } from "./tender-counter";
 import { halfLabel } from "./tender-counter";
 import { lastHalves } from "./tender-counter";
 import { lastMonths } from "./tender-counter";
-import type { TenderOpportunity } from "./types";
+import type { TenderBriefFacts, TenderBriefPaper, TenderOpportunity, TenderOpportunityBrief } from "./types";
 import type { TenderSource } from "./types";
 import type { TenderSourceCheck } from "./types";
 import type { TenderWatchFind, TenderWatchOutcome, TenderWatchRun } from "./types";
-import type { WatchCandidate } from "./tender-watcher";
+import { paperKindOf, type WatchCandidate } from "./tender-watcher";
 import type { TenderOpportunityEntry } from "./types";
 import type { TenderOpportunityKind } from "./types";
 import { alertItem } from "./alerts";
@@ -1177,6 +1207,7 @@ import { AmExtrasService } from "./am-extras-service";
 import { draftBq } from "./am-bq";
 import { JaSwitchService } from "./ja-switch";
 import type { JaSwitchArea } from "./ja-switch";
+import { jaSwitchId, JA_SWITCH_AREA_LABEL } from "./ja-switch";
 import { GuardPhoneService } from "./guard-phone";
 import { QualityOpsService } from "./quality-ops";
 import { FW_CONTRACT_LANGUAGE_LABEL } from "./fw";
@@ -1418,6 +1449,8 @@ export interface EvidenceInput {
   accuracyM?: number | null;
   /** Phone time when taken; the server's receive time is the trusted time. */
   capturedAt?: IsoDateTime | null;
+  /** The in-app camera's picture hash before the stamp (photo-hash.ts); kept only when it is one. */
+  phash?: string | null;
 }
 /**
  * Proof given with a case step (Fauzan, 25 Oct 2026, rule CASE-PROOF): a photo from the in-app camera, checked
@@ -1456,7 +1489,7 @@ const PUR_CATEGORIES: PurCategory[] = ['UNIFORM', 'GUARD_EQUIPMENT', 'DEVICE', '
 
 const LEAVE_LADDER: ('OM' | 'ROM' | 'HEAD' | 'COO' | 'CEO')[] = ['OM', 'ROM', 'HEAD', 'COO', 'CEO'];
 /** Shift times by a post's pattern (as the mock data uses): A 2 x 12h, B 3 x 8h, C day only, D night only, E office hours. */
-const SHIFT_PATTERN_TIMES: Record<Post['shiftStructure'], [string, string][]> = {
+const SHIFT_PATTERN_TIMES: Record<Exclude<Post['shiftStructure'], 'X'>, [string, string][]> = {
   A: [
     ['07:00', '19:00'],
     ['19:00', '07:00'],
@@ -1596,6 +1629,9 @@ export type HomeTone = 'ok' | 'warn' | 'crit' | 'neutral' | 'info';
 
 export type HomeView =
   | 'home'
+  | 'guardroster'
+  | 'training'
+  | 'accounts'
   | 'reports'
   | 'archive'
   | 'data-cleanup'
@@ -1603,6 +1639,7 @@ export type HomeView =
   | 'act'
   | 'integrity'
   | 'staffclock'
+  | 'clock'
   | 'assets'
   | 'overview'
   | 'company'
@@ -1641,7 +1678,9 @@ export type HomeView =
   | 'payformulas'
   | 'sitehours'
   | 'guardpay' | 'renewals' | 'work' | 'memos' | 'mine' | 'office' | 'registers' | 'meetings' | 'quality'
-  | 'selfaudit' | 'rba' | 'handovers' | 'marketing' | 'shared-logins';
+  | 'selfaudit' | 'rba' | 'handovers' | 'marketing' | 'shared-logins' | 'sitestock' | 'cleaning'
+  | 'advances'
+  | 'loans';
 
 
 
@@ -1657,8 +1696,13 @@ export interface HomeLink {
   caseId?: Id;
   tenderId?: Id;
   companyId?: Id;
-  /** Finance only: the tab and the Checks section the item opens on. */
-  tab?: 'checks' | 'payments' | 'close' | 'dashboard' | 'summary' | 'sites' | 'settings';
+  /**
+   * The screen's tab the item opens on (Finance: with the Checks section). Fauzan, 1 Dec 2026: "Link it directly to
+   * pages for me to do", so every to-do line opens where the work is done, not the screen's first tab.
+   */
+  tab?: string;
+  /** The part of the screen (its `data-anchor`) the item scrolls to, for long screens without tabs. */
+  anchor?: string;
   section?: FinCheckSection;
 }
 export interface HomeTile {
@@ -1720,7 +1764,55 @@ export function checkCaughtItems(note: string): string[] {
   return items.length ? items : [(note ?? '').trim()].filter(Boolean);
 }
 
+/**
+ * Rule TENDER-COMPANY-ONLY (Fauzan, 1 Dec 2026: "So for now off the marketing department first. Let tender agent be in
+ * each company"; "Continue the director office. It just give the information and take back information. Company still
+ * choose enter or not."): the Marketing desk is off, each company's own staff prepare its bids, and the Director Office
+ * shares and monitors but never puts a company into a tender.
+ */
+function tenderCompanyOnly(): boolean {
+  return RULES.tenderCompanyOnly.value.on;
+}
+
+/**
+ * Bid wall (Fauzan, 1 Dec 2026: "Yes add"): when two or more group companies enter the same tender, the Director Office
+ * does not see any of those companies' own bid papers, files, prices or notes, so nothing of one company's bid can pass
+ * to another through it. It still sees the buyer's papers, the checklist, progress counts and the result. Group leaders
+ * keep their monitoring view.
+ */
+function tenderRefKey(ref: string): string {
+  return ref.trim().toLowerCase();
+}
+
+function behindBidWall(user: User): boolean {
+  return tenderCompanyOnly() && user.role === 'pwvsb_officer' && user.department === 'director_office' && !isGroupLeader(user);
+}
+
+function sharedTenderRefs(all: Tender[]): Set<string> {
+  const by = new Map<string, Set<Id>>();
+  for (const t of all) {
+    const k = tenderRefKey(t.ref);
+    if (!k || t.status === 'no_bid') continue;
+    by.set(k, (by.get(k) ?? new Set()).add(t.companyId));
+  }
+  return new Set([...by].filter(([, cos]) => cos.size > 1).map(([k]) => k));
+}
+
+/** The tender as the Director Office sees it behind the bid wall: no prices, no notes, no work plan. */
+function walledTender(t: Tender): Tender {
+  const { record: _record, plan: _plan, workLog: _workLog, kkm: _kkm, ...rest } = t;
+  return {
+    ...rest,
+    estMonthly: null,
+    protocolDone: (t.protocolDone ?? []).map((d) => ({ ...d, note: '', proofIds: [] })),
+    verifications: (t.verifications ?? []).map((v) => ({ ...v, note: '' })),
+    ...(t.decision ? { decision: { ...t.decision, reason: '' } } : {}),
+    ...(t.submission ? { submission: { ...t.submission, note: '', proofIds: [] } } : {}),
+  };
+}
+
 function marketingDeskOn(protocol: TenderProtocol, today: IsoDate): boolean {
+  if (tenderCompanyOnly()) return false;
   return !!protocol.marketingDesk && protocol.marketingDesk.from <= today;
 }
 
@@ -1735,6 +1827,56 @@ function isTenderDesk(user: User, deskOn: boolean): boolean {
 /** Who sets the tender guide: the Marketing Manager or Deputy once the desk has started, the Director Office before. */
 function isTenderDeskLead(user: User, deskOn: boolean): boolean {
   return user.role === 'director' || (deskOn ? isMarketingLead(user) : isDoa(user));
+}
+
+/**
+ * What a tender opportunity save sends back (Arisha main review, 1 Dec 2026): only a confirmation, never the stored
+ * record, which holds every company's entries and reasons and the papers' text. Each screen reads the list again
+ * through tenderOpportunities, which shows each person only what they may see.
+ */
+function opportunitySaved(o: { id: Id }) {
+  return { id: o.id, ok: true as const };
+}
+
+/**
+ * Sums from the buyer's own budget in a tender brief (Fauzan, 1 Dec 2026: "With budget and estimate pricing"): the budget
+ * a month, the guards needed (posts day and night with one rest day a week) and the budget per guard a month. Read from
+ * the buyer's figure only; no price of ours.
+ */
+function briefSums(f: TenderBriefFacts | null) {
+  if (!f) return null;
+  const posts = (f.dayPosts ?? 0) + (f.nightPosts ?? 0);
+  const guards = posts > 0 ? Math.ceil((posts * 7) / 6) : null;
+  const perMonth = f.budgetTotal != null && f.contractMonths ? Math.round((f.budgetTotal / f.contractMonths) * 100) / 100 : null;
+  const perGuardMonth = perMonth != null && guards ? Math.round((perMonth / guards) * 100) / 100 : null;
+  return { posts, guards, perMonth, perGuardMonth };
+}
+
+/** The shared facts as the company's own tender record, which the company then keeps up itself. */
+function briefRecord(f: TenderBriefFacts): TenderRecord {
+  return {
+    ...(f.closesAt ? { closesAt: f.closesAt } : {}),
+    briefing: f.briefingOn ? { on: f.briefingOn, mandatory: f.briefingMandatory, place: '', outcome: '' } : null,
+    siteVisit: f.siteVisitOn ? { on: f.siteVisitOn, mandatory: f.siteVisitMandatory, place: '', outcome: '' } : null,
+    docsBy: f.docsBy,
+    contractMonths: f.contractMonths,
+    indicativeTotal: f.budgetTotal,
+    indicativeSource: [
+      f.budgetSource ? `Buyer's budget: ${f.budgetSource}` : '',
+      f.ceilingPrice != null ? `ceiling RM${f.ceilingPrice} ${f.priceUnit}` : '',
+      f.floorPrice != null ? `floor RM${f.floorPrice} ${f.priceUnit}` : '',
+    ]
+      .filter(Boolean)
+      .join('; ')
+      .slice(0, 200),
+    ...(f.priceUnit ? { priceUnit: f.priceUnit } : {}),
+    mofCodes: f.mofCodes,
+    kdnArea: f.kdnArea,
+    bumiputeraOnly: f.bumiputeraOnly,
+    dayPosts: f.dayPosts,
+    nightPosts: f.nightPosts,
+    shiftHours: f.shiftHours,
+  };
 }
 
 /**
@@ -1795,8 +1937,9 @@ function stepFinished(d: TenderStepDone | undefined): boolean {
  * How many protocol steps and checklist items of a tender are done, counting the app's own steps; 'left' counts only
  * the items staff tick themselves.
  */
-function tenderProgress(t: Tender, protocol: TenderProtocol): { done: number; total: number; left: number } {
-  const finished = (id: string) => stepFinished((t.protocolDone ?? []).find((d) => d.stepId === id));
+function tenderProgress(t: Tender, protocol: TenderProtocol, today: IsoDate): { done: number; total: number; left: number } {
+  const all = doneWithPrima(t, today, protocol.version);
+  const finished = (id: string) => stepFinished(all.find((d) => d.stepId === id));
   return {
     left: stepsFor(protocol, t).filter((s) => !s.auto && !finished(s.id)).length + (t.checklist ?? []).filter((c) => !finished(c.id)).length,
     total: stepsFor(protocol, t).length + (t.checklist ?? []).length,
@@ -1835,6 +1978,28 @@ function autoStepDone(s: TenderProtocolStep, t: Tender, version: number): Tender
 
 const DECISION_LABEL = { TERUSKAN: 'Teruskan', TANGGUH: 'Tangguh / perlu penjelasan', TIDAK_BIDA: 'Tidak layak / tidak bida' } as const;
 
+/**
+ * Fauzan, 1 Dec 2026: each person's own next tender step on Home, opening the tender at the part where it is done. The
+ * company manager gets the steps that wait on the manager; the admin team the steps that wait on the preparer. Briefings
+ * and site visits have their own lines (attendanceHome), so they are not listed twice.
+ */
+function tenderStepHome(
+  rows: { tender: Tender; next: TenderNextStep; daysLeft: number; canWork: boolean; canDecide: boolean; canConfirmNa: boolean; myCheck: TenderCheckLevel | null }[],
+  who: 'MANAGER' | 'PREPARER',
+  companyId: Id,
+): HomeItem[] {
+  return rows
+    .filter((r) => r.next.who === who && r.next.anchor !== 'tender-attendance' && r.daysLeft >= 0)
+    .filter((r) => (who === 'PREPARER' ? r.canWork : r.canDecide || r.canConfirmNa || r.myCheck === 'MANAGER'))
+    .map((r) => ({
+      tone: r.daysLeft <= 3 ? ('crit' as const) : ('warn' as const),
+      tag: 'Tender',
+      title: `${r.next.what}: ${r.tender.title}`,
+      detail: `${r.tender.ref} · closes ${r.tender.closesOn}${r.daysLeft === 0 ? ' (today)' : ` (in ${r.daysLeft} day${r.daysLeft === 1 ? '' : 's'})`}`,
+      go: { view: 'commercial' as const, tenderId: r.tender.id, companyId, anchor: r.next.anchor },
+    }));
+}
+
 /** Where a tender stands, in words for the board. */
 function tenderStage(t: Tender): string {
   if (t.status === 'submitted') return t.submission ? 'Submitted, slip on file' : 'Submitted';
@@ -1849,7 +2014,8 @@ function tenderStage(t: Tender): string {
     if (n === 'MANAGER') return 'Company manager to approve the price';
     return 'Send it to the client and keep a copy';
   }
-  if (!(t.papers ?? []).some((p) => p.kind === 'ARAHAN')) return 'Upload papers and arahan petender';
+  // A tender started from the Director Office's brief already carries the checklist made from the arahan.
+  if (!(t.papers ?? []).some((p) => p.kind === 'ARAHAN') && !(fromBrief(t) && (t.checklist ?? []).length)) return 'Upload papers and arahan petender';
   if (!(t.checklist ?? []).length) return 'Draft the checklist';
   const desk = t.desk === 'MARKETING';
   if (!desk && !t.checklistReview) return 'Director Office to check the checklist';
@@ -2034,7 +2200,7 @@ export class PrimaService {
     const u = await this.store.get('users', userId);
     if (!u) throw new NotFound('User');
     if (accessClosed(u, this.today())) throw new AccessClosed(u.accessClosedFrom!);
-    return this.withActingAssetDirector(withActing(withRunCompanies(u, await this.store.list('companyRunLinks')), (await this.actingHeadsIfInstalled()) ?? [], this.today()));
+    return this.withActingCoo(await this.withActingAssetDirector(withActing(withRunCompanies(u, await this.store.list('companyRunLinks')), (await this.actingHeadsIfInstalled()) ?? [], this.today())));
   }
 
   private async actingHeadsIfInstalled(): Promise<ActingHead[] | null> {
@@ -2057,6 +2223,27 @@ export class PrimaService {
     if (u.assetRole === 'director' || u.integration || u.role !== 'pwvsb_officer' || u.department !== 'asset') return u;
     const d = await this.actingAssetDirectorLine(u.id);
     return d ? { ...u, assetRole: 'director', actingAssetDirector: { holderName: d.holderName, to: d.to } } : u;
+  }
+
+  /**
+   * COO cover (Fauzan, 3 Dec 2026: "OD cover or ceo cover"): an approved delegation line in force today, LEAVE_COVER or
+   * EMERGENCY, for the post "COO", naming the Operations Director, the OGM or the CEO, gives that person the COO's
+   * approval steps for those dates only. Nobody approves their own work; every step names the person who took it.
+   */
+  private async withActingCoo(u: User): Promise<User> {
+    if (u.integration || (u.role !== 'pwvsb_officer' && u.opsTier !== 'ceo') || u.opsTier === 'coo') return u;
+    if (!(u.opsTier === 'ceo' || u.opsTier === 'ops_director' || u.opsTier === 'ogm' || isOpsDirectorUser(u))) return u;
+    const all = await this.delegationsIfInstalled().catch(() => null);
+    if (!all?.length) return u;
+    const today = this.today();
+    const d = all.find(
+      (x) =>
+        x.delegateId === u.id &&
+        (x.kind === 'LEAVE_COVER' || x.kind === 'EMERGENCY') &&
+        /^\s*(acting\s+)?(coo|chief operating officer)\s*$/i.test(x.post) &&
+        this.delegationState(x, today) === 'active',
+    );
+    return d ? { ...u, actingCoo: { holderName: d.holderName, to: d.to } } : u;
   }
 
   private async actingAssetDirectorLine(userId: Id): Promise<Delegation | null> {
@@ -2504,11 +2691,27 @@ export class PrimaService {
       });
   }
 
+  /**
+   * Audit fix 5 (Fauzan, 1 Dec 2026: "Read only names and staff number"): IT sees the guards of the companies it covers
+   * by name and staff number only, read only. No IC, pay, vetting, papers or contact details, and no person record.
+   */
+  async guardNames(user: User, companyId: Id, query = '') {
+    if (!(user.role === 'pwvsb_officer' && user.department === 'it' && !user.integration)) throw new AccessDenied('view', '(guard names for IT)');
+    if (!visibleCompanyIds(user, await this.grants(), this.today()).includes(companyId)) throw new AccessDenied('view', companyId);
+    const q = String(query ?? '').trim().toLowerCase().slice(0, 100);
+    return (await this.store.list('people', { companyId }))
+      .filter((p) => p.role !== 'office' && p.status !== 'left' && (!q || p.name.toLowerCase().includes(q) || p.staffNo.toLowerCase().includes(q)))
+      .map((p) => ({ id: p.id, name: p.name, staffNo: p.staffNo }))
+      .sort((a, b) => a.name.localeCompare(b.name));
+  }
+
   async personDetail(user: User, personId: Id) {
     const person = await this.store.get('people', personId);
     if (!person) throw new NotFound('Person');
     // Arms Control and CMS staff still open their own record.
     if (!isOwnRecord(user, person)) this.notArmsOnly(user);
+    // Audit fix 5 (Fauzan, 1 Dec 2026): IT reads guard names and staff numbers only, never a person's record.
+    if (!isOwnRecord(user, person) && user.role === 'pwvsb_officer' && user.department === 'it') throw new AccessDenied('hr.profile', '(IT sees names and staff numbers only)');
     if (!isOwnRecord(user, person))
       if (isCentralEmployer(person.companyId)) assertCan(user, await this.grants(), this.today(), 'view', person.companyId);
       else await this.company(user, person.companyId);
@@ -2599,6 +2802,22 @@ export class PrimaService {
       maternity: { days: maternity.days, note: maternity.note ?? fam.maternity.note },
       paternity: { days: paternity.days, note: paternity.note ?? fam.paternity.note },
       hrNotes: [annualO.note, sickO.note].filter((x): x is string => !!x),
+    };
+  }
+
+  /** A guard's own leave on their phone: annual and sick days left, and the last requests (own record only). */
+  async ownLeaveSummary(user: User) {
+    const p = user.personId ? await this.store.get('people', user.personId) : undefined;
+    if (!p || !isOwnRecord(user, p)) throw new AccessDenied('view', '(own leave only)');
+    const requests = await this.store.list('leaveRequests', { personId: p.id });
+    const b = await this.leaveBalances(p, requests, this.today());
+    return {
+      annual: { left: b.annual.left, entitled: b.annual.entitled, taken: b.annual.taken, pending: b.annual.pending },
+      sick: { left: b.sick.left, entitled: b.sick.entitled },
+      requests: [...requests]
+        .sort((a, c) => c.requestedAt.localeCompare(a.requestedAt))
+        .slice(0, 8)
+        .map((q) => ({ id: q.id, kind: q.kind, label: LEAVE_LABEL[q.kind], from: q.from, to: q.to, days: q.days, status: q.status, decisionNote: q.decisionNote })),
     };
   }
 
@@ -2723,16 +2942,19 @@ export class PrimaService {
       CEO: ctx.users.find((u) => u.opsTier === 'ceo'),
     };
     // C3 (Fauzan, 11 Nov 2026): one working day per level, weekends and public holidays not counted.
-    const deadlines = workingDayDeadlines(q.requestedAt, await this.holidaysFor(p), LEAVE_LADDER.length - 1);
+    // Audit fix O1 (1 Dec 2026): the ladder stops at LEAVE-ESCALATE-TOP (proposal; CEO keeps the ladder as it was).
+    const top = Math.max(LEAVE_LADDER.indexOf(RULES.leaveEscalateTop.value), 2);
+    const deadlines = workingDayDeadlines(q.requestedAt, await this.holidaysFor(p), top);
     const until = toMs(q.decidedAt ?? this.now());
     const step = deadlines.filter((d) => toMs(d) <= until).length;
     const level = LEAVE_LADDER[step];
+    const waited = Math.floor((until - toMs(q.requestedAt)) / 3_600_000);
     return {
       office: false,
       level,
-      label: levelLabel(level, sector),
+      label: step === top && top < LEAVE_LADDER.length - 1 && !q.decidedAt ? `${levelLabel(level, sector)} (waiting ${waited} hours)` : levelLabel(level, sector),
       person: holders[level]?.name ?? 'Not assigned',
-      nextAt: step < LEAVE_LADDER.length - 1 ? fromMs(toMs(deadlines[step])) : null,
+      nextAt: step < top ? fromMs(toMs(deadlines[step])) : null,
       state: st,
       sector,
       jvBranchId: null as Id | null,
@@ -2815,10 +3037,19 @@ export class PrimaService {
       /** Correcting the staff member's own refused request: its MC documents are reused, not uploaded again. */
       correctsId?: Id | null;
     },
+    /** Set only by the guard phone service, after it checked the guard's own signed-in session (face and PIN). */
+    opts?: { guardPhone?: true },
   ) {
     let person: Person;
     let faceNote = '';
-    if (user.role === 'site_device') {
+    const onOwnPhone = !!opts?.guardPhone;
+    if (onOwnPhone) {
+      // The guard on their own phone (Fauzan, 2 Dec 2026: "Yes"): only for themselves, never for a colleague.
+      const p = user.personId ? await this.store.get('people', user.personId) : undefined;
+      if (!p || !isOwnRecord(user, p) || p.role === 'office') throw new AccessDenied('leave.request', '(a guard asks for their own leave on their own phone)');
+      person = p;
+      faceNote = ' (own phone, signed in with face)';
+    } else if (user.role === 'site_device') {
       if (!input.staffNo?.trim()) throw new BadRequest('Enter your staff number and look at the camera.');
       const site = await this.siteFor(user, user.siteIds[0]);
       person = await this.personByStaffNo(site, input.staffNo);
@@ -2850,13 +3081,14 @@ export class PrimaService {
       const manager =
         user.department === 'hr' ||
         isHrDirector(user) ||
-        (!!person.reportsTo && person.reportsTo.trim().toLowerCase() === user.name.trim().toLowerCase()) ||
+        // A typed manager's name counts only for a manager of the same company (recheck round 1, 3 Dec 2026).
+        (!!person.reportsTo && user.companyIds.includes(person.companyId) && person.reportsTo.trim().toLowerCase() === user.name.trim().toLowerCase()) ||
         // Or the line manager in the org chart, by account (Fauzan, 23 Nov 2026).
         (await this.isOrgLineManagerOfPerson(user, person.id));
       if (!manager) throw new AccessDenied('leave.request', '(only the staff member, their manager or HR asks for their leave)');
     }
-    if (!ownStaffLeave) this.notArmsOnly(user);
-    if (!ownStaffLeave)
+    if (!ownStaffLeave && !onOwnPhone) this.notArmsOnly(user);
+    if (!ownStaffLeave && !onOwnPhone)
       assertCan(user, await this.grants(), this.today(), 'leave.request', person.companyId, user.role === 'site_device' ? user.siteIds[0] : undefined);
     if (!LEAVE_LABEL[input.kind]) throw new BadRequest('Choose the kind of leave.');
     if (!/^\d{4}-\d{2}-\d{2}$/.test(input.from ?? '') || !/^\d{4}-\d{2}-\d{2}$/.test(input.to ?? '') || input.to < input.from)
@@ -2899,6 +3131,7 @@ export class PrimaService {
     // One MC is used once: a re-scanned copy has a new file but the same serial (insider abuse audit, 27 Oct 2026).
     const mcNo = (input.mcNo ?? '').trim().toUpperCase().replace(/\s+/g, '').slice(0, 40);
     if (medical && mcNo.length < 3) throw new BadRequest('Write the serial number printed on the MC.');
+    const mcCheck = medical ? await this.mcCheckFor(person, clinic, input.from, input.to) : undefined;
     const at = this.now();
     // A random part, so two requests in the same second never share an id (Arisha review, 3 Nov 2026).
     const id = `lv-${person.id}-${toMs(at)}-${globalThis.crypto.randomUUID().slice(0, 8)}`;
@@ -2926,13 +3159,13 @@ export class PrimaService {
         reason,
         proofIds,
         requestedAt: at,
-        requestedBy: user.role === 'site_device' ? `${person.name} (${person.staffNo})${faceNote}` : user.name,
-        via: user.role === 'site_device' ? 'site_device' : 'company',
+        requestedBy: user.role === 'site_device' || onOwnPhone ? `${person.name} (${person.staffNo})${faceNote}` : user.name,
+        via: onOwnPhone ? 'guard_phone' : user.role === 'site_device' ? 'site_device' : 'company',
         status: 'pending',
         decidedBy: null,
         decidedAt: null,
         decisionNote: null,
-        ...(medical ? { illness, clinic, mcNo } : {}),
+        ...(medical ? { illness, clinic, mcNo, mcCheck } : {}),
         ...(corrects ? { correctsId: corrects.id } : {}),
         ...(input.kind === 'HOSPITAL'
           ? {
@@ -3061,6 +3294,69 @@ export class PrimaService {
    * Approve or reject a request (OM or higher for guards and officers, HR administrator or higher for other staff). Approving checks the balance under the Employment Act; approving a
    * reason for an absence, sick leave or hospitalisation needs a document, and excuses the absences it covers.
    */
+  /**
+   * MC check (rule LEAVE-MC-CHECK): the clinic against HR's MC panel in force on the first MC day, a long MC, and an MC
+   * on a day next to a weekend or public holiday. Until HR sets the panel, only flags show and nothing waits.
+   */
+  private async mcCheckFor(person: Person, clinic: string, from: IsoDate, to: IsoDate): Promise<NonNullable<LeaveRequest['mcCheck']>> {
+    const panel = await this.hrLists.inForce('mc_panel', from);
+    const key = panelKey(clinic);
+    const hit = panel.set ? panel.items.find((i) => panelKey(i.name) === key || (i.place && panelKey(`${i.name} ${i.place}`) === key)) : undefined;
+    const days = daysBetween(from, to) + 1;
+    const hols = await this.holidaysFor(person);
+    const rest = (d: IsoDate) => weekday(d) === 0 || weekday(d) === 6 || hols.has(d);
+    const flags: NonNullable<LeaveRequest['mcCheck']>['flags'] = [];
+    if (!panel.set) flags.push('panel_not_set');
+    else if (!hit) flags.push('not_on_panel');
+    if (days >= RULES.leaveMcCheck.value.checkFromDays) flags.push('long_mc');
+    if (rest(addDays(from, -1)) || rest(addDays(to, 1))) flags.push('next_to_rest_day');
+    return { panelSet: panel.set, panel: hit?.type ?? null, flags, needsClinicCheck: panel.set && (!hit || days >= RULES.leaveMcCheck.value.checkFromDays), checked: null };
+  }
+
+  /**
+   * Item 12 (Fauzan, 3 Dec 2026, key once): the clinic and hospital names on HR's MC panel in force today, offered as
+   * suggestions when someone types the clinic on a sick leave, so the name matches the panel. Names and places only.
+   */
+  async mcPanelNames(user: User) {
+    if (user.integration || user.role === 'site_device') throw new AccessDenied('view', '(MC panel)');
+    try {
+      const panel = await this.hrLists.inForce('mc_panel', this.today());
+      return { names: panel.set ? [...new Set(panel.items.map((i) => (i.place ? `${i.name} ${i.place}` : i.name)))].sort().slice(0, 500) : [] };
+    } catch (e) {
+      if (e instanceof BadRequest || e instanceof AccessDenied || e instanceof NotFound) return { names: [] as string[] };
+      throw e;
+    }
+  }
+
+  /** The approver records checking an MC with the clinic (how, who, the answer). Only someone who may decide the leave. */
+  async recordMcClinicCheck(user: User, id: Id, input: { how?: unknown; contact?: unknown; result?: unknown; note?: unknown }) {
+    const q = await this.store.get('leaveRequests', id);
+    if (!q) throw new NotFound('Leave request');
+    if (!q.mcCheck) throw new BadRequest('This request has no MC to check.');
+    if (q.status !== 'pending') throw new BadRequest('This request has already been decided.');
+    const p = (await this.store.get('people', q.personId))!;
+    const ctx = await this.ladderContext();
+    const lad = await this.leaveLadder(q, p, ctx);
+    if (!this.canDecideLeave(user, q, lad, await this.grants(), this.managerStage(q, lad, ctx.users))) throw new AccessDenied('leave.decide', q.companyId);
+    const how = ['phone', 'email', 'portal', 'visit'].includes(String(input.how)) ? (String(input.how) as 'phone') : null;
+    if (!how) throw new BadRequest('Say how you checked: phone, email, the clinic portal or a visit.');
+    const result = input.result === 'confirmed' || input.result === 'not_confirmed' ? input.result : null;
+    if (!result) throw new BadRequest('Say whether the clinic confirmed the MC.');
+    const contact = String(input.contact ?? '').trim().slice(0, 120);
+    if (contact.length < 3) throw new BadRequest('Write who at the clinic you spoke to (name or desk).');
+    const note = String(input.note ?? '').trim().slice(0, 300);
+    const at = this.now();
+    return this.store.transaction(async (tx) => {
+      await tx.lock?.('leaveRequests', id);
+      const cur = await tx.get('leaveRequests', id);
+      if (!cur || cur.status !== 'pending' || !cur.mcCheck) throw new BadRequest('This request has already moved on.');
+      if (cur.mcCheck.checked) throw new BadRequest('The clinic check is already recorded and is kept as it is.');
+      const updated = await tx.update('leaveRequests', id, { mcCheck: { ...cur.mcCheck, checked: { how, contact, result, note, by: user.name, byId: user.id, at } } });
+      await tx.audit({ at, actor: user.name, companyId: q.companyId, action: 'leave.mc_checked', entity: 'person', entityId: p.id, summary: `MC ${q.mcNo ?? ''} from ${q.clinic ?? ''} checked by ${how} with ${contact}: ${result === 'confirmed' ? 'confirmed by the clinic' : 'NOT confirmed by the clinic'}${note ? `. ${note}` : ''}` });
+      return updated;
+    });
+  }
+
   async decideLeave(user: User, id: Id, approve: boolean, note: string, vc?: { how?: unknown; givenOn?: unknown; note?: unknown; proof?: ProofInput[] }) {
     // Lookup only locates the quota lock; authority and balances are re-read inside the transaction.
     const initial = await this.store.get('leaveRequests', id);
@@ -3100,6 +3396,10 @@ export class PrimaService {
     const text = (note ?? '').trim();
     if (!approve && text.length < 3) throw new BadRequest('Say why the request is rejected.');
     if (approve) requireApprovalReason(text);
+    // MC check (rule LEAVE-MC-CHECK): an MC from outside HR's panel, or a long one, is checked with the clinic first.
+    if (approve && q.mcCheck?.checked?.result === 'not_confirmed') throw new BadRequest('The clinic did not confirm this MC, so it cannot be approved. Refuse it with the reason, and HR follows up.');
+    if (approve && q.mcCheck?.needsClinicCheck && !q.mcCheck.checked)
+      throw new BadRequest(`Check this MC with the clinic first (${q.mcCheck.flags.includes('not_on_panel') ? 'the clinic is not on the MC panel' : `${RULES.leaveMcCheck.value.checkFromDays} days or more`}), then record it.`);
     if (approve && cmStage) {
       // The Company Manager authorises with a comment; HR then decides. Nothing is excused yet.
       requireApprovalReason(text, 'approve');
@@ -3145,7 +3445,7 @@ export class PrimaService {
     const at = this.now();
     // B3 (Fauzan, 11 Nov 2026): the Vice Chairman's consent stays on until the CEO switches it off after the CoS/HR
     // talk with the Vice Chairman. Off: HR's approval is final.
-    if (approve && staffLeave && !vcStage && (await this.staffLeaveVcOn())) {
+    if (approve && staffLeave && !vcStage && (await this.staffLeaveVcOn(q.kind))) {
       // HR's approval: kept on the request, which now waits for the Vice Chairman. Nothing is excused yet.
       return (async (tx: Store) => {
         const updated = await tx.update('leaveRequests', q.id, { hrApproval: { by: user.name, byId: user.id, at, note: text }, ...(medicalPolicy ? { medicalPolicy } : {}) });
@@ -3244,7 +3544,8 @@ export class PrimaService {
       const asks =
         user.department === 'hr' ||
         isHrDirector(user) ||
-        (!!p.reportsTo && p.reportsTo.trim().toLowerCase() === user.name.trim().toLowerCase()) ||
+        // A typed manager's name counts only for a manager of the same company (recheck round 1, 3 Dec 2026).
+        (!!p.reportsTo && user.companyIds.includes(p.companyId) && p.reportsTo.trim().toLowerCase() === user.name.trim().toLowerCase()) ||
         (await this.isOrgLineManagerOfPerson(user, p.id));
       return { asks, decides };
     }
@@ -3499,7 +3800,26 @@ export class PrimaService {
                     : 'A warning in the last 12 months',
             },
     };
-    const upgrades = RULES.upgradeCourses.value.map((c) => ({ ...c, eligible: eligible[c.id]?.ok ?? false, why: eligible[c.id]?.why ?? '' }));
+    // HR keys in the course list each year (Fauzan, 2 Dec 2026, preset numbers item 8): its optional courses are the
+    // upgrades. Until HR sets the list, the starter list in rule HR-UPGRADE is shown. A course whose name matches one
+    // Prima can check (first aid, fire, CCTV, supervisor, armed) shows that check; any other is open, ask HR.
+    const hrCourses = await this.hrLists.inForce('guard_courses', today).catch(() => null);
+    const optional = ((hrCourses?.items ?? []) as { name: string; needed: string; byWhen: string }[]).filter((c) => c.needed === 'optional');
+    const checkOf = (name: string): string | null => {
+      const n = name.toLowerCase();
+      if (/first aid|cpr|pertolongan cemas/.test(n)) return 'FIRST_AID';
+      if (/fire|kebakaran/.test(n)) return 'FIRE';
+      if (/cctv|control room|bilik kawalan/.test(n)) return 'CCTV';
+      if (/supervis|penyelia/.test(n)) return 'SUPERVISOR';
+      if (/armed|firearm|senjata/.test(n)) return 'ARMED';
+      return null;
+    };
+    const upgrades = optional.length
+      ? optional.map((c) => {
+          const id = checkOf(c.name);
+          return { id: id ?? c.name, name: c.name, by: c.byWhen, needs: 'Set by HR', eligible: id ? (eligible[id]?.ok ?? false) : true, why: id ? (eligible[id]?.why ?? '') : 'Open: ask HR', from: 'hr' as const };
+        })
+      : RULES.upgradeCourses.value.map((c) => ({ ...c, eligible: eligible[c.id]?.ok ?? false, why: eligible[c.id]?.why ?? '', from: 'rule' as const }));
 
     // Medical and other benefits by nationality (statutory, plus company cover still to confirm).
     const fomema = creds.find((c) => c.type === 'FOMEMA');
@@ -3731,7 +4051,9 @@ export class PrimaService {
   async myDuty(user: User) {
     if (!user.personId) throw new BadRequest('This screen is for a guard or officer, about their own record.');
     const person = await this.store.get('people', user.personId);
-    if (!person || !isOwnRecord(user, person)) throw new AccessDenied('view', user.companyIds[0] ?? '');
+    // An account whose staff record is not keyed in yet (staging starts with accounts and no staff records): plain words.
+    if (!person) throw new BadRequest('Your staff record is not in Prima yet. HR keys it in; ask HR or your Operations Manager.');
+    if (!isOwnRecord(user, person)) throw new AccessDenied('view', user.companyIds[0] ?? '');
     const profile = await this.guardProfile(user, person.id);
     const now = this.now();
     const nowMs = toMs(now);
@@ -4086,7 +4408,7 @@ export class PrimaService {
     if (!pattern && (!hhmmOk(input.start) || !hhmmOk(input.end)))
       throw new BadRequest('Give the start and end times as HH:MM, for example 07:00 and 19:00.');
     if (!pattern && input.start === input.end) throw new BadRequest('The shift must end at a different time from when it starts.');
-    const slots: [string, string][] = pattern ? SHIFT_PATTERN_TIMES[post.shiftStructure] : [[input.start!, input.end!]];
+    const slots: [string, string][] = pattern ? (post.shiftStructure === 'X' ? postShiftTimes(post) : SHIFT_PATTERN_TIMES[post.shiftStructure]) : [[input.start!, input.end!]];
     const guards = input.guards == null ? post.guardsPerShift : Math.floor(Number(input.guards));
     if (!(guards >= 1 && guards <= 20)) throw new BadRequest('Give between 1 and 20 guards for each shift.');
     const skipSundays = input.skipSundays ?? (pattern && post.shiftStructure === 'E');
@@ -5199,6 +5521,7 @@ export class PrimaService {
       image: input.image,
       caption: (input.caption ?? '').trim().slice(0, 200),
       source: input.source === 'test_picture' ? 'test_picture' : 'in_app_camera',
+      phash: input.source !== 'test_picture' && typeof input.phash === 'string' && PHOTO_HASH.test(input.phash) ? input.phash : null,
     };
   }
 
@@ -5830,6 +6153,7 @@ export class PrimaService {
           companyName: name.get(k.companyId) ?? k.companyId,
           claim: cc,
           insuranceClaimRef: k.insurance?.claimId ? (claims.find((c) => c.id === k.insurance!.claimId)?.ref ?? null) : null,
+          guards: [] as { id: Id; label: string }[],
           can: {
             decide: mgr && cc.received.byId !== user.id && (cc.status === 'received' || cc.status === 'disputed'),
             settle: financeCo.has(k.companyId) && cc.status === 'agreed' && cc.decided?.byId !== user.id,
@@ -5838,6 +6162,17 @@ export class PrimaService {
         };
       })
       .sort((a, b) => Number(a.claim.status === 'closed') - Number(b.claim.status === 'closed'));
+    // Guard recovery (3 Dec 2026): the guards on duty at the case's site in the 14 days to the incident, to pick from.
+    for (const row of clientClaims.filter((r) => r.can.recover)) {
+      const k = cases.find((x) => x.id === row.caseId)!;
+      const on = dateOf(k.openedAt);
+      const ids = k.siteId ? [...new Set((await this.store.list('shifts', { siteId: k.siteId })).filter((x) => x.personId && x.date <= on && x.date >= addDays(on, -14)).map((x) => x.personId!))] : [];
+      const people = ids.length ? await this.store.list('people', { id: ids }) : [];
+      row.guards = people
+        .filter((p) => p.companyId === k.companyId && ['guard', 'patrol_officer', 'supervisor'].includes(p.role))
+        .map((p) => ({ id: p.id, label: `${p.name} (${p.staffNo})` }))
+        .sort((a, b) => a.label.localeCompare(b.label));
+    }
 
     const guaranteeRows = guarantees.map((b) => {
       const live = !b.releasedOn;
@@ -6088,11 +6423,14 @@ export class PrimaService {
       ...(await this.joinLeaveHome(user)),
       ...(await this.hrCaseHome(user)),
       ...(await this.oshHome(user)),
+      ...(await this.staffAttendanceHome(user).catch(() => [])),
+      ...(await this.officeCodeHome(user).catch(() => [])),
       ...(await this.developmentHome(user)),
       ...(await this.screening.homeItems(user)),
       ...(await this.guardTrainingHome(user)),
       ...(await this.groupHistoryHome(user)),
       ...(await this.hrConsentHome(user)),
+      ...(await this.leaveWaitingHome(user)),
       ...(await this.guardPayHome(user)),
       ...(await this.branchHome(user)),
       ...(await this.itHome(user)),
@@ -6105,6 +6443,7 @@ export class PrimaService {
       ...(await this.toolbox.homeItems(user).catch(() => [])),
       ...(await this.groupMonth.homeItems(user).catch(() => [])),
       ...(await this.dutyRegisters.homeItems(user).catch(() => [])),
+      ...(await this.clockFiles.homeItems(user).catch(() => [])),
       ...(await this.siteSupplies.homeItems(user).catch(() => [])),
       ...(await this.problems.homeItems(user)),
       ...(await this.archive.homeItems(user).catch(() => [])),
@@ -6140,16 +6479,17 @@ export class PrimaService {
       ...(await this.actHome(user)),
       ...(await this.payFormulaHome(user)),
       ...(await this.holidayHome(user)),
+      ...(actsAsCoo(user) ? [...(await this.cleaning.closeOutHome(user)), ...(await this.siteHoursHome(user))] : []),
       // The CEO's VO consents go on Do today in the executive view below.
       ...(user.opsTier === 'ceo' ? [] : await this.amHome(user)),
       // Transport check (23 Nov 2026): the COO oversees Transport and is told what is expired, overdue or after an accident.
-      ...(user.opsTier === 'coo' ? await this.fleetToday(user).catch(() => []) : []),
+      ...(actsAsCoo(user) ? await this.fleetToday(user).catch(() => []) : []),
     );
     const digest = this.financeDigest(todo.filter((t) => t.tag === 'Finance'));
     if (digest) todo.unshift(digest);
     if (user.opsTier === 'ceo') return this.executiveHome(user, tiles, todo);
     // The COO approves every claim once HR has checked it (Fauzan, 26 Oct 2026).
-    if (user.opsTier === 'coo') {
+    if (actsAsCoo(user)) {
       const waiting = (await this.store.list('staffClaims', { companyId: tenantCompanyIds(user, await this.grants(), this.today()) })).filter(
         (c) => c.status === 'hr_checked',
       );
@@ -6184,15 +6524,17 @@ export class PrimaService {
           detail: `RM${ex.reduce((n, e) => n + e.total, 0).toFixed(2)} in all`,
           go: { view: 'requests' as const },
         });
+      todo.push(...(await this.cooWorkHome(user)));
       if (waiting.length)
         todo.unshift({
           tone: 'warn' as const,
           tag: 'Claims',
           title: `${waiting.length} claim${waiting.length === 1 ? '' : 's'} to approve`,
           detail: `Checked by HR, RM${waiting.reduce((n, c) => n + c.allowed, 0).toFixed(2)} in all`,
-          go: { view: 'claims' as const },
+          go: { view: 'claims' as const, tab: 'queue' },
         });
     }
+    todo.push(...(await this.awardMonthHome(user)), ...(await this.training.homeItems(user).catch((e) => { if (e instanceof BadRequest || e instanceof AccessDenied || e instanceof NotFound) return [] as HomeItem[]; throw e; })));
     // The Chief of Staff publishes the month's mileage rates and approves trips that need it (Fauzan, 26 Oct 2026).
     if (user.department === 'chief_of_staff') {
       const missing = await this.missingClaimRates();
@@ -6213,7 +6555,7 @@ export class PrimaService {
                 tag: 'Mileage rates',
                 title: `Publish the ${this.today().slice(0, 7)} mileage rates`,
                 detail: `${missing.length} vehicle type(s) missing; staff cannot claim travel this month until published`,
-                go: { view: 'claims' as const },
+                go: { view: 'claims' as const, tab: 'rates' },
               },
             ]
           : []),
@@ -6225,7 +6567,7 @@ export class PrimaService {
                 tag: 'Mileage rates',
                 title: `${month} mileage rates carried forward from ${carried[0].month}`,
                 detail: `${carried.map((r) => `${r.vehicle.toLowerCase().replace('_', ' ')} RM${r.perKm.toFixed(2)}/km`).join(', ')}. Change one only if it changed.`,
-                go: { view: 'claims' as const },
+                go: { view: 'claims' as const, tab: 'rates' },
               },
             ]
           : []),
@@ -6245,7 +6587,7 @@ export class PrimaService {
           tag: 'Travel claim',
           title: `${c.personName}: ${c.travel!.destination}`,
           detail: c.travel!.cosReasons.join('; '),
-          go: { view: 'claims' as const },
+          go: { view: 'claims' as const, tab: 'queue' },
         })),
       );
       // D3 (Fauzan, 23 Nov 2026): the HR Director checks the claims of HR's own staff.
@@ -6256,7 +6598,7 @@ export class PrimaService {
           tag: 'Claims',
           title: `${hrOwn.length} claim${hrOwn.length === 1 ? '' : 's'} from HR's own staff to check`,
           detail: hrOwn.map((r) => `${r.claim.personName} RM${r.claim.allowed.toFixed(2)}`).join(', '),
-          go: { view: 'claims' as const },
+          go: { view: 'claims' as const, tab: 'queue' },
         });
     }
     // D1 (Fauzan, 23 Nov 2026): the Deputy or the HR Administrator covering for the Chief of Staff sees the office requests.
@@ -6335,9 +6677,9 @@ export class PrimaService {
     const leaveItems: HomeItem[] = leave.map((r) => ({
       tone: 'warn',
       tag: 'Leave',
-      title: `${r.person.name}: ${r.request.kind.toLowerCase().replace(/_/g, ' ')} leave`,
+      title: `Decide ${r.person.name}: ${LEAVE_LABEL[r.request.kind] ?? r.request.kind.toLowerCase().replace(/_/g, ' ')}`,
       detail: `${r.companyName} · waiting with the CEO`,
-      go: { view: 'hr', companyId: r.request.companyId },
+      go: { view: 'hr', anchor: 'hr-leave', companyId: r.request.companyId },
     }));
     const fw = jaOwns('fwm') ? { items: [] as Awaited<ReturnType<PrimaService['fwmBoard']>>['items'] } : await this.fwmBoard(user);
     const fwCeo = fw.items.filter((i) => i.stage?.alerted.includes('CEO'));
@@ -6353,7 +6695,7 @@ export class PrimaService {
         tag: 'Foreign workers',
         title: `${these[0].label}: ${these.length} renewal${these.length === 1 ? '' : 's'} not started, now with you`,
         detail: `${companiesHit} compan${companiesHit === 1 ? 'y' : 'ies'} (${hit.slice(0, 3).map(companyName).join(', ')}${companiesHit > 3 ? ', …' : ''}) · ${worst < 0 ? `worst is ${-worst} days past the deadline` : `nearest due in ${worst} days`} · FWM owns it; CoS and COO already told`,
-        go: { view: 'fwm' },
+        go: { view: 'fwm', tab: 'papers' },
       };
     });
     const fwSoon = fw.items.filter((i) => !i.stage?.alerted.includes('CEO') && (i.stage === null || (i.daysLeft ?? 0) <= 30));
@@ -6364,7 +6706,7 @@ export class PrimaService {
             tag: 'Foreign workers',
             title: `${fwSoon.length} foreign worker papers due within 30 days or not on record`,
             detail: 'FWM is handling them; they reach you at 7 days',
-            go: { view: 'fwm' },
+            go: { view: 'fwm', tab: 'papers' },
           },
         ]
       : [];
@@ -6381,7 +6723,7 @@ export class PrimaService {
           tag: 'Foreign workers',
           title: `${atCeo.length} foreign worker paper${atCeo.length === 1 ? '' : 's'} ${ceoDays} days or less, no renewal submitted`,
           detail: 'From the JA Group app · FWM handles them there',
-          go: { view: 'ja' },
+          go: { view: 'ja', tab: 'worker' },
         });
       if (soon.length)
         jaWatch.push({
@@ -6389,7 +6731,7 @@ export class PrimaService {
           tag: 'Foreign workers',
           title: `${soon.length} foreign worker papers due within ${RULES.jaGroupApp.value.papersWarnDays} days or with no date`,
           detail: 'From the JA Group app',
-          go: { view: 'ja' },
+          go: { view: 'ja', tab: 'worker' },
         });
     }
     if (ja) {
@@ -6400,7 +6742,7 @@ export class PrimaService {
           tag: 'JA app feed',
           title: `${new Set(stale.map((x) => x.companyId)).size} compan${new Set(stale.map((x) => x.companyId)).size === 1 ? 'y' : 'ies'}: JA data late or missing, shown as unknown`,
           detail: [...new Set(stale.map((x) => x.dataset))].join(', '),
-          go: { view: 'ja' },
+          go: { view: 'ja', tab: 'feed' },
         });
       const late = ja.payroll.filter((p) => p.late);
       if (late.length || ja.payrollMissing.length)
@@ -6409,7 +6751,7 @@ export class PrimaService {
           tag: 'Payroll',
           title: `Last month's payroll not paid by the ${RULES.jaGroupApp.value.payrollByDay}th: ${late.length + ja.payrollMissing.length} compan${late.length + ja.payrollMissing.length === 1 ? 'y' : 'ies'}`,
           detail: [...late.map((p) => p.companyName), ...ja.payrollMissing.map((p) => `${p.companyName} (not received)`)].slice(0, 4).join(', '),
-          go: { view: 'ja' },
+          go: { view: 'ja', tab: 'payroll' },
         });
       const big = ja.incidents.filter((i) => i.status === 'open' && (i.severity === 'P1' || i.severity === 'P2'));
       if (big.length)
@@ -6421,7 +6763,7 @@ export class PrimaService {
             .slice(0, 3)
             .map((i) => `${i.companyName}: ${i.category}`)
             .join(' · '),
-          go: { view: 'ja' },
+          go: { view: 'ja', tab: 'incident' },
         });
     }
     const todo = [...caseItems, ...fwItems, ...leaveItems, ...(await this.finance.home(user)), ...(await this.amHome(user))];
@@ -6439,14 +6781,14 @@ export class PrimaService {
                 ? 'neutral'
                 : 'ok',
             note: ja.papers.some((p) => p.stale) ? 'Some companies unknown: JA feed late' : '7 days or less, from the JA app',
-            go: { view: 'ja' },
+            go: { view: 'ja', tab: 'worker' },
           }
         : {
             label: 'Foreign worker papers at CEO',
             value: fwCeo.length,
             tone: fwCeo.length ? 'crit' : 'ok',
             note: '7 days or less, not renewed',
-            go: { view: 'fwm' },
+            go: { view: 'fwm', tab: 'papers' },
           },
       ...groupTiles,
     ];
@@ -6460,7 +6802,7 @@ export class PrimaService {
           tag: 'Hostel bill',
           title: `${h.name}: ${b.kind.toLowerCase()} ${b.period} ${-st.daysToDue} days overdue`,
           detail: `${companyName(b.companyId)} · ${st.waitingOn}`,
-          go: { view: 'hostels' },
+          go: { view: 'hostels', tab: 'bills' },
         });
     }
     // PDPA breaches past the 72-hour or 7-day notice (the Operations Director monitors; the CEO watches lateness).
@@ -6535,6 +6877,7 @@ export class PrimaService {
     const fresh = attAlerts.filter((i) => i.repeating && nowMs - toMs(i.raisedAt) < escalateMs);
     const alertedPeople = new Set(attAlerts.filter((i) => i.repeating && i.personId).map((i) => i.personId));
     const todo: HomeItem[] = [
+      ...(await this.clientSlipHome(user, companyId)),
       ...this.weeklyRenewalItem(d.attention.credentialDueSoon, companyId),
       ...attendanceHomeItems(late, companyId),
       ...(fresh.length
@@ -6553,7 +6896,7 @@ export class PrimaService {
       ...armsLate.map((o) => ({
         tone: 'crit' as const,
         tag: 'Arms',
-        title: `${o.firearm.tag} not back from ${o.personName}`,
+        title: `Get ${o.firearm.tag} back from ${o.personName}`,
         detail: `${o.siteName} · due ${o.movement.dueBack.slice(11, 16)}`,
         go: { view: 'arms' as const, companyId },
       })),
@@ -6567,7 +6910,7 @@ export class PrimaService {
       ...awaiting.map((q) => ({
         tone: 'warn' as const,
         tag: 'Approve',
-        title: `Quotation ${q.ref} for ${q.client}`,
+        title: `Approve quotation ${q.ref} for ${q.client}`,
         detail: `RM ${q.monthlyTotal.toLocaleString('en-MY')} a month · prepared by ${q.preparedBy}`,
         go: { view: 'commercial' as const, companyId },
       })),
@@ -6575,7 +6918,7 @@ export class PrimaService {
       ...d.attention.noShows.filter((v) => !alertedPeople.has(v.personId)).map((v) => ({
         tone: 'crit' as const,
         tag: 'No-show',
-        title: `${v.personName} has not clocked in`,
+        title: `Call ${v.personName}: not clocked in`,
         detail: `${v.siteName} · from ${v.start.slice(11, 16)}`,
         go: { view: 'sites' as const, siteId: v.siteId, companyId },
       })),
@@ -6596,6 +6939,7 @@ export class PrimaService {
       })),
       ...(jaOwns('hostels') ? [] : await this.hostelReminders(companyId)),
       ...(await this.marketingHome(user, companyId)),
+      ...tenderStepHome(com.tenders, 'MANAGER', companyId),
       ...(await this.paperHome(user, companyId)),
       ...(await this.attendanceHome(user, companyId)),
       ...(await this.contractHome(user, companyId)),
@@ -6611,6 +6955,7 @@ export class PrimaService {
       ...(await this.registers.homeItems(user, companyId)),
       ...(await this.creditHome(user, companyId)),
       ...(await this.purHome(user, companyId)),
+      ...(await this.officeCodeHome(user).catch(() => [])),
       ...(await this.govHome(user, companyId)),
       ...(await this.grcHome(user, companyId)),
       ...(await this.corpAuditLegalHome(user, companyId)),
@@ -6619,6 +6964,12 @@ export class PrimaService {
       ...(await this.officeHomeItems(user, companyId)),
       ...(await this.groupHistoryHome(user)),
     ];
+    // A licence the renewal desk already lists is said once, on its renewal line (recheck round 2).
+    const renewing = todo.filter((t) => t.tag === 'Renewals').map((t) => t.title);
+    for (let i = todo.length - 1; i >= 0; i--) {
+      const l = todo[i];
+      if (l.tag === 'Licence' && renewing.some((r) => lic.some((x) => l.title.startsWith(x.label) && r.startsWith(x.label)))) todo.splice(i, 1);
+    }
     return {
       title: d.company.name,
       intro: `What the Company Manager watches: people on duty, approvals waiting for you, firearms, serious cases and the company's licences. Today ${today}.`,
@@ -6681,7 +7032,7 @@ export class PrimaService {
         .map((q) => ({
           tone: 'warn' as const,
           tag: 'Returned',
-          title: `Quotation ${q.ref} for ${q.client} came back`,
+          title: `Fix quotation ${q.ref} for ${q.client} and send it again`,
           detail: q.note || "See the manager's note",
           go: { view: 'commercial' as const, companyId },
         })),
@@ -6695,14 +7046,16 @@ export class PrimaService {
           .join(' '),
         go: { view: 'commercial' as const, companyId },
       })),
+      ...tenderStepHome(com.tenders, 'PREPARER', companyId),
+      // A bid closing soon with no step waiting on the admin team (the manager or the Director Office has it) still shows.
       ...closing
-        .filter((t) => !blockedTenders.includes(t))
+        .filter((t) => !blockedTenders.includes(t) && !(t.canWork && t.next.who === 'PREPARER'))
         .map((t) => ({
           tone: 'warn' as const,
           tag: 'Tender',
           title: `${t.tender.title}`,
-          detail: `${t.tender.ref} · closes in ${t.daysLeft} days`,
-          go: { view: 'commercial' as const, companyId },
+          detail: `${t.tender.ref} · closes in ${t.daysLeft} days · ${t.next.what}`,
+          go: { view: 'commercial' as const, tenderId: t.tender.id, companyId, anchor: t.next.anchor },
         })),
       ...lic.map((l) => ({
         tone: l.status === 'OVERDUE' ? ('crit' as const) : ('warn' as const),
@@ -6724,14 +7077,15 @@ export class PrimaService {
         .map((q) => ({
           tone: 'neutral' as const,
           tag: 'Draft',
-          title: `Quotation ${q.ref} for ${q.client}`,
-          detail: 'Not sent for approval yet',
+          title: `Send quotation ${q.ref} for approval`,
+          detail: q.client,
           go: { view: 'commercial' as const, companyId },
         })),
       ...(await this.paperHome(user, companyId)),
       ...(await this.attendanceHome(user, companyId)),
       ...(await this.selfAuditHome(user, companyId)),
       ...(await this.purHome(user, companyId)),
+      ...(await this.officeCodeHome(user).catch(() => [])),
       ...(await this.grcHome(user, companyId)),
       ...(await this.officeHomeItems(user, companyId)),
     ];
@@ -6871,7 +7225,7 @@ export class PrimaService {
       ...armsLate.map((o) => ({
         tone: 'crit' as const,
         tag: 'Arms',
-        title: `${o.firearm.tag} not back from ${o.personName}`,
+        title: `Get ${o.firearm.tag} back from ${o.personName}`,
         detail: `${o.siteName} · due ${o.movement.dueBack.slice(11, 16)}`,
         go: { view: 'arms' as const, companyId },
       })),
@@ -6892,7 +7246,7 @@ export class PrimaService {
       ...needIssue.map((v) => ({
         tone: 'warn' as const,
         tag: 'Issue firearm',
-        title: `${v.personName} needs a firearm`,
+        title: `Issue a firearm to ${v.personName}`,
         detail: `${v.siteName} · shift ${v.start.slice(11, 16)}`,
         go: { view: 'arms' as const, companyId },
       })),
@@ -6987,16 +7341,8 @@ export class PrimaService {
         company: nameOf(cid),
         guards: new Set(shifts.filter((x) => x.companyId === cid).map((x) => x.personId)).size,
       }));
-      const total = byCompany.reduce((n, x) => n + x.guards, 0);
       const salary = u.monthlySalary ?? null;
-      let paid = 0;
-      const shares = byCompany.map((x, i) => {
-        const pct = total ? x.guards / total : 1 / byCompany.length;
-        // Round each share to the sen; the last company takes the rounding difference so the shares add up.
-        const amount = salary == null ? null : i === byCompany.length - 1 ? Math.round((salary - paid) * 100) / 100 : Math.round(salary * pct * 100) / 100;
-        if (amount != null) paid += amount;
-        return { ...x, pct: Math.round(pct * 1000) / 10, amount: seePay ? amount : null };
-      });
+      const shares = splitShared(salary, byCompany).map((x) => ({ ...x, amount: seePay ? x.amount : null }));
       out.push({
         userId: u.id,
         name: u.name,
@@ -7011,6 +7357,133 @@ export class PrimaService {
       });
     }
     return out.sort((a, b) => Number(b.over) - Number(a.over) || b.guards - a.guards);
+  }
+
+  /**
+   * Shared patrol officers' pay for a month (rule OPS-SHARED-PAY; workflow recheck M7, Fauzan 2 Dec 2026 "Build also
+   * all recommended"): for each officer working for more than one company, the different guards each company rostered
+   * at the officer's patrol sites in the month, and each company's share of the officer's pay: the month's gross from
+   * the home company's guard pay run when there is one, else the set salary. The home company pays the officer; each
+   * other company's share is the amount it owes the home company for the month. Read only.
+   */
+  async sharedOfficerPay(user: User, input: { period?: string | null } = {}) {
+    const role = this.guardPayRoleOf(user);
+    const ops = user.role === 'pwvsb_officer' && ['om', 'regional', 'ops_director', 'coo'].includes(user.opsTier ?? '');
+    if (!role && !ops) throw new AccessDenied('view', '(shared officer pay)');
+    // In the first 10 days of a month the screen opens on last month, the one Finance bills now.
+    const today = this.today();
+    const period = input.period ? String(input.period) : Number(today.slice(8, 10)) <= 10 ? monthBefore(today.slice(0, 7)) : today.slice(0, 7);
+    if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(period)) throw new BadRequest('Pick the month (YYYY-MM).');
+    const visible = new Set(visibleCompanyIds(user, await this.grants(), this.today()));
+    const companies = await this.store.list('companies');
+    const nameOf = (id: Id) => companies.find((c) => c.id === id)?.name ?? id;
+    const officers = (await this.store.list('users')).filter((u) => u.opsTier === 'patrol' && !u.integration && u.companyIds.length > 1 && u.companyIds.some((c) => visible.has(c)));
+    // The officer's whole pay shows to Finance, HR, the Director Office, the COO and group leaders (rule OPS-SHARED-PAY);
+    // a company's own manager and office see only their company's share; operations see the split, not the money.
+    const seeAmounts = role === 'finance' || role === 'hr' || role === 'doa' || role === 'coo' || isGroupLeader(user);
+    const seeOwnShare = role === 'company' || role === 'view';
+    const out = [];
+    // An OM or Regional OM sees only the officers who cover a site in their own regions.
+    const regional = !role && ops && !!user.regionIds?.length;
+    for (const u of officers) {
+      if (regional) {
+        let mine = false;
+        for (const sid of u.siteIds ?? []) {
+          const site = await this.store.get('sites', sid);
+          if (site && (await this.inUserRegions(user, site))) {
+            mine = true;
+            break;
+          }
+        }
+        if (!mine) continue;
+      }
+      const shifts = (await this.store.list('shifts', { companyId: u.companyIds, siteId: u.siteIds })).filter((x) => x.date.startsWith(period) && x.personId);
+      const byCompany = u.companyIds.map((cid) => ({ companyId: cid, company: nameOf(cid), guards: new Set(shifts.filter((x) => x.companyId === cid).map((x) => x.personId)).size }));
+      const home = u.homeCompanyId ?? u.companyIds[0];
+      const run = u.personId && visible.has(home) && (await this.guardPayOn()) ? await this.store.get('guardPayRuns', `gp-${home}-${period}`) : undefined;
+      const line = run?.lines.find((l) => l.personId === u.personId) ?? null;
+      const salary = line ? line.gross : (u.monthlySalary ?? null);
+      // Recharges Finance already recorded for this officer and month, kept on the home company's books row (item 11).
+      const done = role === 'finance' || seeAmounts ? ((await this.store.get('finStatus', `fin-${home}`).catch(() => null))?.sharedOfficerRecharges ?? []).filter((r) => r.period === period && r.officerId === u.id) : [];
+      out.push({
+        userId: u.id,
+        name: u.name,
+        home: nameOf(home),
+        homeCompanyId: home,
+        basis: line ? ('pay run' as const) : salary != null ? ('set salary' as const) : ('none' as const),
+        salary: seeAmounts ? salary : null,
+        shares: splitShared(salary, byCompany)
+          .filter((x) => visible.has(x.companyId))
+          .map((x) => {
+            const r = done.find((d) => d.fromCompanyId === x.companyId) ?? null;
+            return {
+              ...x,
+              amount: seeAmounts || (seeOwnShare && user.companyIds.includes(x.companyId)) ? x.amount : null,
+              owesHome: x.companyId !== home,
+              recharged: r ? { sqlRef: r.sqlRef, amount: r.amount, by: r.sign.by, at: r.sign.at } : null,
+            };
+          }),
+      });
+    }
+    return { period, officers: out.sort((a, b) => a.name.localeCompare(b.name)), canRecord: role === 'finance' };
+  }
+
+  /**
+   * Item 11 (Fauzan, 3 Dec 2026, "Yes"): Finance records a shared patrol officer's share as the inter-company recharge
+   * straight from the split, giving only the SQL Account debit note number. The amount is the share Prima worked out
+   * (never typed), kept on the home company's books row; the Home line drops it once recorded. Once per officer,
+   * company and month.
+   */
+  async recordSharedOfficerRecharge(user: User, input: { period: string; officerId: Id; companyId: Id; sqlRef: string; note?: string }) {
+    if (this.guardPayRoleOf(user) !== 'finance') throw new AccessDenied('view', '(Finance records the shared officer recharge)');
+    const period = String(input.period ?? '');
+    if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(period)) throw new BadRequest('Pick the month (YYYY-MM).');
+    if (period >= this.today().slice(0, 7)) throw new BadRequest('Only a finished month is recharged.');
+    const sqlRef = String(input.sqlRef ?? '').trim().slice(0, 60);
+    if (sqlRef.length < 3) throw new BadRequest('Give the SQL Account debit note number.');
+    const r = await this.sharedOfficerPay(user, { period });
+    const o = r.officers.find((x) => x.userId === input.officerId);
+    const share = o?.shares.find((x) => x.companyId === input.companyId);
+    if (!o || !share) throw new NotFound('Shared officer share');
+    if (!share.owesHome) throw new BadRequest('The home company pays the officer; it owes no recharge.');
+    if (share.amount == null || share.amount <= 0) throw new BadRequest('No pay is known for this officer that month, so there is nothing to recharge yet.');
+    if (share.recharged) throw new BadRequest(`Already recorded as ${share.recharged.sqlRef}.`);
+    const finId = `fin-${o.homeCompanyId}`;
+    const note = String(input.note ?? '').trim().slice(0, 300);
+    const at = this.now();
+    return this.store.transaction(async (tx) => {
+      await tx.lock?.('finStatus', finId);
+      const f = await tx.get('finStatus', finId);
+      if (!f) throw new NotFound('Company books');
+      const list = f.sharedOfficerRecharges ?? [];
+      const twice = list.find((x) => x.period === period && x.officerId === o.userId && x.fromCompanyId === share.companyId);
+      if (twice) throw new BadRequest(`Already recorded as ${twice.sqlRef}.`);
+      const entry = {
+        period,
+        officerId: o.userId,
+        officerName: o.name,
+        fromCompanyId: share.companyId,
+        toCompanyId: o.homeCompanyId,
+        guards: share.guards,
+        pct: share.pct,
+        amount: share.amount!,
+        basis: o.basis,
+        sqlRef,
+        sign: { by: user.name, byId: user.id, at, comment: note },
+      };
+      await tx.update('finStatus', finId, { sharedOfficerRecharges: [...list, entry].slice(-2000) });
+      for (const companyId of new Set([o.homeCompanyId, share.companyId]))
+        await tx.audit({
+          at,
+          actor: user.name,
+          companyId,
+          action: 'finance.shared_officer.recharged',
+          entity: 'fin_status',
+          entityId: finId,
+          summary: `${o.name} ${period}: ${share.company} owes ${o.home} RM${share.amount!.toFixed(2)} (${share.pct}%, ${share.guards} guards), debit note ${sqlRef}.`.slice(0, 900),
+        });
+      return entry;
+    });
   }
 
   // ---------- Regional operations (Regional Operations Manager) ----------
@@ -7111,7 +7584,7 @@ export class PrimaService {
           companyName: c.name,
           siteId: v.siteId,
           siteName: v.siteName,
-          title: `${v.personName ?? 'Guard'} has not clocked in`,
+          title: `Call ${v.personName ?? 'the guard'}: not clocked in`,
           detail: `${v.postName}, shift from ${v.start.slice(11, 16)}`,
           at: v.start,
         });
@@ -7251,7 +7724,9 @@ export class PrimaService {
       ),
       patrolSpanMax: RULES.patrolSpan.value,
       // The OD and OGM have no home page; their reminders (next year's public holidays) show here.
-      reminders: await this.holidayHome(user),
+      // Contract-end take-back (Fauzan, 1 Dec 2026, audit fix 1): the OM, then the OD or OGM, then the COO.
+      // Site man-hours heading over or over without approval (audit fix 3, OPS-8).
+      reminders: [...(await this.holidayHome(user)), ...(await this.cleaning.closeOutHome(user)), ...(actsAsCoo(user) ? [] : await this.siteHoursHome(user))],
       attention: attention.sort(
         (a, b) => Number(a.tone !== 'crit') - Number(b.tone !== 'crit') || KIND_ORDER[a.kind] - KIND_ORDER[b.kind] || a.at.localeCompare(b.at),
       ),
@@ -7326,7 +7801,7 @@ export class PrimaService {
       alerts.push({
         tone: st === 'alert' ? 'warn' : 'crit',
         kind: st === 'loss_case' ? 'Possible loss' : st === 'escalate' ? 'Escalate' : 'Overdue',
-        title: `${f?.tag ?? 'Firearm'} not back from ${personName.get(m.personId) ?? 'guard'}`,
+        title: `Get ${f?.tag ?? 'the firearm'} back from ${personName.get(m.personId) ?? 'the guard'}`,
         detail: `Due ${m.dueBack.slice(11, 16)} · ${siteName.get(m.siteId) ?? ''}`,
         companyId: m.companyId,
         companyName: companyName.get(m.companyId) ?? '',
@@ -7742,7 +8217,8 @@ export class PrimaService {
     // Armed set-up: notify police, install the site vault (if used), police approval, live.
     const setupStep = (a: (typeof agreements)[number]) => {
       const st = a.setup;
-      if (!st?.policeNotice) return 'notify' as const;
+      if (!st) return RULES.armsSitePolice.value ? ('notify' as const) : ('live' as const);
+      if (RULES.armsSitePolice.value && !st.policeNotice) return 'notify' as const;
       if (st.siteVaultPlanned && !st.siteVaultId) return 'install' as const;
       if (st.siteVaultId && !st.approval) return 'approval' as const;
       return 'live' as const;
@@ -8291,6 +8767,11 @@ export class PrimaService {
         alert(d.level === 'instruction' ? 'warn' : 'crit', 'Site device', `${d.ref} not taken at the site device`, `${site?.name ?? d.siteId} · ${name.get(d.companyId) ?? ''} · phone the guard or supervisor`);
       else if (t.proofLate) alert('warn', 'Site device', `${d.ref} proof not sent yet`, `${site?.name ?? d.siteId} · taken by ${d.ack?.name ?? ''}`);
     }
+
+    // Patrol officer visits on today's routes that are now missed (rule CMS-VISIT-WATCH): call the officer and the OM.
+    const visitWatchNow = await this.visitWatchFor(companies, today);
+    for (const v of visitWatchNow.rows.filter((x) => x.state === 'missed'))
+      alert('warn', 'Officer visit', `${v.officerName} has not visited ${v.siteName}`, `Planned ${v.start.slice(11, 16)}–${v.end.slice(11, 16)} · ${v.companyName} · call the officer and ${v.publishedBy} (route)`);
 
     // Attendance alerts to each company's PIC; CMS sees them and can call the guard, the company decides the rest.
     const attendanceAlerts = (await this.attendanceIssues(ids, today, today)).filter((i) => i.repeating);
@@ -9586,11 +10067,17 @@ export class PrimaService {
     const licences = await this.store.list('licences', { companyId });
     const live = (s: TenderStatus) => (s === 'open' || s === 'preparing' ? 0 : 1);
     // Tenders still to work on come first, soonest closing first; finished ones after, newest first.
-    const tenders = (await this.store.list('tenders', { companyId })).sort(
+    const own = (await this.store.list('tenders', { companyId })).sort(
       (a, b) => live(a.status) - live(b.status) || (live(a.status) === 0 ? a.closesOn.localeCompare(b.closesOn) : b.closesOn.localeCompare(a.closesOn)),
     );
+    // Bid wall: the Director Office does not see a company's own bid on a tender another group company also entered.
+    const shared = behindBidWall(user) ? sharedTenderRefs(await this.store.list('tenders', {})) : new Set<string>();
+    const walled = new Set(own.filter((t) => shared.has(tenderRefKey(t.ref))).map((t) => t.id));
+    const tenders = own.map((t) => (walled.has(t.id) ? walledTender(t) : t));
     // Quotations stay with the company (Fauzan, 22 Nov 2026): Marketing staff see tenders only.
-    const quotations = isMarketing(user) ? [] : (await this.store.list('quotations', { companyId })).sort((a, b) => b.preparedAt.localeCompare(a.preparedAt));
+    const quotations = isMarketing(user)
+      ? []
+      : (await this.store.list('quotations', { companyId })).filter((q) => !q.tenderId || !walled.has(q.tenderId)).sort((a, b) => b.preparedAt.localeCompare(a.preparedAt));
     const protocol = await this.tenderProtocol(user);
     const tenderDocs = await this.store.list('evidenceDocs', { companyId });
     const papers = await this.papersFor([companyId]).catch(() => null);
@@ -9607,17 +10094,25 @@ export class PrimaService {
       const l = licences.find((x) => x.type === type);
       return { type, label: LICENCE_LABEL[type], expiresOn: l?.expiresOn ?? null, ...licenceStatus(l, today) };
     });
+    const kkmFill = own.some((t) => isKkmBuyer(t.buyer)) ? await this.kkmPrefill(companyId, licences, today) : {};
     return {
       company,
       biddingPapers,
       tenders: await Promise.all(
-        tenders.map(async (t) => ({
+        tenders.map(async (t) => {
+          const all = doneWithPrima(t, today, protocol.protocol.version);
+          const steps = stepsFor(protocol.protocol, t);
+          return {
           tender: t,
           findings: t.status === 'open' || t.status === 'preparing' ? tenderEligibility(t.channel, licences, today, t.closesOn) : [],
           daysLeft: daysBetween(today, t.closesOn),
           quotationCount: quotations.filter((q) => q.tenderId === t.id).length,
-          protocol: stepsFor(protocol.protocol, t).map((s) => {
-            const done = autoStepDone(s, t, protocol.protocol.version) ?? (t.protocolDone ?? []).find((d) => d.stepId === s.id) ?? null;
+          // Fauzan, 1 Dec 2026: the one next step, who does it and where; and the closing time the slip is checked against.
+          next: tenderNextStep(t, { steps, done: all, nextCheck: tenderNextCheck(t), today, stage: tenderStage(t) }),
+          closesAt: tenderClosesAt(t),
+          closingTimeKnown: closingTimeKnown(t),
+          protocol: steps.map((s) => {
+            const done = autoStepDone(s, t, protocol.protocol.version) ?? all.find((d) => d.stepId === s.id) ?? null;
             return {
               step: s,
               done,
@@ -9627,7 +10122,7 @@ export class PrimaService {
             };
           }),
           checklist: (t.checklist ?? []).map((c) => {
-            const done = (t.protocolDone ?? []).find((d) => d.stepId === c.id) ?? null;
+            const done = all.find((d) => d.stepId === c.id) ?? null;
             return {
               item: c,
               done,
@@ -9641,7 +10136,13 @@ export class PrimaService {
           canConfirmNa: await this.canSuperviseTender(user, t),
           canDecide: await this.canDecideTender(user, t),
           papers: (t.papers ?? []).map((p) => ({ ...p, doc: tenderDocs.find((d) => d.id === p.docId) ?? null })),
-          bidFiles: (t.bidFiles ?? []).map((f) => ({ ...f, doc: tenderDocs.find((d) => d.id === f.docId) ?? null })),
+          bidFiles: (t.bidFiles ?? []).map((f) => {
+            // Shown and opened under the name the tender asks for, also when the slot points to a library paper.
+            const d = walled.has(t.id) ? null : (tenderDocs.find((x) => x.id === f.docId) ?? null);
+            return { ...f, doc: d ? { ...d, name: f.required } : null };
+          }),
+          // Another group company entered the same tender: this company's own bid is hidden from the Director Office.
+          bidWall: walled.has(t.id),
           bidFileGaps: t.status === 'open' || t.status === 'preparing' ? this.bidFileGaps(t) : [],
           slip: t.submission ? tenderDocs.filter((d) => t.submission!.proofIds.includes(d.id)) : [],
           stage: tenderStage(t),
@@ -9655,7 +10156,10 @@ export class PrimaService {
           canWork: this.tenderWork(user, t, g, today),
           central: tenderCentral(user, t) && can(user, g, today, 'commercial.view', t.companyId),
           canSendBack: await this.canSendBackTender(user, t),
-        })),
+          // KKM guide (Fauzan, 2 Dec 2026, "All four"): checklist, score estimate, HIJ and envelope warnings.
+          kkm: isKkmBuyer(t.buyer) && !walled.has(t.id) ? this.kkmView(t, kkmFill) : null,
+          };
+        }),
       ),
       doa: isTenderDesk(user, marketingDeskOn(protocol.protocol, today)),
       marketingDesk: protocol.protocol.marketingDesk ?? null,
@@ -9733,7 +10237,7 @@ export class PrimaService {
           }),
         });
     // The Director Office's board: the last due period of every report, from every sender.
-    const board = isDoa(user) || user.opsTier === 'ceo' || user.opsTier === 'coo';
+    const board = isDoa(user) || user.opsTier === 'ceo' || actsAsCoo(user);
     const companies = board ? await this.store.list('companies', { id: visibleCompanyIds(user, g, today) }) : [];
     const onApp = board ? await this.companiesOnApp() : new Set<Id>();
     const all = board
@@ -9926,7 +10430,7 @@ export class PrimaService {
   // ---------- Meetings, minutes and deadlines (Fauzan, 25 Oct 2026; real use 5 Nov 2026) ----------
 
   private seesAllMeetings(user: User): boolean {
-    return isDoa(user) || user.opsTier === 'ceo' || user.opsTier === 'coo';
+    return isDoa(user) || user.opsTier === 'ceo' || actsAsCoo(user);
   }
 
   private canSeeMeeting(user: User, m: Meeting, visible: Id[]): boolean {
@@ -9943,7 +10447,7 @@ export class PrimaService {
     const inWall = m.companyId === null || visible.includes(m.companyId);
     if (isDoa(user)) return inWall;
     if (m.organiserId && m.organiserId === user.id) return inWall;
-    if (user.role === 'pwvsb_officer' && user.opsTier === 'coo' && m.kind === 'operations') return inWall;
+    if (user.role === 'pwvsb_officer' && actsAsCoo(user) && m.kind === 'operations') return inWall;
     if (user.role === 'company_manager' || user.role === 'admin_exec') return !!m.companyId && user.companyIds.includes(m.companyId);
     return user.role === 'pwvsb_officer' && m.companyId === null && !!user.department && m.department === user.department;
   }
@@ -10041,7 +10545,7 @@ export class PrimaService {
         });
     deadlines.sort((a, b) => a.date.localeCompare(b.date) || (a.start ?? '').localeCompare(b.start ?? ''));
     const canSchedule = isDoa(user) || user.role === 'company_manager' || user.role === 'admin_exec' || (user.role === 'pwvsb_officer' && !!user.department);
-    const coo = user.role === 'pwvsb_officer' && user.opsTier === 'coo';
+    const coo = user.role === 'pwvsb_officer' && actsAsCoo(user);
     const seesSections = coo || isDoa(user) || user.opsTier === 'ceo';
     // Who the organiser can invite: names and job titles only.
     const people = canSchedule
@@ -10123,7 +10627,7 @@ export class PrimaService {
     if (sectionKey) {
       const section = RULES.opsMeeting.value.sections.find((s) => s.key === sectionKey);
       if (!section) throw new BadRequest('Choose a section from the list.');
-      if (!isDoa(user) && !(user.role === 'pwvsb_officer' && user.opsTier === 'coo'))
+      if (!isDoa(user) && !(user.role === 'pwvsb_officer' && actsAsCoo(user)))
         throw new AccessDenied('view', '(monthly operations meeting)');
       companyId = null;
       kind = 'operations';
@@ -10471,7 +10975,9 @@ export class PrimaService {
    * date every new tender is prepared and lodged by Marketing; bids a company already started are finished by it.
    */
   async startMarketingDesk(user: User, from: IsoDate, note: string) {
-    if (user.role !== 'director' && user.opsTier !== 'ceo' && user.opsTier !== 'coo') throw new AccessDenied('commercial.approve', '(Marketing desk)');
+    if (user.role !== 'director' && user.opsTier !== 'ceo' && !actsAsCoo(user)) throw new AccessDenied('commercial.approve', '(Marketing desk)');
+    if (tenderCompanyOnly())
+      throw new BadRequest('The Marketing desk is switched off: tender work sits inside each company until competition counsel advises (rule TENDER-COMPANY-ONLY).');
     if (!/^\d{4}-\d{2}-\d{2}$/.test(from ?? '') || !realCalendarDate(from)) throw new BadRequest('Give the start date.');
     if (from < this.today()) throw new BadRequest('The start date cannot be in the past.');
     const text = requireApprovalReason(note, 'start the Marketing desk');
@@ -10507,8 +11013,10 @@ export class PrimaService {
    * the Deputy, the COO and the CEO see every company. Counts only: no prices and no files.
    */
   async marketingBoard(user: User) {
-    const boss = user.role === 'director' || user.opsTier === 'ceo' || user.opsTier === 'coo';
+    const boss = user.role === 'director' || user.opsTier === 'ceo' || actsAsCoo(user);
     if (!isMarketing(user) && !boss) throw new AccessDenied('commercial.view', '(Marketing desk)');
+    // While the desk is switched off only the CEO and the COO open this screen, to see that it is off.
+    if (tenderCompanyOnly() && !boss) throw new AccessDenied('commercial.view', '(Marketing desk switched off)');
     const rule = RULES.marketingDesk.value;
     const today = this.today();
     const now = this.now();
@@ -10641,7 +11149,9 @@ export class PrimaService {
     return {
       desk: protocol.marketingDesk ?? null,
       deskOn: marketingDeskOn(protocol, today),
-      canStart: boss && !marketingDeskOn(protocol, today),
+      canStart: boss && !marketingDeskOn(protocol, today) && !tenderCompanyOnly(),
+      // Rule TENDER-COMPANY-ONLY: the desk is switched off and tender work sits inside each company.
+      switchedOff: tenderCompanyOnly(),
       // Companies this person may start a proposal for (AH8): Marketing staff covering them, once the desk has started.
       proposeFor:
         isMarketing(user) && marketingDeskOn(protocol, today) ? rows.filter((r) => can(user, g, today, 'tender.work', r.companyId)).map((r) => ({ id: r.companyId, name: r.companyName })) : [],
@@ -10710,7 +11220,7 @@ export class PrimaService {
       }
       return out;
     }
-    if (user.role !== 'director' && user.opsTier !== 'ceo' && user.opsTier !== 'coo') return [];
+    if (user.role !== 'director' && user.opsTier !== 'ceo' && !actsAsCoo(user)) return [];
     const b = await this.marketingBoard(user);
     return [
       ...b.alerts.filter((a) => a.level === 'coo').map(({ level: _l, ...a }) => a),
@@ -10786,7 +11296,7 @@ export class PrimaService {
     const today = this.today();
     if (!can(user, g, today, 'commercial.prepare', companyId) && !can(user, g, today, 'tender.work', companyId))
       throw new AccessDenied('commercial.prepare', companyId);
-    if (!(await this.papersInstalled())) throw new BadRequest('The company paper library is not installed in this database yet (module company-papers-v1).');
+    if (!(await this.papersInstalled())) throw new BadRequest('The company paper library is not switched on yet. Ask IT (module company-papers-v1).');
     const kind = PAPER_KINDS.find((k) => k === input.kind);
     if (!kind) throw new BadRequest('Choose the kind of paper.');
     const date = (v: unknown, what: string): IsoDate | null => {
@@ -11087,7 +11597,14 @@ export class PrimaService {
    * the manager sign at the end). A note and documents are optional. T/B (not applicable) still needs the reason and the
    * reference, and a supervisor confirms it (guide V1.0, 11 Oct 2026).
    */
-  async doTenderStep(user: User, tenderId: Id, stepId: string, note: string, proof: ProofInput[] = [], opts: { status?: 'done' | 'na'; ref?: string } = {}) {
+  async doTenderStep(
+    user: User,
+    tenderId: Id,
+    stepId: string,
+    note: string,
+    proof: ProofInput[] = [],
+    opts: { status?: 'done' | 'na'; ref?: string; paperIds?: Id[] } = {},
+  ) {
     const t = await this.store.get('tenders', tenderId);
     if (!t) throw new NotFound('Tender');
     const g = await this.grants();
@@ -11105,6 +11622,8 @@ export class PrimaService {
       throw new BadRequest(`${step.label}: only the company manager records this.`);
     if ((t.verifications ?? []).length) throw new BadRequest('The bid is already signed; the manager must send it back to change it.');
     if ((t.protocolDone ?? []).some((d) => d.stepId === stepId)) throw new BadRequest('This step is already done.');
+    const prima = primaTicks(t, this.today()).get(stepId);
+    if (prima) throw new BadRequest(`Prima already ticks this from its records. ${prima}`);
     const status = opts.status === 'na' ? 'na' : 'done';
     const text = (note ?? '').trim().slice(0, 300) || (status === 'done' ? 'Done' : '');
     const ref = (opts.ref ?? '').trim().slice(0, 60);
@@ -11118,9 +11637,12 @@ export class PrimaService {
     }
     const rec = this.proofRecords(user, t.companyId, null, proof, {}, { documentsOnly: true });
     const docs = rec.docs.map((d) => ({ ...d, tenderId: t.id }));
+    // Fauzan, 1 Dec 2026: a paper already in the company's paper library is used as it is, not uploaded again.
+    const libraryDocIds = await this.libraryDocsFor(t, opts.paperIds ?? []);
+    if (status === 'na' && libraryDocIds.length) throw new BadRequest('A T/B item takes no papers.');
     const at = this.now();
     return this.store.transaction(async (tx) => {
-      const proofIds = await this.saveProof(tx, { photos: [], docs });
+      const proofIds = [...(await this.saveProof(tx, { photos: [], docs })), ...libraryDocIds];
       const done: TenderStepDone = {
         stepId,
         version: protocol.version,
@@ -11143,9 +11665,71 @@ export class PrimaService {
         summary:
           status === 'na'
             ? `${t.ref}: ${step.label} marked T/B (${ref}), waiting for a supervisor. ${text}`
-            : `${t.ref}: ${step.label} done${proofIds.length ? ` with ${proofIds.length} document(s)` : ''}. ${text}`,
+            : `${t.ref}: ${step.label} done${proofIds.length ? ` with ${proofIds.length} document(s)${libraryDocIds.length ? `, ${libraryDocIds.length} from the paper library` : ''}` : ''}. ${text}`,
       });
       return updated;
+    });
+  }
+
+  /** The files of the chosen papers of the tender's own company library: current copies only, at most 10 papers. */
+  private async libraryDocsFor(t: Tender, paperIds: Id[]): Promise<Id[]> {
+    const ids = [...new Set(paperIds.filter((x) => typeof x === 'string'))].slice(0, 10);
+    if (!ids.length) return [];
+    const papers = await this.papersFor([t.companyId]);
+    if (!papers) throw new BadRequest('The company paper library is not switched on yet. Ask IT (module company-papers-v1).');
+    return ids.flatMap((id) => {
+      const p = papers.find((x) => x.id === id && x.companyId === t.companyId);
+      if (!p) throw new NotFound('Company paper');
+      if (p.replacedBy) throw new BadRequest(`"${p.title}" was replaced by a newer copy; choose the newer one.`);
+      if (p.expiresOn && p.expiresOn < t.closesOn) throw new BadRequest(`"${p.title}" ends on ${p.expiresOn}, before the tender closes. Add the new copy to the library first.`);
+      return p.docIds;
+    });
+  }
+
+  /**
+   * Tick several guide or checklist items at once with one note (Fauzan, 1 Dec 2026). Same rules as one tick: not the
+   * app's own steps, not the manager's price approval unless the company manager ticks it, not before an item is open.
+   */
+  async doTenderSteps(user: User, tenderId: Id, stepIds: string[], note: string) {
+    const t = await this.store.get('tenders', tenderId);
+    if (!t) throw new NotFound('Tender');
+    const g = await this.grants();
+    this.assertTenderWork(user, t, g, this.today());
+    if (t.status !== 'open' && t.status !== 'preparing') throw new BadRequest('This tender is no longer being worked on.');
+    if ((t.verifications ?? []).length) throw new BadRequest('The bid is already signed; the manager must send it back to change it.');
+    const ids = [...new Set(stepIds.filter((x) => typeof x === 'string' && x))];
+    if (!ids.length) throw new BadRequest('Choose the items that are done.');
+    if (ids.length > 60) throw new BadRequest('Tick at most 60 items at a time.');
+    const protocol = await this.tenderProtocolRow();
+    const steps = stepsFor(protocol, t);
+    const manager = user.role === 'company_manager' && can(user, g, this.today(), 'commercial.approve', t.companyId);
+    const prima = primaTicks(t, this.today());
+    const labels: string[] = [];
+    for (const id of ids) {
+      const pstep = steps.find((s) => s.id === id);
+      const step = pstep ?? (t.checklist ?? []).find((c) => c.id === id);
+      if (!step) throw new NotFound('Protocol step');
+      if (pstep?.auto) throw new BadRequest(`${step.label}: the app ticks this itself.`);
+      if (pstep?.managerOnly && !manager) throw new BadRequest(`${step.label}: only the company manager records this.`);
+      if (prima.has(id)) throw new BadRequest(`${step.label}: Prima already ticks this from its records.`);
+      if ((t.protocolDone ?? []).some((d) => d.stepId === id)) throw new BadRequest(`${step.label}: already done.`);
+      labels.push(pstep?.code ? `${pstep.code} ${step.label}` : step.label);
+    }
+    const text = (note ?? '').trim().slice(0, 300) || 'Done';
+    const at = this.now();
+    const added: TenderStepDone[] = ids.map((stepId) => ({ stepId, version: protocol.version, by: user.name, at, note: text, proofIds: [], status: 'done' }));
+    return this.store.transaction(async (tx) => {
+      await tx.update('tenders', t.id, { protocolDone: [...(t.protocolDone ?? []), ...added] });
+      await tx.audit({
+        at,
+        actor: user.name,
+        companyId: t.companyId,
+        action: 'tender.step',
+        entity: 'tender',
+        entityId: t.id,
+        summary: `${t.ref}: ${ids.length} item(s) ticked together: ${labels.join('; ').slice(0, 600)}. ${text}`,
+      });
+      return { id: t.id, ok: true as const, ticked: ids.length };
     });
   }
 
@@ -11185,7 +11769,11 @@ export class PrimaService {
   }
 
   private async canDecideTender(user: User, t: Tender): Promise<boolean> {
-    return (t.status === 'open' || t.status === 'preparing') && (await this.canSuperviseTender(user, t));
+    if (!(t.status === 'open' || t.status === 'preparing')) return false;
+    // Rule TENDER-COMPANY-ONLY: the company chooses to bid or not; the Director Office gives information only.
+    if (tenderCompanyOnly())
+      return user.role === 'company_manager' && can(user, await this.grants(), this.today(), 'commercial.approve', t.companyId);
+    return this.canSuperviseTender(user, t);
   }
 
   /** A supervisor confirms a T/B; never the person who marked it (guide V1.0: penyelia perlu mengesahkan). */
@@ -11299,6 +11887,108 @@ export class PrimaService {
     });
   }
 
+  // ---------- KKM guarding tenders (Fauzan, 2 Dec 2026: "Kkm ruling"; decision card "All four") ----------
+
+  /**
+   * What Prima can tell from its own records for the KKM score: the company's contracts started in the last 5 years,
+   * its office staff and whether the KDN licence is in force. The company's own answers always win.
+   */
+  private async kkmPrefill(companyId: Id, licences: CompanyLicence[], today: IsoDate): Promise<KkmAnswers> {
+    const since = addDays(today, -5 * 365);
+    const contracts = (await this.store.list('contracts', { companyId })).filter((c) => c.startOn >= since && c.startOn <= today);
+    const staff = (await this.store.list('users', {})).filter((u) => !u.integration && u.companyIds.includes(companyId) && !accessClosed(u, today)).length;
+    const kdn = licenceStatus(licences.find((l) => l.type === 'KDN_LICENCE'), today).status;
+    return { experience5y: contracts.length, staff, ...(kdn === 'OK' || kdn === 'DUE' ? { kdn: true } : {}) };
+  }
+
+  private kkmView(t: Tender, fill: KkmAnswers) {
+    const saved = t.kkm ?? null;
+    const answers: KkmAnswers = { ...fill, ...(saved?.answers ?? {}) };
+    const months = t.record?.contractMonths ?? RULES.kkmTender.value.contractMonths;
+    const hij = kkmHij({ guards: t.guards, months });
+    const price = saved?.ourMonthly ? kkmPriceCheck(saved.ourMonthly, hij, saved.variancePct) : null;
+    // With the company's price and the tender's variance, Prima knows the price mark itself.
+    if (price?.inRange != null) answers.priceInRange = price.inRange;
+    const ids = new Set((t.checklist ?? []).map((c) => c.id));
+    return {
+      checklistAdded: KKM_CHECKLIST.every((c) => ids.has(c.id)),
+      answers,
+      prefilled: Object.keys(fill).filter((k) => !(saved?.answers && k in saved.answers)),
+      saved: saved ? { by: saved.by, at: saved.at } : null,
+      ourMonthly: saved?.ourMonthly ?? null,
+      variancePct: saved?.variancePct ?? null,
+      hij,
+      price,
+      score: kkmScore(answers, hij.guards > 0 ? hij.total : null),
+      envelope: kkmEnvelopeWarnings(t.bidFiles ?? []),
+      equipment: KKM_EQUIPMENT,
+    };
+  }
+
+  /** Adds the KKM guide's checklist to a KKM buyer's tender that lacks it (tenders entered before 2 Dec 2026). */
+  async addTenderKkmChecklist(user: User, tenderId: Id) {
+    const t = await this.store.get('tenders', tenderId);
+    if (!t) throw new NotFound('Tender');
+    const g = await this.grants();
+    if (!this.tenderWork(user, t, g, this.today()) && !(await this.canSuperviseTender(user, t))) throw new AccessDenied('commercial.prepare', t.companyId);
+    if (t.status !== 'open' && t.status !== 'preparing') throw new BadRequest('This tender is no longer being worked on.');
+    if (!isKkmBuyer(t.buyer)) throw new BadRequest('The buyer is not the Ministry of Health; the KKM checklist does not apply.');
+    if ((t.verifications ?? []).length) throw new BadRequest('The bid is already being checked.');
+    const checklist = withKkmChecklist(t.buyer, t.checklist ?? []);
+    const added = checklist.length - (t.checklist ?? []).length;
+    if (!added) throw new BadRequest('The KKM checklist is already on this tender.');
+    const at = this.now();
+    return this.store.transaction(async (tx) => {
+      await tx.update('tenders', t.id, { checklist });
+      await tx.audit({ at, actor: user.name, companyId: t.companyId, action: 'tender.kkm_checklist', entity: 'tender', entityId: t.id, summary: `${t.ref}: KKM guide checklist added (${added} item(s))` });
+      return { id: t.id, ok: true as const };
+    });
+  }
+
+  /**
+   * The company's own answers for the KKM score estimate and its own price for the HIJ check. Each company prices its
+   * own (decision card 1 Dec 2026); Prima only shows where the price sits against the HIJ.
+   */
+  async setTenderKkm(user: User, tenderId: Id, input: { answers?: unknown; ourMonthly?: unknown; variancePct?: unknown }) {
+    const t = await this.store.get('tenders', tenderId);
+    if (!t) throw new NotFound('Tender');
+    const g = await this.grants();
+    if (!this.tenderWork(user, t, g, this.today())) throw new AccessDenied('commercial.prepare', t.companyId);
+    if (t.status !== 'open' && t.status !== 'preparing') throw new BadRequest('This tender is no longer being worked on.');
+    if (!isKkmBuyer(t.buyer)) throw new BadRequest('The buyer is not the Ministry of Health; the KKM score does not apply.');
+    const a = (input.answers && typeof input.answers === 'object' && !Array.isArray(input.answers) ? input.answers : {}) as Record<string, unknown>;
+    const bad = (what: string): never => {
+      throw new BadRequest(what);
+    };
+    const num = (v: unknown, what: string, max: number): number | null =>
+      v == null || v === '' ? null : Number.isFinite(Number(v)) && Number(v) >= 0 && Number(v) <= max ? Number(v) : bad(`${what} must be a number from 0 to ${max}.`);
+    const out: KkmAnswers = {};
+    for (const k of ['tcc', 'specOk', 'insurance', 'kwsp', 'perkeso', 'computer', 'phoneFax', 'firearm', 'cit', 'priceInRange', 'credit', 'kdn', 'csg', 'pikm'] as const)
+      if (k in a) out[k] = a[k] === true;
+    if ('hq' in a) out.hq = a.hq === 'same' || a.hq === 'neighbour' || a.hq === 'other' ? a.hq : a.hq == null || a.hq === '' ? null : bad('Head office must be same, neighbour or other.');
+    if ('uniformSets' in a) out.uniformSets = num(a.uniformSets, 'Uniform sets', 2) ?? 0;
+    if ('vehicles' in a) out.vehicles = num(a.vehicles, 'Vehicles', 10_000) ?? 0;
+    if ('staff' in a) out.staff = num(a.staff, 'Staff', 100_000) ?? 0;
+    if ('experience5y' in a) out.experience5y = num(a.experience5y, 'Contracts', 10_000) ?? 0;
+    if ('vettingMonths' in a) out.vettingMonths = num(a.vettingMonths, 'Vetting age in months', 600);
+    if ('bankAvg' in a) out.bankAvg = num(a.bankAvg, 'Bank balance', 1e12);
+    if ('liquidityRatio' in a) out.liquidityRatio = num(a.liquidityRatio, 'Liquidity ratio', 1000);
+    if ('currentRatio' in a) out.currentRatio = num(a.currentRatio, 'Current ratio', 1000);
+    if ('equipment' in a) {
+      if (!Array.isArray(a.equipment)) bad('Equipment must be a list.');
+      const keys = new Set(KKM_EQUIPMENT.map((e) => e.key));
+      out.equipment = [...new Set((a.equipment as unknown[]).filter((x): x is string => typeof x === 'string' && keys.has(x)))];
+    }
+    const ourMonthly = 'ourMonthly' in input ? num(input.ourMonthly, 'Our price a guard a month', 1_000_000) : (t.kkm?.ourMonthly ?? null);
+    const variancePct = 'variancePct' in input ? num(input.variancePct, 'Variance', 100) : (t.kkm?.variancePct ?? null);
+    const at = this.now();
+    return this.store.transaction(async (tx) => {
+      await tx.update('tenders', t.id, { kkm: { answers: { ...(t.kkm?.answers ?? {}), ...out }, ourMonthly, variancePct, by: user.name, at } });
+      await tx.audit({ at, actor: user.name, companyId: t.companyId, action: 'tender.kkm_answers', entity: 'tender', entityId: t.id, summary: `${t.ref}: KKM score answers saved (${Object.keys(out).length} answer(s)${ourMonthly != null ? ', own price entered' : ''})` });
+      return { id: t.id, ok: true as const };
+    });
+  }
+
   /** A question or conflict to refer to the buyer (guide V1.0: percanggahan dirujuk kepada pembeli). */
   async addTenderQuery(user: User, tenderId: Id, text: string, ref: string) {
     const t = await this.store.get('tenders', tenderId);
@@ -11346,7 +12036,8 @@ export class PrimaService {
       const d = (t.protocolDone ?? []).find((x) => x.stepId === id);
       return d?.status === 'na' && !d.naConfirmedBy ? `${l} (T/B waiting for a supervisor)` : l;
     };
-    const open = (id: string) => !stepFinished((t.protocolDone ?? []).find((d) => d.stepId === id));
+    const all = doneWithPrima(t, this.today(), protocol.version);
+    const open = (id: string) => !stepFinished(all.find((d) => d.stepId === id));
     const steps = stepsFor(protocol, t)
       .filter((s) => !s.auto && (s.before === 'preparing' || s.before === to) && open(s.id))
       .map((s) => label(s.id, s.code ? `${s.code} ${s.label}` : s.label));
@@ -11402,13 +12093,7 @@ export class PrimaService {
 
   /** What still stops the bid being signed or lodged: the list of file names, each file, and the technical checks. */
   private bidFileGaps(t: Tender): string[] {
-    const files = t.bidFiles ?? [];
-    // A proposal has no tender asking for file names; its files are on the checklist and the copy kept when sent.
-    if (t.proposal && !files.length) return [];
-    if (!files.length) return ['the list of file names the tender asks for'];
-    return files.flatMap((f) =>
-      !f.docId ? [`file "${f.required}"`] : f.part === 'TEKNIKAL' && !f.confirmedBy ? [`check "${f.required}" has no company name`] : [],
-    );
+    return bidFileGapsOf(t);
   }
 
   /**
@@ -11459,7 +12144,7 @@ export class PrimaService {
    * The admin team uploads a bid file. Its name must be the one the tender asks for and never carry the company name; a
    * technical file is refused when its readable text or its file properties carry the company name (Fauzan, 28 Oct 2026).
    */
-  async uploadTenderBidFile(user: User, tenderId: Id, fileId: string, proof: ProofInput[]) {
+  async uploadTenderBidFile(user: User, tenderId: Id, fileId: string, proof: ProofInput[], made: string | null = null, stored: { id: Id; name: string; data: string } | null = null) {
     const t = await this.store.get('tenders', tenderId);
     if (!t) throw new NotFound('Tender');
     this.assertTenderWork(user, t, await this.grants(), this.today());
@@ -11467,20 +12152,39 @@ export class PrimaService {
     if ((t.verifications ?? []).length) throw new BadRequest('The bid is already signed; the manager must send it back to change it.');
     const f = (t.bidFiles ?? []).find((x) => x.id === fileId);
     if (!f) throw new NotFound('Bid file');
-    if (proof.length !== 1 || proof[0].kind !== 'document') throw new BadRequest('Upload one file.');
+    // A file already kept by the company (a library paper) is pointed to, not stored again: one copy, one hash.
+    if (!stored && (!proof.length || proof.some((p) => p.kind !== 'document'))) throw new BadRequest('Upload one file.');
+    // Several PDFs are joined into one bid file, pages in the order given (Fauzan, 2 Dec 2026: card "Add pdf-lib").
+    if (!stored && proof.length > 1) {
+      const docs = proof as Extract<ProofInput, { kind: 'document' }>[];
+      try {
+        proof = [{ kind: 'document', name: f.required, data: await joinPdfs(docs.map((d) => ({ name: d.name, data: d.data }))) }];
+      } catch (e) {
+        throw new BadRequest((e as Error).message);
+      }
+      made = made ?? `joined from ${docs.length} files: ${docs.map((d) => d.name).join(', ')}`.slice(0, 300);
+    }
     const forms = await this.tenderNameForms(t.companyId);
-    const problem = bidFileNameProblem(proof[0].name ?? '', f.required, forms);
-    if (problem) throw new BadRequest(problem);
-    const rec = this.proofRecords(user, t.companyId, null, proof, {}, { documentsOnly: true });
-    const doc = { ...rec.docs[0], tenderId: t.id, caption: `${TENDER_BID_PART_LABEL[f.part]}: ${f.required}` };
-    const scan = await scanBidFile(doc.data, forms);
+    // Saved under the name the tender asks for, whatever it was called (Fauzan, 1 Dec 2026).
+    let named: ProofInput;
+    try {
+      named = namedAsAsked(stored ? { kind: 'document' as const, name: stored.name, data: stored.data } : (proof[0] as Extract<ProofInput, { kind: 'document' }>), f.required);
+    } catch (e) {
+      throw new BadRequest((e as Error).message);
+    }
+    const doc = stored
+      ? null
+      : { ...this.proofRecords(user, t.companyId, null, [named], {}, { documentsOnly: true }).docs[0], tenderId: t.id, caption: `${TENDER_BID_PART_LABEL[f.part]}: ${f.required}` };
+    const scan = await scanBidFile(stored ? stored.data : doc!.data, forms);
     if (f.part === 'TEKNIKAL' && scan.where.length)
       throw new BadRequest(`The company name is in this technical file (${scan.where.join(' and ')}). Remove it everywhere, then upload the file again.`);
     const at = this.now();
     return this.store.transaction(async (tx) => {
-      const [docId] = await this.saveProof(tx, { photos: [], docs: [doc] });
+      const [docId] = stored ? [stored.id] : await this.saveProof(tx, { photos: [], docs: [doc!] });
       const bidFiles = (t.bidFiles ?? []).map((x) =>
-        x.id === f.id ? { ...x, docId, by: user.name, at, scan: { readText: scan.readText, where: scan.where }, confirmedBy: null, confirmedAt: null } : x,
+        x.id === f.id
+          ? { ...x, docId, by: user.name, at, scan: { readText: scan.readText, where: scan.where }, confirmedBy: null, confirmedAt: null, made: made ? { what: made, at } : null }
+          : x,
       );
       const updated = await tx.update('tenders', t.id, { bidFiles });
       await tx.audit({
@@ -11490,10 +12194,179 @@ export class PrimaService {
         action: 'tender.file',
         entity: 'tender',
         entityId: t.id,
-        summary: `${t.ref}: "${f.required}" uploaded (${TENDER_BID_PART_LABEL[f.part]}${f.part === 'TEKNIKAL' ? (scan.readText ? ', no company name in its text' : ', text not readable, to be checked by eye') : ''})`,
+        summary: `${t.ref}: "${f.required}" ${made ? `put in by the tender bot (${made})` : 'uploaded'} (${TENDER_BID_PART_LABEL[f.part]}${f.part === 'TEKNIKAL' ? (scan.readText ? ', no company name in its text' : ', text not readable, to be checked by eye') : ''})`,
       });
       return updated;
     });
+  }
+
+  /**
+   * The tender bot reads the papers (Fauzan, 1 Dec 2026: "Let ai or tender bot do more work"; card "Build A to D"): the
+   * company's own tender papers and the Director Office's brief. It fills only what is empty: the list of file names the
+   * tender asks for, and the tender record's dates, times, codes and terms. Each find keeps its words for checking.
+   */
+  async tenderBotRead(user: User, tenderId: Id) {
+    const t = await this.store.get('tenders', tenderId);
+    if (!t) throw new NotFound('Tender');
+    this.assertTenderWork(user, t, await this.grants(), this.today());
+    if (t.status !== 'open' && t.status !== 'preparing') throw new BadRequest('This tender is no longer being worked on.');
+    if ((t.verifications ?? []).length) throw new BadRequest('The bid is already signed; the manager must send it back to change it.');
+    const own = await Promise.all(
+      (t.papers ?? []).map(async (p) => {
+        const doc = await this.store.get('evidenceDocs', p.docId);
+        return { name: p.name, text: doc?.data ? await pdfText(doc.data) : null };
+      }),
+    );
+    const opp = (this.store.hasTable && !(await this.store.hasTable('tenderOpportunities')) ? [] : await this.store.list('tenderOpportunities', {})).find((o) =>
+      o.entries.some((e) => e.tenderId === t.id),
+    );
+    const brief = (opp?.brief?.shared ? opp.brief.papers : []).map((p) => ({ name: `${p.name} (Director Office brief)`, text: p.text }));
+    const all = [...own, ...brief];
+    if (!all.length) throw new BadRequest('Upload the tender papers first; the bot reads them.');
+    const readable = all.filter((p): p is { name: string; text: string } => !!p.text);
+    const got = readTenderPapers(readable);
+    const r: TenderRecord = { ...(t.record ?? {}) };
+    const filled: string[] = [];
+    const empty = (v: unknown) => v == null || v === '' || (Array.isArray(v) && !v.length);
+    for (const [k, v] of Object.entries(got.record) as [keyof typeof got.record, unknown][]) {
+      if (v == null || !empty(r[k])) continue;
+      (r as Record<string, unknown>)[k] = v;
+      filled.push(k);
+    }
+    const forms = await this.tenderNameForms(t.companyId);
+    // Names that carry the company name are never used: the bid file is named as the tender asks.
+    const files = (t.bidFiles ?? []).length ? null : got.bidFiles.filter((f) => !hasCompanyName(f.required, forms) && !/[\\/:*?"<>|]/.test(f.required));
+    const bidFiles: TenderBidFile[] | undefined = files?.length
+      ? files.map((f, i) => ({ id: `bf-${toMs(this.now()).toString(36).slice(-7)}${i}`, part: f.part, required: f.required.slice(0, 120), docId: null }))
+      : undefined;
+    if (bidFiles) filled.push(`${bidFiles.length} bid file name${bidFiles.length === 1 ? '' : 's'}`);
+    const at = this.now();
+    // The bot never changes the closing date: it says so when the papers give another one (Fauzan, 2 Dec 2026 recheck).
+    const warnings = got.closesOn && got.closesOn !== t.closesOn ? [`The papers give the closing date ${got.closesOn}; this tender says ${t.closesOn}. Check the papers and change the tender if it is wrong.`] : [];
+    const botRead = { at, by: user.name, read: readable.map((p) => p.name), unread: all.filter((p) => !p.text).map((p) => p.name), filled, warnings, finds: got.finds.slice(0, 60) };
+    return this.store.transaction(async (tx) => {
+      await tx.update('tenders', t.id, { record: r, botRead, ...(bidFiles ? { bidFiles } : {}) });
+      await tx.audit({
+        at,
+        actor: user.name,
+        companyId: t.companyId,
+        action: 'tender.bot_read',
+        entity: 'tender',
+        entityId: t.id,
+        summary: `${t.ref}: the tender bot read ${readable.length} paper(s) and filled ${filled.length ? filled.join(', ') : 'nothing new'}`,
+      });
+      return { id: t.id, ok: true as const, filled, warnings, finds: botRead.finds.length };
+    });
+  }
+
+  /**
+   * The tender bot makes a bid file (card "Build A to D", item D): a current paper from the company's own library, or a
+   * draft made from Prima's records (experience list, guard strength, operation plan). It is saved under the name the
+   * tender asks for and checked like any upload (no company name in a technical file); a person checks it before signing.
+   */
+  async tenderBotFile(user: User, tenderId: Id, fileId: string, source: { paperId?: unknown; paperIds?: unknown; kind?: unknown }) {
+    const t = await this.store.get('tenders', tenderId);
+    if (!t) throw new NotFound('Tender');
+    this.assertTenderWork(user, t, await this.grants(), this.today());
+    if (!(t.bidFiles ?? []).some((x) => x.id === fileId)) throw new NotFound('Bid file');
+    // One library paper, or several (Fauzan, 2 Dec 2026: card "Add pdf-lib"): a single file is pointed to; several
+    // files (several papers, or one paper kept as several files) are joined into one PDF in the order chosen.
+    const paperIds = (Array.isArray(source.paperIds) ? source.paperIds : typeof source.paperId === 'string' && source.paperId ? [source.paperId] : []).filter(
+      (x): x is string => typeof x === 'string' && !!x,
+    );
+    if (paperIds.length) {
+      const ids = [...new Set(paperIds)];
+      const library = await this.papersFor([t.companyId]);
+      const docIds = await this.libraryDocsFor(t, ids);
+      const titles = ids.map((id) => library!.find((p) => p.id === id)!.title);
+      const docs = await Promise.all(docIds.map((id) => this.store.get('evidenceDocs', id)));
+      if (docs.some((d) => !d?.data || d.companyId !== t.companyId)) throw new BadRequest('A library paper has no file.');
+      const what = `library: ${titles.join(' + ')}`.slice(0, 300);
+      if (docs.length === 1)
+        return opportunitySaved(await this.uploadTenderBidFile(user, t.id, fileId, [], what, { id: docs[0]!.id, name: docs[0]!.name, data: docs[0]!.data! }));
+      return opportunitySaved(await this.uploadTenderBidFile(user, t.id, fileId, docs.map((d) => ({ kind: 'document' as const, name: d!.name, data: d!.data! })), what));
+    }
+    const kind = (['EXPERIENCE', 'GUARDS', 'OPERATION_PLAN'] as const).find((k) => k === source.kind);
+    if (!kind) throw new BadRequest('Choose a library paper or a file for the bot to make.');
+    const today = this.today();
+    let lines: string[];
+    if (kind === 'EXPERIENCE') {
+      const contracts = (await this.store.list('contracts', { companyId: t.companyId })).filter((c) => c.state !== 'awarded');
+      lines = experienceLines(
+        contracts.map((c) => ({
+          clientName: c.clientName,
+          startOn: c.startOn,
+          endOn: c.endedOn ?? c.endOn,
+          sites: c.siteIds.length,
+          guards: (c.versions.at(-1)?.posts ?? []).reduce((n, p) => n + p.guards, 0),
+          state: c.state,
+        })),
+      );
+    } else if (kind === 'GUARDS') {
+      const people = (await this.store.list('people', { companyId: t.companyId })).filter((p) => p.status === 'active' && p.role !== 'office');
+      const creds = await this.store.list('credentials', { companyId: t.companyId });
+      const has = (pid: Id, type: string) => creds.some((c) => c.personId === pid && c.type === type && (!c.expiresOn || c.expiresOn >= today));
+      const age = (dob: IsoDate) => Math.floor(daysBetween(dob, today) / 365.25);
+      const guards = people.filter((p) => p.role === 'guard');
+      lines = guardLines({
+        guards: guards.length,
+        supervisors: people.filter((p) => p.role === 'supervisor').length,
+        officers: people.filter((p) => p.role === 'patrol_officer').length,
+        withCsg: people.filter((p) => has(p.id, 'CSG_TRAINING')).length,
+        withKdnCard: people.filter((p) => has(p.id, 'KDN_GUARD_CARD')).length,
+        local: people.filter((p) => p.nationality === 'MY').length,
+        foreign: people.filter((p) => p.nationality !== 'MY').length,
+        under30: people.filter((p) => age(p.dob) < 30).length,
+        from30to45: people.filter((p) => age(p.dob) >= 30 && age(p.dob) <= 45).length,
+        over45: people.filter((p) => age(p.dob) > 45).length,
+      });
+    } else {
+      lines = operationPlanLines({ title: t.title, ...(t.record ?? {}) });
+    }
+    return opportunitySaved(await this.uploadTenderBidFile(user, t.id, fileId, [{ kind: 'document', name: 'draft.pdf', data: botPdf(lines) }], BOT_FILE_LABEL[kind]));
+  }
+
+  /**
+   * Gather the bid files (Fauzan, 1 Dec 2026: "helper to rake files"): one ZIP with every uploaded bid file under the name
+   * the tender asks for, one folder per envelope, and a list of what to upload where. Only the company's own team and its
+   * manager; never another company's files (the files stay behind the company's wall).
+   */
+  async tenderBidPack(user: User, tenderId: Id) {
+    const t = await this.store.get('tenders', tenderId);
+    if (!t) throw new NotFound('Tender');
+    const g = await this.grants();
+    const today = this.today();
+    if (!this.tenderWork(user, t, g, today) && !(user.role === 'company_manager' && can(user, g, today, 'commercial.approve', t.companyId)))
+      throw new AccessDenied('commercial.prepare', t.companyId);
+    const files = (t.bidFiles ?? []).filter((f) => f.docId);
+    if (!files.length) throw new BadRequest('No bid file is uploaded yet.');
+    const order: TenderBidPart[] = ['TEKNIKAL', 'KEWANGAN', 'HARGA', 'LAIN'];
+    const sorted = files.slice().sort((a, b) => order.indexOf(a.part) - order.indexOf(b.part));
+    const entries: { name: string; data: Uint8Array }[] = [];
+    for (const f of sorted) {
+      const doc = await this.store.get('evidenceDocs', f.docId!);
+      if (!doc?.data || doc.companyId !== t.companyId) throw new BadRequest(`"${f.required}" has no file on record; upload it again.`);
+      entries.push({ name: `${PACK_FOLDER[f.part]}/${f.required}`, data: dataUrlBytes(doc.data) });
+    }
+    const missing = (t.bidFiles ?? []).filter((f) => !f.docId).map((f) => f.required);
+    const closes = tenderClosesAt(t);
+    const list = [
+      `${t.ref}: ${t.title}`,
+      `Closes ${t.closesOn} at ${closes.slice(11, 16)}${t.record?.submissionMethod ? ` · ${t.record.submissionMethod}` : ''}`,
+      '',
+      'Upload each file under its own envelope, in this order:',
+      ...sorted.map((f, i) => `${i + 1}. [${TENDER_BID_PART_LABEL[f.part]}] ${f.required}${f.part === 'TEKNIKAL' ? (f.confirmedBy ? ' (checked: no company name)' : ' (NOT YET CHECKED for the company name)') : ''}`),
+      ...(missing.length ? ['', `Not uploaded yet: ${missing.join(', ')}`] : []),
+      '',
+      'After lodging: download the acknowledgement slip and record it in Prima with the receipt number and the time lodged.',
+    ];
+    entries.push({ name: "0 SENARAI FAIL - file list.txt", data: new TextEncoder().encode(list.join('\r\n')) });
+    const at = this.now();
+    await this.store.transaction(async (tx) =>
+      tx.audit({ at, actor: user.name, companyId: t.companyId, action: 'tender.pack', entity: 'tender', entityId: t.id, summary: `${t.ref}: ${files.length} bid file(s) gathered for lodging` }),
+    );
+    const safe = t.ref.replace(/[^A-Za-z0-9._-]+/g, '-').slice(0, 60) || 'tender';
+    return { name: `${safe} bid files.zip`, data: bytesDataUrl(zipFiles(entries), 'application/zip'), files: files.length, missing };
   }
 
   /** The preparer confirms a technical file was checked page by page: no company name anywhere (Fauzan, 28 Oct 2026). */
@@ -11553,7 +12426,8 @@ export class PrimaService {
       .map((d, i) => ({ id: `ai-${(t.checklist ?? []).length + i + 1}`, ...d, source: 'ai' as const }));
     const ids = new Set(keep.map((k) => k.id));
     for (const f of fresh) while (ids.has(f.id)) f.id = `${f.id}x`;
-    const checklist = [...keep, ...fresh];
+    // KKM guide (Fauzan, 2 Dec 2026, "All four"): a KKM buyer's tender carries the guide's checklist too.
+    const checklist = withKkmChecklist(t.buyer, [...keep, ...fresh]);
     const at = this.now();
     return this.store.transaction(async (tx) => {
       const updated = await tx.update('tenders', t.id, { checklist, checklistReview: null, checklistRead });
@@ -11668,7 +12542,8 @@ export class PrimaService {
     if (t.status !== 'preparing') throw new BadRequest('Only a bid being prepared is signed.');
     if (t.desk === 'MARKETING') {
       if (!t.checklist?.length) throw new BadRequest('Make the tender checklist from the papers first.');
-    } else if (!t.checklistReview) throw new BadRequest('The Director Office must check the tender checklist first.');
+    } else if (!t.checklistReview)
+      throw new BadRequest('The Director Office must check the tender checklist first.');
     const missing = await this.tenderMissing(t, 'submitted');
     if (missing.length) throw new BadRequest(`The checklist is not finished. Still to do: ${missing.join(', ')}.`);
     const fileGaps = approve ? this.bidFileGaps(t) : [];
@@ -11682,11 +12557,13 @@ export class PrimaService {
     if (approve && (level === 'MANAGER' || level === 'CHECK')) requireApprovalReason(text, 'sign');
     // The AI check (Fauzan, 23 Nov 2026): every point it raised is answered before the Marketing check signs.
     const openFlags = (t.aiCheck?.flags ?? []).filter((f) => !f.answer);
-    if (approve && level === 'CHECK' && openFlags.length)
+    // On a bid the company prepares itself, the company manager answers them before signing (rule TENDER-COMPANY-ONLY).
+    const answersFlags = t.desk === 'MARKETING' ? 'CHECK' : 'MANAGER';
+    if (approve && level === answersFlags && openFlags.length)
       throw new BadRequest(`Answer every point the AI check raised first (${openFlags.length} open): fixed, or not needed with the reason.`);
     // It runs once, when the preparer signs a desk bid (again only if it could not run before).
     const aiCheck =
-      approve && level === 'PREPARER' && t.desk === 'MARKETING' && !t.proposal && aiChecker && (!t.aiCheck || t.aiCheck.error)
+      approve && level === 'PREPARER' && (t.desk === 'MARKETING' || tenderCompanyOnly()) && !t.proposal && aiChecker && (!t.aiCheck || t.aiCheck.error)
         ? await this.runTenderAiCheck(t, user, aiChecker)
         : undefined;
     const at = this.now();
@@ -11750,7 +12627,13 @@ export class PrimaService {
         error: null,
       };
     } catch {
-      return { ...base, error: 'The AI check could not run. The bid goes on; the Marketing check reads the papers as usual.' };
+      return {
+        ...base,
+        error:
+          t.desk === 'MARKETING'
+            ? 'The AI check could not run. The bid goes on; the Marketing check reads the papers as usual.'
+            : 'The AI check could not run. The bid goes on; the company manager reads the papers as usual.',
+      };
     }
   }
 
@@ -11762,11 +12645,17 @@ export class PrimaService {
     const t = await this.store.get('tenders', tenderId);
     if (!t) throw new NotFound('Tender');
     const g = await this.grants();
-    if (!isMarketingLead(user) || !can(user, g, this.today(), 'tender.work', t.companyId)) throw new AccessDenied('tender.work', t.companyId);
+    const desk = t.desk === 'MARKETING';
+    // A desk bid: the Marketing Manager or Deputy. A company's own bid (rule TENDER-COMPANY-ONLY): its company manager.
+    const mayAnswer = desk
+      ? isMarketingLead(user) && can(user, g, this.today(), 'tender.work', t.companyId)
+      : user.role === 'company_manager' && can(user, g, this.today(), 'commercial.approve', t.companyId);
+    if (!mayAnswer) throw new AccessDenied(desk ? 'tender.work' : 'commercial.approve', t.companyId);
     if (status !== 'FIXED' && status !== 'NOT_NEEDED') throw new BadRequest('Answer fixed or not needed.');
     const flag = (t.aiCheck?.flags ?? []).find((f) => f.id === flagId);
     if (!flag) throw new NotFound('AI check point');
-    if (t.status !== 'preparing' || (t.verifications ?? []).some((v) => v.level === 'CHECK')) throw new BadRequest('The Marketing check is already given.');
+    if (t.status !== 'preparing' || (t.verifications ?? []).some((v) => v.level === (desk ? 'CHECK' : 'MANAGER')))
+      throw new BadRequest(desk ? 'The Marketing check is already given.' : "The company manager's signature is already given.");
     const preparer = (t.verifications ?? []).filter((v) => v.level === 'PREPARER').at(-1);
     if (preparer?.userId === user.id) throw new AccessDenied('tender.work', t.companyId);
     const text = (note ?? '').trim().slice(0, 300);
@@ -11789,7 +12678,7 @@ export class PrimaService {
   }
 
   /** The admin team records that the bid was lodged, with the submission slip attached, after the manager signed it. */
-  async submitTender(user: User, tenderId: Id, note: string, proof: ProofInput[]) {
+  async submitTender(user: User, tenderId: Id, note: string, proof: ProofInput[], slip: { receipt?: string; lodgedAt?: string } = {}) {
     const t = await this.store.get('tenders', tenderId);
     if (!t) throw new NotFound('Tender');
     const today = this.today();
@@ -11799,8 +12688,19 @@ export class PrimaService {
     if (itPart && !itPart.handedOver) throw new BadRequest('IT has not handed over the IT part of this bid yet.');
     const findings = tenderEligibility(t.channel, await this.store.list('licences', { companyId: t.companyId }), today, t.closesOn);
     if (isBlocked(findings)) throw new RuleBlocked(findings);
-    // A proposal's date is Marketing's own plan, not a buyer's closing time, so a late proposal can still be sent.
-    if (t.closesOn < today && !t.proposal) throw new BadRequest('This tender has closed.');
+    // Fauzan, 1 Dec 2026: the bid counts by the time it was lodged against the closing time (12 noon unless the record
+    // says otherwise), so a slip of a bid lodged on time can still be recorded the next day, and a late one cannot. A
+    // proposal's date is Marketing's own plan, not a buyer's closing time, so a late proposal can still be sent.
+    const now = this.now();
+    let lodgedAt: IsoDateTime;
+    try {
+      lodgedAt = slip.lodgedAt ? checkLodgedAt(t, slip.lodgedAt, now) : now;
+    } catch (e) {
+      throw new BadRequest((e as Error).message);
+    }
+    if (!t.proposal && toMs(lodgedAt) > toMs(tenderClosesAt(t)))
+      throw new BadRequest(`This tender closed at ${tenderClosesAt(t).slice(11, 16)} on ${t.closesOn}. If it was lodged before then, give the time it was lodged.`);
+    const receipt = (slip.receipt ?? '').trim().slice(0, 80);
     const missing = await this.tenderMissing(t, 'submitted');
     if (missing.length) throw new BadRequest(`Follow the tender protocol first. Still to do: ${missing.join(', ')}.`);
     const fileGaps = this.bidFileGaps(t);
@@ -11816,14 +12716,16 @@ export class PrimaService {
     if (visitGaps.length) throw new BadRequest(`A mandatory briefing or site visit stops this bid: ${visitGaps.join(', ')}.`);
     const rec = this.proofRecords(user, t.companyId, null, proof, {}, { documentsOnly: true });
     if (!rec.docs.length) throw new BadRequest(t.proposal ? 'Attach a copy of the proposal as sent to the client.' : 'Attach the tender submission slip as proof.');
+    if (!t.proposal && receipt.length < 3) throw new BadRequest("Give the receipt or transaction number on the submission slip.");
     const text = (note ?? '').trim().slice(0, 300);
     const at = this.now();
     const docs = rec.docs.map((d) => ({ ...d, tenderId: t.id, caption: d.caption || (t.proposal ? 'Proposal as sent' : 'Submission slip') }));
     return this.store.transaction(async (tx) => {
       const proofIds = await this.saveProof(tx, { photos: [], docs });
-      const updated = await tx.update('tenders', t.id, { status: 'submitted', submission: { by: user.name, at, note: text, proofIds } });
+      const submission = { by: user.name, at, note: text, proofIds, ...(receipt ? { receipt } : {}), lodgedAt };
+      const updated = await tx.update('tenders', t.id, { status: 'submitted', submission });
       if (itPart) await tx.update('itTenderTasks', itPart.id, { stage: 'submitted' });
-      if (t.groupId) await this.snapshotGroupEntry(tx, { ...t, submission: { by: user.name, at, note: text, proofIds } }, docs[0]);
+      if (t.groupId) await this.snapshotGroupEntry(tx, { ...t, submission }, docs[0]);
       await tx.audit({
         at,
         actor: user.name,
@@ -11831,7 +12733,7 @@ export class PrimaService {
         action: 'tender.update',
         entity: 'tender',
         entityId: t.id,
-        summary: `${t.ref} ${t.proposal ? 'proposal sent to the client, copy kept' : 'marked submitted with the submission slip'}. ${text}`.trim(),
+        summary: `${t.ref} ${t.proposal ? 'proposal sent to the client, copy kept' : `marked submitted with the submission slip, lodged ${lodgedAt.slice(0, 16).replace('T', ' ')}${receipt ? `, receipt ${receipt}` : ''}`}. ${text}`.trim(),
       });
       return updated;
     });
@@ -11844,7 +12746,7 @@ export class PrimaService {
     const g = await tx.get('tenderGroups', t.groupId!);
     if (!g) return;
     const protocol = await this.tenderProtocolRow();
-    const done = (t.protocolDone ?? []).filter((d) => stepFinished(d));
+    const done = doneWithPrima(t, this.today(), protocol.version).filter((d) => stepFinished(d));
     const docs = await tx.list('evidenceDocs', { companyId: t.companyId });
     const documents = [
       ...new Set(
@@ -11882,6 +12784,8 @@ export class PrimaService {
    * manager's verification and the submission slip are enough; there is no check by another company (Fauzan, 26 Oct 2026).
    */
   async createTenderGroup(user: User, sourceTenderId: Id, companyIds: Id[]) {
+    if (tenderCompanyOnly())
+      throw new BadRequest('Each company chooses whether to enter a tender: share it on the opportunities list instead (rule TENDER-COMPANY-ONLY).');
     const deskOn = await this.deskOn();
     if (!isTenderDesk(user, deskOn)) throw new AccessDenied('commercial.view', '(joint tender)');
     const src = await this.store.get('tenders', sourceTenderId);
@@ -11999,7 +12903,7 @@ export class PrimaService {
           .map((e) => {
             const own = tenders.find((t) => t.id === e.tenderId);
             const signed = new Set(own ? (own.verifications ?? []).map((v) => v.level) : (e.proof?.checks ?? []));
-            const progress = own ? tenderProgress(own, protocol) : e.proof ? { done: e.proof.stepsDone, total: e.proof.stepsTotal, left: 0 } : null;
+            const progress = own ? tenderProgress(own, protocol, this.today()) : e.proof ? { done: e.proof.stepsDone, total: e.proof.stepsTotal, left: 0 } : null;
             // Filled: every item the staff tick is ticked.
             const filled = !!progress && progress.left === 0;
             const slipIn = !!(own?.submission ?? e.proof);
@@ -12047,8 +12951,8 @@ export class PrimaService {
    * plus quotations waiting for approval.
    */
   async tenderBoard(user: User) {
-    if (!isDoa(user) && !isMarketing(user) && !isGroupLeader(user) && user.opsTier !== 'ceo' && user.opsTier !== 'coo')
-      throw new AccessDenied('commercial.view', '(tender board)');
+    const central = isDoa(user) || (!tenderCompanyOnly() && isMarketing(user));
+    if (!central && !isGroupLeader(user) && user.opsTier !== 'ceo' && !actsAsCoo(user)) throw new AccessDenied('commercial.view', '(tender board)');
     const ids = visibleCompanyIds(user, await this.grants(), this.today());
     const companies = await this.store.list('companies', { id: ids });
     const today = this.today();
@@ -12058,7 +12962,7 @@ export class PrimaService {
     const protocol = await this.tenderProtocolRow();
     const rows = await Promise.all(
       tenders.map(async (t) => {
-        const { done, total } = tenderProgress(t, protocol);
+        const { done, total } = tenderProgress(t, protocol, today);
         const naWaiting = (t.protocolDone ?? []).filter((d) => d.status === 'na' && !d.naConfirmedBy).length;
         return {
           tender: {
@@ -12097,7 +13001,12 @@ export class PrimaService {
     );
     rows.sort((a, b) => Number(b.mine) - Number(a.mine) || a.tender.closesOn.localeCompare(b.tender.closesOn));
     // Quotations stay with the companies (Fauzan, 22 Nov 2026): Marketing staff do not see them.
-    const quotations = isMarketing(user) ? [] : (await this.store.list('quotations', { companyId: ids })).filter((q) => q.status === 'awaiting_approval');
+    // Bid wall: no quotation prices for a tender another group company also entered.
+    const sharedRefs = behindBidWall(user) ? sharedTenderRefs(await this.store.list('tenders', {})) : new Set<string>();
+    const walledIds = new Set((await this.store.list('tenders', { companyId: ids })).filter((t) => sharedRefs.has(tenderRefKey(t.ref))).map((t) => t.id));
+    const quotations = isMarketing(user)
+      ? []
+      : (await this.store.list('quotations', { companyId: ids })).filter((q) => q.status === 'awaiting_approval' && !(q.tenderId && walledIds.has(q.tenderId)));
     return {
       rows,
       quotationsWaiting: quotations.map((q) => ({
@@ -12110,6 +13019,8 @@ export class PrimaService {
         costFlags: [...(q.costCheck?.reasons ?? []), ...(q.marginFloor?.needsCeo ? [`${q.marginFloor.text}: only the CEO approves it`] : [])],
       })),
       reader: { name: this.tenderReader.name, readsFiles: this.tenderReader.readsFiles },
+      // Rule TENDER-COMPANY-ONLY: no joint entries; each company chooses to enter.
+      canSetCompanies: !tenderCompanyOnly(),
       // B4 (23 Nov 2026): once the Marketing desk has started, the Director Office only monitors bids.
       marketingDeskOn: marketingDeskOn(await this.tenderProtocolRow(), this.today()),
     };
@@ -12204,11 +13115,19 @@ export class PrimaService {
       validDays: number;
       note?: string;
       nepaliGuards?: number;
+      /** The OM's deployment proposal, carried through (Fauzan, 3 Dec 2026: "Yes carry through"). */
+      deployment?: unknown;
     },
   ) {
     const company = await this.company(user, companyId);
     assertCan(user, await this.grants(), this.today(), 'commercial.prepare', companyId);
     await this.assertCompanyTakesWork(companyId);
+    // A proposal gives the guards, hours and rate: the numbers are worked out again here, never taken from the screen.
+    const deployment = input.deployment == null ? null : carryDeployment(deploymentProposal(input.deployment));
+    if (deployment) {
+      const fromPlan = quotationFromDeployment(deployment);
+      input = { ...input, guards: fromPlan.guards, hoursPerDay: fromPlan.hoursPerDay, ratePerGuard: fromPlan.ratePerGuard ?? input.ratePerGuard, client: input.client?.trim() ? input.client : deployment.clientName };
+    }
     if (!input.client.trim()) throw new BadRequest('Name the client.');
     if (!Number.isInteger(input.guards) || input.guards < 1 || input.guards > 1000) throw new BadRequest('Guards must be a whole number from 1 to 1,000.');
     if (!(input.ratePerGuard > 0) || input.ratePerGuard > 50_000) throw new BadRequest('Give the monthly rate per guard in RM.');
@@ -12241,6 +13160,7 @@ export class PrimaService {
       approvedAt: null,
       note: (input.note ?? '').trim(),
       nepaliGuards,
+      ...(deployment ? { deployment } : {}),
     };
     q.costCheck = await this.quotationCost(q);
     return this.store.transaction(async (tx) => {
@@ -12472,6 +13392,9 @@ export class PrimaService {
             : person.lindungOptOut === false
               ? ('covered' as const)
               : ('unknown' as const),
+      // Item 12 (Fauzan, 3 Dec 2026, key once): the person's office safety accident reports of the last 60 days not yet
+      // on a claim, so HR starts the claim from the same accident record instead of typing it again.
+      oshAccidents: self || !access.start ? [] : await this.oshAccidentsFor(person, claims),
       claims: claims.map((c) => ({
         id: c.id,
         type: c.type,
@@ -12483,6 +13406,16 @@ export class PrimaService {
         form34: socsoForm34Clock(c, this.now()),
       })),
     };
+  }
+
+  private async oshAccidentsFor(person: Person, claims: SocsoClaim[]) {
+    if (this.store.hasTable && !(await this.store.hasTable('officeOsh'))) return [];
+    const from = addDays(this.today(), -60);
+    const used = new Set(claims.map((c) => c.oshIncidentId).filter(Boolean));
+    return (await this.store.list('officeOsh', { companyId: person.companyId }))
+      .filter((r): r is OshIncident => r.kind === 'incident' && r.personId === person.id && r.occurredOn >= from && !used.has(r.id))
+      .sort((a, b) => b.occurredOn.localeCompare(a.occurredOn))
+      .map((r) => ({ id: r.id, occurredOn: r.occurredOn, what: OSH_INCIDENT_LABEL[r.incident], description: r.description, serious: r.serious }));
   }
 
   /** Every claim this user may follow, newest first, with the Form 34 clock and later deadlines. */
@@ -12563,6 +13496,14 @@ export class PrimaService {
         attendance: att.map((x) => ({ clockIn: x.clockIn, clockOut: x.clockOut, site: siteName(x.siteId), flags: x.flags })),
         wages:
           a.manage && person.basicPay ? { basic: person.basicPay, months: 6, note: 'Basic pay for the last 6 months; payroll is not connected yet.' } : null,
+        // Item 12 (Fauzan, 3 Dec 2026, key once): the person's sick and hospital leave from the accident on, not yet
+        // on the claim, so HR picks the MC's dates instead of typing them (HR only: medical).
+        sickLeave: a.manage
+          ? (await this.store.list('leaveRequests', { personId: person.id }))
+              .filter((q) => (q.kind === 'SICK' || q.kind === 'HOSPITAL') && q.to >= day && q.status !== 'rejected' && q.status !== 'cancelled' && !c.mcs.some((m) => m.from === q.from && m.to === q.to))
+              .sort((x, y) => x.from.localeCompare(y.from))
+              .map((q) => ({ from: q.from < day ? day : q.from, to: q.to, kind: q.kind, status: q.status }))
+          : [],
       },
       lindungChecks:
         c.type === 'NON_WORK_ACCIDENT' && !self
@@ -12593,7 +13534,7 @@ export class PrimaService {
   async startSocsoClaim(
     user: User,
     personId: Id,
-    input: { type: SocsoCaseType; incidentAt: IsoDateTime; toldAt: IsoDateTime; place: string; description: string; witnesses?: string; caseId?: Id | null },
+    input: { type: SocsoCaseType; incidentAt: IsoDateTime; toldAt: IsoDateTime; place: string; description: string; witnesses?: string; caseId?: Id | null; oshIncidentId?: Id | null },
   ) {
     this.notArmsOnly(user);
     const person = await this.store.get('people', personId);
@@ -12624,6 +13565,13 @@ export class PrimaService {
       if (!k || k.companyId !== person.companyId) throw new BadRequest('That incident case is not in this company.');
     }
     const existing = await this.store.list('socsoClaims', { companyId: person.companyId });
+    let oshIncidentId: Id | null = null;
+    if (input.oshIncidentId) {
+      const o = await this.store.get('officeOsh', String(input.oshIncidentId).slice(0, 120));
+      if (!o || o.kind !== 'incident' || o.personId !== person.id || o.companyId !== person.companyId) throw new BadRequest("That safety report is not this person's.");
+      if (existing.some((x) => x.oshIncidentId === o.id)) throw new BadRequest('A SOCSO claim is already started from that safety report.');
+      oshIncidentId = o.id;
+    }
     const claim: SocsoClaim = {
       id: `sk-${person.id}-${toMs(now)}`,
       companyId: person.companyId,
@@ -12636,6 +13584,7 @@ export class PrimaService {
       description,
       witnesses: (input.witnesses ?? '').trim().slice(0, 300),
       caseId: input.caseId ?? null,
+      ...(oshIncidentId ? { oshIncidentId } : {}),
       openedBy: user.name,
       openedAt: now,
       perkesoRef: null,
@@ -12977,10 +13926,20 @@ export class PrimaService {
     return this.fwmRoleOf(user);
   }
 
+  /** HR keepers (the HR Administrator, the HR Director and their team), for helper services. */
+  keepsHrOf(user: User): boolean {
+    return this.keepsHr(user);
+  }
+
+  /** The RM200 yearly medical ledger for each foreign worker (rule FW-MEDICAL, 3 Dec 2026). */
+  get fwMedical(): FwMedicalService {
+    return new FwMedicalService(this.store, () => this.now(), this);
+  }
+
   private fwLevelOf(user: User): FwLevel | null {
     if (user.department === 'fwm') return 'FWM';
     if (user.department === 'chief_of_staff') return 'CHIEF_OF_STAFF';
-    if (user.opsTier === 'coo') return 'COO';
+    if (actsAsCoo(user)) return 'COO';
     if (user.opsTier === 'ceo' || user.role === 'director') return 'CEO';
     return null;
   }
@@ -13133,7 +14092,7 @@ export class PrimaService {
           omName: om?.name ?? 'No OM set for this area',
           overdue: (t.status === 'open' || t.status === 'returned') && t.dueOn < today,
           canDo: (t.status === 'open' || t.status === 'returned') && (role === 'om' || role === 'company'),
-          canReview: t.status === 'done' && (role === 'staff' || user.opsTier === 'coo' || user.opsTier === 'ceo') && (t.doneById ? t.doneById !== user.id : t.doneBy !== user.name),
+          canReview: t.status === 'done' && (role === 'staff' || actsAsCoo(user) || user.opsTier === 'ceo') && (t.doneById ? t.doneById !== user.id : t.doneBy !== user.name),
         };
       })
       .sort((a, b) => Number(b.task.status !== 'accepted') - Number(a.task.status !== 'accepted') || a.task.dueOn.localeCompare(b.task.dueOn));
@@ -13155,7 +14114,7 @@ export class PrimaService {
       canWork: this.fwmMaker(user),
       longMc,
       /** The COO must give a reason to accept or return a task in place of FWM. */
-      reasonRequired: user.opsTier === 'coo' || user.opsTier === 'ceo',
+      reasonRequired: actsAsCoo(user) || user.opsTier === 'ceo',
       cooNotices: visibleTasks.flatMap((t) =>
         unseenCooNotices(t.cooNotices, user.id).map((n) => ({ ...n, noticeId: n.id, kind: 'fwm' as const, recId: t.id, title: `${FWM_TASK_LABEL[t.kind]}: ${t.what}` })),
       ),
@@ -13347,7 +14306,7 @@ export class PrimaService {
     // The COO directly monitors Foreign Worker Management (Fauzan, 31 Oct 2026): he may accept or return a task in
     // place of FWM, always with a reason, and the FWM Manager and Deputy are told.
     // The CEO has full authority (Fauzan, 31 Oct 2026): he may do the same, also with a reason and a notice.
-    const coo = (user.opsTier === 'coo' && cooMonitors({ department: 'fwm' })) || user.opsTier === 'ceo';
+    const coo = (actsAsCoo(user) && cooMonitors({ department: 'fwm' })) || user.opsTier === 'ceo';
     if (this.fwmRoleOf(user) !== 'staff' && !coo) throw new AccessDenied('case.close', '(FWM tasks)');
     // Hold the task first, so two people deciding at once go one after the other and the second sees the first.
     await this.store.lock?.('fwmTasks', taskId);
@@ -14145,6 +15104,104 @@ export class PrimaService {
         .sort((a, b) => b.at.localeCompare(a.at)),
       movementRules: { ...RULES.staffMovement.value, gapMin: RULES.staffTrackGapMin.value },
     };
+  }
+
+  /**
+   * Staff attendance for a month (Fauzan, 2 Dec 2026, plan step 2): one row per office person, one cell per day, from the
+   * staff clock, approved leave, working-from-home days and the public holiday list. Same people as the staff clock
+   * board. A working day with no clock-in is No record (unknown), never absent: nothing here deducts pay, marks unpaid
+   * leave or opens a discipline case. Location readings stay on the day view only.
+   */
+  async staffAttendanceMonth(user: User, monthIn?: string) {
+    const itTeam = this.seesItTeamClock(user);
+    const scope = this.staffClockScope(user) ?? (itTeam ? ('it' as const) : null);
+    if (!scope) throw new AccessDenied('hr.monitor', '(staff attendance)');
+    const today = this.today();
+    const month = monthIn && /^\d{4}-(0[1-9]|1[0-2])$/.test(monthIn) ? monthIn : today.slice(0, 7);
+    if (month > today.slice(0, 7)) throw new BadRequest('Pick this month or an earlier one.');
+    const dates = monthDates(month);
+    const users = (await this.store.list('users')).filter((u) => this.staffClockAllowed(u));
+    const inScope = (cid: Id | null) => scope === 'all' || (scope !== 'it' && cid !== null && scope.includes(cid));
+    const staff = users.filter((u) => (scope === 'it' ? u.department === 'it' : inScope(this.staffCompany(u))));
+    const staffIds = new Set(staff.map((u) => u.id));
+    const personIds = new Set(staff.flatMap((u) => (u.personId ? [u.personId] : [])));
+    const inMonth = (d: string) => d.slice(0, 7) === month;
+    const [clocks, companies, remote, leave, slips, holidayLists] = await Promise.all([
+      this.store.list('staffClocks'),
+      this.store.list('companies'),
+      this.store.list('remoteArrangements', {}),
+      this.store.list('leaveRequests'),
+      this.store.hasTable && !(await this.store.hasTable('timeSlips')) ? Promise.resolve([] as TimeSlip[]) : this.store.list('timeSlips', { status: 'approved' }),
+      this.store.hasTable && !(await this.store.hasTable('publicHolidayLists')) ? Promise.resolve([] as PublicHolidayList[]) : this.store.list('publicHolidayLists'),
+    ]);
+    const myClocks = clocks.filter((c) => staffIds.has(c.userId) && inMonth(dateOf(c.in.receivedAt)));
+    const myLeave = leave.filter((q) => q.status === 'approved' && personIds.has(q.personId) && q.from <= dates[dates.length - 1] && q.to >= dates[0]);
+    const nowMs = toMs(this.now());
+    const rows = staff.map((u) => {
+      const cid = this.staffCompany(u);
+      const holidayCompany = cid ?? CENTRAL_EMPLOYER_IDS[0];
+      const holidays = new Map(holidaysInMonth(holidayLists, holidayCompany, month, null).map((d) => [d.date, d.label || 'Public holiday']));
+      const mine = myClocks.filter((c) => c.userId === u.id);
+      const arrangements = remote.filter((a) => a.userId === u.id);
+      const days: StaffMonthDay[] = dates.map((date) => {
+        const dayClocks = mine.filter((c) => dateOf(c.in.receivedAt) === date);
+        // A clock left open on a past day is counted to the end of that day, not to now.
+        const endOfDay = myt(date, '23:59');
+        const until = toMs(endOfDay) < nowMs ? endOfDay : this.now();
+        const slipMin = slips.filter((x) => x.userId === u.id && x.date === date).reduce((n, x) => n + x.minutes, 0);
+        const hours = dayClocks.length ? this.staffDayHours(date, dayClocks, until, slipMin) : null;
+        const lv = u.personId ? (myLeave.find((q) => q.personId === u.personId && q.from <= date && q.to >= date) ?? null) : null;
+        return staffMonthDay({ date, today, holiday: holidays.get(date) ?? null, leaveKind: lv?.kind ?? null, home: arrangements.some((a) => isHomeDay(a, date)), hours });
+      });
+      return {
+        userId: u.id,
+        name: u.name,
+        title: u.title ?? null,
+        company: cid ? (companies.find((x) => x.id === cid)?.name ?? cid) : 'PWVSB (central)',
+        days,
+        totals: staffMonthTotals(days),
+      };
+    });
+    rows.sort((a, b) => a.company.localeCompare(b.company) || a.name.localeCompare(b.name));
+    return {
+      month,
+      dates,
+      rows,
+      hours: RULES.staffHours.value,
+      viewOnly: scope === 'it',
+      holidayListMissing: holidayLists.length === 0,
+      noRecordPeople: rows.filter((r) => r.totals.noRecordDays > 0).length,
+    };
+  }
+
+  /** Central HR, in the first 7 days of a month: last month's staff with No record days, opening the Month tab. */
+  private async staffAttendanceHome(user: User): Promise<HomeItem[]> {
+    if (!(user.role === 'pwvsb_officer' && user.department === 'hr')) return [];
+    const today = this.today();
+    if (+today.slice(8, 10) > 7) return [];
+    const last = addDays(`${today.slice(0, 7)}-01` as IsoDate, -1).slice(0, 7);
+    const m = await this.staffAttendanceMonth(user, last);
+    if (!m.noRecordPeople) return [];
+    return [
+      {
+        tone: 'info',
+        tag: 'Kehadiran staf',
+        title: `Kehadiran staf ${last}: ${m.noRecordPeople} orang ada hari tanpa rekod`,
+        detail: 'Semak dan tanya mereka. Hari tanpa rekod bukan ponteng; Prima tidak memotong gaji.',
+        go: { view: 'staffclock', tab: 'month' },
+      },
+    ];
+  }
+
+  /**
+   * Workflow recheck M2 (2 Dec 2026): the clock starts at sign-in, so a person still clocked in today without the office
+   * code of the day gets one Home line to type it on the Clock screen. Only while the integrity checks are installed.
+   */
+  private async officeCodeHome(user: User): Promise<HomeItem[]> {
+    if (!this.staffClockAllowed(user) || !(await this.integrity.installed())) return [];
+    const open = await this.openStaffClock(user);
+    if (!open || dateOf(open.in.receivedAt) !== this.today() || open.placeCode || !open.flags.includes('NO_PLACE_CODE')) return [];
+    return [{ tone: 'info', tag: 'Jam kerja', title: 'Taip kod pejabat hari ini', detail: 'Kod 6 angka dipaparkan di pejabat syarikat.', go: { view: 'clock', anchor: 'office-code' } }];
   }
 
   /** The office door system (through CMS) sends its readings. Only the door feed's own system sign-in may send them. */
@@ -15182,10 +16239,10 @@ export class PrimaService {
     // people in charge are told the same way. The COO also for anyone who reports up to him (Fauzan, 31 Oct 2026).
     const line = lineManagerOf(owner, users).manager;
     const ceo = user.opsTier === 'ceo';
-    const coo = (user.opsTier === 'coo' || ceo) && line?.id !== user.id;
+    const coo = (actsAsCoo(user) || ceo) && line?.id !== user.id;
     if (coo && !ceo && !cooMonitors(owner) && !this.managerChain(owner, users).some((m) => m.id === user.id))
       throw new AccessDenied('hr.monitor', '(the COO checks work only in the departments he directly monitors)');
-    if ((user.opsTier === 'coo' || ceo) && accept && !text)
+    if ((actsAsCoo(user) || ceo) && accept && !text)
       throw new BadRequest(coo ? 'Say why you are accepting it in place of the line manager (a short reason is fine).' : 'Say why you are accepting it (a short reason is fine).');
     if (!accept && text.length < 10) throw new BadRequest('Say what to fix before it is done.');
     const at = this.now();
@@ -15211,7 +16268,7 @@ export class PrimaService {
         action: accept ? 'work.task_accept' : 'work.task_return',
         entity: 'work_task',
         entityId: id,
-        summary: (accept ? `${user.name} accepted "${t.title}" from ${t.userName}${user.opsTier === 'coo' || ceo ? `: ${text.slice(0, 80)}` : ''}` : `${user.name} returned "${t.title}" to ${t.userName}: ${text.slice(0, 80)}`) + told,
+        summary: (accept ? `${user.name} accepted "${t.title}" from ${t.userName}${actsAsCoo(user) || ceo ? `: ${text.slice(0, 80)}` : ''}` : `${user.name} returned "${t.title}" to ${t.userName}: ${text.slice(0, 80)}`) + told,
       });
       return this.workTaskView(updated);
     });
@@ -15472,7 +16529,7 @@ export class PrimaService {
     const ones = (await this.store.list('oneOnOnes', { userId })).sort((a, b) => b.date.localeCompare(a.date)).slice(0, 6);
     // The COO checking in place of the line manager gives a reason, and only in the departments he directly monitors.
     // In place of the line manager: reason, and the people in charge are told. His own direct report: a reason only.
-    const top = user.opsTier === 'coo' || user.opsTier === 'ceo';
+    const top = actsAsCoo(user) || user.opsTier === 'ceo';
     const inPlace = top && lineManagerOf(target, users).manager?.id !== user.id;
     const cooCheck: 'reason' | 'own' | 'not_monitored' | null = !top
       ? null
@@ -15777,8 +16834,14 @@ export class PrimaService {
 
   /** Send every task waiting in the outbox to Planner. IT or group leadership runs it; at go-live it runs on a timer. */
   async plannerSync(user: User) {
-    if (!isGroupLeader(user) && user.itRole !== 'manager' && user.itRole !== 'lead') throw new AccessDenied('view', '(IT runs the Planner sync)');
+    // IT or a group leader presses it; the Planner system sign-in runs it on a timer once PLANNER_OUT_ENABLED is on.
+    if (!isGroupLeader(user) && user.itRole !== 'manager' && user.itRole !== 'lead' && user.integration !== 'planner') throw new AccessDenied('view', '(IT runs the Planner sync)');
     const pending = (await this.store.list('workTasks', {})).filter((t) => t.planner?.state === 'pending' || t.planner?.state === 'error');
+    const oids = new Map<string, string | null>();
+    const oidOf = async (id: string) => {
+      if (!oids.has(id)) oids.set(id, (await this.store.get('users', id))?.entraOid ?? null);
+      return oids.get(id)!;
+    };
     const at = this.now();
     let sent = 0;
     let failed = 0;
@@ -15791,6 +16854,7 @@ export class PrimaService {
             dueAt: this.workDue(t),
             done: t.status === 'done' || t.status === 'accepted',
             assigneeEmail: null,
+            assigneeOid: await oidOf(t.userId),
             planId: t.planner!.planId,
             taskId: t.planner!.taskId,
           });
@@ -16003,7 +17067,7 @@ export class PrimaService {
     if (!user.integration && user.opsTier === 'om') return 'om';
     if (user.role === 'company_manager' || user.role === 'admin_exec') return 'company';
     if (isOpsDirectorUser(user) || isOgmUser(user)) return 'sector';
-    if (user.opsTier === 'coo') return 'coo';
+    if (actsAsCoo(user)) return 'coo';
     if (user.department === 'hr') return 'hr';
     if (isGroupLeader(user)) return 'leader';
     return null;
@@ -16052,7 +17116,7 @@ export class PrimaService {
         tag: 'Hostel bill',
         title: `${h.name}: ${b.kind.toLowerCase()} ${b.period}, ${st.waitingOn.toLowerCase()}`,
         detail: `RM${b.amount.toFixed(2)} · ${st.daysToDue < 0 ? `${-st.daysToDue} days overdue${st.escalatedTo ? `, with the ${st.escalatedTo}` : ''}` : `due in ${st.daysToDue} days`}`,
-        go: { view: 'hostels', companyId },
+        go: { view: 'hostels', tab: 'bills', companyId },
       });
     }
     return out;
@@ -16539,7 +17603,7 @@ export class PrimaService {
    * a staff member who is not signed in, for the IT team for now. Returns that person's record and sign-in.
    */
   private async hrEntersFor(user: User, personId: Id): Promise<{ person: Person; owner: User | null }> {
-    if (!RULES.pilot.value.on || user.role !== 'pwvsb_officer' || user.department !== 'hr')
+    if (!pilotShortcuts() || user.role !== 'pwvsb_officer' || user.department !== 'hr')
       throw new AccessDenied('hr.monitor', '(during the pilot the HR administrator enters this for staff)');
     const person = await this.store.get('people', personId);
     if (!person || person.role !== 'office') throw new NotFound('Staff member');
@@ -16551,7 +17615,7 @@ export class PrimaService {
 
   /** Staff the HR administrator may enter claims and trips for during the pilot: the IT team for now. */
   private async hrEntersForList(user: User): Promise<{ id: Id; name: string }[]> {
-    if (!RULES.pilot.value.on || user.role !== 'pwvsb_officer' || user.department !== 'hr') return [];
+    if (!pilotShortcuts() || user.role !== 'pwvsb_officer' || user.department !== 'hr') return [];
     return (await this.store.list('users', {}))
       .filter((u) => u.department === 'it' && !!u.personId)
       .map((u) => ({ id: u.personId!, name: u.name }));
@@ -16567,7 +17631,7 @@ export class PrimaService {
 
   private claimRoleOf(user: User): 'hr' | 'cos' | 'coo' | null {
     if (this.pilotApproves(user)) return 'cos';
-    if (user.role === 'pwvsb_officer' && user.opsTier === 'coo') return 'coo';
+    if (user.role === 'pwvsb_officer' && actsAsCoo(user)) return 'coo';
     if (user.department === 'hr' || user.role === 'director') return 'hr';
     if (user.department === 'chief_of_staff') return 'cos';
     return null;
@@ -16575,14 +17639,22 @@ export class PrimaService {
 
   /** Pilot: the Finance Director only pays (Fauzan, 28 Oct 2026, go-live answers). */
   private pilotPays(user: User): boolean {
-    return RULES.pilot.value.on && user.role === 'pwvsb_officer' && user.leadership === 'finance_director';
+    return pilotShortcuts() && user.role === 'pwvsb_officer' && user.leadership === 'finance_director';
   }
 
   /**
    * Pilot (Fauzan, 28 Oct 2026, go-live answers: "Fd only pays. Approve by ceo"): while the Chief of Staff and the Vice
-   * Chairman are not on the system, the CEO approves and consents in their place. Ends when the pilot rule is switched off.
+   * Chairman are not on the system, the CEO approves and consents in their place. Off since 2 Dec 2026 (PILOT-IT shortcuts).
    */
   private pilotApproves(user: User): boolean {
+    return pilotShortcuts() && user.opsTier === 'ceo';
+  }
+
+  /**
+   * Clean slate (Fauzan, 28 Oct 2026): while the sign-in gate is on, the CEO keys in records for any company. Kept when
+   * the pilot stand-ins went off (2 Dec 2026): it is record keying, not standing in for an approver.
+   */
+  private ceoFillsRecords(user: User): boolean {
     return RULES.pilot.value.on && user.opsTier === 'ceo';
   }
 
@@ -16610,6 +17682,20 @@ export class PrimaService {
       });
       return rec;
     });
+  }
+
+  /**
+   * Item 12 (Fauzan, 3 Dec 2026, "key once"): the km Prima already knows for the person's own trip that day (company
+   * car log from Transport, else the furthest location reading), so the claim form fills it in. The person may change
+   * it; the claim still checks the km against the same figure.
+   */
+  async claimKmSuggestion(user: User, input: { date: IsoDate; vehicle: ClaimVehicle }) {
+    if (user.integration) throw new AccessDenied('view', '(claim km)');
+    const date = String(input.date ?? '');
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || date > this.today()) return { km: null, from: null };
+    const vehicle = (['CAR', 'MOTORCYCLE', 'COMPANY_CAR'] as ClaimVehicle[]).includes(input.vehicle) ? input.vehicle : 'CAR';
+    const km = await this.systemKm(user, date, vehicle);
+    return { km, from: km == null ? null : vehicle === 'COMPANY_CAR' ? ('transport log' as const) : ('location that day' as const) };
   }
 
   /** Office to the place and back, from the furthest location ping that day; the car tracker is not connected yet. */
@@ -16640,16 +17726,15 @@ export class PrimaService {
   private async claimHeadroom(person: Person, kind: StaffClaimKind, date: IsoDate) {
     const r = RULES.staffClaims.value;
     const mine = (await this.store.list('staffClaims', { personId: person.id })).filter((c) => c.status !== 'rejected' && c.status !== 'returned' && c.status !== 'withdrawn');
-    if (kind === 'MEDICAL' || kind === 'DENTAL') {
-      const used = mine
-        .filter((c) => (c.kind === 'MEDICAL' || c.kind === 'DENTAL') && c.date.slice(0, 4) === date.slice(0, 4))
-        .reduce((n, c) => n + c.allowed, 0);
-      return Math.max(0, r.medicalPerYear - used);
-    }
-    if (kind === 'OPTICAL') {
-      const used = mine.filter((c) => c.kind === 'OPTICAL' && c.date > addDays(date, -730)).reduce((n, c) => n + c.allowed, 0);
-      return Math.max(0, r.opticalPer2Years - used);
-    }
+    // HR's claim clauses list sets the limits where it gives one (Fauzan, 3 Dec 2026); else the rule's numbers.
+    const hr = claimLimitsFrom((await this.hrLists.inForce('claim_clauses', date)).items);
+    const within = (c: { date: IsoDate }, years: number) => (years <= 1 ? c.date.slice(0, 4) === date.slice(0, 4) : c.date > addDays(date, -365 * years));
+    const left = (kinds: StaffClaimKind[], limit: { rm: number; years: number }) =>
+      Math.max(0, limit.rm - mine.filter((c) => kinds.includes(c.kind) && within(c, limit.years)).reduce((n, c) => n + c.allowed, 0));
+    if (kind === 'DENTAL' && hr.DENTAL) return left(['DENTAL'], hr.DENTAL);
+    if (kind === 'MEDICAL' || kind === 'DENTAL') return left(hr.DENTAL ? ['MEDICAL'] : ['MEDICAL', 'DENTAL'], hr.MEDICAL ?? { rm: r.medicalPerYear, years: 1 });
+    if (kind === 'OPTICAL') return left(['OPTICAL'], hr.OPTICAL ?? { rm: r.opticalPer2Years, years: 2 });
+    if (kind === 'CHECKUP' && hr.CHECKUP) return left(['CHECKUP'], hr.CHECKUP);
     return Infinity;
   }
 
@@ -16770,7 +17855,7 @@ export class PrimaService {
       allowed = Math.min(amount, head);
       if (allowed <= 0)
         throw new BadRequest(
-          input.kind === 'OPTICAL' ? 'The RM500 optical limit for 2 years is used up.' : 'The RM1,000 medical limit for this year is used up.',
+          `The ${input.kind === 'OPTICAL' ? 'optical' : input.kind === 'CHECKUP' ? 'check-up' : input.kind === 'DENTAL' ? 'dental' : 'medical'} limit is used up (HR's claim clauses, or the policy where HR set none).`,
         );
     }
     const claim: StaffClaim = {
@@ -17451,9 +18536,16 @@ export class PrimaService {
       accounts.map((a) => a.companyId),
     );
     const ownBill = (a: ClientAccount) => (user.role === 'company_manager' || user.role === 'admin_exec') && user.companyIds.includes(a.companyId);
+    // Audit fix A4 (Fauzan, 1 Dec 2026): last month's invoice amount, filled from the contracts or the last invoice.
+    const lastMonth = addDays(`${this.today().slice(0, 7)}-01`, -1).slice(0, 7);
+    const contracts = accounts.length ? await this.store.list('contracts', { companyId: [...new Set(accounts.map((a) => a.companyId))] }).catch(() => [] as Contract[]) : [];
+    const billingOf = new Map<Id, FinBillingLine[]>();
+    for (const cid of new Set(accounts.map((a) => a.companyId))) billingOf.set(cid, (await this.store.get('finStatus', `fin-${cid}`).catch(() => null))?.billing ?? []);
     const rows = accounts.map((a) => {
       const canAct = role === 'act' && covers(a.companyId, a.siteIds);
-      return { ...a, companyName: name(a.companyId), canAct, canBill: canAct || ownBill(a), ...this.clientIssues(a, visits) };
+      const canBill = canAct || ownBill(a);
+      const invoiceSuggest = canBill && !(a.invoices ?? []).some((x) => x.period === lastMonth) ? invoiceSuggestion(a, contracts, lastMonth, billingOf.get(a.companyId) ?? []) : null;
+      return { ...a, companyName: name(a.companyId), canAct, canBill, invoiceSuggest, ...this.clientIssues(a, visits) };
     });
     const rank = { crit: 0, warn: 1, unknown: 2, ok: 3 };
     rows.sort((x, y) => rank[x.tone] - rank[y.tone] || x.name.localeCompare(y.name));
@@ -17786,6 +18878,9 @@ export class PrimaService {
     const rec = this.proofRecords(user, a.companyId, null, proof, {}, { documentsOnly: true });
     const PROOF = { hand: "the client's signed or stamped received copy", email: 'the sent email', portal: 'the submission receipt from the system' };
     if (!rec.docs.length) throw new BadRequest(`Attach proof: ${PROOF[channel]}.`);
+    // Audit fix 2 (Fauzan, 1 Dec 2026, OPS-7): the month's invoice waits for the client's signed slip, or the COO's go.
+    if (!old && !(a.workAcks ?? []).some((x) => x.period === period) && !(a.slipWaivers ?? []).some((x) => x.period === period))
+      throw new BadRequest(`The client's signed slip for ${period} is not uploaded yet. Upload it first, or ask the COO to let this invoice go with a reason.`);
     const docs = rec.docs.map((d) => ({ ...d, caption: d.caption || `${a.name}: invoice ${period} ${channel}` }));
     const at = this.now();
     const step = { at, by: user.name, docId: docs[0].id };
@@ -17806,6 +18901,92 @@ export class PrimaService {
       });
       return updated;
     });
+  }
+
+  /**
+   * Audit fix 2 (Fauzan, 1 Dec 2026, OPS-7): the COO lets one month's invoice go before the client's signed slip is in,
+   * with a reason. The slip is still owed and stays on the company manager's to-do.
+   */
+  async waiveClientSlip(user: User, accountId: Id, period: string, reason: string) {
+    if (!(user.role === 'pwvsb_officer' && actsAsCoo(user) && !user.integration)) throw new AccessDenied('view', '(only the COO lets an invoice go without the client slip)');
+    const a = (await this.clientScope(user)).find((x) => x.id === accountId);
+    if (!a) throw new NotFound('Client');
+    if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(String(period ?? '')) || period >= this.today().slice(0, 7)) throw new BadRequest('Choose a finished month (YYYY-MM).');
+    const why = String(reason ?? '').trim().slice(0, 500);
+    if (why.length < 10) throw new BadRequest('Give the reason (at least 10 characters).');
+    if ((a.workAcks ?? []).some((x) => x.period === period)) throw new BadRequest('The slip for that month is already uploaded.');
+    if ((a.slipWaivers ?? []).some((x) => x.period === period)) throw new BadRequest('That month is already let go.');
+    if ((a.invoices ?? []).some((x) => x.period === period)) throw new BadRequest('That month\'s invoice is already recorded.');
+    const at = this.now();
+    return this.store.transaction(async (tx) => {
+      const updated = await tx.update('clientAccounts', a.id, { slipWaivers: [...(a.slipWaivers ?? []), { period, reason: why, by: user.name, byId: user.id, at }] });
+      await tx.audit({ at, actor: user.name, companyId: a.companyId, action: 'client.slip_waived', entity: 'client', entityId: a.id, summary: `${a.name}: ${period} invoice may go before the client's signed slip: ${why}` });
+      return updated;
+    });
+  }
+
+  /**
+   * Audit fix 2 (OPS-7): after the 10th, each client with no signed slip for last month goes on the company manager's
+   * to-do by name.
+   */
+  private async clientSlipHome(user: User, companyId: Id): Promise<HomeItem[]> {
+    const today = this.today();
+    const r = RULES.clientCare.value;
+    if (Number(today.slice(8, 10)) <= r.invoiceByDay) return [];
+    const lastOfPrev = addDays(`${today.slice(0, 7)}-01`, -1);
+    const prev = lastOfPrev.slice(0, 7);
+    // The same clients whose invoice the slip holds back (clientInvoice): every client that started on or before the
+    // last day of last month and has not ended, including one that started late in the month (fix, 1 Dec 2026: a client
+    // starting on 28 Nov had its invoice held with no reminder). After the COO's go the slip is still owed.
+    const accts = (await this.store.list('clientAccounts', { companyId })).filter(
+      (a) =>
+        a.stage !== 'ended' &&
+        !!a.startedOn &&
+        a.startedOn <= lastOfPrev &&
+        !(a.workAcks ?? []).some((x) => x.period === prev),
+    );
+    return accts.map((a) => ({
+      tone: 'crit' as const,
+      tag: 'Client slip',
+      title: `${a.name}: ${prev} signed slip missing`,
+      detail: `${user.name}, this is yours: the OM has not uploaded the client's signed slip, due by the ${r.invoiceByDay}th. The ${prev} invoice waits for it${(a.slipWaivers ?? []).some((x) => x.period === prev) ? ' (the COO let it go; the slip is still owed)' : ', or for the COO to let it go with a reason'}.`,
+      go: { view: 'clients' as const, companyId },
+    }));
+  }
+
+  /**
+   * The OM who uploads the client's signed slip is told from the 1st (recheck round 2): last month's slip for each
+   * client they may record it for, so the company manager does not have to chase outside Prima.
+   */
+  private async omClientSlipHome(user: User): Promise<HomeItem[]> {
+    if (user.integration || user.role !== 'pwvsb_officer' || user.opsTier !== 'om') return [];
+    const today = this.today();
+    const lastOfPrev = addDays(`${today.slice(0, 7)}-01`, -1);
+    const prev = lastOfPrev.slice(0, 7);
+    const ids = visibleCompanyIds(user, await this.grants(), today);
+    const accts = (await this.store.list('clientAccounts', { companyId: ids })).filter(
+      (a) => a.stage !== 'ended' && !!a.startedOn && a.startedOn <= lastOfPrev && !(a.workAcks ?? []).some((x) => x.period === prev),
+    );
+    const mine: typeof accts = [];
+    for (const a of accts) {
+      try {
+        await this.clientFor(user, a.id, 'billing');
+        mine.push(a);
+      } catch (e) {
+        if (!(e instanceof BadRequest || e instanceof AccessDenied || e instanceof NotFound)) throw e;
+      }
+    }
+    if (!mine.length) return [];
+    const late = Number(today.slice(8, 10)) > RULES.clientCare.value.invoiceByDay;
+    return [
+      {
+        tone: late ? 'crit' : 'warn',
+        tag: 'Client slip',
+        title: `Upload ${mine.length} signed client slip${mine.length === 1 ? '' : 's'} for ${prev}`,
+        detail: `${mine.slice(0, 3).map((a) => a.name).join(', ')}${mine.length > 3 ? ` and ${mine.length - 3} more` : ''}. Due by the ${RULES.clientCare.value.invoiceByDay}th; the invoice waits for it.`,
+        go: { view: 'clients' },
+      },
+    ];
   }
 
   /** Name the client's invoicing system when they need invoices there too, or clear it. */
@@ -17864,7 +19045,7 @@ export class PrimaService {
       exec: user.role === 'admin_exec' && !user.branchId && !user.integration,
       // D1 (Fauzan, 23 Nov 2026): the Deputy or the HR Administrator acts for the Chief of Staff when covering.
       cos: (await this.cosActsFor(user, 'office_requests')).acts || this.pilotApproves(user),
-      coo: officer && user.opsTier === 'coo',
+      coo: officer && actsAsCoo(user),
       monitor: isGroupLeader(user),
     };
   }
@@ -18012,6 +19193,8 @@ export class PrimaService {
     const e = (await this.expenseScope(user)).find((x) => x.id === id);
     if (!e || e.userId !== user.id) throw new NotFound('Request');
     if (e.status !== 'draft' && e.status !== 'returned') throw new BadRequest('Already submitted.');
+    if (e.kind === 'OFFICE' && e.category === 'SUPPLIES')
+      throw new BadRequest('Office supplies are bought through Procurement. Press Buy through Procurement on this request.');
     if (!e.docIds.length) throw new BadRequest('Attach the receipts, quotation or bill first.');
     const at = this.now();
     // An executive's office request goes to the company head first (company admin D1, Fauzan, 23 Nov 2026).
@@ -18066,6 +19249,48 @@ export class PrimaService {
       await tx.audit({ at, actor: user.name, companyId: e.companyId, action: 'expense.withdraw', entity: 'expense', entityId: rid, summary: `RM${e.total.toFixed(2)} withdrawn by ${user.name}. ${text}` });
       return updated;
     });
+  }
+
+  /**
+   * Audit fix B1 (Fauzan, 1 Dec 2026, batch 3 "one way to buy"): office supplies to be bought go to Procurement as an
+   * office purchase (3 shop quotes and 2 online prices, the Inventory Manager's check, the COO, and the CEO above the
+   * CEO's limit) instead of a second buying chain. The person who prepared the office request moves it there while it is
+   * still a draft or sent back: Prima raises the purchase with the same lines and takes the office request out with the
+   * reason, so nothing is keyed twice. Utilities and rent stay office requests (nothing to source).
+   */
+  async expenseToProcurement(user: User, id: Id) {
+    const rid = String(id ?? '').slice(0, 160);
+    const e = (await this.expenseScope(user)).find((x) => x.id === rid);
+    if (!e) throw new NotFound('Request');
+    if (e.userId !== user.id) throw new AccessDenied('view', '(only the person who prepared it moves it)');
+    if (e.kind !== 'OFFICE' || e.category !== 'SUPPLIES') throw new BadRequest('Only office supplies are bought through Procurement; utilities and rent stay office requests.');
+    if (e.status !== 'draft' && e.status !== 'returned') throw new BadRequest('Move it before it is sent for approval (or once it is sent back).');
+    // Take the request out first, under a lock, so a second click or tab cannot raise a second purchase.
+    const at = this.now();
+    await this.store.transaction(async (tx) => {
+      await tx.lock?.('expenseRequests', rid);
+      const cur = await tx.get('expenseRequests', rid);
+      if (!cur || (cur.status !== 'draft' && cur.status !== 'returned')) throw new BadRequest('This request was already sent or moved.');
+      await tx.update('expenseRequests', rid, { status: 'withdrawn', withdrawn: { by: user.name, byId: user.id, at, reason: 'Moving to Procurement' } });
+    });
+    let pr: Awaited<ReturnType<PrimaService['raisePurRequest']>>;
+    try {
+      pr = await this.raisePurRequest(user, e.companyId, {
+      title: `Office supplies ${e.period}`,
+      category: 'OTHER',
+      forOffice: true,
+      lines: e.lines.map((l) => ({ item: l.item.slice(0, 80), stockItemId: null, qty: 1, unitPrice: l.amount })),
+      });
+    } catch (err) {
+      // The purchase could not be raised: the request goes back as it was.
+      await this.store.transaction((tx) => tx.update('expenseRequests', rid, { status: e.status, withdrawn: e.withdrawn ?? null } as never));
+      throw err;
+    }
+    await this.store.transaction(async (tx) => {
+      await tx.update('expenseRequests', rid, { status: 'withdrawn', withdrawn: { by: user.name, byId: user.id, at, reason: `Moved to Procurement as ${pr.ref}` } });
+      await tx.audit({ at, actor: user.name, companyId: e.companyId, action: 'expense.to_procurement', entity: 'expense', entityId: rid, summary: `Office supplies ${e.period} RM${e.total.toFixed(2)} moved to Procurement as ${pr.ref}.` });
+    });
+    return pr;
   }
 
   async decideExpense(user: User, id: Id, decision: 'approve' | 'return' | 'reject', note: string) {
@@ -18742,7 +19967,7 @@ export class PrimaService {
 
   private async requireFleetRecords() {
     if (!(await this.fleetRecordsReady()))
-      throw new BadRequest('Accidents, summonses and driver licences are not installed in this database yet (module fleet-records-v1).');
+      throw new BadRequest('Accidents, summonses and driver licences are not switched on yet. Ask IT (module fleet-records-v1).');
   }
 
   /** The driver's newest licence copy on file, if any. */
@@ -18838,7 +20063,7 @@ export class PrimaService {
       if (how !== 'COMPANY_BEARS' && !(amount !== null && amount > 0 && amount < 100_000)) throw new BadRequest('Give the amount recovered.');
       if (how !== 'COMPANY_BEARS' && !r.driverUserId) throw new BadRequest('No driver was logged out at that time, so the company bears it.');
       const rec = this.proofRecords(user, r.companyId, null, proof, {}, { documentsOnly: true });
-      if (how === 'DEDUCT' && !rec.docs.length) throw new BadRequest("Attach the driver's signed consent to the deduction. Without it, HR cannot deduct.");
+      if (how === 'DEDUCT' && RULES.fleetSummons.value.deductOnlyWithWrittenConsent && !rec.docs.length) throw new BadRequest("Attach the driver's signed consent to the deduction. Without it, HR cannot deduct.");
       if (how === 'DRIVER_PAID' && !rec.docs.length) throw new BadRequest('Attach the receipt of the driver paying it back.');
       const recovery = { how, amountRm: how === 'COMPANY_BEARS' ? null : Math.round(amount! * 100) / 100, note, docId: rec.docs[0]?.id ?? null, by: user.name, at };
       const label = how === 'DRIVER_PAID' ? 'driver paid it back' : how === 'DEDUCT' ? `HR to deduct RM${recovery.amountRm!.toFixed(2)} with the driver's signed consent` : 'company bears it';
@@ -18992,7 +20217,7 @@ export class PrimaService {
     const role = this.fleetRoleOf(user);
     if (role !== 'transport' && role !== 'leader') return [];
     const transport = role === 'transport';
-    const watch = transport || isOgmUser(user) || user.opsTier === 'coo';
+    const watch = transport || isOgmUser(user) || actsAsCoo(user);
     if (!watch) return [];
     const today = this.today();
     const go = { view: 'fleet' as const };
@@ -20415,7 +21640,7 @@ export class PrimaService {
       });
     } catch (e) {
       const m = e instanceof Error ? e.message : String(e);
-      if (/row-level security|permission denied/i.test(m)) throw new BadRequest('Adding a company is not installed in this database yet (module company-add-v1, run by the CEO).');
+      if (/row-level security|permission denied/i.test(m)) throw new BadRequest('Adding a company is not switched on yet. Ask IT (module company-add-v1).');
       throw e;
     }
     return row;
@@ -20434,9 +21659,12 @@ export class PrimaService {
       if (isCorpAdminOwner(user)) return true;
       return user.role === 'company_manager' && user.companyIds.includes(companyId);
     }
+    // The System Developer and Integrator loads the plain records of every department (Fauzan, 1 Dec 2026).
+    // Stock still belongs to Goodwill Empire's store only.
+    if (user.dataLoader && IMPORTABLE_KINDS.includes(kind)) return kind === 'stockItem' ? companyId === GOV_OPS_COMPANY_ID : !RECORD_KINDS[kind].companyScoped || !!companyId;
     // Pilot go-live (Fauzan, 28 Oct 2026): Prima starts on a clean slate and the CEO fills the records, with Arisha
     // turning what he tells her into forms he saves. Every save is in the audit log under his name.
-    if (this.pilotApproves(user)) return !RECORD_KINDS[kind].companyScoped || !!companyId;
+    if (this.ceoFillsRecords(user)) return !RECORD_KINDS[kind].companyScoped || !!companyId;
     // P78: the owner is master administrator, so he keeps these records after the pilot too.
     if (isOwnerAdmin(user)) return !RECORD_KINDS[kind].companyScoped || !!companyId;
     const companyDesk = (user.role === 'company_manager' || user.role === 'admin_exec') && !!companyId && user.companyIds.includes(companyId);
@@ -20698,6 +21926,12 @@ export class PrimaService {
     const n = (await this.store.list(spec.table as never, {})).length + 1;
     const newId = `${kind}-${toMs(at).toString(36)}-${n}`;
     const v = values as Record<string, never>;
+    // A post's own hours (pattern X, 3 Dec 2026): any shift length up to 24 hours, checked with what the post already has.
+    if (kind === 'post') {
+      const cur = id ? ((await this.store.get('posts', id)) ?? null) : null;
+      const problem = postHoursProblem({ ...(cur ?? {}), ...(values as Partial<Post>) } as Post);
+      if (problem) throw new BadRequest(problem);
+    }
     let row: Record<string, unknown> | null = null;
     let patch: Record<string, unknown> | null = null;
     let payChange: PayChange | null = null;
@@ -21004,7 +22238,7 @@ export class PrimaService {
           Object.assign(base, await this.firearmIdentity(id, v.serial, v.rfidTag, v.serialConfirm));
           delete base.serialConfirm;
         }
-        if (kind === 'site' && this.isOgm(user) && !this.pilotApproves(user)) {
+        if (kind === 'site' && this.isOgm(user) && !this.ceoFillsRecords(user)) {
           const was = id ? await this.store.get('sites', id) : null;
           if (v.sector !== 'government' || (was && was.sector !== 'government'))
             throw new BadRequest('The OGM keeps government sites only. A private site is kept by its company or the Operations Director line.');
@@ -21021,11 +22255,20 @@ export class PrimaService {
           const was = id ? ((await this.store.get('stockItems', id)) ?? null) : null;
           const price = (k: 'rentalMonthly' | 'salePrice') => (v[k] == null || (v[k] as unknown) === '' ? null : Number(v[k]));
           const changed = price('rentalMonthly') !== (was?.rentalMonthly ?? null) || price('salePrice') !== (was?.salePrice ?? null);
-          if (changed && !(user.procRole === 'manager' || this.pilotApproves(user)))
+          if (changed && !(user.procRole === 'manager' || this.ceoFillsRecords(user)))
             throw new BadRequest('Only the Inventory Manager sets the rental and sale prices.');
           base.rentalMonthly = price('rentalMonthly');
           base.salePrice = price('salePrice');
           base.charge = v.charge || null;
+          // SQL Account's units (2 Dec 2026): a bigger unit needs its rate, and a rate needs the bigger unit.
+          const unit = (k: 'uom' | 'multiUom' | 'brand', max = 12) => String(v[k] ?? '').trim().toUpperCase().slice(0, max) || null;
+          base.uom = unit('uom');
+          base.multiUom = unit('multiUom');
+          base.brand = unit('brand', 40);
+          const rate = v.multiRate == null || (v.multiRate as unknown) === '' ? null : Number(v.multiRate);
+          if (base.multiUom && !(rate !== null && rate > 0 && rate <= 100_000)) throw new BadRequest('Give how many base units one bigger unit holds (the rate), as in SQL Account.');
+          if (!base.multiUom && rate !== null) throw new BadRequest('Name the bigger unit (for example BOX or BULK) for this rate, or leave the rate empty.');
+          base.multiRate = base.multiUom ? rate : null;
           // Selling at or below cost waits for the Finance Director (Fauzan, 23 Nov 2026: "unprofit need fd approval").
           if (was && price('salePrice') !== (was.salePrice ?? null) && goodwillBelowCost(price('salePrice'), was.unitCost ?? null) && !this.canApproveBelowCost(user)) {
             base.salePrice = was.salePrice ?? null;
@@ -21100,6 +22343,15 @@ export class PrimaService {
         }
       }
     }
+    // A hired applicant pre-fills the new staff record and is linked to it on save (Fauzan, 3 Dec 2026: "Yes").
+    let joinApplicant: Applicant | null = null;
+    const fromApplicantId = String((raw as Record<string, unknown>)?.fromApplicantId ?? '').slice(0, 160);
+    if (kind === 'officeStaff' && row && fromApplicantId) {
+      if (!seesApplicants(user) || !this.keepsHr(user)) throw new AccessDenied('hr.monitor', '(applicants)');
+      const a = await this.store.get('applicants', fromApplicantId);
+      if (!a || a.status !== 'hired' || a.joined || a.companyId !== cid) throw new BadRequest('That applicant is not a hired applicant of this employer waiting for a staff record.');
+      joinApplicant = a;
+    }
     // Credit limits (Fauzan, 2 Nov 2026: suggestion 4): before a new post at a private site, Prima warns when the client is
     // over its Finance credit limit or has an invoice unpaid over 90 days. Operations may add it with a reason Finance sees.
     let creditOverride: { finId: Id; o: FinCreditOverride } | null = null;
@@ -21145,6 +22397,13 @@ export class PrimaService {
       }
       const personId = (saved as { id?: Id } | undefined)?.id ?? id!;
       if (kind === 'officeStaff' && staffIdWrite) await this.putStaffId(tx, user, personId, cid!, staffIdWrite, at);
+      if (joinApplicant) {
+        const cur = await tx.get('applicants', joinApplicant.id);
+        if (!cur || cur.joined || cur.status !== 'hired') throw new BadRequest('This applicant changed; reload it.');
+        const saved1 = saved as Person;
+        await tx.update('applicants', cur.id, { joined: { personId, staffNo: saved1.staffNo, startOn: saved1.hiredOn, by: user.name, byId: user.id, at } });
+        await tx.audit({ at, actor: user.name, companyId: null, action: 'hr.applicant_joined', entity: 'applicant', entityId: cur.id, summary: `Hired applicant's staff record ${saved1.staffNo} added from the applicant, starting ${saved1.hiredOn} (vacancy ${cur.vacancyId})` });
+      }
       // Group employment history (Fauzan, 4 Nov 2026): link by the number, or bring a leaving into the summary.
       if (kind === 'officeStaff') await this.historyAfterWrite(tx, user, personId, staffIdWrite, at);
       if (kind === 'officeStaff' && staffAccountLegacy) await this.putStaffAccount(tx, user, personId, cid!, at, { accountFull: staffAccountLegacy });
@@ -21456,7 +22715,7 @@ export class PrimaService {
   private itRoleOf(user: User): 'manager' | 'team' | 'coo' | 'view' | 'audit' | 'hr' | 'finance' | null {
     if (user.integration) return null;
     if (user.department === 'it') return user.itRole === 'manager' ? 'manager' : 'team';
-    if (user.opsTier === 'coo') return 'coo';
+    if (actsAsCoo(user)) return 'coo';
     if (user.opsTier === 'ceo') return 'view';
     // ACT audits the IT work and HR reads each person's record; both only look (Fauzan, 28 Oct 2026).
     if (user.department === 'audit') return 'audit';
@@ -22428,22 +23687,22 @@ export class PrimaService {
     for (const t of mine) {
       const c = ticketConfirmState(t, today);
       if (c.state === 'reminder' || c.state === 'chase')
-        items.push({ tone: 'warn', tag: 'Bantuan IT', title: `${t.ref}: sahkan sama ada masalah sudah selesai`, detail: `${t.title} · diselesaikan ${c.daysWaiting} hari lalu`, go: { view: 'it' } });
+        items.push({ tone: 'warn', tag: 'Bantuan IT', title: `${t.ref}: sahkan sama ada masalah sudah selesai`, detail: `${t.title} · diselesaikan ${c.daysWaiting} hari lalu`, go: { view: 'it', tab: 'mine' } });
     }
     if (user.department !== 'it') return items;
     const all = (await this.store.list('itTickets', {})).filter((t) => !t.sourceRef?.startsWith('web:'));
     if (user.itRole === 'manager') {
       const chase = all.filter((t) => ticketConfirmState(t, today).state === 'chase');
       if (chase.length)
-        items.push({ tone: 'info', tag: 'Bantuan IT', title: `${chase.length} pembaikan menunggu pengesahan pemohon`, detail: chase.slice(0, 3).map((t) => `${t.ref} ${t.raisedFor ?? t.raisedBy}`).join(', '), go: { view: 'it' } });
+        items.push({ tone: 'info', tag: 'Bantuan IT', title: `${chase.length} pembaikan menunggu pengesahan pemohon`, detail: chase.slice(0, 3).map((t) => `${t.ref} ${t.raisedFor ?? t.raisedBy}`).join(', '), go: { view: 'it', tab: 'tickets' } });
     }
     if (user.itRole === 'lead' || user.itRole === 'manager') {
       const sec = all.filter((t) => t.category === 'SECURITY' && t.status !== 'resolved');
       if (sec.length && user.itRole === 'lead')
-        items.push({ tone: 'crit', tag: 'Keselamatan IT', title: `${sec.length} permintaan keselamatan terbuka`, detail: sec.slice(0, 3).map((t) => `${t.ref} ${t.title} (${t.priority})`).join(', '), go: { view: 'it' } });
+        items.push({ tone: 'crit', tag: 'Keselamatan IT', title: `${sec.length} permintaan keselamatan terbuka`, detail: sec.slice(0, 3).map((t) => `${t.ref} ${t.title} (${t.priority})`).join(', '), go: { view: 'it', tab: 'tickets' } });
       const gone = all.filter((t) => t.status !== 'resolved' && (t.deviceReport?.kind === 'lost' || t.deviceReport?.kind === 'stolen'));
       if (gone.length && user.itRole === 'lead')
-        items.push({ tone: 'crit', tag: 'Peranti hilang', title: `Sekat log masuk ${gone.length} peranti hilang atau dicuri`, detail: `${gone.slice(0, 3).map((t) => t.ref).join(', ')} · Prima tidak menyekat akaun; lakukan dalam M365 dan rekod dalam tiket`, go: { view: 'it' } });
+        items.push({ tone: 'crit', tag: 'Peranti hilang', title: `Sekat log masuk ${gone.length} peranti hilang atau dicuri`, detail: `${gone.slice(0, 3).map((t) => t.ref).join(', ')} · Prima tidak menyekat akaun; lakukan dalam M365 dan rekod dalam tiket`, go: { view: 'it', tab: 'tickets' } });
     }
     return items;
   }
@@ -22461,7 +23720,7 @@ export class PrimaService {
         tag: 'IT purchase',
         title: `${p.purchase.ref}: ${p.purchase.items.map((i) => `${i.qty} ${i.description}`).join(', ')}`,
         detail: `RM${p.purchase.total.toFixed(2)} · asked by the IT Manager, for you to agree the need · ${p.purchase.reason}`,
-        go: { view: 'it' },
+        go: { view: 'it', tab: 'purchases' },
       }));
     // IT purchases waiting for this leader's approval in Prima (they may instead approve in Teams; IT records it).
     for (const p of (b.purchases ?? []).filter((x) => x.canDecide))
@@ -22470,7 +23729,7 @@ export class PrimaService {
         tag: 'IT purchase',
         title: `${p.purchase.ref}: ${p.purchase.items.map((i) => `${i.qty} ${i.description}`).join(', ')}`,
         detail: `RM${(p.buy.chosenAmount ?? p.purchase.total).toFixed(2)} · three quotes and an online price attached · for your approval`,
-        go: { view: 'it' },
+        go: { view: 'it', tab: 'purchases' },
       });
     // An IT tender's price, seen by the COO or the CEO before the bid pack is handed over (Fauzan, 28 Oct 2026).
     for (const t of (b.tenders ?? []).filter((x) => x.mine.includes('leaders')))
@@ -22479,12 +23738,12 @@ export class PrimaService {
         tag: 'IT tender price',
         title: `${t.task.title}: price to see before handover`,
         detail: `Closes ${t.task.closesOn} · ${t.companyName} · the price schedule is in the IT parts`,
-        go: { view: 'it' },
+        go: { view: 'it', tab: 'tenders' },
       });
     if (role === 'coo' && b.away) {
       const acc = (b.jobs ?? []).filter((r) => r.can.accept);
       if (acc.length)
-        items.push({ tone: 'warn', tag: 'IT jobs', title: `${acc.length} IT job${acc.length === 1 ? '' : 's'} for you to accept while the IT Manager is away`, detail: acc.slice(0, 3).map((r) => `${r.job.ref} ${r.job.title}`).join(', '), go: { view: 'it' } });
+        items.push({ tone: 'warn', tag: 'IT jobs', title: `${acc.length} IT job${acc.length === 1 ? '' : 's'} for you to accept while the IT Manager is away`, detail: acc.slice(0, 3).map((r) => `${r.job.ref} ${r.job.title}`).join(', '), go: { view: 'it', tab: 'jobs' } });
     }
     // Late IT work goes up: the COO after 3 days, the CEO after 7 (Fauzan, 28 Oct 2026: COO monitors, CEO oversees).
     const up = (b.jobs ?? []).filter((r) => (role === 'coo' ? r.level === 'coo' || r.level === 'ceo' : r.level === 'ceo'));
@@ -22497,7 +23756,7 @@ export class PrimaService {
           .slice(0, 3)
           .map((r) => `${r.job.ref} ${r.job.title} (${r.job.assignee}, ${r.lateDays} days)`)
           .join(', '),
-        go: { view: 'it' },
+        go: { view: 'it', tab: 'jobs' },
       });
     const slow = role === 'coo' ? (b.tickets ?? []).filter((t) => t.toCoo) : [];
     if (slow.length)
@@ -22509,7 +23768,7 @@ export class PrimaService {
           .slice(0, 3)
           .map((t) => `${t.ticket.ref} ${t.ticket.title} (${t.ticket.assignedTo ?? 'nobody yet'})`)
           .join(', '),
-        go: { view: 'it' },
+        go: { view: 'it', tab: 'tickets' },
       });
     if (role === 'view') {
       const waiting = (b.accessRequests ?? []).filter((r) => r.canDecide);
@@ -22522,7 +23781,7 @@ export class PrimaService {
             .slice(0, 3)
             .map((r) => `${r.request.action === 'grant' ? 'give' : 'remove'} ${r.request.name}, ${r.system}`)
             .join(', '),
-          go: { view: 'it' },
+          go: { view: 'it', tab: 'systems' },
         });
       const review = (b.accounts ?? []).filter((a) => a.reviewDue);
       if (review.length)
@@ -22534,7 +23793,7 @@ export class PrimaService {
             .slice(0, 3)
             .map((a) => a.account.name)
             .join(', '),
-          go: { view: 'it' },
+          go: { view: 'it', tab: 'systems' },
         });
     }
     // Domains and websites now come from the group website register (Fauzan, 27 Oct 2026).
@@ -22643,9 +23902,8 @@ export class PrimaService {
       if (note.length < 3) throw new BadRequest('Give a reason of at least 3 characters to approve or reject.');
       const stepKey = role === 'coo' ? 'cooStep' : 'managerStep';
       if (action === 'reject') patch = { status: 'rejected', [stepKey]: { by: user.name, at, note } };
-      // IT buys its own equipment (Fauzan, 31 Oct 2026; Merdeka IT policy, 13 Nov 2026): IT gets the quotes itself under
-      // IT-BUY, whether or not the old pilot switch is on (IT gaps B2, 23 Nov 2026).
-      else if (RULES.itBuy.value.route === 'it' || RULES.pilot.value.on) patch = { status: 'quoting', managerStep: { by: user.name, at, note }, quotes: [], online: [] };
+      // One buying chain (workflow recheck, 2 Dec 2026): the agreed need goes to Procurement, who buys it (IT-BUY route).
+      else if (RULES.itBuy.value.route === 'it') patch = { status: 'quoting', managerStep: { by: user.name, at, note }, quotes: [], online: [] };
       else {
         const seq = (await this.store.list('purRequests', { companyId: [p.ownerId] })).length + 1;
         pr = itPurchaseRequest(p, seq, at);
@@ -23051,7 +24309,7 @@ export class PrimaService {
   private itStepMine(user: User, owner: ItTenderStep['owner'], execId: Id | null): boolean {
     if (owner === 'manager') return this.itRoleOf(user) === 'manager';
     if (owner === 'lead') return user.itRole === 'lead';
-    if (owner === 'leader') return user.opsTier === 'coo' || user.opsTier === 'ceo';
+    if (owner === 'leader') return actsAsCoo(user) || user.opsTier === 'ceo';
     return !!execId && user.id === execId;
   }
 
@@ -23720,9 +24978,13 @@ export class PrimaService {
         if (!files.length) throw new BadRequest('Attach the finished part (the document that goes in the bid).');
         if (files.length !== 1 || files[0].kind !== 'document') throw new BadRequest('Attach the one file for this part.');
         const forms = await this.tenderNameForms(t.companyId);
-        const problem = bidFileNameProblem(files[0].name ?? '', it.fileName, forms);
-        if (problem) throw new BadRequest(problem);
-        const proof = this.itProofs(user, files);
+        let named: ProofInput;
+        try {
+          named = namedAsAsked(files[0], it.fileName);
+        } catch (e) {
+          throw new BadRequest((e as Error).message);
+        }
+        const proof = this.itProofs(user, [named]);
         const part = it.part ?? itemPart(it.label);
         if (part === 'TEKNIKAL') {
           const scan = await scanBidFile(proof[0].data, forms);
@@ -24847,7 +26109,7 @@ export class PrimaService {
             .filter(actCanOwnFindings)
             .map((u) => ({ id: u.id, name: u.name, title: u.title ?? '', companyIds: u.companyIds, central: u.role === 'director' || u.role === 'pwvsb_officer' }))
         : [],
-      canApprove: user.opsTier === 'coo' || user.opsTier === 'ceo',
+      canApprove: actsAsCoo(user) || user.opsTier === 'ceo',
       // P78: the owner (master administrator) raises findings, records audits and field checks, and proposes
       // improvements; ACT keeps every check, follow-up and close.
       canRaise: (role === 'act' && !!job) || isOwnerAdmin(user),
@@ -25218,7 +26480,7 @@ export class PrimaService {
     const at = this.now();
     let patch: Partial<ActImprovement>;
     if (action === 'approve') {
-      if (user.opsTier !== 'coo' && user.opsTier !== 'ceo') throw new AccessDenied('view', '(the COO or CEO approves improvements)');
+      if (!actsAsCoo(user) && user.opsTier !== 'ceo') throw new AccessDenied('view', '(the COO or CEO approves improvements)');
       if (i.approved) throw new BadRequest('Already approved.');
       if (i.ledById === user.id) throw new BadRequest('Someone other than the person who proposed this improvement approves it.');
       patch = { approved: { by: user.name, at, note: requireApprovalReason(body.note) } };
@@ -25292,7 +26554,7 @@ export class PrimaService {
               : r.followUp && b.job === 'enforcement'
               ? `${r.companyName}: follow up ${r.finding.ownerName} (${FOLLOW[r.followUp]})`
               : `${r.companyName}: ${r.overdueDays} days overdue, shown to the ${r.escalatedTo}`,
-        go: { view: 'act' },
+        go: { view: 'act', tab: 'findings' },
       });
     // Work the Director gave to the team: audits and monthly report reviews.
     for (const w of b.work.filter((x) => (b.job === 'auditor' && x.mine) || (b.job === 'director' && x.overdue)).slice(0, 3))
@@ -25301,7 +26563,7 @@ export class PrimaService {
         tag: 'ACT',
         title: w.label,
         detail: `Team ${w.audit.team} · due ${w.audit.dueOn}${w.audit.assigned?.note ? ` · ${w.audit.assigned.note}` : ''}`,
-        go: { view: 'act' },
+        go: { view: 'act', tab: 'work' },
       });
     if (b.job === 'director' || b.job === 'auditor' || b.job === 'manager') {
       const open = b.signals.filter((s) => s.count > 0 && !s.coveredBy.length && s.tone === 'crit');
@@ -25311,7 +26573,7 @@ export class PrimaService {
           tag: 'ACT',
           title: `${open.length} monitor ${open.length === 1 ? 'signal has' : 'signals have'} no finding yet`,
           detail: open.slice(0, 2).map((s) => `${s.label} (${s.count})`).join('; '),
-          go: { view: 'act' },
+          go: { view: 'act', tab: 'monitor' },
         });
     }
     return items;
@@ -25330,7 +26592,7 @@ export class PrimaService {
   }
 
   private faCanDecide(user: User, nbv: number) {
-    return this.faApprover(nbv) === 'fd' ? user.leadership === 'finance_director' : user.opsTier === 'coo';
+    return this.faApprover(nbv) === 'fd' ? user.leadership === 'finance_director' : actsAsCoo(user);
   }
 
   async fixedAssets(user: User) {
@@ -25412,7 +26674,7 @@ export class PrimaService {
       rule,
       period,
       endOfLife,
-      can: { post: this.faFinance(user), ask: role === 'team', decideAny: user.leadership === 'finance_director' || user.opsTier === 'coo' },
+      can: { post: this.faFinance(user), ask: role === 'team', decideAny: user.leadership === 'finance_director' || actsAsCoo(user) },
       entities,
       disposals,
       kpis: {
@@ -26191,7 +27453,7 @@ export class PrimaService {
         tag: 'Audit',
         title: `${a.companyName}: ${a.audit.signed ? `${a.audit.signed.opinion} audit opinion` : `FY ${a.audit.fyEnd} audit not signed`}`,
         detail: a.audit.signed ? a.audit.signed.ref : `Target ${a.signBy}, ${-a.daysLeft} days past`,
-        go: { view: 'corporate', companyId: a.audit.companyId },
+        go: { view: 'corporate', tab: 'audit', companyId: a.audit.companyId },
       });
     for (const m of (companyId ? b.matters.filter((x) => x.matter.companyId === companyId) : b.matters).filter((x) => x.missed || x.soon).slice(0, 3))
       items.push({
@@ -26199,7 +27461,7 @@ export class PrimaService {
         tag: 'Legal',
         title: `${m.companyName}: ${m.matter.ref} ${m.matter.nextDate!.what}`,
         detail: `${m.missed ? 'Date passed' : 'On'} ${m.matter.nextDate!.on} · ${m.matter.title}`,
-        go: { view: 'corporate', companyId: m.matter.companyId },
+        go: { view: 'corporate', tab: 'legal', companyId: m.matter.companyId },
       });
     return items;
   }
@@ -27011,7 +28273,7 @@ export class PrimaService {
         tag: 'Speak up',
         title: `Report ${h.report.code} ${h.report.status === 'received' ? 'to acknowledge' : 'open'}`,
         detail: `${h.report.category.toLowerCase()} · received ${dateOf(h.report.at)}`,
-        go: { view: 'grc' },
+        go: { view: 'grc', tab: 'reports' },
       });
     for (const g of b.gifts.filter((x) => x.canDecide).slice(0, 3))
       items.push({
@@ -27019,7 +28281,7 @@ export class PrimaService {
         tag: 'Gift',
         title: `${g.gift.declarantName}: ${g.gift.description}`,
         detail: `RM${g.gift.value.toFixed(2)} · ${g.gift.counterparty}`,
-        go: { view: 'grc' },
+        go: { view: 'grc', tab: 'gifts' },
       });
     const obl = (companyId ? b.obligations.filter((o) => o.item.companyId === companyId) : b.obligations).filter(
       (o) => (o.role === 'company' && ['failed', 'overdue', 'unknown'].includes(o.state)) || (o.role === 'auditor' && o.state === 'unchecked'),
@@ -27033,7 +28295,7 @@ export class PrimaService {
           .slice(0, 3)
           .map((o) => o.item.title)
           .join(', '),
-        go: { view: 'grc', companyId },
+        go: { view: 'grc', tab: 'obligations', companyId },
       });
     return items;
   }
@@ -27275,7 +28537,7 @@ export class PrimaService {
     if (user.role === 'company_manager') return user.companyIds.includes(companyId) ? 'manager' : null;
     if (user.role === 'admin_exec') return user.companyIds.includes(companyId) ? 'staff' : null;
     if (user.opsTier === 'ceo') return 'ceo';
-    if (user.opsTier === 'coo') return 'coo';
+    if (actsAsCoo(user)) return 'coo';
     if (user.department === 'finance' || user.leadership === 'finance_director') return 'finance';
     if (isGroupLeader(user) || isOgmUser(user) || isOpsDirectorUser(user)) return 'view';
     return null;
@@ -27461,9 +28723,20 @@ export class PrimaService {
             i.onHand <= i.reorderAt && !isKit(i)
               ? (() => {
                   const sug = reorderSuggestion(i, issues, requests, today);
-                  if (sug) return { qty: sug.qty, why: `about ${sug.weekly} a week used, ${sug.leadDays} days to arrive` };
-                  if (i.maxAt != null && i.maxAt > i.onHand) return { qty: i.maxAt - i.onHand, why: 'up to the Max level' };
-                  return { qty: null, why: 'no usage or Max yet; type the quantity' };
+                  // Audit fix B6 (1 Dec 2026): the price from the item's cost, else its last purchase line, so the
+                  // restock form comes filled; Procurement still checks it and the quotes set the real price.
+                  const lastPrice =
+                    i.unitCost ??
+                    [...requests]
+                      .filter((r) => r.status !== 'rejected')
+                      .sort((a, b) => b.at.localeCompare(a.at))
+                      .flatMap((r) => r.lines.filter((l) => l.stockItemId === i.id && l.unitPrice > 0))[0]?.unitPrice ??
+                    null;
+                  // A purchase already on its way for this item, so it is not restocked twice.
+                  const onOrder = requests.find((r) => ['quoting', 'awaiting_approval', 'approved', 'ordered'].includes(r.status) && r.lines.some((l) => l.stockItemId === i.id))?.ref ?? null;
+                  if (sug) return { qty: sug.qty, why: `about ${sug.weekly} a week used, ${sug.leadDays} days to arrive`, lastPrice, onOrder };
+                  if (i.maxAt != null && i.maxAt > i.onHand) return { qty: i.maxAt - i.onHand, why: 'up to the Max level', lastPrice, onOrder };
+                  return { qty: null, why: 'no usage or Max yet; type the quantity', lastPrice, onOrder };
                 })()
               : null,
           // The item's life: bought in, in the store, with people, back in the store, damaged, lost or used up.
@@ -28011,7 +29284,7 @@ export class PrimaService {
       patch = { returns: (r.returns ?? []).map((x) => (x.id === ret.id ? closed : x)), match: null };
     } else if (action === 'invoice') {
       if (role !== 'finance' || r.status !== 'received') throw wrong();
-      const uuid = (body.eInvoiceUuid ?? '').trim().slice(0, 64);
+      const uuid = eInvoiceRefOf(body.eInvoiceUuid ?? '').slice(0, 64);
       const number = (body.number ?? '').trim().slice(0, 40);
       const amount = Math.round(Number(body.amount) * 100) / 100;
       if (!number || !(amount > 0)) throw new BadRequest('Give the invoice number and amount.');
@@ -28392,9 +29665,19 @@ export class PrimaService {
     ]);
     const since = addDays(this.today(), -60);
     const seeAll = decide || this.isOgm(user);
+    // Guard picker (3 Dec 2026): the active guards and officers the OM covers, name and staff number only.
+    const covered = ask ? visibleCompanyIds(user, await this.grants(), this.today()).filter((id) => !isCentralEmployer(id)) : [];
+    const guards = covered.length
+      ? (await this.store.list('people', { companyId: covered }))
+          .filter((p) => p.status === 'active' && ['guard', 'patrol_officer', 'supervisor'].includes(p.role))
+          .slice(0, 3000)
+          .map((p) => ({ staffNo: p.staffNo, label: `${p.name} (${p.staffNo})` }))
+          .sort((a, b) => a.label.localeCompare(b.label))
+      : [];
     return {
       canRequest: ask,
       canDecide: decide,
+      guards,
       rule: UNIFORM_REQUEST_RULE,
       uniforms: items
         .filter((i) => i.kind === 'UNIFORM' && !isKit(i))
@@ -28438,7 +29721,13 @@ export class PrimaService {
     const key = wearKey(item);
     const storeItems = await this.store.list('stockItems', { companyId: [GOV_OPS_COMPANY_ID] });
     const history = await this.uniformHistory(person.id, today, GOV_OPS_COMPANY_ID, key);
-    const waiting = open.filter((r) => { const x = storeItems.find((i) => i.id === r.stockItemId); return !!x && wearKey(x) === key; }).reduce((n, r) => n + r.qty, 0);
+    // Audit fix B4 (1 Dec 2026): pieces for this guard waiting on an open site supplies request count too, so the two
+    // doors (this request and the site supplies request) share one 12-month allowance.
+    const keyOfId = new Map(storeItems.map((i) => [i.id, wearKey(i)]));
+    const ssWaiting = all
+      .filter((r) => r.kind === 'site_supplies' && SS_OPEN_STEPS.includes((r.ss as { status: SupplyRequestStatus } | undefined)?.status as SupplyRequestStatus))
+      .reduce((n, r) => n + ((r.ss as { lines?: { personId?: Id | null; stockItemId: Id; issued?: unknown; qty: number; confirmedQty?: number | null }[] }).lines ?? []).filter((x) => x.personId === person.id && !x.issued && keyOfId.get(x.stockItemId) === key).reduce((m, x) => m + (x.confirmedQty ?? x.qty), 0), 0);
+    const waiting = open.filter((r) => { const x = storeItems.find((i) => i.id === r.stockItemId); return !!x && wearKey(x) === key; }).reduce((n, r) => n + r.qty, 0) + ssWaiting;
     const after = history.pieces + waiting + qty;
     const R = { ...UNIFORM_REQUEST_RULE, freePerYear: history.free, paidMaxPerYear: UNIFORM_REQUEST_RULE.paidMaxPerYear === null ? null : UNIFORM_REQUEST_RULE.paidMaxPerYear * history.perSuit };
     if (R.paidMaxPerYear !== null && after > R.paidMaxPerYear)
@@ -28616,7 +29905,7 @@ export class PrimaService {
     if (user.integration) return false;
     const desk = (user.role === 'company_manager' || user.role === 'admin_exec') && user.companyIds.includes(p.companyId);
     const hr = user.role === 'pwvsb_officer' && user.department === 'hr';
-    return desk || hr || this.pilotApproves(user);
+    return desk || hr || this.ceoFillsRecords(user);
   }
 
   async setStaffPin(user: User, personId: Id, pin: string) {
@@ -28858,7 +30147,7 @@ export class PrimaService {
         tag: 'Purchasing',
         title: `${r.companyName}: ${r.req.ref} ${r.req.title}`,
         detail: `${r.canApprove ? (r.nextTier === 'inventory' ? 'Waiting for your check before the COO' : 'Waiting for your approval') : r.canPayOnline ? 'Approve paying the online platform' : r.waiting}${r.req.urgent ? ' · URGENT' : ''} · RM${(r.chosen?.amount ?? r.req.total).toFixed(2)}`,
-        go: { view: 'purchasing', companyId: r.req.companyId },
+        go: { view: 'purchasing', tab: 'requests', companyId: r.req.companyId },
       }));
     // Procurement's and the store's own work (Fauzan, 23 Nov 2026 "Do the gap": Home showed only approvals).
     const group = (rows: typeof reqs, tone: HomeItem['tone'], title: (n: number) => string) => {
@@ -28868,7 +30157,7 @@ export class PrimaService {
         tag: 'Purchasing',
         title: title(rows.length),
         detail: rows.slice(0, 3).map((r) => `${r.req.ref} ${r.req.title}`).join(' · '),
-        go: { view: 'purchasing', companyId: companyId ?? (new Set(rows.map((r) => r.req.companyId)).size === 1 ? rows[0].req.companyId : undefined) },
+        go: { view: 'purchasing', tab: 'requests', companyId: companyId ?? (new Set(rows.map((r) => r.req.companyId)).size === 1 ? rows[0].req.companyId : undefined) },
       });
     };
     const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
@@ -28880,15 +30169,20 @@ export class PrimaService {
     group(reqs.filter((r) => r.role === 'proc' && r.req.status === 'approved'), 'warn', (n) => `${plural(n, 'approved purchase', 'approved purchases')} to order`);
     group(reqs.filter((r) => r.canReopen && r.role === 'proc'), 'info', (n) => `${plural(n, 'rejected purchase', 'rejected purchases')} to correct or leave`);
     group(reqs.filter((r) => r.role === 'store' && r.req.status === 'ordered' && !r.late), 'info', (n) => `${plural(n, 'order', 'orders')} to receive when the goods come`);
-    if (user.department === 'procurement' && user.procRole === 'manager') {
+    // Audit fix B6 (Fauzan, 1 Dec 2026): Procurement (the manager and the executive) gets the low items as one line
+    // that opens the Restock part, where they go into one purchase form at once.
+    if (user.department === 'procurement' && user.procRole !== 'storekeeper') {
       const stock = companyId ? b.stock.filter((x) => x.item.companyId === companyId) : b.stock;
       const low = stock.filter((x) => x.low && !x.item.kitParts?.length);
       if (low.length)
-        items.push({ tone: 'warn', tag: 'Store', title: `${plural(low.length, 'item is', 'items are')} at or below the reorder level`, detail: low.slice(0, 3).map((x) => `${x.item.name}${x.item.size ? ` ${x.item.size}` : ''} (${x.item.onHand})`).join(' · '), go: { view: 'purchasing', companyId } });
+        items.push({ tone: 'warn', tag: 'Store', title: `${plural(low.length, 'item is', 'items are')} at or below the reorder level: restock in one purchase`, detail: low.slice(0, 3).map((x) => `${x.item.name}${x.item.size ? ` ${x.item.size}` : ''} (${x.item.onHand})`).join(' · '), go: { view: 'purchasing', tab: 'store', anchor: 'restock', companyId } });
+    }
+    if (user.department === 'procurement' && user.procRole === 'manager') {
+      const stock = companyId ? b.stock.filter((x) => x.item.companyId === companyId) : b.stock;
       const due = stock.filter((x) => x.countDue && !x.item.kitParts?.length);
-      if (due.length) items.push({ tone: 'info', tag: 'Store', title: `${plural(due.length, 'item is', 'items are')} due for a count`, detail: 'Counted with a witness at least monthly.', go: { view: 'purchasing', companyId } });
+      if (due.length) items.push({ tone: 'info', tag: 'Store', title: `${plural(due.length, 'item is', 'items are')} due for a count`, detail: 'Counted with a witness at least monthly.', go: { view: 'purchasing', tab: 'store', companyId } });
       const losses = b.losses.filter((l) => l.canConfirm && (!companyId || l.issue.companyId === companyId));
-      if (losses.length) items.push({ tone: 'warn', tag: 'Store', title: `${plural(losses.length, 'loss or damage', 'losses or damages')} to confirm`, detail: losses.slice(0, 3).map((l) => `${l.itemName}, ${l.issue.personName}`).join(' · '), go: { view: 'purchasing', companyId } });
+      if (losses.length) items.push({ tone: 'warn', tag: 'Store', title: `${plural(losses.length, 'loss or damage', 'losses or damages')} to confirm`, detail: losses.slice(0, 3).map((l) => `${l.itemName}, ${l.issue.personName}`).join(' · '), go: { view: 'purchasing', tab: 'store', companyId } });
     }
     const collect = companyId ? b.toCollect.filter((t) => t.issue.companyId === companyId) : b.toCollect;
     if (collect.length && (b.roles.includes('manager') || b.roles.includes('staff')))
@@ -28897,7 +30191,7 @@ export class PrimaService {
         tag: 'Store',
         title: `${collect.length} item${collect.length === 1 ? '' : 's'} still with people who have left`,
         detail: [...new Set(collect.map((t) => t.issue.personName))].slice(0, 3).join(', '),
-        go: { view: 'purchasing', companyId },
+        go: { view: 'purchasing', tab: 'store', companyId },
       });
     // Uniform requests from Operations Managers waiting for the Goodwill store (Fauzan, 11 Nov 2026).
     const storeRole = this.purRoleOf(user, GOV_OPS_COMPANY_ID);
@@ -28910,7 +30204,7 @@ export class PrimaService {
             tag: 'Store',
             title: `${open.length} uniform request${open.length === 1 ? '' : 's'} from Operations Managers`,
             detail: open.slice(0, 3).map((r) => `${r.itemName} for ${r.personName}`).join(' · '),
-            go: { view: 'purchasing', companyId: GOV_OPS_COMPANY_ID },
+            go: { view: 'purchasing', tab: 'store', companyId: GOV_OPS_COMPANY_ID },
           });
       } catch {
         // The optional module may not be installed yet; the home page never fails for it.
@@ -28922,6 +30216,83 @@ export class PrimaService {
   // ---------- Credit and collateral (V8, V10) ----------
   // PWVSB's financing to the companies. The software watches, investigates and opens the enforcement case; people
   // confirm a default, and nothing here ever changes who owns a company.
+
+  /** PWVSB's agreement set: its own version 1 of each paper and any lawyer's versions added since. */
+  async creditAgreements(): Promise<AgreementVersion[]> {
+    const lawyer = await this.listIfInstalled('creditTemplates');
+    return agreementSet(lawyer.map(({ companyId: _c, ...a }) => (void _c, a)));
+  }
+
+  /** The agreement set for the credit screen, and whether this person may add the lawyer's version. */
+  async creditAgreementBoard(user: User) {
+    if (user.integration || !(user.creditOfficer || user.leadership === 'finance_director' || user.department === 'legal' || isGroupLeader(user))) throw new AccessDenied('view', '(PWVSB credit)');
+    const all = await this.creditAgreements();
+    return {
+      installed: !this.store.hasTable || (await this.store.hasTable('creditTemplates')),
+      canAddLawyerVersion: user.department === 'legal' || user.opsTier === 'ceo',
+      current: AGREEMENT_KEYS.map((k) => currentAgreement(all, k)),
+      all,
+    };
+  }
+
+  /** PWVSB legal (or the CEO) adds the lawyer's version of a paper: it becomes the newest version for new financing. */
+  async addLawyerAgreement(user: User, input: { key?: unknown; text?: unknown; lawyer?: unknown; ref?: unknown; reason?: unknown }) {
+    if (user.integration || !(user.department === 'legal' || user.opsTier === 'ceo')) throw new AccessDenied('view', '(PWVSB legal adds the lawyer’s version)');
+    if (this.store.hasTable && !(await this.store.hasTable('creditTemplates'))) throw new BadRequest("The lawyer's agreement versions are not switched on yet. Ask IT (module credit-templates-v1).");
+    const key = AGREEMENT_KEYS.find((k) => k === input.key);
+    if (!key) throw new BadRequest('Choose which paper this is.');
+    const text = String(input.text ?? '').replace(/\r\n/g, '\n').trim();
+    if (text.length < 200 || text.length > 60_000) throw new BadRequest("Paste the lawyer's full wording (200 to 60,000 characters).");
+    const lawyer = String(input.lawyer ?? '').trim().replace(/\s+/g, ' ').slice(0, 120);
+    if (lawyer.length < 3) throw new BadRequest('Name the law firm.');
+    const ref = String(input.ref ?? '').trim().slice(0, 80);
+    if (ref.length < 3) throw new BadRequest("Give the lawyer's reference for this version.");
+    const reason = requireApprovalReason(String(input.reason ?? ''), 'add it');
+    const at = this.now();
+    return this.store.transaction(async (tx) => {
+      // No row lock: credit_templates is insert-only; the id `${key}@v${n}` is the primary key, so a second add at the same time fails.
+      const mine = (await tx.list('creditTemplates', {})).filter((t) => t.key === key);
+      const version = Math.max(1, ...mine.map((t) => t.version)) + 1;
+      const row = { id: `${key}@v${version}`, companyId: GROUP_EMPLOYER_ID, key, version, origin: 'lawyer' as const, title: AGREEMENT_TITLES[key], text, lawyer, ref, by: user.name, at, reason };
+      await tx.insert('creditTemplates', row);
+      await tx.audit({ at, actor: user.name, companyId: null, action: 'credit.template_lawyer', entity: 'credit_template', entityId: row.id, summary: `${row.title}: the lawyer's version (${lawyer}, ${ref}) added as version ${version}. ${reason}` });
+      return row;
+    });
+  }
+
+  /** A financing paper with the loan's facts filled in, for the person to read, print and have signed. */
+  async creditAgreementPaper(user: User, loanId: Id, key: AgreementKey) {
+    const l = await this.store.get('creditLoans', loanId);
+    if (!l || !this.creditRoleOf(user, l.companyId)) throw new NotFound('Financing');
+    if (!AGREEMENT_KEYS.includes(key)) throw new BadRequest('Choose the paper.');
+    const all = await this.creditAgreements();
+    // The loan's own paper keeps the version it was signed on; the others use the newest.
+    const main = l.kind === 'PAID_ON_BEHALF' ? 'paid_on_behalf' : 'loan';
+    const a = key === main ? all.find((x) => x.id === l.templateId) ?? currentAgreement(all, key) : currentAgreement(all, key);
+    const company = (await this.store.get('companies', l.companyId))?.name ?? l.companyId;
+    const unpaid = l.schedule.find((i) => i.paidAmount < i.amount && i.dueOn < this.today()) ?? null;
+    const outstanding = Math.round(l.schedule.reduce((n, i) => n + i.amount - i.paidAmount, 0) * 100) / 100;
+    const text = fillAgreement(a, {
+      lender: 'PWVSB',
+      company,
+      ref: l.ref,
+      purpose: l.purpose,
+      principal: l.principal.toLocaleString('en-MY', { minimumFractionDigits: 2 }),
+      ratePct: l.ratePct,
+      termMonths: l.termMonths,
+      startOn: l.startOn,
+      signedOn: l.signedOn,
+      cureDays: l.cureDays,
+      collateralRef: l.collateral.agreementRef,
+      security: l.secured ? `Secured by ${l.collateral.kind.toLowerCase().replace(/_/g, ' ')}${l.collateral.agreementRef ? ` (${l.collateral.agreementRef})` : ''}.` : 'Unsecured.',
+      today: this.today(),
+      instalmentNo: unpaid?.no,
+      instalmentAmount: unpaid?.amount,
+      dueOn: unpaid?.dueOn,
+      outstanding: outstanding.toLocaleString('en-MY', { minimumFractionDigits: 2 }),
+    });
+    return { id: a.id, title: a.title, origin: a.origin, version: a.version, text };
+  }
 
   private creditRoleOf(user: User, companyId: Id): 'officer' | 'finance' | 'legal' | 'company' | 'view' | null {
     if (user.integration) return null;
@@ -29015,6 +30386,7 @@ export class PrimaService {
       this.store.list('companies', { id: allowed }),
     ]);
     const name = (id: Id) => companies.find((c) => c.id === id)?.name ?? id;
+    const agreements = await this.creditAgreements();
     const rank = { crit: 0, warn: 1, info: 2, ok: 3 };
     const rows = loans
       .map((l) => ({ loan: l, companyName: name(l.companyId), role: this.creditRoleOf(user, l.companyId), ...this.creditLoanView(l, defaults, today) }))
@@ -29059,7 +30431,7 @@ export class PrimaService {
               (waiting === 'Credit officer' && role === 'officer') ||
               (waiting === 'Finance Director' && role === 'finance' && d.creditConfirm?.byId !== user.id) ||
               (waiting === 'Legal' && role === 'legal')),
-          stepsOff: !RULES.credit.value.counselApprovedTemplates.includes(l.templateId),
+          stepsOff: !RULES.credit.value.counselApprovedTemplates.includes(l.templateId) && !agreementInSet(agreements, l.templateId),
         };
       })
       .sort(
@@ -29177,7 +30549,7 @@ export class PrimaService {
       const after = { ...d, ...patch };
       if (after.creditConfirm && after.financeConfirm && (!after.needsLegal || after.legalConfirm)) {
         const loan = (await this.store.get('creditLoans', d.loanId))!;
-        const off = !RULES.credit.value.counselApprovedTemplates.includes(loan.templateId);
+        const off = !RULES.credit.value.counselApprovedTemplates.includes(loan.templateId) && !agreementInSet(await this.creditAgreements(), loan.templateId);
         patch = {
           ...patch,
           stage: 'confirmed',
@@ -29398,7 +30770,8 @@ export class PrimaService {
       signedOn,
       termMonths: term,
       agreementRef,
-      templateId: (input.templateId ?? '').trim().slice(0, 40) || 'TEMPLATE-1',
+      // The newest paper of PWVSB's agreement set unless the officer names another (Fauzan, 2 Dec 2026).
+      templateId: (input.templateId ?? '').trim().slice(0, 40) || currentAgreement(await this.creditAgreements(), input.kind === 'PAID_ON_BEHALF' ? 'paid_on_behalf' : 'loan').id,
       stamped: null,
       collateral: { kind: input.collateral, agreementRef: input.collateralRef?.trim().slice(0, 80) || null },
       charge: input.collateral === 'ASSET_CHARGE' ? { createdOn: input.chargeCreatedOn!, lodgedOn: null, ssmRef: null } : null,
@@ -29439,7 +30812,7 @@ export class PrimaService {
         tag: 'PWVSB credit',
         title: `${c.companyName}: ${c.loanRef} instalment ${c.instalment.no} unpaid`,
         detail: `Waiting for the ${c.waiting === 'Checks' ? 'reconciliation' : c.waiting} · due ${c.instalment.dueOn}`,
-        go: { view: 'credit', companyId: c.item.companyId },
+        go: { view: 'credit', tab: 'loans', companyId: c.item.companyId },
       }));
     const confirmed = cases.filter((c) => c.item.stage === 'confirmed');
     if (confirmed.length && (b.roles.includes('view') || b.roles.includes('finance') || b.roles.includes('officer')))
@@ -29451,7 +30824,7 @@ export class PrimaService {
           .map((c) => c.companyName)
           .slice(0, 3)
           .join(', '),
-        go: { view: 'credit' },
+        go: { view: 'credit', tab: 'cases' },
       });
     for (const r of rows.filter((x) => x.chargeState === 'overdue' || x.chargeState === 'warn'))
       if (b.roles.includes('officer'))
@@ -29460,7 +30833,7 @@ export class PrimaService {
           tag: 'PWVSB credit',
           title: `${r.companyName}: charge for ${r.loan.ref} not lodged with SSM`,
           detail: `${r.chargeDays} days since it was created; record the SSM reference when it is lodged`,
-          go: { view: 'credit', companyId: r.loan.companyId },
+          go: { view: 'credit', tab: 'loans', companyId: r.loan.companyId },
         });
     if (b.roles.includes('officer'))
       for (const r of rows.filter((x) => x.stampState !== 'ok' || x.collateralMissing))
@@ -29472,7 +30845,7 @@ export class PrimaService {
             r.stampState !== 'ok'
               ? `${r.stampDays} days since signing; record the stamp certificate when it is back`
               : `Record the ${r.loan.collateral.kind.toLowerCase().replace('_', ' ')} agreement reference`,
-          go: { view: 'credit', companyId: r.loan.companyId },
+          go: { view: 'credit', tab: 'loans', companyId: r.loan.companyId },
         });
     if (user.role === 'company_manager')
       for (const r of rows.filter((x) => x.overdue.length))
@@ -29481,7 +30854,7 @@ export class PrimaService {
           tag: 'PWVSB credit',
           title: `${r.loan.ref}: RM${r.overdue.reduce((n, i) => n + i.short, 0).toFixed(2)} overdue to PWVSB`,
           detail: `Instalment ${r.overdue[0].no} due ${r.overdue[0].dueOn}. Raise a dispute here if the amount is wrong.`,
-          go: { view: 'credit', companyId: r.loan.companyId },
+          go: { view: 'credit', tab: 'loans', companyId: r.loan.companyId },
         });
     return items;
   }
@@ -30055,7 +31428,7 @@ export class PrimaService {
         tag: 'Company secretary',
         title: `${c.companyName}: ${c.change.title}`,
         detail: c.canDecide ? `Needs PWVSB approval · asked ${c.age} days ago by ${c.change.raisedBy}` : 'PWVSB approved · record the board resolution',
-        go: { view: 'corporate', companyId: c.change.companyId },
+        go: { view: 'corporate', tab: 'changes', companyId: c.change.companyId },
       }));
     if (isCorpAdminOwner(user) || b.cover || b.roles.includes('filer')) {
       for (const f of filings.filter((x) => (x.tone === 'crit' || (x.tone === 'warn' && x.filing.status !== 'lodged')) && (x.role === 'owner' || x.role === 'filer')))
@@ -30064,7 +31437,7 @@ export class PrimaService {
           tag: 'Company secretary',
           title: `${f.filing.title}: ${f.label.toLowerCase()}`,
           detail: `${f.companyName} · due ${f.filing.dueOn} · ${f.filing.basis}`,
-          go: { view: 'corporate', companyId: f.filing.companyId },
+          go: { view: 'corporate', tab: 'filings', companyId: f.filing.companyId },
         });
     } else {
       const late = filings.filter((f) => f.tone === 'crit');
@@ -30077,7 +31450,7 @@ export class PrimaService {
             .slice(0, 3)
             .map((f) => `${f.companyName} ${f.filing.kind === 'ANNUAL_RETURN' ? 'annual return' : f.filing.title}`)
             .join(', '),
-          go: { view: 'corporate' },
+          go: { view: 'corporate', tab: 'filings' },
         });
     }
     return items;
@@ -30167,6 +31540,8 @@ export class PrimaService {
         const margin = counted ? { period: counted.period, ...branchMargin(counted) } : null;
         const finance = finOk.has(b.companyId) || (this.finRoleOf(user) != null && !!this.branchRoleOf(user, b.companyId) && user.leadership === 'finance_director');
         return {
+          /** Site picker on the month lines (3 Dec 2026): the branch's own sites, names only. */
+          siteOptions: sites.filter((x) => x.branchId === b.id).map((x) => ({ id: x.id, name: x.name })),
           branch: b,
           status: b.status ?? 'active',
           activationGaps: b.status === 'proposed' && company ? branchActivationGaps(b, company, today) : [],
@@ -30333,7 +31708,12 @@ export class PrimaService {
     if (last && input.effectiveFrom <= last.effectiveFrom) throw new BadRequest('The new version must start after the current one.');
     const pct = input.pct == null ? null : Math.round(Number(input.pct) * 10000) / 10000;
     if (input.model !== 'B' && !(pct != null && pct >= 0 && pct <= 100)) throw new BadRequest('Give the signed percentage, 0 to 100.');
-    if (input.model === 'B' && !(isMoney(Number(input.managerSalary)) && Number(input.managerSalary) > 0)) throw new BadRequest("Give the Branch Manager's monthly salary in ringgit.");
+    // Keyed once (Fauzan, 3 Dec 2026): an employee manager's salary comes from their staff record's basic pay when left empty.
+    const bmUser = input.managerKind !== 'partner_company' ? ((await this.store.list('users')).find((u) => u.branchId === b.id && u.companyIds.includes(b.companyId) && u.personId) ?? null) : null;
+    const bmPerson = bmUser?.personId ? await this.store.get('people', bmUser.personId) : null;
+    if (input.model === 'B' && !(Number(input.managerSalary) > 0) && bmPerson?.basicPay) input = { ...input, managerSalary: bmPerson.basicPay };
+    if (!(input.managerName ?? '').trim() && bmPerson) input = { ...input, managerName: bmPerson.name };
+    if (input.model === 'B' && !(isMoney(Number(input.managerSalary)) && Number(input.managerSalary) > 0)) throw new BadRequest("Give the Branch Manager's monthly salary in ringgit (or set the basic pay on their staff record).");
     // Model B: the manager is paid a fixed monthly amount and never a share. An employee is paid through payroll; a
     // partner company invoices it to its verified business account (Fauzan, 5 Nov 2026: "Create also if partner company
     // is the manager").
@@ -30524,7 +31904,9 @@ export class PrimaService {
           role: role(c),
           // Flow gap 3: a price below the approved quotation or tender waits for the COO before go-live.
           priceWaiting: !!c.source?.belowQuote && !c.source.coo,
-          canConfirmPrice: !!c.source?.belowQuote && !c.source.coo && user.role === 'pwvsb_officer' && user.opsTier === 'coo',
+          canConfirmPrice: !!c.source?.belowQuote && !c.source.coo && user.role === 'pwvsb_officer' && actsAsCoo(user),
+          // Carried through (3 Dec 2026): sites still missing a post of the quotation's deployment proposal.
+          planSites: role(c) === 'manager' && c.source?.kind === 'quotation' && c.state !== 'terminated' ? await this.planSitesFor(c, ownPosts) : [],
           siteNames: c.siteIds.map((id) => ({ id, name: allSites.find((x) => x.id === id)?.name ?? id })),
           // Operations works only the site items; the company office records the rest.
           opsOnly: user.role === 'pwvsb_officer',
@@ -30560,7 +31942,7 @@ export class PrimaService {
         .map((t) => ({ kind: 'tender' as const, id: t.id, companyId: t.companyId, ref: t.ref, title: `${t.title} (${t.buyer})`, wonOn: (t.outcome?.at ?? t.closesOn).slice(0, 10), monthly: quotations.find((q) => q.tenderId === t.id && q.status === 'accepted')?.monthlyTotal ?? t.estMonthly ?? null })),
       ...quotations
         .filter((q) => q.status === 'accepted' && !linked.has(`quotation:${q.id}`))
-        .map((q) => ({ kind: 'quotation' as const, id: q.id, companyId: q.companyId, ref: q.ref, title: `${q.client}, ${q.siteName}`, wonOn: (q.decided?.at ?? q.approvedAt ?? q.preparedAt).slice(0, 10), monthly: q.monthlyTotal })),
+        .map((q) => ({ kind: 'quotation' as const, id: q.id, companyId: q.companyId, ref: q.ref, title: `${q.client}, ${q.siteName}`, wonOn: (q.decided?.at ?? q.approvedAt ?? q.preparedAt).slice(0, 10), monthly: q.monthlyTotal, planPosts: q.deployment?.posts.length ?? 0 })),
     ].map((w) => ({ ...w, companyName: companies.find((x) => x.id === w.companyId)?.name ?? w.companyId, days: daysBetween(w.wonOn, today) }));
     return {
       rule: RULES.contracts.value,
@@ -30571,7 +31953,7 @@ export class PrimaService {
         companyId: id,
         companyName: companies.find((x) => x.id === id)?.name ?? id,
         /** Flow gap 3: the wins a new contract can be started from, with the approved monthly price. */
-        wins: wins.filter((w) => w.companyId === id).map((w) => ({ kind: w.kind, id: w.id, ref: w.ref, title: w.title, monthly: w.monthly })),
+        wins: wins.filter((w) => w.companyId === id).map((w) => ({ kind: w.kind, id: w.id, ref: w.ref, title: w.title, monthly: w.monthly, planPosts: 'planPosts' in w ? w.planPosts : 0 })),
         clients: accounts.filter((a) => a.companyId === id && a.stage !== 'ended').map((a) => ({ id: a.id, name: a.name, siteIds: a.siteIds })),
         sites: ownSites
           .filter((x) => x.companyId === id)
@@ -30809,7 +32191,7 @@ export class PrimaService {
       paperKind?: 'contract' | 'loa';
       poRef?: string | null;
       /** The posts and rates as in the contract; without them every post of the chosen sites is billed at the rate. */
-      posts?: { postId?: Id | null; label?: string; guards?: number; hoursPerDay?: number; armed?: boolean; rate?: number; contractedHours?: number | null }[] | null;
+      posts?: { postId?: Id | null; label?: string; guards?: number; hoursPerDay?: number; armed?: boolean; rate?: number; contractedHours?: number | null; hoursByWeekday?: number[] | null; onlyDates?: IsoDate[] | null }[] | null;
       hoursPerDay?: number | null;
       sla?: { replaceAbsentMinutes?: number; incidentReportHours?: number; monthlyReportByDay?: number } | null;
       penalties?: string | null;
@@ -30857,6 +32239,18 @@ export class PrimaService {
     const fixed = input.billingMethod === 'FIXED';
     const rate = Number(input.rate);
     const armed = sites.some((x) => x.armed);
+    // An accepted quotation made from a deployment proposal gives the post lines: one per post and shift, keyed once
+    // (Fauzan, 3 Dec 2026: "Yes carry through"). A post already on the chosen site is linked by its name.
+    if (!input.posts?.length && !fixed && input.from?.kind === 'quotation') {
+      const q = await this.store.get('quotations', String(input.from.id));
+      const d = q && q.companyId === companyId ? q.deployment : null;
+      const r = rate > 0 ? rate : (d?.ratePerGuardHour ?? 0);
+      if (d && r > 0) {
+        const onSite = siteIds.length ? await this.store.list('posts', { siteId: siteIds }) : [];
+        const idOf = (label: string) => onSite.find((x) => x.name.toLowerCase() === label.replace(/ \([^)]*\)$/, '').toLowerCase())?.id ?? null;
+        input = { ...input, rate: r, posts: contractPostsFromDeployment(d, r).map((x) => ({ ...x, postId: idOf(x.label), armed, ...(input.billingMethod === 'M2' ? { contractedHours: Number(input.contractedHours) } : {}) })) };
+      }
+    }
     let cPosts: ContractPost[];
     if (input.posts?.length) {
       cPosts = this.contractPosts(input.billingMethod, input.posts);
@@ -30987,7 +32381,7 @@ export class PrimaService {
 
   /** Flow gap 3: the COO confirms a contract priced below the approved quotation or tender, with a comment. */
   async confirmContractPrice(user: User, id: Id, note: string) {
-    if (!(user.role === 'pwvsb_officer' && user.opsTier === 'coo')) throw new AccessDenied('view', '(the COO confirms a contract below the approved price)');
+    if (!(user.role === 'pwvsb_officer' && actsAsCoo(user))) throw new AccessDenied('view', '(the COO confirms a contract below the approved price)');
     const c = await this.store.get('contracts', String(id ?? '').slice(0, 120));
     if (!c) throw new NotFound('Contract');
     const text = requireApprovalReason(note);
@@ -31121,6 +32515,16 @@ export class PrimaService {
           go: { view: 'contracts', companyId },
         });
     }
+    // KKM guide (Fauzan, 2 Dec 2026): KKM re-tenders about 8 months before a contract ends and wants the papers 3
+    // months before; the company watches for the new tender and keeps its papers ready.
+    for (const r of kkmRetender(rows.map((x) => x.c), today))
+      items.push({
+        tone: r.monthsLeft <= RULES.kkmTender.value.papersMonths ? 'crit' : 'warn',
+        tag: 'KKM re-tender',
+        title: `${r.clientName} ends ${r.endOn}: watch for the KKM re-tender`,
+        detail: `${r.ref} · about ${Math.max(0, Math.round(r.monthsLeft))} month(s) left. KKM advertises about 8 months before the end; keep TCC, KDN, CSG and PIKM papers in force.`,
+        go: { view: 'commercial', companyId },
+      });
     return items;
   }
 
@@ -31374,7 +32778,7 @@ export class PrimaService {
           .slice(0, 4)
           .map((r) => r.companyName)
           .join(', '),
-        go: { view: 'finance' },
+        go: { view: 'finance', tab: 'dashboard' },
       });
     if (unknown.length)
       items.push({
@@ -31382,7 +32786,7 @@ export class PrimaService {
         tag: 'Finance',
         title: `${unknown.length} compan${unknown.length === 1 ? 'y' : 'ies'} with no recent figures from SQL Account`,
         detail: 'Shown as Unknown until SQL Account sends them',
-        go: { view: 'finance' },
+        go: { view: 'finance', tab: 'dashboard' },
       });
     return items;
   }
@@ -31440,7 +32844,7 @@ export class PrimaService {
     body: { effectivePeriod?: unknown; budgetIncrement?: unknown; budgetBonus?: unknown; personId?: unknown; increment?: unknown; bonus?: unknown; note?: unknown; overBudgetReason?: unknown; how?: unknown; givenOn?: unknown } = {},
   ) {
     const view = await this.payReview(user, companyId, year);
-    if (!view.installed) throw new BadRequest('The yearly pay review is not installed in this database yet (module pay-review-v1).');
+    if (!view.installed) throw new BadRequest('The yearly pay review is not switched on yet. Ask IT (module pay-review-v1).');
     const id = `prv-${companyId}-${year}`;
     await this.store.lock?.('payReviews', id);
     const r = (await this.store.get('payReviews', id)) ?? null;
@@ -32279,8 +33683,13 @@ export class PrimaService {
     line.flags = [
       ...new Set([...this.flagOwnLine(user, line).flags, ...old.flags.filter((f) => f.startsWith('Basic pay changed') || f.startsWith('Salary account changed'))]),
     ];
-    const lines = run.lines.map((l) => (l.personId === personId ? line : l));
     return this.store.transaction(async (tx) => {
+      // Locked and read again (recheck round 2): an edit never lands after the month was sent for approval, and two HR
+      // edits on different lines never undo each other.
+      await tx.lock?.('staffPayRuns', runId);
+      const fresh = (await tx.get('staffPayRuns', runId)) ?? run;
+      if (fresh.stage !== 'draft') throw new BadRequest('Only a draft can change: this month was sent for approval.');
+      const lines = fresh.lines.map((l) => (l.personId === personId ? line : l));
       await tx.update('staffPayRuns', runId, { lines });
       await tx.audit({
         at: this.now(),
@@ -32622,7 +34031,7 @@ export class PrimaService {
         tag: 'Staff payroll',
         title: `${r.companyName} ${r.period}: ${{ draft: 'prepare and submit', submitted: 'approve', approved: 'approve as COO', coo_approved: 'pay through the bank', paid: '' }[r.stage]}`,
         detail: `${r.totals.headcount} staff · net RM${r.totals.net.toLocaleString('en-MY', { minimumFractionDigits: 2 })}`,
-        go: { view: 'staffpay' },
+        go: { view: 'staffpay', tab: 'runs' },
       }));
     const late = b.employers.filter((e) => e.lastLate);
     if (late.length)
@@ -32631,7 +34040,7 @@ export class PrimaService {
         tag: 'Staff payroll',
         title: `Staff salaries not paid by the pay day (the ${b.rule.payDay}th): ${late.length} employer${late.length === 1 ? '' : 's'}`,
         detail: late.map((e) => `${e.companyName} (${e.last ? (this.staffPayWaiting(e.last.stage) ?? 'paid') : 'not prepared'})`).join(', '),
-        go: { view: 'staffpay' },
+        go: { view: 'staffpay', tab: 'runs' },
       });
     return items;
   }
@@ -32795,6 +34204,28 @@ export class PrimaService {
     const at = this.now();
     const rejected: { externalId: string; reason: string }[] = [];
     let accepted = 0;
+    // Plan step 3 (Fauzan, 2 Dec 2026): worker and pay lines name the guard by Prima's staff number or by the confirmed
+    // JA number in the guard's numbers file; Prima keeps its own staff number and the JA number beside it. A number that
+    // is neither is kept as sent (JA may send a guard before the guard record), as before.
+    const finders = new Map<Id, ReturnType<typeof jaNumberResolver>>();
+    const finderFor = async (companyId: Id) => {
+      if (!finders.has(companyId))
+        finders.set(companyId, jaNumberResolver(await this.store.list('people', { companyId: [companyId] }), await this.clockFiles.numbersForJa(companyId)));
+      return finders.get(companyId)!;
+    };
+    // Workflow recheck M1 (Fauzan, 2 Dec 2026, "Build also all recommended"): once the CEO switches an area of a company
+    // to Prima, Prima is the record from the switch date and JA stays read-only; the feed no longer writes that area's
+    // records dated on or after it. Guards and foreign workers live in both apps and never switch.
+    const switchArea: Partial<Record<JaDataset, JaSwitchArea>> = { incident: 'incidents', payroll: 'payroll', paySummary: 'payroll' };
+    const primaSince = new Map<string, IsoDate | null>();
+    const primaFrom = async (companyId: Id, area: JaSwitchArea) => {
+      const key = `${companyId}:${area}`;
+      if (!primaSince.has(key)) {
+        const sw = (await this.store.get('jaRecords', jaSwitchId(companyId, area)))?.jaSwitch;
+        primaSince.set(key, sw?.state === 'prima' && sw.switched ? sw.switched.on : null);
+      }
+      return primaSince.get(key)!;
+    };
     return this.store.transaction(async (tx) => {
       for (const raw of items) {
         const it = (raw ?? {}) as Record<string, unknown>;
@@ -32807,6 +34238,20 @@ export class PrimaService {
           if (!updatedAt) throw new BadRequest('updatedAt must be a date and time.');
           const guardIn = dataset === 'guard' ? jaGuardParse(it) : null;
           const body = guardIn ? guardIn.guard : jaBody(dataset, it);
+          const area = switchArea[dataset];
+          const since = area ? await primaFrom(company.id, area) : null;
+          if (area && since) {
+            const b = body as { occurredAt?: string; period?: string };
+            const dated = b.period ? b.period >= since.slice(0, 7) : (b.occurredAt ?? updatedAt).slice(0, 10) >= since;
+            if (dated) throw new BadRequest(`${JA_SWITCH_AREA_LABEL[area]} at ${company.code} run in Prima since ${since}; JA is read-only for it.`);
+          }
+          if ((dataset === 'worker' || dataset === 'paySummary') && 'staffNo' in body && typeof body.staffNo === 'string') {
+            const hit = (await finderFor(company.id))(body.staffNo);
+            if (hit.person && hit.via === 'ja') {
+              (body as JaWorker | JaPaySummary).jaNo = body.staffNo;
+              (body as JaWorker | JaPaySummary).staffNo = hit.person.staffNo.trim().toUpperCase();
+            }
+          }
           const id = `ja:${dataset}:${company.id}:${externalId}`;
           const old = await tx.get('jaRecords', id);
           if (old && old.sourceUpdatedAt >= updatedAt) {
@@ -32934,16 +34379,16 @@ export class PrimaService {
     if (user.opsTier === 'om' || office) {
       const t = await this.toolbox.siteTalks(user).catch(() => null);
       const due = t ? t.rows.filter((r) => r.due && siteIds.has(r.siteId)) : null;
-      add({ key: 'site-talk', refs: 'RBA B.1 · ISO 7.3', title: `Sites with no safety and operations talk in ${t?.days ?? 30} days`, how: 'Meetings, Toolbox, Site talk: record the talk with the stamped photo and head count.', count: due ? due.length : null, examples: (due ?? []).slice(0, 5).map((r) => r.siteName), go: { view: 'meetings' } });
+      add({ key: 'site-talk', refs: 'RBA B.1 · ISO 7.3', title: `Sites with no safety and operations talk in ${t?.days ?? 30} days`, how: 'Meetings, Toolbox, Site talk: record the talk with the stamped photo and head count.', count: due ? due.length : null, examples: (due ?? []).slice(0, 5).map((r) => r.siteName), go: { view: 'meetings', tab: 'toolbox' } });
     }
 
     // 4. Service faults and client complaints at these sites (ISO 8.7, 10.2).
     if (await has('qmsNonconformities')) {
       const faults = (await this.store.list('qmsNonconformities', { companyId: companyIds })).filter((f) => f.status === 'open' && (!f.siteId || siteIds.has(f.siteId)));
       const cause = faults.filter((f) => (f.serious || f.repeatOf.length) && !f.rootCause);
-      add({ key: 'faults', refs: 'ISO 8.7, 10.2', title: 'Service faults and client complaints still open', how: 'Quality and compliance, Service faults: put it right, tell the client, then close it.', count: faults.length, examples: faults.slice(0, 5).map((f) => (f.siteId ? siteName.get(f.siteId) ?? '' : '') + ' ' + String((f as { what?: string }).what ?? '').slice(0, 60)), go: { view: 'quality' } });
-      if (cause.length) add({ key: 'root-cause', refs: 'ISO 10.2', title: 'Serious or repeated faults waiting for the root cause', how: 'ACT raises the finding; the company manager plans the root cause and fix.', count: cause.length, examples: [], go: { view: 'quality' }, tone: 'crit' });
-    } else add({ key: 'faults', refs: 'ISO 8.7, 10.2', title: 'Service faults and client complaints', how: 'Needs the quality module installed.', count: null, examples: [], go: { view: 'quality' } });
+      add({ key: 'faults', refs: 'ISO 8.7, 10.2', title: 'Service faults and client complaints still open', how: 'Quality and compliance, Service faults: put it right, tell the client, then close it.', count: faults.length, examples: faults.slice(0, 5).map((f) => (f.siteId ? siteName.get(f.siteId) ?? '' : '') + ' ' + String((f as { what?: string }).what ?? '').slice(0, 60)), go: { view: 'quality', tab: 'faults' } });
+      if (cause.length) add({ key: 'root-cause', refs: 'ISO 10.2', title: 'Serious or repeated faults waiting for the root cause', how: 'ACT raises the finding; the company manager plans the root cause and fix.', count: cause.length, examples: [], go: { view: 'quality', tab: 'faults' }, tone: 'crit' });
+    } else add({ key: 'faults', refs: 'ISO 8.7, 10.2', title: 'Service faults and client complaints', how: 'Needs the quality module installed.', count: null, examples: [], go: { view: 'quality', tab: 'faults' } });
 
     // 5. Client code inspections: items not right past the fix target (RBA, IWAY and other client codes).
     if ((await has('clientInspections')) && (await has('clientCodes'))) {
@@ -33072,7 +34517,7 @@ export class PrimaService {
 
   private async agreementHome(user: User, companyId?: Id): Promise<HomeItem[]> {
     const office = user.role === 'company_manager' || user.role === 'admin_exec';
-    const leader = isHrDirector(user) || (user.role === 'pwvsb_officer' && user.opsTier === 'coo');
+    const leader = isHrDirector(user) || (user.role === 'pwvsb_officer' && actsAsCoo(user));
     if (!office && !leader) return [];
     const board = await this.guardAgreements(user, office ? (companyId ?? user.companyIds[0] ?? null) : null).catch(() => null);
     if (!board) return [];
@@ -33150,29 +34595,38 @@ export class PrimaService {
     if (!rows.length || rows.length > 5000) throw new BadRequest('The file needs 1 to 5,000 guard lines.');
     const fileName = String(input.fileName ?? '').trim().slice(0, 120) || 'JA salary file';
     const people = await this.store.list('people', { companyId: [companyId] });
-    const byNo = new Map(people.map((p) => [p.staffNo.trim().toUpperCase(), p]));
+    // Plan step 3 (Fauzan, 2 Dec 2026): a guard is found by Prima's staff number or by the confirmed JA number in the
+    // guard's numbers file; what is kept is always Prima's staff number.
+    const find = jaNumberResolver(people, await this.clockFiles.numbersForJa(companyId));
     const at = this.now();
     const rejected: { line: number; staffNo: string; reason: string }[] = [];
     const seen = new Set<string>();
     const good: { externalId: string; body: JaPaySummary }[] = [];
+    let byJaNumber = 0;
     rows.forEach((raw, i) => {
       const r = (raw ?? {}) as Record<string, unknown>;
-      const staffNo = String(r.staffNo ?? '').trim().toUpperCase();
+      const given = String(r.staffNo ?? '').trim().toUpperCase();
+      let staffNo = given;
       try {
-        if (!staffNo) throw new BadRequest('staff number missing');
-        if (!byNo.has(staffNo)) throw new BadRequest('no guard with this staff number in the company');
-        if (seen.has(staffNo)) throw new BadRequest('staff number appears twice in the file');
+        const hit = find(given);
+        if (!hit.person) throw new BadRequest(hit.reason);
+        staffNo = hit.person.staffNo.trim().toUpperCase();
+        if (seen.has(staffNo)) throw new BadRequest('the same guard appears twice in the file');
         seen.add(staffNo);
+        if (hit.via === 'ja') byJaNumber++;
         const otHours = r.otHours == null || r.otHours === '' ? 0 : Number(r.otHours);
-        const deductions = (['epf', 'socso', 'eis', 'pcb', 'otherDeductions'] as const)
-          .filter((k) => r[k] != null && r[k] !== '' && Number(r[k]) !== 0)
-          .map((k) => ({ kind: k === 'otherDeductions' ? 'Other' : k.toUpperCase(), amount: Number(r[k]) }));
-        const body = jaBody('paySummary', { staffNo, period, basic: Number(r.basic), otHours, otPay: r.otPay == null || r.otPay === '' ? 0 : Number(r.otPay), allowances: r.allowances == null || r.allowances === '' ? 0 : Number(r.allowances), deductions, gross: Number(r.gross), net: Number(r.net), paidOn: r.paidOn || null }) as JaPaySummary;
+        const has = (k: string) => r[k] != null && r[k] !== '' && Number(r[k]) !== 0;
+        // Each type of pay and each deduction keeps its own line (Fauzan, 3 Dec 2026: "Why there is only 3 type of pay
+        // for guard?"); otPay stays the total of the overtime-type lines for the checks that read one figure.
+        const payLines = JA_PAY_LINE_COLUMNS.filter(([k]) => has(k)).map(([k, kind]) => ({ kind, amount: Number(r[k]) }));
+        const deductions = JA_DEDUCTION_COLUMNS.filter(([k]) => has(k)).map(([k, kind]) => ({ kind, amount: Number(r[k]) }));
+        const otPay = Math.round(payLines.reduce((n, x) => n + x.amount, 0) * 100) / 100;
+        const body = jaBody('paySummary', { staffNo, period, basic: Number(r.basic), otHours, otPay, payLines, allowances: r.allowances == null || r.allowances === '' ? 0 : Number(r.allowances), deductions, gross: Number(r.gross), net: Number(r.net), paidOn: r.paidOn || null }) as JaPaySummary;
         const sum = Math.round((body.gross - body.deductions.reduce((n, d) => n + d.amount, 0)) * 100) / 100;
         if (body.deductions.length && Math.abs(sum - body.net) > 1) throw new BadRequest(`net RM${body.net.toFixed(2)} is not gross less deductions (RM${sum.toFixed(2)})`);
         good.push({ externalId: `upload:${period}:${staffNo}`, body });
       } catch (e) {
-        rejected.push({ line: i + 2, staffNo: staffNo || '(none)', reason: e instanceof BadRequest ? e.message : 'not readable' });
+        rejected.push({ line: i + 2, staffNo: given || '(none)', reason: e instanceof BadRequest ? e.message : 'not readable' });
       }
     });
     return this.store.transaction(async (tx) => {
@@ -33199,9 +34653,9 @@ export class PrimaService {
         action: 'ja.upload_pay',
         entity: 'ja_sync',
         entityId: sync.id,
-        summary: `JA salary file "${fileName}" for ${company.name}, ${period}: ${good.length} guard line(s) kept, ${rejected.length} refused. Total net RM${good.reduce((n, g) => n + g.body.net, 0).toFixed(2)}.`,
+        summary: `JA salary file "${fileName}" for ${company.name}, ${period}: ${good.length} guard line(s) kept (${byJaNumber} by JA number), ${rejected.length} refused. Total net RM${good.reduce((n, g) => n + g.body.net, 0).toFixed(2)}.`,
       });
-      return { accepted: good.length, rejected, period, companyId, totalNet: Math.round(good.reduce((n, g) => n + g.body.net, 0) * 100) / 100 };
+      return { accepted: good.length, byJaNumber, rejected, period, companyId, totalNet: Math.round(good.reduce((n, g) => n + g.body.net, 0) * 100) / 100 };
     });
   }
 
@@ -33226,7 +34680,8 @@ export class PrimaService {
     const [people, posts] = await Promise.all([this.store.list('people', { companyId: [site.companyId] }), this.store.list('posts', { companyId: [site.companyId] })]);
     const sitePosts = posts.filter((p) => p.siteId === site.id);
     if (!sitePosts.length) throw new BadRequest('This site has no post yet. Add its posts first.');
-    const byNo = new Map(people.map((p) => [p.staffNo.trim().toUpperCase(), p]));
+    const find = jaNumberResolver(people, await this.clockFiles.numbersForJa(site.companyId));
+    let byJaNumber = 0;
     const hhmm = (v: unknown) => {
       const m = /^(\d{1,2})[:.]?(\d{2})$/.exec(String(v ?? '').trim());
       if (!m || Number(m[1]) > 23 || Number(m[2]) > 59) return null;
@@ -33239,9 +34694,11 @@ export class PrimaService {
       const r = (raw ?? {}) as Record<string, unknown>;
       const staffNo = String(r.staffNo ?? '').trim().toUpperCase();
       try {
-        const p = byNo.get(staffNo);
-        if (!staffNo || !p) throw new BadRequest('no guard with this staff number in the company');
+        const hit = find(staffNo);
+        if (!hit.person) throw new BadRequest(hit.reason);
+        const p = hit.person;
         if (p.status !== 'active') throw new BadRequest('the guard is not active');
+        if (hit.via === 'ja') byJaNumber++;
         const date = String(r.date ?? '').trim();
         if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || date.slice(0, 7) !== month) throw new BadRequest(`date must be a day in ${month} (YYYY-MM-DD)`);
         if (date < today) throw new BadRequest('a past day is not changed by an upload');
@@ -33255,7 +34712,8 @@ export class PrimaService {
         if (!post) throw new BadRequest(postName ? `no post "${String(r.post)}" at this site` : 'name the post (the site has more than one)');
         const s0 = toMs(start);
         const e0 = toMs(end);
-        if (e0 - s0 > 16 * 3600_000) throw new BadRequest('a duty longer than 16 hours');
+        // Duties of 13, 14, 16 and 19 hours are real (Fauzan, 3 Dec 2026); only one over 24 hours is refused.
+        if (e0 - s0 > 24 * 3600_000) throw new BadRequest('a duty longer than 24 hours');
         const mine = busy.get(p.id) ?? [];
         if (mine.some((x) => s0 < x.end && e0 > x.start)) throw new BadRequest('overlaps another duty of the same guard in the file');
         busy.set(p.id, [...mine, { start: s0, end: e0 }]);
@@ -33286,9 +34744,9 @@ export class PrimaService {
         action: 'ja.upload_roster',
         entity: 'site',
         entityId: site.id,
-        summary: `JA roster "${fileName}" for ${site.name}, ${month}: ${shifts.length} duty line(s) published, ${removed} earlier duty line(s) taken off, ${rejected.length} refused.`,
+        summary: `JA roster "${fileName}" for ${site.name}, ${month}: ${shifts.length} duty line(s) published (${byJaNumber} by JA number), ${removed} earlier duty line(s) taken off, ${rejected.length} refused.`,
       });
-      return { published: shifts.length, removed, rejected, siteId: site.id, month };
+      return { published: shifts.length, byJaNumber, removed, rejected, siteId: site.id, month };
     });
   }
 
@@ -33701,7 +35159,7 @@ export class PrimaService {
         tag: 'Flexible work',
         title: `${r.name}: flexible ${r.kind} to answer`,
         detail: `${r.detail} · answer in writing by ${r.answerBy}`,
-        go: { view: 'hr' },
+        go: { view: 'hr', anchor: 'hr-flex' },
       }));
   }
 
@@ -33749,6 +35207,48 @@ export class PrimaService {
   // ---------- HR Phase 3, slice 3B: joining and leaving (Fauzan, 2 Nov 2026) ----------
 
   /** HR's joining and leaving board: filings due (latest day), probation and retirement reminders, s.41A warnings. */
+  /**
+   * Audit fix H5 (Fauzan, 1 Dec 2026): one leaver case per office person recorded as leaving, from the last 120 days,
+   * showing each part (notice, handover, items, access, IT, exit clearance, final pay) from the records each flow keeps,
+   * with where it is done. Read only: every part keeps its own owner and rules. HR, the HR Director and the CEO see it.
+   */
+  async leaverCases(user: User) {
+    if (user.integration || !(this.keepsHr(user) || isHrDirector(user) || user.opsTier === 'ceo')) throw new AccessDenied('hr.monitor', '(leaver cases: HR, the HR Director and the CEO)');
+    const today = this.today();
+    const [people, users, onboarding, companies] = await Promise.all([
+      this.store.list('people', {}),
+      this.store.list('users', {}),
+      this.store.list('itOnboarding', {}).catch(() => [] as ItOnboarding[]),
+      this.store.list('companies', {}),
+    ]);
+    const handoverTable = !this.store.hasTable || (await this.store.hasTable('postHandovers'));
+    const handovers = handoverTable ? await this.store.list('postHandovers', {}).catch(() => [] as PostHandover[]) : [];
+    const released = new Set((await this.integrity.recs().catch(() => [])).filter((r) => r.kind === 'exit').map((r) => (r as { personId: Id }).personId));
+    const name = (cid: Id) => (cid === GROUP_EMPLOYER_ID ? 'PWVSB (central)' : (companies.find((c) => c.id === cid)?.name ?? cid));
+    const leavers = people.filter((p) => p.role === 'office' && p.leaving && p.leaving.lastDayOn >= addDays(today, -120)).sort((a, b) => a.leaving!.lastDayOn.localeCompare(b.leaving!.lastDayOn));
+    const rows = [];
+    for (const p of leavers) {
+      const mine = users.filter((u) => u.personId === p.id);
+      const ids = new Set(mine.map((u) => u.id));
+      const held = await this.integrity.exitItems(p).catch(() => [] as string[]);
+      const ho = handovers.filter((h) => ids.has(h.fromId)).sort((a, b) => b.writtenAt.localeCompare(a.writtenAt))[0];
+      const it = onboarding.find((o) => o.kind === 'leave' && ((o.manual?.personUserId && ids.has(o.manual.personUserId)) || (o.personName === p.name && people.filter((x) => x.name === p.name).length === 1)));
+      const parts = leaverParts({
+        noticeOn: p.leaving!.noticeOn,
+        kind: p.leaving!.kind,
+        handover: handoverTable ? (ho ? ho.status : 'none') : null,
+        heldItems: held,
+        accountsOpen: held.filter((x) => /^Prima account/.test(x)),
+        itChecklist: it ? { done: it.steps.filter((x) => x.doneAt).length, total: it.steps.length } : null,
+        clearanceReleased: released.has(p.id),
+        finalPaySaved: !!p.finalPay,
+      });
+      const open = parts.filter((x) => !x.done).length;
+      rows.push({ personId: p.id, name: p.name, staffNo: p.staffNo, companyName: name(p.companyId), jobTitle: p.jobTitle ?? null, kind: p.leaving!.kind, lastDayOn: p.leaving!.lastDayOn, parts, open, done: parts.length - open });
+    }
+    return { rows };
+  }
+
   async hrJoinLeave(user: User) {
     if (!this.hrMaker(user)) throw new AccessDenied('hr.monitor', '(joining and leaving)');
     const today = this.today();
@@ -34010,8 +35510,9 @@ export class PrimaService {
 
   private companyHeadSigns(user: User, v: Vacancy): boolean {
     if (user.integration) return false;
-    // C2 (Fauzan, 11 Nov 2026): a PWVSB central post is signed by the CEO, not the HR Director.
-    if (v.companyId === GROUP_EMPLOYER_ID) return user.opsTier === 'ceo';
+    // Fauzan, 2 Dec 2026 ("Yes hr director or cos", replacing C2 of 11 Nov): a PWVSB central post is signed by the HR
+    // Director (the CoS or the DCoS) after the CEO approves, never by the person who raised it.
+    if (v.companyId === GROUP_EMPLOYER_ID) return isHrDirector(user) && v.raisedById !== user.id;
     return user.role === 'company_manager' && user.companyIds.includes(v.companyId);
   }
 
@@ -34043,9 +35544,22 @@ export class PrimaService {
       }
     }
     const romRegions = new Set(allUsers.filter((x) => x.opsTier === 'regional' && !x.integration).flatMap((x) => x.regionIds ?? []));
+    const pagesInstalled = !this.store.hasTable || (await this.store.hasTable('companyJobPages'));
+    const pageRows = pagesInstalled ? await this.store.list('companyJobPages', {}) : [];
+    const pagesOf = (companyId: Id) => pageRows.find((p) => p.companyId === companyId) ?? null;
     return {
       canRaise: hr || cm || this.hrMaker(user),
-      channels: ADVERT_CHANNELS.map((c) => ({ ...c, ...advertChannelState(c.id) })),
+      // Company job pages (Fauzan, 2 Dec 2026): the company head links the company's own pages.
+      jobPagesInstalled: pagesInstalled,
+      jobPages: cm
+        ? user.companyIds
+            .filter((id) => id !== GROUP_EMPLOYER_ID)
+            .map((id) => {
+              const p = pagesOf(id);
+              return { companyId: id, companyName: companies.find((c) => c.id === id)?.name ?? id, facebook: p?.facebook ?? null, linkedin: p?.linkedin ?? null, jobstreet: p?.jobstreet ?? null, by: p?.by ?? null, at: p?.at ?? null };
+            })
+        : [],
+      channels: ADVERT_CHANNELS.map((c) => ({ ...c, ...advertChannelState(c.id, this.jobAdPublisher, hr ? companies.map((x) => x.id).concat(GROUP_EMPLOYER_ID) : user.companyIds) })),
       rows: rows
         .sort((a, b) => b.raisedAt.localeCompare(a.raisedAt))
         .map((v) => ({
@@ -34055,6 +35569,7 @@ export class PrimaService {
           canSign: v.status === 'waiting_head' && this.companyHeadSigns(user, v) && v.ceo?.byId !== user.id,
           canClose: (hr || this.companyHeadSigns(user, v)) && (v.status === 'open' || v.status === 'waiting_ceo' || v.status === 'waiting_head'),
           ...this.advertView(user, v, companies.find((c) => c.id === v.companyId)?.name ?? 'PWVSB', minimumWage),
+          ...this.postNowView(user, v, pagesOf(v.companyId)),
           // A guard or officer post in a state no OM covers has nobody to approve its job post.
           advertApproverMissing:
             (v.category ?? 'staff') !== 'staff' && !!v.state && !omStates.has(v.state) && !romRegions.has(regionOfState(v.state)?.id ?? ''),
@@ -34153,15 +35668,10 @@ export class PrimaService {
       const text = requireApprovalReason(note, action === 'ceo_approve' ? 'approve' : 'refuse');
       patch = { status: action === 'ceo_approve' ? 'waiting_head' : 'refused', ceo: { by: user.name, byId: user.id, at, note: text, approve: action === 'ceo_approve' } };
       summary = `${action === 'ceo_approve' ? 'approved' : 'refused'} by the CEO: ${text}`;
-      // C2 (Fauzan, 11 Nov 2026): the CEO signs a PWVSB central post, so his approval is also the head's signature.
-      if (action === 'ceo_approve' && v.companyId === GROUP_EMPLOYER_ID) {
-        patch = { ...patch, status: 'open', head: { by: user.name, byId: user.id, at, note: text } };
-        summary = `approved and signed by the CEO (central post): ${text}`;
-      }
     } else if (action === 'sign' && view.canSign) {
       const text = requireApprovalReason(note, 'sign');
       patch = { status: 'open', head: { by: user.name, byId: user.id, at, note: text } };
-      summary = `approval signed by the company head: ${text}`;
+      summary = `approval signed by ${v.companyId === GROUP_EMPLOYER_ID ? 'the HR Director (central post)' : 'the company head'}: ${text}`;
     } else if ((action === 'perkeso_vacancy' && view.canPerkesoVacancy) || (action === 'perkeso_filled' && view.canPerkesoFilled)) {
       // Rule HR-PERKESO-VACANCY: the person records the reference PERKESO gave; Prima never files.
       const ref = (note ?? '').trim().slice(0, 60);
@@ -34250,20 +35760,86 @@ export class PrimaService {
       canAdvertSubmit: open && !expired && writes && a?.status === 'draft',
       // Nobody approves wording they wrote: anyone who saved a version since the last approval is out.
       canAdvertApprove: open && !expired && approves && a?.status === 'waiting_approval' && a.writtenById !== user.id && !(a.writers ?? []).includes(user.id),
-      canAdvertRecord: open && !expired && this.keepsHr(user) && a?.status === 'approved',
+      // HR, or the company head who posts from the company's own pages (Fauzan, 2 Dec 2026).
+      canAdvertRecord: open && !expired && (this.keepsHr(user) || this.companyHeadPosts(user, v)) && a?.status === 'approved',
       canAdvertWithdraw: (writes || approves) && !!a && a.status !== 'withdrawn',
+      // Automatic posting (Fauzan, 2 Dec 2026): send the approved post to each connected page not yet posted.
+      canAdvertSend:
+        open &&
+        !expired &&
+        a?.status === 'approved' &&
+        this.jobAdPublisher.mode === 'live' &&
+        (this.keepsHr(user) || this.companyHeadPosts(user, v) || approves) &&
+        (a.outbox ?? []).some((o) => o.version === a.version && this.jobAdPublisher.connected(o.channel, v.companyId) && jobAdLineSendable(o, this.now(), true)),
     };
+  }
+
+  /** The company head of a licensed company posts its job posts from the company's own pages. */
+  private companyHeadPosts(user: User, v: Vacancy): boolean {
+    return !user.integration && user.role === 'company_manager' && v.companyId !== GROUP_EMPLOYER_ID && user.companyIds.includes(v.companyId);
+  }
+
+  /** "Post on ..." buttons for an approved, open post: one per channel the approval covers that the company has linked. */
+  private postNowView(user: User, v: Vacancy, pages: { facebook: string | null; linkedin: string | null; jobstreet: string | null } | null) {
+    const a = v.advert ?? null;
+    const may = v.status === 'open' && a?.status === 'approved' && !(a.closingDate && a.closingDate < this.today()) && (this.keepsHr(user) || this.companyHeadPosts(user, v));
+    const linked = JOB_PAGE_CHANNELS.filter((c) => !!pages?.[c]);
+    return {
+      jobPageLinked: linked,
+      postNow: may && a ? linked.filter((c) => a.channels.includes(c)).map((c) => ({ channel: c, url: postNowUrl(c, pages![c]!, a.text) })) : [],
+    };
+  }
+
+  /** The company head links the company's Facebook, LinkedIn and JobStreet pages (links only), with a reason. */
+  async setCompanyJobPages(user: User, companyId: Id, input: { facebook?: unknown; linkedin?: unknown; jobstreet?: unknown; reason?: unknown }) {
+    if (user.integration || user.role !== 'company_manager' || companyId === GROUP_EMPLOYER_ID || !user.companyIds.includes(companyId))
+      throw new AccessDenied('hr.monitor', '(the company head links the company’s own job pages)');
+    if (this.store.hasTable && !(await this.store.hasTable('companyJobPages'))) throw new BadRequest('Company job pages are not switched on yet. Ask IT (module company-job-pages-v1).');
+    const links = {} as Record<JobPageChannel, string | null>;
+    for (const c of JOB_PAGE_CHANNELS) {
+      const clean = cleanJobPage(c, input[c]);
+      if (clean === null) throw new BadRequest(`Give the https link to the company's own ${c === 'jobstreet' ? 'JobStreet employer page' : c === 'linkedin' ? 'LinkedIn page' : 'Facebook page'}, or leave it empty.`);
+      links[c] = clean || null;
+    }
+    const reason = String(input.reason ?? '').trim().replace(/\s+/g, ' ').slice(0, 300);
+    if (reason.length < 5) throw new BadRequest('Say why (for example, the company opened its LinkedIn page).');
+    const at = this.now();
+    return this.store.transaction(async (tx) => {
+      await tx.lock?.('companyJobPages', companyId);
+      const old = await tx.get('companyJobPages', companyId);
+      const row: CompanyJobPages = {
+        id: companyId,
+        companyId,
+        ...links,
+        by: user.name,
+        byId: user.id,
+        at,
+        reason,
+        history: old ? [...old.history, { facebook: old.facebook, linkedin: old.linkedin, jobstreet: old.jobstreet, by: old.by, at: old.at, reason: old.reason }].slice(-20) : [],
+      };
+      if (old) {
+        const { id: _id, companyId: _co, ...patch } = row;
+        await tx.update('companyJobPages', companyId, patch);
+      }
+      else await tx.insert('companyJobPages', row);
+      const said = JOB_PAGE_CHANNELS.map((c) => `${c}: ${links[c] ?? 'none'}`).join('; ');
+      await tx.audit({ at, actor: user.name, companyId, action: 'hr.job_pages_set', entity: 'company', entityId: companyId, summary: `Job pages linked by the company head (${said}). ${reason}` });
+      return row;
+    });
   }
 
   /** Optional AI drafter; until a model is connected the bilingual template is used and labelled as such. */
   advertDrafter: AdvertDrafter = templateDrafter;
+  /** Facebook and LinkedIn page posting; off unless the API installs a live one (JOB_ADS_PUBLISH=true). */
+  jobAdPublisher: JobAdPublisher = offJobAdPublisher;
 
   async advertStep(
     user: User,
     id: Id,
-    action: 'draft' | 'submit' | 'approve' | 'return' | 'record_posted' | 'withdraw',
-    input: { text?: string; channels?: string[]; applyHow?: string; closingDate?: string | null; note?: string; channel?: string; link?: string; where?: string; version?: number },
+    action: 'draft' | 'submit' | 'approve' | 'return' | 'record_posted' | 'withdraw' | 'send',
+    input: { text?: string; channels?: string[]; applyHow?: string; closingDate?: string | null; note?: string; channel?: string; link?: string; where?: string; version?: number; checked?: boolean },
   ) {
+    if (action === 'send') return this.sendJobAds(user, id, input.version, input.checked === true, input.checked === true ? input.channel || undefined : undefined);
     const v = await this.store.get('vacancies', id);
     if (!v) throw new NotFound('Vacancy');
     const view = (await this.vacancies(user)).rows.find((r) => r.id === id);
@@ -34348,14 +35924,19 @@ export class PrimaService {
               ...a,
               status: 'approved',
               approved: { by: user.name, byId: user.id, at, note: text, version: a.version, hash: a.hash },
-              // Posted by itself once each channel is connected (Fauzan, 5 Nov 2026); held until then.
+              // Posted by itself on each connected page right after this approval (Fauzan, 5 Nov and 2 Dec 2026); a
+              // channel with no posting service or no keys waits here for Post on and a link recorded by hand.
               outbox: a.channels.map((channel) => ({ channel, status: 'waiting_connection' as const, version: a.version, hash: a.hash, at, link: null })),
               history: [...a.history, event('approve', a.version, text)],
             }
           : { ...a, status: 'draft', approved: null, outbox: [], history: [...a.history, event('return', a.version, text)] };
       summary =
         action === 'approve'
-          ? `approved (version ${a.version}): ${text}. Queued to post by itself on ${a.channels.join(', ')} once connected; no channel is connected, so nothing was posted.`
+          ? `approved (version ${a.version}): ${text}. ${
+              this.jobAdPublisher.mode === 'live' && a.channels.some((c) => this.jobAdPublisher.connected(c, v.companyId))
+                ? `Sending by itself to ${a.channels.filter((c) => this.jobAdPublisher.connected(c, v.companyId)).join(', ')}.`
+                : `Queued for ${a.channels.join(', ')}; no page is connected, so nothing was posted.`
+            }`
           : `sent back: ${text}`;
     } else if (action === 'record_posted' && view.canAdvertRecord && a) {
       const channel = String(input.channel ?? '');
@@ -34368,20 +35949,27 @@ export class PrimaService {
         if (where.length < 3 || where.length > 120) throw new BadRequest('Say where it was posted, for example the WhatsApp group or the office notice board.');
         if (findIcNumbers(where).length || findMobileNumbers(where).length) throw new BadRequest('Name the place, not a phone or IC number.');
         entry = { channel: channel as keyof typeof NO_LINK, link: null, where, photo: null, by: user.name, byId: user.id, at, version: a.version };
-        said = `${NO_LINK[channel as keyof typeof NO_LINK]}: ${where} (no link; recorded by HR, not checked by Prima)`;
+        said = `${NO_LINK[channel as keyof typeof NO_LINK]}: ${where} (no link; recorded by ${user.name}, not checked by Prima)`;
       } else {
         if (!a.channels.includes(channel as never)) throw new BadRequest('Record only a channel the approval covers.');
         const link = String(input.link ?? '').trim();
         if (link.length > 300 || !advertLinkMatches(channel as VacancyAdvert['channels'][number], link)) throw new BadRequest(`Give the https link to the post on ${channel}.`);
         entry = { channel: channel as VacancyAdvert['channels'][number], link, by: user.name, byId: user.id, at, version: a.version };
-        said = `${channel}: ${link} (recorded by HR, not checked by Prima)`;
+        said = `${channel}: ${link} (recorded by ${user.name}, not checked by Prima)`;
       }
-      next = { ...a, manualPosts: [...a.manualPosts, entry], history: [...a.history, event('record_posted', a.version, said)] };
-      summary = `HR recorded a post made by hand: ${said}`;
+      // The link found for a page that gave no clear answer settles that line, so it is never sent twice (recheck round 2).
+      const outbox = (a.outbox ?? []).map((o) =>
+        o.channel === entry.channel && o.version === a.version && o.status !== 'posted' ? { ...o, status: 'posted' as const, link: entry.link ?? null, at, error: null } : o,
+      );
+      next = { ...a, outbox, manualPosts: [...a.manualPosts, entry], history: [...a.history, event('record_posted', a.version, said)] };
+      summary = `${this.keepsHr(user) ? 'HR' : 'The company head'} recorded a post made by hand: ${said}`;
     } else if (action === 'withdraw' && view.canAdvertWithdraw && a) {
       const text = requireApprovalReason(input.note, 'withdraw it');
-      next = { ...a, status: 'withdrawn', outbox: (a.outbox ?? []).filter((o) => o.status === 'posted'), history: [...a.history, event('withdraw', a.version, text)] };
-      summary = `withdrawn: ${text}${a.manualPosts.length ? ' (take down the posts made by hand)' : ''}`;
+      // A line still sending or with no clear answer is kept: the post may be on the page and must be checked and taken down.
+      const keep = (a.outbox ?? []).filter((o) => o.status === 'posted' || o.status === 'sending' || o.status === 'unknown');
+      const unsure = keep.filter((o) => o.status !== 'posted').map((o) => o.channel);
+      next = { ...a, status: 'withdrawn', outbox: keep, history: [...a.history, event('withdraw', a.version, text)] };
+      summary = `withdrawn: ${text}${a.manualPosts.length ? ' (take down the posts made by hand)' : ''}${unsure.length ? ` (check ${unsure.join(' and ')} and take it down if it is there)` : ''}`;
     } else {
       throw new BadRequest(
         (action === 'approve' || action === 'return') && (a?.writtenById === user.id || (a?.writers ?? []).includes(user.id)) ? 'Someone else approves the wording you wrote.' : 'You cannot do that on this job post now.',
@@ -34403,7 +35991,102 @@ export class PrimaService {
       await tx.update('vacancies', id, { advert: next });
       await tx.audit({ at, actor: user.name, companyId: v.companyId === GROUP_EMPLOYER_ID ? null : v.companyId, action: `hr.advert_${action}`, entity: 'vacancy', entityId: id, summary: `Job post for ${v.title}: ${summary}` });
     });
+    // An approved post goes out by itself on every connected page (Fauzan, 2 Dec 2026: "Switch on").
+    if (action === 'approve' && next.status === 'approved' && this.jobAdPublisher.mode === 'live' && next.channels.some((c) => this.jobAdPublisher.connected(c, v.companyId)))
+      return this.sendJobAds(user, id, next.version);
     return (await this.store.get('vacancies', id))!;
+  }
+
+  /**
+   * Sends an approved job post to each connected Facebook or LinkedIn page not yet posted (Fauzan, 2 Dec 2026). Only
+   * the exact approved wording goes out; a page already posted is never posted again. The link the channel gives back
+   * is the only proof Prima records; a failure is kept with a short reason and can be sent again.
+   */
+  async sendJobAds(user: User, id: Id, version?: number, checked = false, onlyChannel?: string) {
+    const view = (await this.vacancies(user)).rows.find((r) => r.id === id);
+    if (!view) throw new NotFound('Vacancy');
+    if (!view.canAdvertSend) throw new BadRequest('Nothing to send on this job post now.');
+    const at = this.now();
+    // Step 1, committed before any page is called: mark each line being sent, so a second press, a retry or a failure
+    // later on never posts the same wording twice.
+    const claimed = await this.store.transaction(async (tx) => {
+      await tx.lock?.('vacancies', id);
+      const v = await tx.get('vacancies', id);
+      const a = v?.advert ?? null;
+      if (
+        !v ||
+        !a ||
+        v.status !== 'open' ||
+        a.status !== 'approved' ||
+        (version !== undefined && a.version !== version) ||
+        a.approved?.hash !== a.hash ||
+        advertHash(a.text, a.channels, a.closingDate, a.applyHow) !== a.hash
+      )
+        throw new BadRequest('The post changed since you opened it. Reload and look again.');
+      const out = [...(a.outbox ?? [])];
+      const take: number[] = [];
+      for (let i = 0; i < out.length; i++) {
+        const o = out[i];
+        if (o.version !== a.version || o.hash !== a.hash || !this.jobAdPublisher.connected(o.channel, v.companyId)) continue;
+        if (!jobAdLineSendable(o, at, checked && (!onlyChannel || o.channel === onlyChannel))) continue;
+        out[i] = { ...o, status: 'sending', at, error: null };
+        take.push(i);
+      }
+      if (!take.length) {
+        const unsure = out.filter((o) => o.version === a.version && (o.status === 'unknown' || o.status === 'sending')).map((o) => o.channel);
+        if (unsure.length && !checked) throw new BadRequest(`Check ${unsure.join(' and ')} first: if the post is there, record its link; if not, press Not on the page, send again.`);
+        if (checked) throw new BadRequest('That page is still being sent. Wait 10 minutes, check the page, then try again.');
+        return null;
+      }
+      await tx.update('vacancies', id, { advert: { ...a, outbox: out } });
+      return { v, a: { ...a, outbox: out }, take };
+    });
+    if (!claimed) return (await this.store.get('vacancies', id))!;
+    // Step 2: call each page outside the database.
+    const results: { i: number; status: 'posted' | 'failed' | 'unknown'; link: string | null; error: string | null }[] = [];
+    for (const i of claimed.take) {
+      const o = claimed.a.outbox[i];
+      try {
+        const r = await this.jobAdPublisher.publish(o.channel, claimed.v.companyId, claimed.a.text);
+        results.push({ i, status: 'posted', link: r.link, error: null });
+      } catch (e) {
+        const why = String((e as Error)?.message ?? e).slice(0, 200);
+        // Only a clear refusal from the page is "not posted"; a timeout or lost answer may have gone out.
+        results.push({ i, status: (e as { refused?: boolean })?.refused ? 'failed' : 'unknown', link: null, error: why });
+      }
+    }
+    // Step 3: record what each page answered.
+    const done = this.now();
+    return this.store.transaction(async (tx) => {
+      await tx.lock?.('vacancies', id);
+      const v = (await tx.get('vacancies', id))!;
+      const a = v.advert!;
+      const out = [...(a.outbox ?? [])];
+      const said: string[] = [];
+      for (const r of results) {
+        const sent = claimed.a.outbox[r.i];
+        const k = out.findIndex((o) => o.channel === sent.channel && o.version === sent.version && o.status === 'sending');
+        if (k < 0) {
+          // The post was withdrawn or redrafted while the page was called: keep its answer so it can be taken down.
+          said.push(r.status === 'posted' ? `${sent.channel}: ${r.link} (went out after the post changed; take it down)` : `${sent.channel}: ${r.status} after the post changed (${r.error ?? ''}); check the page`);
+          continue;
+        }
+        out[k] = { ...out[k], status: r.status, at: done, link: r.link, error: r.error };
+        said.push(r.status === 'posted' ? `${sent.channel}: ${r.link}` : r.status === 'failed' ? `${sent.channel}: not posted (${r.error})` : `${sent.channel}: no clear answer (${r.error}); check the page`);
+      }
+      const next: VacancyAdvert = { ...a, outbox: out, history: [...a.history, { at: done, by: user.name, byId: user.id, action: 'auto_post', version: a.version, note: said.join('; ') }] };
+      await tx.update('vacancies', id, { advert: next });
+      await tx.audit({
+        at: done,
+        actor: user.name,
+        companyId: v.companyId === GROUP_EMPLOYER_ID ? null : v.companyId,
+        action: 'hr.advert_auto_post',
+        entity: 'vacancy',
+        entityId: id,
+        summary: `Job post for ${v.title} sent by Prima (version ${a.version}): ${said.join('; ')}`,
+      });
+      return { ...v, advert: next };
+    });
   }
 
   // ---------- Applicants for vacancies (Fauzan, 5 Nov 2026: build the applicant list; HR only) ----------
@@ -34815,8 +36498,8 @@ export class PrimaService {
    * has come it is applied in the same unit, otherwise it waits as approved and nothing on the staff record changes until
    * that date (Arisha main review, 3 Nov 2026).
    */
-  async staffMovementStep(user: User, id: Id, approve: boolean, note: string) {
-    const text = requireApprovalReason(note, approve ? 'approve' : 'refuse');
+  async staffMovementStep(user: User, id: Id, approve: boolean, note: string, onBehalf?: BoardOnBehalf) {
+    const text = requireApprovalReason(onBehalf && typeof onBehalf.note === 'string' && onBehalf.note.trim().length >= 3 ? onBehalf.note : note, approve ? 'approve' : 'refuse');
     const at = this.now();
     const today = this.today();
     return this.store.transaction(async (tx) => {
@@ -34824,9 +36507,18 @@ export class PrimaService {
       const m = await tx.get('staffMovements', id);
       if (!m) throw new NotFound('Staff movement');
       const role = this.moveNext(m);
-      const can = this.moveCan(user, m);
+      let can = this.moveCan(user, m);
+      // Batch 2 (Fauzan, 1 Dec 2026): the CoS, the Deputy or HR records the Vice Chairman's answer; never the preparer,
+      // the person moved, or anyone who took a step on this movement.
+      let rec: BoardRecord | null = null;
+      if (role === 'vice_chairman' && onBehalf && !isBoardMember(user, 'vice_chairman')) {
+        if (user.id === m.preparedById || (!!user.personId && user.personId === m.personId) || m.steps.some((x) => x.byId === user.id))
+          throw new BadRequest('You prepared this movement or took a step on it, so someone else records the Vice Chairman\'s answer.');
+        rec = boardAnswer(user, ['vice_chairman'], onBehalf, today, m.steps.at(-1)?.at ?? m.preparedAt, '(the Vice Chairman consents)');
+        can = { ok: true, standIn: false };
+      }
       if (!role || !can.ok) throw new BadRequest(m.status !== 'waiting' ? 'This movement is already finished.' : 'This step is not yours to take.');
-      const step: StaffMovementStep = { role, approve, by: user.name, byId: user.id, at, note: text, ...(can.standIn ? { standIn: true } : {}) };
+      const step: StaffMovementStep = { role, approve, by: boardBy(user, rec), byId: user.id, at, note: text, ...(can.standIn ? { standIn: true } : {}), ...(rec ? { recorded: rec } : {}) };
       const steps = [...m.steps, step];
       const last = approve && steps.length === PrimaService.MOVE_STEPS[m.kind].length;
       // Only the last step reads the staff record (a receiving company head never sees the other company's rows).
@@ -35318,14 +37010,31 @@ export class PrimaService {
             .slice(0, 4)
             .map((f) => `${f.kind}${f.name ? ` ${f.name}` : ` ${f.companyName}`} by ${f.latestBy}`)
             .join(', '),
-          go: { view: 'hr' },
+          go: { view: 'hr', anchor: 'hr-joinleave' },
         });
       if (b.probations.length)
-        items.push({ tone: b.probations.some((x) => x.overdue) ? 'crit' : 'warn', tag: 'Probation', title: `${b.probations.length} probation${b.probations.length === 1 ? '' : 's'} to confirm or extend`, detail: b.probations.map((x) => `${x.name} (${x.endsOn})`).join(', '), go: { view: 'hr' } });
+        items.push({ tone: b.probations.some((x) => x.overdue) ? 'crit' : 'warn', tag: 'Probation', title: `${b.probations.length} probation${b.probations.length === 1 ? '' : 's'} to confirm or extend`, detail: b.probations.map((x) => `${x.name} (${x.endsOn})`).join(', '), go: { view: 'hr', anchor: 'hr-joinleave' } });
       if (b.retirements.length)
-        items.push({ tone: 'warn', tag: 'Retirement', title: `${b.retirements.length} staff at or near 60`, detail: b.retirements.map((x) => `${x.name} (${x.age})`).join(', '), go: { view: 'hr' } });
+        items.push({ tone: 'warn', tag: 'Retirement', title: `${b.retirements.length} staff at or near 60`, detail: b.retirements.map((x) => `${x.name} (${x.age})`).join(', '), go: { view: 'hr', anchor: 'hr-joinleave' } });
+      // Audit fix H5 (1 Dec 2026): leavers whose last day is near or past with parts still open, as one line.
+      const lc = await this.leaverCases(user).catch(() => null);
+      const due = (lc?.rows ?? []).filter((r) => r.open && r.lastDayOn <= addDays(today, 14));
+      if (due.length)
+        items.push({
+          tone: due.some((r) => r.lastDayOn < today) ? 'crit' : 'warn',
+          tag: 'Leavers',
+          title: `${due.length} leaver${due.length === 1 ? '' : 's'} with parts still open`,
+          detail: due.slice(0, 3).map((r) => `${r.name} (last day ${r.lastDayOn}, ${r.open} open)`).join(', '),
+          go: { view: 'hr', anchor: 'hr-leavers' },
+        });
+      // Audit fix batch 2: steps waiting for the Chairman or the Vice Chairman, for the people who record their answers.
+      if (vcRecorder(user)) {
+        const ba = (await this.boardAnswersWaiting(user).catch(() => null))?.items.filter((x) => x.mine) ?? [];
+        if (ba.length)
+          items.push({ tone: 'warn', tag: 'Board answers', title: `${ba.length} step${ba.length === 1 ? '' : 's'} waiting for the Chairman or the Vice Chairman`, detail: ba.slice(0, 3).map((x) => x.title).join(', '), go: { view: 'hr', anchor: 'hr-board-answers' } });
+      }
       for (const p of b.maternityGuard)
-        items.push({ tone: 'crit', tag: 'Termination check', title: `${p.name}: termination around maternity leave`, detail: 'Employment Act s.41A: only for misconduct, wilful breach or closure. Check before the last day.', go: { view: 'hr' } });
+        items.push({ tone: 'crit', tag: 'Termination check', title: `${p.name}: termination around maternity leave`, detail: 'Employment Act s.41A: only for misconduct, wilful breach or closure. Check before the last day.', go: { view: 'hr', anchor: 'hr-joinleave' } });
     }
     if ((user.opsTier === 'ceo' || user.role === 'company_manager' || isHrDirector(user)) && !user.integration) {
       const v = await this.vacancies(user).catch(() => null);
@@ -35340,7 +37049,7 @@ export class PrimaService {
           tone: 'warn',
           tag: 'Job post',
           title: `${r.companyName}: job post for ${r.title} to check${r.approvingAsBackup ? ' (as backup)' : ''}`,
-          detail: 'Read the wording, then approve or send it back. Nothing is posted: no social media account is connected yet.',
+          detail: 'Read the wording, then approve or send it back. Once approved, Prima posts it to the pages the company has connected.',
           go: { view: user.opsTier === 'om' || user.opsTier === 'regional' ? 'ops' : 'hr' },
         });
     }
@@ -35358,7 +37067,7 @@ export class PrimaService {
     if (!user.integration && (this.keepsHr(user) || isHrDirector(user) || user.opsTier === 'ceo' || vcConsents(user) || user.role === 'company_manager')) {
       const mv = await this.staffMovements(user).catch(() => null);
       for (const r of mv?.rows.filter((x) => x.canAct) ?? [])
-        items.push({ tone: 'warn', tag: 'Staff movement', title: `${r.personName}: ${r.kind} to ${r.kind === 'promotion' ? 'approve' : `${r.toName}`}${r.standIn ? ' (standing in)' : ''}`, detail: r.reason, go: { view: user.role === 'company_manager' ? 'company' : 'hr' } });
+        items.push({ tone: 'warn', tag: 'Staff movement', title: `${r.personName}: ${r.kind} to ${r.kind === 'promotion' ? 'approve' : `${r.toName}`}${r.standIn ? ' (standing in)' : ''}`, detail: r.reason, go: { view: user.role === 'company_manager' ? 'company' : 'hr', anchor: 'hr-movement' } });
       const due = mv?.rows.filter((x) => x.canApply) ?? [];
       if (due.length)
         items.push({
@@ -35366,7 +37075,7 @@ export class PrimaService {
           tag: 'Staff movement',
           title: `${due.length} approved movement${due.length === 1 ? '' : 's'} to apply today`,
           detail: due.map((x) => `${x.personName} (${x.kind}, from ${x.effectiveOn})${x.applyError ? `: last try failed, ${x.applyError.message}` : ''}`).join('; '),
-          go: { view: 'hr' },
+          go: { view: 'hr', anchor: 'hr-movement' },
         });
     }
     return items;
@@ -35643,15 +37352,15 @@ export class PrimaService {
     // Appeals the user may decide (IWAY finding, Fauzan 6 Nov 2026).
     const toDecide = b.rows.filter((x) => x.appeal.canDecide);
     if (toDecide.length)
-      items.push({ tone: 'warn', tag: 'Appeal', title: `${toDecide.length} staff appeal${toDecide.length === 1 ? '' : 's'} to decide`, detail: toDecide.map((x) => (x.confidential ? 'Confidential case' : (x.person?.name ?? ''))).join(', '), go: { view: 'hr' } });
+      items.push({ tone: 'warn', tag: 'Appeal', title: `${toDecide.length} staff appeal${toDecide.length === 1 ? '' : 's'} to decide`, detail: toDecide.map((x) => (x.confidential ? 'Confidential case' : (x.person?.name ?? ''))).join(', '), go: { view: 'hr', anchor: 'hr-appeals' } });
     const guardAppeals = (await this.disciplineAppeals(user)).rows.filter((x) => x.canDecideAppeal);
     if (guardAppeals.length)
-      items.push({ tone: 'warn', tag: 'Appeal', title: `${guardAppeals.length} guard discipline appeal${guardAppeals.length === 1 ? '' : 's'} to decide`, detail: guardAppeals.map((x) => `${x.personName} (${x.label})`).join(', '), go: { view: 'hr' } });
+      items.push({ tone: 'warn', tag: 'Appeal', title: `${guardAppeals.length} guard discipline appeal${guardAppeals.length === 1 ? '' : 's'} to decide`, detail: guardAppeals.map((x) => `${x.personName} (${x.label})`).join(', '), go: { view: 'hr', anchor: 'hr-appeals' } });
     if (!this.keepsHr(user)) return items;
     for (const c of b.rows.filter((x) => x.status === 'open' && x.shAnswerBy && x.shAnswerBy <= addDays(today, 7)))
-      items.push({ tone: 'crit', tag: 'HR case', title: `Sexual harassment complaint: inquire or answer in writing by ${c.shAnswerBy}`, detail: 'Confidential. Employment Act Part XVA.', go: { view: 'hr' } });
+      items.push({ tone: 'crit', tag: 'HR case', title: `Sexual harassment complaint: inquire or answer in writing by ${c.shAnswerBy}`, detail: 'Confidential. Employment Act Part XVA.', go: { view: 'hr', anchor: 'hr-cases' } });
     const overdue = b.rows.filter((x) => x.status === 'open' && x.replyOverdue);
-    if (overdue.length) items.push({ tone: 'warn', tag: 'HR case', title: `${overdue.length} show-cause repl${overdue.length === 1 ? 'y' : 'ies'} overdue`, detail: overdue.map((x) => x.person?.name ?? '').join(', '), go: { view: 'hr' } });
+    if (overdue.length) items.push({ tone: 'warn', tag: 'HR case', title: `${overdue.length} show-cause repl${overdue.length === 1 ? 'y' : 'ies'} overdue`, detail: overdue.map((x) => x.person?.name ?? '').join(', '), go: { view: 'hr', anchor: 'hr-cases' } });
     return items;
   }
 
@@ -35847,12 +37556,12 @@ export class PrimaService {
           tag: 'DOSH',
           title: `${r.companyName}: ${i.form} for ${OSH_INCIDENT_LABEL[i.incident].toLowerCase()} of ${i.occurredOn} by ${i.reportBy}${i.late ? ' (late)' : ''}`,
           detail: i.serious ? 'Death or serious injury: tell DOSH at once by the quickest means, then send the form.' : i.description.slice(0, 120),
-          go: { view: 'hr' },
+          go: { view: 'hr', anchor: 'hr-osh' },
         });
     const noCoord = b.rows.filter((r) => r.canAppoint && r.needsCoordinator);
-    if (noCoord.length) items.push({ tone: 'warn', tag: 'OSH', title: `${noCoord.length} employer${noCoord.length === 1 ? '' : 's'} without an OSH coordinator`, detail: noCoord.map((r) => r.companyName).slice(0, 5).join(', '), go: { view: 'hr' } });
+    if (noCoord.length) items.push({ tone: 'warn', tag: 'OSH', title: `${noCoord.length} employer${noCoord.length === 1 ? '' : 's'} without an OSH coordinator`, detail: noCoord.map((r) => r.companyName).slice(0, 5).join(', '), go: { view: 'hr', anchor: 'hr-osh' } });
     const due = keep.filter((r) => r.assessments.some((a) => a.nextReviewOn <= addDays(today, 30)));
-    if (due.length) items.push({ tone: due.some((r) => r.assessments.some((a) => a.overdue)) ? 'crit' : 'warn', tag: 'OSH', title: `Office risk assessment to review at ${due.length} employer${due.length === 1 ? '' : 's'}`, detail: due.map((r) => r.companyName).slice(0, 5).join(', '), go: { view: 'hr' } });
+    if (due.length) items.push({ tone: due.some((r) => r.assessments.some((a) => a.overdue)) ? 'crit' : 'warn', tag: 'OSH', title: `Office risk assessment to review at ${due.length} employer${due.length === 1 ? '' : 's'}`, detail: due.map((r) => r.companyName).slice(0, 5).join(', '), go: { view: 'hr', anchor: 'hr-osh' } });
     return items;
   }
 
@@ -36691,13 +38400,13 @@ export class PrimaService {
     if (user.role === 'supervisor' || user.role === 'company_manager' || (user.role === 'pwvsb_officer' && user.department === 'operations')) {
       const pol = await this.hrPolicies(user);
       const n = pol.rows.reduce((s, r) => s + r.briefableCount, 0);
-      if (n) items.push({ tone: 'info', tag: 'Policy', title: `${n} guard acknowledgement${n === 1 ? '' : 's'} to record at a briefing`, detail: pol.rows.filter((r) => r.briefableCount).map((r) => r.title).join(', '), go: { view: 'mine' } });
+      if (n) items.push({ tone: 'info', tag: 'Policy', title: `${n} guard acknowledgement${n === 1 ? '' : 's'} to record at a briefing`, detail: pol.rows.filter((r) => r.briefableCount).map((r) => r.title).join(', '), go: { view: 'mine', anchor: 'hr-policies' } });
     }
     const a = await this.appraisals(user);
-    for (const r of a.rows.filter((x) => x.canRate)) items.push({ tone: 'warn', tag: 'Appraisal', title: `Rate ${r.name}'s ${r.year} appraisal`, detail: 'HR named you as the appraiser.', go: { view: 'staffclock' } });
-    for (const r of a.rows.filter((x) => x.canComment)) items.push({ tone: 'warn', tag: 'Appraisal', title: `Your ${r.year} appraisal is ready to read`, detail: 'You may add your own comment.', go: { view: 'staffclock' } });
+    for (const r of a.rows.filter((x) => x.canRate)) items.push({ tone: 'warn', tag: 'Appraisal', title: `Rate ${r.name}'s ${r.year} appraisal`, detail: 'HR named you as the appraiser.', go: { view: 'staffclock', anchor: 'hr-appraisals' } });
+    for (const r of a.rows.filter((x) => x.canComment)) items.push({ tone: 'warn', tag: 'Appraisal', title: `Your ${r.year} appraisal is ready to read`, detail: 'You may add your own comment.', go: { view: 'staffclock', anchor: 'hr-appraisals' } });
     const close = a.rows.filter((x) => x.canClose);
-    if (close.length) items.push({ tone: 'info', tag: 'Appraisal', title: `${close.length} appraisal${close.length === 1 ? '' : 's'} to close`, detail: close.map((x) => x.name).join(', '), go: { view: 'hr' } });
+    if (close.length) items.push({ tone: 'info', tag: 'Appraisal', title: `${close.length} appraisal${close.length === 1 ? '' : 's'} to close`, detail: close.map((x) => x.name).join(', '), go: { view: 'hr', anchor: 'hr-appraisals' } });
     return items;
   }
 
@@ -36831,6 +38540,7 @@ export class PrimaService {
     // company but may not read the staff record of a company it has no grant for (the company wall), so the name came
     // back as the record id. The sign-in account (no wall) carries the same name.
     const accounts = new Map((await this.store.list('users', { id: [...new Set(faces.map((f) => f.userId))] })).map((u) => [u.id, u]));
+    const mine = tenantCompanyIds(user, await this.grants(), this.today());
     const row = (f: StaffFace) => {
       const p = people.get(f.personId);
       return {
@@ -36845,6 +38555,9 @@ export class PrimaService {
         decidedAt: f.decidedAt,
         note: f.note,
         own: f.personId === user.personId,
+        // A face of a company this post has no access to (a guard of one company, for central HR): shown, but the
+        // decision is written to that company's record, so only someone with access to it decides (staging, 1 Dec 2026).
+        canDecide: mine.includes(f.companyId),
         photo: f.status === 'pending' ? f.photo : null,
       };
     };
@@ -36854,12 +38567,19 @@ export class PrimaService {
     };
   }
 
+  /** The face's company must be one the database lets this post write to: the decision and its audit line are written there. */
+  private async faceCompanyOk(user: User, f: StaffFace) {
+    if (!tenantCompanyIds(user, await this.grants(), this.today()).includes(f.companyId))
+      throw new BadRequest(`This face belongs to company ${f.companyId}, which your post has no access to. Someone with access to that company decides it: the HR Director (CoS or DCoS), or ask for access to that company in Accounts and Access.`);
+  }
+
   /** HR approves or refuses a registered face, always with a comment. Nobody decides their own. */
   async decideFace(user: User, personId: Id, approve: boolean, note: string) {
     if (!this.reviewsFaces(user)) throw new AccessDenied('hr.monitor', '(registered faces)');
     if (personId === user.personId) throw new BadRequest('Someone else in HR approves your own face.');
     const f = await this.store.get('staffFaces', personId);
     if (!f || f.status !== 'pending') throw new BadRequest('There is no face waiting for approval for this person.');
+    await this.faceCompanyOk(user, f);
     const text = requireApprovalReason(note, approve ? 'approve' : 'refuse');
     const at = this.now();
     const person = await this.store.get('people', personId);
@@ -36887,6 +38607,7 @@ export class PrimaService {
     if (!this.reviewsFaces(user)) throw new AccessDenied('hr.monitor', '(registered faces)');
     const f = await this.store.get('staffFaces', personId);
     if (!f || f.status !== 'approved') throw new BadRequest('This person has no approved face.');
+    await this.faceCompanyOk(user, f);
     const text = requireApprovalReason(note, 'remove it');
     const at = this.now();
     const auditCo = (await this.visibleCompanyIdsOf(user)).includes(f.companyId) ? f.companyId : null; // P133, as decideFace
@@ -37475,7 +39196,7 @@ export class PrimaService {
       tag: 'Staff leave',
       title: `${r.person.name}: ${LEAVE_LABEL[r.request.kind].toLowerCase()} to consent`,
       detail: `${r.companyName} · approved by HR (${r.hrApproval?.by ?? 'HR'})`,
-      go: { view: 'hr', companyId: r.request.companyId },
+      go: { view: 'hr', anchor: 'hr-leave', companyId: r.request.companyId },
     }));
     if (pay.length)
       items.push({
@@ -37483,7 +39204,7 @@ export class PrimaService {
         tag: 'Salary',
         title: `${pay.length} salary amount${pay.length === 1 ? '' : 's'} to consent`,
         detail: pay.map((r) => `${r.person?.name ?? r.change.personId} to RM${r.change.to}`).join(', '),
-        go: { view: 'hr' },
+        go: { view: 'hr', anchor: 'hr-pay' },
       });
     return items;
   }
@@ -37508,7 +39229,7 @@ export class PrimaService {
         tag: 'Vice Chairman consent',
         title: `${r.person.name}: record the Vice Chairman's answer on ${LEAVE_LABEL[r.request.kind].toLowerCase()}`,
         detail: `${r.companyName} · from ${r.request.from} · approved by HR (${r.hrApproval?.by ?? 'HR'}). Ask him by message or call, then upload his answer.`,
-        go: { view: 'hr', companyId: r.request.companyId },
+        go: { view: 'hr', anchor: 'hr-leave', companyId: r.request.companyId },
       };
     });
     if (pay.length) {
@@ -37518,7 +39239,7 @@ export class PrimaService {
         tag: 'Vice Chairman consent',
         title: `${pay.length} salary amount${pay.length === 1 ? '' : 's'}: record the Vice Chairman's answer`,
         detail: pay.map((r) => `${r.person?.name ?? r.change.personId} to RM${r.change.to}`).join(', '),
-        go: { view: 'hr' },
+        go: { view: 'hr', anchor: 'hr-pay' },
       });
     }
     // B2: the HR Administrator follows staff leave that has moved up past HR (the HR Director's step and above).
@@ -37530,7 +39251,7 @@ export class PrimaService {
           tag: 'Staff leave',
           title: `${up.length} staff leave request${up.length === 1 ? '' : 's'} moved up past HR`,
           detail: up.map((r) => `${r.person.name} (with ${r.waitingWith?.label}${r.waitingWith?.person && r.waitingWith.person !== 'Not assigned' ? `: ${r.waitingWith.person}` : ''})`).join(', '),
-          go: { view: 'hr' },
+          go: { view: 'hr', anchor: 'hr-leave' },
         });
     }
     return items;
@@ -37635,13 +39356,28 @@ export class PrimaService {
       if (user.opsTier === 'om') return 'om';
       if (isOpsDirectorUser(user) && (site.sector ?? 'private') === 'private') return 'ops_director';
       if (isOgmUser(user) && site.sector === 'government') return 'ogm';
+      // The Regional OM sees the rosters of the OMs under them, view only (staff walkthrough, 1 Dec 2026).
+      if (user.opsTier === 'regional') return 'view';
     }
     if (cov?.areaSupervisorId && cov.areaSupervisorId === user.id) return 'area_supervisor';
     if (user.department === 'audit' && user.actRole) return 'act';
     if (user.opsTier === 'ceo') return 'ceo';
-    if (user.opsTier === 'coo') return 'coo';
+    if (actsAsCoo(user)) return 'coo';
     if (isGroupLeader(user) || user.role === 'company_manager' || (user.role === 'supervisor' && user.siteIds.includes(site.id))) return 'view';
     return null;
+  }
+
+  /** Sites of a company whose roster the user may open (the Guard roster screen's site list; ACT included). */
+  async rosterSites(user: User, companyId: Id) {
+    await this.company(user, companyId);
+    const sites = await this.store.list('sites', { companyId });
+    const cover = await this.store.list('siteCoverage', { companyId });
+    const out: { id: Id; code: string; name: string }[] = [];
+    for (const site of sites) {
+      const cov = cover.filter((c) => c.siteId === site.id).sort((a, b) => b.effectiveFrom.localeCompare(a.effectiveFrom))[0] ?? null;
+      if (await this.rosterRoleOf(user, site, cov)) out.push({ id: site.id, code: site.code, name: site.name });
+    }
+    return out.sort((a, b) => a.code.localeCompare(b.code));
   }
 
   private rosterPublisher(site: Site): RosterRole {
@@ -37754,9 +39490,9 @@ export class PrimaService {
         decide: role === publisher,
         evidence: role === publisher,
         allowanceVerify: isHrDirector(user),
-        allowanceApprove: user.opsTier === 'coo',
+        allowanceApprove: actsAsCoo(user),
         lumpSumPropose: role === publisher,
-        lumpSumApprove: user.opsTier === 'coo',
+        lumpSumApprove: actsAsCoo(user),
         lumpSumSwitch: user.opsTier === 'ceo',
         actCheck: role === 'act',
         autoRoster: role === 'om',
@@ -37773,7 +39509,8 @@ export class PrimaService {
     if (!documentRef) throw new BadRequest('Give the signed contract or schedule the coverage comes from.');
     const effectiveFrom = String(input.effectiveFrom ?? '');
     if (!/^\d{4}-\d{2}-\d{2}$/.test(effectiveFrom)) throw new BadRequest('Give the date the coverage starts.');
-    const shifts = Array.isArray(input.shifts) ? input.shifts.slice(0, 4).map((s) => ({ code: s.code === 'N' ? ('N' as const) : ('D' as const), start: String(s.start ?? ''), end: String(s.end ?? ''), posts: Math.floor(Number(s.posts)) })) : [];
+    // Any number of shifts a day (gap list fix 3, 3 Dec 2026): D, N or the site's own codes for 3 x 8 h and split shifts.
+    const shifts = Array.isArray(input.shifts) ? input.shifts.slice(0, 9).map((s) => ({ code: String(s.code ?? 'D').trim().toUpperCase().slice(0, 8), start: String(s.start ?? ''), end: String(s.end ?? ''), posts: Math.floor(Number(s.posts)) })) : [];
     const calendar = input.calendar?.kind === 'weekdays' ? { kind: 'weekdays' as const, weekdays: [...new Set((input.calendar.weekdays ?? []).map(Number).filter((n) => n >= 0 && n <= 6))] } : input.calendar?.kind === 'dates' ? { kind: 'dates' as const, dates: (input.calendar.dates ?? []).filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(d)).slice(0, 400) } : { kind: 'every_day' as const };
     const limits = input.clientLimits ?? {};
     const num = (v: unknown) => (v === undefined || v === null || v === '' ? undefined : Number(v));
@@ -37829,7 +39566,7 @@ export class PrimaService {
   }
 
   /** The OM saves the month's draft. A change after publishing is a new version with a reason. */
-  async saveRosterDraft(user: User, siteId: Id, month: string, input: { days: { personId: Id; postId?: Id | null; date: IsoDate; planned: RosterStatus; plannedStart?: IsoDateTime | null; plannedEnd?: IsoDateTime | null }[]; changeReason?: string }) {
+  async saveRosterDraft(user: User, siteId: Id, month: string, input: { days: { personId: Id; postId?: Id | null; date: IsoDate; planned: RosterStatus; plannedStart?: IsoDateTime | null; plannedEnd?: IsoDateTime | null; shiftCode?: string | null }[]; changeReason?: string }) {
     if (!/^\d{4}-\d{2}$/.test(month ?? '')) throw new BadRequest('Give the month as YYYY-MM.');
     const { site, coverage, role } = await this.rosterSite(user, siteId);
     if (role !== 'om') throw new AccessDenied('roster.edit', '(the OM prepares the roster)');
@@ -37846,6 +39583,11 @@ export class PrimaService {
       if (seen.has(k)) throw new BadRequest(`One status per person per day (${d.date} is entered twice).`);
       seen.add(k);
       if (isDuty(d.planned) && (!d.plannedStart || !d.plannedEnd || Number.isNaN(Date.parse(d.plannedStart)) || Date.parse(d.plannedEnd) <= Date.parse(d.plannedStart))) throw new BadRequest(`A duty on ${d.date} needs its start and end.`);
+      // A duty on one of the site's own shifts names it (3 x 8 h, split shifts); D and N need no code.
+      if (d.shiftCode != null && d.shiftCode !== '') {
+        if (!isDuty(d.planned)) throw new BadRequest(`Only a duty has a shift (${d.date}).`);
+        if (!coverage.some((c) => c.shifts.some((s) => s.code === d.shiftCode))) throw new BadRequest(`Shift ${String(d.shiftCode).slice(0, 8)} is not in this site's coverage.`);
+      }
     }
     const at = this.now();
     return this.store.transaction(async (tx) => {
@@ -37870,7 +39612,8 @@ export class PrimaService {
         const sent = new Map(list.filter((x) => x.date < today).map((x) => [key(x), x]));
         for (const [k, x] of sent) {
           const was = before.get(k);
-          const same = was && was.planned === x.planned && (was.plannedStart ?? null) === (isDuty(x.planned) ? (x.plannedStart ?? null) : null) && (was.plannedEnd ?? null) === (isDuty(x.planned) ? (x.plannedEnd ?? null) : null);
+          const code = (y: { planned: RosterStatus; shiftCode?: string | null }) => (isDuty(y.planned) && y.shiftCode && y.shiftCode !== 'D' && y.shiftCode !== 'N' ? y.shiftCode : null);
+          const same = was && was.planned === x.planned && (was.plannedStart ?? null) === (isDuty(x.planned) ? (x.plannedStart ?? null) : null) && (was.plannedEnd ?? null) === (isDuty(x.planned) ? (x.plannedEnd ?? null) : null) && code(was) === code(x);
           if (!same) throw new BadRequest(`${x.date} has passed: past days stay as published. Record what happened as the actual, or propose a correction with evidence.`);
         }
         for (const [k, was] of before) if (!sent.has(k)) throw new BadRequest(`${was.date} has passed: a past day cannot be taken off the roster.`);
@@ -37880,7 +39623,8 @@ export class PrimaService {
       for (const d of list) {
         const id = `rd-${v.id}-${d.personId}-${d.date}`;
         keep.add(id);
-        const line = { personId: d.personId, siteId, postId: d.postId ?? null, date: d.date, planned: d.planned, plannedStart: isDuty(d.planned) ? d.plannedStart! : null, plannedEnd: isDuty(d.planned) ? d.plannedEnd! : null, removed: false };
+        const shiftCode = isDuty(d.planned) && d.shiftCode && d.shiftCode !== 'D' && d.shiftCode !== 'N' ? d.shiftCode : null;
+        const line = { personId: d.personId, siteId, postId: d.postId ?? null, date: d.date, planned: d.planned, plannedStart: isDuty(d.planned) ? d.plannedStart! : null, plannedEnd: isDuty(d.planned) ? d.plannedEnd! : null, shiftCode, removed: false };
         if (existing.has(id)) await tx.update('rosterDays', id, line);
         else await tx.insert('rosterDays', { id, companyId: site.companyId, rosterVersionId: v.id, actual: null, actualById: null, actualCorrection: null, absDecision: null, ...line });
       }
@@ -38107,12 +39851,13 @@ export class PrimaService {
   }
 
   /** Auto-roster proposal (O13): lines for the OM to review on screen. Nothing is saved or published here. */
-  async proposeRosterMonth(user: User, siteId: Id, month: string, input: { pattern: '5on2off' | '6on1off'; personIds: Id[] }) {
+  async proposeRosterMonth(user: User, siteId: Id, month: string, input: { pattern: RosterPattern; personIds: Id[]; teams?: 'fixed' | 'swap_weekly'; teamOf?: Record<Id, string>; restDayOf?: Record<Id, number> }) {
     if (!/^\d{4}-\d{2}$/.test(month ?? '')) throw new BadRequest('Give the month as YYYY-MM.');
     const { site, coverage, role } = await this.rosterSite(user, siteId);
     if (role !== 'om') throw new AccessDenied('roster.edit', '(the OM prepares the roster)');
     if (!coverage.length) throw new BadRequest('Coverage for this site is not set yet (Operations Director / OGM).');
-    if (input?.pattern !== '5on2off' && input?.pattern !== '6on1off') throw new BadRequest('Choose 5 on / 2 off or 6 on / 1 off.');
+    if (!ROSTER_PATTERNS.includes(input?.pattern)) throw new BadRequest('Choose 5 on / 2 off, 6 on / 1 off or 4 on / 2 off.');
+    if (input.teams != null && input.teams !== 'fixed' && input.teams !== 'swap_weekly') throw new BadRequest('Choose fixed teams or swap day and night every week.');
     const people = await this.store.list('people', { companyId: site.companyId });
     const ids = [...new Set(Array.isArray(input.personIds) ? input.personIds : [])].filter((p) => people.some((x) => x.id === p && x.status === 'active'));
     if (!ids.length || ids.length > 200) throw new BadRequest('Choose the guards for this site.');
@@ -38133,7 +39878,13 @@ export class PrimaService {
     for (const l of await this.store.list('leaveRequests', { companyId: site.companyId }))
       if (ids.includes(l.personId) && l.status === 'approved' && l.from <= end && l.to >= start)
         for (const d of monthDates(month)) if (d >= l.from && d <= l.to) unavailable[l.personId] = [...(unavailable[l.personId] ?? []), d];
-    const proposal = proposeRoster({ month, coverage, siteId, personIds: ids, pattern: input.pattern, pastDuties, unavailable });
+    // The OM's own choices, only for the guards picked.
+    const teamOf: Record<Id, string> = {};
+    const codes = new Set(coverage.flatMap((c) => c.shifts.map((s) => s.code)));
+    for (const [p, t] of Object.entries(input.teamOf ?? {})) if (ids.includes(p) && typeof t === 'string' && codes.has(t)) teamOf[p] = t;
+    const restDayOf: Record<Id, number> = {};
+    for (const [p, w] of Object.entries(input.restDayOf ?? {})) if (ids.includes(p) && Number.isInteger(w) && w >= 0 && w <= 6) restDayOf[p] = w;
+    const proposal = proposeRoster({ month, coverage, siteId, personIds: ids, pattern: input.pattern, teams: input.teams ?? 'fixed', teamOf, restDayOf, pastDuties, unavailable });
     const check = checkRoster({ siteId, month, days: proposal.lines.map((l) => ({ ...l, siteId, postId: null, actual: null })), otherDays: [], coverage, people: await this.rosterPeople(site.companyId, ids), normalHoursPerDay: 8, evidence: [] });
     return { ...proposal, findings: check.findings, canPublish: check.canPublish, note: 'A proposal only: review it, change what you need, then save it as a draft.' };
   }
@@ -38170,7 +39921,7 @@ export class PrimaService {
       if (!isHrDirector(user)) throw new AccessDenied('view', '(the HR Director verifies guard allowances)');
       if (a.verifiedById) throw new BadRequest('Already verified.');
     } else {
-      if (user.opsTier !== 'coo') throw new AccessDenied('view', '(the COO approves guard allowances)');
+      if (!actsAsCoo(user)) throw new AccessDenied('view', '(the COO approves guard allowances)');
       if (!a.verifiedById) throw new BadRequest('The HR Director verifies first.');
       if (a.approvedById) throw new BadRequest('Already approved.');
       if (a.verifiedById === user.id) throw new AccessDenied('view', '(verify and approve are two different people)');
@@ -38213,7 +39964,7 @@ export class PrimaService {
     const a = await this.store.get('lumpSumAgreements', id);
     if (!a) throw new NotFound('Agreement');
     assertCan(user, await this.grants(), this.today(), 'view', a.companyId);
-    if (user.opsTier !== 'coo') throw new AccessDenied('view', '(the COO approves the lump-sum target)');
+    if (!actsAsCoo(user)) throw new AccessDenied('view', '(the COO approves the lump-sum target)');
     if (a.proposedById === user.id) throw new AccessDenied('view', '(nobody approves what they proposed)');
     if (a.status !== 'proposed' || a.approvedById) throw new BadRequest('Only a proposed agreement waiting for approval.');
     const text = this.rosterReason(reason, 2);
@@ -38317,7 +40068,7 @@ export class PrimaService {
     // B1 (Fauzan, 11 Nov 2026): each company prepares its own run. A company executive the Company Manager names
     // prepares; an Operations Manager never does.
     if (user.role === 'admin_exec' && user.opsTier !== 'om' && user.opsTier !== 'regional') return 'company';
-    if (user.opsTier === 'coo') return 'coo';
+    if (actsAsCoo(user)) return 'coo';
     if (user.leadership === 'finance_director' || isFinanceStaff(user)) return 'finance';
     // The Director Office collects and submits the list of guards to be paid in cash (Fauzan, 6 Nov 2026).
     if (user.role === 'pwvsb_officer' && user.department === 'director_office') return 'doa';
@@ -38379,7 +40130,7 @@ export class PrimaService {
       if (u.opsTier === 'om' || u.opsTier === 'regional') throw new BadRequest(`${u.name} is an Operations Manager: OMs do not prepare the pay run.`);
       if (u.role !== 'admin_exec' && u.role !== 'company_manager') throw new BadRequest(`${u.name} is not in the company office.`);
     }
-    if (!(await this.guardPayPreparersOn())) throw new BadRequest('Naming who prepares the guard pay run is not installed in this database yet. HR keeps preparing until the CEO installs it.');
+    if (!(await this.guardPayPreparersOn())) throw new BadRequest('Naming who prepares the guard pay run is not switched on yet; HR keeps preparing until then. Ask IT.');
     if (!(await this.store.get('companies', companyId))) throw new NotFound('Company');
     return this.store.transaction(async (tx) => {
       await tx.lock?.('companies', companyId);
@@ -38531,7 +40282,7 @@ export class PrimaService {
     const cashLines = run.lines.filter((l) => l.net > 0 && cashGiven.has(l.personId));
     const unpayable = run.lines.filter((l) => l.net > 0 && problemOf(l) && !cashListed.has(l.personId));
     const undecided = cash.filter((c) => !c.decision);
-    const cashDecider = !user.integration && (user.opsTier === 'coo' || user.opsTier === 'ceo');
+    const cashDecider = !user.integration && (actsAsCoo(user) || user.opsTier === 'ceo');
     const payBy = addDays(periodEnd(run.period), RULES.guardPayroll.value.payByDay);
     const r2 = (n: number) => Math.round(n * 100) / 100;
     // Fauzan, 15 Nov 2026: guards waiting for an absence decision are paid in a later run of the month.
@@ -38649,18 +40400,36 @@ export class PrimaService {
       : [[], []];
     const shiftById = new Map(shifts.map((s) => [s.id, s]));
     const siteById = new Map(sites.map((s) => [s.id, s]));
-    const formulaCache = new Map<Id, { formula: PayFormula; scope: string } | null>();
-    const formulaAt = (siteId: Id) => {
-      if (!formulaCache.has(siteId)) {
+    const formulaCache = new Map<string, { formula: PayFormula; scope: string } | null>();
+    // Gap list, 3 Dec 2026: a formula can be chosen for one guard (their own shift terms) or for a post, before the site.
+    // A guard's post at a site is the post of most of their shifts there this month.
+    const postOf = new Map<string, Id>();
+    {
+      const counts = new Map<string, Map<Id, number>>();
+      for (const sh of shifts) {
+        if (!sh.personId || !sh.postId || sh.date.slice(0, 7) !== period) continue;
+        const k = `${sh.personId}|${sh.siteId}`;
+        const m = counts.get(k) ?? new Map<Id, number>();
+        m.set(sh.postId, (m.get(sh.postId) ?? 0) + 1);
+        counts.set(k, m);
+      }
+      for (const [k, m] of counts) postOf.set(k, [...m.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))[0][0]);
+    }
+    const personal = new Set(uses.filter((u) => u.scope === 'person' || u.scope === 'post').map((u) => u.scope));
+    const formulaFor = (personId: Id | null, siteId: Id) => {
+      const postId = personId ? (postOf.get(`${personId}|${siteId}`) ?? null) : null;
+      const key = `${personal.has('person') ? personId : ''}|${personal.has('post') ? postId : ''}|${siteId}`;
+      if (!formulaCache.has(key)) {
         const s = siteById.get(siteId);
         const b = s ? branches.find((x) => x.id === s.branchId) : undefined;
-        const place: PayPlace = { siteId, companyId, regionId: regionOfState(b?.state ?? company?.state ?? '')?.id ?? null };
+        const place: PayPlace = { personId, postId, siteId, companyId, regionId: regionOfState(b?.state ?? company?.state ?? '')?.id ?? null };
         const use = resolvePayFormulaUse(uses, 'guard_shift', place, period);
         const formula = use?.formulaCode ? payFormulaVersionFor(formulas, use.formulaCode, period) : null;
-        formulaCache.set(siteId, formula ? { formula, scope: PAY_SCOPE_LABEL[use!.scope] } : null);
+        formulaCache.set(key, formula ? { formula, scope: PAY_SCOPE_LABEL[use!.scope] } : null);
       }
-      return formulaCache.get(siteId)!;
+      return formulaCache.get(key)!;
     };
+    const formulaAt = (siteId: Id) => formulaFor(null, siteId);
     const companyRegion = regionOfState(company?.state ?? '')?.id ?? null;
     const formulaFallback = () => {
       const use = resolvePayFormulaUse(uses, 'guard_shift', { companyId, regionId: companyRegion }, period);
@@ -38670,7 +40439,14 @@ export class PrimaService {
     // Attendance in the month, grouped by person.
     const byPerson = new Map<Id, { a: (typeof attendance)[number]; shift?: (typeof shifts)[number]; excused?: { late?: boolean; early?: boolean } }[]>();
     // B1b: a late arrival or early leave the company excused (with its reason and proof) counts as recorded hours.
-    const excusedFu = (await this.store.list('attendanceFollowUps', { companyId })).filter((f) => f.kind === 'EXCUSED' && (f.issue === 'LATE' || f.issue === 'EARLY_LEAVE'));
+    const allFu = await this.store.list('attendanceFollowUps', { companyId });
+    const excusedFu = allFu.filter((f) => f.kind === 'EXCUSED' && (f.issue === 'LATE' || f.issue === 'EARLY_LEAVE'));
+    // Discipline records a penalty may be taken against (Fauzan, 3 Dec 2026): decided, letter uploaded, no open or
+    // successful appeal.
+    const penaltyRecords = new Map<Id, { id: Id; date: IsoDate; step: string; note: string }[]>();
+    for (const f of allFu)
+      if (f.kind === 'DISCIPLINE' && f.personId && f.discipline && f.proofIds?.length && !(f.appeal && !f.appeal.decision) && f.appeal?.decision?.result !== 'overturned')
+        penaltyRecords.set(f.personId, [...(penaltyRecords.get(f.personId) ?? []), { id: f.id, date: f.date, step: f.discipline, note: f.note.slice(0, 80) }]);
     for (const a of attendance) {
       const shift = a.shiftId ? shiftById.get(a.shiftId) : undefined;
       const d = attendanceDate(a, shift);
@@ -38701,7 +40477,7 @@ export class PrimaService {
       const employedDays = monthDays.filter((d) => d >= person.hiredOn && (!left || d <= left)).length;
       // The site's normal working days a month (IKEA 22, default 26) for the daily cut of fixed allowances.
       const rosterSite = rosterData.days.find((d) => d.personId === person.id && d.date.slice(0, 7) === period)?.siteId ?? null;
-      return rosterPayInput({ personId: person.id, month: period, versions: rosterData.versions, days: rosterData.days, attendance, breaks: rosterData.breaks, coverage: rosterData.coverage, allowances: rosterData.allowances, lumpSums: rosterData.lumpSums, armedUntil: rosterData.armedUntil(person.id), employedDays, normalWorkingDays: rosterSite ? formulaAt(rosterSite)?.formula.amounts.normalWorkingDaysPerMonth : undefined, leaveOn: rosterLeaveOn(leaves, person.id), lateCutoff: last && last.stage !== 'draft' ? (last.submitted?.at ?? last.prepared.at) : null }) ?? undefined;
+      return rosterPayInput({ personId: person.id, month: period, versions: rosterData.versions, days: rosterData.days, attendance, breaks: rosterData.breaks, coverage: rosterData.coverage, allowances: rosterData.allowances, lumpSums: rosterData.lumpSums, armedUntil: rosterData.armedUntil(person.id), employedDays, normalWorkingDays: rosterSite ? formulaFor(person.id, rosterSite)?.formula.amounts.normalWorkingDaysPerMonth : undefined, leaveOn: rosterLeaveOn(leaves, person.id), lateCutoff: last && last.stage !== 'draft' ? (last.submitted?.at ?? last.prepared.at) : null }) ?? undefined;
     };
     const siteOver = (siteId: Id) => {
       const o = ctx.sitesOver.find((x) => x.siteId === siteId);
@@ -38718,7 +40494,7 @@ export class PrimaService {
           attendance: byPerson.get(person.id) ?? [],
           leaves,
           holidays,
-          formulaAt,
+          formulaAt: (siteId: Id) => formulaFor(person.id, siteId),
           formulaFallback,
           siteName: (id) => siteById.get(id)?.name ?? id,
           utility,
@@ -38738,7 +40514,11 @@ export class PrimaService {
           payLaw: ctx.payLaw,
           roster: rosterFor(person),
         }),
-      ).map(line => applyArrivalRecovery(line, arrivalRows, period));
+      ).map(line => {
+        const out = applyArrivalRecovery(line, arrivalRows, period);
+        const recs = penaltyRecords.get(out.personId);
+        return recs?.length ? { ...out, penaltyRecords: recs } : out;
+      });
   }
 
   /** What a company's month reads besides attendance: the yearly guard holiday lists, advances, and sites over man-hours. */
@@ -38809,7 +40589,7 @@ export class PrimaService {
   /** HR builds or rebuilds a company's month. Public holidays are entered by HR from the gazette; nothing is assumed. */
   async prepareGuardPay(user: User, companyId: Id, period: string, holidays?: unknown) {
     if (!(await this.guardPayPreparer(user, companyId))) throw new AccessDenied('view', '(the person the Company Manager named prepares this company\'s guard pay run)');
-    if (!(await this.guardPayOn())) throw new BadRequest('The guard pay run is not switched on in this database yet. Ask IT to install the guard pay module after approval.');
+    if (!(await this.guardPayOn())) throw new BadRequest('The guard pay run is not switched on yet. Ask IT.');
     if (!(await this.guardPayEmployers(user)).includes(companyId)) throw new NotFound('Company');
     if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(period)) throw new BadRequest('Give the month as YYYY-MM.');
     const now = this.today().slice(0, 7);
@@ -38865,7 +40645,7 @@ export class PrimaService {
     const main = await this.guardPayRunFor(user, mainRunId);
     if (main.laterOf) throw new BadRequest('Open the company\'s month itself to pay its waiting guards.');
     if (!(await this.guardPayPreparer(user, main.companyId))) throw new AccessDenied('view', '(the person the Company Manager named prepares this company\'s guard pay run)');
-    if (!(await this.guardPayOn())) throw new BadRequest('The guard pay run is not switched on in this database yet.');
+    if (!(await this.guardPayOn())) throw new BadRequest('The guard pay run is not switched on yet. Ask IT.');
     if (main.stage === 'draft') throw new BadRequest('This month is still a draft: recalculate it and the decided guards are paid in it.');
     const later = await this.guardPayLaterRuns(main.companyId, main.id);
     const draft = later.find((r) => r.stage === 'draft') ?? null;
@@ -38901,10 +40681,14 @@ export class PrimaService {
 
   /**
    * The one-off items of a guard pay line, checked (the hand-keyed line and the import use the same rules): each with a
-   * reason and an amount, at most 5, no equipment, advance, loan, fine, deposit, fee or penalty taken, and a uniform only
-   * for a set after the 3rd (it then names the uniform number).
+   * reason and an amount, at most 5, no equipment, advance, loan, fine, deposit or fee taken, a penalty only against the
+   * guard's own decided discipline record (`pen`: whose line it is, the items already on it, and the discipline records
+   * read for the ids given), and a uniform only for a set after the 3rd (it then names the uniform number).
    */
-  private guardPayExtraChecked(items: GuardPayExtra[]): { label: string; amount: number }[] {
+  private guardPayExtraChecked(
+    items: (GuardPayExtra & { disciplineId?: string })[],
+    pen: { personId: Id; kept: { label: string; amount: number }[]; followUps: AttendanceFollowUp[] } = { personId: '', kept: [], followUps: [] },
+  ): { label: string; amount: number }[] {
     const extra = items.map((a) => ({ label: String(a.label ?? '').trim().slice(0, 60), amount: Math.round(Number(a.amount) * 100) / 100 }));
     if (extra.length > 5) throw new BadRequest('At most 5 one-off items on a line.');
     if (extra.some((a) => !a.label || !Number.isFinite(a.amount) || a.amount === 0 || Math.abs(a.amount) > 20000))
@@ -38913,6 +40697,24 @@ export class PrimaService {
     // uniform is paid by the guard. Such a deduction names the uniform number.
     for (const [k, a] of extra.entries()) {
       if (a.amount >= 0) continue;
+      // Penalties (Fauzan, 3 Dec 2026, decision card "Allow penalties"): only against this guard's own decided discipline
+      // record with its signed letter, not overturned or waiting on an appeal; the 50% deduction limit still holds.
+      // EA s.24 allows no penalty deductions from wages, so each one carries a labour law flag for the CEO.
+      const disciplineId = items[k]?.disciplineId ? String(items[k].disciplineId) : null;
+      // A penalty already on the line (checked when it was added) is kept as it is when other items change.
+      if (!disciplineId && /\(discipline record [^)]*\)$/.test(a.label) && pen.kept.some((o) => o.label === a.label && o.amount === a.amount)) continue;
+      if (disciplineId || (/\b(penalt(y|ies)|denda)\b/i.test(a.label) && !/\b(fines?|deposit|cagaran|yuran|fees?|resign\w*|berhenti|leaving|keluar)\b/i.test(a.label))) {
+        const rec = disciplineId ? pen.followUps.find((f) => f.id === disciplineId) : undefined;
+        if (!rec) throw new BadRequest('A penalty needs the guard\'s discipline record: pick it from the discipline list.');
+        if (rec.personId !== pen.personId || rec.kind !== 'DISCIPLINE' || !rec.discipline) throw new BadRequest('That discipline record is not this guard\'s.');
+        if (!rec.proofIds?.length) throw new BadRequest('The discipline record needs the signed letter uploaded before a penalty is taken.');
+        if (rec.appeal && !rec.appeal.decision) throw new BadRequest('The guard\'s appeal against this step is still open. Wait for the HR Director or the CEO to decide.');
+        if (rec.appeal?.decision?.result === 'overturned') throw new BadRequest('This step was overturned on appeal. No penalty can be taken.');
+        if (extra.some((x, j) => j !== k && items[j]?.disciplineId === disciplineId)) throw new BadRequest('One penalty for each discipline record.');
+        const base = a.label.replace(/\s*\(discipline record [^)]*\)$/i, '');
+        extra[k] = { ...a, label: `${/penalt|denda/i.test(base) ? base : `Penalty: ${base}`} (discipline record ${rec.date})`.slice(0, 80) };
+        continue;
+      }
       const no = Number(items[k]?.uniformNo ?? (/uniform no\. ([0-9]+)/i.exec(a.label)?.[1] ?? NaN));
       const isUniform = Number.isFinite(no) || /uniform|seragam|pakaian/i.test(a.label);
       if (/radio|walkie|torch|lampu suluh|baton|cota|equipment|peralatan|bodycam|kasut|boot/i.test(a.label))
@@ -38959,7 +40761,7 @@ export class PrimaService {
   }
 
   /** HR adds one-off pay (with a reason in the label) or enters the PCB from LHDN's calculator, while the month is a draft. */
-  async setGuardPayLine(user: User, runId: Id, personId: Id, patch: { pcb?: number | null; extra?: { label: string; amount: number; uniformNo?: number }[] }) {
+  async setGuardPayLine(user: User, runId: Id, personId: Id, patch: { pcb?: number | null; extra?: { label: string; amount: number; uniformNo?: number; disciplineId?: string }[] }) {
     const run = await this.guardPayRunFor(user, runId);
     if (!(await this.guardPayPreparer(user, run.companyId))) throw new AccessDenied('view', '(the person the Company Manager named prepares this company\'s guard pay run)');
     await this.store.lock?.('guardPayRuns', runId);
@@ -38969,7 +40771,9 @@ export class PrimaService {
     if (!old) throw new NotFound('Pay line');
     const keptOld = this.keptOf(fresh).get(personId)!;
     const pcb = this.guardPayPcbChecked(patch.pcb === undefined ? keptOld.pcb : patch.pcb);
-    const extra = this.guardPayExtraChecked(patch.extra ?? keptOld.extra);
+    // A penalty names the guard's discipline record (Fauzan, 3 Dec 2026): those records are read only when one is given.
+    const followUps = (patch.extra ?? []).some((g) => g?.disciplineId) ? await this.store.list('attendanceFollowUps', { companyId: run.companyId }) : [];
+    const extra = this.guardPayExtraChecked(patch.extra ?? keptOld.extra, { personId, kept: keptOld.extra, followUps });
     const [computed] = await this.guardPayLines(run.companyId, run.period, fresh.holidays.map((h) => h.date), new Map([[personId, { extra, pcb }]]), personId);
     if (!computed) throw new NotFound('Pay line');
     const line = this.guardPayLineFlagged(user, computed, extra);
@@ -39046,7 +40850,7 @@ export class PrimaService {
       const { items, errors } = guardPayImportItems(r);
       p.errors.push(...errors);
       try {
-        p.extra = this.guardPayExtraChecked(mergeGuardPayExtras(was.extra, items));
+        p.extra = this.guardPayExtraChecked(mergeGuardPayExtras(was.extra, items), { personId: p.personId!, kept: was.extra, followUps: [] });
         p.pcb = this.guardPayPcbChecked(r.pcb === undefined || r.pcb === null ? was.pcb : r.pcb);
       } catch (e) {
         if (!(e instanceof BadRequest)) throw e;
@@ -39412,8 +41216,8 @@ export class PrimaService {
       if (reason.length < 3) throw new BadRequest('Give a reason or comment with the decision.');
       if (typeof body.give !== 'boolean' || (cash[i].amount !== line.net || cash[i].approvedSiteId !== line.mainSiteId)) throw new BadRequest('Explicit decision and unchanged wage amount are required.');
       const give = body.give === true;
-      cash[i] = { ...cash[i], decision: { by: user.name, byId: user.id, at, note: reason, give, tier: user.opsTier === 'coo' ? 'coo' : 'ceo' } };
-      summary = `${line.staffNo} cash ${give ? 'given' : 'refused'} by the ${user.opsTier === 'coo' ? 'COO' : 'CEO'}: ${reason}`;
+      cash[i] = { ...cash[i], decision: { by: user.name, byId: user.id, at, note: reason, give, tier: actsAsCoo(user) ? 'coo' : 'ceo' } };
+      summary = `${line.staffNo} cash ${give ? 'given' : 'refused'} by the ${actsAsCoo(user) ? 'COO' : 'CEO'}: ${reason}`;
     } else if (action === 'handout') {
       // The CEO or the COO hands the cash out (Fauzan, 6 Nov 2026), once the month is approved, never on a trial month.
       if (!view.can.handOutCash) throw new AccessDenied('hr.pay', '(only the COO or the CEO hands out cash, once the month is approved)');
@@ -39425,8 +41229,8 @@ export class PrimaService {
       const approvals = [cash[i].decision?.at, run.approved?.at];
       if (approvals.some(t => !t || !Number.isFinite(Date.parse(t)) || Date.parse(t) > Date.parse(at) || on < dateOf(t)))
         throw new BadRequest('The handout date cannot precede the CEO cash approval or payroll approval.');
-      cash[i] = { ...cash[i], handedOut: { by: user.name, byId: user.id, at, note: reason, on, tier: user.opsTier === 'coo' ? 'coo' : 'ceo' } };
-      summary = `${line.staffNo} cash RM${line.net.toFixed(2)} handed out on ${on} by the ${user.opsTier === 'coo' ? 'COO' : 'CEO'}`;
+      cash[i] = { ...cash[i], handedOut: { by: user.name, byId: user.id, at, note: reason, on, tier: actsAsCoo(user) ? 'coo' : 'ceo' } };
+      summary = `${line.staffNo} cash RM${line.net.toFixed(2)} handed out on ${on} by the ${actsAsCoo(user) ? 'COO' : 'CEO'}`;
     } else if (action === 'receipt') {
       // The Director Office collects the guard's signed receipt paper and uploads it as proof.
       if (view.role !== 'doa') throw new AccessDenied('hr.pay', '(only the Director Office uploads cash receipts)');
@@ -39517,7 +41321,7 @@ export class PrimaService {
 
   /** Only the COO approves consent letters, with no CEO stand-in during the pilot (Fauzan, 6 Nov 2026, "COO only"). */
   private consentApprover(user: User): boolean {
-    return !user.integration && user.opsTier === 'coo';
+    return !user.integration && actsAsCoo(user);
   }
 
   /** The COO approves a guard's stamped consent letter with a reason (Fauzan, 6 Nov 2026). */
@@ -39541,7 +41345,7 @@ export class PrimaService {
         action: 'guardpay.consent.approve',
         entity: 'person',
         entityId: personId,
-        summary: `${p.staffNo} consent letter ${c.docRef} (Commissioner for Oaths ${c.oaths.commissioner}) approved by the ${user.opsTier === 'coo' ? 'COO' : 'CEO for the COO (pilot)'}: ${reason}`,
+        summary: `${p.staffNo} consent letter ${c.docRef} (Commissioner for Oaths ${c.oaths.commissioner}) approved by the ${actsAsCoo(user) ? 'COO' : 'CEO for the COO (pilot)'}: ${reason}`,
       });
       return bank;
     });
@@ -39560,7 +41364,7 @@ export class PrimaService {
 
   private statutoryViewer(user: User): boolean {
     if (user.integration) return false;
-    return isGroupLeader(user) || user.opsTier === 'coo' || user.opsTier === 'ceo' || user.department === 'audit' || this.guardPayRoleOf(user) === 'hr' || this.guardPayRoleOf(user) === 'finance';
+    return isGroupLeader(user) || actsAsCoo(user) || user.opsTier === 'ceo' || user.department === 'audit' || this.guardPayRoleOf(user) === 'hr' || this.guardPayRoleOf(user) === 'finance';
   }
 
   /** The statutory settings screen: what is in force this month, the versions, and whether this user may set them. */
@@ -39582,7 +41386,7 @@ export class PrimaService {
   /** The CEO sets the statutory settings from a month (this month or later), with a reason and the law reference. */
   async setStatutory(user: User, body: { effectiveFrom?: string; settings?: StatutorySettings; reason?: string }) {
     if (user.integration || user.opsTier !== 'ceo') throw new AccessDenied('hr.pay', '(only the CEO sets statutory rates)');
-    if (!(await this.guardPayOn())) throw new BadRequest('Statutory settings are not switched on in this database yet (guard pay module not installed).');
+    if (!(await this.guardPayOn())) throw new BadRequest('Statutory settings are not switched on yet. Ask IT.');
     const month = String(body.effectiveFrom ?? '');
     if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) throw new BadRequest('Pick the month the change starts (YYYY-MM).');
     // A month already worked is not changed after the fact: from this month on (the CEO can set last month's while open).
@@ -39667,6 +41471,517 @@ export class PrimaService {
     return p;
   }
 
+  /** One of the set amounts (rule GUARD-ADVANCE: RM200, RM300, RM500 or RM700). */
+  private advanceAmount(raw: unknown): number {
+    const amount = Number(raw);
+    const list = RULES.guardAdvance.value.amounts;
+    if (!list.includes(amount)) throw new BadRequest(`Pick the advance: ${list.map((x) => `RM${x}`).join(', ')}.`);
+    return amount;
+  }
+
+  /** Advances are paid on the 20th (rule GUARD-ADVANCE). */
+  private advancePayOn(period: string): IsoDate {
+    return `${period}-${String(RULES.guardAdvance.value.payDay).padStart(2, '0')}`;
+  }
+
+  /**
+   * Work that waited with nobody told (second workflow recheck, 3 Dec 2026): wage advances, site runbooks, a vacancy for
+   * the company head to sign and a job post a page refused. Each line opens where the work is done.
+   */
+  /**
+   * Leave waiting at the person's own step (recheck round 1, 3 Dec 2026): the company manager's authorise step, HR, the
+   * HR Director, the OM, Regional OM and OD/OGM for guards. The CEO and the Vice Chairman steps have their own lines.
+   */
+  private async leaveWaitingHome(user: User): Promise<HomeItem[]> {
+    if (user.integration || user.role === 'guard' || user.role === 'site_device') return [];
+    const rows = (await this.leaveRequests(user, { waiting: 'me' })).rows.filter((r) => r.canDecide && r.waitingWith && r.waitingWith.level !== 'CEO' && r.waitingWith.level !== 'VC');
+    if (!rows.length) return [];
+    const hr = user.role === 'pwvsb_officer' && (user.department === 'hr' || isHrDirector(user));
+    const groups = new Map<string, typeof rows>();
+    for (const r of rows) {
+      const key = hr ? 'hr' : user.role === 'pwvsb_officer' ? 'ops' : r.request.companyId;
+      groups.set(key, [...(groups.get(key) ?? []), r]);
+    }
+    const today = this.today();
+    return [...groups.entries()].map(([key, rs]) => ({
+      tone: rs.some((r) => r.request.from <= today) ? ('crit' as const) : ('warn' as const),
+      tag: 'Leave',
+      title: `${key !== 'hr' && key !== 'ops' && groups.size > 1 ? `${rs[0].companyName}: ` : ''}${rs.length} leave request${rs.length === 1 ? '' : 's'} waiting for you`,
+      detail: rs.slice(0, 3).map((r) => `${r.person.name}, ${r.request.from}`).join('; ') + (rs.length > 3 ? ` and ${rs.length - 3} more` : ''),
+      go: key === 'hr' ? { view: 'hr' as const, anchor: 'hr-leave' } : key === 'ops' ? { view: 'ops' as const } : { view: 'attendance' as const, tab: 'leave', companyId: key },
+    }));
+  }
+
+  /** Company managers, admin execs and supervisors: leave at their step, IT fixes to confirm, arms, moves, supplies, clocking files. */
+  private async companyWorkLines(user: User): Promise<HomeItem[]> {
+    if (isGroupLeader(user) || !['company_manager', 'admin_exec', 'supervisor'].includes(user.role)) return [];
+    const items: HomeItem[] = [];
+    for (const f of [
+      () => this.leaveWaitingHome(user),
+      () => this.itTicketHome(user),
+      () => this.itPolicies.homeItems(user),
+      () => this.armsPolicy.homeItems(user),
+      () => this.fwMoves.homeItems(user),
+      () => this.siteSupplies.homeItems(user),
+      () => this.clockFiles.homeItems(user),
+      () => this.training.homeItems(user),
+    ])
+      try {
+        items.push(...(await f()));
+      } catch (e) {
+        if (!(e instanceof BadRequest || e instanceof AccessDenied || e instanceof NotFound)) throw e;
+      }
+    return items;
+  }
+
+  /**
+   * Central staff have no Home screen, so their bell (and Teams and email) is where work waiting for them shows
+   * (recheck round 1, 3 Dec 2026: Finance, HR, IT, FWM, Arms Control, the store, Transport and Asset Management were
+   * not told). Every builder checks the person's own role and companies, as on the leaders' Home.
+   */
+  private async centralWorkLines(user: User): Promise<HomeItem[]> {
+    const items: HomeItem[] = [];
+    const add = async (f: () => Promise<HomeItem[]>) => {
+      try {
+        items.push(...(await f()));
+      } catch (e) {
+        if (!(e instanceof BadRequest || e instanceof AccessDenied || e instanceof NotFound)) throw e;
+      }
+    };
+    const fin = finActor(user);
+    if (fin) {
+      await add(() => this.finance.home(user));
+      await add(() => this.financeControls.home(user));
+      await add(() => finPayoutHomeItems(this.financePayouts, this.finance, this.store, user, this.today()));
+      await add(() => this.financeSqlPosting.home(user));
+    }
+    await add(() => this.financeRequests.home(user));
+    await add(() => this.claimNotices(user));
+    for (const f of [
+      () => this.flexHome(user),
+      () => this.hrCaseHome(user),
+      () => this.oshHome(user),
+      () => this.screening.homeItems(user),
+      () => this.hrConsentHome(user),
+      () => this.guardTrainingHome(user),
+      () => this.staffAttendanceHome(user),
+      () => this.guardPayHome(user),
+      () => this.itTicketHome(user),
+      () => this.itPolicies.homeItems(user),
+      () => this.armsPolicy.homeItems(user),
+      () => this.rental.homeItems(user),
+      () => this.officeAm.homeItems(user),
+      () => this.kdn.homeItems(user),
+      () => this.toolbox.homeItems(user),
+      () => this.dutyRegisters.homeItems(user),
+      () => this.clockFiles.homeItems(user),
+      () => this.siteSupplies.homeItems(user),
+      () => this.problems.homeItems(user),
+      () => this.archive.homeItems(user),
+      () => this.dataCleanup.homeItems(user),
+      () => this.integrity.homeItems(user),
+      () => this.pdpaOfficer.homeItems(user),
+      () => this.fwMoves.homeItems(user),
+      () => this.shortStays.homeItems(user),
+      () => this.amExtras.homeItems(user),
+      () => this.amHome(user),
+      () => this.companyFileHome(user),
+      () => this.memoReminderHome(user),
+      () => this.panelHome(user),
+      () => this.adviserHome(user),
+      () => this.delegationHome(user),
+      () => this.renewalHome(user),
+      () => this.registers.homeItems(user),
+      () => this.quality.homeItems(user),
+      () => this.qualityOps.homeItems(user),
+      () => this.payFormulaHome(user),
+      () => this.holidayHome(user),
+      () => this.siteHoursHome(user),
+      () => this.cleaning.closeOutHome(user),
+      () => this.fleetToday(user),
+      () => this.leaveWaitingHome(user),
+      // Recheck round 2: work that reached only leaders' and company Homes.
+      () => this.inventory.homeItems(user),
+      () => this.fwGaps.homeItems(user),
+      () => this.ceoInstructionHome(user),
+      () => this.meetingMemoHome(user),
+      () => this.developmentHome(user),
+      () => this.leaveLapseHome(user),
+      () => this.rbaHome(user),
+      () => this.officeCodeHome(user),
+      () => this.groupHistoryHome(user),
+      () => this.groupMonth.homeItems(user),
+      () => this.siteDeviceHome(user),
+      () => this.omClientSlipHome(user),
+      () => this.training.homeItems(user),
+      () => this.cooWorkHome(user),
+      () => this.postWorkHome(user),
+    ])
+      await add(f);
+    return items;
+  }
+
+  /**
+   * Post map (Fauzan, 3 Dec 2026: "Make sure each post of staff, like fd or team leader or cos or anyone. Have all be
+   * fullly mapped"): steps that wait on a post but had no Home or bell line. FWM staff (papers on the ladder, tasks
+   * the OM reported done), the OM (FWM tasks to do), Arms Control (police help, arms requests), Legal (arms requests at
+   * the legal check), the OM, Regional OM, Operations Director and OGM (cases at their own level), the HR Director and
+   * Finance (pay and salary account changes to verify), the Director Office (watcher finds, tender sites due, briefs
+   * not shared) and the Asset Director (rent letters and payment reversals). Each part the person may not read is left
+   * out.
+   */
+  private async postWorkHome(user: User): Promise<HomeItem[]> {
+    if (user.integration || user.role === 'guard' || user.role === 'site_device') return [];
+    const items: HomeItem[] = [];
+    const add = async (f: () => Promise<HomeItem[]>) => {
+      try {
+        items.push(...(await f()));
+      } catch (e) {
+        if (!(e instanceof BadRequest || e instanceof AccessDenied || e instanceof NotFound)) throw e;
+      }
+    };
+    const n = (k: number, one: string, many = `${one}s`) => `${k} ${k === 1 ? one : many}`;
+    const today = this.today();
+    const fwRole = this.fwmRoleOf(user);
+    // FWM staff: the renewal ladder and the OM's tasks to check.
+    if (fwRole === 'staff' && !isGroupLeader(user) && !jaOwns('fwm'))
+      await add(async () => {
+        const b = await this.fwmBoard(user);
+        const out: HomeItem[] = [];
+        if (b.counts.forMe)
+          out.push({ tone: b.counts.urgent ? 'crit' : 'warn', tag: 'Foreign workers', title: `Start ${n(b.counts.forMe, 'renewal')} on the ladder`, detail: `${b.counts.urgent} urgent or expired · ${b.counts.missing} paper${b.counts.missing === 1 ? '' : 's'} not on record`, go: { view: 'fwm', tab: 'papers' } });
+        if (b.counts.ackMine) out.push({ tone: 'crit', tag: 'Foreign workers', title: `Acknowledge ${n(b.counts.ackMine, 'paper')} on the renewal ladder`, detail: 'Within 1 working day.', go: { view: 'fwm', tab: 'papers' } });
+        const check = b.tasks.filter((t) => t.task.status === 'done' && (t.task.doneById ? t.task.doneById !== user.id : t.task.doneBy !== user.name));
+        if (check.length) out.push({ tone: 'warn', tag: 'Foreign workers', title: `Check ${n(check.length, 'task')} the OM reported done`, detail: check.slice(0, 3).map((t) => `${t.label}: ${t.person?.name ?? ''}`).join('; '), go: { view: 'fwm' } });
+        return out;
+      });
+    // The OM: FWM tasks to do with proof.
+    if (fwRole === 'om')
+      await add(async () => {
+        const tasks = (await this.store.list('fwmTasks', {})).filter((t) => t.omUserId === user.id && (t.status === 'open' || t.status === 'returned'));
+        if (!tasks.length) return [];
+        const late = tasks.filter((t) => t.dueOn < today).length;
+        return [{ tone: late ? 'crit' : 'warn', tag: 'Foreign workers', title: `${n(tasks.length, 'FWM task')} for you to do with proof`, detail: `${late ? `${late} past due · ` : ''}${tasks.filter((t) => t.status === 'returned').length} sent back`, go: { view: 'fwm' } }];
+      });
+    // Arms Control: police help to assign or record, arms requests to review.
+    if (policeHelpRole(user) === 'arms')
+      await add(async () => {
+        const out: HomeItem[] = [];
+        const ph = await this.policeHelp(user);
+        const assign = ph.rows.filter((r) => r.help.step === 'asked');
+        const record = ph.rows.filter((r) => r.can.outcome);
+        if (assign.length) out.push({ tone: 'crit', tag: 'Police help', title: `Assign a helper to ${n(assign.length, 'police help request')}`, detail: `${ph.counts.late} late · ${assign.slice(0, 3).map((r) => r.companyName).join(', ')}`, go: { view: 'arms' } });
+        if (record.length) out.push({ tone: 'warn', tag: 'Police help', title: `Record how ${n(record.length, 'police help request')} went`, detail: 'With proof, so the company can confirm.', go: { view: 'arms' } });
+        const ids = visibleCompanyIds(user, await this.grants(), today);
+        const reqs = (await this.store.list('armsRequests', { companyId: ids })).filter((r) => r.state === 'submitted' || r.state === 'arms_review');
+        if (reqs.length) out.push({ tone: 'warn', tag: 'Arms', title: `Review ${n(reqs.length, 'arms request')}`, detail: 'Pass each to the company or send it back with a reason.', go: { view: 'arms' } });
+        return out;
+      });
+    // Legal: arms requests waiting for the legal check.
+    if (user.role === 'pwvsb_officer' && user.department === 'legal')
+      await add(async () => {
+        const reqs = (await this.store.list('armsRequests', {})).filter((r) => r.state === 'legal_check');
+        return reqs.length ? [{ tone: 'warn', tag: 'Arms', title: `Legal check on ${n(reqs.length, 'arms request')}`, detail: 'Pass or send back with a reason.', go: { view: 'arms' } }] : [];
+      });
+    // Operations: cases at the person's own level of the ladder (OM, Regional OM, Operations Director, OGM).
+    if (user.role === 'pwvsb_officer' && ['om', 'regional', 'ops_director', 'ogm'].includes(user.opsTier ?? ''))
+      await add(async () => {
+        const mine = (await this.cases(user, { waiting: 'me' })).filter((c) => c.mine === 'own');
+        if (!mine.length) return [];
+        const p1 = mine.filter((c) => c.severity === 'P1').length;
+        return [{ tone: p1 || mine.some((c) => c.ladder?.overdue) ? 'crit' : 'warn', tag: 'Cases', title: `${n(mine.length, 'case')} at your level to act on`, detail: `${p1 ? `${p1} P1 · ` : ''}${mine.slice(0, 3).map((c) => `${c.ref} ${c.siteName}`).join('; ')}`, go: { view: 'cases' } }];
+      });
+    // The HR Director and Finance: pay and salary account changes to verify (the Vice Chairman's consent has its own line).
+    if (isHrDirector(user) || this.staffPayRoleOf(user) === 'finance')
+      await add(async () => {
+        const rows = (await this.payChanges(user)).rows.filter((r) => r.mine && (r.as === 'hr_director' || r.as === 'finance'));
+        if (!rows.length) return [];
+        const bank = rows.filter((r) => r.change.kind === 'BANK').length;
+        return [{ tone: 'warn', tag: 'Pay change', title: `Verify ${n(rows.length, 'pay change')}`, detail: `${bank ? `${bank} salary account change${bank === 1 ? '' : 's'} · ` : ''}${rows.slice(0, 3).map((r) => r.person?.name ?? '').filter(Boolean).join(', ')}`, go: { view: 'staffpay', tab: 'runs' } }];
+      });
+    // The Director Office (the tender desk while Marketing is off): watcher finds, sites due, briefs not shared.
+    if (isDoa(user) && user.role !== 'director' && !(await this.deskOn()))
+      await add(async () => {
+        const out: HomeItem[] = [];
+        if (!this.store.hasTable || (await this.store.hasTable('tenderSources'))) {
+          const src = await this.store.list('tenderSources', {});
+          const finds = src.flatMap((s) => (s.watchFinds ?? []).filter((f) => f.state === 'NEW'));
+          if (finds.length) out.push({ tone: 'info', tag: 'Watcher', title: `${n(finds.length, 'new guarding notice')} found by the tender watcher`, detail: 'Record each one as an opportunity or drop it with the reason.', go: { view: 'doa' } });
+          const due = src.filter((s) => tenderSourceDue(s, today).due);
+          if (due.length) out.push({ tone: 'info', tag: 'Tender sites', title: `Check ${n(due.length, 'tender site')} due today`, detail: due.slice(0, 3).map((s) => s.buyer).join(', '), go: { view: 'doa' } });
+        }
+        if (!this.store.hasTable || (await this.store.hasTable('tenderOpportunities'))) {
+          const open = (await this.store.list('tenderOpportunities', {})).filter((o) => o.closesOn >= today && !o.brief?.shared);
+          const soon = open.filter((o) => daysBetween(today, o.closesOn) <= 14);
+          if (soon.length) out.push({ tone: soon.some((o) => daysBetween(today, o.closesOn) <= 5) ? 'crit' : 'warn', tag: 'Tender brief', title: `Share the brief for ${n(soon.length, 'opportunit', 'opportunities')}${soon.length === 1 ? 'y' : ''} closing within 14 days`, detail: soon.slice(0, 3).map((o) => `${o.ref || o.title} (${o.closesOn})`).join('; '), go: { view: 'doa' } });
+        }
+        return out;
+      });
+    // The Asset Director: rent reminder letters and notices of demand, and payment reversals.
+    if (user.assetRole === 'director')
+      await add(async () => {
+        const b = await this.amBoard(user);
+        const out: HomeItem[] = [];
+        const letters = (b as { lettersToApprove?: { by?: string }[] }).lettersToApprove?.filter((f) => f.by !== user.name) ?? [];
+        const rev = (b as { reversalsToApprove?: unknown[] }).reversalsToApprove ?? [];
+        if (letters.length) out.push({ tone: 'warn', tag: 'Rent letter', title: `Approve ${n(letters.length, 'rent letter')} or notice of demand`, detail: 'Each goes out only after you approve it.', go: { view: 'assets', tab: 'rent' } });
+        if (rev.length) out.push({ tone: 'warn', tag: 'Rent letter', title: `Decide ${n(rev.length, 'payment reversal')}`, detail: 'A recorded rent payment someone asked to reverse.', go: { view: 'assets', tab: 'rent' } });
+        return out;
+      });
+    return items;
+  }
+
+  /**
+   * The COO's own steps that had no Home line (recheck round 2, 3 Dec 2026: "Make sure coo job are fully mapped"):
+   * consent letters, guard allowances and lump-sum targets, contract prices below the quote, hostel bills, foreign
+   * worker papers on the ladder, arms spending, asset purchases and cases moved up to the COO. Each part he may not
+   * read is left out.
+   */
+  private async cooWorkHome(user: User): Promise<HomeItem[]> {
+    if (user.integration || !actsAsCoo(user)) return [];
+    const items: HomeItem[] = [];
+    const add = async (f: () => Promise<HomeItem[]>) => {
+      try {
+        items.push(...(await f()));
+      } catch (e) {
+        if (!(e instanceof BadRequest || e instanceof AccessDenied || e instanceof NotFound)) throw e;
+      }
+    };
+    const n = (k: number, one: string, many = `${one}s`) => `${k} ${k === 1 ? one : many}`;
+    if (user.actingCoo)
+      items.push({ tone: 'info', tag: 'COO cover', title: `You cover the COO${user.actingCoo.to ? ` until ${user.actingCoo.to}` : ''}`, detail: `For ${user.actingCoo.holderName}. Never approve your own request; every step names you.`, go: { view: 'home' } });
+    await add(async () => {
+      if (!(await this.guardPayOn())) return [];
+      const c = (await this.payConsentsWaiting(user)).filter((x) => x.canApprove);
+      return c.length ? [{ tone: 'warn', tag: 'Pay consent', title: `Approve ${n(c.length, 'consent letter')} for pay into another account`, detail: 'These guards cannot be paid until you approve or return each letter.', go: { view: 'guardpay' } }] : [];
+    });
+    await add(async () => {
+      const ids = visibleCompanyIds(user, await this.grants(), this.today());
+      const [al, ls] = await Promise.all([this.store.list('guardAllowances', { companyId: ids }), this.store.list('lumpSumAgreements', { companyId: ids })]);
+      const a = al.filter((x) => !x.refused && x.verifiedById && !x.approvedById && x.verifiedById !== user.id && x.proposedById !== user.id);
+      const l = ls.filter((x) => x.status === 'proposed' && !x.approvedById && x.proposedById !== user.id);
+      const out: HomeItem[] = [];
+      if (a.length) out.push({ tone: 'warn', tag: 'Guard allowance', title: `Approve ${n(a.length, 'guard allowance')}`, detail: 'The HR Director checked them; they wait for you.', go: { view: 'guardroster' } });
+      if (l.length) out.push({ tone: 'warn', tag: 'Lump-sum target', title: `Approve ${n(l.length, 'lump-sum target')}`, detail: 'Proposed by the Operations Director or OGM; the guard signs after you approve.', go: { view: 'guardroster' } });
+      return out;
+    });
+    await add(async () => {
+      const rows = (await this.contracts(user)).rows.filter((r) => r.canConfirmPrice);
+      return rows.length
+        ? [{ tone: 'crit', tag: 'Contract price', title: `Confirm the price on ${n(rows.length, 'contract')} below the quote`, detail: `${rows.slice(0, 3).map((r) => r.companyName).join(', ')}. The contract cannot go live until you confirm or send it back.`, go: { view: 'contracts' } }]
+        : [];
+    });
+    await add(async () => {
+      const b = await this.hostelBoard(user);
+      const bills = b.hostels.flatMap((h) => (h.bills ?? []).filter((x) => x.can?.approve));
+      const late = b.hostels.flatMap((h) => (h.bills ?? []).filter((x) => x.escalatedTo === 'COO'));
+      const out: HomeItem[] = [];
+      if (bills.length) out.push({ tone: 'warn', tag: 'Hostel bill', title: `Approve ${n(bills.length, 'hostel bill')}`, detail: `RM${bills.reduce((k, x) => k + x.bill.amount, 0).toFixed(2)} in all`, go: { view: 'hostels', tab: 'bills' } });
+      if (late.length) out.push({ tone: 'crit', tag: 'Hostel bill', title: `${n(late.length, 'hostel bill')} overdue, now with you`, detail: 'Chase the step it waits on so the hostel is paid.', go: { view: 'hostels', tab: 'bills' } });
+      return out;
+    });
+    await add(async () => {
+      if (jaOwns('fwm')) return [];
+      const b = await this.fwmBoard(user);
+      return b.counts.ackMine ? [{ tone: 'crit', tag: 'Foreign worker papers', title: `Acknowledge ${n(b.counts.ackMine, 'paper')} on the renewal ladder`, detail: 'Within 1 working day.', go: { view: 'fwm', tab: 'papers' } }] : [];
+    });
+    await add(async () => {
+      const ids = visibleCompanyIds(user, await this.grants(), this.today());
+      const r = (await this.store.list('armsRequests', { companyId: ids })).filter((x) => (x.estCost ?? 0) > 0 && !x.spend && ['company_auth', 'legal_check', 'regulator_pending'].includes(x.state));
+      return r.length ? [{ tone: 'warn', tag: 'Arms spending', title: `Approve spending on ${n(r.length, 'arms request')}`, detail: `RM${r.reduce((k, x) => k + (x.estCost ?? 0), 0).toFixed(2)} in all`, go: { view: 'arms' } }] : [];
+    });
+    await add(async () => {
+      const a = (await this.store.list('amAssets', {})).filter((x) => x.status === 'buy_requested' && x.purchase && x.purchase.askedById !== user.id);
+      return a.length ? [{ tone: 'warn', tag: 'Asset purchase', title: `Decide ${n(a.length, 'asset purchase')}`, detail: `RM${a.reduce((k, x) => k + (x.purchase?.estCost ?? 0), 0).toFixed(2)} in all`, go: { view: 'assets' } }] : [];
+    });
+    await add(async () => {
+      const ids = visibleCompanyIds(user, await this.grants(), this.today());
+      const open = (await this.store.list('cases', { companyId: ids })).filter((c) => c.status !== 'closed' && c.status !== 'resolved' && caseLevel(c) === 'COO' && c.severity !== 'P1');
+      return (await this.caseViews(open)).map((c) => ({ tone: 'warn' as const, tag: 'Moved up to you', title: c.title, detail: `${c.companyName} · ${c.ref} · ${c.severity}`, go: { view: 'cases' as const, caseId: c.id, companyId: c.companyId } }));
+    });
+    return items;
+  }
+
+  /** The CEO approves last month's team awards before any is paid (Fauzan, 2 Dec 2026); a closed month waiting is on his Home. */
+  private async awardMonthHome(user: User): Promise<HomeItem[]> {
+    if (user.integration || user.opsTier !== 'ceo' || !RULES.teamCommissionProposed.value.ceoMonthlyOk) return [];
+    try {
+      if (!(await this.sitePnlOn())) return [];
+      const [y, mo] = this.today().slice(0, 7).split('-').map(Number);
+      const month = mo === 1 ? `${y - 1}-12` : `${y}-${String(mo - 1).padStart(2, '0')}`;
+      const closed = (await this.store.list('sitePnlCloses', {})).filter((c) => c.month === month);
+      const latest = new Map<Id, (typeof closed)[number]>();
+      for (const c of closed) if ((latest.get(c.companyId)?.seq ?? 0) < c.seq) latest.set(c.companyId, c);
+      if (![...latest.values()].some((c) => c.state === 'closed')) return [];
+      if ((await this.model4bMonthOkState(month)).ok) return [];
+      return [{ tone: 'warn', tag: 'Team awards', title: `Approve the ${month} team awards`, detail: 'The month is closed. No award is paid until you approve it with a reason.', go: { view: 'ops' } }];
+    } catch (e) {
+      if (e instanceof BadRequest || e instanceof AccessDenied || e instanceof NotFound) return [];
+      throw e;
+    }
+  }
+
+  /** A won tender or accepted quotation with no contract after the chase days, for its company manager and the COO. */
+  private async noContractHome(user: User): Promise<HomeItem[]> {
+    const coo = actsAsCoo(user);
+    if (!coo && user.role !== 'company_manager') return [];
+    const b = await this.contracts(user);
+    const wins = b.noContract.filter((w) => coo || this.contractRoleOf(user, w.companyId) === 'manager');
+    if (!wins.length) return [];
+    return [
+      {
+        tone: 'warn',
+        tag: 'Contract',
+        title: `${wins.length} win${wins.length === 1 ? '' : 's'} with no contract yet`,
+        detail: wins.slice(0, 3).map((w) => `${w.companyName}: ${w.title}, won ${w.days} days ago`).join('; '),
+        go: { view: 'contracts' as const },
+      },
+    ];
+  }
+
+  /** Guard loans waiting for the Chief of Staff, the CEO, or Finance to pay out (recheck round 1, 3 Dec 2026). */
+  private async loanHome(user: User): Promise<HomeItem[]> {
+    const role = this.loanRoleOf(user);
+    if (!role || !(await this.guardPayOn())) return [];
+    const ids = await this.advanceCompanies(user);
+    const items: HomeItem[] = [];
+    for (const companyId of ids) {
+      const b = await this.guardLoans(user, { companyId });
+      const cos = b.loans.filter((l) => l.can.cos).length;
+      const ceo = b.loans.filter((l) => l.can.ceo).length;
+      const pay = b.loans.filter((l) => l.can.payOut).length;
+      const name = b.companies.find((c) => c.id === companyId)?.name ?? companyId;
+      const go = { view: 'loans' as const, companyId };
+      if (cos) items.push({ tone: 'warn', tag: 'Guard loan', title: `${name}: ${cos} guard loan${cos === 1 ? '' : 's'} to decide`, detail: 'Waiting for the Chief of Staff.', go });
+      if (ceo) items.push({ tone: 'warn', tag: 'Guard loan', title: `${name}: ${ceo} guard loan${ceo === 1 ? '' : 's'} to decide`, detail: 'The Chief of Staff agreed; waiting for the CEO.', go });
+      if (pay) items.push({ tone: 'warn', tag: 'Guard loan', title: `${name}: pay out ${pay} approved guard loan${pay === 1 ? '' : 's'}`, detail: 'Record each one once it is paid.', go });
+    }
+    return items;
+  }
+
+  private async waitingWorkHome(user: User): Promise<HomeItem[]> {
+    if (user.integration) return [];
+    const quiet = async (f: () => Promise<HomeItem[]>) => {
+      try {
+        return await f();
+      } catch (e) {
+        if (e instanceof BadRequest || e instanceof AccessDenied || e instanceof NotFound) return [];
+        throw e;
+      }
+    };
+    return [...(await quiet(() => this.advanceHome(user))), ...(await quiet(() => this.loanHome(user))), ...(await quiet(() => this.noContractHome(user))), ...(await quiet(() => this.runbookHome(user))), ...(await quiet(() => this.jobPostHome(user))), ...(await quiet(() => this.sharedOfficerHome(user)))];
+  }
+
+  /** Finance bills each company its share of a shared patrol officer's pay for last month (rule OPS-SHARED-PAY). */
+  private async sharedOfficerHome(user: User): Promise<HomeItem[]> {
+    if (this.guardPayRoleOf(user) !== 'finance' || Number(this.today().slice(8, 10)) > 10) return [];
+    const r = await this.sharedOfficerPay(user, {});
+    const owed = r.officers.flatMap((o) => o.shares.filter((x) => x.owesHome && !x.recharged && (x.amount ?? 0) > 0).map((x) => ({ ...x, home: o.home })));
+    if (!owed.length) return [];
+    const total = owed.reduce((n, x) => n + (x.amount ?? 0), 0);
+    return [
+      {
+        tone: 'info',
+        tag: 'Shared officers',
+        title: `Bill ${r.period} shared patrol officer pay: ${owed.length} share${owed.length === 1 ? '' : 's'} owed to the home company`,
+        detail: `RM${total.toLocaleString('en-MY', { minimumFractionDigits: 2 })} in all · press Record recharge on each share with the SQL Account debit note number`,
+        go: { view: 'guardpay', anchor: 'shared-officers' },
+      },
+    ];
+  }
+
+  /** Wage advances: the OM sets them before the 20th, the OD or OGM approves, Finance pays on the 20th (rule GUARD-ADVANCE). */
+  private async advanceHome(user: User): Promise<HomeItem[]> {
+    const role = this.advanceRoleOf(user);
+    if (!role || role === 'view' || !(await this.guardPayOn())) return [];
+    const ids = await this.advanceCompanies(user);
+    if (!ids.length) return [];
+    const today = this.today();
+    const period = today.slice(0, 7);
+    const payOn = this.advancePayOn(period);
+    const payDay = RULES.guardAdvance.value.payDay;
+    const rows = (await Promise.all(ids.map((c) => this.store.list('guardPayAdvances', { companyId: c, period })))).flat().filter((a) => a.status !== 'cancelled');
+    const name = new Map((await this.store.list('companies', { id: ids })).map((c) => [c.id, c.name]));
+    const names = (cs: Id[]) => [...new Set(cs)].map((c) => name.get(c) ?? c).slice(0, 3).join(', ') + (new Set(cs).size > 3 ? ' and more' : '');
+    const s = (n: number) => (n === 1 ? '' : 's');
+    const go = { view: 'advances' as const };
+    const items: HomeItem[] = [];
+    if (role === 'approver') {
+      const mine = rows.filter((a) => a.status === 'pending' && (a.approverTier === 'ogm' ? isOgmUser(user) : actsAsOpsDirectorUser(user)) && !this.advanceOwnWork(a, user.id));
+      if (mine.length)
+        items.push({ tone: today >= payOn ? 'crit' : 'warn', tag: 'Wage advance', title: `${mine.length} wage advance${s(mine.length)} to approve before the ${payDay}th`, detail: names(mine.map((a) => a.companyId)), go });
+    }
+    if (role === 'finance' && RULES.guardAdvance.value.paidByFinance) {
+      const due = rows.filter((a) => a.status === 'approved' && a.payOn <= today);
+      if (due.length)
+        items.push({ tone: 'warn', tag: 'Wage advance', title: `Pay ${due.length} approved wage advance${s(due.length)} and record each one`, detail: `RM${due.reduce((n, a) => n + a.amount, 0).toLocaleString('en-MY')} · ${names(due.map((a) => a.companyId))}`, go });
+    }
+    if (role === 'om' && today < payOn && Number(today.slice(8, 10)) >= payDay - 5) {
+      const without = ids.filter((c) => !rows.some((a) => a.companyId === c));
+      if (without.length)
+        items.push({ tone: 'info', tag: 'Wage advance', title: `Set this month's wage advances before the ${payDay}th`, detail: `None set yet: ${names(without)}`, go });
+    }
+    return items;
+  }
+
+  /** Site runbooks: the company manager approves what waits; the OM who wrote one is told it came back. */
+  private async runbookHome(user: User): Promise<HomeItem[]> {
+    if (!(await this.runbooksInstalled())) return [];
+    const ids = (await this.visibleCompanies(user)).map((c) => c.id);
+    if (!ids.length) return [];
+    const rbs = (await this.store.list('siteRunbooks', { companyId: ids })).filter((r) => r.draft);
+    const items: HomeItem[] = [];
+    for (const r of rbs) {
+      const d = r.draft!;
+      const approve = d.status === 'waiting' && d.writtenBy.userId !== user.id && this.runbookApprover(user, r.companyId);
+      const back = d.status === 'returned' && d.writtenBy.userId === user.id;
+      if (!approve && !back) continue;
+      const site = await this.store.get('sites', r.siteId);
+      const go = { view: 'sites' as const, siteId: r.siteId, companyId: r.companyId, anchor: 'cms-runbook' };
+      items.push(
+        approve
+          ? { tone: 'warn', tag: 'CMS runbook', title: `${site?.name ?? r.siteId}: approve or send back the CMS runbook`, detail: `Written by ${d.writtenBy.name}. Only the approved version counts for CMS.`, go }
+          : { tone: 'warn', tag: 'CMS runbook', title: `${site?.name ?? r.siteId}: CMS runbook sent back`, detail: d.returnNote ?? 'Read the comment, fix it and send it again.', go },
+      );
+    }
+    return items;
+  }
+
+  /** The company head signs a vacancy; whoever posts a job post is told when a page refused it. */
+  private async jobPostHome(user: User): Promise<HomeItem[]> {
+    if (user.role !== 'company_manager' && !this.keepsHr(user) && user.opsTier !== 'ceo') return [];
+    const v = await this.vacancies(user);
+    const go = { view: (user.role === 'company_manager' ? 'company' : 'hr') as HomeView, anchor: 'job-posts' };
+    const items: HomeItem[] = [];
+    // The CEO and the HR Director get the vacancy lines from the HR list; the company head gets them here.
+    if (user.role === 'company_manager')
+      for (const r of v.rows.filter((x) => x.canSign))
+        items.push({ tone: 'warn', tag: 'Vacancy', title: `${r.companyName}: ${r.headcount} x ${r.title} to sign`, detail: r.reason, go });
+    for (const r of v.rows.filter((x) => x.canAdvertSend || x.canAdvertRecord)) {
+      const a = r.advert;
+      const stuck = Date.parse(this.now()) - 10 * 60_000;
+      const unsure = (a?.outbox ?? []).filter((o) => o.version === a!.version && (o.status === 'unknown' || (o.status === 'sending' && Date.parse(o.at) < stuck)));
+      if (unsure.length)
+        items.push({
+          tone: 'warn',
+          tag: 'Job post',
+          title: `${r.companyName}: job post for ${r.title}: check ${unsure.map((o) => o.channel).join(' and ')}`,
+          detail: 'The page gave no clear answer. Open the page: if the post is there, record its link; if not, press Not on the page, send again.',
+          go,
+        });
+      const failed = (a?.outbox ?? []).filter((o) => o.status === 'failed' && o.version === a!.version);
+      if (failed.length)
+        items.push({
+          tone: 'warn',
+          tag: 'Job post',
+          title: `${r.companyName}: job post for ${r.title} not posted on ${failed.map((o) => o.channel).join(' and ')}`,
+          detail: `${failed[0].error ?? 'The page refused it.'} Fix the page link or key, then send it again, or post it by hand and record the link.`,
+          go,
+        });
+    }
+    return items;
+  }
+
   /** The advances screen: a company's month, what waits on whom. */
   async guardAdvances(user: User, input: { companyId?: Id | null; period?: string | null } = {}) {
     const role = this.advanceRoleOf(user);
@@ -39702,7 +42017,8 @@ export class PrimaService {
         zones: branches.map((b) => ({ id: b.id, name: b.name })).sort((a, b) => a.name.localeCompare(b.name)),
         regions: regions.map((r) => ({ id: r, name: REGIONS.find((x) => x.id === r)?.name ?? r })),
       },
-      payDay: 20,
+      payDay: RULES.guardAdvance.value.payDay,
+      amounts: RULES.guardAdvance.value.amounts,
       primaPays: RULES.guardPayroll.value.primaPays,
       advances: rows
         .sort((a, b) => a.staffNo.localeCompare(b.staffNo) || a.id.localeCompare(b.id))
@@ -39711,7 +42027,7 @@ export class PrimaService {
           can: {
             change: role === 'om' && (a.status === 'pending' || a.status === 'approved'),
             approve: role === 'approver' && a.status === 'pending' && (a.approverTier === 'ogm' ? isOgmUser(user) : actsAsOpsDirectorUser(user)) && !this.advanceOwnWork(a, user.id),
-            pay: role === 'finance' && a.status === 'approved' && RULES.guardPayroll.value.primaPays,
+            pay: role === 'finance' && a.status === 'approved' && (RULES.guardAdvance.value.paidByFinance || RULES.guardPayroll.value.primaPays),
           },
         })),
       totals: {
@@ -39761,6 +42077,7 @@ export class PrimaService {
       if (!site) throw new NotFound('Site');
       return { label: `Site ${site.name}`, targets: placed.filter((t) => t.site?.id === ref) };
     }
+    if (basis === 'company') return { label: 'All guards', targets: placed };
     if (basis === 'zone') {
       const b = branchById.get(ref);
       if (!b) throw new NotFound('Zone');
@@ -39774,17 +42091,15 @@ export class PrimaService {
   /** The OM sets advances for one guard, or in bulk for a site, zone or region, with the amount and pay date. */
   async setGuardAdvances(user: User, body: { companyId?: string; period?: string; basis?: string; ref?: string; amount?: number; payOn?: string; reason?: string }) {
     if (this.advanceRoleOf(user) !== 'om') throw new AccessDenied('hr.pay', '(only the OM sets advances)');
-    if (!(await this.guardPayOn())) throw new BadRequest('Advances are not switched on in this database yet. Ask IT to install the guard pay module after approval.');
+    if (!(await this.guardPayOn())) throw new BadRequest('Advances are not switched on yet. Ask IT.');
     const companyId = String(body.companyId ?? '');
     if (!(await this.advanceCompanies(user)).includes(companyId)) throw new NotFound('Company');
     const period = this.advancePeriod(body.period);
-    const basis = (['guard', 'site', 'zone', 'region'] as const).find((b) => b === body.basis);
-    if (!basis) throw new BadRequest('Pick one guard, a site, a zone or a region.');
-    const amount = Math.round(Number(body.amount) * 100) / 100;
-    if (!Number.isFinite(amount) || amount <= 0 || amount > 5000) throw new BadRequest('Give the advance in RM (above zero, at most RM5,000).');
-    const payOn = String(body.payOn || `${period}-20`);
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(payOn) || payOn.slice(0, 7) !== period || payOn > periodEnd(period) || payOn < this.today())
-      throw new BadRequest(`Give a pay date in ${period}, not in the past.`);
+    const basis = (['guard', 'site', 'zone', 'region', 'company'] as const).find((b) => b === body.basis);
+    if (!basis) throw new BadRequest('Pick one guard, a site, a zone, a region or all guards.');
+    const amount = this.advanceAmount(body.amount);
+    const payOn = this.advancePayOn(period);
+    if (payOn < this.today()) throw new BadRequest(`The 20th of ${period} has passed. Set advances for next month.`);
     const { label, targets } = await this.advanceTargets(companyId, basis, String(body.ref ?? ''));
     if (!targets.length) throw new BadRequest(`No active guard or officer works at ${label}.`);
     const prev = this.prevPeriod(period);
@@ -39836,8 +42151,16 @@ export class PrimaService {
       });
     }
     if (!made.length) throw new BadRequest(`No advance set: ${skipped.slice(0, 3).map((x) => `${x.staffNo} ${x.why}`).join('; ')}.`);
-    await this.store.lock?.('guardPayAdvances', `${companyId}:${period}`);
     return this.store.transaction(async (tx) => {
+      // One advance per guard a month: lock the company's month, then check again so a double click or two OMs at
+      // once never make a second advance.
+      await tx.lock?.('guardPayAdvances', `${companyId}:${period}`);
+      const now = await tx.list('guardPayAdvances', { companyId, period });
+      const taken = new Set(now.filter((a) => a.status !== 'cancelled').map((a) => a.personId));
+      const fresh = made.filter((a) => !taken.has(a.personId));
+      for (const a of made) if (taken.has(a.personId)) skipped.push({ staffNo: a.staffNo, why: 'already has an advance this month (change it instead)' });
+      if (!fresh.length) throw new BadRequest('No advance set: every guard picked already has an advance this month.');
+      made.splice(0, made.length, ...fresh);
       for (const a of made) await tx.insert('guardPayAdvances', a);
       await tx.audit({
         at: step.at,
@@ -39868,10 +42191,9 @@ export class PrimaService {
       patch = { status: 'cancelled', changes: [...a.changes, { ...step, from: { amount: a.amount, payOn: a.payOn }, to: { amount: 0, payOn: a.payOn } }] };
       summary = `cancelled: ${reason}`;
     } else {
-      const amount = body.amount == null ? a.amount : Math.round(Number(body.amount) * 100) / 100;
-      const payOn = body.payOn ? String(body.payOn) : a.payOn;
-      if (!Number.isFinite(amount) || amount <= 0 || amount > 5000) throw new BadRequest('Give the advance in RM (above zero, at most RM5,000).');
-      if (!/^\d{4}-\d{2}-\d{2}$/.test(payOn) || payOn.slice(0, 7) !== a.period || payOn < this.today()) throw new BadRequest(`Give a pay date in ${a.period}, not in the past.`);
+      const amount = body.amount == null ? a.amount : this.advanceAmount(body.amount);
+      const payOn = this.advancePayOn(a.period);
+      if (payOn < this.today()) throw new BadRequest('The 20th has passed: the advance can only be cancelled now.');
       if (a.lastMonthGross != null && amount > a.lastMonthGross) throw new BadRequest(`An advance may not be more than last month's wages, RM${a.lastMonthGross.toFixed(2)} (EA s.22).`);
       if (amount === a.amount && payOn === a.payOn) throw new BadRequest('Nothing changed.');
       patch = { amount, payOn, status: 'pending', version: a.version + 1, changes: [...a.changes, { ...step, from: { amount: a.amount, payOn: a.payOn }, to: { amount, payOn } }] };
@@ -39921,7 +42243,8 @@ export class PrimaService {
   /** Finance records an approved advance as paid by the bank (only once Prima pays guards). */
   async payGuardAdvance(user: User, id: Id, body: { bankRef?: string; paidOn?: string }) {
     if (this.advanceRoleOf(user) !== 'finance') throw new AccessDenied('hr.pay', '(only Finance pays advances)');
-    if (!RULES.guardPayroll.value.primaPays) throw new BadRequest('The JA Group app still pays guards. Advances cannot be paid from Prima until the switch date.');
+    // Finance pays advances on the 20th even while the JA Group app pays the month's wages (Fauzan, 2 Dec 2026).
+    if (!RULES.guardAdvance.value.paidByFinance && !RULES.guardPayroll.value.primaPays) throw new BadRequest('The JA Group app still pays guards. Advances cannot be paid from Prima until the switch date.');
     const found = await this.store.get('guardPayAdvances', id);
     if (!found || !(await this.advanceCompanies(user)).includes(found.companyId)) throw new NotFound('Advance');
     // Share the pay-run lock with submit/approve/pay/export, including when the run does not exist yet.
@@ -40014,7 +42337,7 @@ export class PrimaService {
     body: { companyId?: string; personId?: string; kind?: string; limit?: number; amount?: number; purpose?: string; months?: number; firstPeriod?: string; docRef?: string; signedOn?: string },
   ) {
     if (this.loanRoleOf(user) !== 'hr') throw new AccessDenied('hr.pay', '(only HR records advances and loans)');
-    if (!(await this.guardPayOn())) throw new BadRequest('Advances and loans are not switched on in this database yet. Ask IT to install the guard pay module after approval.');
+    if (!(await this.guardPayOn())) throw new BadRequest('Advances and loans are not switched on yet. Ask IT.');
     const companyId = String(body.companyId ?? '');
     if (!(await this.advanceCompanies(user)).includes(companyId)) throw new NotFound('Company');
     const person = await this.store.get('people', String(body.personId ?? ''));
@@ -40280,6 +42603,41 @@ export class PrimaService {
       out.holidaysArePaidDays = a.holidaysArePaidDays !== false;
       out.deductShortDays = a.deductShortDays !== false;
       out.epfOnRestHolidayPay = false; // never EPF wages (Fauzan, 29 Nov 2026)
+      // Part O engine settings, chosen per site by the ACT Director (Fauzan, 13 Nov 2026). They were dropped here before,
+      // so every site stayed on the old count of days (gap list, 3 Dec 2026, card "Yes, build all six").
+      const pick = <T extends string>(k: string, allowed: readonly T[], label: string): T | undefined => {
+        const v = a[k];
+        if (v == null || v === '') return undefined;
+        if (!allowed.includes(v as T)) throw new BadRequest(`Pick ${label}.`);
+        return v as T;
+      };
+      const payMode = pick('payMode', ['count_days', 'roster_hybrid', 'hourly'] as const, 'how the site is paid: count of days, roster engine or hourly');
+      if (payMode) out.payMode = payMode;
+      if (a.normalWorkingDaysPerMonth != null && a.normalWorkingDaysPerMonth !== '') out.normalWorkingDaysPerMonth = n('normalWorkingDaysPerMonth');
+      const incomplete = pick('incompleteMonthMethod', ['working_days', 's18A_calendar'] as const, 'how a part month is counted');
+      if (incomplete) out.incompleteMonthMethod = incomplete;
+      const otBase = pick('otRateBase', ['statutory', 'fixed'] as const, 'the overtime base: statutory or a fixed RM an hour');
+      if (otBase) out.otRateBase = otBase;
+      if (a.otFixedBase != null && a.otFixedBase !== '') out.otFixedBase = n('otFixedBase');
+      const rounding = pick('otRateRounding', ['rate_to_sen_first', 'exact'] as const, 'how the overtime rate is rounded');
+      if (rounding) out.otRateRounding = rounding;
+      const extra = pick('restDayExtraTreatment', ['same_as_rest_day', 'ordinary_ot', 'ask_each_time'] as const, 'how work on an extra OFF day is paid');
+      if (extra) out.restDayExtraTreatment = extra;
+      const rdBase = pick('restDayNormalRateBase', ['statutory', 'fixed'] as const, 'the rest-day base: statutory or fixed');
+      if (rdBase) out.restDayNormalRateBase = rdBase;
+      if (a.restDayOtMultiplier != null && a.restDayOtMultiplier !== '') out.restDayOtMultiplier = n('restDayOtMultiplier');
+      if (a.hourlyRate != null && a.hourlyRate !== '') out.hourlyRate = n('hourlyRate');
+      // Pay items JA pays that Prima now pays too (gap list, 3 Dec 2026).
+      if (a.fixedOtHoursPerMonth != null && a.fixedOtHoursPerMonth !== '' && Number(a.fixedOtHoursPerMonth) !== 0) out.fixedOtHoursPerMonth = n('fixedOtHoursPerMonth');
+      if (a.dailyRate != null && a.dailyRate !== '' && Number(a.dailyRate) !== 0) out.dailyRate = n('dailyRate');
+      if (a.foreignFixedHours && typeof a.foreignFixedHours === 'object') {
+        const ff = a.foreignFixedHours as Record<string, unknown>;
+        const hours = Math.round(Number(ff.hoursPerMonth) * 100) / 100;
+        const rate = Math.round(Number(ff.ratePerHour) * 100) / 100;
+        if (!Number.isFinite(hours) || !Number.isFinite(rate)) throw new BadRequest('Fixed hour pay needs the hours a month and the RM rate an hour.');
+        if (hours > 0) out.foreignFixedHours = { hoursPerMonth: hours, ratePerHour: rate };
+      }
+      if (a.pay31stDay === true) out.pay31stDay = true;
     } else {
       out.otMealAllowance = opt('otMealAllowance', 0);
       out.mealAfterHours = opt('mealAfterHours', 0);
@@ -40292,7 +42650,7 @@ export class PrimaService {
     return this.store.payFormulasReady ? this.store.payFormulasReady() : true;
   }
   private async payFormulasWritable(): Promise<void> {
-    if (!(await this.payFormulasOn())) throw new BadRequest('Pay formulas are not switched on in this database yet. Ask IT to install the pay formulas module after approval.');
+    if (!(await this.payFormulasOn())) throw new BadRequest('Pay formulas are not switched on yet. Ask IT.');
   }
 
   private payMonthOk(month: unknown, label: string): string {
@@ -40314,6 +42672,12 @@ export class PrimaService {
     const month = this.today().slice(0, 7);
     const [formulas, laws] = await Promise.all([this.store.list('payFormulas', {}), this.store.list('payLawVersions', {})]);
     const items: HomeItem[] = [];
+    // Each month JA's salary files teach Prima the pay per site (Fauzan, 2 Dec 2026): the Director is told when they are in.
+    if (role === 'director' && !ceo) {
+      const files = (await this.store.list('jaSyncs', {})).filter((x) => x.dataset === 'paySummary' && x.at.slice(0, 7) === month && x.accepted > 0);
+      if (files.length)
+        items.push({ tone: 'info', tag: 'Gaji pengawal', title: `${files.length} fail gaji JA bulan ini: semak gaji yang Prima pelajari setiap tapak`, detail: 'Basic, kadar lebih masa dan elaun yang kebanyakan pengawal terima, berbanding formula tapak.', go: { view: 'payformulas', anchor: 'ja-learn' } });
+    }
     if (role === 'director')
       for (const f of formulas.filter((x) => x.status === 'draft').slice(0, 3))
         items.push({ tone: 'warn', tag: 'Pay formula', title: `${f.code} v${f.version}: ${f.name}`, detail: `Prepared by ${f.preparedBy}. Set it live or send it back.`, go: { view: 'payformulas' } });
@@ -40340,13 +42704,21 @@ export class PrimaService {
     const role = this.payFormulaRole(user);
     if (!role) throw new AccessDenied('view', '(pay formulas)');
     const month = this.today().slice(0, 7);
-    const [formulas, uses, companies, sites, laws] = await Promise.all([
+    const [formulas, uses, companies, sites, laws, posts] = await Promise.all([
       this.store.list('payFormulas', {}),
       this.store.list('payFormulaUses', {}),
       this.store.list('companies', {}),
       this.store.list('sites', {}),
       this.store.list('payLawVersions', {}),
+      this.store.list('posts', {}),
     ]);
+    // Guards named in a choice for one guard: their staff number and name only.
+    const guardIds = [...new Set(uses.filter((u) => u.scope === 'person' && u.scopeId).map((u) => u.scopeId!))];
+    const guards = new Map((await Promise.all(guardIds.map((id) => this.store.get('people', id)))).filter((p): p is NonNullable<typeof p> => !!p).map((p) => [p.id, `${p.staffNo} ${p.name}`]));
+    const siteLabel = (id: Id) => {
+      const s = sites.find((x) => x.id === id);
+      return s ? `${s.name} (${companies.find((c) => c.id === s.companyId)?.name ?? s.companyId})` : id;
+    };
     const lawAt = (m: string) => payLawFor(laws, m);
     const placeName = (u: { scope: PayFormulaScope; scopeId: Id | null }) =>
       u.scope === 'group'
@@ -40355,7 +42727,14 @@ export class PrimaService {
           ? (REGIONS.find((r) => r.id === u.scopeId)?.name ?? u.scopeId ?? '')
           : u.scope === 'company'
             ? (companies.find((c) => c.id === u.scopeId)?.name ?? u.scopeId ?? '')
-            : (() => {
+            : u.scope === 'person'
+              ? (guards.get(u.scopeId ?? '') ?? u.scopeId ?? '')
+              : u.scope === 'post'
+                ? (() => {
+                    const p = posts.find((x) => x.id === u.scopeId);
+                    return p ? `${p.name}, ${siteLabel(p.siteId)}` : (u.scopeId ?? '');
+                  })()
+                : (() => {
                 const s = sites.find((x) => x.id === u.scopeId);
                 return s ? `${s.name} (${companies.find((c) => c.id === s.companyId)?.name ?? s.companyId})` : (u.scopeId ?? '');
               })();
@@ -40384,11 +42763,12 @@ export class PrimaService {
           current: latestUse.get(`${u.kind}|${u.scope}|${u.scopeId ?? ''}`)?.id === u.id,
           formulaName: u.formulaCode ? (live(u.formulaCode)?.name ?? formulas.find((f) => f.code === u.formulaCode)?.name ?? u.formulaCode) : 'Use the wider choice',
         }))
-        .sort((a, b) => ['group', 'region', 'company', 'site'].indexOf(a.use.scope) - ['group', 'region', 'company', 'site'].indexOf(b.use.scope) || a.placeName.localeCompare(b.placeName) || b.use.effectiveFrom.localeCompare(a.use.effectiveFrom)),
+        .sort((a, b) => ['group', 'region', 'company', 'site', 'post', 'person'].indexOf(a.use.scope) - ['group', 'region', 'company', 'site', 'post', 'person'].indexOf(b.use.scope) || a.placeName.localeCompare(b.placeName) || b.use.effectiveFrom.localeCompare(a.use.effectiveFrom)),
       places: {
         regions: REGIONS.map((r) => ({ id: r.id, name: r.name })),
         companies: companies.map((c) => ({ id: c.id, name: c.name })).sort((a, b) => a.name.localeCompare(b.name)),
         sites: sites.map((s) => ({ id: s.id, name: s.name, companyId: s.companyId })).sort((a, b) => a.name.localeCompare(b.name)),
+        posts: posts.map((p) => ({ id: p.id, name: `${p.name}, ${siteLabel(p.siteId)}`, companyId: p.companyId })).sort((a, b) => a.name.localeCompare(b.name)),
       },
       rule: RULES.payFormulas,
       restRule: RULES.payRestBreak,
@@ -40442,8 +42822,16 @@ export class PrimaService {
     if (reason.length < 5) throw new BadRequest('Say why: the reason is kept with the formula.');
     const month = this.payMonthOk(input.effectiveFrom, 'it starts');
     const amounts = this.cleanPayAmounts(input.kind, input.amounts);
-    const check = payFormulaLawCheck(input.kind, amounts, month, payLawFor(await this.store.list('payLawVersions', {}), month));
+    const law = payLawFor(await this.store.list('payLawVersions', {}), month);
+    const check = payFormulaLawCheck(input.kind, amounts, month, law);
     if (check.refuse.length) throw new BadRequest(check.refuse.join(' '));
+    // A site on the roster engine or paid by the hour: the engine's own settings check refuses what it cannot pay.
+    if (input.kind === 'guard_shift' && (amounts.payMode === 'roster_hybrid' || amounts.payMode === 'hourly')) {
+      const minimumHourly = Math.round(((8.72 * law.minimumWage) / 1700) * 100) / 100;
+      const engine = hybridSettingsCheck(hybridSettingsFrom(amounts), amounts.payMode, { divisor: law.ordinaryRateDivisor, minimumMonthly: law.minimumWage, minimumHourly });
+      if (engine.refuse.length) throw new BadRequest(engine.refuse.join(' '));
+      check.flags.push(...engine.flags);
+    }
     const at = this.now();
     return this.store.transaction(async (tx) => {
       await tx.lock?.('payFormulas', 'pay-formulas:save');
@@ -40567,6 +42955,15 @@ export class PrimaService {
     } else if (input.scope === 'site') {
       scopeId = (await this.store.get('sites', String(input.scopeId ?? '')))?.id ?? null;
       if (!scopeId) throw new NotFound('Site');
+    } else if (input.scope === 'post') {
+      scopeId = (await this.store.get('posts', String(input.scopeId ?? '')))?.id ?? null;
+      if (!scopeId) throw new NotFound('Post');
+    } else if (input.scope === 'person') {
+      // One guard's own shift terms, by staff number or record id; each choice is kept by month as their history.
+      const given = String(input.scopeId ?? '').trim();
+      const guard = (await this.store.get('people', given)) ?? (given ? (await this.store.list('people', { staffNo: given.toUpperCase() }))[0] : undefined);
+      if (!guard || !GUARD_PAY_ROLES.includes(guard.role)) throw new NotFound('Guard');
+      scopeId = guard.id;
     }
     const code = input.formulaCode ? String(input.formulaCode).trim().toUpperCase() : null;
     if (!code && input.scope === 'group') throw new BadRequest('The whole group always has a formula. Pick one.');
@@ -40596,6 +42993,127 @@ export class PrimaService {
       });
       return row;
     });
+  }
+
+  /**
+   * Guard pay learnt from JA's salary file (Fauzan, 2 Dec 2026: "Calculate guard pay to learn it from uploaded ja
+   * document monthly"): for one company and month, each site's guard lines from JA's uploaded salary file give the
+   * basic, overtime rate and allowances most guards get, how many fit, who does not, what moved since last month and how
+   * it compares with the site's formula. A guard's site is where they clocked most days that month, else their work site.
+   * Read only; ACT and the group leaders see it, as they see the pay formulas.
+   */
+  async jaPayLearn(user: User, input: { companyId?: unknown; month?: unknown }) {
+    const role = this.payFormulaRole(user);
+    if (!role) throw new AccessDenied('view', '(pay formulas)');
+    const visible = new Set(visibleCompanyIds(user, await this.grants(), this.today()));
+    const companies = (await this.store.list('companies', {})).filter((c) => visible.has(c.id)).map((c) => ({ id: c.id, name: c.name })).sort((a, b) => a.name.localeCompare(b.name));
+    const companyId = String(input.companyId ?? '') || companies[0]?.id || '';
+    const company = visible.has(companyId) ? await this.store.get('companies', companyId) : undefined;
+    if (!company) throw new BadRequest('Choose the company.');
+    const lastMonth = addDays(`${this.today().slice(0, 7)}-01`, -1).slice(0, 7);
+    const month = typeof input.month === 'string' && /^\d{4}-(0[1-9]|1[0-2])$/.test(input.month) ? input.month : lastMonth;
+    const before = addDays(`${month}-01`, -1).slice(0, 7);
+    const [records, people, sites, uses, formulas, laws] = await Promise.all([
+      this.store.list('jaRecords', { companyId, dataset: 'paySummary' }),
+      this.store.list('people', { companyId: [companyId] }),
+      this.store.list('sites', { companyId }),
+      this.store.list('payFormulaUses', { kind: 'guard_shift' }),
+      this.store.list('payFormulas', {}),
+      this.store.list('payLawVersions', {}),
+    ]);
+    const byStaff = new Map(people.map((p) => [p.staffNo.trim().toUpperCase(), p]));
+    const siteName = new Map(sites.map((s) => [s.id, s.name]));
+    const mainSite = async (m: string) => {
+      const start = `${m}-01`;
+      const end = addDays(`${addDays(start, 32).slice(0, 7)}-01`, 0);
+      const days = new Map<string, Map<string, Set<string>>>();
+      for (const a of await this.store.list('attendance', { companyId }, { field: 'clockIn', from: start, before: end })) {
+        if (!a.clockIn) continue;
+        const per = days.get(a.personId) ?? new Map<string, Set<string>>();
+        const set = per.get(a.siteId) ?? new Set<string>();
+        set.add(a.clockIn.slice(0, 10));
+        per.set(a.siteId, set);
+        days.set(a.personId, per);
+      }
+      return (personId: string) => {
+        const per = days.get(personId);
+        if (!per) return null;
+        return [...per.entries()].sort((x, y) => y[1].size - x[1].size || x[0].localeCompare(y[0]))[0]?.[0] ?? null;
+      };
+    };
+    const linesFor = async (m: string) => {
+      const siteOf = await mainSite(m);
+      const out: JaPayLearnLine[] = [];
+      for (const r of records) {
+        const s = r.paySummary;
+        if (!s || s.period !== m) continue;
+        const p = byStaff.get(s.staffNo.trim().toUpperCase());
+        if (!p) continue;
+        out.push({ personId: p.id, staffNo: p.staffNo, name: p.name, siteId: siteOf(p.id) ?? p.workSiteId ?? null, basic: s.basic, otHours: s.otHours, otPay: s.otPay, allowances: s.allowances });
+      }
+      return out;
+    };
+    const [now, prev] = await Promise.all([linesFor(month), linesFor(before)]);
+    const law = payLawFor(laws, month);
+    const groups = (ls: JaPayLearnLine[]) => {
+      const g = new Map<string, JaPayLearnLine[]>();
+      for (const l of ls) g.set(l.siteId ?? '', [...(g.get(l.siteId ?? '') ?? []), l]);
+      return g;
+    };
+    const prevBySite = groups(prev);
+    const regionId = regionOfState(company.state)?.id ?? null;
+    const siteRows = [...groups(now).entries()].map(([siteId, ls]) => {
+      const proposal = learnJaPay(ls);
+      const place: PayPlace = siteId ? { siteId, companyId, regionId } : { companyId, regionId };
+      const use = resolvePayFormulaUse(uses, 'guard_shift', place, month);
+      const formula = use?.formulaCode ? payFormulaVersionFor(formulas, use.formulaCode, month) : null;
+      const made = amountsFromLearnt(formula?.amounts ?? standardGuardAmounts(2), proposal, law.ordinaryRateDivisor);
+      const last = prevBySite.get(siteId);
+      return {
+        siteId: siteId || null,
+        siteName: siteId ? (siteName.get(siteId) ?? siteId) : 'No site found (no clock-ins and no work site)',
+        proposal,
+        changes: learntChanges(proposal, last ? learnJaPay(last) : null),
+        formula: formula ? { code: formula.code, version: formula.version, name: formula.name, basic: formula.amounts.basicMonthly, otRate: formulaOtRate(formula.amounts, law.ordinaryRateDivisor), allowances: formulaAllowances(formula.amounts) } : null,
+        differs: learntVsFormula(proposal, formula?.amounts ?? null, law.ordinaryRateDivisor),
+        amounts: made.amounts,
+        notes: made.notes,
+      };
+    });
+    siteRows.sort((a, b) => Number(!a.siteId) - Number(!b.siteId) || b.differs.length - a.differs.length || a.siteName.localeCompare(b.siteName));
+    return {
+      month,
+      companyId,
+      companies,
+      guards: now.length,
+      unmatched: records.filter((r) => r.paySummary?.period === month && !byStaff.has(r.paySummary.staffNo.trim().toUpperCase())).length,
+      sites: siteRows,
+      canUse: (role === 'director' || role === 'team') && (await this.payFormulasOn()),
+      director: role === 'director',
+    };
+  }
+
+  /**
+   * Make a site's learnt pay a formula (Prima never does it by itself). The ACT Director's (or the CEO's) is live from
+   * the month chosen and used for the site from then; an ACT team member's is a draft for the Director. The law check
+   * still refuses pay below the law.
+   */
+  async jaPayLearnUse(user: User, input: { companyId?: unknown; month?: unknown; siteId?: unknown; effectiveFrom?: unknown; reason?: unknown }) {
+    const role = this.payFormulaRole(user);
+    if (role !== 'director' && role !== 'team') throw new AccessDenied('view', '(only ACT sets pay formulas)');
+    const reason = String(input.reason ?? '').trim().slice(0, 500);
+    if (reason.length < 10) throw new BadRequest('Say why, in at least 10 characters: the reason is kept with the formula.');
+    const siteId = String(input.siteId ?? '');
+    if (!siteId) throw new BadRequest('Pick a site: guards with no site found are not made a formula.');
+    const learnt = await this.jaPayLearn(user, { companyId: input.companyId, month: input.month });
+    const row = learnt.sites.find((s) => s.siteId === siteId);
+    if (!row) throw new NotFound('Site in this month\'s JA salary file');
+    if (!row.proposal.basic) throw new BadRequest('JA\'s file gives no basic for this site, so there is nothing to learn.');
+    const effectiveFrom = String(input.effectiveFrom ?? '');
+    const why = `Learnt from JA's salary file for ${learnt.month} (${row.proposal.basic.fits} of ${row.proposal.guards} guards at the basic). ${reason}`;
+    const saved = await this.savePayFormula(user, { code: null, kind: 'guard_shift', name: `${row.siteName} as JA pays (${learnt.month})`.slice(0, 100), effectiveFrom, amounts: row.amounts, reason: why });
+    const used = role === 'director' ? await this.setPayFormulaUse(user, { kind: 'guard_shift', scope: 'site', scopeId: siteId, formulaCode: saved.code, effectiveFrom: saved.effectiveFrom, reason: why }) : null;
+    return { formula: saved, used: !!used, notes: row.notes };
   }
 
 
@@ -40746,9 +43264,71 @@ export class PrimaService {
     };
   }
 
+  /**
+   * Audit fix 3 (Fauzan, 1 Dec 2026, OPS-8): the OD (private) or OGM (government) gets a to-do for each site heading
+   * over its man-hours this month or over without approval; a site from last month still over without approval goes
+   * to the COO from 3 days before pay (wages due by the 7th).
+   */
+  async siteHoursHome(user: User): Promise<HomeItem[]> {
+    if (user.integration || user.role !== 'pwvsb_officer') return [];
+    const od = isOpsDirectorUser(user);
+    const ogm = isOgmUser(user);
+    const coo = actsAsCoo(user);
+    if (!od && !ogm && !coo) return [];
+    if (!(await this.siteHoursOn())) return [];
+    const today = this.today();
+    const month = today.slice(0, 7);
+    const prev = addDays(`${month}-01`, -1).slice(0, 7);
+    const payBy = RULES.siteHours.value.payByDay;
+    const cooFrom = payBy - RULES.siteHours.value.cooDaysBeforePay;
+    const day = Number(today.slice(8, 10));
+    const ids = visibleCompanyIds(user, await this.grants(), today);
+    const out: HomeItem[] = [];
+    const now = this.now();
+    for (const companyId of ids) {
+      const [sites, posts, shifts, attendance, approvals] = await Promise.all([
+        this.store.list('sites', { companyId }),
+        this.store.list('posts', { companyId }),
+        this.store.list('shifts', { companyId }),
+        this.store.list('attendance', { companyId }),
+        this.store.list('siteHoursApprovals', { companyId }),
+      ]);
+      const mineSites = sites.filter((s) => (coo ? true : siteHoursApproverTier(s) === (ogm ? 'ogm' : 'ops_director')));
+      if (!mineSites.length) continue;
+      const shiftById = new Map(shifts.map((x) => [x.id, x]));
+      const months = coo ? (day >= cooFrom ? [prev] : []) : day <= payBy ? [prev, month] : [month];
+      for (const m of months) {
+        const worked = new Map<Id, number>();
+        const rostered = new Map<Id, number>();
+        for (const sh of shifts) if (sh.personId && sh.date.slice(0, 7) === m) rostered.set(sh.siteId, (rostered.get(sh.siteId) ?? 0) + shiftHours(sh));
+        for (const a of attendance) {
+          const sh = a.shiftId ? (shiftById.get(a.shiftId) ?? null) : null;
+          if (attendanceMonth(a, sh) !== m) continue;
+          worked.set(a.siteId, (worked.get(a.siteId) ?? 0) + attendanceHours(a, sh, now));
+        }
+        for (const site of mineSites) {
+          const allowed = siteAllowedHours(posts.filter((x) => x.siteId === site.id), m);
+          if (!allowed.posts.length) continue;
+          const check = siteHoursCheck({ allowedHours: allowed.allowedHours, hoursPerDay: allowed.hoursPerDay, month: m, now, workedHours: worked.get(site.id) ?? 0, rosteredHours: rostered.get(site.id) ?? 0, approvals: approvals.filter((x) => x.siteId === site.id && x.month === m) });
+          const go = { view: 'sitehours' as const, siteId: site.id, companyId };
+          const who = siteHoursApproverTier(site) === 'ogm' ? 'OGM' : 'Operations Director';
+          if (coo) {
+            if (m === prev && check.overBy > 0)
+              out.push({ tone: 'crit', tag: 'Site hours', title: `${site.name}: ${check.overBy} hours over in ${m}, not approved`, detail: `Pay is due by the ${payBy}th and the ${who} has not approved or explained it`, go });
+          } else if (check.status === 'over') {
+            out.push({ tone: 'crit', tag: 'Site hours', title: `${site.name}: ${check.overBy} hours over in ${m} without approval`, detail: m === prev ? `Approve with a reason or have the hours fixed before pay (by the ${payBy}th); it goes to the COO from the ${cooFrom}th` : 'Approve with a reason, or have the OM fix the roster', go });
+          } else if (m === month && (check.status === 'pace' || check.status === 'roster_over')) {
+            out.push({ tone: 'warn', tag: 'Site hours', title: `${site.name}: heading over its man-hours in ${m}`, detail: check.status === 'roster_over' ? `The roster is ${check.rosterOverBy} hours over the total; approve with a reason or have it fixed` : `${check.paceOverBy} hours above the allowance so far this month`, go });
+          }
+        }
+      }
+    }
+    return out;
+  }
+
   /** The Operations Director (private site) or the OGM (government site) approves hours over the site's total, with a reason. */
   async approveSiteHours(user: User, input: { siteId: Id; month: string; extraHours: number; cause: SiteHoursCause; reason: string }) {
-    if (!(await this.siteHoursOn())) throw new BadRequest('Site man-hours approvals are not switched on in this database yet. Ask IT to install the pay formulas module after approval.');
+    if (!(await this.siteHoursOn())) throw new BadRequest('Site man-hours approvals are not switched on yet. Ask IT.');
     const site = await this.store.get('sites', String(input.siteId ?? ''));
     if (!site) throw new NotFound('Site');
     assertCan(user, await this.grants(), this.today(), 'view', site.companyId);
@@ -40843,7 +43423,7 @@ export class PrimaService {
         tag: 'Public holidays',
         title: due.late ? `${year} public holidays not set (due ${due.dueOn})` : `Set the ${year} public holidays by ${due.dueOn}`,
         detail: `${missing} company and state list${missing === 1 ? '' : 's'} missing, e.g. ${names.join(', ')}. The Operations Director or the OGM sets 11 days for each.`,
-        go: { view: 'sitehours' },
+        go: { view: 'sitehours', tab: 'holidays' },
       },
     ];
   }
@@ -40864,15 +43444,22 @@ export class PrimaService {
     const states = (await this.companyStates([company.id])).get(company.id) ?? [];
     const due = holidayListDue(year, today);
     const editable = year >= thisYear;
+    // One list (3 Dec 2026): HR's holiday list gives each state's dates; staff take them all, guards the state's count.
+    const group = await this.store.list('publicHolidays', {});
     const place = (state: string | null) => {
       const own = lists.find((l) => l.state === state && !l.replacedBy) ?? null;
       const inForce = holidayListFor(lists, company.id, year, state);
+      const count = guardHolidayCount(state, RULES.guardPublicHolidays.value.byState);
+      const groupDays = groupDaysFor(group, state, year);
       return {
         state,
         list: own,
         inForce,
         fromCompanyList: !!inForce && inForce.state === null && state !== null,
-        check: inForce ? holidayListCheck(year, inForce.days) : null,
+        check: inForce ? holidayListCheck(year, inForce.days, guardHolidayCount(inForce.state, RULES.guardPublicHolidays.value.byState), inForce.state) : null,
+        guardCount: count,
+        groupDays,
+        staffDays: groupDays.length,
         canSet: ready && editable && this.holidaySetter(user, state),
       };
     };
@@ -40894,7 +43481,7 @@ export class PrimaService {
 
   /** The OM (states of their area) or the OGM sets a company's public holidays for a year, with a reason. */
   async setPublicHolidays(user: User, input: { companyId: Id; year: number; state?: string | null; days: PublicHolidayDay[]; reason: string }) {
-    if (!(await this.siteHoursOn())) throw new BadRequest('Public holiday lists are not switched on in this database yet. Ask IT to install the pay formulas module after approval.');
+    if (!(await this.siteHoursOn())) throw new BadRequest('Public holiday lists are not switched on yet. Ask IT.');
     const company = await this.company(user, String(input.companyId ?? ''));
     const state = input.state ? String(input.state) : null;
     if (!this.holidaySetter(user, state))
@@ -40903,8 +43490,11 @@ export class PrimaService {
     const year = Number(input.year);
     if (year < Number(this.today().slice(0, 4))) throw new BadRequest('A past year cannot be changed.');
     const days = (Array.isArray(input.days) ? input.days : []).map((d) => ({ date: String(d?.date ?? '').slice(0, 10), label: String(d?.label ?? '').trim().slice(0, 80) })).sort((a, b) => a.date.localeCompare(b.date));
-    const check = holidayListCheck(year, days);
+    const check = holidayListCheck(year, days, guardHolidayCount(state, RULES.guardPublicHolidays.value.byState), state);
     if (check.refuse) throw new BadRequest(check.refuse);
+    const onGroup = new Set(groupDaysFor(await this.store.list('publicHolidays', {}), state, year).map((d) => d.date));
+    const offList = state && onGroup.size ? days.filter((d) => !onGroup.has(d.date)) : [];
+    if (offList.length) check.flags.push(`Not on HR's holiday list for ${state ?? 'every state'}: ${offList.map((d) => d.date).join(', ')}.`);
     const reason = String(input.reason ?? '').trim().slice(0, 500);
     if (reason.length < 5) throw new BadRequest('Say why: the reason is kept with the list.');
     const at = this.now();
@@ -41005,6 +43595,7 @@ export class PrimaService {
       this.store.list('evidenceVideos', { companyId: ids }),
     ]);
     const siteById = new Map(sites.map((s) => [s.id, s]));
+    const runbooks = (await this.runbooksInstalled()) ? await this.store.list('siteRunbooks', { companyId: ids }) : null;
     const dayStart = toMs(myt(today, '00:00'));
     const kit = await this.siteDeviceKit(sites.map((s) => s.id));
     const kitBySite = new Map(kit.map((k) => [k.siteId, k]));
@@ -41047,7 +43638,145 @@ export class PrimaService {
         .filter((s) => kitBySite.get(s.id)?.device)
         .map((s) => ({ id: s.id, code: s.code, name: s.name, companyId: s.companyId, companyName: cname.get(s.companyId) ?? s.companyId, bodycams: kitBySite.get(s.id)!.bodycams }))
         .sort((a, b) => a.companyName.localeCompare(b.companyName) || a.code.localeCompare(b.code)),
+      // The approved runbook of each site with a device (rule CMS-RUNBOOK); null when the module is not installed.
+      runbooks: runbooks === null
+        ? null
+        : runbooks
+            .filter((r) => r.approved && kitBySite.get(r.siteId)?.device)
+            .map((r) => ({ siteId: r.siteId, version: r.approved!.version, approvedBy: r.approved!.approvedBy.name, approvedAt: r.approved!.approvedAt, entries: r.approved!.entries })),
+      runbookEvents: RUNBOOK_EVENTS.map((e) => ({ id: e, label: RUNBOOK_EVENT_LABEL[e] })),
     };
+  }
+
+  // ---------- CMS: officer visits against the route, and the site runbook (Fauzan, 2 Dec 2026: "Built") ----------
+
+  private async runbooksInstalled(): Promise<boolean> {
+    return !this.store.hasTable || (await this.store.hasTable('siteRunbooks'));
+  }
+
+  /**
+   * Today's patrol officer visits against the routes the OMs published (rule CMS-VISIT-WATCH). CMS calls the officer
+   * and the OM who published the route about a missed visit; CMS changes nothing.
+   */
+  async cmsVisits(user: User) {
+    const watchOnly = !canUseCms(user) && seesArmsDetail(user);
+    if (!canUseCms(user) && !watchOnly) throw new AccessDenied('cms.desk', '(CMS)');
+    const g = await this.grants();
+    const today = this.today();
+    const companies = (await this.visibleCompanies(user)).filter((c) => watchOnly || can(user, g, today, 'cms.desk', c.id));
+    return this.visitWatchFor(companies, today);
+  }
+
+  private async visitWatchFor(companies: Company[], today: IsoDate) {
+    const ids = companies.map((c) => c.id);
+    const cname = new Map(companies.map((c) => [c.id, c.name]));
+    const [plans, visits, sites] = ids.length
+      ? await Promise.all([this.store.list('dutyPlans', { companyId: ids }), this.store.list('siteVisits', { companyId: ids }), this.store.list('sites', { companyId: ids })])
+      : [[], [], []];
+    const site = new Map(sites.map((s) => [s.id, s]));
+    const r = RULES.cmsVisitWatch.value;
+    const w = visitWatch({ routes: plans.filter((p) => p.kind === 'route' && p.date === today), visits, date: today, now: this.now(), graceMin: r.graceMin, earlyMin: r.earlyMin });
+    const label = (siteId: Id) => ({ siteName: site.get(siteId)?.name ?? siteId, siteCode: site.get(siteId)?.code ?? '' });
+    const order: Record<string, number> = { missed: 0, due: 1, late: 2, upcoming: 3, done: 4 };
+    return {
+      date: today,
+      rule: RULES.cmsVisitWatch,
+      rows: w.rows
+        .map((x) => ({ ...x, ...label(x.siteId), companyName: cname.get(x.companyId) ?? x.companyId }))
+        .sort((a, b) => order[a.state] - order[b.state] || a.start.localeCompare(b.start)),
+      offPlan: w.offPlan.map((v) => ({ id: v.id, siteId: v.siteId, ...label(v.siteId), companyName: cname.get(v.companyId) ?? v.companyId, startedAt: v.startedAt, officerId: v.userId, place: v.place, distanceM: v.distanceM })),
+      counts: {
+        planned: w.rows.length,
+        done: w.rows.filter((x) => x.state === 'done').length,
+        late: w.rows.filter((x) => x.state === 'late').length,
+        due: w.rows.filter((x) => x.state === 'due').length,
+        missed: w.rows.filter((x) => x.state === 'missed').length,
+        upcoming: w.rows.filter((x) => x.state === 'upcoming').length,
+        offPlan: w.offPlan.length,
+        officers: new Set(w.rows.map((x) => x.officerId)).size,
+      },
+    };
+  }
+
+  /** Who may approve a site's runbook: the company manager of the site's company (never the person who wrote it). */
+  private runbookApprover(user: User, companyId: Id): boolean {
+    return this.isCompanyManagerOf(user, companyId);
+  }
+
+  /** A site's runbook: the approved version CMS follows and the OM's next version (rule CMS-RUNBOOK). */
+  async siteRunbook(user: User, siteId: Id) {
+    const site = await this.siteFor(user, siteId);
+    const installed = await this.runbooksInstalled();
+    const rb = installed ? ((await this.store.get('siteRunbooks', `rbk-${site.id}`)) ?? null) : null;
+    const canWrite = installed && (await this.canSetSiteTasks(user, site.id));
+    const canApprove = installed && this.runbookApprover(user, site.companyId) && rb?.draft?.status === 'waiting' && rb.draft.writtenBy.userId !== user.id;
+    return {
+      siteId: site.id,
+      siteName: site.name,
+      installed,
+      runbook: rb,
+      canWrite,
+      canApprove,
+      events: RUNBOOK_EVENTS.map((e) => ({ id: e, label: RUNBOOK_EVENT_LABEL[e] })),
+      rule: RULES.cmsRunbook,
+    };
+  }
+
+  /**
+   * The OM writes or sends the runbook; the company manager approves or returns it with a comment. Only the approved
+   * version counts for CMS. Nobody approves their own writing.
+   */
+  async siteRunbookAct(user: User, siteId: Id, input: { op: 'save' | 'send' | 'approve' | 'return'; entries?: unknown; comment?: string; writtenAt?: string }) {
+    const site = await this.siteFor(user, siteId);
+    if (!(await this.runbooksInstalled())) throw new BadRequest('Site runbooks are not switched on yet. Ask IT (module site-runbooks-v1).');
+    const limits = RULES.cmsRunbook.value;
+    const at = this.now();
+    const me = { userId: user.id, name: user.name };
+    const comment = String(input.comment ?? '').trim().slice(0, 600);
+    return this.store.transaction(async (tx) => {
+      const id = `rbk-${site.id}`;
+      await tx.lock?.('siteRunbooks', id);
+      const cur: SiteRunbook | null = (await tx.get('siteRunbooks', id)) ?? null;
+      const base: SiteRunbook = cur ?? { id, companyId: site.companyId, siteId: site.id, approved: null, draft: null, history: [] };
+      const keep = (h: SiteRunbook['history'][number]) => [...base.history, h].slice(-50);
+      let next: SiteRunbook;
+      let summary: string;
+      if (input.op === 'save' || input.op === 'send') {
+        if (!(await this.canSetSiteTasks(user, site.id))) throw new AccessDenied('site.patrol', site.companyId);
+        let entries: ReturnType<typeof checkRunbookEntries>;
+        if (input.entries === undefined && base.draft) entries = base.draft.entries;
+        else {
+          try {
+            entries = checkRunbookEntries(input.entries, limits);
+          } catch (e) {
+            throw new BadRequest((e as Error).message);
+          }
+        }
+        if (base.draft?.status === 'waiting') throw new BadRequest('This runbook is with the company manager. Wait for the answer, or ask them to send it back.');
+        const status = input.op === 'send' ? 'waiting' : 'draft';
+        next = { ...base, draft: { entries, writtenBy: me, writtenAt: at, status, returnNote: null }, history: keep({ at, by: user.name, action: input.op === 'send' ? 'sent' : 'saved', note: `${entries.length} kinds of alarm` }) };
+        summary = `${site.code} runbook ${input.op === 'send' ? 'sent to the company manager' : 'saved'}: ${entries.map((e) => RUNBOOK_EVENT_LABEL[e.event]).join(', ')}`;
+      } else if (input.op === 'approve' || input.op === 'return') {
+        if (!this.runbookApprover(user, site.companyId)) throw new AccessDenied('site.patrol', site.companyId);
+        const d = base.draft;
+        if (!d || d.status !== 'waiting') throw new BadRequest('There is no runbook waiting for approval.');
+        if (d.writtenBy.userId === user.id) throw new BadRequest('You wrote this runbook; another person approves it.');
+        if (input.writtenAt !== d.writtenAt) throw new BadRequest('The runbook changed since you opened it. Read it again, then decide.');
+        if (comment.length < limits.commentMin) throw new BadRequest('Write a short comment.');
+        if (input.op === 'approve') {
+          const version = (base.approved?.version ?? 0) + 1;
+          next = { ...base, approved: { version, entries: d.entries, writtenBy: d.writtenBy, approvedBy: me, approvedAt: at, comment }, draft: null, history: keep({ at, by: user.name, action: 'approved', note: comment }) };
+          summary = `${site.code} runbook version ${version} approved: ${comment}`;
+        } else {
+          next = { ...base, draft: { ...d, status: 'returned', returnNote: comment }, history: keep({ at, by: user.name, action: 'returned', note: comment }) };
+          summary = `${site.code} runbook returned to ${d.writtenBy.name}: ${comment}`;
+        }
+      } else throw new BadRequest('Unknown step.');
+      if (cur) await tx.update('siteRunbooks', id, { approved: next.approved, draft: next.draft, history: next.history });
+      else await tx.insert('siteRunbooks', next);
+      await tx.audit({ at, actor: user.name, companyId: site.companyId, action: `cms.runbook_${input.op}`, entity: 'site', entityId: site.id, summary });
+      return next;
+    });
   }
 
   /**
@@ -41076,6 +43805,11 @@ export class PrimaService {
       if (!alarm || alarm.siteId !== site.id) throw new BadRequest('That alarm is not at this site.');
       if (alarm.status === 'closed') throw new BadRequest('That alarm is already closed.');
     }
+    // CMS stays within the site runbook the company approved (rule CMS-RUNBOOK); the company decides anything more.
+    const event: RunbookEvent = alarm && (RUNBOOK_EVENTS as readonly string[]).includes(alarm.kind) ? (alarm.kind as RunbookEvent) : 'GENERAL';
+    const rb = (await this.runbooksInstalled()) ? await this.store.get('siteRunbooks', `rbk-${site.id}`) : null;
+    const allowed = runbookAllows(rb, event, input.level);
+    if (!allowed.ok) throw new BadRequest(allowed.why);
     const at = this.now();
     return this.store.transaction(async (tx) => {
       const company = await tx.get('companies', site.companyId);
@@ -41101,6 +43835,7 @@ export class PrimaService {
         replyAt: null,
         status: 'sent',
         closed: null,
+        runbook: allowed.version !== null ? { version: allowed.version, event } : null,
       };
       await tx.insert('siteDispatches', d);
       // Sending the site to check counts as CMS having seen the alarm.
@@ -43079,11 +45814,11 @@ export class PrimaService {
     const items: HomeItem[] = [];
     const year = Number(this.today().slice(0, 4));
     // Red goes to ACT, the CoS and the COO (8 Nov 2026); the CEO's Do today holds only his own steps (G6, 3 Nov 2026).
-    const escalate = actRole(user) === 'act' || isHrDirector(user) || (user.role === 'pwvsb_officer' && user.opsTier === 'coo');
+    const escalate = actRole(user) === 'act' || isHrDirector(user) || (user.role === 'pwvsb_officer' && actsAsCoo(user));
     if (escalate) {
       const ids = (await this.store.list('companies')).filter((c) => !isCentralEmployer(c.id)).map((c) => c.id);
       for (const x of await this.rbaRedItems(ids))
-        items.push({ tone: 'crit', tag: 'RBA red', title: `${x.site}: ${x.reqCode} ${x.text.slice(0, 80)}`, detail: `${x.codeName}, graded red by ${x.by}: ${x.note.slice(0, 120)}`, go: { view: 'rba', companyId: x.companyId } });
+        items.push({ tone: 'crit', tag: 'RBA red', title: `${x.site}: ${x.reqCode} ${x.text.slice(0, 80)}`, detail: `${x.codeName}, graded red by ${x.by}: ${x.note.slice(0, 120)}`, go: { view: 'rba', tab: 'red', companyId: x.companyId } });
     }
     // Speak-up follow-up for the handler: counts only, never what a report says (8 Nov 2026).
     if (RULES.assurance.value.whistleHandlers.includes(user.id)) {
@@ -43093,15 +45828,15 @@ export class PrimaService {
       const ret = f.filter((x) => x.f.retaliation).length;
       const ans = f.filter((x) => x.f.replyWaiting && !x.f.retaliation).length;
       const upd = f.filter((x) => x.f.updateDue && !x.f.replyWaiting).length;
-      if (ret) items.push({ tone: 'crit', tag: 'Speak-up', title: `${ret} reporter${ret > 1 ? 's' : ''} reported retaliation`, detail: 'Look into it today and answer the reporter', go: { view: 'grc' } });
-      if (ans) items.push({ tone: 'warn', tag: 'Speak-up', title: `${ans} reporter${ans > 1 ? 's' : ''} wrote back`, detail: 'Answer through the report', go: { view: 'grc' } });
-      if (upd) items.push({ tone: 'warn', tag: 'Speak-up', title: `Tell ${upd} reporter${upd > 1 ? 's' : ''} where the report stands`, detail: `No update in ${RULES.assurance.value.whistleUpdateDays} days`, go: { view: 'grc' } });
+      if (ret) items.push({ tone: 'crit', tag: 'Speak-up', title: `${ret} reporter${ret > 1 ? 's' : ''} reported retaliation`, detail: 'Look into it today and answer the reporter', go: { view: 'grc', tab: 'reports' } });
+      if (ans) items.push({ tone: 'warn', tag: 'Speak-up', title: `${ans} reporter${ans > 1 ? 's' : ''} wrote back`, detail: 'Answer through the report', go: { view: 'grc', tab: 'reports' } });
+      if (upd) items.push({ tone: 'warn', tag: 'Speak-up', title: `Tell ${upd} reporter${upd > 1 ? 's' : ''} where the report stands`, detail: `No update in ${RULES.assurance.value.whistleUpdateDays} days`, go: { view: 'grc', tab: 'reports' } });
     }
     if (isHrDirector(user) && !(await this.rbaCommitteeNow(year)))
-      items.push({ tone: 'warn', tag: 'RBA', title: `Name the ${year} RBA committee`, detail: 'The Operations Director and a few company heads (Fauzan, 7 Nov 2026)', go: { view: 'rba' } });
+      items.push({ tone: 'warn', tag: 'RBA', title: `Name the ${year} RBA committee`, detail: 'The Operations Director and a few company heads', go: { view: 'rba', tab: 'committee' } });
     {
       const mine = (await this.store.list('ethicsDeclarations', { companyId: this.ethicsCompanyOf(user) })).some((d) => d.userId === user.id);
-      if (!mine) items.push({ tone: 'info', tag: 'Ethics', title: 'Sign your ethics declaration', detail: 'Anti-bribery, gifts, confidentiality, respect, speaking up and interests', go: { view: 'rba' } });
+      if (!mine) items.push({ tone: 'info', tag: 'Ethics', title: 'Sign your ethics declaration', detail: 'Anti-bribery, gifts, confidentiality, respect, speaking up and interests', go: { view: 'rba', tab: 'ethics' } });
     }
     return items;
   }
@@ -44269,11 +47004,11 @@ export class PrimaService {
     const all = await this.store.list('staffClaims', {});
     const toVerify = all.filter((c) => this.claimHeadMay(user, c));
     if (toVerify.length)
-      items.push({ tone: 'warn', tag: 'Claims', title: `${toVerify.length} staff claim(s) to verify as company head`, detail: toVerify.slice(0, 3).map((c) => `${c.personName} RM${c.allowed.toFixed(2)}`).join('; '), go: { view: 'claims' } });
+      items.push({ tone: 'warn', tag: 'Claims', title: `${toVerify.length} staff claim(s) to verify as company head`, detail: toVerify.slice(0, 3).map((c) => `${c.personName} RM${c.allowed.toFixed(2)}`).join('; '), go: { view: 'claims', tab: 'queue' } });
     if (this.claimRoleOf(user) === 'hr' && user.role === 'pwvsb_officer') {
       const mine = await this.staffClaims(user).catch(() => null);
       const n = (mine?.queue ?? []).filter((r) => r.canHr).length;
-      if (n) items.push({ tone: 'warn', tag: 'Claims', title: `${n} staff claim(s) for HR to check`, detail: 'Receipts against the policy limits; then the COO approves', go: { view: 'claims' } });
+      if (n) items.push({ tone: 'warn', tag: 'Claims', title: `${n} staff claim(s) for HR to check`, detail: 'Receipts against the policy limits; then the COO approves', go: { view: 'claims', tab: 'queue' } });
     }
     return items;
   }
@@ -44929,7 +47664,7 @@ export class PrimaService {
           tag: 'CEO instruction',
           title: t.title,
           detail: `${st === 'overdue' ? 'Overdue' : st === 'returned' ? 'Returned to fix' : 'Due'} ${this.workDue(t).slice(0, 16).replace('T', ' ')} · done means: ${t.doneMeans.slice(0, 80)}`,
-          go: { view: 'work' },
+          go: { view: 'work', tab: 'mine' },
         });
     }
     if (user.opsTier === 'ceo' || isDoa(user)) {
@@ -45090,7 +47825,7 @@ export class PrimaService {
     if (!this.panelKeeps(user, input.kind))
       throw new AccessDenied('view', input.kind === 'LAW' ? '(PWVSB legal keeps the law firms)' : '(Central Admin keeps the audit and secretary firms)');
     const firms = await this.panelFirmsIfInstalled();
-    if (!firms) throw new BadRequest('The panel list is not set up on this database yet. Ask the release owner to install it.');
+    if (!firms) throw new BadRequest('The panel list is not switched on yet. Ask IT.');
     const name = (input.name ?? '').trim().slice(0, 120);
     const regNo = (input.regNo ?? '').trim().slice(0, 40);
     if (name.length < 3) throw new BadRequest('Give the firm’s name.');
@@ -45207,7 +47942,7 @@ export class PrimaService {
       result?: 'passed' | 'queried';
     },
   ) {
-    if (!(await this.panelFirmsIfInstalled())) throw new BadRequest('The panel list is not set up on this database yet.');
+    if (!(await this.panelFirmsIfInstalled())) throw new BadRequest('The panel list is not switched on yet. Ask IT.');
     // One step at a time per firm, so a double click or two people at once cannot both act on the same invoice.
     await this.store.lock?.('panelFirms', firmId);
     const f = await this.store.get('panelFirms', firmId);
@@ -45341,7 +48076,7 @@ export class PrimaService {
 
   /** The yearly review (with a note), or taking a firm off the panel (with the reason). */
   async panelFirmStep(user: User, id: Id, action: 'review' | 'remove', note: string) {
-    if (!(await this.panelFirmsIfInstalled())) throw new BadRequest('The panel list is not set up on this database yet.');
+    if (!(await this.panelFirmsIfInstalled())) throw new BadRequest('The panel list is not switched on yet. Ask IT.');
     const f = await this.store.get('panelFirms', id);
     if (!f) throw new NotFound('Firm');
     if (!this.panelKeeps(user, f.kind)) throw new AccessDenied('view', '(only the keeper of this list)');
@@ -45371,9 +48106,9 @@ export class PrimaService {
     const toPost = fd ? firms.flatMap((f) => (f.invoices ?? []).filter((i) => i.check?.result === 'passed' && !i.ap && this.adviserPostsAp(user, i)).map((i) => ({ f, i }))) : [];
     const pre: HomeItem[] = [];
     if (toAccept.length)
-      pre.push({ tone: 'warn', tag: 'Advisers', title: `Confirm the service for ${toAccept.length} adviser invoice${toAccept.length === 1 ? '' : 's'}`, detail: toAccept.slice(0, 3).map((x) => `${x.f.name} ${x.i.no}`).join(', '), go: { view: 'corporate' } });
+      pre.push({ tone: 'warn', tag: 'Advisers', title: `Confirm the service for ${toAccept.length} adviser invoice${toAccept.length === 1 ? '' : 's'}`, detail: toAccept.slice(0, 3).map((x) => `${x.f.name} ${x.i.no}`).join(', '), go: { view: 'corporate', tab: 'panel' } });
     if (toPost.length)
-      pre.push({ tone: 'info', tag: 'Advisers', title: `${toPost.length} adviser invoice${toPost.length === 1 ? '' : 's'} to link to SQL Account`, detail: toPost.slice(0, 3).map((x) => `${x.f.name} ${x.i.no}`).join(', '), go: { view: 'corporate' } });
+      pre.push({ tone: 'info', tag: 'Advisers', title: `${toPost.length} adviser invoice${toPost.length === 1 ? '' : 's'} to link to SQL Account`, detail: toPost.slice(0, 3).map((x) => `${x.f.name} ${x.i.no}`).join(', '), go: { view: 'corporate', tab: 'panel' } });
     if (!fd && !isCorpAdminOwner(user)) return pre;
     const year = this.today().slice(0, 4);
     const toAgree = fd ? firms.filter((f) => (f.budgets ?? []).some((b) => !b.agreed && b.byId !== user.id)) : [];
@@ -45385,11 +48120,11 @@ export class PrimaService {
     });
     const out: HomeItem[] = [...pre];
     if (toAgree.length)
-      out.push({ tone: 'warn', tag: 'Advisers', title: `${toAgree.length} adviser budget${toAgree.length === 1 ? '' : 's'} to agree`, detail: toAgree.slice(0, 3).map((f) => f.name).join(', '), go: { view: 'corporate' } });
+      out.push({ tone: 'warn', tag: 'Advisers', title: `${toAgree.length} adviser budget${toAgree.length === 1 ? '' : 's'} to agree`, detail: toAgree.slice(0, 3).map((f) => f.name).join(', '), go: { view: 'corporate', tab: 'panel' } });
     if (toCheck.length)
-      out.push({ tone: 'warn', tag: 'Advisers', title: `${toCheck.length} adviser invoice${toCheck.length === 1 ? '' : 's'} to check`, detail: toCheck.slice(0, 3).map((x) => `${x.f.name} ${x.i.no}`).join(', '), go: { view: 'corporate' } });
+      out.push({ tone: 'warn', tag: 'Advisers', title: `${toCheck.length} adviser invoice${toCheck.length === 1 ? '' : 's'} to check`, detail: toCheck.slice(0, 3).map((x) => `${x.f.name} ${x.i.no}`).join(', '), go: { view: 'corporate', tab: 'panel' } });
     if (over.length)
-      out.push({ tone: 'info', tag: 'Advisers', title: `${over.length} adviser${over.length === 1 ? '' : 's'} over this year’s budget`, detail: over.slice(0, 3).map((f) => f.name).join(', '), go: { view: 'corporate' } });
+      out.push({ tone: 'info', tag: 'Advisers', title: `${over.length} adviser${over.length === 1 ? '' : 's'} over this year’s budget`, detail: over.slice(0, 3).map((f) => f.name).join(', '), go: { view: 'corporate', tab: 'panel' } });
     return out;
   }
 
@@ -45398,7 +48133,7 @@ export class PrimaService {
     const firms = await this.panelFirmsIfInstalled();
     const due = (firms ?? []).filter((f) => f.status === 'active' && f.reviewOn <= this.today() && this.panelKeeps(user, f.kind));
     return due.length
-      ? [{ tone: 'warn', tag: 'Panel firms', title: `${due.length} panel firm${due.length === 1 ? '' : 's'} due for the yearly review`, detail: due.slice(0, 3).map((f) => f.name).join(', '), go: { view: 'corporate' } }]
+      ? [{ tone: 'warn', tag: 'Panel firms', title: `${due.length} panel firm${due.length === 1 ? '' : 's'} due for the yearly review`, detail: due.slice(0, 3).map((f) => f.name).join(', '), go: { view: 'corporate', tab: 'panel' } }]
       : [];
   }
 
@@ -45493,7 +48228,7 @@ export class PrimaService {
   async placeLegalHold(user: User, matterId: Id, input: { tbl: LegalHoldTable; refId: Id; reason: string }) {
     if (!this.legalHoldPlacer(user)) throw new AccessDenied('view', '(PWVSB legal or the Deputy Chief of Staff places a legal hold)');
     const holds = await this.legalHoldsIfInstalled();
-    if (!holds) throw new BadRequest('Legal holds are not set up on this database yet. Ask the release owner to install them.');
+    if (!holds) throw new BadRequest('Legal holds are not switched on yet. Ask IT.');
     const m = await this.store.get('legalMatters', matterId);
     if (!m) throw new NotFound('Legal matter');
     if (m.status !== 'open') throw new BadRequest('Holds are placed for an open matter.');
@@ -45528,7 +48263,7 @@ export class PrimaService {
 
   async releaseLegalHold(user: User, holdId: Id, reason: string) {
     if (!this.legalHoldKeeper(user)) throw new AccessDenied('view', '(PWVSB legal or the Deputy Chief of Staff releases a legal hold)');
-    if (!(await this.legalHoldsIfInstalled())) throw new BadRequest('Legal holds are not set up on this database yet.');
+    if (!(await this.legalHoldsIfInstalled())) throw new BadRequest('Legal holds are not switched on yet. Ask IT.');
     await this.store.lock?.('legalHolds', holdId);
     const h = await this.store.get('legalHolds', holdId);
     if (!h) throw new NotFound('Legal hold');
@@ -45547,10 +48282,89 @@ export class PrimaService {
     });
   }
 
+  // ---------- Location holds (Fauzan, 1 Dec 2026; rule LOCATION-HOLD, module location-holds-v1) ----------
+  // Location readings are kept 12 months; an open site case, SOCSO claim or HR case keeps the readings around it for as
+  // long as it is open (location-holds.ts), and these holds keep one person's readings for a date range on request.
+
+  /** HR, the Operations Director (or deputy, or the COO), the OGM, ACT, the PDPA officer, PWVSB legal and group leaders. */
+  private locationHoldKeeper(user: User): boolean {
+    if (user.integration) return false;
+    if (isGroupLeader(user) || isHrDirector(user) || actsAsOpsDirectorUser(user) || isOgmUser(user) || pdpaRole(user) === 'officer') return true;
+    return user.role === 'pwvsb_officer' && (user.department === 'hr' || user.department === 'audit' || user.department === 'legal');
+  }
+
+  private async locationHoldsTable(): Promise<LocationHold[]> {
+    if (this.store.hasTable && !(await this.store.hasTable('locationHolds'))) throw new BadRequest('Location holds are not switched on yet. Ask IT (module location-holds-v1).');
+    return this.store.list('locationHolds', {});
+  }
+
+  private async locationHoldPerson(user: User, personId: Id) {
+    if (!this.locationHoldKeeper(user)) throw new AccessDenied('view', '(location holds: HR, the Operations Director, the OGM, ACT, the PDPA officer, PWVSB legal and group leaders)');
+    const person = await this.store.get('people', String(personId ?? ''));
+    if (!person) throw new NotFound('Person');
+    assertCan(user, await this.grants(), this.today(), 'view', person.companyId);
+    return person;
+  }
+
+  /** One person's holds, open first, and whether this user may place or release them. */
+  async locationHolds(user: User, personId: Id) {
+    const person = await this.locationHoldPerson(user, personId);
+    const holds = (await this.locationHoldsTable()).filter((h) => h.personId === person.id);
+    holds.sort((a, b) => Number(!!a.released) - Number(!!b.released) || b.at.localeCompare(a.at));
+    return { personId: person.id, holds, keepDays: RULES.staffTrackKeepDays.value, rule: RULES.locationHold };
+  }
+
+  async placeLocationHold(user: User, input: { personId: Id; from: IsoDate; to: IsoDate; reason: string }) {
+    const person = await this.locationHoldPerson(user, input.personId);
+    const holds = await this.locationHoldsTable();
+    const today = this.today();
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(input.from ?? '') || !/^\d{4}-\d{2}-\d{2}$/.test(input.to ?? '')) throw new BadRequest('Give the first and last day of readings to keep.');
+    if (input.from > input.to) throw new BadRequest('The first day is after the last day.');
+    if (input.from > today) throw new BadRequest('The first day cannot be in the future.');
+    const reason = approvalReason(input.reason);
+    if (!reason || reason.length < 5) throw new BadRequest('Say why the readings are kept (for example: client complaint about the night of 3 March).');
+    const at = this.now();
+    const h: LocationHold = {
+      id: `loch-${person.id}-${toMs(at).toString(36)}-${holds.length + 1}`,
+      companyId: person.companyId,
+      personId: person.id,
+      personLabel: `${person.name} (${person.staffNo})`,
+      from: input.from,
+      to: input.to,
+      reason,
+      by: user.name,
+      byId: user.id,
+      at,
+      released: null,
+    };
+    return this.store.transaction(async (tx) => {
+      await tx.insert('locationHolds', h);
+      await tx.audit({ at, actor: user.name, companyId: person.companyId, action: 'location.hold.place', entity: 'location_hold', entityId: h.id, summary: `Location readings of ${h.personLabel} from ${h.from} to ${h.to} kept: ${reason}` });
+      return h;
+    });
+  }
+
+  async releaseLocationHold(user: User, holdId: Id, reason: string) {
+    await this.store.lock?.('locationHolds', holdId);
+    await this.locationHoldsTable();
+    const h = await this.store.get('locationHolds', String(holdId ?? ''));
+    if (!h) throw new NotFound('Location hold');
+    await this.locationHoldPerson(user, h.personId);
+    if (h.released) throw new BadRequest('This hold is already released.');
+    const text = approvalReason(reason);
+    if (!text || text.length < 5) throw new BadRequest('Say why the readings no longer need keeping.');
+    const at = this.now();
+    return this.store.transaction(async (tx) => {
+      await tx.update('locationHolds', holdId, { released: { by: user.name, byId: user.id, at, reason: text } });
+      await tx.audit({ at, actor: user.name, companyId: h.companyId, action: 'location.hold.release', entity: 'location_hold', entityId: holdId, summary: `Hold on location readings of ${h.personLabel} (${h.from} to ${h.to}) released: ${text}` });
+      return (await tx.get('locationHolds', holdId))!;
+    });
+  }
+
   // ---------- The last five gaps (Fauzan, 29 Nov 2026; module five-gaps-v1, rule FIVE-GAPS) ----------
 
   private async fiveTable<T>(table: 'actingHeads' | 'siteKeys' | 'lostItems' | 'mandatoryLeave', what: string): Promise<T[]> {
-    if (this.store.hasTable && !(await this.store.hasTable(table))) throw new BadRequest(`${what} is not set up on this database yet (module five-gaps-v1).`);
+    if (this.store.hasTable && !(await this.store.hasTable(table))) throw new BadRequest(`${what} is not switched on yet. Ask IT (module five-gaps-v1).`);
     return (await this.store.list(table, {})) as unknown as T[];
   }
 
@@ -45654,6 +48468,183 @@ export class PrimaService {
     });
   }
 
+  // ---------- Site phone sign-in by a Prima device code (Fauzan, 30 Nov 2026; rule SITE-DEVICE-LINK) ----------
+
+  private async siteDeviceLinksInstalled(): Promise<boolean> {
+    return !this.store.hasTable || (await this.store.hasTable('siteDeviceLinks'));
+  }
+
+  private isItApprover(user: User): boolean {
+    return !user.integration && user.role === 'pwvsb_officer' && user.department === 'it' && ['manager', 'lead'].includes(user.itRole ?? '');
+  }
+
+  /** Site phone requests on Home (recheck round 2): IT is told one waits; the OM who asked is told the answer. */
+  private async siteDeviceHome(user: User): Promise<HomeItem[]> {
+    if (user.integration || !(await this.siteDeviceLinksInstalled())) return [];
+    const links = (await this.store.list('siteDeviceLinks', {})) as SiteDeviceLink[];
+    const items: HomeItem[] = [];
+    if (this.isItApprover(user)) {
+      const waiting = links.filter((l) => l.status === 'requested' && l.requestedById !== user.id);
+      if (waiting.length)
+        items.push({ tone: 'warn', tag: 'Site phone', title: `Approve or refuse ${waiting.length} site phone request${waiting.length === 1 ? '' : 's'}`, detail: waiting.slice(0, 3).map((l) => l.siteName).join(', '), go: { view: 'it' } });
+    }
+    const week = Date.parse(this.now()) - 7 * 86_400_000;
+    for (const l of links.filter((x) => x.requestedById === user.id && x.decidedAt && Date.parse(x.decidedAt) > week)) {
+      if (l.status === 'approved')
+        items.push({ tone: 'warn', tag: 'Site phone', title: `Show the phone code at ${l.siteName}`, detail: `IT approved it. Open the site's Site phone part and show the one-time code at the post.`, go: { view: 'sites' } });
+      if (l.status === 'refused')
+        items.push({ tone: 'info', tag: 'Site phone', title: `Site phone for ${l.siteName} was refused`, detail: l.decisionNote ?? '', go: { view: 'sites' } });
+    }
+    return items;
+  }
+
+  /** Who may cut a phone off: IT (manager or lead), the CEO, or an OM who covers the site. */
+  private async mayCutOffSitePhone(user: User, siteId: Id): Promise<boolean> {
+    if (this.isItApprover(user) || user.opsTier === 'ceo') return true;
+    return this.canSetSiteTasks(user, siteId);
+  }
+
+  /**
+   * One call for the site phone screens. ops: board (a site's phones, for the OM and the company), itBoard (every
+   * waiting request and live phone, for IT), request, decide, showCode, revoke.
+   */
+  async siteDeviceAct(user: User, op: string, input: Record<string, unknown>) {
+    const now = this.now();
+    const str = (k: string, max: number) => (typeof input[k] === 'string' ? (input[k] as string).trim().slice(0, max) : '');
+    const r = RULES.siteDeviceLink.value;
+    const installed = await this.siteDeviceLinksInstalled();
+    if (op === 'board') {
+      const siteId = str('siteId', 120);
+      const site = await this.siteFor(user, siteId);
+      if (!installed) return { installed: false, canRequest: false, canCutOff: false, links: [] as SiteDeviceLinkView[] };
+      const links = ((await this.store.list('siteDeviceLinks', { companyId: site.companyId })) as SiteDeviceLink[]).filter((l) => l.siteId === site.id);
+      return {
+        installed: true,
+        canRequest: await this.canSetSiteTasks(user, site.id),
+        canCutOff: await this.mayCutOffSitePhone(user, site.id),
+        meId: user.id,
+        links: links.sort((a, b) => b.requestedAt.localeCompare(a.requestedAt)).map((l) => linkView(l, now)),
+      };
+    }
+    if (op === 'itBoard') {
+      if (!this.isItApprover(user) && user.opsTier !== 'ceo') throw new AccessDenied('view', '(site phones: the IT Manager, IT Lead and the CEO)');
+      if (!installed) return { installed: false, links: [] as SiteDeviceLinkView[] };
+      const links = (await this.store.list('siteDeviceLinks', {})) as SiteDeviceLink[];
+      const order = { requested: 0, approved: 1, enrolled: 2, refused: 3, revoked: 4 } as const;
+      return {
+        installed: true,
+        canDecide: this.isItApprover(user),
+        meId: user.id,
+        links: links.sort((a, b) => order[a.status] - order[b.status] || b.requestedAt.localeCompare(a.requestedAt)).slice(0, 500).map((l) => linkView(l, now)),
+      };
+    }
+    if (!installed) throw new BadRequest('Site phone sign-in is not switched on yet. Ask IT (module site-device-links-v1).');
+    if (op === 'request') {
+      const site = await this.siteTaskWriter(user, str('siteId', 120));
+      const reason = str('reason', 300);
+      if (reason.length < 5) throw new BadRequest('Say why this site needs a phone (for example: new phone for the guard post).');
+      let id = '';
+      for (let i = 0; i < 5 && !id; i++) {
+        const c = `sdl-${randomCode(6)}`;
+        if (!(await this.store.get('siteDeviceLinks', c))) id = c;
+      }
+      if (!id) throw new BadRequest('Try again.');
+      const l: SiteDeviceLink = {
+        id,
+        companyId: site.companyId,
+        siteId: site.id,
+        siteCode: site.code,
+        siteName: site.name,
+        userId: null,
+        status: 'requested',
+        reason,
+        requestedAt: now,
+        requestedBy: user.name,
+        requestedById: user.id,
+        decidedAt: null,
+        decidedBy: null,
+        decidedById: null,
+        decisionNote: null,
+        codeHash: null,
+        codeShownAt: null,
+        codeExpiresAt: null,
+        codeShownCount: 0,
+        tries: 0,
+        phoneKeyHash: null,
+        phoneLabel: null,
+        enrolledAt: null,
+        lastSeenAt: null,
+        endedAt: null,
+        endedBy: null,
+        endedById: null,
+        endReason: null,
+      };
+      return this.store.transaction(async (tx) => {
+        await tx.insert('siteDeviceLinks', l);
+        await tx.audit({ at: now, actor: user.name, companyId: site.companyId, action: 'site_device.request', entity: 'site_device_link', entityId: id, summary: `Asked IT for a site phone code for ${site.code}: ${reason}` });
+        return linkView(l, now);
+      });
+    }
+    const id = str('id', 20);
+    const l = (await this.store.get('siteDeviceLinks', id)) as SiteDeviceLink | undefined;
+    if (!l) throw new NotFound('Site phone request');
+    if (op === 'decide') {
+      if (!this.isItApprover(user)) throw new AccessDenied('view', '(only the IT Manager or IT Lead approves a site phone)');
+      if (l.requestedById === user.id) throw new BadRequest('Nobody approves their own request.');
+      if (l.status !== 'requested') throw new BadRequest('This request was already decided.');
+      const approve = input.approve === true;
+      const note = str('note', 300);
+      if (note.length < 3) throw new BadRequest('Write a comment.');
+      return this.store.transaction(async (tx) => {
+        await tx.lock?.('siteDeviceLinks', id);
+        const fresh = (await tx.get('siteDeviceLinks', id)) as SiteDeviceLink;
+        if (fresh.status !== 'requested') throw new BadRequest('This request was already decided.');
+        let updated = await tx.update('siteDeviceLinks', id, { status: approve ? 'approved' : 'refused', decidedAt: now, decidedBy: user.name, decidedById: user.id, decisionNote: note });
+        if (approve) {
+          let userId: Id;
+          if (tx.siteDeviceAccount) userId = await tx.siteDeviceAccount(id);
+          else {
+            userId = siteDeviceUserId(l.siteId);
+            const existing = await tx.get('users', userId);
+            if (!existing) await tx.insert('users', siteDeviceUser({ id: l.siteId, companyId: l.companyId, code: l.siteCode, name: l.siteName }));
+            else if (existing.role !== 'site_device' || existing.siteIds.length !== 1 || existing.siteIds[0] !== l.siteId) throw new BadRequest(`Account ${userId} is not this site's device account; IT must fix it first.`);
+          }
+          updated = await tx.update('siteDeviceLinks', id, { userId });
+        }
+        await tx.audit({ at: now, actor: user.name, companyId: null, action: approve ? 'site_device.approve' : 'site_device.refuse', entity: 'site_device_link', entityId: id, summary: `${approve ? 'Approved' : 'Refused'} a site phone for ${l.siteCode} (asked by ${l.requestedBy}): ${note}` });
+        return linkView(updated as SiteDeviceLink, now);
+      });
+    }
+    if (op === 'showCode') {
+      if (l.requestedById !== user.id) throw new AccessDenied('view', '(only the person who asked sees the code)');
+      await this.siteTaskWriter(user, l.siteId);
+      if (l.status !== 'approved') throw new BadRequest(l.status === 'requested' ? 'IT has not approved this yet.' : 'This request cannot give a code any more. Ask again.');
+      if (l.decidedAt && toMs(now) - toMs(l.decidedAt) > r.approvedDays * 86_400_000) throw new BadRequest(`The approval is older than ${r.approvedDays} days. Ask again.`);
+      const secret = randomCode(8);
+      const expires = fromMs(toMs(now) + r.codeHours * 3_600_000);
+      return this.store.transaction(async (tx) => {
+        await tx.lock?.('siteDeviceLinks', id);
+        const fresh = (await tx.get('siteDeviceLinks', id)) as SiteDeviceLink;
+        if (fresh.status !== 'approved') throw new BadRequest('This request cannot give a code any more. Ask again.');
+        await tx.update('siteDeviceLinks', id, { codeHash: codeHashOf(id, secret), codeShownAt: now, codeExpiresAt: expires, codeShownCount: fresh.codeShownCount + 1, tries: 0 });
+        await tx.audit({ at: now, actor: user.name, companyId: l.companyId, action: 'site_device.code', entity: 'site_device_link', entityId: id, summary: `Device code shown for a ${l.siteCode} site phone, good until ${expires.slice(11, 16)}` });
+        return { code: `${id.slice(4)}-${secret}`, expiresAt: expires };
+      });
+    }
+    if (op === 'revoke') {
+      if (!(await this.mayCutOffSitePhone(user, l.siteId))) throw new AccessDenied('view', '(cutting off a site phone: IT, the CEO or the OM of the site)');
+      const reason = str('reason', 300);
+      if (reason.length < 3) throw new BadRequest('Give the reason.');
+      if (l.status === 'revoked' || l.status === 'refused') throw new BadRequest('This phone is already off.');
+      return this.store.transaction(async (tx) => {
+        const updated = await tx.update('siteDeviceLinks', id, { status: 'revoked', codeHash: null, endedAt: now, endedBy: user.name, endedById: user.id, endReason: reason });
+        await tx.audit({ at: now, actor: user.name, companyId: this.isItApprover(user) ? null : l.companyId, action: 'site_device.revoke', entity: 'site_device_link', entityId: id, summary: `Cut off a ${l.siteCode} site phone${l.phoneLabel ? ` (${l.phoneLabel})` : ''}: ${reason}` });
+        return linkView(updated as SiteDeviceLink, now);
+      });
+    }
+    throw new BadRequest('Unknown site phone step.');
+  }
+
   // ---------- Signed-in computers (Fauzan, 29 Nov 2026; rule WEB-IDLE-LOCK; module web-sessions-v1) ----------
 
   private async webSessionsInstalled(): Promise<boolean> {
@@ -45707,7 +48698,7 @@ export class PrimaService {
    * with a reason (the IT Manager never a group leader's). The person is told on that screen at their next click.
    */
   async endWebSession(user: User, id: Id, note?: string | null) {
-    if (!(await this.webSessionsInstalled())) throw new BadRequest('Signed-in computers are not set up on this database yet (module web-sessions-v1).');
+    if (!(await this.webSessionsInstalled())) throw new BadRequest('Signed-in computers are not switched on yet. Ask IT (module web-sessions-v1).');
     if (user.integration) throw new AccessDenied('view', '(a system feed has no computers)');
     await this.store.lock?.('webSessions', id);
     const s = (await this.store.get('webSessions', id)) as WebSession | undefined;
@@ -45740,7 +48731,7 @@ export class PrimaService {
 
   /** Sign out every other computer of mine at once (lost phone, forgot a shared PC). */
   async endMyOtherWebSessions(user: User, thisId: string | null) {
-    if (!(await this.webSessionsInstalled())) throw new BadRequest('Signed-in computers are not set up on this database yet (module web-sessions-v1).');
+    if (!(await this.webSessionsInstalled())) throw new BadRequest('Signed-in computers are not switched on yet. Ask IT (module web-sessions-v1).');
     const mine = ((await this.store.list('webSessions', { userId: user.id })) as WebSession[]).filter((s) => !s.endedAt && s.id !== thisId);
     const at = this.now();
     await this.store.transaction(async (tx) => {
@@ -45748,6 +48739,103 @@ export class PrimaService {
       if (mine.length) await tx.audit({ at, actor: user.name, companyId: null, action: 'web_session.end', entity: 'web_session', entityId: user.id, summary: `${user.name} signed out ${mine.length} other computer(s).` });
     });
     return { ended: mine.length };
+  }
+
+  // ---------- Sign-in check (Fauzan, 1 Dec 2026; rule SIGNIN-CHECK; module sign-in-checks-v1) ----------
+
+  private async signInChecksInstalled(): Promise<boolean> {
+    return !this.store.hasTable || (await this.store.hasTable('signInChecks'));
+  }
+
+  /** HR sets the sign-in check: the HR Admin (PWVSB HR) or the HR Director (the CoS or the DCoS). */
+  private signInCheckSetter(user: User): boolean {
+    return !user.integration && ((user.role === 'pwvsb_officer' && user.department === 'hr') || isHrDirector(user));
+  }
+
+  /**
+   * Each office person's idle lock and how often they sign in to Microsoft with the password again (daily, weekly, or
+   * monthly for the CEO and the ACT Director). HR sets them; group leaders read. Guards' phones and site phones are not
+   * here: they sign in their own way.
+   */
+  async signInChecksBoard(user: User) {
+    const setter = this.signInCheckSetter(user);
+    if (!setter && !isGroupLeader(user)) throw new AccessDenied('view', '(HR sets the sign-in check)');
+    const installed = await this.signInChecksInstalled();
+    const rule = RULES.signInCheck.value;
+    const settings = installed ? new Map(((await this.store.list('signInChecks', {})) as SignInCheck[]).map((x) => [x.userId, x])) : new Map<string, SignInCheck>();
+    const people = (await this.store.list('users', {})).filter((u) => !u.integration && u.role !== 'guard' && u.role !== 'site_device' && !accessClosed(u, this.today()));
+    const rows = people
+      .map((u) => {
+        const set = settings.get(u.id) ?? null;
+        const fixed = freshFixedMonthly(u);
+        return {
+          userId: u.id,
+          name: u.name,
+          title: u.title,
+          department: u.department ?? null,
+          lockMinutes: idleMinutesFor(u, set),
+          lockSet: set?.lockMinutes != null,
+          fresh: freshSignInFor(u, set),
+          freshSet: !fixed && set?.fresh != null,
+          fixed,
+          moneyHr: locksSoon(u),
+          setBy: set ? `${set.by}, ${set.at.slice(0, 10)}: ${set.reason}` : null,
+          canSet: setter && installed && !fixed && u.id !== user.id,
+        };
+      })
+      .sort((a, b) => Number(b.fixed) - Number(a.fixed) || a.name.localeCompare(b.name));
+    return { installed, canSet: setter && installed, lockChoices: rule.lockChoices, rows, on: null as boolean | null };
+  }
+
+  /** HR sets one person's idle lock and Microsoft sign-in check, with a reason; never their own, never the CEO's or the ACT Director's. */
+  async setSignInCheck(user: User, input: { userId: Id; lockMinutes?: number | null; fresh?: 'daily' | 'weekly' | null; reason: string }) {
+    if (!this.signInCheckSetter(user)) throw new AccessDenied('view', '(HR sets the sign-in check)');
+    if (!(await this.signInChecksInstalled())) throw new BadRequest('The sign-in check is not switched on yet. Ask IT (module sign-in-checks-v1).');
+    const rule = RULES.signInCheck.value;
+    const target = await this.store.get('users', String(input.userId ?? ''));
+    if (!target || target.integration || target.role === 'guard' || target.role === 'site_device') throw new NotFound('Person');
+    if (target.id === user.id) throw new AccessDenied('view', '(not your own sign-in check)');
+    if (freshFixedMonthly(target)) throw new BadRequest('The CEO and the ACT Director sign in once a month, set by the owner.');
+    const lock = input.lockMinutes == null ? null : Number(input.lockMinutes);
+    if (lock != null && !rule.lockChoices.includes(lock)) throw new BadRequest(`Choose a lock time of ${rule.lockChoices.join(', ')} minutes.`);
+    const fresh = input.fresh == null ? null : input.fresh;
+    if (fresh != null && fresh !== 'daily' && fresh !== 'weekly') throw new BadRequest('Choose daily or weekly.');
+    const why = approvalReason(input.reason ?? '');
+    if (!why || why.length < rule.reasonMin) throw new BadRequest('Say why, in a few words.');
+    const at = this.now();
+    const old = (await this.store.get('signInChecks', target.id)) as SignInCheck | undefined;
+    const row: SignInCheck = {
+      id: target.id,
+      userId: target.id,
+      companyId: target.companyIds[0] ?? 'pwvsb',
+      lockMinutes: lock,
+      fresh,
+      reason: why,
+      by: user.name,
+      byId: user.id,
+      at,
+      history: [...(old?.history ?? []), ...(old ? [{ lockMinutes: old.lockMinutes, fresh: old.fresh, reason: old.reason, by: old.by, at: old.at }] : [])].slice(-20),
+    };
+    return this.store.transaction(async (tx) => {
+      if (old) await tx.update('signInChecks', target.id, row);
+      else await tx.insert('signInChecks', row);
+      await tx.audit({
+        at,
+        actor: user.name,
+        companyId: null,
+        action: 'signin_check.set',
+        entity: 'user',
+        entityId: target.id,
+        summary: `${user.name} set ${target.name}'s sign-in check: lock after ${lock ?? 'the default'} minutes, Microsoft sign-in ${fresh ?? 'by default'}. ${why}`,
+      });
+      return { ok: true };
+    });
+  }
+
+  /** The person's own HR sign-in setting (the API's sign-in check reads it). */
+  async mySignInCheck(user: User): Promise<SignInCheck | null> {
+    if (!(await this.signInChecksInstalled())) return null;
+    return ((await this.store.get('signInChecks', user.id)) as SignInCheck | undefined) ?? null;
   }
 
   // W8 keys register and W9 lost and found: the company office (head and admin executives) and the operations line of
@@ -46048,7 +49136,7 @@ export class PrimaService {
   private static readonly DELEGATION_APPROVALS = 1;
 
   private delegationLead(user: User): boolean {
-    return !user.integration && (user.opsTier === 'ceo' || user.opsTier === 'coo' || user.leadership === 'cos');
+    return !user.integration && (user.opsTier === 'ceo' || actsAsCoo(user) || user.leadership === 'cos');
   }
 
   private delegationRole(user: User, companyId: Id): 'lead' | 'company' | 'view' | null {
@@ -46241,7 +49329,7 @@ export class PrimaService {
     const role = this.delegationRole(user, companyId);
     if (role !== 'lead' && role !== 'company') throw new AccessDenied('view', '(the CEO, the COO, the Chief of Staff or the company manager keeps critical roles)');
     const all = await this.criticalRolesIfInstalled();
-    if (!all) throw new BadRequest('The critical-role list is not set up on this database yet. Ask the release owner to install it.');
+    if (!all) throw new BadRequest('The critical-role list is not switched on yet. Ask IT.');
     if (companyId !== GROUP_EMPLOYER_ID && !(await this.store.get('companies', companyId))) throw new NotFound('Company');
     const post = (input.post ?? '').trim().slice(0, 80);
     if (post.length < 2) throw new BadRequest('Name the post, for example "Company Manager".');
@@ -46299,7 +49387,7 @@ export class PrimaService {
     action: 'review' | 'retire',
     body: { note: string; successors?: { userId: Id; readiness: CriticalRole['successors'][number]['readiness'] }[] },
   ) {
-    if (!(await this.criticalRolesIfInstalled())) throw new BadRequest('The critical-role list is not set up on this database yet.');
+    if (!(await this.criticalRolesIfInstalled())) throw new BadRequest('The critical-role list is not switched on yet. Ask IT.');
     const c = await this.store.get('criticalRoles', id);
     if (!c) throw new NotFound('Critical role');
     const role = this.delegationRole(user, c.companyId);
@@ -46364,7 +49452,7 @@ export class PrimaService {
     const role = this.delegationRole(user, companyId);
     if (role !== 'lead' && role !== 'company') throw new AccessDenied('view', '(the CEO, the COO, the Chief of Staff or the company manager records delegations)');
     const all = await this.delegationsIfInstalled();
-    if (!all) throw new BadRequest('The delegation register is not set up on this database yet. Ask the release owner to install it.');
+    if (!all) throw new BadRequest('The delegation register is not switched on yet. Ask IT.');
     if (companyId !== GROUP_EMPLOYER_ID && !(await this.store.get('companies', companyId))) throw new NotFound('Company');
     const kind = (['EMERGENCY', 'SUCCESSION', 'LEAVE_COVER'] as const).find((k) => k === input.kind);
     if (!kind) throw new BadRequest('Choose emergency, succession or leave cover.');
@@ -46451,9 +49539,11 @@ export class PrimaService {
       systems?: string;
       until?: IsoDate;
       taskIds?: Id[];
+      /** Batch 2 (1 Dec 2026): the Chairman's answer on a succession, recorded by the CoS, the Deputy or HR. */
+      onBehalf?: BoardOnBehalf;
     } = {},
   ) {
-    if (!(await this.delegationsIfInstalled())) throw new BadRequest('The delegation register is not set up on this database yet.');
+    if (!(await this.delegationsIfInstalled())) throw new BadRequest('The delegation register is not switched on yet. Ask IT.');
     await this.store.lock?.('delegations', id);
     const d = await this.store.get('delegations', id);
     if (!d) throw new NotFound('Delegation');
@@ -46510,20 +49600,22 @@ export class PrimaService {
       summary = `${d.post}: ${d.delegateName} evidence recorded: ${parts.join('; ')}${patch.competency ? ` (${text})` : ''}.${cleared ? ' Earlier approvals cleared: the evidence changed, so a leader approves again.' : ''}`;
     } else if (action === 'approve') {
       const succession = d.kind === 'SUCCESSION';
-      const isApproverRole = succession ? user.leadership === 'chairman' || user.opsTier === 'ceo' : this.delegationLead(user);
+      // Batch 2: the Chairman does not use Prima; the CoS, the Deputy or HR records his answer on a succession.
+      const chairRec = succession && body.onBehalf && user.leadership !== 'chairman' ? boardAnswer(user, ['chairman'], body.onBehalf, today, (d.approvals ?? []).at(-1)?.at ?? d.at, '(the Chairman approves a succession)') : null;
+      const isApproverRole = succession ? user.leadership === 'chairman' || user.opsTier === 'ceo' || !!chairRec : this.delegationLead(user);
       if (!isApproverRole)
         throw new AccessDenied('view', succession ? '(the Chairman approves a succession, or the CEO with the Chairman’s consent)' : '(the CEO, the COO or the Chief of Staff approves)');
       if (state !== 'pending') throw new BadRequest('Only a line waiting for approval is approved.');
       if (d.byId === user.id) throw new BadRequest('Someone other than the person who recorded it approves it.');
       notDelegate();
-      const as = this.delegationApprover(user, d)!;
+      const as = chairRec ? 'chairman' : this.delegationApprover(user, d)!;
       if ((d.approvals ?? []).some((a) => a.byId === user.id)) throw new BadRequest('A second, different leader approves it.');
       const missing = this.delegationMissing(d);
       if (missing.length) throw new BadRequest(`Add ${missing.join(' and ')} before approving.`);
       if (!text) throw new BadRequest('Give a reason for approving, even a short one.');
       await delegateOpen();
       const kind: NonNullable<Delegation['approvals']>[number]['as'] = as === 'chairman' && (d.approvals ?? []).some((a) => a.as === 'ceo') ? 'chairman_consent' : as;
-      const approvals = [...(d.approvals ?? []), { by: user.name, byId: user.id, at, note: text, as: kind }];
+      const approvals = [...(d.approvals ?? []), { by: boardBy(user, chairRec), byId: user.id, at, note: text, as: kind, ...(chairRec ? { recorded: chairRec } : {}) }];
       const done = this.delegationApprovalsNeeded({ ...d, approvals }) === 0;
       patch = { approvals, ...(done ? { approved: { by: user.name, byId: user.id, at, note: text } } : {}) };
       summary = `${d.post}: ${d.delegateName} for ${d.holderName} ${
@@ -46652,13 +49744,13 @@ export class PrimaService {
       const closed = await this.closedUserIds();
       const waiting = list.filter((d) => this.delegationCanApprove(user, d, this.delegationState(d, today), closed));
       if (waiting.length)
-        out.push({ tone: 'warn', tag: 'Delegations', title: `${waiting.length} succession${waiting.length === 1 ? '' : 's'} to approve`, detail: waiting.slice(0, 3).map((d) => `${d.post}: ${d.delegateName}`).join(', '), go: { view: 'corporate' } });
+        out.push({ tone: 'warn', tag: 'Delegations', title: `${waiting.length} succession${waiting.length === 1 ? '' : 's'} to approve`, detail: waiting.slice(0, 3).map((d) => `${d.post}: ${d.delegateName}`).join(', '), go: { view: 'corporate', tab: 'delegations' } });
     }
     if (this.delegationLead(user)) {
       const closed = await this.closedUserIds();
       const waiting = list.filter((d) => this.delegationCanApprove(user, d, this.delegationState(d, today), closed));
       if (waiting.length)
-        out.push({ tone: 'warn', tag: 'Delegations', title: `${waiting.length} delegation${waiting.length === 1 ? '' : 's'} to approve`, detail: waiting.slice(0, 3).map((d) => `${d.post}: ${d.delegateName}`).join(', '), go: { view: 'corporate' } });
+        out.push({ tone: 'warn', tag: 'Delegations', title: `${waiting.length} delegation${waiting.length === 1 ? '' : 's'} to approve`, detail: waiting.slice(0, 3).map((d) => `${d.post}: ${d.delegateName}`).join(', '), go: { view: 'corporate', tab: 'delegations' } });
       // A closed account is no cover, either as the acting successor or as a ready-now successor (Arisha main round 5b).
       const live = list.filter((d) => ['active', 'not_started'].includes(this.delegationState(d, today)) && !closed.has(d.delegateId));
       const uncovered = roles.filter(
@@ -46670,20 +49762,20 @@ export class PrimaService {
       // D8 (Asset Management department check, 23 Nov 2026): an acting Asset Director approves in the Director's place.
       const acting = list.filter((d) => (d.kind === 'LEAVE_COVER' || d.kind === 'EMERGENCY') && /^\s*(acting\s+)?asset\s+director\s*$/i.test(d.post) && this.delegationState(d, today) === 'active' && !closed.has(d.delegateId));
       for (const d of acting)
-        out.push({ tone: 'info', tag: 'Delegations', title: `${d.delegateName} is acting Asset Director${d.to ? ` until ${d.to}` : ''}`, detail: `For ${d.holderName}: approves in the Director's place, never on their own work.`, go: { view: 'corporate' } });
+        out.push({ tone: 'info', tag: 'Delegations', title: `${d.delegateName} is acting Asset Director${d.to ? ` until ${d.to}` : ''}`, detail: `For ${d.holderName}: approves in the Director's place, never on their own work.`, go: { view: 'corporate', tab: 'delegations' } });
       if (uncovered.length)
-        out.push({ tone: 'info', tag: 'Delegations', title: `${uncovered.length} critical post${uncovered.length === 1 ? '' : 's'} with no cover`, detail: uncovered.slice(0, 3).map((c) => c.post).join(', '), go: { view: 'corporate' } });
+        out.push({ tone: 'info', tag: 'Delegations', title: `${uncovered.length} critical post${uncovered.length === 1 ? '' : 's'} with no cover`, detail: uncovered.slice(0, 3).map((c) => c.post).join(', '), go: { view: 'corporate', tab: 'delegations' } });
     }
     const keeps = (d: Delegation) => (this.delegationLead(user) || d.byId === user.id) && d.delegateId !== user.id;
     const toRemove = list.filter((d) => keeps(d) && this.delegationAccessToRemove(d, today));
     if (toRemove.length)
-      out.push({ tone: 'warn', tag: 'Delegations', title: `Ask IT to remove access for ${toRemove.length} delegation${toRemove.length === 1 ? '' : 's'}`, detail: toRemove.slice(0, 3).map((d) => `${d.delegateName} (${d.post})`).join(', '), go: { view: 'corporate' } });
+      out.push({ tone: 'warn', tag: 'Delegations', title: `Ask IT to remove access for ${toRemove.length} delegation${toRemove.length === 1 ? '' : 's'}`, detail: toRemove.slice(0, 3).map((d) => `${d.delegateName} (${d.post})`).join(', '), go: { view: 'corporate', tab: 'delegations' } });
     const toHandBack = list.filter((d) => keeps(d) && ['ended', 'expired'].includes(this.delegationState(d, today)) && (d.transfers ?? []).some((x) => !x.returned));
     if (toHandBack.length)
-      out.push({ tone: 'info', tag: 'Delegations', title: `Work to hand back from ${toHandBack.length} delegation${toHandBack.length === 1 ? '' : 's'}`, detail: toHandBack.slice(0, 3).map((d) => `${d.delegateName} to ${d.holderName}`).join(', '), go: { view: 'corporate' } });
+      out.push({ tone: 'info', tag: 'Delegations', title: `Work to hand back from ${toHandBack.length} delegation${toHandBack.length === 1 ? '' : 's'}`, detail: toHandBack.slice(0, 3).map((d) => `${d.delegateName} to ${d.holderName}`).join(', '), go: { view: 'corporate', tab: 'delegations' } });
     const mine = list.filter((d) => d.delegateId === user.id && this.delegationState(d, today) === 'active');
     if (mine.length)
-      out.push({ tone: 'info', tag: 'Delegations', title: `You act for ${mine.map((d) => `${d.holderName} (${d.post})`).join(', ')}`, detail: mine.map((d) => `${d.scope}${d.to ? `, to ${d.to}` : ''}`).join('; '), go: { view: 'corporate' } });
+      out.push({ tone: 'info', tag: 'Delegations', title: `You act for ${mine.map((d) => `${d.holderName} (${d.post})`).join(', ')}`, detail: mine.map((d) => `${d.scope}${d.to ? `, to ${d.to}` : ''}`).join('; '), go: { view: 'corporate', tab: 'delegations' } });
     return out;
   }
 
@@ -48170,7 +51262,7 @@ export class PrimaService {
         break;
       case 'spend':
         if (!['company_auth', 'legal_check', 'regulator_pending'].includes(r.state)) throw new BadRequest('Spending is approved after Arms Control’s review and before approval.');
-        if (user.integration || !(user.opsTier === 'coo' || user.opsTier === 'ceo')) throw new AccessDenied('view', '(the COO or the CEO approves spending)');
+        if (user.integration || !(actsAsCoo(user) || user.opsTier === 'ceo')) throw new AccessDenied('view', '(the COO or the CEO approves spending)');
         if (!(r.estCost ?? 0)) throw new BadRequest('This request has no cost to approve.');
         if (r.spend) throw new BadRequest(`Spending already approved by ${r.spend.by}.`);
         patch.spend = { by: user.name, byId: user.id, at: this.now(), reason: why, amount: r.estCost ?? 0 };
@@ -49308,7 +52400,7 @@ export class PrimaService {
     if (seenEstCost != null && Number(seenEstCost) !== a.purchase.estCost) throw new BadRequest(`The amount is now RM${a.purchase.estCost}, not RM${seenEstCost}. Open it again.`);
     const limit = RULES.fixedAssets.value.fdApprovesUpTo;
     const fd = user.role === 'pwvsb_officer' && user.leadership === 'finance_director';
-    const top = !user.integration && (user.opsTier === 'coo' || user.opsTier === 'ceo');
+    const top = !user.integration && (actsAsCoo(user) || user.opsTier === 'ceo');
     if (!(top || (fd && a.purchase.estCost <= limit))) throw new AccessDenied('view', a.purchase.estCost > limit ? `(above RM${limit} the COO decides)` : '(the Finance Director or the COO decides)');
     const why = String(reason ?? '').trim().slice(0, 500);
     if (why.length < 3) throw new BadRequest('Give a reason.');
@@ -50256,6 +53348,18 @@ export class PrimaService {
         // The JA Group app runs guard payroll; until it sends this guard's pay summary there is nothing to compare.
         jaGross: ja ? ja.gross : null,
         jaOtHours: ja ? ja.otHours : null,
+        // Every type of pay and deduction JA sent, so the guard's pay is not read as basic, overtime and allowances only.
+        jaPay: ja
+          ? {
+              lines: [
+                { kind: 'Basic', amount: ja.basic },
+                ...(ja.payLines ?? (ja.otPay ? [{ kind: 'Overtime (all types)', amount: ja.otPay }] : [])),
+                ...(ja.allowances ? [{ kind: 'Allowances', amount: ja.allowances }] : []),
+              ],
+              deductions: ja.deductions,
+              net: ja.net,
+            }
+          : null,
         difference,
         flags,
         tone: (noAttendance ? 'warn' : hr == null ? 'unknown' : flags.length ? 'warn' : 'ok') as 'ok' | 'warn' | 'unknown',
@@ -51003,7 +54107,7 @@ export class PrimaService {
     const all = rows.map((f) => f.companyId).filter((id) => !isCentralEmployer(id));
     if (a && (a.kind === 'ceo' || a.kind === 'director')) return { ids: all, a };
     // F2: the COO reads every site's profit too.
-    if (who === 'f2' && !user.integration && user.role === 'pwvsb_officer' && user.opsTier === 'coo') return { ids: all, a };
+    if (who === 'f2' && !user.integration && user.role === 'pwvsb_officer' && actsAsCoo(user)) return { ids: all, a };
     // F3 (group page): the Chairman and the Vice Chairman read it too.
     if (a && a.kind === 'viewer' && who === 'f3' && (user.leadership === 'chairman' || user.leadership === 'vice_chairman')) return { ids: all, a };
     if (a && a.team != null && a.kind !== 'viewer' && a.kind !== 'coo') return { ids: rows.filter((f) => f.team === a.team && !isCentralEmployer(f.companyId)).map((f) => f.companyId), a };
@@ -51502,10 +54606,14 @@ export class PrimaService {
           can: {
             verify: installed && h.on && !h.verified && actRole(user) === 'act' && !user.integration,
             lift: installed && h.on && !!h.verified && user.opsTier === 'ceo' && h.verified.byId !== user.id && !user.integration,
-            impose: installed && !h.on && !user.integration && (user.opsTier === 'ceo' || actRole(user) === 'act' || (!!fin && isLead(fin)) || (user.role === 'pwvsb_officer' && user.opsTier === 'coo')),
+            impose: installed && !h.on && !user.integration && (user.opsTier === 'ceo' || actRole(user) === 'act' || (!!fin && isLead(fin)) || (user.role === 'pwvsb_officer' && actsAsCoo(user))),
           },
         };
       })(),
+      // The CEO approves each month's awards before payment (Fauzan, 2 Dec 2026).
+      monthApproval: RULES.teamCommissionProposed.value.ceoMonthlyOk
+        ? { month: m, ...(await this.model4bMonthOkState(m)), canApprove: installed && user.opsTier === 'ceo' && !user.integration && m < this.today().slice(0, 7) }
+        : null,
       levers: await this.sitePnlLevers(statements, m, oms),
       team,
       teamPolicy: { rule: RULES.teamCommission, proposed: RULES.teamCommissionProposed },
@@ -51520,7 +54628,7 @@ export class PrimaService {
         const later = h.filter((x) => x.from > m).sort((a, b) => a.from.localeCompare(b.from));
         return { inForce: inForce ? { from: quarterOf(inForce.from), rates: inForce.rates, by: inForce.set.by, at: inForce.set.at } : null, later: later.map((x) => ({ from: quarterOf(x.from), rates: x.rates, by: x.set.by })), canSet: !!fin && isLead(fin) };
       })(),
-      canMarkTeam: installed && !user.integration && (user.opsTier === 'ceo' || (user.role === 'pwvsb_officer' && (user.opsTier === 'coo' || isOpsDirectorUser(user) || isOgmUser(user)))),
+      canMarkTeam: installed && !user.integration && (user.opsTier === 'ceo' || (user.role === 'pwvsb_officer' && (actsAsCoo(user) || isOpsDirectorUser(user) || isOgmUser(user)))),
       canMarkCollection: installed && !!fin && fin.kind !== 'viewer',
       kpiParts: Object.entries(TEAM_KPI_PARTS).map(([key, v]) => ({ key: key as TeamKpiPart, label: v.label, weight: v.weight })),
       canReopen: installed && !!fin && fin.kind === 'ceo',
@@ -51831,6 +54939,7 @@ export class PrimaService {
     const { collectionAuto, kpiProposals, creditSuggestions, acks } = await this.sitePnlChecksAuto(statements, month);
     const users = await this.store.list('users');
     const hold = await this.model4bHoldState();
+    const monthOk = RULES.teamCommissionProposed.value.ceoMonthlyOk ? await this.model4bMonthOkState(month) : { ok: true as const };
     return statements.map((st) => {
       const { team: base, asAt, liveOmIds } = teams.get(st.siteId)!;
       // Government sites are in the team award too (Fauzan, 28 Nov 2026: "Ready the system for gov operations also. With
@@ -51927,6 +55036,7 @@ export class PrimaService {
             ...gates,
             ...(spotPicked && !spot ? ['Picked for an ACT attendance spot check, not recorded yet'] : []),
             ...(hold.on ? ['Model 4B is on hold (directive of 28 Nov 2026): no award is released until ACT has verified the controls and the CEO lifts the hold'] : []),
+            ...(monthOk.ok ? [] : ["Waiting for the CEO's approval of this month's awards before payment"]),
           ]
         : [];
       const frozenOmIds = covering.map((x) => x.personId);
@@ -52128,7 +55238,7 @@ export class PrimaService {
         const due = fixExitDue(h, target);
         const result = plan ? sitePlanResult(plan, h) : null;
         const open = !!plan && plan.decision?.approve !== false && !(result?.ready);
-        const covered = this.ownManager(user, s.companyId) || ceo || user.opsTier === 'coo' || (user.department === 'operations' && ops);
+        const covered = this.ownManager(user, s.companyId) || ceo || actsAsCoo(user) || (user.department === 'operations' && ops);
         return {
           siteId: s.id,
           companyId: s.companyId,
@@ -52475,7 +55585,7 @@ export class PrimaService {
     user: User,
     input: { siteId: Id; kind: 'credit' | 'kpi' | 'collection' | 'weights'; month: string; reason: string; originators?: { id: Id; weight: number }[]; marketingDept?: boolean; parts?: Partial<Record<TeamKpiPart, number | null>>; patrolRef?: string; paid?: boolean; receiptRef?: string; people?: { id: Id; role: 'om' | 'supervisor' | 'patrol'; weight: number }[] },
   ) {
-    if (!((await this.store.hasTable?.('siteTeamMarks')) ?? true)) throw new BadRequest('Team award checks are not installed in this database yet (module site-pnl-v1).');
+    if (!((await this.store.hasTable?.('siteTeamMarks')) ?? true)) throw new BadRequest('Team award checks are not switched on yet. Ask IT (module site-pnl-v1).');
     if (user.integration) throw new AccessDenied('view', '(a person records this)');
     const kind = input.kind;
     if (!['credit', 'kpi', 'collection', 'weights'].includes(kind)) throw new BadRequest('Choose credit, KPI, collection or weights.');
@@ -52493,7 +55603,7 @@ export class PrimaService {
     }
     // The COO, the CEO, and the head of the site's side: the OGM (or Deputy OGM) for government sites, the Operations
     // Director (or deputy) for private sites.
-    const head = user.role === 'pwvsb_officer' && (user.opsTier === 'coo' || (gov ? isOgmUser(user) : isOpsDirectorUser(user)));
+    const head = user.role === 'pwvsb_officer' && (actsAsCoo(user) || (gov ? isOgmUser(user) : isOpsDirectorUser(user)));
     const ceo = user.opsTier === 'ceo';
     let mark: SiteTeamMark;
     const at = this.now();
@@ -52744,7 +55854,7 @@ export class PrimaService {
    * on site against those rostered, with the spot check report reference. Fewer seen than rostered: no award that month.
    */
   async recordSpotCheck(user: User, input: { siteId: Id; month: string; on: string; seen: number; expected: number; ref: string; reason: string }) {
-    if (!((await this.store.hasTable?.('siteTeamMarks')) ?? true)) throw new BadRequest('Team award checks are not installed in this database yet (module site-pnl-v1).');
+    if (!((await this.store.hasTable?.('siteTeamMarks')) ?? true)) throw new BadRequest('Team award checks are not switched on yet. Ask IT (module site-pnl-v1).');
     if (user.integration || actRole(user) !== 'act') throw new AccessDenied('view', '(ACT records attendance spot checks)');
     const site = await this.store.get('sites', String(input.siteId ?? ''));
     if (!site) throw new NotFound('Site');
@@ -52776,6 +55886,42 @@ export class PrimaService {
     }
   }
 
+  /** The CEO's approval of a month's team awards (Fauzan, 2 Dec 2026). Unknown (no rows readable) is not approved. */
+  private async model4bMonthOkState(month: string): Promise<{ ok: boolean; by?: string; at?: string; reason?: string }> {
+    try {
+      if (!((await this.store.hasTable?.('siteTeamMarks')) ?? true)) return { ok: false };
+      const rows = (await this.store.list('siteTeamMarks', { companyId: [GROUP_EMPLOYER_ID] })).filter((r) => r.siteId === MODEL_4B_MONTH_SITE);
+      const r = model4bMonthOk(rows, month);
+      return r ? { ok: true, by: r.by, at: r.at, reason: r.reason } : { ok: false };
+    } catch {
+      return { ok: false };
+    }
+  }
+
+  /**
+   * The CEO approves a closed month's team awards before any is paid (Fauzan, 2 Dec 2026, preset numbers item 3:
+   * "Keep but need ceo approval every month before payment to proceed"), with a reason. Approving does not pay anyone:
+   * each award still needs every other check, and nothing goes to payroll from Prima on its own.
+   */
+  async model4bMonthApprove(user: User, input: { month: string; reason: string }) {
+    if (!((await this.store.hasTable?.('siteTeamMarks')) ?? true)) throw new BadRequest('Team award checks are not switched on yet. Ask IT (module site-pnl-v1).');
+    if (user.integration || user.opsTier !== 'ceo') throw new AccessDenied('view', '(only the CEO approves the month\'s team awards)');
+    const month = String(input.month ?? '');
+    if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month) || month >= this.today().slice(0, 7)) throw new BadRequest('Choose a month that has ended.');
+    const reason = String(input.reason ?? '').trim();
+    if (reason.length < 10) throw new BadRequest('Give the reason (at least 10 characters).');
+    const at = this.now();
+    return this.store.transaction(async (tx) => {
+      await tx.lock?.('finStatus', `fin-${GROUP_EMPLOYER_ID}`);
+      const rows = (await tx.list('siteTeamMarks', { companyId: [GROUP_EMPLOYER_ID] })).filter((r) => r.siteId === MODEL_4B_MONTH_SITE);
+      if (model4bMonthOk(rows, month)) throw new BadRequest('This month is already approved.');
+      const mark: SiteTeamMark = { id: `stm-${globalThis.crypto.randomUUID().slice(0, 12)}`, companyId: GROUP_EMPLOYER_ID, siteId: MODEL_4B_MONTH_SITE, kind: 'hold', month, seq: rows.filter((r) => r.month === month).length + 1, hold: { step: 'month_ok', ref: '' }, reason: reason.slice(0, 500), by: user.name, byId: user.id, at };
+      await tx.insert('siteTeamMarks', mark);
+      await tx.audit({ at, actor: user.name, companyId: null, action: 'site_team.month_ok', entity: 'site_team_marks', entityId: mark.id, summary: `CEO approved the team awards of ${month} for payment. ${mark.reason}`.slice(0, 900) });
+      return { month, by: user.name, at };
+    });
+  }
+
   /**
    * A step on the Model 4B hold (register of 28 Nov 2026; release gates GATE-03 and GATE-08):
    *   act_verified  ACT records that it tested the P1 controls, with its test report reference
@@ -52784,7 +55930,7 @@ export class PrimaService {
    *   impose        the CEO, ACT, the FD or the COO puts the hold back on (ACT must verify again before a lift)
    */
   async model4bHoldAct(user: User, input: { step: 'act_verified' | 'lift' | 'impose'; ref?: string; reason: string }) {
-    if (!((await this.store.hasTable?.('siteTeamMarks')) ?? true)) throw new BadRequest('Team award checks are not installed in this database yet (module site-pnl-v1).');
+    if (!((await this.store.hasTable?.('siteTeamMarks')) ?? true)) throw new BadRequest('Team award checks are not switched on yet. Ask IT (module site-pnl-v1).');
     if (user.integration) throw new AccessDenied('view', '(a person does this)');
     const step = input.step;
     if (step !== 'act_verified' && step !== 'lift' && step !== 'impose') throw new BadRequest('Choose verify, lift or put the hold back on.');
@@ -52804,7 +55950,7 @@ export class PrimaService {
       if (h.verified.byId === user.id) throw new BadRequest('You recorded the verification: someone else lifts the hold.');
       if (ref.length < 3) throw new BadRequest('Give the reference of the written authorisation to lift the hold.');
     } else {
-      const may = user.opsTier === 'ceo' || actRole(user) === 'act' || (!!fin && isLead(fin)) || (user.role === 'pwvsb_officer' && user.opsTier === 'coo');
+      const may = user.opsTier === 'ceo' || actRole(user) === 'act' || (!!fin && isLead(fin)) || (user.role === 'pwvsb_officer' && actsAsCoo(user));
       if (!may) throw new AccessDenied('view', '(the CEO, ACT, the FD or the COO puts the hold back on)');
       if (h.on) throw new BadRequest('The hold is already on.');
     }
@@ -52838,12 +55984,12 @@ export class PrimaService {
    * Never an OM of the site. A flag that appears after the clearing holds the award again.
    */
   async clearSiteCostFlags(user: User, input: { siteId: Id; month: string; reason: string }) {
-    if (!((await this.store.hasTable?.('siteTeamMarks')) ?? true)) throw new BadRequest('Team award checks are not installed in this database yet (module site-pnl-v1).');
+    if (!((await this.store.hasTable?.('siteTeamMarks')) ?? true)) throw new BadRequest('Team award checks are not switched on yet. Ask IT (module site-pnl-v1).');
     if (user.integration) throw new AccessDenied('view', '(a person clears this)');
     const site = await this.store.get('sites', String(input.siteId ?? ''));
     if (!site) throw new NotFound('Site');
     const gov = site.sector === 'government';
-    const head = user.role === 'pwvsb_officer' && (user.opsTier === 'coo' || (gov ? isOgmUser(user) : isOpsDirectorUser(user)));
+    const head = user.role === 'pwvsb_officer' && (actsAsCoo(user) || (gov ? isOgmUser(user) : isOpsDirectorUser(user)));
     if (!head && user.opsTier !== 'ceo') throw new AccessDenied('view', gov ? '(the COO, the OGM or the CEO clears cost checks)' : '(the COO, the Operations Director or the CEO clears cost checks)');
     if (!(await this.canDo(user, 'view', site.companyId))) throw new AccessDenied('view', site.companyId);
     const reason = String(input.reason ?? '').trim();
@@ -52868,7 +56014,7 @@ export class PrimaService {
    * any payout), and they get no award on the site for the ban months from this month. ACT staff only, with a reason.
    */
   async recordActCostCheck(user: User, input: { siteId: Id; month: string; result: 'clear' | 'bloated'; bloatedRm?: number; people?: Id[]; reason: string }) {
-    if (!((await this.store.hasTable?.('siteTeamMarks')) ?? true)) throw new BadRequest('Team award checks are not installed in this database yet (module site-pnl-v1).');
+    if (!((await this.store.hasTable?.('siteTeamMarks')) ?? true)) throw new BadRequest('Team award checks are not switched on yet. Ask IT (module site-pnl-v1).');
     if (actRole(user) !== 'act') throw new AccessDenied('view', '(ACT records cost checks)');
     const site = await this.store.get('sites', String(input.siteId ?? ''));
     if (!site) throw new NotFound('Site');
@@ -52902,7 +56048,7 @@ export class PrimaService {
 
   /** Finance in its own companies (team staff, the FD, the CEO) records a client deduction or a site expense, with a reason. */
   async addSitePnlEntry(user: User, input: { siteId: Id; month: string; kind: SitePnlEntryKind; amount: number; ref: string; reason: string; reverses?: Id | null; poRef?: string | null }) {
-    if (!(await this.sitePnlOn())) throw new BadRequest('Site profit and loss entries are not installed in this database yet (module site-pnl-v1).');
+    if (!(await this.sitePnlOn())) throw new BadRequest('Site profit and loss entries are not switched on yet. Ask IT (module site-pnl-v1).');
     const a = finActor(user);
     if (!a || a.kind === 'viewer') throw new AccessDenied('view', '(Finance records site deductions and expenses)');
     const month = String(input.month ?? '');
@@ -52995,7 +56141,7 @@ export class PrimaService {
   }
 
   async closeSitePnlMonth(user: User, input: { companyId: Id; month: string; reason: string; reopen?: boolean; outstandingChecked?: boolean }) {
-    if (!(await this.sitePnlOn())) throw new BadRequest('Closing a month of site profit and loss is not installed in this database yet (module site-pnl-v1).');
+    if (!(await this.sitePnlOn())) throw new BadRequest('Closing a month of site profit and loss is not switched on yet. Ask IT (module site-pnl-v1).');
     const a = finActor(user);
     const reopen = !!input.reopen;
     if (!a || (reopen ? a.kind !== 'ceo' : !isLead(a))) throw new AccessDenied('view', reopen ? '(only the CEO reopens a closed month)' : '(only the Finance Director or the CEO closes a month)');
@@ -54283,7 +57429,7 @@ export class PrimaService {
   /** The PDPA officer or the Chief of Staff changes a folder's keep period, with a reason. */
   async setArchiveKeep(user: User, input: { folder?: unknown; years?: unknown }, reason: unknown) {
     if (!this.archiveKeepSetter(user)) throw new AccessDenied('view', '(the PDPA officer or the Chief of Staff sets keep periods)');
-    if (this.store.hasTable && !(await this.store.hasTable('archiveKeep'))) throw new BadRequest('Keep periods for papers are not installed in this database yet (module archive-keep-v1, run by the CEO).');
+    if (this.store.hasTable && !(await this.store.hasTable('archiveKeep'))) throw new BadRequest('Keep periods for papers are not switched on yet. Ask IT (module archive-keep-v1).');
     const folder = String(input.folder ?? '') as ArchiveFolder;
     if (!(ARCHIVE_FOLDERS as readonly string[]).includes(folder)) throw new BadRequest('Choose a folder from the list.');
     const { minYears, maxYears } = RULES.archiveKeep.value;
@@ -54340,7 +57486,9 @@ export class PrimaService {
   get officeAm(): OfficeAmService { return new OfficeAmService(this.store, () => this.now(), this); }
   /** One door for the office asset actions; each operation checks its own permission. */
   async officeAmAct(user: User, op: string, i: Record<string, unknown>) {
-    return this.officeAm.act(user, op, i);
+    // A board member's answer is recorded only through Board answers to record (recordBoardAnswer), with its checks.
+    const { onBehalf: _ob, ...rest } = i ?? {};
+    return this.officeAm.act(user, op, rest);
   }
   /** Part W: KDN licence renewal 2027 (Lampiran C list, eSIMS, Hari Bertemu Pelanggan, pendrive pack). Records only. */
   get kdn(): KdnRenewalService { return new KdnRenewalService(this.store, () => this.now(), this); }
@@ -54385,6 +57533,31 @@ export class PrimaService {
   async fwGapsAct(user: User, op: string, i: Record<string, unknown>) {
     return this.fwGaps.act(user, op, i);
   }
+  /** Clocking files from GEP, TrackerHero, thumbprint machines, punch card scans and clocking devices (Fauzan, 2 Dec 2026). */
+  get clockFiles(): ClockFilesService { return new ClockFilesService(this.store, () => this.now(), this); }
+  /** One door for the clocking file actions; each checks its own permission. */
+  async clockFilesAct(user: User, op: string, i: Record<string, unknown>) {
+    return this.clockFiles.act(user, op, i);
+  }
+  /** The online reader's two steps for clocking files; the API calls the provider between them, outside any transaction. */
+  async clockFilesAiPrep(user: User, i: Record<string, unknown>) {
+    if (user.integration || user.role === 'guard' || user.role === 'site_device') throw new AccessDenied('view', '(clocking files)');
+    return this.clockFiles.aiPrep(user, i);
+  }
+  async clockFilesAiApply(user: User, i: Record<string, unknown>, input: import('./clock-files').ClockAiInput, raw: unknown) {
+    if (user.integration || user.role === 'guard' || user.role === 'site_device') throw new AccessDenied('view', '(clocking files)');
+    return this.clockFiles.aiApply(user, i, input, raw);
+  }
+  /** Who reads a site's clocking month: anyone who may view the company (its office, the OM, OD and OGM over it, HR, ACT, group leaders). */
+  async clockMayRead(user: User, companyId: Id): Promise<boolean> {
+    if (user.integration || user.role === 'guard' || user.role === 'site_device' || accessClosed(user, this.today())) return false;
+    // Fauzan, 2 Dec 2026: "Hr only see attendance of staff not guard. Its operational."
+    if (user.department === 'hr' && !isGroupLeader(user)) return false;
+    // Guard clocking is operations data: central staff see it only from operations (OM up to the COO) or ACT; other
+    // central departments (Finance, IT, Director Office, legal and the rest) do not, whatever company view they hold.
+    if (user.role === 'pwvsb_officer' && !isGroupLeader(user) && !user.opsTier && user.department !== 'operations' && user.department !== 'audit') return false;
+    return can(user, await this.grants(), this.today(), 'view', companyId);
+  }
   /** Part Z: the duty map registers. */
   get dutyRegisters(): DutyRegisterService { return new DutyRegisterService(this.store, () => this.now(), this); }
   async registerAct(user: User, op: string, i: Record<string, unknown>) {
@@ -54406,12 +57579,97 @@ export class PrimaService {
   /** Part U: a witness from the same company, never the person acting. */
   async ssWitness(companyId: Id, w: WitnessInput | null | undefined, exclude: (Id | null | undefined)[]) { return this.witnessOf(companyId, w, exclude); }
   /** Part U: stock counts, freeze, adjustments, stock card, course buffer, KPIs, report, disposal, damage charges. */
+  /**
+   * Returned site kit (Fauzan, 3 Dec 2026: "a procedure to see usability and whether item be a gift or destroied. But
+   * if all is not choosen, go straight back to into store stock. Make sure have a procedure for store to comfirm
+   * usability"). After the store's count the storekeeper splits each line into usable and not usable and chooses gift
+   * or destroy; a line with no choice goes back into the store item it names (only usable items can). Gift and destroy
+   * lines open one disposal case, where management approves and the two witnesses sign as for any disposal.
+   */
+  async sortTakeBack(user: User, siteId: Id, recordId: Id, input: { storeId?: Id | null; lines: unknown; note?: string }) {
+    if (!(user.role === 'pwvsb_officer' && user.department === 'procurement' && user.procRole === 'storekeeper'))
+      throw new AccessDenied('view', '(only the storekeeper confirms what is usable)');
+    const site = await this.store.get('sites', String(siteId ?? '').slice(0, 160));
+    if (!site) throw new NotFound('Site');
+    const storeId = String(input.storeId ?? GOV_OPS_COMPANY_ID).slice(0, 60);
+    const kit = await this.store.get('siteKits', `kit-${site.id}`);
+    const rec = kit?.records.find((r) => r.id === recordId && r.kind === 'take_back');
+    if (!kit || !rec) throw new NotFound('Take back');
+    if (!rec.received) throw new BadRequest('The store counts what arrived first.');
+    if (rec.sorted) throw new BadRequest('This take back is already sorted.');
+    const items = await this.store.list('stockItems', { companyId: [storeId] });
+    const cleanSetup = await this.store.get('cleaningSites', `clean-${site.id}`).catch(() => null);
+    const given = new Map((Array.isArray(input.lines) ? (input.lines as Record<string, unknown>[]) : []).map((x) => [String(x?.ref ?? x?.itemId ?? ''), x]));
+    const whole = (v: unknown, what: string, max: number) => {
+      const n = Number(v ?? 0);
+      if (!Number.isInteger(n) || n < 0 || n > max) throw new BadRequest(`${what}: a whole number from 0 to ${max}.`);
+      return n;
+    };
+    const lines = rec.received.lines
+      .filter((l) => l.received > 0)
+      .map((l) => {
+        const kitItem = kit.items.find((x) => `kit:${x.id}` === l.itemId || x.id === l.itemId);
+        const name = kitItem?.name ?? cleanSetup?.equipment.find((e) => `clean:${e.id}` === l.itemId)?.name ?? l.itemId;
+        const g = given.get(l.itemId);
+        if (!g) throw new BadRequest(`Sort every line: ${name} is missing.`);
+        const usable = whole(g.usable, `${name}, usable`, l.received);
+        const notUsable = l.received - usable;
+        const choice: 'gift' | 'destroy' | null = g.choice === 'gift' || g.choice === 'destroy' ? g.choice : null;
+        const giftTo = String(g.giftTo ?? '').trim().slice(0, 120);
+        if (choice === 'gift' && giftTo.length < 3) throw new BadRequest(`${name}: say who it is given to.`);
+        if (!choice && notUsable > 0) throw new BadRequest(`${name}: ${notUsable} not usable. Choose gift or destroy; only usable items go back into stock.`);
+        const stockItemId = choice ? null : String(g.stockItemId ?? kitItem?.stockItemId ?? '').slice(0, 160) || null;
+        if (!choice && usable > 0 && !items.some((x) => x.id === stockItemId)) throw new BadRequest(`${name}: choose the store item it goes back into.`);
+        return { itemId: l.itemId, name, usable, notUsable, choice, giftTo, stockItemId, toStock: choice ? 0 : usable };
+      });
+    const note = String(input.note ?? '').trim().slice(0, 500);
+    const at = this.now();
+    // Gift and destroy: one disposal case, so approval, method and the two witnesses follow the disposal procedure.
+    const out = lines.filter((l) => l.choice);
+    const disposal = out.length
+      ? ((await this.inventory.act(user, 'disposalRequest', {
+          storeId,
+          categories: ['security_equipment'],
+          attachRef: `${site.name} take back ${rec.date}`,
+          lines: out.map((l) => ({
+            name: l.name,
+            qty: l.usable + l.notUsable,
+            reason: 'contract_ended',
+            condition: `${l.usable} usable, ${l.notUsable} not usable. ${l.choice === 'gift' ? `Gift to ${l.giftTo}` : 'Destroy'}`,
+            location: 'stor',
+          })),
+        })) as { id: Id })
+      : null;
+    return this.store.transaction(async (tx) => {
+      await tx.lock?.('sites', site.id);
+      const cur = (await tx.get('siteKits', kit.id))!;
+      const r = cur.records.find((x) => x.id === rec.id)!;
+      if (r.sorted) throw new BadRequest('This take back is already sorted.');
+      for (const l of lines.filter((x) => x.toStock > 0)) {
+        const it = await tx.get('stockItems', l.stockItemId!);
+        if (it) await tx.update('stockItems', it.id, { onHand: it.onHand + l.toStock });
+      }
+      const sorted = { lines: lines.map(({ name: _n, ...x }) => x), note, by: user.name, byId: user.id, at, disposalId: disposal?.id ?? null };
+      const kitItems = cur.items.map((x) => {
+        const l = lines.find((y) => (y.itemId === `kit:${x.id}` || y.itemId === x.id) && y.stockItemId);
+        return l ? { ...x, stockItemId: l.stockItemId } : x;
+      });
+      const row = { ...cur, items: kitItems, records: cur.records.map((x) => (x.id === rec.id ? { ...x, sorted } : x)), version: cur.version + 1, updatedBy: user.name, updatedAt: at };
+      await tx.update('siteKits', row.id, row);
+      const back = lines.reduce((n, l) => n + l.toStock, 0);
+      await tx.audit({ at, actor: user.name, companyId: site.companyId, action: 'site_kit.take_back_sorted', entity: 'site_kit', entityId: row.id, summary: `${site.name} take back ${rec.date}: ${back} back into store stock${out.length ? `; ${out.reduce((n, l) => n + l.usable + l.notUsable, 0)} to gift or destroy (disposal ${disposal?.id})` : ''}.` });
+      return row;
+    });
+  }
+
   get inventory(): InventoryControlService { return new InventoryControlService(this.store, () => this.now(), this); }
   /** Part V: the rental home lifecycle (letting, application, agreement and stamping, rent, arrears, move-out, repairs). */
   get rental(): RentalService { return new RentalService(this.store, () => this.now(), this); }
   /** One door for the rental home actions; each operation checks its own permission. */
   async amRentalAct(user: User, op: string, i: Record<string, unknown>) {
-    return this.rental.act(user, op, i);
+    // A board member's answer is recorded only through Board answers to record (recordBoardAnswer), with its checks.
+    const { onBehalf: _ob, ...rest } = i ?? {};
+    return this.rental.act(user, op, rest);
   }
   /** One door for the inventory control actions; each operation checks its own permission. */
   async inventoryAct(user: User, op: string, i: Record<string, unknown>) {
@@ -54720,7 +57978,7 @@ export class PrimaService {
           tag: 'Leave',
           title: `${r.person.name} asks for leave`,
           detail: `${r.request.from} to ${r.request.to}`,
-          go: { view: 'people' as const, personId: r.request.personId, companyId },
+          go: { view: 'people' as const, tab: 'leave', personId: r.request.personId, companyId },
         })),
       )),
     );
@@ -54790,7 +58048,7 @@ export class PrimaService {
       if (backup === d.ownerUserId) throw new BadRequest('The backup must be a different person from the owner.');
     }
     if (this.store.companyOfficeReady && !(await this.store.companyOfficeReady()))
-      throw new BadRequest('The company office is not switched on yet: its database module waits for an authorized migration.');
+      throw new BadRequest('The company office is not switched on yet. Ask IT.');
     const at = this.now();
     return this.store.transaction(async (tx) => {
       await tx.lock?.('companyDesks', companyId);
@@ -54854,7 +58112,7 @@ export class PrimaService {
     const parentId = input?.runByCompanyId ?? null;
     if (parentId !== null && typeof parentId !== 'string') throw new BadRequest('Choose the company whose office runs it.');
     if (this.store.companyRunLinksReady && !(await this.store.companyRunLinksReady()))
-      throw new BadRequest('Companies run by another office are not switched on yet: their database module waits for an authorized migration.');
+      throw new BadRequest('Companies run by another office are not switched on yet. Ask IT.');
     const at = this.now();
     return this.store.transaction(async (tx) => {
       // One lock for every link: the one-level rule reads them all.
@@ -55627,6 +58885,10 @@ export class PrimaService {
     const run = payRuns.find((r) => r.period === period && ['approved', 'consented', 'paid'].includes(r.stage)) ?? null;
     const staffIds = new Set(people.filter((x) => x.branchId === b.id).map((x) => x.id));
     if (jv) lines.splice(0, lines.length, ...withAutoLines(lines, [...purchaseLines(b.purchases, period), ...staffPayLines(branchStaffPay(run, staffIds))]));
+    // A foreign worker recruitment charge FWM billed for workers placed at this branch is a cost of its month, whatever the model.
+    lines.splice(0, lines.length, ...withAutoLines(lines, recruitmentCostLines((await this.listIfInstalled('fwCostCharges')) as FwCostCharge[], b.id, period)));
+    // Workflow recheck M3 (2 Dec 2026): the Nepali EPF and SOCSO debit notes the branch repays are a cost of its month too.
+    if (!this.store.hasTable || (await this.store.hasTable('fwStatCharges'))) lines.splice(0, lines.length, ...withAutoLines(lines, await this.fwStatBranchLines(b.companyId, b.id, period)));
     // Model B (salaried Branch Manager, V12): the company runs the branch and keeps the whole result. The month carries
     // the purchases the company approved and that were bought, the branch staff pay, and the manager's salary on its own
     // line from the company payroll, checked against the signed salary.
@@ -56334,6 +59596,7 @@ export class PrimaService {
     const step = { by: user.name, byId: user.id, at };
     let next: CaseClientClaim;
     let docs: EvidenceDoc[] = [];
+    let guardPerson: Person | null = null;
     let summary: string;
     if (action === 'record') {
       if (!desk) throw new AccessDenied('view', '(the company desk records a client claim)');
@@ -56390,9 +59653,13 @@ export class PrimaService {
           if (!docs.length) throw new BadRequest("Attach the guard's signed consent to the recovery.");
           amount = money(body.amount, 'the amount the guard agreed to repay');
           if (amount > cc.decided.amount) throw new BadRequest('The recovery cannot be more than was paid to the client.');
-          ref = str(body.ref, "the guard's name or staff number", 2, 80);
+          // Picked from the list (3 Dec 2026): the guard's record, so the recovery reaches their charges for HR to review.
+          const g = body.personId ? await this.store.get('people', String(body.personId).slice(0, 160)) : null;
+          if (body.personId && (!g || g.companyId !== k.companyId || !['guard', 'patrol_officer', 'supervisor'].includes(g.role))) throw new BadRequest('Choose a guard of this company.');
+          guardPerson = g ?? null;
+          ref = g ? `${g.name} (${g.staffNo})` : str(body.ref, "the guard's name or staff number", 2, 80);
         }
-        next = { ...cc, status: 'closed', recovery: { from, ref, amount, note, consentDocIds: docs.map((d) => d.id), ...step } };
+        next = { ...cc, status: 'closed', recovery: { from, ref, amount, note, consentDocIds: docs.map((d) => d.id), ...(guardPerson ? { personId: guardPerson.id } : {}), ...step } };
         summary = from === 'none' ? `client claim closed, not recovered: ${note}` : `client claim recovered from the ${from} (${ref}), RM${amount.toFixed(2)}`;
       } else throw new BadRequest('Unknown client claim step.');
     }
@@ -56400,6 +59667,10 @@ export class PrimaService {
       const cur = await tx.get('cases', k.id);
       if ((cur?.clientClaim?.status ?? null) !== (cc?.status ?? null)) throw new BadRequest('This client claim changed; reload it.');
       if (docs.length) await this.saveProof(tx, { photos: [], docs });
+      if (guardPerson && next?.recovery) {
+        const chargeId = await this.inventory.consentCharge(tx, user, { person: guardPerson, amount: next.recovery.amount, itemName: `Client loss claim on ${k.ref}`, sourceKind: 'client_claim', sourceId: k.id, consentDocIds: next.recovery.consentDocIds, reason: next.recovery.note });
+        next = { ...next, recovery: { ...next.recovery, chargeId } };
+      }
       await tx.update('cases', k.id, { clientClaim: next });
       await tx.audit({ at, actor: user.name, companyId: k.companyId, action: `case.client_claim.${action}`, entity: 'case', entityId: k.id, summary: `${k.ref}: ${summary}.` });
       return (await tx.get('cases', k.id))!;
@@ -56635,7 +59906,7 @@ export class PrimaService {
   private async sharePortalRole(user: User, a: ClientAccount): Promise<'manage' | 'oversee' | null> {
     if (user.role === 'company_manager' && user.companyIds.includes(a.companyId)) return 'manage';
     if (user.role === 'pwvsb_officer' && user.department === 'operations') {
-      if (user.opsTier === 'coo') return 'oversee';
+      if (actsAsCoo(user)) return 'oversee';
       if ((user.opsTier === 'om' || user.opsTier === 'regional') && a.siteIds.length && (await this.opsCovers(user, a.companyId, a.siteIds))) return 'manage';
       return null;
     }
@@ -56729,7 +60000,7 @@ export class PrimaService {
     const coverage = await this.opsCoverage(user, [...new Set(all.map((a) => a.companyId))]);
     const ops = user.role === 'pwvsb_officer' && user.department === 'operations';
     const company = (a: ClientAccount) => (user.role === 'company_manager' || user.role === 'admin_exec') && user.companyIds.includes(a.companyId);
-    const mine = all.filter((a) => company(a) || isGroupLeader(user) || (ops && (user.opsTier === 'coo' || coverage(a.companyId, a.siteIds))));
+    const mine = all.filter((a) => company(a) || isGroupLeader(user) || (ops && (actsAsCoo(user) || coverage(a.companyId, a.siteIds))));
     if (!mine.length && !ops && !isGroupLeader(user) && user.role !== 'company_manager' && user.role !== 'admin_exec') throw new AccessDenied('view', '(client portal)');
     const companies = new Map((await this.store.list('companies', {})).map((c) => [c.id, c.name]));
     const rows = mine
@@ -56755,7 +60026,7 @@ export class PrimaService {
       })
       .sort((x, y) => y.openRequests - x.openRequests || y.lowScores - x.lowScores || x.client.localeCompare(y.client));
     return {
-      role: ops && user.opsTier !== 'coo' ? ('om' as const) : user.role === 'company_manager' || user.role === 'admin_exec' ? ('company' as const) : ('oversee' as const),
+      role: ops && !actsAsCoo(user) ? ('om' as const) : user.role === 'company_manager' || user.role === 'admin_exec' ? ('company' as const) : ('oversee' as const),
       rows,
       openRequests: rows.reduce((n, r) => n + r.openRequests, 0),
       basis: 'Client portal (A7): the Operations Manager makes links and handles what clients send; the company manager monitors; the COO oversees.',
@@ -56884,7 +60155,7 @@ export class PrimaService {
 
   /** The item holder or the store reports the fault, with at least one photo or document as proof. */
   async reportWarrantyFault(user: User, input: { source: WarrantySource; itemId: Id; fault: string; faultOn: IsoDate; proof: ProofInput[] }) {
-    if (!(await this.warrantyTableReady())) throw new BadRequest('Equipment warranty claims are not installed in this database yet (module warranty-claims-v1, run by the CEO).');
+    if (!(await this.warrantyTableReady())) throw new BadRequest('Equipment warranty claims are not switched on yet. Ask IT (module warranty-claims-v1).');
     const source = input.source === 'it_asset' || input.source === 'stock' ? input.source : null;
     if (!source) throw new BadRequest('Choose an IT asset or an item issued from the store.');
     const itemId = String(input.itemId ?? '').slice(0, 160);
@@ -57246,7 +60517,7 @@ export class PrimaService {
           person: p ? { id: p.id, name: p.name, staffNo: p.staffNo, companyName: companyName(p.companyId) } : null,
           daysOpen: daysBetween(c.checkedOn, today),
           // Nobody closes their own follow-up; the COO and CEO may, with a reason (they monitor FWM).
-          canClose: (role === 'staff' || user.opsTier === 'coo' || user.opsTier === 'ceo') && c.byId !== user.id,
+          canClose: (role === 'staff' || actsAsCoo(user) || user.opsTier === 'ceo') && c.byId !== user.id,
         };
       });
     return {
@@ -57389,7 +60660,7 @@ export class PrimaService {
    * dealt with. Nobody closes a follow-up they opened. The COO and CEO may close one in place of FWM, with a reason.
    */
   async closeFwCheck(user: User, checkId: Id, input: { note: string; repaid?: number | null; custody?: 'worker' | 'company' | null }, proof: ProofInput[]) {
-    const coo = (user.opsTier === 'coo' && cooMonitors({ department: 'fwm' })) || user.opsTier === 'ceo';
+    const coo = (actsAsCoo(user) && cooMonitors({ department: 'fwm' })) || user.opsTier === 'ceo';
     if (this.fwmRoleOf(user) !== 'staff' && !coo) throw new AccessDenied('case.close', '(foreign worker welfare checks)');
     await this.store.lock?.('fwWelfareChecks', checkId);
     const c = await this.store.get('fwWelfareChecks', checkId);
@@ -57476,8 +60747,12 @@ export class PrimaService {
     else if (user.role === 'admin_exec') h = await this.adminHome(user, companyId ?? user.companyIds[0]);
     else if (user.role === 'supervisor') h = await this.supervisorHome(user);
     else throw new BadRequest('This job has its own board.');
+    // Tenders the Director Office shared with every company (Fauzan, 1 Dec 2026): the company answers enter or not.
+    if (user.role === 'company_manager' || user.role === 'admin_exec') h.todo = [...h.todo, ...(await this.sharedTenderHome(user, companyId ?? user.companyIds[0]))];
     // Payment requests from the company head (Fauzan, 1 Nov 2026): whoever is next on one is told.
-    h.todo = [...(await this.financeRequests.home(user)), ...(await this.claimNotices(user)), ...(await this.rbaHome(user)), ...h.todo, ...(await this.leaveLapseHome(user)), ...(await this.autoReports.homeItems(user))];
+    h.todo = [...(await this.financeRequests.home(user)), ...(await this.claimNotices(user)), ...(await this.rbaHome(user)), ...h.todo, ...(await this.waitingWorkHome(user)), ...(await this.companyWorkLines(user)), ...(await this.leaveLapseHome(user)), ...(await this.autoReports.homeItems(user))];
+    // Post map (3 Dec 2026): a leader's own unmapped steps (the HR Director's pay changes to verify).
+    if (isGroupLeader(user)) h.todo = [...h.todo, ...(await this.postWorkHome(user))];
     // Guard employment agreements (Fauzan, 23 Nov 2026): the company office is told daily; the HR Director and COO watch the count.
     const agreementItems = [...(await this.agreementHome(user, companyId)), ...(await this.ageExceptionHome(user))];
     if (h.watch) h.watch = [...h.watch, ...agreementItems];
@@ -57686,6 +60961,110 @@ export class PrimaService {
     throw new BadRequest('Choose leave or pay.');
   }
 
+  /**
+   * Audit fix batch 2 (Fauzan, 1 Dec 2026: "Vc will not use team or prima. Just consent given to hr or cos"; "Same with
+   * chairman"): every step still waiting for the Vice Chairman or the Chairman, in one list for the Chief of Staff, the
+   * Deputy and the HR Administrator. Asset Management steps show only to a recorder who may open Asset Management (the
+   * CoS or the Deputy). Leave and pay answers stay on their own lines (B1). Lines this person cannot record (they took an
+   * earlier step or raised it) are kept, marked, so they know someone else records it.
+   */
+  async boardAnswersWaiting(user: User): Promise<{ items: (BoardWaiting & { mine: boolean })[]; note: string }> {
+    if (!vcRecorder(user)) throw new AccessDenied('hr.pay', "(the Chief of Staff, the Deputy or the HR Administrator records the board's answers)");
+    const out: BoardWaiting[] = [];
+    // Staff movements waiting for the Vice Chairman.
+    for (const m of await this.store.list('staffMovements', {}).catch(() => [] as StaffMovement[])) {
+      if (this.moveNext(m) !== 'vice_chairman') continue;
+      out.push({ kind: 'staffMove', id: m.id, who: ['vice_chairman'], title: `${m.kind[0].toUpperCase()}${m.kind.slice(1)}: ${m.personName}`, detail: `From ${m.effectiveOn}`, since: m.steps.at(-1)?.at ?? m.preparedAt, canRefuse: true, notBy: [m.preparedById, ...m.steps.map((x) => x.byId)] });
+    }
+    // Successions waiting for the Chairman.
+    const today = this.today();
+    for (const d of (await this.delegationsIfInstalled().catch(() => null)) ?? []) {
+      if (d.kind !== 'SUCCESSION' || this.delegationState(d, today) !== 'pending' || this.delegationApprovalsNeeded(d) === 0 || this.delegationMissing(d).length) continue;
+      out.push({ kind: 'succession', id: d.id, who: ['chairman'], title: `Succession: ${d.delegateName} for ${d.holderName}`, detail: d.post, since: (d.approvals ?? []).at(-1)?.at ?? d.at, canRefuse: false, notBy: [d.byId, d.delegateId, ...(d.approvals ?? []).map((a) => a.byId)] });
+    }
+    if (assetRole(user)) {
+      for (const wo of await this.store.list('amWorkOrders', {}).catch(() => [] as AmWorkOrder[])) {
+        const bq = wo.bq;
+        if (!bq) continue;
+        const award = bq.award;
+        if (award && !award.final && !awardTurnedDown(award) && this.amAwardNextStep(award, await this.amBqDirectorInvolved(this.amAwardInvolved(bq, award))) === 'vc') {
+          const q = bq.quotes.find((x) => x.id === award.quoteId);
+          const prev = [award.director, award.coo].filter(Boolean).map((x) => x!.at).sort().at(-1) ?? today;
+          out.push({ kind: 'amAward', id: wo.id, who: ['vice_chairman'], title: `Award: ${wo.title} to ${q?.contractor ?? 'the chosen contractor'}, RM${award.total.toLocaleString('en-MY')}`, detail: [award.director, award.coo].filter(Boolean).map((x) => x!.note).join('; ').slice(0, 200), since: prev, canRefuse: true, notBy: [...this.amAwardInvolved(bq, award), ...[award.director, award.coo, award.ceo].filter(Boolean).map((x) => x!.byId)] });
+        }
+        for (const vo of bq.variations ?? []) {
+          if (!this.amVoOpen(vo) || !vo.ceo?.approve || vo.chairman) continue;
+          out.push({ kind: 'amVo', id: wo.id, sub: vo.id, who: ['chairman'], title: `Variation ${vo.id}: ${wo.title}, ${vo.amount >= 0 ? '+' : ''}RM${vo.amount.toLocaleString('en-MY')}`, detail: vo.reason.slice(0, 200), since: vo.ceo.at, canRefuse: true, notBy: [vo.askedById, vo.director?.byId, vo.coo?.byId, vo.ceo.byId].filter((x): x is Id => !!x) });
+        }
+      }
+      out.push(...(await this.rental.boardWaiting().catch(() => [])), ...(await this.officeAm.boardWaiting().catch(() => [])));
+    }
+    out.sort((a, b) => String(a.since).localeCompare(String(b.since)));
+    return {
+      items: out.map((x) => ({ ...x, mine: !x.notBy.includes(user.id) })),
+      note: assetRole(user) ? 'Leave and pay answers are recorded on their own lines in HR.' : 'Leave and pay answers are recorded on their own lines in HR. Asset Management answers are recorded by the Chief of Staff or the Deputy.',
+    };
+  }
+
+  /**
+   * Record one answer of the Vice Chairman or the Chairman, for one or several waiting steps given in the same message,
+   * call, meeting or letter. The proof is saved once; each step then runs through its own flow with its own checks (who
+   * took the step before, no self-approval), so nothing is skipped. Steps that fail are reported, the rest are kept.
+   */
+  async recordBoardAnswer(
+    user: User,
+    input: { items?: { kind?: unknown; id?: unknown; sub?: unknown }[]; consent?: unknown; who?: unknown; how?: unknown; givenOn?: unknown; note?: unknown; proof?: ProofInput[] },
+  ): Promise<{ done: { kind: string; id: Id; title: string }[]; failed: { kind: string; id: Id; title: string; error: string }[] }> {
+    if (!vcRecorder(user)) throw new AccessDenied('hr.pay', "(the Chief of Staff, the Deputy or the HR Administrator records the board's answers)");
+    if (typeof input.consent !== 'boolean') throw new BadRequest('Say whether the answer was yes or no.');
+    const picks = (Array.isArray(input.items) ? input.items : []).slice(0, 20);
+    if (!picks.length) throw new BadRequest('Tick at least one step the answer covers.');
+    const waiting = (await this.boardAnswersWaiting(user)).items;
+    const chosen = picks.map((p) => waiting.find((w) => w.kind === p.kind && w.id === p.id && String(w.sub ?? '') === String(p.sub ?? '')));
+    if (chosen.some((c) => !c)) throw new BadRequest('A ticked step is no longer waiting. Open the list again.');
+    const items = chosen as BoardWaiting[];
+    // Whoever raised the item or took an earlier step does not record the board's answer (two people stand behind it).
+    const own = items.find((x) => x.notBy.includes(user.id));
+    if (own) throw new BadRequest(`You took a step on "${own.title}", so someone else records the answer.`);
+    const who = items[0].who.length === 1 ? items[0].who[0] : (['vice_chairman', 'chairman'] as const).find((w) => w === input.who);
+    if (!who) throw new BadRequest('Say who gave the answer: the Chairman or the Vice Chairman.');
+    if (items.some((x) => !x.who.includes(who))) throw new BadRequest(`Tick only steps that ${BOARD_WHO[who]} answers.`);
+    if (!input.consent && items.some((x) => !x.canRefuse)) throw new BadRequest(`One ticked step has no refusal: ${BOARD_WHO[who]} only consents there. If the answer is no, tell the Asset Director, who turns it down or sends it back.`);
+    const note = String(input.note ?? '').trim().slice(0, 300);
+    // Check the answer once before saving any file, so a wrong form leaves nothing behind.
+    boardAnswer(user, [who], { who, how: input.how, givenOn: input.givenOn, note, proofIds: (input.proof ?? []).length ? ['check'] : [] }, this.today(), null, `(${BOARD_WHO[who]} answers)`);
+    let proofIds: Id[] = [];
+    if ((input.proof ?? []).length) {
+      const rec = this.proofRecords(user, GROUP_EMPLOYER_ID, null, input.proof ?? [], {}, { documentsOnly: true });
+      proofIds = await this.store.transaction((tx) => this.saveProof(tx, { photos: [], docs: rec.docs.map((d) => ({ ...d, caption: `Answer of ${BOARD_WHO[who]}` })) }));
+    }
+    const onBehalf: BoardOnBehalf = { who, how: input.how, givenOn: input.givenOn, note, proofIds };
+    const yes = input.consent;
+    const done: { kind: string; id: Id; title: string }[] = [];
+    const failed: { kind: string; id: Id; title: string; error: string }[] = [];
+    for (const x of items) {
+      try {
+        switch (x.kind) {
+          case 'staffMove': await this.staffMovementStep(user, x.id, yes, note, onBehalf); break;
+          case 'succession': await this.delegationStep(user, x.id, 'approve', note, { onBehalf }); break;
+          case 'amAward': await this.amAwardDecide(user, x.id, yes, note, onBehalf); break;
+          case 'amVo': await this.amVoDecide(user, x.id, String(x.sub), yes, note, onBehalf); break;
+          case 'rentalTenant': await this.rental.act(user, 'appStep', { id: x.id, step: 'consent', consent: yes, note, onBehalf }); break;
+          case 'rentalChange': await this.rental.act(user, 'agreementStep', { id: x.id, step: 'changeConsent', n: x.sub, consent: yes, note, onBehalf }); break;
+          case 'rentalRepair': await this.rental.act(user, 'repairStep', { id: x.id, step: 'consent', note, onBehalf }); break;
+          case 'rentalPanel': await this.rental.act(user, 'panel', { id: x.id, step: 'consent', note, onBehalf }); break;
+          case 'officeRepair': await this.officeAm.act(user, 'repairApprove', { id: x.id, decision: 'approve', reason: note, onBehalf }); break;
+          case 'officeDisposal': await this.officeAm.act(user, 'dispApprove', { id: x.id, decision: yes ? 'approve' : 'refuse', reason: note, onBehalf }); break;
+        }
+        done.push({ kind: x.kind, id: x.id, title: x.title });
+      } catch (e) {
+        failed.push({ kind: x.kind, id: x.id, title: x.title, error: e instanceof Error ? e.message : String(e) });
+      }
+    }
+    if (!done.length && failed.length === 1) throw new BadRequest(failed[0].error);
+    return { done, failed };
+  }
+
   /** B1: whether this person may record the Vice Chairman's consent on a pay change now. */
   private payVcRecordable(user: User, c: PayChange, users: User[]): boolean {
     if (!vcRecorder(user) || c.status !== 'pending' || c.kind === 'BANK') return false;
@@ -57765,7 +61144,7 @@ export class PrimaService {
     const reason = String(input.reason ?? '').trim().slice(0, 300);
     if (reason.length < 3) throw new BadRequest('Give the reason, for example "on leave 1 to 5 Dec" or "routine work".');
     const st = await this.cosCoverState();
-    if (!st.installed) throw new BadRequest('Chief of Staff cover is not installed in this database yet (module cos-cover-v1, run by the CEO).');
+    if (!st.installed) throw new BadRequest('Chief of Staff cover is not switched on yet. Ask IT (module cos-cover-v1).');
     const cur = cosCoverInForce(st.rows, item, st.today);
     if (JSON.stringify([...(cur?.to ?? [])].sort()) === JSON.stringify([...to].sort()) && (cur?.until ?? null) === until) throw new BadRequest('Nothing to change.');
     const at = this.now();
@@ -57786,14 +61165,17 @@ export class PrimaService {
     });
   }
 
-  private async staffLeaveVcOn(): Promise<boolean> {
-    return (await this.store.get('finStatus', `fin-${GROUP_EMPLOYER_ID}`))?.staffLeaveVcConsent?.at(-1)?.on ?? true;
+  private async staffLeaveVcOn(kind?: LeaveKind): Promise<boolean> {
+    const last = (await this.store.get('finStatus', `fin-${GROUP_EMPLOYER_ID}`))?.staffLeaveVcConsent?.at(-1);
+    if (!(last?.on ?? true)) return false;
+    // Audit fix H3 (1 Dec 2026): with scope "unpaid", leave paid from the person's balance ends at HR.
+    return kind === undefined || (last?.scope ?? RULES.staffLeaveVcScope.value) === 'all' || kind === 'UNPAID';
   }
 
   async staffLeaveVcSetting(user: User) {
     if (user.integration || (user.opsTier !== 'ceo' && !isHrDirector(user) && !vcConsents(user))) throw new AccessDenied('view', '(the CEO, the HR Director and the Vice Chairman see this setting)');
     const hist = (await this.store.get('finStatus', `fin-${GROUP_EMPLOYER_ID}`))?.staffLeaveVcConsent ?? [];
-    return { on: hist.at(-1)?.on ?? true, history: [...hist].reverse().slice(0, 20), canSet: user.opsTier === 'ceo' };
+    return { on: hist.at(-1)?.on ?? true, scope: hist.at(-1)?.scope ?? RULES.staffLeaveVcScope.value, history: [...hist].reverse().slice(0, 20), canSet: user.opsTier === 'ceo' };
   }
 
   /**
@@ -57801,7 +61183,7 @@ export class PrimaService {
    * Chairman's consent on office staff leave off or on again, with a reason. Leave already waiting for consent still
    * waits for the Vice Chairman.
    */
-  async setStaffLeaveVc(user: User, input: { on?: unknown; reason?: unknown }) {
+  async setStaffLeaveVc(user: User, input: { on?: unknown; scope?: unknown; reason?: unknown }) {
     if (user.integration || user.opsTier !== 'ceo') throw new AccessDenied('view', '(only the CEO changes this)');
     if (typeof input.on !== 'boolean') throw new BadRequest('Choose on or off.');
     const on: boolean = input.on;
@@ -57814,11 +61196,12 @@ export class PrimaService {
       const co = await tx.get('finStatus', fid);
       if (!co) throw new NotFound('Group record');
       const hist = co.staffLeaveVcConsent ?? [];
-      if ((hist.at(-1)?.on ?? true) === input.on) throw new BadRequest('Nothing to change.');
-      const next = [...hist, { on, reason, by: user.name, byId: user.id, at }].slice(-50);
+      const scope: 'all' | 'unpaid' = input.scope === 'unpaid' ? 'unpaid' : 'all';
+      if ((hist.at(-1)?.on ?? true) === input.on && (!on || (hist.at(-1)?.scope ?? RULES.staffLeaveVcScope.value) === scope)) throw new BadRequest('Nothing to change.');
+      const next = [...hist, { on, ...(on ? { scope } : {}), reason, by: user.name, byId: user.id, at }].slice(-50);
       await tx.update('finStatus', fid, { staffLeaveVcConsent: next });
-      await tx.audit({ at, actor: user.name, companyId: GROUP_EMPLOYER_ID, action: 'leave.vc_setting', entity: 'finStatus', entityId: fid, summary: `Vice Chairman's consent on office staff leave ${input.on ? 'on' : 'off'}: ${reason}` });
-      return { on: input.on };
+      await tx.audit({ at, actor: user.name, companyId: GROUP_EMPLOYER_ID, action: 'leave.vc_setting', entity: 'finStatus', entityId: fid, summary: `Vice Chairman's consent on office staff leave ${input.on ? (scope === 'unpaid' ? 'on for unpaid leave only' : 'on for all leave') : 'off'}: ${reason}` });
+      return { on: input.on, scope };
     });
   }
 
@@ -58787,17 +62170,22 @@ export class PrimaService {
 
   /** The staff member's own overtime claims, those waiting for this user to decide, and whether HR has overtime on. */
   async myOtClaims(user: User) {
-    if (this.store.hasTable && (!(await this.store.hasTable('staffOtClaims')) || !(await this.store.hasTable('timeSlipSettings')))) return { allowed: false, mine: [] as StaffOtClaim[], toDecide: [] as StaffOtClaim[], paidForMe: false, overtimeOn: false, rule: RULES.staffOvertime };
+    if (this.store.hasTable && (!(await this.store.hasTable('staffOtClaims')) || !(await this.store.hasTable('timeSlipSettings')))) return { allowed: false, mine: [] as StaffOtClaim[], toDecide: [] as StaffOtClaim[], holidays: [] as IsoDate[], paidForMe: false, overtimeOn: false, rule: RULES.staffOvertime };
     const allowed = this.staffClockAllowed(user);
     const mine = allowed ? (await this.store.list('staffOtClaims', { userId: user.id })).sort((a, b) => b.requestedAt.localeCompare(a.requestedAt)).slice(0, 30) : [];
     const pending = (await this.store.list('staffOtClaims', { status: 'pending' })).filter((c) => c.userId !== user.id);
     const toDecide: StaffOtClaim[] = [];
     for (const c of pending) if ((await this.slipApproversFor(c)).ids.includes(user.id)) toDecide.push(c);
     const setting = await this.overtimeSetting();
+    // Item 12 (Fauzan, 3 Dec 2026): the person's public holidays in the last 31 days, so the form picks the kind of day.
+    const person = allowed && user.personId ? await this.store.get('people', user.personId) : undefined;
+    const from = addDays(this.today(), -31);
+    const holidays = person ? [...(await this.holidaysFor(person))].filter((d) => d >= from && d <= this.today()).sort() : [];
     return {
       allowed,
       mine,
       toDecide,
+      holidays,
       paidForMe: setting.enabled && !!user.personId && setting.personIds.includes(user.personId),
       overtimeOn: setting.enabled,
       rule: RULES.staffOvertime,
@@ -59634,7 +63022,7 @@ export class PrimaService {
 
   private historyReason(reason: unknown, min = 5): string {
     const r = String(reason ?? '').trim().slice(0, 500);
-    if (r.length < min) throw new BadRequest('Give the reason (Fauzan, 31 Oct 2026: every decision carries a reason).');
+    if (r.length < min) throw new BadRequest('Give a reason.');
     return r;
   }
 
@@ -59796,11 +63184,11 @@ export class PrimaService {
           tag: 'HISTORY',
           title: `${p?.name ?? 'A returning person'} (${fresh[0].staffNo ?? ''}) joined again on ${fresh[0].from}: ${REHIRE_LABEL[g.rehire!.status]}`,
           detail: g.rehire!.status === 'do_not_rehire' ? 'Marked DO NOT HIRE AGAIN in the group history. Stop the hiring with the company.' : 'Marked in the group history. Check the hiring with the company.',
-          go: { view: 'hr' },
+          go: { view: 'hr', anchor: 'hr-history' },
         });
       }
     }
-    if (n > items.length) items.push({ tone: 'warn', tag: 'HISTORY', title: `${n - items.length} more returning people with a rehire mark`, detail: 'See the group history in HR.', go: { view: 'hr' } });
+    if (n > items.length) items.push({ tone: 'warn', tag: 'HISTORY', title: `${n - items.length} more returning people with a rehire mark`, detail: 'See the group history in HR.', go: { view: 'hr', anchor: 'hr-history' } });
     return items;
   }
 
@@ -59947,7 +63335,7 @@ export class PrimaService {
     const quotations = ids.length ? await this.store.list('quotations', { companyId: ids }) : [];
     const months = lastMonths(today, 12);
     const halves = lastHalves(today, 4);
-    const groupView = isDoa(user) || isMarketingLead(user) || isGroupLeader(user) || user.opsTier === 'ceo' || user.opsTier === 'coo';
+    const groupView = isDoa(user) || isMarketingLead(user) || isGroupLeader(user) || user.opsTier === 'ceo' || actsAsCoo(user);
     return {
       months,
       halves: halves.map((key) => ({ key, label: halfLabel(key) })),
@@ -60003,7 +63391,7 @@ export class PrimaService {
   // ---------- Tender and quotation opportunities (Fauzan, 4 Nov 2026) ----------
 
   private opportunityGroupView(user: User) {
-    return isDoa(user) || isMarketingLead(user) || isGroupLeader(user) || user.opsTier === 'ceo' || user.opsTier === 'coo';
+    return isDoa(user) || isMarketingLead(user) || isGroupLeader(user) || user.opsTier === 'ceo' || actsAsCoo(user);
   }
 
   /**
@@ -60023,22 +63411,41 @@ export class PrimaService {
     const desk = isTenderDesk(user, deskOn);
     // A company may always tell the desk about one it found; on the Marketing desk an executive enters its own companies.
     const prepareIds = ids.filter((id) => can(user, g, today, 'commercial.prepare', id) || can(user, g, today, 'tender.work', id));
+    // Who answers "not entering" for a company: its own people who prepare or approve bids, never the Director Office.
+    const passIds = desk ? [] : ids.filter((id) => can(user, g, today, 'commercial.prepare', id) || can(user, g, today, 'commercial.approve', id));
     const rows = (await this.store.list('tenderOpportunities', {}))
       .filter((o) => group || o.closesOn >= addDays(today, -30) || o.entries.some((e) => ids.includes(e.companyId)))
       .sort((a, b) => Number(a.closesOn < today) - Number(b.closesOn < today) || a.closesOn.localeCompare(b.closesOn));
     return {
       canRecord: desk || prepareIds.length > 0,
       canAssign: desk,
+      // Rule TENDER-COMPANY-ONLY: the Director Office shares and monitors; each company chooses to enter.
+      canSetCompanies: desk && !tenderCompanyOnly(),
       marketingDesk: deskOn,
-      companies: (desk ? companies : companies.filter((c) => prepareIds.includes(c.id))).map((c) => ({ id: c.id, name: c.name })),
+      companies: (desk ? companies : companies.filter((c) => prepareIds.includes(c.id) || passIds.includes(c.id))).map((c) => ({ id: c.id, name: c.name })),
+      // The tender guide every company's bid follows (Panduan Kerja Tender), shown with the brief.
+      tenderGuide: (await this.tenderProtocolRow()).steps.map((s) => ({ code: s.code ?? '', section: s.section ?? '', label: s.label })),
+      // How many companies the brief reaches, for the Director Office's count of answers.
+      companyCount: group ? companies.length : 0,
       rows: rows.map((o) => {
         const entries = (group ? o.entries : o.entries.filter((e) => ids.includes(e.companyId))).map((e) => ({ ...e, companyName: name(e.companyId) }));
+        const closed = o.closesOn < today;
+        const passes = (group ? (o.passes ?? []) : (o.passes ?? []).filter((p) => ids.includes(p.companyId))).map((p) => ({ ...p, companyName: name(p.companyId) }));
+        // The brief: the Director Office sees it while writing it; every company sees it once shared. The papers' text stays on the server.
+        const brief =
+          o.brief && (desk || o.brief.shared)
+            ? { ...o.brief, papers: o.brief.papers.map(({ text, ...p }) => ({ ...p, read: !!text })), sums: briefSums(o.brief.facts ?? null) }
+            : null;
         return {
           ...o,
+          brief,
           entries,
-          closed: o.closesOn < today,
+          passes,
+          closed,
           daysLeft: daysBetween(today, o.closesOn),
-          canEnter: o.closesOn >= today ? prepareIds.filter((id) => !o.entries.some((e) => e.companyId === id)) : [],
+          canEnter: !closed ? prepareIds.filter((id) => !o.entries.some((e) => e.companyId === id)) : [],
+          canPass: !closed ? passIds.filter((id) => !o.entries.some((e) => e.companyId === id)) : [],
+          canBrief: desk && !closed && !o.brief?.shared,
           informedByCompany: group ? o.entries.filter((e) => e.setBy === 'COMPANY').length : 0,
         };
       }),
@@ -60093,7 +63500,17 @@ export class PrimaService {
     deskOn = false,
   ) {
     let tenderId: Id | null = null;
+    let decided = false;
     await this.assertCompanyTakesWork(companyId);
+    // Fauzan, 1 Dec 2026: when the company manager enters with a comment, entering is the decision to teruskan; an
+    // admin executive's entry still waits for the manager's decision.
+    const decides =
+      setBy === 'COMPANY' &&
+      !deskOn &&
+      tenderCompanyOnly() &&
+      note.trim().length > 0 &&
+      user.role === 'company_manager' &&
+      can(user, await this.grants(), this.today(), 'commercial.approve', companyId);
     if (o.kind === 'TENDER') {
       const own = o.ref ? (await tx.list('tenders', { companyId })).find((t) => t.ref === o.ref) : undefined;
       if (own) tenderId = own.id;
@@ -60120,7 +63537,23 @@ export class PrimaService {
           sites: 0,
           status: 'open',
           estMonthly: null,
+          ...(decides ? { decision: { choice: 'TERUSKAN' as const, reason: note.trim().slice(0, 300), by: user.name, at } } : {}),
+          // The Director Office's shared checklist (Fauzan, 1 Dec 2026) starts the company's own; the company works it
+          // and may draft it again from its own copy of the papers.
+          ...(o.brief?.shared && o.brief.facts ? { record: briefRecord(o.brief.facts) } : {}),
+          ...(o.brief?.shared && o.brief.checklist.length
+            ? {
+                checklist: o.brief.checklist.map((c) => ({ ...c })),
+                checklistReview: {
+                  by: o.brief.review?.by ?? o.brief.shared.by,
+                  at: o.brief.shared.at,
+                  note: `From the Director Office's tender brief${o.brief.review?.note ? `: ${o.brief.review.note}` : ''}`.slice(0, 300),
+                  reader: o.brief.reader ?? 'Director Office',
+                },
+              }
+            : {}),
         });
+        decided = decides;
       }
     }
     const entry: TenderOpportunityEntry = { companyId, setBy, userId: user.id, by: user.name, at, note, tenderId };
@@ -60134,7 +63567,7 @@ export class PrimaService {
       summary:
         setBy === 'DOA'
           ? `${deskOn ? 'Marketing' : 'Director Office'} set this company to enter ${o.kind === 'TENDER' ? 'tender' : 'quotation'} ${o.ref || o.title}`
-          : `Company entered ${o.kind === 'TENDER' ? 'tender' : 'quotation'} ${o.ref || o.title}; ${deskOn ? 'Marketing' : 'Director Office'} informed`,
+          : `Company entered ${o.kind === 'TENDER' ? 'tender' : 'quotation'} ${o.ref || o.title}; ${deskOn ? 'Marketing' : 'Director Office'} informed${decided ? '; the company manager decided teruskan with the entry' : ''}`,
     });
     return entry;
   }
@@ -60168,6 +63601,9 @@ export class PrimaService {
     let companyIds: Id[];
     if (doa) {
       companyIds = Array.isArray(input.companyIds) ? [...new Set(input.companyIds.filter((x): x is string => typeof x === 'string'))] : [];
+      // Rule TENDER-COMPANY-ONLY: the Director Office shares what it finds; each company chooses to enter or not.
+      if (companyIds.length && tenderCompanyOnly())
+        throw new BadRequest('Each company chooses whether to enter. Record it on the list without companies; the companies enter it themselves.');
       const visible = visibleCompanyIds(user, g, today);
       if (companyIds.some((c) => !visible.includes(c) || !can(user, g, today, 'commercial.view', c))) throw new AccessDenied('commercial.view', '(opportunity)');
     } else {
@@ -60194,7 +63630,7 @@ export class PrimaService {
         entityId: id,
         summary: `${v.kind === 'TENDER' ? 'Tender' : 'Quotation'} opportunity ${v.ref || v.title} recorded${doa ? (deskOn ? ' by Marketing' : ' by the Director Office') : ' by a company'}`,
       });
-      return o;
+      return opportunitySaved(o);
     });
   }
 
@@ -60212,6 +63648,7 @@ export class PrimaService {
     const doa = isTenderDesk(user, deskOn);
     const ids = [...new Set(companyIds)];
     if (!ids.length) throw new BadRequest('Choose the company.');
+    if (doa && tenderCompanyOnly()) throw new BadRequest('Each company chooses whether to enter; the company enters it itself.');
     for (const c of ids) {
       if (doa) {
         if (!visibleCompanyIds(user, g, today).includes(c) || !can(user, g, today, 'commercial.view', c)) throw new AccessDenied('commercial.view', c);
@@ -60229,8 +63666,294 @@ export class PrimaService {
         if (entries.some((e) => e.companyId === c)) throw new BadRequest('That company already enters this.');
         entries.push(await this.enterOpportunityTx(tx, fresh, c, user, doa ? 'DOA' : 'COMPANY', text, at, deskOn));
       }
-      return tx.update('tenderOpportunities', id, { entries });
+      const passes = (fresh.passes ?? []).filter((p) => !ids.includes(p.companyId));
+      return opportunitySaved(await tx.update('tenderOpportunities', id, { entries, ...(fresh.passes ? { passes } : {}) }));
     });
+  }
+
+  // ---------- The Director Office's tender brief to every company (Fauzan, 1 Dec 2026) ----------
+
+  /** Only the Director Office (or the tender desk) writes the brief, before it is shared and while the tender is open. */
+  private async briefFor(user: User, id: Id): Promise<TenderOpportunity> {
+    this.notArmsOnly(user);
+    if (!isTenderDesk(user, await this.deskOn())) throw new AccessDenied('commercial.view', '(Director Office only)');
+    const o = await this.store.get('tenderOpportunities', id);
+    if (!o) throw new NotFound('Opportunity');
+    if (o.closesOn < this.today()) throw new BadRequest('This has closed.');
+    if (o.brief?.shared) throw new BadRequest('The brief is already shared with every company; it no longer changes.');
+    return o;
+  }
+
+  private emptyBrief(): TenderOpportunityBrief {
+    return { papers: [], checklist: [], reader: null, review: null, shared: null };
+  }
+
+  /**
+   * The Director Office adds the tender papers it opened (the arahan petender first). Prima reads the text it can read
+   * and drafts the checklist from it, the same reader the companies use; items the Director Office added stay. Only the
+   * text is kept, never the file: each company gets its own copy of the papers from the buyer.
+   */
+  async addOpportunityPapers(user: User, id: Id, kind: TenderPaperKind, proof: ProofInput[]) {
+    const o = await this.briefFor(user, id);
+    if (!TENDER_PAPER_LABEL[kind]) throw new BadRequest('Unknown kind of tender paper.');
+    const docs = (Array.isArray(proof) ? proof : []).filter((p): p is Extract<ProofInput, { kind: 'document' }> => p?.kind === 'document');
+    if (!docs.length) throw new BadRequest('Attach the tender paper as a PDF.');
+    const brief = o.brief ?? this.emptyBrief();
+    if (brief.papers.length + docs.length > 10) throw new BadRequest('A brief holds at most 10 papers.');
+    const at = this.now();
+    const added: TenderBriefPaper[] = [];
+    for (const d of docs) {
+      const text = typeof d.data === 'string' ? await pdfText(d.data) : null;
+      added.push({ name: String(d.name ?? '').trim().slice(0, 120) || TENDER_PAPER_LABEL[kind], kind, text: text ? text.slice(0, 200_000) : null, by: user.name, at });
+    }
+    const next = await this.draftBrief(o, { ...brief, papers: [...brief.papers, ...added] });
+    return this.store.transaction(async (tx) => {
+      const updated = await tx.update('tenderOpportunities', id, { brief: next });
+      await tx.audit({
+        at,
+        actor: user.name,
+        companyId: null,
+        action: 'opportunity.brief_papers',
+        entity: 'tender_opportunity',
+        entityId: id,
+        summary: `${o.ref || o.title}: ${added.length} paper(s) read for the brief (${TENDER_PAPER_LABEL[kind]}), ${added.filter((p) => p.text).length} readable; checklist ${next.checklist.length} item(s)`,
+      });
+      return opportunitySaved(updated);
+    });
+  }
+
+  /** Drafts the brief's checklist from its papers once an arahan is among them; items the Director Office added stay. */
+  private async draftBrief(o: TenderOpportunity, brief: TenderOpportunityBrief): Promise<TenderOpportunityBrief> {
+    const papers = brief.papers;
+    let checklist = brief.checklist;
+    let reader = brief.reader;
+    if (papers.some((p) => p.kind === 'ARAHAN')) {
+      const pseudo = {
+        id: o.id,
+        companyId: '',
+        ref: o.ref || o.id,
+        title: o.title,
+        buyer: o.buyer,
+        channel: o.channel,
+        source: o.source,
+        owner: '',
+        closesOn: o.closesOn,
+        guards: o.guards ?? 0,
+        sites: 0,
+        status: 'open',
+        estMonthly: null,
+      } as unknown as Tender;
+      const drafted = await this.tenderReader.draft(pseudo, papers.map((p) => ({ name: p.name, kind: p.kind, text: p.text })));
+      const keep = brief.checklist.filter((c) => c.source === 'doa');
+      const keepLabels = new Set(keep.map((k) => k.label));
+      const fresh = drafted.filter((d) => !keepLabels.has(d.label)).map((d, i) => ({ id: `ai-${i + 1}`, ...d, source: 'ai' as const }));
+      checklist = withKkmChecklist(o.buyer, [...keep, ...fresh]);
+      reader = this.tenderReader.name;
+    }
+    return { ...brief, papers, checklist, reader, review: null };
+  }
+
+  /** The Director Office checks the drafted checklist: removes wrong items and adds missing ones, with a note. */
+  async reviewOpportunityChecklist(
+    user: User,
+    id: Id,
+    input: { remove?: unknown; add?: unknown; note?: unknown },
+  ) {
+    const o = await this.briefFor(user, id);
+    const brief = o.brief ?? this.emptyBrief();
+    const note = typeof input.note === 'string' ? input.note.trim().slice(0, 300) : '';
+    if (note.length < 3) throw new BadRequest('Write a note on the review.');
+    const remove = new Set(Array.isArray(input.remove) ? input.remove.filter((x): x is string => typeof x === 'string') : []);
+    const kept = brief.checklist.filter((c) => !remove.has(c.id));
+    const addList = Array.isArray(input.add) ? input.add.slice(0, 20) : [];
+    const added: TenderCheckItem[] = addList.map((a: { label?: unknown; detail?: unknown; ref?: unknown; needsDocument?: unknown }, i) => {
+      const label = String(a?.label ?? '').trim().slice(0, 120);
+      if (!label) throw new BadRequest('Each added item needs a name.');
+      return {
+        id: `doa-${brief.checklist.length + i + 1}`,
+        label,
+        detail: String(a?.detail ?? '').trim().slice(0, 400),
+        ref: String(a?.ref ?? '').trim().slice(0, 60),
+        source: 'doa' as const,
+        needsDocument: !!a?.needsDocument,
+      };
+    });
+    const ids = new Set(kept.map((k) => k.id));
+    for (const a of added) while (ids.has(a.id)) a.id = `${a.id}x`;
+    const checklist = [...kept, ...added];
+    if (!checklist.length) throw new BadRequest('The checklist cannot be empty. Add the arahan petender first.');
+    const at = this.now();
+    return this.store.transaction(async (tx) => {
+      const updated = await tx.update('tenderOpportunities', id, { brief: { ...brief, checklist, review: { by: user.name, at, note } } });
+      await tx.audit({
+        at,
+        actor: user.name,
+        companyId: null,
+        action: 'opportunity.brief_review',
+        entity: 'tender_opportunity',
+        entityId: id,
+        summary: `${o.ref || o.title}: brief checklist checked (${remove.size} removed, ${added.length} added). ${note}`,
+      });
+      return opportunitySaved(updated);
+    });
+  }
+
+  /**
+   * The Director Office keys in the tender's facts from the papers: the buyer's budget, the term, posts and shifts, the
+   * dates and what the buyer requires. Never a price of ours (each company prices its own bid).
+   */
+  async setOpportunityFacts(user: User, id: Id, input: Record<string, unknown>) {
+    // A MOF field code is 6 digits; a wrong one is refused, never dropped quietly (browser test, 1 Dec 2026).
+    const mof = (Array.isArray(input.mofCodes) ? input.mofCodes : typeof input.mofCodes === 'string' ? input.mofCodes.split(/[,\s]+/) : [])
+      .map((c) => String(c).trim())
+      .filter(Boolean);
+    const badMof = mof.filter((c) => !/^\d{6}$/.test(c));
+    if (badMof.length) throw new BadRequest(`A MOF field code has 6 digits; check ${badMof.slice(0, 3).join(', ')}.`);
+    const o = await this.briefFor(user, id);
+    const brief = o.brief ?? this.emptyBrief();
+    const num = (v: unknown, max: number, label: string) => {
+      if (v == null || v === '') return null;
+      const x = Number(v);
+      if (!Number.isFinite(x) || x < 0 || x > max) throw new BadRequest(`Check the ${label}.`);
+      return Math.round(x * 100) / 100;
+    };
+    const whole = (v: unknown, max: number, label: string) => {
+      const x = num(v, max, label);
+      return x == null ? null : Math.round(x);
+    };
+    const date = (v: unknown, label: string) => {
+      if (v == null || v === '') return null;
+      if (typeof v !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(v) || !realCalendarDate(v)) throw new BadRequest(`Check the ${label}.`);
+      return v;
+    };
+    const text = (v: unknown, max: number) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
+    const closesAt = text(input.closesAt, 5);
+    if (closesAt && !/^([01]\d|2[0-3]):[0-5]\d$/.test(closesAt)) throw new BadRequest('Give the closing time as HH:MM.');
+    const facts: TenderBriefFacts = {
+      budgetTotal: num(input.budgetTotal, 1_000_000_000, 'budget'),
+      budgetSource: text(input.budgetSource, 120),
+      ceilingPrice: num(input.ceilingPrice, 1_000_000_000, 'ceiling price'),
+      floorPrice: num(input.floorPrice, 1_000_000_000, 'floor price'),
+      priceUnit: text(input.priceUnit, 60),
+      contractMonths: whole(input.contractMonths, 120, 'contract months'),
+      dayPosts: whole(input.dayPosts, 500, 'day posts'),
+      nightPosts: whole(input.nightPosts, 500, 'night posts'),
+      shiftHours: whole(input.shiftHours, 24, 'shift hours'),
+      closesAt,
+      briefingOn: date(input.briefingOn, 'briefing date'),
+      briefingMandatory: input.briefingMandatory === true,
+      siteVisitOn: date(input.siteVisitOn, 'site visit date'),
+      siteVisitMandatory: input.siteVisitMandatory === true,
+      docsBy: date(input.docsBy, 'last day for the documents'),
+      mofCodes: mof.slice(0, 10),
+      kdnArea: text(input.kdnArea, 120),
+      bumiputeraOnly: typeof input.bumiputeraOnly === 'boolean' ? input.bumiputeraOnly : null,
+    };
+    if (facts.budgetTotal != null && !facts.budgetSource) throw new BadRequest('Say where in the papers the budget is.');
+    if ((facts.ceilingPrice != null || facts.floorPrice != null) && !facts.priceUnit)
+      throw new BadRequest('Give the unit of the ceiling and floor price as the tender writes it (for example RM per guard per month).');
+    if (facts.ceilingPrice != null && facts.floorPrice != null && facts.floorPrice > facts.ceilingPrice)
+      throw new BadRequest('The floor price is above the ceiling price; check the papers.');
+    const at = this.now();
+    return this.store.transaction(async (tx) => {
+      const updated = await tx.update('tenderOpportunities', id, { brief: { ...brief, facts } });
+      await tx.audit({
+        at,
+        actor: user.name,
+        companyId: null,
+        action: 'opportunity.brief_facts',
+        entity: 'tender_opportunity',
+        entityId: id,
+        summary: `${o.ref || o.title}: tender facts keyed in${facts.budgetTotal != null ? ` (buyer's budget RM${facts.budgetTotal.toLocaleString('en-MY')}, ${facts.budgetSource})` : ''}`,
+      });
+      return opportunitySaved(updated);
+    });
+  }
+
+  /**
+   * Share the brief with every company at once: the same notice and checklist to all. Each company then chooses by
+   * itself to enter or not; the Director Office never chooses for a company.
+   */
+  async shareOpportunityBrief(user: User, id: Id, input: { note?: unknown }) {
+    const o = await this.briefFor(user, id);
+    const brief = o.brief ?? this.emptyBrief();
+    if (!brief.checklist.length) throw new BadRequest('Add the arahan petender so the checklist is drafted first.');
+    if (!brief.review) throw new BadRequest('Check the drafted checklist first.');
+    const note = typeof input.note === 'string' ? input.note.trim().slice(0, 300) : '';
+    const at = this.now();
+    return this.store.transaction(async (tx) => {
+      const updated = await tx.update('tenderOpportunities', id, { brief: { ...brief, shared: { by: user.name, byId: user.id, at, note } } });
+      await tx.audit({
+        at,
+        actor: user.name,
+        companyId: null,
+        action: 'opportunity.brief_share',
+        entity: 'tender_opportunity',
+        entityId: id,
+        summary: `${o.ref || o.title}: brief shared with every company (${brief.checklist.length} checklist item(s))${note ? `. ${note}` : ''}`,
+      });
+      return opportunitySaved(updated);
+    });
+  }
+
+  /** A company says it is not entering, with the reason; the Director Office sees the answer. Entering later clears it. */
+  async passTenderOpportunity(user: User, id: Id, companyId: Id, reason: unknown) {
+    this.notArmsOnly(user);
+    const g = await this.grants();
+    const today = this.today();
+    if (!can(user, g, today, 'commercial.prepare', companyId) && !can(user, g, today, 'commercial.approve', companyId)) throw new AccessDenied('commercial.prepare', companyId);
+    const o = await this.store.get('tenderOpportunities', id);
+    if (!o) throw new NotFound('Opportunity');
+    if (o.closesOn < today) throw new BadRequest('This has closed.');
+    if (o.entries.some((e) => e.companyId === companyId)) throw new BadRequest('Your company already enters this.');
+    const text = typeof reason === 'string' ? reason.trim().slice(0, 300) : '';
+    if (text.length < 3) throw new BadRequest('Give the reason (for example "outside our area" or "not enough guards").');
+    const at = this.now();
+    return this.store.transaction(async (tx) => {
+      const fresh = (await tx.get('tenderOpportunities', id))!;
+      if (fresh.entries.some((e) => e.companyId === companyId)) throw new BadRequest('Your company already enters this.');
+      const passes = [...(fresh.passes ?? []).filter((p) => p.companyId !== companyId), { companyId, userId: user.id, by: user.name, at, reason: text }];
+      const updated = await tx.update('tenderOpportunities', id, { passes });
+      await tx.audit({
+        at,
+        actor: user.name,
+        companyId,
+        action: 'opportunity.pass',
+        entity: 'tender_opportunity',
+        entityId: id,
+        summary: `Company is not entering ${o.ref || o.title}: ${text}`,
+      });
+      return opportunitySaved(updated);
+    });
+  }
+
+  /** The company's home: tenders the Director Office shared that the company has not answered yet. */
+  private async sharedTenderHome(user: User, companyId: Id | undefined): Promise<HomeItem[]> {
+    if (!companyId || (this.store.hasTable && !(await this.store.hasTable('tenderOpportunities')))) return [];
+    const g = await this.grants();
+    const today = this.today();
+    if (!can(user, g, today, 'commercial.prepare', companyId) && !can(user, g, today, 'commercial.approve', companyId)) return [];
+    const open = (await this.store.list('tenderOpportunities', {})).filter(
+      (o) =>
+        o.brief?.shared &&
+        o.closesOn >= today &&
+        !o.entries.some((e) => e.companyId === companyId) &&
+        !(o.passes ?? []).some((p) => p.companyId === companyId),
+    );
+    if (!open.length) return [];
+    const soon = open.filter((o) => daysBetween(today, o.closesOn) <= 7);
+    return [
+      {
+        tone: soon.length ? ('warn' as const) : ('info' as const),
+        tag: 'Tender',
+        title: `${open.length} tender${open.length === 1 ? '' : 's'} from the Director Office: enter or not`,
+        detail: open
+          .slice(0, 3)
+          .map((o) => `${o.ref || o.title} (closes ${o.closesOn})`)
+          .join(', '),
+        go: { view: 'commercial' as const, companyId },
+      },
+    ];
   }
 
   // ---------- Sites the Director Office watches for tenders (Fauzan, 4 Nov 2026) ----------
@@ -60241,6 +63964,8 @@ export class PrimaService {
     const today = this.today();
     const rows = (await this.store.list('tenderSources', {})).map((s) => ({
       ...s,
+      // The papers' text stays on the server; the screen shows which were read.
+      watchFinds: (s.watchFinds ?? []).map((f) => ({ ...f, papers: (f.papers ?? []).map(({ text, ...p }) => ({ ...p, read: !!text })) })),
       ...tenderSourceDue(s, today),
       statusLabel: TENDER_SOURCE_STATUS_LABEL[s.checks[0]?.status ?? 'NOT_CHECKED'],
     }));
@@ -60411,7 +64136,12 @@ export class PrimaService {
     const s = await this.store.get('tenderSources', id);
     if (!s) throw new NotFound('Tender site');
     const patch: Partial<TenderSource> = {};
-    if (input.urls !== undefined) patch.urls = this.sourceUrls(input.urls);
+    if (input.urls !== undefined) {
+      patch.urls = this.sourceUrls(input.urls);
+      // A page on another site needs that site's terms read again before the watcher reads it (Fauzan, 1 Dec 2026).
+      const hosts = new Set(s.urls.map((u) => new URL(u).host));
+      if (s.watchAllowed && patch.urls.some((u) => !hosts.has(new URL(u).host))) patch.watchAllowed = null;
+    }
     if (typeof input.note === 'string') patch.note = input.note.trim().slice(0, 300);
     if (typeof input.active === 'boolean') patch.active = input.active;
     const at = this.now();
@@ -60424,9 +64154,9 @@ export class PrimaService {
         action: 'tender_source.update',
         entity: 'tender_source',
         entityId: id,
-        summary: `${s.buyer}: ${patch.active === false ? 'no longer watched' : patch.active === true ? 'watched again' : 'details changed'}`,
+        summary: `${s.buyer}: ${patch.active === false ? 'no longer watched' : patch.active === true ? 'watched again' : patch.urls ? `pages now ${patch.urls.length}${patch.watchAllowed === null ? '; a new site was added, so the watcher waits to be allowed again' : ''}` : 'details changed'}`,
       });
-      return updated;
+      return { id: updated.id, ok: true as const };
     });
   }
 
@@ -60463,7 +64193,7 @@ export class PrimaService {
         entityId: id,
         summary: `${s.buyer} checked: ${TENDER_SOURCE_STATUS_LABEL[status]}${found ? `, ${found} found` : ''}`,
       });
-      return updated;
+      return { id: updated.id, ok: true as const };
     });
   }
 
@@ -60508,7 +64238,8 @@ export class PrimaService {
    */
   async setTenderSourceWatch(user: User, id: Id, input: { allowed?: unknown; note?: unknown }) {
     this.notArmsOnly(user);
-    if (!isTenderDeskLead(user, await this.deskOn())) throw new AccessDenied('commercial.view', '(Marketing Manager or Deputy only)');
+    const deskOn = await this.deskOn();
+    if (!isTenderDeskLead(user, deskOn)) throw new AccessDenied('commercial.view', deskOn ? '(Marketing Manager or Deputy only)' : '(Director Office only)');
     const s = await this.store.get('tenderSources', id);
     if (!s) throw new NotFound('Tender site');
     if (typeof input.allowed !== 'boolean') throw new BadRequest('Say whether the watcher may read this site.');
@@ -60527,7 +64258,7 @@ export class PrimaService {
         entityId: id,
         summary: `${s.buyer}: the tender watcher ${input.allowed ? 'may read the public pages' : 'no longer reads this site'}${note ? ` (${note})` : ''}`,
       });
-      return updated;
+      return { id: updated.id, ok: true as const };
     });
   }
 
@@ -60539,7 +64270,8 @@ export class PrimaService {
   async tenderWatchPlan(user: User) {
     this.assertWatcher(user);
     const all = await this.store.list('tenderSources', {});
-    return all.filter((s) => s.active && s.watchAllowed).map((s) => ({ id: s.id, buyer: s.buyer, urls: s.urls }));
+    // Known finds are not followed again, so the watcher opens each notice page once.
+    return all.filter((s) => s.active && s.watchAllowed).map((s) => ({ id: s.id, buyer: s.buyer, urls: s.urls, known: (s.watchFinds ?? []).map((f) => f.key) }));
   }
 
   /**
@@ -60554,7 +64286,7 @@ export class PrimaService {
     this.assertWatcher(user);
     const s = await this.store.get('tenderSources', id);
     if (!s) throw new NotFound('Tender site');
-    if (!s.active || !s.watchAllowed) throw new BadRequest('Marketing has not allowed the watcher to read this site.');
+    if (!s.active || !s.watchAllowed) throw new BadRequest('The watcher is not allowed to read this site yet.');
     const outcomes: TenderWatchOutcome[] = ['READ', 'NOT_ALLOWED', 'NOT_HTML', 'ERROR'];
     const pages = (Array.isArray(input.pages) ? input.pages : [])
       .filter((p) => s.urls.includes(p?.url) && outcomes.includes(p.outcome))
@@ -60579,6 +64311,18 @@ export class PrimaService {
         link: typeof c.link === 'string' ? cleanSourceUrl(c.link) : null,
         page: pages.find((p) => p.outcome === 'READ')?.url ?? pages[0].url,
         word: String(c.word ?? '').slice(0, 40),
+        docs: (Array.isArray(c.docs) ? c.docs : [])
+          .map((d) => ({ name: String(d?.name ?? '').trim().slice(0, 120) || 'Document', url: typeof d?.url === 'string' ? cleanSourceUrl(d.url) : null }))
+          .filter((d): d is { name: string; url: string } => !!d.url)
+          .slice(0, 20),
+        papers: (Array.isArray(c.papers) ? c.papers : [])
+          .slice(0, 3)
+          .map((p) => ({
+            name: String(p?.name ?? '').trim().slice(0, 120) || 'Tender paper',
+            url: typeof p?.url === 'string' ? cleanSourceUrl(p.url) : null,
+            text: typeof p?.text === 'string' && p.text.trim() ? p.text.slice(0, 150_000) : null,
+          }))
+          .filter((p): p is { name: string; url: string; text: string | null } => !!p.url),
         foundAt: at,
         state: 'NEW',
         answer: null,
@@ -60654,6 +64398,14 @@ export class PrimaService {
         companyIds: input.companyIds ?? [],
       });
       opportunityId = o.id;
+      // The documents the watcher found go with it, so the Director Office and every company know where the papers are.
+      const docLinks = [...(f.link ? [{ name: 'Notice', url: f.link }] : []), ...(f.docs ?? [])].slice(0, 21);
+      // The papers the watcher fetched start the brief: Prima drafts the checklist, the Director Office checks and shares.
+      const at0 = this.now();
+      const papers = (f.papers ?? []).map((p) => ({ name: p.name, kind: paperKindOf(p.name) as TenderPaperKind, text: p.text, by: 'Tender watcher', at: at0 }));
+      const stored = papers.length ? await this.store.get('tenderOpportunities', o.id) : null;
+      const brief = stored ? await this.draftBrief(stored, { ...this.emptyBrief(), papers }) : null;
+      if (docLinks.length || brief) await this.store.transaction((tx) => tx.update('tenderOpportunities', o.id, { ...(docLinks.length ? { docLinks } : {}), ...(brief ? { brief } : {}) }));
     } else throw new BadRequest('Choose to record it or drop it.');
     const at = this.now();
     return this.store.transaction(async (tx) => {
@@ -60671,7 +64423,8 @@ export class PrimaService {
         entityId: id,
         summary: `${s.buyer}: watcher find ${opportunityId ? 'recorded as an opportunity' : `dropped (${note})`}`,
       });
-      return updated;
+      // A confirmation only: the stored site holds the text of the papers the watcher read.
+      return { id: updated.id, ok: true as const, opportunityId: opportunityId ?? null };
     });
   }
 
@@ -60690,14 +64443,26 @@ export class PrimaService {
         if (!(e instanceof BadRequest || e instanceof AccessDenied || e instanceof NotFound)) throw e;
       }
     };
-    if (isGroupLeader(user) || ['company_manager', 'admin_exec', 'supervisor'].includes(user.role)) await add(async () => (await this.home(user)).todo);
+    if (!isGroupLeader(user) && (user.role === 'company_manager' || user.role === 'admin_exec') && user.companyIds.length > 1) {
+      // A manager over several companies (sector head) hears every company's work, each line once (recheck round 2).
+      const seen = new Set<string>();
+      for (const companyId of user.companyIds)
+        await add(async () => (await this.home(user, companyId)).todo.filter((t) => {
+          const k = `${t.tag}|${t.title}|${t.detail}|${t.go?.companyId ?? ''}`;
+          if (seen.has(k)) return false;
+          seen.add(k);
+          return true;
+        }));
+    } else if (isGroupLeader(user) || ['company_manager', 'admin_exec', 'supervisor'].includes(user.role)) await add(async () => (await this.home(user)).todo);
     else {
-      for (const f of [this.finHome, this.staffPayHome, this.itHome, this.actHome, this.purHome, this.govHome, this.grcHome, this.corpHome, this.creditHome, this.branchHome, this.corpAuditLegalHome])
+      // Audit fix H5 (1 Dec 2026): HR's joining and leaving lines (filings, probation, leavers) reach the HR Administrator too.
+      for (const f of [this.finHome, this.staffPayHome, this.itHome, this.actHome, this.purHome, this.govHome, this.grcHome, this.corpHome, this.creditHome, this.branchHome, this.corpAuditLegalHome, this.joinLeaveHome, this.waitingWorkHome])
         await add(() => (f as (u: User) => Promise<HomeItem[]>).call(this, user));
       // Central staff have no Home screen: the shared login reminders (owner, backup, IT) reach them by the bell.
       await add(() => this.sharedLogins.homeItems(user));
       // Monthly reports Prima made that wait for this person's check (Fauzan, 23 Nov 2026).
       await add(() => this.autoReports.homeItems(user));
+      await add(() => this.centralWorkLines(user));
     }
     if (user.department === 'it') await add(() => this.itJobAlertItems(user));
     // My HR (1 Dec 2026): whoever was paid in a staff pay run is told their payslip is ready.
@@ -60770,12 +64535,12 @@ export class PrimaService {
           tag: j.status === 'returned' ? 'IT job sent back' : 'IT job',
           title: `${j.ref}: ${j.title}`,
           detail: `${j.priority} · due ${j.dueOn}${late ? ' · late' : ''}`,
-          go: { view: 'it' },
+          go: { view: 'it', tab: 'work' },
         });
       const lead = user.itRole === 'lead' && j.technical && j.status === 'submitted';
       const manager = user.itRole === 'manager' && ((j.technical && j.status === 'checked') || (!j.technical && j.status === 'submitted'));
       if ((lead || manager) && j.assigneeId !== user.id)
-        out.push({ tone: j.priority === 'P1' ? 'crit' : 'warn', tag: 'IT job to check', title: `${j.ref}: ${j.title}`, detail: `${j.assignee} · ${j.priority}`, go: { view: 'it' } });
+        out.push({ tone: j.priority === 'P1' ? 'crit' : 'warn', tag: 'IT job to check', title: `${j.ref}: ${j.title}`, detail: `${j.assignee} · ${j.priority}`, go: { view: 'it', tab: 'jobs' } });
     }
     return out;
   }
@@ -61566,7 +65331,7 @@ export class PrimaService {
     // The OM or Regional OM acts for the company only under an act grant, and only in their own regions.
     else if (dept === 'operations' && (user.opsTier === 'om' || user.opsTier === 'regional'))
       record = inRegion && activeGrants(user, g, today).some((x) => x.companyId === site.companyId && x.scope === 'act');
-    if (ceo && this.pilotApproves(user)) record = true;
+    if (ceo && this.ceoFillsRecords(user)) record = true;
     const check = (dept === 'arms_control' && desk) || ceo;
     const view = record || check || desk || sees || (seesArmsDetail(user) && activeGrants(user, g, today).some((x) => x.companyId === site.companyId));
     return { view, record, check };
@@ -62364,7 +66129,7 @@ export class PrimaService {
     if (involved.includes(user.id)) throw new BadRequest(`You prepared or recorded part of this ${what}, so another person decides.`);
     if (await this.amBqDirectorInvolved(involved)) {
       if (director) throw new BadRequest(`There is no ${what} waiting for a decision.`);
-      if (user.opsTier !== 'coo') throw new AccessDenied('view', `(the Asset Director worked on this ${what}, so the COO decides)`);
+      if (!actsAsCoo(user)) throw new AccessDenied('view', `(the Asset Director worked on this ${what}, so the COO decides)`);
       return 'coo';
     }
     if (!director) {
@@ -62372,7 +66137,7 @@ export class PrimaService {
       return 'director';
     }
     if (!director.approve || !cooToo) throw new BadRequest(`There is no ${what} waiting for a decision.`);
-    if (user.opsTier !== 'coo') throw new AccessDenied('view', `(the COO decides this ${what} after the Asset Director)`);
+    if (!actsAsCoo(user)) throw new AccessDenied('view', `(the COO decides this ${what} after the Asset Director)`);
     if (director.byId === user.id) throw new BadRequest('The same person cannot approve twice.');
     return 'coo';
   }
@@ -62387,7 +66152,7 @@ export class PrimaService {
   }
 
   /** Which step this person takes on the award; nobody who asked it, recorded its quote or decided it before decides. */
-  private async amAwardStep(user: User, bq: AmBq, award: AmBqAward): Promise<'director' | 'coo' | 'vc' | 'ceo'> {
+  private async amAwardStep(user: User, bq: AmBq, award: AmBqAward, recordsVc = false): Promise<'director' | 'coo' | 'vc' | 'ceo'> {
     if (award.final || awardTurnedDown(award)) throw new BadRequest('There is no award waiting for a decision.');
     const involved = this.amAwardInvolved(bq, award);
     if (involved.includes(user.id)) throw new BadRequest('You prepared or recorded part of this award, so another person decides.');
@@ -62397,7 +66162,9 @@ export class PrimaService {
     if ([award.director, award.coo, award.vc, award.ceo].some((x) => x?.byId === user.id)) throw new BadRequest('The same person cannot approve twice.');
     if (user.integration) throw new AccessDenied('view', '(Asset Management award)');
     if (next === 'director' && user.assetRole !== 'director') throw new AccessDenied('view', '(the Asset Director decides this award)');
-    if (next === 'coo' && user.opsTier !== 'coo') throw new AccessDenied('view', '(the Asset Director worked on this award, so the COO decides)');
+    if (next === 'coo' && !actsAsCoo(user)) throw new AccessDenied('view', '(the Asset Director worked on this award, so the COO decides)');
+    // Batch 2 (1 Dec 2026): the CoS, the Deputy or HR may record the Vice Chairman's answer (checked by the caller).
+    if (next === 'vc' && recordsVc && vcRecorder(user)) return next;
     if (next === 'vc' && user.leadership !== 'vice_chairman') throw new AccessDenied('view', `(the Vice Chairman consents to an award above RM${RULES.amBq.value.vcAbove.toLocaleString('en-MY')})`);
     if (next === 'ceo' && user.opsTier !== 'ceo') throw new AccessDenied('view', `(the CEO approves an award above RM${RULES.amBq.value.ceoAbove.toLocaleString('en-MY')})`);
     return next;
@@ -62440,9 +66207,9 @@ export class PrimaService {
     // Asset Director prepared or asked it. Never the person who prepared or asked it.
     const mayDecide = async (involved: Id[], director: AmBqStep | null, coo: AmBqStep | null, cooToo: boolean) => {
       if (involved.includes(user.id) || coo) return false;
-      if (await this.amBqDirectorInvolved(involved)) return !director && user.opsTier === 'coo';
+      if (await this.amBqDirectorInvolved(involved)) return !director && actsAsCoo(user);
       if (!director) return user.assetRole === 'director';
-      return director.approve && cooToo && director.byId !== user.id && user.opsTier === 'coo';
+      return director.approve && cooToo && director.byId !== user.id && actsAsCoo(user);
     };
     // D3 (23 Nov 2026): the BQ itself is the Asset Director's (the COO's only when the Director worked on it); the
     // spending ladder applies to the award.
@@ -62825,11 +66592,11 @@ export class PrimaService {
           tag: 'Variation order',
           title: `${w.title}: ${open.id} ${open.amount >= 0 ? '+' : '-'}RM${Math.abs(open.amount).toLocaleString('en-MY')} ${v.price.openVoNext === 'approval' ? 'to approve' : 'for your consent'}`,
           detail: `Awarded RM${v.price.awarded.toLocaleString('en-MY')}, now RM${v.price.now.toLocaleString('en-MY')} · ${open.reason}`,
-          go: { view: 'assets' },
+          go: { view: 'assets', tab: 'maintenance' },
         });
       if (v.can.decideAward && v.bq?.award)
-        items.push({ tone: 'warn', tag: 'Award', title: `${w.title}: award RM${v.bq.award.total.toLocaleString('en-MY')} to approve`, detail: 'Asset Management', go: { view: 'assets' } });
-      if (v.can.decide) items.push({ tone: 'warn', tag: 'BQ', title: `${w.title}: BQ to approve`, detail: `Estimate RM${v.estimate.known.toLocaleString('en-MY')}`, go: { view: 'assets' } });
+        items.push({ tone: 'warn', tag: 'Award', title: `${w.title}: award RM${v.bq.award.total.toLocaleString('en-MY')} to approve`, detail: 'Asset Management', go: { view: 'assets', tab: 'maintenance' } });
+      if (v.can.decide) items.push({ tone: 'warn', tag: 'BQ', title: `${w.title}: BQ to approve`, detail: `Estimate RM${v.estimate.known.toLocaleString('en-MY')}`, go: { view: 'assets', tab: 'maintenance' } });
     }
     return items;
   }
@@ -62878,7 +66645,7 @@ export class PrimaService {
    * Which step this person takes on a VO: the Asset Director (and the COO when needed) approve, then the CEO and then
    * the Chairman consent (Fauzan, 5 Nov 2026). Nobody takes two steps, and the person who raised it takes none.
    */
-  private async amVoStep(user: User, bq: AmBq, vo: AmVariation): Promise<'director' | 'coo' | 'ceo' | 'chairman'> {
+  private async amVoStep(user: User, bq: AmBq, vo: AmVariation, recordsChair = false): Promise<'director' | 'coo' | 'ceo' | 'chairman'> {
     if (!(await this.amVoApproved(bq, vo))) return this.amBqApproverStep(user, [vo.askedById], vo.director, this.amVoCooToo(bq, vo), 'variation order');
     const took = [vo.askedById, vo.director?.byId, vo.coo?.byId, vo.ceo?.byId];
     if (took.includes(user.id)) throw new BadRequest('You already took a step on this variation order, so another person gives consent.');
@@ -62886,6 +66653,7 @@ export class PrimaService {
       if (user.opsTier !== 'ceo') throw new AccessDenied('view', '(the CEO consents to this variation order)');
       return 'ceo';
     }
+    if (recordsChair && vcRecorder(user)) return 'chairman';
     if (user.leadership !== 'chairman') throw new AccessDenied('view', '(the Chairman consents to this variation order after the CEO)');
     return 'chairman';
   }
@@ -62960,15 +66728,18 @@ export class PrimaService {
   }
 
   /** The Asset Director, then the COO when needed, decides a VO. The final approval updates the work order price. */
-  async amVoDecide(user: User, woId: Id, voId: string, approve: boolean, note: string) {
+  async amVoDecide(user: User, woId: Id, voId: string, approve: boolean, note: string, onBehalf?: BoardOnBehalf) {
     const { wo } = await this.amBqContext(user, woId);
     const bq = wo.bq;
     const vo = bq?.variations?.find((v) => v.id === voId);
     if (!bq || !vo || !this.amVoOpen(vo)) throw new BadRequest('There is no variation order waiting for a decision.');
     const reason = (note ?? '').trim().slice(0, 300);
     if (!reason) throw new BadRequest(approve ? 'Say why you are approving (a short comment is enough).' : 'Say why the variation order is turned down.');
-    const who = await this.amVoStep(user, bq, vo);
-    const step: AmBqStep = { by: user.name, byId: user.id, at: this.now(), approve, note: reason };
+    const recording = !!onBehalf && user.leadership !== 'chairman';
+    const who = await this.amVoStep(user, bq, vo, recording);
+    const rec = recording && who === 'chairman' ? boardAnswer(user, ['chairman'], onBehalf, this.today(), vo.ceo?.at ?? null, '(the Chairman consents to this variation order after the CEO)') : null;
+    if (recording && !rec) throw new BadRequest('Only the Chairman\'s consent is recorded for him; this step is yours to take yourself.');
+    const step: AmBqStep = { by: boardBy(user, rec), byId: user.id, at: this.now(), approve, note: reason, ...(rec ? { recorded: rec } : {}) };
     const final = approve && who === 'chairman';
     const updated: AmVariation = { ...vo, [who]: step, final };
     const next: AmBq = { ...bq, variations: bq.variations!.map((v) => (v.id === voId ? updated : v)) };
@@ -62990,15 +66761,19 @@ export class PrimaService {
    * COO in the Director's place when the Director worked on it), then the Vice Chairman's consent above AM-BQ vcAbove,
    * then the CEO above ceoAbove. The final approval sets the contractor and price.
    */
-  async amAwardDecide(user: User, woId: Id, approve: boolean, note: string) {
+  async amAwardDecide(user: User, woId: Id, approve: boolean, note: string, onBehalf?: BoardOnBehalf) {
     const { wo } = await this.amBqContext(user, woId);
     const bq = wo.bq;
     const award = bq?.award;
     if (!bq || !award || award.final || (award.director && !award.director.approve) || (award.coo && !award.coo.approve)) throw new BadRequest('There is no award waiting for a decision.');
     const reason = (note ?? '').trim().slice(0, 300);
     if (!reason) throw new BadRequest(approve ? 'Say why you are approving (a short comment is enough).' : 'Say why the award is turned down.');
-    const who = await this.amAwardStep(user, bq, award);
-    const step: AmBqStep = { by: user.name, byId: user.id, at: this.now(), approve, note: reason };
+    const recording = !!onBehalf && user.leadership !== 'vice_chairman';
+    const who = await this.amAwardStep(user, bq, award, recording);
+    const prev = [award.director, award.coo].filter(Boolean).map((x) => x!.at).sort().at(-1) ?? null;
+    const rec = recording && who === 'vc' ? boardAnswer(user, ['vice_chairman'], onBehalf, this.today(), prev, '(the Vice Chairman consents to this award)') : null;
+    if (recording && !rec) throw new BadRequest('Only the Vice Chairman\'s consent is recorded for him; this step is yours to take yourself.');
+    const step: AmBqStep = { by: boardBy(user, rec), byId: user.id, at: this.now(), approve, note: reason, ...(rec ? { recorded: rec } : {}) };
     const final = approve && this.amAwardNextStep({ ...award, [who]: step }, await this.amBqDirectorInvolved(this.amAwardInvolved(bq, award))) === null;
     const next: AmBq = { ...bq, award: { ...award, [who]: step, final } };
     const quote = bq.quotes.find((q) => q.id === award.quoteId)!;
@@ -63491,7 +67266,7 @@ export class PrimaService {
     if (input.keepYears !== undefined && (!Number.isInteger(input.keepYears) || input.keepYears < legal || input.keepYears > 20))
       throw new BadRequest(`The breach register is kept ${legal} to 20 years (${legal} years is the legal minimum).`);
     if (!(await this.pdpaSettings()).installed)
-      throw new BadRequest('The PDPA settings are not installed in the database yet (module pdpa-register-v1, run by the CEO).');
+      throw new BadRequest('The PDPA settings are not switched on yet. Ask IT (module pdpa-register-v1).');
     const at = this.now();
     return this.store.transaction(async (tx) => {
       // Two changes at once go one after the other, and each builds on the saved row, so no change or history is lost.
@@ -64569,8 +68344,20 @@ export class PrimaService {
 
   private contractPosts(
     method: BillingMethod,
-    raw: { postId?: Id | null; label?: string; guards?: number; hoursPerDay?: number; armed?: boolean; rate?: number; contractedHours?: number | null }[],
+    raw: { postId?: Id | null; label?: string; guards?: number; hoursPerDay?: number; armed?: boolean; rate?: number; contractedHours?: number | null; hoursByWeekday?: number[] | null; onlyDates?: IsoDate[] | null }[],
   ): ContractPost[] {
+    // Hours by weekday (7 numbers, Sunday first, 0 to 24) and selected dates only (gap list fix 6, 3 Dec 2026).
+    const week = (w: unknown): number[] | null => {
+      if (w == null) return null;
+      if (!Array.isArray(w) || w.length !== 7 || w.some((h) => !Number.isFinite(Number(h)) || Number(h) < 0 || Number(h) > 24)) throw new BadRequest('Hours by weekday are 7 numbers, Sunday first, each 0 to 24.');
+      const out = w.map((h) => Math.round(Number(h) * 100) / 100);
+      return out.some((h) => h > 0) ? out : null;
+    };
+    const dates = (d: unknown): IsoDate[] | null => {
+      if (d == null) return null;
+      if (!Array.isArray(d) || d.length > 400 || d.some((x) => typeof x !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(x))) throw new BadRequest('Selected days are dates as YYYY-MM-DD (at most 400).');
+      return d.length ? [...new Set(d as string[])].sort() : null;
+    };
     const posts = raw.slice(0, 50).map((p) => ({
       postId: p.postId ? String(p.postId) : null,
       label: String(p.label ?? '').trim().slice(0, 60),
@@ -64579,7 +68366,10 @@ export class PrimaService {
       armed: !!p.armed,
       rate: Math.round(Number(p.rate) * 100) / 100,
       ...(method === 'M2' ? { contractedHours: Math.max(0, Number(p.contractedHours ?? 0)) } : {}),
+      ...(method === 'M1' || method === 'M3' ? { hoursByWeekday: week(p.hoursByWeekday), onlyDates: dates(p.onlyDates) } : {}),
     }));
+    // A post billed by weekday hours shows its longest day as its hours a day.
+    for (const p of posts) if (p.hoursByWeekday && !(p.hoursPerDay > 0)) p.hoursPerDay = Math.max(...p.hoursByWeekday);
     if (
       method !== 'FIXED' &&
       posts.some((p) => !p.label || !(p.guards > 0) || !(p.rate > 0) || (method === 'M2' ? !(p.contractedHours! > 0) : !(p.hoursPerDay > 0)))
@@ -64590,6 +68380,48 @@ export class PrimaService {
   }
 
   /** A post line tied to a site post must be a post of the contract's own sites. */
+  /**
+   * The site's posts made from the deployment proposal the contract's quotation carried (Fauzan, 3 Dec 2026: "Yes carry
+   * through"), through the same post form the company keeps by hand. A post already on the site by that name is left as
+   * it is; the contract's post lines are linked to the posts by name. Nothing else on the contract changes.
+   */
+  async sitePostsFromContract(user: User, contractId: Id, siteId: Id) {
+    const c = await this.store.get('contracts', contractId);
+    if (!c) throw new NotFound('Contract');
+    if (this.contractRoleOf(user, c.companyId) !== 'manager') throw new AccessDenied('view', '(the company manager makes the site posts)');
+    if (!c.siteIds.includes(siteId)) throw new BadRequest('Choose one of the contract\'s sites.');
+    const q = c.source?.kind === 'quotation' ? await this.store.get('quotations', c.source.id) : null;
+    const d = q?.companyId === c.companyId ? q.deployment : null;
+    if (!d) throw new BadRequest('This contract did not come from a quotation made from a deployment proposal.');
+    const have = await this.store.list('posts', { siteId });
+    const made: string[] = [];
+    for (const p of d.posts) {
+      if (have.some((x) => x.name.toLowerCase() === p.name.toLowerCase())) continue;
+      const v = sitePostFromDeployment(p);
+      await this.saveRecord(user, 'post', null, c.companyId, { siteId, name: v.name, shiftStructure: v.shiftStructure, guardsPerShift: v.guardsPerShift, ...(v.shiftStructure === 'X' ? { shiftHours: v.shiftHours, shiftsPerDay: v.shiftsPerDay, firstStart: v.firstStart } : {}) });
+      made.push(v.name);
+    }
+    const posts = await this.store.list('posts', { siteId });
+    const idOf = (label: string) => posts.find((x) => x.name.toLowerCase() === label.replace(/ \([^)]*\)$/, '').toLowerCase())?.id ?? null;
+    const at = this.now();
+    return this.store.transaction(async (tx) => {
+      await tx.lock?.('contracts', c.id);
+      const cur = (await tx.get('contracts', c.id))!;
+      const versions = cur.versions.map((v, i) => (i === cur.versions.length - 1 ? { ...v, posts: v.posts.map((x) => (x.postId ? x : { ...x, postId: idOf(x.label) })) } : v));
+      const updated = await tx.update('contracts', c.id, { versions });
+      await tx.audit({ at, actor: user.name, companyId: c.companyId, action: 'contract.site_posts', entity: 'contract', entityId: c.id, summary: `${c.ref}: ${made.length ? `site posts made from ${q!.ref}: ${made.join(', ')}` : 'site posts already there'}; post lines linked.` });
+      return { made, contract: updated };
+    });
+  }
+
+  /** Contract sites still missing a post the quotation's deployment proposal carried, by name. */
+  private async planSitesFor(c: Contract, posts: Post[]): Promise<Id[]> {
+    const q = c.source?.kind === 'quotation' ? await this.store.get('quotations', c.source.id) : null;
+    const d = q?.companyId === c.companyId ? q.deployment : null;
+    if (!d) return [];
+    return c.siteIds.filter((sid) => d.posts.some((p) => !posts.some((x) => x.siteId === sid && x.name.toLowerCase() === p.name.toLowerCase())));
+  }
+
   private async checkContractPostIds(posts: ContractPost[], siteIds: Id[]) {
     const ids = posts.map((p) => p.postId).filter((x): x is Id => !!x);
     if (!ids.length) return;
@@ -64770,7 +68602,8 @@ export class PrimaService {
    */
   async cmsHours(user: User, month?: string) {
     const hr = user.role === 'pwvsb_officer' && user.department === 'hr';
-    if (!canRunCms(user) && !hr) throw new AccessDenied('view', '(CMS hours: Arms Control and HR)');
+    // Directors and the other group leaders see it too, as the note above says (staff walkthrough, 1 Dec 2026).
+    if (!canRunCms(user) && !hr && !isGroupLeader(user)) throw new AccessDenied('view', '(CMS hours: Arms Control, HR and group leaders)');
     const m = month && /^\d{4}-(0[1-9]|1[0-2])$/.test(month) ? month : this.today().slice(0, 7);
     const set = await this.cmsSettingsRow();
     const [shifts, staff] = await Promise.all([this.store.list('cmsShifts'), this.store.list('cmsStaff')]);
@@ -65448,7 +69281,7 @@ export class PrimaService {
     sig: { cases: Case[]; licences: CompanyLicence[]; tenders: Tender[] },
   ) {
     const today = this.today();
-    const wide = isDoa(user) || user.opsTier === 'ceo' || user.opsTier === 'coo';
+    const wide = isDoa(user) || user.opsTier === 'ceo' || actsAsCoo(user);
     return this.meetingPlanInstances(users, companies)
       .filter((i) => (i.companyId === null || visible.includes(i.companyId)) && (wide || i.organiserIds.includes(user.id) || i.inviteeIds.includes(user.id)))
       .map((i) => {
@@ -65506,7 +69339,7 @@ export class PrimaService {
             tag: 'Meeting',
             title: `${d.toAnswer} meeting invitation${d.toAnswer === 1 ? '' : 's'} to answer`,
             detail: 'Say if you are attending',
-            go: { view: 'meetings' },
+            go: { view: 'meetings', tab: 'meetings' },
           });
         const overdue = d.myActions.filter((a) => a.overdue);
         if (d.myActions.length)
@@ -65518,7 +69351,7 @@ export class PrimaService {
               .slice(0, 3)
               .map((a) => a.text)
               .join('; '),
-            go: { view: 'meetings' },
+            go: { view: 'meetings', tab: 'mine' },
           });
         const noMinutes = d.rows.filter((r) => r.canRun && r.minutesLateDays > 0);
         if (noMinutes.length)
@@ -65530,7 +69363,7 @@ export class PrimaService {
               .slice(0, 3)
               .map((r) => `${r.meeting.title} (${r.minutesLateDays} days)`)
               .join(', '),
-            go: { view: 'meetings' },
+            go: { view: 'meetings', tab: 'meetings' },
           });
         const prepLate = d.rows.filter((r) => r.canRun && r.prepState === 'late');
         if (prepLate.length)
@@ -65539,7 +69372,7 @@ export class PrimaService {
             tag: 'Pre-brief',
             title: `${prepLate.length} meeting${prepLate.length === 1 ? '' : 's'} within 24 hours with the pre-brief not done`,
             detail: prepLate.map((r) => r.meeting.title).join(', '),
-            go: { view: 'meetings' },
+            go: { view: 'meetings', tab: 'meetings' },
           });
         const mine = d.plan.filter((p) => p.iSet && (p.state === 'none' || p.state === 'minutes_due') && (p.late || p.state === 'none'));
         const lateMine = mine.filter((p) => p.late);
@@ -65554,7 +69387,7 @@ export class PrimaService {
               .slice(0, 3)
               .map((p) => `${p.title} (${p.state === 'none' ? 'not set' : 'minutes due'})`)
               .join(', '),
-            go: { view: 'meetings' },
+            go: { view: 'meetings', tab: 'plan' },
           });
         if (d.canSetSection && d.sections) {
           const open = d.sections.filter((s) => s.state !== 'held');
@@ -65566,7 +69399,7 @@ export class PrimaService {
               detail: open
                 .map((s) => `${s.label} (${s.state === 'none' ? 'not set' : s.state === 'minutes_due' ? 'minutes due' : 'set'})`)
                 .join(', '),
-              go: { view: 'meetings' },
+              go: { view: 'meetings', tab: 'sections' },
             });
         }
       }
@@ -65607,7 +69440,7 @@ export class PrimaService {
     const out: MemoAudience[] = [];
     // P78: the owner, as master administrator, may publish to either audience.
     if (ctx.staffMemo.has(user.id) || isOwnerAdmin(user)) out.push('STAFF');
-    if ((user.role === 'pwvsb_officer' && user.opsTier === 'coo') || isOwnerAdmin(user)) out.push('FIELD');
+    if ((user.role === 'pwvsb_officer' && actsAsCoo(user)) || isOwnerAdmin(user)) out.push('FIELD');
     if (!user.integration && user.role !== 'guard' && user.role !== 'site_device' && ctx.teamOf(user.id).length) out.push('TEAM');
     return out;
   }
@@ -66167,7 +70000,7 @@ export class PrimaService {
 
   /**
    * A branch month's cost lines for the Nepali EPF and SOCSO it repays: one statutory line per live debit note, citing
-   * its number. For the branch ledger (PR #61 and #85) to add to the month; read from the branch company's own copy.
+   * its number, added to the branch month like the recruitment charges; read from the branch company's own copy.
    */
   async fwStatBranchLines(companyId: Id, branchId: Id, period: string) {
     const rows = (await this.store.list('fwStatCharges', { companyId: [companyId] })).filter(
@@ -66271,7 +70104,7 @@ export class PrimaService {
   // ----- Switch-over from the JA Group app (Fauzan, 5 Nov 2026; ja-switch.ts) -----
 
   private jaSwitch() {
-    return new JaSwitchService(this.store, () => this.now(), () => this.grants());
+    return new JaSwitchService(this.store, () => this.now(), () => this.grants(), (companyId) => this.clockFiles.numbersForJa(companyId));
   }
 
   /** Side-by-side runs, difference summaries and staged JA exports for every company the person may see. */
@@ -66420,6 +70253,14 @@ export class PrimaService {
         canClear: clearer && f.status === 'open' && missing.length === 0,
         canArrive: role === 'staff' && f.status === 'cleared',
         canStop: role === 'staff' && (f.status === 'open' || f.status === 'cleared'),
+        // Picker for the arrival (3 Dec 2026): the company's foreign workers not yet linked to a recruitment file.
+        arrivalOptions:
+          role === 'staff' && f.status === 'cleared'
+            ? people
+                .filter((p) => p.companyId === f.companyId && p.nationality !== 'MY' && p.status !== 'left' && !files.some((x) => x.personId === p.id))
+                .map((p) => ({ staffNo: p.staffNo, label: `${p.name} (${p.staffNo})` }))
+                .sort((a, b) => a.label.localeCompare(b.label))
+            : [],
       };
     });
     const rank = { open: 0, cleared: 1, arrived: 2, stopped: 3 } as const;
@@ -66882,11 +70723,23 @@ const CMS_DUTIES: { duty: string; source: string; status: 'in_app' | 'mock_feed'
     status: 'mock_feed',
   },
   { duty: 'AI camera alerts verified by a person before any action', source: 'V13 s.4', status: 'planned' },
-  { duty: 'Patrol officer (supervisor) site visits against the visit plan', source: 'V3 E28', status: 'planned' },
-  { duty: 'Dispatch within the site runbook the company approved; the company decides the response', source: 'V13 s.2, W17', status: 'planned' },
+  {
+    duty: 'Patrol officer (supervisor) site visits against the route the OM published: done, late, due, missed and off-plan visits; CMS calls the officer and the OM about a missed one',
+    source: 'V3 E28, Fauzan 2 Dec 2026 ("Built")',
+    status: 'in_app',
+  },
+  {
+    duty: 'Dispatch within the site runbook the company approved: the OM writes what CMS does for each kind of alarm, the company manager approves; a message to the site device above the runbook is refused and the company decides',
+    source: 'V13 s.2, W17, Fauzan 2 Dec 2026 ("Built"); module site-runbooks-v1',
+    status: 'in_app',
+  },
   { duty: 'Remote gate, barrier and door commands', source: 'V13 s.5, GG-8', status: 'off' },
   { duty: 'Face recognition, behaviour profiling and audio recording', source: 'V13 s.4 (PDPA review first)', status: 'off' },
-  { duty: 'Telephone fallback if the cloud or network fails; CMS back within 1 hour', source: 'V13 UAT 22, V15 HH-8', status: 'planned' },
+  {
+    duty: 'Telephone fallback if the cloud or network fails: the desk keeps the call sheet, works by phone and writes each call, sent to CMS when the line is back; CMS back within 1 hour',
+    source: 'V13 UAT 22, V15 HH-8, Fauzan 2 Dec 2026 ("Use phone in cms")',
+    status: 'in_app',
+  },
 ];
 
 /** The seats a day needs under the settings: each shift window times the posts. */
@@ -66962,6 +70815,25 @@ const JA_PAPERS: JaPaper[] = ['PLKS', 'PASSPORT', 'FOMEMA', 'FWIG', 'SPIKPA', 'K
 const JA_DATE = /^\d{4}-\d{2}-\d{2}$/;
 
 /** Check one JA record's fields and keep only what Prima uses. */
+/** Upload columns for each type of pay above basic, and the name each line is kept under (Fauzan, 3 Dec 2026). */
+const JA_PAY_LINE_COLUMNS = [
+  ['otPay', 'Overtime'],
+  ['extraOtPay', 'Extra overtime'],
+  ['restDayPay', 'Rest day pay'],
+  ['holidayPay', 'Public holiday pay'],
+  ['day31Pay', '31st day pay'],
+] as const;
+/** Upload columns for each deduction, and the name each is kept under. */
+const JA_DEDUCTION_COLUMNS = [
+  ['epf', 'EPF'],
+  ['socso', 'SOCSO'],
+  ['skbbk', 'SOCSO SKBBK'],
+  ['eis', 'EIS'],
+  ['pcb', 'PCB'],
+  ['advance', 'Advance'],
+  ['absenceDeduction', 'Absence'],
+  ['otherDeductions', 'Other'],
+] as const;
 function jaBody(dataset: JaDataset, it: Record<string, unknown>): JaPayroll | JaWorker | JaIncident | JaPaySummary {
   const text = (v: unknown, name: string, max = 500) => {
     if (typeof v !== 'string' || !v.trim() || v.length > max) throw new BadRequest(`${name} is missing or too long.`);
@@ -67016,12 +70888,20 @@ function jaBody(dataset: JaDataset, it: Record<string, unknown>): JaPayroll | Ja
       const d = (x ?? {}) as Record<string, unknown>;
       return { kind: text(d.kind, 'deduction kind', 60), amount: money(d.amount, 'deduction amount') };
     });
+    if (it.payLines != null && !Array.isArray(it.payLines)) throw new BadRequest('payLines must be a list.');
+    const payLines = ((it.payLines as unknown[] | undefined) ?? []).slice(0, 30).map((x) => {
+      const d = (x ?? {}) as Record<string, unknown>;
+      return { kind: text(d.kind, 'pay kind', 60), amount: money(d.amount, 'pay amount') };
+    });
+    const otPay = money(it.otPay, 'otPay');
+    if (payLines.length && Math.abs(payLines.reduce((n, x) => n + x.amount, 0) - otPay) > 0.01) throw new BadRequest('otPay must be the total of payLines.');
     return {
       staffNo: text(it.staffNo, 'staffNo', 40),
       period,
       basic: money(it.basic, 'basic'),
       otHours: Math.round(otHours * 100) / 100,
-      otPay: money(it.otPay, 'otPay'),
+      otPay,
+      ...(payLines.length ? { payLines } : {}),
       allowances: it.allowances == null ? 0 : money(it.allowances, 'allowances'),
       deductions,
       gross: money(it.gross, 'gross'),
@@ -67672,4 +71552,35 @@ export function guardPayJaGuards(prima: Pick<GuardPayLine, 'personId' | 'staffNo
   differ.sort((a, b) => Math.abs(b.diffNet) - Math.abs(a.diffNet));
   const CAP = 200;
   return { same, differCount: differ.length, onlyPrimaCount: onlyPrima.length, onlyJaCount: onlyJa.length, differ: differ.slice(0, CAP), onlyPrima: onlyPrima.slice(0, CAP), onlyJa: onlyJa.slice(0, CAP) };
+}
+
+/**
+ * Rule OPS-SHARED-PAY: a shared officer's pay divided by each company's guards under the officer (equal shares when no
+ * guard is rostered). Each share is rounded to the sen and the last company takes the rounding difference.
+ */
+/** A shared patrol officer's salary split by rule OPS-SHARED-PAY: by each company's guards, or equally if the rule says so. */
+/**
+ * Whether a job post line may be sent now: not posted, not being sent (a send stuck over 10 minutes may go again once a
+ * person checked), and a line with no clear answer only after a person checked the page and pressed send again.
+ */
+export function jobAdLineSendable(o: { status: string; at: string }, now: string, checked: boolean): boolean {
+  if (o.status === 'posted') return false;
+  if (o.status === 'sending') return checked && Date.parse(now) - Date.parse(o.at) > 10 * 60_000;
+  if (o.status === 'unknown') return checked;
+  return true;
+}
+
+export function splitShared<T extends { guards: number }>(salary: number | null, byCompany: T[]) {
+  return RULES.sharedPay.value === 'by_guards' ? splitByGuards(salary, byCompany) : splitByGuards(salary, byCompany.map((x) => ({ ...x, guards: 1 })));
+}
+
+export function splitByGuards<T extends { guards: number }>(salary: number | null, byCompany: T[]): (T & { pct: number; amount: number | null })[] {
+  const total = byCompany.reduce((n, x) => n + x.guards, 0);
+  let paid = 0;
+  return byCompany.map((x, i) => {
+    const pct = total ? x.guards / total : 1 / byCompany.length;
+    const amount = salary == null ? null : i === byCompany.length - 1 ? Math.round((salary - paid) * 100) / 100 : Math.round(salary * pct * 100) / 100;
+    if (amount != null) paid += amount;
+    return { ...x, pct: Math.round(pct * 1000) / 10, amount };
+  });
 }
