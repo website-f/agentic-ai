@@ -49,6 +49,14 @@ async def liveness_reconcile() -> dict[str, int]:
             out.update(await wa_watch.watch(db))
     except Exception:  # noqa: BLE001
         activity.logger.warning("WhatsApp watchdog failed", exc_info=True)
+    try:  # P176: what waits for a person in Prima reaches them (app, Telegram, WhatsApp, email)
+        from ..core.db import SessionLocal
+        from ..prima import waiting
+
+        async with SessionLocal() as db:
+            out.update(await waiting.run(db))
+    except Exception:  # noqa: BLE001
+        activity.logger.warning("Prima waiting notices failed", exc_info=True)
     try:  # P53: company backup of the folders staff computers share
         from ..core.db import SessionLocal
         from ..devices import backup
