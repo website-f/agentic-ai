@@ -13,6 +13,9 @@ import {
 } from "../ui";
 import { Kpis } from '../kpis';
 import { OrgChartPosts, chartPeopleByPost, useChartHolders } from './StaffPostsChart';
+import { useRouteTab } from '../App';
+import { PageHead } from '../kit';
+import { PostsEditor } from './PostsEditor';
 
 /**
  * Staff posts (Fauzan, 28 Nov 2026: "Staff mapping so we can set what staff for what post. What it need to do. What
@@ -42,13 +45,42 @@ const GROUPS: { key: "all" | PostRow["group"]; label: string }[] = [
   { key: "company", label: "Company offices" },
 ];
 
+const STAFF_POST_TABS = ['posts', 'duties'] as const;
+type StaffPostTab = (typeof STAFF_POST_TABS)[number];
+
+/**
+ * P176 (Fitri, 5 Dec 2026: "staff posts must be the main and org chart is based on the staff posts; editing and adding
+ * must exist in staff posts"): the Posts tab first (add, change, delete posts and put people in them; the org chart is
+ * drawn from it), then Fauzan's post map with each job's duties, approvals and access (set a person's job post).
+ */
 export function StaffPosts() {
+  const [tab, setTab] = useRouteTab<StaffPostTab>('posts', STAFF_POST_TABS);
+  return (
+    <div className="page">
+      <PageHead
+        title="Staff posts"
+        sub="The organisation: every post, who holds it and who it reports to. The org chart is drawn from here."
+      />
+      <div className="tabbar" role="tablist" aria-label="Staff posts">
+        <button role="tab" aria-selected={tab === 'posts'} onClick={() => setTab('posts')}>
+          Posts and people
+        </button>
+        <button role="tab" aria-selected={tab === 'duties'} onClick={() => setTab('duties')}>
+          Job duties and access
+        </button>
+      </div>
+      {tab === 'posts' ? <PostsEditor /> : <JobDuties />}
+    </div>
+  );
+}
+
+function JobDuties() {
   const m = useLoad(() => api.orgPosts(), []);
   if (m.loading && !m.data) return <Loading what="the staff post map" />;
   if (m.error || !m.data)
     return (
       <section className="panel">
-        <h3>Staff posts</h3>
+        <h3>Job duties and access</h3>
         <ErrorNotice error={m.error} />
       </section>
     );
@@ -87,7 +119,7 @@ function Screen({ m, reload }: { m: Map; reload: () => void }) {
     <>
       <section className="panel">
         <div className="panel-head">
-          <h3>Staff posts and hierarchy</h3>
+          <h3>Job duties and access</h3>
         </div>
         <div className="panel-body">
           <Help className="muted small">

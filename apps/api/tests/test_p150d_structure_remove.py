@@ -312,7 +312,8 @@ async def test_staff_change_nothing_and_see_their_own_place(client):
     rid = (await ray.get("/api/auth/me")).json()["user"]["id"]
     await place(client, rid, hand["id"])
     mine = (await ray.get("/api/org/structure/me")).json()
-    assert [(c["user_id"], c["via"]) for c in mine["chain"]][0] == (made["bea"], "role")
+    # P176: placing Ray in the post sets his line to the holder of the post above (Bea).
+    assert [(c["user_id"], c["via"]) for c in mine["chain"]][0] == (made["bea"], "line")
     async with SessionLocal() as db:
         assert (
             await db.scalar(select(Membership.position_id).where(Membership.user_id == rid))

@@ -24,6 +24,7 @@ each member's reports_to_user_id is in the read, and work groups (pairs and smal
 unit, drawn side by side; one group per member per unit) are read as `groups` and changed here.
 """
 
+import logging
 import secrets
 from typing import Literal
 
@@ -57,9 +58,10 @@ from ...prima import mirror as prima_mirror
 from ...services import audit
 from ...services.text import slugify
 from ..deps import Principal, api_error, require
-from .members import _member_in_scope, _names, clean_title
+from .members import _member_in_scope, _names, clean_title, set_manager
 
 router = APIRouter(tags=["org-structure"])
+log = logging.getLogger(__name__)
 
 UnitKind = Literal[
     "governance", "office", "department", "unit", "division", "region", "company", "team"
@@ -1298,6 +1300,8 @@ async def update_position(
         p.sort = body.sort
     after = _position_state(p)
     if after != before:
+        if "reports_to_id" in sent:
+            await follow_posts(db, principal, {p.id})
         await audit.record(
             db,
             ws,
@@ -1355,6 +1359,15 @@ async def remove_position(
             after={"position_id": None},
             note="The position was removed",
         )
+    children = set(
+        (
+            await db.scalars(
+                select(OrgPosition.id).where(
+                    OrgPosition.workspace_id == ws, OrgPosition.reports_to_id == p.id
+                )
+            )
+        ).all()
+    )
     await db.execute(
         update(OrgPosition)
         .where(OrgPosition.workspace_id == ws, OrgPosition.reports_to_id == p.id)
@@ -1362,6 +1375,9 @@ async def remove_position(
     )
     before = _position_state(p)
     await db.delete(p)
+    await db.flush()
+    # P176: the people in the posts that moved up now report to the holder of their new parent.
+    await follow_posts(db, principal, children)
     await audit.record(
         db, ws, principal.actor, "org.position_removed", target=position_id, before=before
     )
@@ -1409,6 +1425,60 @@ async def place(
     return True
 
 
+async def follow_posts(db: AsyncSession, principal: Principal, position_ids: set[str]) -> int:
+    """P176 (Fitri, 5 Dec 2026: "staff posts is the main and the org chart is based on the staff
+    posts"): a person's reporting line follows the post they hold. For the holders of these posts
+    and of the posts right under them, the manager becomes the holder of the nearest post above
+    theirs (first by name when a post has several). Each change goes through set_manager (its
+    rules, the audit line and the Prima org-chart sync). A post with nobody above keeps the line
+    as it is; one refused change never stops the others; nobody's own line is changed by them.
+    The caller commits."""
+    if not position_ids:
+        return 0
+    ws = principal.workspace_id
+    positions = {
+        p.id: p
+        for p in (await db.scalars(select(OrgPosition).where(OrgPosition.workspace_id == ws)))
+    }
+    rows = (
+        await db.scalars(
+            select(Membership).where(
+                Membership.workspace_id == ws, Membership.position_id.is_not(None)
+            )
+        )
+    ).all()
+    holders: dict[str, list[Membership]] = {}
+    for m in sorted(rows, key=lambda x: ((x.user.name or "").lower(), x.user_id)):
+        if m.user.is_active and m.position_id in positions:
+            holders.setdefault(m.position_id, []).append(m)
+    touched = set(position_ids) | {
+        p.id for p in positions.values() if p.reports_to_id in position_ids
+    }
+    changed = 0
+    for pid in sorted(touched):
+        if pid not in positions:
+            continue
+        for m in holders.get(pid, []):
+            at, n, boss = positions[pid].reports_to_id, 0, None
+            while at and at in positions and n < 60:
+                who = [h.user_id for h in holders.get(at, []) if h.user_id != m.user_id]
+                if who:
+                    boss = who[0]
+                    break
+                at, n = positions[at].reports_to_id, n + 1
+            if boss is None or boss == m.reports_to_user_id or m.user_id == principal.user.id:
+                continue
+            try:
+                async with db.begin_nested():
+                    await set_manager(
+                        db, principal, m.user_id, boss, f"Follows the post {positions[pid].title}"
+                    )
+                changed += 1
+            except Exception:  # noqa: BLE001 - a refused line is left as it was
+                log.info("post line for %s not changed", m.user_id, exc_info=True)
+    return changed
+
+
 @router.put("/api/members/{user_id}/position")
 async def set_member_position(
     user_id: str,
@@ -1420,7 +1490,8 @@ async def set_member_position(
     pos = (
         await _position(db, principal.workspace_id, body.position_id) if body.position_id else None
     )
-    await place(db, principal, user_id, pos, body.set_job_title)
+    if await place(db, principal, user_id, pos, body.set_job_title) and pos is not None:
+        await follow_posts(db, principal, {pos.id})
     await db.commit()
     return {"ok": True}
 
@@ -1448,6 +1519,8 @@ async def assign(
             detail = getattr(e, "detail", None)
             message = detail.get("message") if isinstance(detail, dict) else None
             skipped.append(Skipped(user_id=uid, message=render(message or Msg("Not changed."))))
+    if pos is not None and done:
+        await follow_posts(db, principal, {pos.id})
     await db.commit()
     return AssignOut(done=done, skipped=skipped)
 

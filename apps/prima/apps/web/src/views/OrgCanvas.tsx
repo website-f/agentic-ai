@@ -138,16 +138,18 @@ export function OrgCanvas({
   const [mode, setModeState] = useState<Mode>(() => {
     if (memory) return memory.mode;
     try {
-      const saved = localStorage.getItem('prima.org.mode');
-      return saved === 'units' || saved === 'companies' || saved === 'me' ? saved : 'lines';
+      // P176 (Fitri, 5 Dec 2026: "org chart is based on the staff posts"): the chart opens on the posts (a new key, so
+      // everyone starts there once; their own choice is remembered after that).
+      const saved = localStorage.getItem('prima.org.mode2');
+      return saved === 'lines' || saved === 'units' || saved === 'companies' || saved === 'me' ? saved : 'units';
     } catch {
-      return 'lines';
+      return 'units';
     }
   });
   const setMode = (m: Mode) => {
     setModeState(m);
     try {
-      localStorage.setItem('prima.org.mode', m);
+      localStorage.setItem('prima.org.mode2', m);
     } catch {
       /* this browser only */
     }
@@ -386,11 +388,11 @@ export function OrgCanvas({
           )}
         </div>
         <div className="seg oc-mode" role="group" aria-label="Show">
+          <button type="button" aria-pressed={mode === 'units'} onClick={() => setMode('units')} title="Drawn from Staff posts: each department with its posts and the people in them">
+            By post
+          </button>
           <button type="button" aria-pressed={mode === 'lines'} onClick={() => setMode('lines')}>
             Reporting lines
-          </button>
-          <button type="button" aria-pressed={mode === 'units'} onClick={() => setMode('units')}>
-            Departments
           </button>
           <button type="button" aria-pressed={mode === 'companies'} onClick={() => setMode('companies')}>
             Companies
@@ -400,6 +402,11 @@ export function OrgCanvas({
           </button>
         </div>
         <div className="oc-tools" role="group" aria-label="Chart tools">
+          {/* P176: posts are added and changed in Staff posts; the chart follows. */}
+          <a className="btn btn-sm" href="#posts" title="Add or change posts and who holds them">
+            <TreeStructureIcon size={16} aria-hidden="true" />
+            <span className="hide-sm">Edit posts</span>
+          </a>
           <button type="button" className="btn btn-sm" onClick={() => (byId.has(c.meId) ? goTo(c.meId) : setMode('me'))} title="Find me">
             <CrosshairIcon size={16} aria-hidden="true" />
             <span className="hide-sm">Me</span>
