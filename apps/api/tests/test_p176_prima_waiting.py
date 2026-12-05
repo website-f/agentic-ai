@@ -39,8 +39,13 @@ def fake_home(monkeypatch):
         state["asked"].append((req.url.raw_path.decode(), who, req.headers["x-office-via"]))
         if who in state["down"]:
             return httpx.Response(503, json={"message": "busy"})
-        if req.url.raw_path.decode() == "/api/home":
-            return httpx.Response(200, json={"todo": state["todo"].get(who, [])})
+        if req.url.raw_path.decode() == "/api/alerts/mine":
+            items = [
+                {"key": i["title"], "tone": i["tone"], "tag": i.get("tag", ""), "title": i["title"],
+                 "detail": i.get("detail", ""), "view": (i.get("go") or {}).get("view", "home")}
+                for i in state["todo"].get(who, [])
+            ]  # fmt: skip
+            return httpx.Response(200, json={"items": items, "email": False, "teamsChannel": False})
         return httpx.Response(404, json={"message": "not here"})
 
     monkeypatch.setattr(prima, "transport", httpx.MockTransport(handler))
@@ -81,7 +86,7 @@ async def _office(client) -> tuple[str, dict[str, str]]:
         await db.commit()
     v = valkey()
     for uid in ids.values():
-        await v.delete(f"prima:waiting:{ws}:{uid}")
+        await v.delete(f"prima:alerts-seen:{ws}:{uid}")
     return ws, ids
 
 
@@ -103,7 +108,7 @@ async def test_new_waiting_work_is_told_once(client, fake_home):
     out = await _round()
     assert out == {"prima_waiting_people": 2, "prima_waiting_told": 0}
     assert fake_home["told"] == []
-    assert all(a == ("/api/home", a[1], "person") for a in fake_home["asked"])
+    assert all(a == ("/api/alerts/mine", a[1], "person") for a in fake_home["asked"])
     assert {a[1] for a in fake_home["asked"]} == {"p-a", "p-b"}
 
     # A new approval for Alice: told once, on her own Prima screen; Bob hears nothing.
@@ -114,7 +119,7 @@ async def test_new_waiting_work_is_told_once(client, fake_home):
     [t] = fake_home["told"]
     assert t["uid"] == ids["alice"] and t["event"] == "approvals"
     assert t["title"] == "Prima: Claim RM 84.20 waits for you"
-    assert t["url"] == "/prima#money/claims"
+    assert t["url"] == "/prima#money"
     assert t["dedupe"].startswith("prima-wait:") and "Waiting for you in Prima" in t["body"]
 
     # Nothing new: nothing told again.
@@ -136,7 +141,7 @@ async def test_many_at_once_is_a_summary_and_prima_down_is_skipped(client, fake_
     assert fake_home["told"][-1]["title"] == "Prima: 3 more items wait for you"
     assert fake_home["told"][-1]["url"] == "/prima#home"
     # Alice's remembered list was left alone while Prima was down.
-    assert await valkey().get(f"prima:waiting:{ws}:{ids['alice']}") is not None
+    assert await valkey().get(f"prima:alerts-seen:{ws}:{ids['alice']}") is not None
 
 
 async def test_the_switch_turns_it_off(client, fake_home):
@@ -154,7 +159,11 @@ def test_screen_path_is_safe():
     assert waiting.screen_path({"go": {"view": "hr", "tab": "leave"}}) == "/prima#hr/leave"
     assert waiting.screen_path({"go": {"view": "x/../y"}}) == "/prima#home"
     assert waiting.screen_path({}) == "/prima#home"
-    assert json.dumps(waiting.waiting_items({"todo": [None, {"tone": "warn"}]})) == "[]"
+    assert json.dumps(waiting.waiting_items({"items": [None, {"tone": "warn"}]})) == "[]"
+    [one] = waiting.waiting_items(
+        {"items": [{"tone": "crit", "title": "Pay run", "view": "staffpay"}]}
+    )
+    assert waiting.screen_path(one) == "/prima#staffpay"
 
 
 async def test_a_count_line_is_told_again_only_when_it_goes_up(client, fake_home):

@@ -3,10 +3,11 @@
 Fitri (5 Dec 2026): "if approve does the approver got the notifications via email or what so
 all of these need to be wired up."
 
-Prima puts every piece of work that waits for a person (an approval, a decision, a record to
-check) on their own Home list (GET /api/home, `todo`), read with their own rights. Prima's own
+Prima keeps every piece of work that waits for a person (an approval, a decision, a record to
+check) on their own alert list, the bell (GET /api/alerts/mine: the Home to-do of leaders and
+company staff, the department lines of central staff), read with their own rights. Prima's own
 email and Teams alerts need a Microsoft mail app that is not set up on the office server, so the
-office carries them: every liveness round (10 minutes) it reads each linked person's Prima Home
+office carries them: every liveness round (10 minutes) it reads each linked person's Prima alerts
 as that person and tells them about each NEW item through the office's own channels (the app,
 Telegram, WhatsApp and the system mailbox, channels/deliver.notify_user, event "approvals", so
 each person's notification settings decide). Nothing is decided or changed in Prima.
@@ -79,11 +80,13 @@ def screen_path(item: dict) -> str:
     return f"/prima#{view}"
 
 
-def waiting_items(home: dict) -> list[dict]:
+def waiting_items(alerts: dict) -> list[dict]:
+    """Prima's alert items ({tag, title, detail, tone, view}) as notices, once each."""
     out, seen = [], set()
-    for item in home.get("todo") or []:
-        if not isinstance(item, dict) or item.get("tone") not in TONES or not item.get("title"):
+    for raw in alerts.get("items") or []:
+        if not isinstance(raw, dict) or raw.get("tone") not in TONES or not raw.get("title"):
             continue
+        item = {**raw, "go": {"view": raw.get("view") or "home"}}
         k = item_key(item)
         if k in seen:
             continue
@@ -92,9 +95,9 @@ def waiting_items(home: dict) -> list[dict]:
     return out
 
 
-async def _home(prima_user_id: str) -> dict | None:
+async def _alerts(prima_user_id: str) -> dict | None:
     try:
-        ans = await client._send("GET", "/api/home", prima_user_id, "person", b"", "")
+        ans = await client._send("GET", "/api/alerts/mine", prima_user_id, "person", b"", "")
     except Exception:  # noqa: BLE001 - Prima not answering: next round
         return None
     if ans.status != 200:
@@ -108,7 +111,7 @@ async def _home(prima_user_id: str) -> dict | None:
 
 async def _read(gate: asyncio.Semaphore, pid: str) -> dict | None:
     async with gate:
-        return await _home(pid)
+        return await _alerts(pid)
 
 
 async def _tell(db: AsyncSession, ws: str, uid: str, new: list[dict]) -> int:
@@ -191,7 +194,7 @@ async def run(db: AsyncSession) -> dict[str, int]:
                 continue
             out["prima_waiting_people"] += 1
             items = waiting_items(home)
-            key = f"prima:waiting:{ws}:{uid}"
+            key = f"prima:alerts-seen:{ws}:{uid}"  # the alert list's keys
             before = await v.get(key)
             now = {i["_key"]: i["_n"] for i in items}
             await v.set(key, json.dumps(now), ex=KEEP_SECONDS)
