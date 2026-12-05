@@ -3,6 +3,111 @@ import type { ScreenGuide } from './arisha-screens';
 
 export const SCREEN_GUIDES: ScreenGuide[] = [
   {
+    "view": "library",
+    "title": "Library",
+    "what": "Every company file and document in one place: folders, uploads, search inside files, guidelines, templates and packs.",
+    "who": "Everyone with the Library in their menu; what each person sees follows their company, unit and the folders shared with them.",
+    "tabs": [
+      {
+        "name": "Files",
+        "what": "The folders and files, like a file explorer."
+      },
+      {
+        "name": "Search inside files",
+        "what": "Find a word inside PDFs, Word and Excel files."
+      },
+      {
+        "name": "Documents",
+        "what": "Documents made from templates, with their status."
+      },
+      {
+        "name": "Templates",
+        "what": "Blank forms and letters to start from."
+      },
+      {
+        "name": "Packs",
+        "what": "Sets of documents that go together."
+      }
+    ],
+    "tasks": [
+      {
+        "task": "Upload a file",
+        "steps": [
+          "Open \"Files\" and go into the folder.",
+          "Press \"Upload files\" and pick the files.",
+          "Wait until each file shows as uploaded; the AI reads it later."
+        ]
+      },
+      {
+        "task": "Find a file",
+        "steps": [
+          "Open \"Search inside files\".",
+          "Type a word from the file and press Enter.",
+          "Open the file from the results."
+        ]
+      }
+    ],
+    "terms": [],
+    "notes": "Files are kept per company and unit. Do not upload personal files."
+  },
+  {
+    "view": "forms",
+    "title": "Forms",
+    "what": "Forms to hand in by a deadline: download the blank, fill it in, hand it in, and see who has handed in.",
+    "who": "Staff hand in forms; the unit or HR that asked for the form sees who handed in.",
+    "tabs": [],
+    "tasks": [
+      {
+        "task": "Hand in a form",
+        "steps": [
+          "Open the form in the list.",
+          "Download the blank and fill it in.",
+          "Upload the filled form before the deadline."
+        ]
+      }
+    ],
+    "terms": [],
+    "notes": "A form handed in late still shows, marked late."
+  },
+  {
+    "view": "aireports",
+    "title": "AI reports",
+    "what": "Reports your AI team wrote up for you: summaries and tables you can sort and download.",
+    "who": "The person who asked the AI team for the report, and the people it was shared with.",
+    "tabs": [],
+    "tasks": [
+      {
+        "task": "Read and download a report",
+        "steps": [
+          "Open the report in the list.",
+          "Sort the table by a column if you need to.",
+          "Press Download to keep it as a file."
+        ]
+      }
+    ],
+    "terms": [],
+    "notes": "Check the figures before you send a report on; the AI can be wrong."
+  },
+  {
+    "view": "fromlibrary",
+    "title": "From the Library",
+    "what": "Library files that look like records (licences, insurance, road tax, contracts, staff forms): fill the record from the paper, check it and save.",
+    "who": "The people who keep those records: HR, Asset, Transport, Central Admin and the company offices.",
+    "tabs": [],
+    "tasks": [
+      {
+        "task": "Fill a record from a Library file",
+        "steps": [
+          "Open a file from the list.",
+          "Check each field Prima filled in from the paper and correct it.",
+          "Save the record; the file stays linked to it."
+        ]
+      }
+    ],
+    "terms": [],
+    "notes": "Nothing is saved until you check and save it."
+  },
+  {
     "view": "home",
     "title": "Home",
     "what": "Your first screen: what needs you today, a row of key numbers, and the things you should keep an eye on. Every line opens the screen where the work is done.",
@@ -5124,7 +5229,7 @@ export const SCREEN_GUIDES: ScreenGuide[] = [
   },
   {
     "view": "guardroster",
-    "title": "Guard roster (engine)",
+    "title": "Monthly roster builder",
     "what": "The month roster of one site from the new roster engine: duties, breaks, allowances, lump-sum pay and permits, with an approval chain. It is a trial and not switched on for pay yet.",
     "who": "The OM prepares the month; the Area/Zone Supervisor verifies where the site has one; the Operations Director (private sites) or the OGM (government sites) publishes. ACT checks permits and evidence. HR Director verifies and the COO approves allowances.",
     "tabs": [

@@ -21,6 +21,8 @@ import { RecordButton, useRecordKinds } from './views/RecordForm';
 
 // Upload reads files and runs the import (views/ScreenUpload.tsx); it loads only when someone presses Upload.
 const ScreenUpload = lazy(() => import('./views/ScreenUpload'));
+// P176: the workflows that pass through a screen (the 199 of the workflow catalogue), loaded when "How to use" opens.
+const ScreenWorkflows = lazy(() => import('./sop/WorkflowGuide').then((m) => ({ default: m.ScreenWorkflows })));
 
 /**
  * Upload, Key in and Download on every screen and tab (Fauzan, 23 Nov 2026: "After we check upload button for all tab
@@ -38,8 +40,9 @@ type Tool = 'guide' | 'upload' | 'keyin' | 'remove' | 'download';
 const L = {
   guide: { ms: '? Cara guna', en: '? How to use' },
   remove: { ms: 'Padam', en: 'Remove' },
-  upload: { ms: 'Muat naik', en: 'Upload' },
-  keyin: { ms: 'Isi data', en: 'Key in' },
+  // P176 (Fitri: "i cant see the button to add existing data"): the words say what they are for.
+  upload: { ms: 'Muat naik data sedia ada', en: 'Upload existing data' },
+  keyin: { ms: '+ Tambah rekod', en: '+ Add a record' },
   download: { ms: 'Muat turun', en: 'Download' },
 };
 
@@ -198,14 +201,15 @@ function GuidePanel({ screen, tr }: { screen: string; tr: Tr }) {
             {say(card.who)}
           </div>
         </div>
-      ) : (
-        <p className="small muted">{tr({ ms: 'Tiada panduan skrin untuk anda di sini.', en: 'No screen guide for you here.' })}</p>
-      )}
+      ) : null}
+      <Suspense fallback={<Loading what="the workflows" />}>
+        <ScreenWorkflows screen={screen} />
+      </Suspense>
       <div className="small">
         <strong>{tr({ ms: 'Butang di atas setiap skrin', en: 'The buttons above every screen' })}</strong>
         <ul style={{ margin: '4px 0 0 18px' }}>
-          <li>{tr({ ms: 'Muat naik: simpan fail (PDF, gambar, Excel, CSV dan lain-lain) untuk unit anda.', en: 'Upload: keep a file (PDF, photo, Excel, CSV and more) for your unit.' })}</li>
-          <li>{tr({ ms: 'Isi data: buka borang untuk menambah atau membetulkan rekod di skrin ini.', en: 'Key in: open the forms to add or correct a record on this screen.' })}</li>
+          <li>{tr({ ms: 'Muat naik data sedia ada: simpan fail (PDF, gambar, Excel, CSV dan lain-lain) untuk unit anda.', en: 'Upload existing data: bring in an Excel or CSV list you already have (it is checked and matched to this screen first), or keep a file (PDF, photo) for your unit.' })}</li>
+          <li>{tr({ ms: 'Tambah rekod: buka borang untuk menambah atau membetulkan rekod di skrin ini.', en: 'Add a record: open the forms to add or correct a record on this screen, one at a time.' })}</li>
           <li>{tr({ ms: 'Padam: keluarkan rekod atau fail yang tersalah masuk, dengan sebab. Ia kekal dalam rekod dan boleh dikembalikan.', en: 'Remove: take out a record or file put in by mistake, with a reason. It stays on record and can be put back.' })}</li>
           <li>{tr({ ms: 'Muat turun: ambil apa yang anda lihat sebagai Excel, CSV atau PDF.', en: 'Download: take what you see as Excel, CSV or PDF.' })}</li>
         </ul>

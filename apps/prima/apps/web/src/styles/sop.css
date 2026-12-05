@@ -552,3 +552,198 @@
     gap: 10px;
   }
 }
+
+/* ---------- P176: the workflow catalogue (sop/WorkflowGuide.tsx), on every screen's "How to use" and #sop/wf ---------- */
+.wf-here {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.wf-here > h3 {
+  margin: 0;
+}
+.wf-here > p {
+  margin: 0;
+}
+.wf-fold {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+  margin-bottom: 8px;
+  overflow: hidden;
+}
+.wf-fold[data-open] {
+  border-color: color-mix(in srgb, var(--accent) 40%, var(--line));
+}
+.wf-fold-head {
+  width: 100%;
+  display: grid;
+  grid-template-columns: auto 1fr auto auto auto;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 14px;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  min-height: 48px;
+}
+.wf-fold-head:hover {
+  background: var(--fill);
+}
+.wf-fold-head:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+.wf-code {
+  font-size: 12px;
+  color: var(--muted);
+}
+.wf-name {
+  font-weight: 600;
+  line-height: 1.35;
+  text-wrap: pretty;
+}
+.wf-caret {
+  color: var(--muted);
+  transition: rotate 0.2s;
+}
+.wf-fold[data-open] .wf-caret {
+  rotate: 180deg;
+}
+.wf-body {
+  padding: 4px 14px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.wf-facts {
+  margin: 0;
+  display: grid;
+  gap: 8px;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+}
+.wf-facts dt {
+  font-size: 12px;
+  color: var(--muted);
+  font-weight: 500;
+}
+.wf-facts dd {
+  margin: 2px 0 0;
+  line-height: 1.45;
+}
+.wf-told {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--accent-soft);
+  color: var(--ink);
+  font-size: 13.5px;
+  line-height: 1.45;
+}
+.wf-told svg {
+  flex: none;
+  margin-top: 2px;
+  color: var(--accent);
+}
+.wf-back h4,
+.wf-screens h4 {
+  margin: 0 0 6px;
+  font-size: 13px;
+}
+.wf-back ul {
+  margin: 0;
+  padding-left: 18px;
+  line-height: 1.5;
+}
+.wf-note {
+  margin: 0;
+  padding: 10px 12px;
+  border-left: 3px solid var(--warn);
+  background: var(--warn-soft);
+  border-radius: 0 8px 8px 0;
+  font-size: 13.5px;
+  line-height: 1.45;
+}
+.wf-rules {
+  margin: 0;
+  display: flex;
+  gap: 6px;
+  align-items: baseline;
+  flex-wrap: wrap;
+}
+.wf-screen-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+.wf-shots {
+  display: grid;
+  gap: 10px;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+}
+.wf-shot {
+  margin: 0;
+}
+.wf-shot[data-big] {
+  grid-column: 1 / -1;
+}
+.wf-shot-btn {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  overflow: hidden;
+  background: var(--surface-2);
+  cursor: zoom-in;
+}
+.wf-shot[data-big] .wf-shot-btn {
+  cursor: zoom-out;
+}
+.wf-shot img {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 16 / 10;
+  object-fit: cover;
+  object-position: top left;
+}
+.wf-shot[data-big] img {
+  aspect-ratio: auto;
+}
+.wf-shot figcaption {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+  flex-wrap: wrap;
+  margin-top: 4px;
+  font-size: 12px;
+}
+@media (max-width: 720px) {
+  .wf-fold-head {
+    grid-template-columns: 1fr auto;
+    gap: 4px 8px;
+  }
+  .wf-code,
+  .wf-count {
+    grid-column: 1;
+  }
+  .wf-name {
+    grid-column: 1;
+    grid-row: 1;
+  }
+  .wf-fold-head .sop-status {
+    grid-column: 2;
+    grid-row: 1;
+  }
+  .wf-caret {
+    display: none;
+  }
+}

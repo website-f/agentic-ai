@@ -544,3 +544,16 @@ th {
     padding-inline: 14px;
   }
 }
+
+/* P176: How Prima works, on Home */
+.howto-list {
+  margin: 0;
+  padding-left: 22px;
+  display: grid;
+  gap: 10px;
+  line-height: 1.5;
+  max-width: 80ch;
+}
+.howto-list .btn {
+  margin-top: 4px;
+}

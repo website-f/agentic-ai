@@ -711,6 +711,9 @@ const NAV: { view: ViewName; label: string; icon: string; roles: User['role'][];
 { view: 'quality', label: 'Quality and compliance', icon: 'compliance', roles: ['director', 'pwvsb_officer', 'company_manager', 'supervisor'] }
 ];
 
+/** P176: a screen's menu name (the workflow guide names the screens a workflow passes through). */
+export const viewLabel = (view: string): string | undefined => NAV.find((n) => n.view === view)?.label;
+
 /** Screens a role sees first (and on the phone tab bar). Admin executives work licences, tenders and quotations. */
 const ROLE_FIRST: Record<string, ViewName[]> = {
   director: ['home', 'overview', 'ops', 'cases'],

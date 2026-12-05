@@ -43,7 +43,10 @@
     "./src/inventory-control.ts",
     "./src/archive.ts",
     "./src/m365-guide-cards.ts",
-    "./src/shared-logins.ts"
+    "./src/shared-logins.ts",
+    "./src/guard-phone.ts",
+    "./src/guide-registry.ts",
+    "./src/site-device-links.ts"
   ],
   "scripts": {
     "build": "tsc -p tsconfig.json",

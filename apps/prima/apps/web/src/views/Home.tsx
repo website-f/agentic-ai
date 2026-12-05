@@ -285,6 +285,8 @@ export function HomeView() {
           ))}
         </section>
       )}
+      {/* P176 (Fitri, 5 Dec 2026: "user also know what to do in prima"): how Prima works, in four lines; folds away once read. */}
+      {me.user.role !== 'guard' && me.user.role !== 'site_device' && <HowPrimaWorks />}
       {data.watch && <ActionCards title={data.todoTitle ?? 'To do now'} items={data.todo} empty="Nothing needs your decision today." open={open} />}
       <FoldSection
         id="home.numbers"
@@ -416,4 +418,50 @@ export function groupHome(items: HomeItem[], min = 3): HomeRow[] {
     out.push({ kind: 'group', key: k, tone, items: all });
   }
   return out;
+}
+
+/** P176: where the work waits, the bar on every screen, every workflow and the staff posts; closed for good once folded. */
+function HowPrimaWorks() {
+  const { go, canOpen } = useApp();
+  return (
+    <FoldSection id="home.howto" className="home-section home-howto" title={L('Cara Prima berfungsi', 'How Prima works')} summary={L('Empat perkara untuk bermula', 'Four things to start with')}>
+      <ol className="howto-list">
+        <li>
+          <strong>{L('Kerja anda menunggu di sini.', 'Your work waits here.')}</strong>{' '}
+          {L(
+            'Apa-apa yang perlu anda lulus, semak atau buat muncul dalam senarai Home ini. Anda juga diberitahu melalui aplikasi, Telegram, WhatsApp atau e-mel (pilih dalam My notifications di pejabat).',
+            'Anything you must approve, check or do shows in this Home list. You are also told by the app, Telegram, WhatsApp or email (choose in My notifications in the office).',
+          )}
+        </li>
+        <li>
+          <strong>{L('Bar di atas setiap skrin.', 'The bar above every screen.')}</strong>{' '}
+          {L(
+            '? Cara guna menunjukkan langkah kerja di skrin itu, siapa buat apa, dan gambar butang yang perlu ditekan. Muat naik data sedia ada membawa masuk senarai Excel atau CSV anda. + Tambah rekod membuka borang.',
+            '? How to use shows the workflows on that screen, who does each step, and a picture of the buttons to press. Upload existing data brings in your Excel or CSV list. + Add a record opens the forms.',
+          )}
+        </li>
+        <li>
+          <strong>{L('Setiap aliran kerja.', 'Every workflow.')}</strong>{' '}
+          {L('Semua 199 aliran kerja Prima, langkah demi langkah.', "All of Prima's 199 workflows, step by step.")}{' '}
+          {canOpen?.('sop') && (
+            <button type="button" className="btn btn-sm" onClick={() => go({ view: 'sop', tab: 'wf' })}>
+              {L('Buka aliran kerja', 'Open the workflows')}
+            </button>
+          )}
+        </li>
+        <li>
+          <strong>{L('Jawatan staf.', 'Staff posts.')}</strong>{' '}
+          {L(
+            'Jawatan anda menentukan kepada siapa anda melapor; carta organisasi dilukis daripada jawatan.',
+            'Your post decides who you report to; the org chart is drawn from the posts.',
+          )}{' '}
+          {canOpen?.('posts') && (
+            <button type="button" className="btn btn-sm" onClick={() => go({ view: 'posts' })}>
+              {L('Buka Jawatan staf', 'Open Staff posts')}
+            </button>
+          )}
+        </li>
+      </ol>
+    </FoldSection>
+  );
 }

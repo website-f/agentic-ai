@@ -8,6 +8,8 @@ import { SpaceIcon } from '../Spaces';
 import { SOPS, sopById } from '../sop/catalog';
 import type { Place, Sop, SopStatus, Text2 } from '../sop/types';
 import { ProcessPanel } from './ProcessPage';
+import { WorkflowCatalogue } from '../sop/WorkflowGuide';
+import { WORKFLOW_CATALOGUE } from '@prima/core';
 import '../styles/sop.css';
 
 /**
@@ -113,6 +115,9 @@ function SopList({ app }: { app?: NavSectionId }) {
             </button>
           );
         })}
+        <button type="button" className="sop-chip" data-wf onClick={() => go({ view: 'sop', tab: 'wf' })}>
+          Every workflow <span className="num">{WORKFLOW_CATALOGUE.length}</span>
+        </button>
         <button type="button" className="sop-chip" data-rules onClick={() => go({ view: 'sop', tab: 'rules' })}>
           Rules register
         </button>
@@ -296,6 +301,7 @@ export function SopView() {
   const { route, go } = useApp();
   const tab = route?.tab;
   const sop = tab ? sopById(tab) : undefined;
+  const wf = tab === 'wf' || tab?.startsWith('wf-');
   const app = tab && APPS.some((a) => a.id === tab) ? (tab as NavSectionId) : undefined;
   if (sop)
     return (
@@ -306,7 +312,9 @@ export function SopView() {
   return (
     <div className="page sop-page">
       <PageHead title="SOP and workflows" sub="How work is done in Prima: who does each step, where to do it, and the rules. As decided by the CEO." />
-      {tab === 'rules' ? (
+      {wf ? (
+        <WorkflowCatalogue code={tab === 'wf' ? undefined : tab!.slice(3)} />
+      ) : tab === 'rules' ? (
         <>
           <button type="button" className="sp-back-link" onClick={() => go({ view: 'sop' })}>
             <ArrowLeftIcon size={16} aria-hidden="true" /> All SOPs
