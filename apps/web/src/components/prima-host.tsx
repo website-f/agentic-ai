@@ -93,7 +93,7 @@ function PrimaFrame() {
     const on = (e: MessageEvent) => {
       const w = frame.current?.contentWindow;
       if (e.origin !== window.location.origin || !w || e.source !== w) return;
-      const d = e.data as { source?: unknown; type?: unknown; hash?: unknown; view?: unknown; space?: unknown } | null;
+      const d = e.data as { source?: unknown; type?: unknown; hash?: unknown; view?: unknown; space?: unknown; ui?: unknown } | null;
       if (!d || d.source !== "prima") return;
       if (d.type === "menu") {
         const menu = cleanMenu(d);
@@ -109,6 +109,10 @@ function PrimaFrame() {
         // P123: Prima's "Agentic Office" entry: the office, at once (Prima stays loaded behind it).
         setInOffice(true);
         void navigate({ to: "/" });
+      } else if (d.type === "switch-ui" && d.ui === "new") {
+        // P177n: "Try the new design": the proposed Systems design at /prima-new, on the same screen.
+        const h = typeof d.hash === "string" ? primaScreen(d.hash) : "";
+        void navigate({ to: "/prima-new", hash: h ? h.slice(1) : undefined } as never);
       } else if (d.type === "route" && typeof d.hash === "string" && /^#@?[a-z][a-z0-9-]{0,39}$/.test(d.hash)) {
         setRoute({ hash: d.hash, view: typeof d.view === "string" ? d.view : "", space: typeof d.space === "string" ? d.space : null });
         reported.current = d.hash.slice(1);

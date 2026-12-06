@@ -27,7 +27,7 @@ export const useAiFab = create<{ open: boolean; setOpen: (open: boolean) => void
 
 /** Pages that already are a chat with the AI, and Prima inside the office (its own launcher with
  * Arisha sits in that corner): no button on top of them. */
-const NOT_ON = ["/my-worker", "/twin", "/chat", "/prima"];
+const NOT_ON = ["/my-worker", "/twin", "/chat", "/prima", "/prima-new"];
 
 export function AiFab() {
   const t = useT();

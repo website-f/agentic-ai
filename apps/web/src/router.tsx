@@ -98,6 +98,7 @@ const page = {
   approvedServices: lazyRouteComponent(() => import("@/pages/approved-services"), "ApprovedServicesPage"),
   webConnections: lazyRouteComponent(() => import("@/pages/web-connections"), "WebConnectionsPage"),
   prima: lazyRouteComponent(() => import("@/pages/prima"), "PrimaPage"),
+  primaNew: lazyRouteComponent(() => import("@/pages/prima-new"), "PrimaNewPage"),
   mail: lazyRouteComponent(() => import("@/pages/mail"), "MailPage"),
   feedbacks: lazyRouteComponent(() => import("@/pages/feedbacks"), "FeedbacksPage"),
   primaOnly: lazyRouteComponent(() => import("@/pages/prima-only"), "PrimaOnlyPage"),
@@ -832,6 +833,12 @@ const primaRoute = createRoute({
   // P67: ?people=1 opens the owner's "People in Prima" instead of Prima itself.
   validateSearch: (s: Record<string, unknown>): { people?: number } => ({ people: s.people ? 1 : undefined }),
 });
+// P177n: the proposed Systems design of the same Prima (components/prima-new-host.tsx); /prima stays the default.
+const primaNewRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: "/prima-new",
+  component: page.primaNew,
+});
 const webConnectionsRoute = createRoute({
   getParentRoute: () => appRoute,
   path: "/web-connections",
@@ -1037,6 +1044,7 @@ const routeTree = rootRoute.addChildren([
     approvedServicesRoute,
     webConnectionsRoute,
     primaRoute,
+    primaNewRoute,
     remoteRoute,
     mailRoute,
     feedbacksRoute,
