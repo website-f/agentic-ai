@@ -488,6 +488,47 @@ class ChatResult:
     reasoning_content: str = ""  # thinking-mode models (DeepSeek) that want it sent back
 
 
+NO_RESULT = "(No result: this step was stopped before it finished.)"
+
+
+def pair_tool_calls(messages: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """P177a (live, 2 Dec: chat turns refused with "An assistant message with 'tool_calls'
+    must be followed by tool messages responding to each 'tool_call_id'"): a step stopped
+    half way, or a history cut in the middle, leaves a tool call with no answer, or an answer
+    with no call. Every provider refuses that conversation. Each call gets its answer (a plain
+    "no result" when it has none) right after it, and an answer with no call is dropped."""
+    out: list[dict[str, Any]] = []
+    open_ids: list[str] = []  # calls of the last assistant step still without an answer
+    known: set[str] = set()
+
+    def close() -> None:
+        for cid in open_ids:
+            out.append({"role": "tool", "tool_call_id": cid, "content": NO_RESULT})
+        open_ids.clear()
+
+    for m in messages:
+        role = m.get("role")
+        if role == "tool":
+            cid = str(m.get("tool_call_id") or "")
+            if cid in open_ids:
+                open_ids.remove(cid)
+                out.append(m)
+            elif cid in known:
+                continue  # a second answer to a call already answered
+            # an answer to no call: dropped
+            continue
+        close()
+        out.append(m)
+        if role == "assistant":
+            for c in m.get("tool_calls") or []:
+                cid = str((c or {}).get("id") or "")
+                if cid:
+                    open_ids.append(cid)
+                    known.add(cid)
+    close()
+    return out
+
+
 def shape_messages(
     messages: list[dict[str, Any]], quirks: set[str] | frozenset[str]
 ) -> list[dict[str, Any]]:
@@ -497,7 +538,7 @@ def shape_messages(
     the rest."""
     echo = "echo_reasoning" in quirks
     out: list[dict[str, Any]] = []
-    for m in messages:
+    for m in pair_tool_calls(messages):
         if m.get("role") == "assistant" and (echo or "reasoning_content" in m):
             m = dict(m)
             if echo:

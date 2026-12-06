@@ -415,15 +415,18 @@ async def ensure_allowance(db: AsyncSession, principal: Principal) -> None:
         )
 
 
-async def ensure_work_scope(db: AsyncSession, principal: Principal, text: str) -> None:
-    """P36: refuse work a staff member gives their AI that is not about their job."""
+async def ensure_work_scope(
+    db: AsyncSession, principal: Principal, text: str, *, attached: bool = False
+) -> None:
+    """P36: refuse work a staff member gives their AI that is not about their job.
+    P177a: `attached`: files come with the work (always work, no model asked)."""
     from ..agents import scope_guard
     from ..models import Workspace
 
     ws = await db.get(Workspace, principal.workspace_id)
     if ws is None:
         return
-    v = await scope_guard.check(db, ws, principal.user.id, text, "task")
+    v = await scope_guard.check(db, ws, principal.user.id, text, "task", attached=attached)
     if not v.ok:
         raise api_error(
             status.HTTP_422_UNPROCESSABLE_CONTENT,

@@ -145,7 +145,8 @@ EDITORS = frozenset({"docx_edit", "xlsx_edit", "pdf_edit", "pptx_edit"})
 # P149b: design_poster / design_revise name the poster's PNG first ("Saved [fl_...]").
 PRODUCERS = EDITORS | frozenset(
     {"fill_form", "compile_documents", "export_document", "design_poster", "design_revise",
-     "make_document"}  # P150b: "Saved [fl_...]" names the PDF first
+     "make_document",  # P150b: "Saved [fl_...]" names the PDF first
+     "convert_file", "compress_file", "make_spreadsheet"}  # P177a: the same
 )  # fmt: skip
 DOCUMENT_TOOLS = PRODUCERS | frozenset(
     {

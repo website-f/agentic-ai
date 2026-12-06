@@ -107,7 +107,11 @@ TINY_TASKS = frozenset({"colleague.memory", "file.understand", "browser.digest"}
 # P105: a person is waiting on these. A model that has not answered within
 # settings.ai_answer_timeout is left for the next one (when there is a next one), and resting
 # models are waited for at most settings.ai_chat_max_wait before the work fails over.
-INTERACTIVE_TASKS = frozenset({"agent.chat", "agent.api", "playground", "help.ask", "meeting.turn"})
+INTERACTIVE_TASKS = frozenset(
+    # P177a: the work-scope check runs before a person's answer can start: it gets the
+    # interactive limits too, not a background job's 150 s (scope_guard waits less anyway).
+    {"agent.chat", "agent.api", "playground", "help.ask", "meeting.turn", "scope.check"}
+)
 # P105: the local backup is not asked while a cloud member is free again within this many
 # seconds: the gateway waits for the cloud model instead.
 SHORT_REST = 20
@@ -312,6 +316,27 @@ async def _chat(
         if model_row is not None and model_row.stale:
             attempts.append({"member": label, "skipped": "model no longer offered"})
             continue
+        if (
+            interactive
+            and await store.is_slow(p.id, model_id)
+            and await _another(
+                members[i + 1 :], providers, _skip | failed, guard, group, task, free_only
+            )
+        ):
+            # P177a: too slow for a waiting person a moment ago: the next model answers.
+            attempts.append({"member": label, "skipped": "slow a moment ago"})
+            continue
+        if (
+            not interactive
+            and not _free(p)
+            and await store.is_tight(p.id, model_id)
+            and await _another(
+                members[i + 1 :], providers, _skip | failed, guard, group, task, free_only
+            )
+        ):
+            # P177a: this cloud model met its rate limit lately: kept for people waiting.
+            attempts.append({"member": label, "skipped": "kept for people (rate limit lately)"})
+            continue
         if _free(p):
             # P155: a model on the own server already writing several answers: hand this one to
             # another model that can take it now, else wait a moment and try again.
@@ -380,8 +405,12 @@ async def _chat(
                     r = await pending
                 elif on_delta is not None:
                     # Streaming: the deadline is for the model to start answering; once the
-                    # words come, a long answer is read to its end.
-                    r = await _first_within(pending, first, deadline)
+                    # words come, a long answer is read to its end. P177a: a person waiting
+                    # gets the shorter first-word limit.
+                    start = (
+                        min(deadline, settings.ai_first_word_timeout) if interactive else deadline
+                    )
+                    r = await _first_within(pending, first, start)
                 else:
                     try:
                         r = await asyncio.wait_for(pending, deadline)
@@ -491,12 +520,19 @@ async def _chat(
         if f is not None:
             if f.error_class == "model_not_found":
                 await _mark_stale(db, p, model_id)
-            if f.error_class in MODEL_SCOPED or (_free(p) and f.error_class in FREE_MODEL_SCOPED):
+            if f.error_class == "slow":
+                # P177a: not rested (the last model that can answer must stay askable), only
+                # passed over for a while when a person waits and another model can answer.
+                if interactive:
+                    await store.mark_slow(p.id, model_id, SLOW_REST)
+            elif f.error_class in MODEL_SCOPED or (_free(p) and f.error_class in FREE_MODEL_SCOPED):
                 # P155: one busy model on the group's own server rests alone; its other
                 # models (free) stay in use.
                 await store.cool_model(p.id, model_id, f.cool_seconds)
             else:
                 await store.cool(p.id, f.cool_seconds)
+            if f.error_class == "rate_limited" and not _free(p):
+                await store.mark_tight(p.id, model_id)  # P177a
             if f.error_class == "rate_limited" and f.cool_seconds:
                 waits.append(f.cool_seconds)
             else:
@@ -633,6 +669,13 @@ def spill_order(
     own = [m for m in members if _free(providers.get(m["provider_id"]))]
     rest = [m for m in members if not _free(providers.get(m["provider_id"]))]
     return [*own, *extra, *rest]
+
+
+# P177a (live, 2 Dec: 73 chat turns waited the full 25 s on the own server's busy Smart model,
+# each one, because a slow answer changed nothing): a model too slow for a waiting person is
+# passed over for this long while another model can answer, so the next people go straight to
+# one that answers. It is not rested: when it is the only one left it is still asked.
+SLOW_REST = 90
 
 
 def _slow(deadline: float) -> client.ChatResult:

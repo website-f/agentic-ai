@@ -286,6 +286,30 @@ async def cool_model(provider_id: str, model: str, seconds: int) -> None:
         await valkey().set(f"ai_cooldown:{provider_id}:{model}", "1", ex=seconds)
 
 
+# P177a (live, 7 days to 7 Dec: background file reading and mail sorting spent most of the
+# cloud model's per-minute allowance, and 91 people's chat turns then met its rate limit): a
+# cloud model that said "rate limit" is kept for people for a few minutes; background jobs use
+# another model while one can take them.
+TIGHT_SECONDS = 300
+
+
+async def mark_tight(provider_id: str, model: str) -> None:
+    await valkey().set(f"ai_tight:{provider_id}:{model}", "1", ex=TIGHT_SECONDS)
+
+
+async def is_tight(provider_id: str, model: str) -> bool:
+    return bool(await valkey().exists(f"ai_tight:{provider_id}:{model}"))
+
+
+async def mark_slow(provider_id: str, model: str, seconds: int) -> None:
+    """P177a: too slow for a waiting person just now (see gateway.SLOW_REST)."""
+    await valkey().set(f"ai_slow:{provider_id}:{model}", "1", ex=seconds)
+
+
+async def is_slow(provider_id: str, model: str) -> bool:
+    return bool(await valkey().exists(f"ai_slow:{provider_id}:{model}"))
+
+
 @dataclass(frozen=True)
 class MemberState:
     cooling: int = 0  # seconds the provider rests

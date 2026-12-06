@@ -405,9 +405,12 @@ async def for_chat(db: AsyncSession, agent: Agent, person: str, text: str) -> st
         "follow it."
         for n in out.given
     ]
+    # P177a: a missing skill is never a reason to refuse the work: it is done with the tools
+    # the agent has, and the note about the skill is one line at the end, only when it mattered.
     parts += [
-        "You do not have an office skill for this yet. Do what you can, and tell the person "
-        f"plainly, in their language: {m.render()}"
+        "The office has a skill for this that you were not given yet. Do the work fully with "
+        "the tools you have; only if part of it could not be done without that skill, add one "
+        f"line at the end, in the person's language: {m.render()}"
         for m in out.refused
     ]
     return "\n".join(parts)
