@@ -36,6 +36,9 @@ import { LaunchpadView, SpaceRoute } from './views/SpaceRoute';
 import { appsOf, rememberView, sidebarLayout, spaceLayout, spaceOf, usesApps, type SpaceId } from './nav-catalog';
 import { asTop, myName, officeNarrowed, primaOnly } from './office-access';
 import { useActivityBeat } from './activity-beat';
+// P177n: the proposed Systems design (/prima/?ui=new, the office's /prima-new): the same screens in another shell.
+import { NEW_UI, switchDesign } from './systems/boot';
+const SystemsShell = lazy(() => import('./systems/SystemsShell').then((m) => ({ default: m.SystemsShell })));
 
 /**
  * P103 (speed): each screen's code is its own file, fetched when the screen first opens, so Prima opens with only the
@@ -1921,6 +1924,14 @@ function Shell({ me, onSignOut, onReset, onSwitch }: { me: Me; onSignOut: () => 
   ].includes(route.view);
 
   if (menuProbe) return null;
+  if (NEW_UI)
+    return (
+      <Ctx.Provider value={ctx}>
+        <Suspense fallback={<Loading what="Prima" />}>
+          <SystemsShell view={view} nav={nav} companyScoped={companyScoped} agentic={agentic} openAgentic={openAgentic} openMyAi={openMyAi} onSignOut={onSignOut} onReset={onReset} onSwitch={onSwitch} />
+        </Suspense>
+      </Ctx.Provider>
+    );
   return (
     <Ctx.Provider value={ctx}>
       {shown && nav.some((n) => n.view === 'clock') && <StaffTracker />}
@@ -1974,6 +1985,9 @@ function Shell({ me, onSignOut, onReset, onSwitch }: { me: Me; onSignOut: () => 
               )}
             </div>
             <LangPicker compact />
+            <button type="button" className="btn btn-ghost btn-sm try-new-design" onClick={() => switchDesign('new')} title="A proposed new layout: every screen grouped into systems (HR, Payroll, Inventory...). Same screens and data.">
+              Try the new design
+            </button>
             <div className="row">
               <button className="btn btn-sm" onClick={onSignOut}>
                 {api.mode === 'demo' ? 'Switch person' : 'Sign out'}
@@ -2151,6 +2165,10 @@ function Shell({ me, onSignOut, onReset, onSwitch }: { me: Me; onSignOut: () => 
               <div className="sheet-item">
                 <LangPicker compact />
               </div>
+              <button className="sheet-item" onClick={() => switchDesign('new')}>
+                <Icon name="more" />
+                Try the new design
+              </button>
               {api.mode === 'demo' && (
                 <button
                   className="sheet-item"
