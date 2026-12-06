@@ -2,7 +2,7 @@ import { Select } from '../SearchSelect';
 import { Named } from '../named';
 import { useEffect, useState } from 'react';
 import { api } from '../api';
-import { Chip, Loading, useAction, useLoad } from '../ui';
+import { Chip, ErrorNotice, Loading, useAction, useLoad } from '../ui';
 import { OpForm, type Field } from './ItPolicyPanel';
 import { personField, scopeName, type PickPerson } from './Toolbox';
 import { useApp } from '../App';
@@ -50,7 +50,7 @@ type Duties = {
   scope: string;
   templates: Record<string, number>;
   calendar: Calendar;
-  lines: { no: number; id: string; text: string; every: string; window: string; picName: string; backupName: string | null; checkerName: string | null; sopRef: string; target: string | null; doneOn: string | null; status: string; checkedBy: string | null }[];
+  lines: { no: number; id: string; text: string; every: string; window: string; picName: string; backupName: string | null; checkerName: string | null; sopRef: string; target: string | null; doneOn: string | null; status: string; checkedBy: string | null; checkerId?: string | null; taskId?: string | null }[];
   can: { keep: boolean };
 };
 type RegField = { k: string; l: string; t?: 'text' | 'number' | 'date' | 'select' | 'yn' | 'area'; o?: string[]; req?: boolean };
@@ -352,8 +352,28 @@ function AuditTab({ period, companies }: { period: string; companies: { scope: s
   );
 }
 
+/** P177b (ALL-6): the checker named on a duty line (not the line manager) accepts or returns the finished task here. */
+function DutyReview({ taskId, onDone }: { taskId: string; onDone: () => void }) {
+  const act = useAction();
+  const [note, setNote] = useState('');
+  return (
+    <div className="row" style={{ gap: 6, flexWrap: 'wrap', marginTop: 6 }}>
+      <input className="input" aria-label="Catatan semakan" placeholder="Catatan (perlu untuk kembalikan)" value={note} onChange={(e) => setNote(e.target.value)} style={{ minWidth: 180, flex: '1 1 180px' }} />
+      <button type="button" className="btn btn-sm btn-primary" disabled={act.busy} onClick={() => act.run(() => api.workTaskReview(taskId, true, note).then(onDone), 'Diterima.')}>
+        Terima
+      </button>
+      <button type="button" className="btn btn-sm" disabled={act.busy || note.trim().length < 10} onClick={() => act.run(() => api.workTaskReview(taskId, false, note).then(onDone), 'Dikembalikan untuk dibetulkan.')}>
+        Kembalikan
+      </button>
+      <ErrorNotice error={act.error} />
+    </div>
+  );
+}
+
 function DutiesTab({ scope, period, people }: { scope: string; period: string; people: PickPerson[] }) {
-  const { data, error } = useLoad(() => send('duties')({ scope }) as Promise<Duties>, [scope]);
+  const [tick, setTick] = useState(0);
+  const myId = useApp()?.me?.user.id;
+  const { data, error } = useLoad(() => send('duties')({ scope }) as Promise<Duties>, [scope, tick]);
   const kpi = useLoad(() => send('dutyKpi')({ scope, month: period }) as Promise<{ people: { userId: string; name: string; due: number; onTime: number; onTimePct: number | null }[] }>, [scope, period]);
   if (error) return <p className="muted">{error}</p>;
   if (!data) return <Loading what="duty checklist" />;
@@ -398,15 +418,16 @@ function DutiesTab({ scope, period, people }: { scope: string; period: string; p
         filters={DUTY_FILTERS}
         searchText={(l) => `${l.backupName ?? ''} ${l.checkerName ?? ''} ${l.sopRef} ${l.checkedBy ?? ''}`}
         phoneFacts={5}
-        rowEnd={
-          data.can.keep
-            ? (l) => (
-                <div style={{ display: 'inline-block', whiteSpace: 'normal', textAlign: 'left' }}>
-                  <OpForm title="Buang baris" op="dutyEdit" send={send('dutyEdit')} fixed={{ id: l.id, remove: true }} fields={[{ k: 'reason', l: 'Sebab' }]} />
-                </div>
-              )
-            : undefined
-        }
+        rowEnd={(l) => {
+          const review = l.taskId && l.status === 'menunggu semakan' && !!myId && l.checkerId === myId;
+          if (!data.can.keep && !review) return null;
+          return (
+            <div style={{ display: 'inline-block', whiteSpace: 'normal', textAlign: 'left' }}>
+              {review && <DutyReview taskId={l.taskId!} onDone={() => setTick((n) => n + 1)} />}
+              {data.can.keep && <OpForm title="Buang baris" op="dutyEdit" send={send('dutyEdit')} fixed={{ id: l.id, remove: true }} fields={[{ k: 'reason', l: 'Sebab' }]} />}
+            </div>
+          );
+        }}
         empty={<p className="muted">Tiada senarai tugas lagi: pelan peranan draf masih digunakan.</p>}
       />
       <CalendarBox cal={data.calendar} />

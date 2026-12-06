@@ -124,7 +124,7 @@ export const SCREEN_ROWS: readonly Row[] = Object.freeze([
  * PWVSB central staff who are not group leaders see their own line of work only (Fauzan, 26 Oct 2026). A copy of the
  * menu's lists in apps/web/src/App.tsx (OFFICE_ALWAYS from the menu filter, LINE per department); a test keeps them in step.
  */
-export const OFFICE_ALWAYS: readonly string[] = ['mine', 'claims', 'staffpay', 'memos', 'meetings', 'fleet', 'it', 'it-metrics', 'work-kpi', 'archive', 'data-cleanup', 'integrity', 'assistant', 'staff-directory', 'orgchart', 'posts', 'training', 'accounts', 'shared-logins', 'it-procurement', 'grc', 'act', 'rba', 'handovers', 'connections', 'jaswitch', 'work', 'clock', 'contribfiles', 'sop'];
+export const OFFICE_ALWAYS: readonly string[] = ['mine', 'claims', 'staffpay', 'memos', 'meetings', 'fleet', 'it', 'it-metrics', 'work-kpi', 'archive', 'data-cleanup', 'integrity', 'assistant', 'staff-directory', 'orgchart', 'posts', 'training', 'accounts', 'shared-logins', 'it-procurement', 'grc', 'act', 'rba', 'handovers', 'connections', 'jaswitch', 'work', 'clock', 'contribfiles', 'sop', 'requests'];
 export const DEPT_LINE: Readonly<Record<string, readonly string[]>> = {
   operations: ['ops', 'cmsready', 'purchasing', 'clients', 'contracts', 'requests', 'ja', 'pdpa', 'hostels', 'sites', 'roster', 'guardroster', 'duty', 'cleaning', 'sitestock', 'people', 'attendance', 'sitehours', 'salarycalc', 'advances', 'statutory', 'arrivalcash', 'loans', 'cases', 'fwm', 'socso', 'reports', 'meetings', 'clock', 'surveys', 'quality'],
   hr: ['hr', 'ja', 'people', 'socso', 'staffclock', 'hostels', 'claims', 'staffpay', 'sitehours', 'guardpay', 'advances', 'arrivalcash', 'loans', 'statutory', 'reports', 'meetings', 'clock', 'quality', 'attendance', 'items'],

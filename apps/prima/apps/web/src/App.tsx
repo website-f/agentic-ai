@@ -1291,6 +1291,8 @@ function Shell({ me, onSignOut, onReset, onSwitch }: { me: Me; onSignOut: () => 
         leader ||
         n.view === 'mine' ||
         n.view === 'claims' ||
+        // P177b: every office sign-in reports office damage, asks for office fittings or a staff house stay (AM-4, AM-5, AM-10).
+        n.view === 'requests' ||
         n.view === 'staffpay' ||
         (n.view === 'contribfiles' && staffPayStepper(me.user)) ||
         n.view === 'memos' ||

@@ -3,6 +3,7 @@ import { ArrowLeftIcon, ArrowRightIcon, BellRingingIcon, CaretDownIcon, CheckCir
 import { WORKFLOW_AREAS, WORKFLOW_CATALOGUE, WORKFLOW_CATALOGUE_CHECKED, type CatalogueWorkflow } from '@prima/core';
 import { useApp, viewLabel, type ViewName } from '../App';
 import { fold } from '../nav-catalog';
+import { STEP_PLACES, type StepPlace } from './step-places';
 import '../styles/sop.css';
 
 /**
@@ -43,6 +44,9 @@ function stepScreens(w: CatalogueWorkflow, what: string): string[] {
   });
 }
 
+/** A tab's name from its link id: "checks-bank" -> "Checks bank". */
+const tabLabel = (tab: string) => tab.replace(/[-_]/g, ' ').toLowerCase().replace(/^./, (c) => c.toUpperCase());
+
 function ScreenButton({ view, tab, primary }: { view: string; tab?: string; primary?: boolean }) {
   const { go, canOpen } = useApp();
   if (!canOpen?.(view as ViewName))
@@ -53,8 +57,47 @@ function ScreenButton({ view, tab, primary }: { view: string; tab?: string; prim
     );
   return (
     <button type="button" className={primary ? 'btn btn-primary btn-sm sop-go' : 'btn btn-sm sop-go'} onClick={() => go({ view: view as ViewName, tab })}>
-      <span>Open {label(view)}</span> <ArrowRightIcon size={14} aria-hidden="true" />
+      <span>
+        Open {label(view)}
+        {tab ? ` › ${tabLabel(tab)}` : ''}
+      </span>{' '}
+      <ArrowRightIcon size={14} aria-hidden="true" />
     </button>
+  );
+}
+
+/**
+ * P177b: where one step is done (sop/step-places.ts): a button straight to the screen and tab, and the button or form to
+ * press there; or that Prima does it by itself, or that it is done outside Prima, or what is still missing.
+ */
+function StepWhere({ place, fallback }: { place: StepPlace | undefined; fallback: string[] }) {
+  if (!place) return <>{fallback.map((v) => <ScreenButton key={v} view={v} />)}</>;
+  if (place === 'auto')
+    return (
+      <p className="sop-step-place" data-kind="auto">
+        Prima does this by itself.
+      </p>
+    );
+  if (place === 'outside')
+    return (
+      <p className="sop-step-place" data-kind="outside">
+        Done outside Prima.
+      </p>
+    );
+  return (
+    <div className="sop-step-place">
+      {place.view && <ScreenButton view={place.view} tab={place.tab} />}
+      {place.press && (
+        <span className="sop-press">
+          <span className="muted">Press:</span> {place.press}
+        </span>
+      )}
+      {place.gap && (
+        <p className="sop-gap" data-kind="gap">
+          <strong>Not in Prima yet.</strong> {place.gap}
+        </p>
+      )}
+    </div>
   );
 }
 
@@ -112,9 +155,7 @@ export function WorkflowBody({ w, here }: { w: CatalogueWorkflow; here?: string 
                   )}
                 </div>
                 <p className="sop-step-does">{what}</p>
-                {where.map((v) => (
-                  <ScreenButton key={v} view={v} />
-                ))}
+                <StepWhere place={STEP_PLACES[w.code]?.[i]} fallback={where} />
               </div>
             </li>
           );

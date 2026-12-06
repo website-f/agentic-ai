@@ -28,6 +28,7 @@ import { CooNoticesPanel } from './CooNotices';
 import { Readiness } from './Remote';
 import { CentralAdminGuide } from './CentralAdminGuide';
 import { MyCash } from './FinanceCash';
+import { ActingPanel } from './FiveGaps';
 import '../styles/selfservice.css';
 import { takeScreenTab } from '../screenTarget';
 
@@ -66,9 +67,12 @@ const WORK_TABS: readonly (WorkTab | '')[] = ['mine', 'team', 'rebalance', 'summ
  * leadership gets the Monday summary. Tasks are also kept in Microsoft Planner, which is preferred.
  */
 export function WorkView() {
-  const { me } = useApp();
+  const { me, canOpen } = useApp();
   const own = hasOwnStaffRecord(me.user);
   const leader = isGroupLeader(me.user);
+  // P177b (workflow ORG-4): central department heads (IT, Inventory, FWM, Marketing, Asset, unit heads) have no Home, so
+  // "Going away? Name who acts" waits here for them; it hides itself for anyone who may not name an acting head.
+  const actingHere = !canOpen?.('home');
   const team = useLoad(() => api.teamWork(), []);
   const hasTeam = (team.data?.people.length ?? 0) > 0 || (team.data?.help.length ?? 0) > 0;
   // Managers open on their team's queue first; staff on their own work.
@@ -109,6 +113,7 @@ export function WorkView() {
       />
       {giving && <GiveTaskDrawer staff={staff} onClose={() => setGiving(false)} />}
       <CentralAdminGuide view="work" />
+      {actingHere && <ActingPanel />}
       {tabs.length > 1 && (
         <div className="tabbar ss-tabs" role="tablist" aria-label="Work sections">
           {tabs.map((t) => (

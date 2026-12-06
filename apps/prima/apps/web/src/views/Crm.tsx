@@ -119,6 +119,7 @@ function Pipeline({
   data: CrmBoard;
   onOpen: (id: string) => void;
 }) {
+  const { go, canOpen } = useApp();
   const [stage, setStage] = useState<string>("");
   const [converting, setConverting] = useState<
     CrmBoard["leads"][number] | null
@@ -141,6 +142,18 @@ function Pipeline({
         From the first lead to the last invoice. Tap a stage to see its clients.
         Values are a month; unknown is never counted as zero.
       </p>
+      {/* P177b (COM-1): leads are researched, risk-accepted and marked won on Tenders and quotations. */}
+      {canOpen?.("commercial") && (
+        <div>
+          <button
+            type="button"
+            className="btn btn-sm"
+            onClick={() => go({ view: "commercial", tab: "leads" })}
+          >
+            Work on leads (research, risk, won)
+          </button>
+        </div>
+      )}
       <div className="crm-stages">
         {data.pipeline.map((p) => (
           <button

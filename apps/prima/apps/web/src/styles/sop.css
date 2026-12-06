@@ -747,3 +747,32 @@
     display: none;
   }
 }
+
+/* P177b: each step says where it is done: a button to the screen and tab, the button to press there, or that Prima does
+   it, or that it is outside Prima, or what is still missing. */
+.sop-step-place {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  margin: 0;
+}
+p.sop-step-place {
+  font-size: 0.82rem;
+  color: var(--muted);
+}
+.sop-press {
+  font-size: 0.84rem;
+  line-height: 1.45;
+  min-width: 0;
+}
+.sop-gap {
+  flex: 1 1 100%;
+  margin: 2px 0 0;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: var(--warn-soft);
+  color: var(--ink);
+  font-size: 0.82rem;
+  line-height: 1.45;
+}

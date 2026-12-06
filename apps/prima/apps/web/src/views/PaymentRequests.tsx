@@ -5,6 +5,7 @@ import { CheckCircleIcon, HourglassIcon, PlusIcon, TrayIcon, ArrowUUpLeftIcon } 
 import { FinGuide } from './FinGuide';
 import type { FinRequestAction } from '@prima/core';
 import { api, type FinRequestList } from '../api';
+import { useApp } from '../App';
 import { Card, Empty, Facts, PageHead, Stat, Stats, Steps, type StepState } from '../kit';
 import { SopHelp } from '../sop/SopHelp';
 import { Chip, Drawer, ErrorNotice, Loading, dateLabel, dateTimeLabel, useAction, useLoad, type Tone } from '../ui';
@@ -403,6 +404,7 @@ function TypesSwitch({ data, onDone }: { data: FinRequestList; onDone: () => voi
 
 function RequestDrawer({ r, kinds, onClose, onDone }: { r: Req; kinds: Kind[]; onClose: () => void; onDone: () => void }) {
   const act = useAction();
+  const { go, canOpen } = useApp();
   const [comment, setComment] = useState('');
   const kind = kinds.find((k) => k.id === (r.kind ?? 'general'));
   const [details, setDetails] = useState<Record<string, string>>(Object.fromEntries((r.details ?? []).map((d) => [d.key, d.value])));
@@ -463,6 +465,15 @@ function RequestDrawer({ r, kinds, onClose, onDone }: { r: Req; kinds: Kind[]; o
           ]}
         />
       </div>
+      {/* P177b (workflow FIN-2, last step): an approved request is paid from Finance > Payments, choosing this request. */}
+      {r.status === 'approved' && !r.paymentId && canOpen?.('finance') && (
+        <p className="notice" data-tone="info">
+          <span>Approved. Finance pays it from Finance › Payments: New payment, then choose this request. Its final approval is the payment's approval.</span>{' '}
+          <button type="button" className="btn btn-sm btn-primary" onClick={() => go({ view: 'finance', tab: 'payments' })}>
+            Open Finance › Payments
+          </button>
+        </p>
+      )}
       <section className="bz-sec">
         <h3>Why</h3>
         <p className="bz-pr-text">{r.purpose}</p>
