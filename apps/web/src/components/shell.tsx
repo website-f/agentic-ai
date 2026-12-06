@@ -33,9 +33,11 @@ import { RolePreviewBar } from "@/components/role-preview";
 import { AiFab } from "@/components/ai-fab";
 import { GettingStartedChip } from "@/components/getting-started-chip";
 import { PrimaHost, PrimaWarm } from "@/components/prima-host";
+import { PrimaNewHost } from "@/components/prima-new-host";
 import { MyAiSheet } from "@/components/my-ai-sheet";
 import { PrimaNav } from "@/components/prima-nav";
 import { usePrima } from "@/lib/prima-embed";
+import { usePrimaNew } from "@/lib/prima-new";
 import { useActivityBeat } from "@/lib/activity-beat";
 import { setInOffice, startsInPrima } from "@/lib/start-in-prima";
 import { useBackClose } from "@/lib/back-close";
@@ -965,6 +967,8 @@ export function AppShell() {
     <>
       {/* P119: Prima, kept loaded once opened. P123: first, so it never reloads. */}
       <PrimaHost />
+      {/* P177n: the proposed Systems design, at /prima-new only. */}
+      <PrimaNewHost />
       {/* P131: trying a role: the way back, over every screen and Prima. */}
       <RolePreviewBar />
       <div className="flex min-h-dvh md:pr-[env(safe-area-inset-right)] md:pl-[env(safe-area-inset-left)]" inert={primaFull || undefined}>
@@ -1032,5 +1036,6 @@ function usePrimaFull(): boolean {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const people = useRouterState({ select: (s) => !!(s.location.search as { people?: unknown }).people });
   const mounted = usePrima((s) => s.mounted);
-  return pathname === "/prima" && !people && mounted;
+  const newMounted = usePrimaNew((s) => s.mounted); // P177n
+  return (pathname === "/prima" && !people && mounted) || (pathname === "/prima-new" && newMounted);
 }
