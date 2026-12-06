@@ -122,6 +122,32 @@ _PERSONAL = re.compile(
 )
 
 
+# P177a (live, 19 Nov - 3 Dec): people talking to their AI about the AI itself were refused:
+# "can't I send pictures in here?", "why is there a limit?", "explain in English", a complaint.
+# How to use the assistant, what it can do, uploads, limits, the language it answers in and
+# feedback about it are always fine: the AI answers them.
+_ABOUT_AI = re.compile(
+    r"\b(you|your|kau|engkau|awak|mu|hang|kamu|ai|bot|assistant|pembantu|app|aplikasi|"
+    r"sistem|system|dalam ni|kat sini|di sini|in here)\b.*\b(upload|muat\s*naik|hantar|send|"
+    r"paste|attach|lampir\w*|gambar|picture|image|photo|dokumen|document|file|fail|limit|had|"
+    r"quota|kuota|bayar|pay|free|percuma|english|inggeris|bahasa|melayu|malay|language|"
+    r"faham|pehe|kecek|understand|tak pandai|slow|lambat|boleh buat apa|can you do|"
+    r"how (do|to)|macam ?mana|camne|cara|rehat|thanks?|thank you|terima kasih)\b"
+    r"|\b(menyampah|geram|bosan|frust\w*|annoying|useless)\b.*\b(kau|awak|mu|you|ai|bot)\b"
+    r"|\b(upload|muat\s*naik|hantar|send|paste|attach)\b.*\b(gambar|picture|image|photo|"
+    r"dokumen|document|file|fail)\b"
+    r"|\b(gambar|picture|image|photo|dokumen|document|file|fail)\b.*\b(upload|muat\s*naik|"
+    r"hantar|send|paste|attach)\b"
+    r"|\b(in|dalam|guna|pakai|use)\s+(english|bahasa inggeris|inggeris|bm|bahasa melayu|"
+    r"melayu|malay)\b"
+    r"|\b(jelaskan|terangkan|explain|cerita(kan)?|reply|jawab|balas)\b.*\b(english|inggeris|"
+    r"melayu|malay|bm)\b"
+    r"|\b(why|kenapa|napa|apasal|berapa|how much|how many)\b.*\b(limit|had|quota|kuota|"
+    r"token|bayar|pay|charge|caj)\b",
+    re.IGNORECASE,
+)
+
+
 @dataclass
 class Verdict:
     ok: bool
@@ -185,7 +211,7 @@ def clear_work(text: str, attached: bool = False) -> bool:
     text = text or ""
     if _PERSONAL.search(text):
         return False
-    if attached or _FILE_REF.search(text) or _WORK_VERB.search(text):
+    if attached or _FILE_REF.search(text) or _WORK_VERB.search(text) or _ABOUT_AI.search(text):
         return True
     return bool(_MAKE.search(text) and _WORK_THING.search(text))
 
@@ -200,7 +226,10 @@ JUDGE_PROMPT = (
     "reports, documents, spreadsheets, slides, charts or tables; summarising, translating, "
     "rewriting, proofreading or formatting text; extracting or analysing data; "
     "calculations; drafting emails, letters or memos; reading or explaining a file or a "
-    "picture. Not work, and only when it is clearly so: school homework, personal "
+    "picture. Talking with the AI about itself is ALWAYS allowed: how to use it, what it can "
+    "do, sending it files or pictures, its limits, which language to answer in, small talk, "
+    "thanks or complaints about it. Not work, and only when it is clearly so: school "
+    "homework, personal "
     "shopping or investing, entertainment, games, dating, personal writing (a love letter, "
     "a poem for a friend), anything harmful or illegal. When unsure, it is work. Answer only "
     'JSON: {{"work": true or false, "why": "a few words"}}.'

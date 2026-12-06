@@ -348,3 +348,32 @@ def test_a_long_piece_gets_room_to_be_written():
     assert deliverable.answer_tokens("explain the policy in detail", 1200) == 2400
     assert deliverable.answer_tokens("a brief but detailed note", 1200) == 1200
     assert deliverable.answer_tokens("a 90000 word book", 1200) == deliverable.MAX_ANSWER_TOKENS
+
+
+# P177a: the real refusals on live (19 Nov - 3 Dec) that were not out of scope.
+LIVE_FALSE_REFUSALS = [
+    "nak minta convert pdf to word jap.",
+    "boleh jelaskan dalam english",
+    "bakpo mu ni tok pehe kecek melayu ni?",
+    "menyampah la cakap dengan kau ni",
+    "itulah maksud aku, gambar tu tak boleh nak upload dalam ni.",
+    "bukan. tadi aku nak paste gambar dalam ni nak mintak kau tengok tapi tak boleh",
+    "weh tak boleh hantar gambar atau dokumen ke dalam ni?",
+    "takpe... awak rehat dlu k...",
+    "Kenapa ada limit? So, berapa limit kau dan yang free dah, "
+    "yang kena bayar bila starting kena bayar?",
+]
+
+
+def test_live_false_refusals_now_pass_without_a_model() -> None:
+    for text in LIVE_FALSE_REFUSALS:
+        assert scope_guard.clear_work(text), text
+
+
+def test_plainly_personal_still_goes_to_the_judge() -> None:
+    for text in (
+        "help me with my homework essay on climate",
+        "write a love letter for my girlfriend",
+        "what's the best movie this weekend",
+    ):
+        assert not scope_guard.clear_work(text), text
