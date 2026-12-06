@@ -846,6 +846,8 @@ export class GroupMonthService {
           doneOn: t?.evidence ? dateOf(t.evidence.at) : null,
           status: !t ? 'belum dibuka' : t.status === 'accepted' ? 'disemak' : t.status === 'done' ? 'menunggu semakan' : t.status === 'returned' ? 'dikembalikan' : toMs(this.now()) > toMs(t.late ? t.late.newDueAt : t.dueAt) ? 'lewat' : 'terbuka',
           checkedBy: t?.review?.by ?? null,
+          // P177b (ALL-6): the open task, so the named checker can accept or return it on the checklist itself.
+          taskId: t?.id ?? null,
         };
       }),
       can: { keep: await this.dutyKeeper(user, scope) },

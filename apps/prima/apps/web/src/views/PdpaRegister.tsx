@@ -563,11 +563,11 @@ export function BreachRegisterPanel({ data }: { data: PdpaBoard }) {
     <section className="panel">
       <div className="panel-head">
         <h3>Breach register</h3>
+        <Help className="muted small">
+          Every personal data breach, notified or not. Closed breaches stay here and cannot be removed before the keep date.
+        </Help>
         <span className="muted small">Kept at least {data.rules.keepYears} years after closing</span>
       </div>
-      <Help className="muted small">
-        Every personal data breach, notified or not. Closed breaches stay here and cannot be removed before the keep date.
-      </Help>
       {data.counts.registerIncomplete > 0 && (
         <div className="notice" data-tone="warn" style={{ marginBottom: 8 }}>
           {`${data.counts.registerIncomplete} open breach${data.counts.registerIncomplete === 1 ? '' : 'es'} without the data involved or the cause.`}

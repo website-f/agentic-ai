@@ -207,11 +207,11 @@ export function BankCharges({ v }: { v: FinControls }) {
     <section className="panel">
       <div className="panel-head">
         <h3>Bank charges, {v.banking.period}</h3>
+        <Help className="muted small fin-intro">
+          Prima adds up the charges and fees on each statement. Record what the bank agreed once per account; a month above it is explained by a reviewer (refund
+          asked, or why it is right).
+        </Help>
       </div>
-      <Help className="muted small fin-intro">
-        Prima adds up the charges and fees on each statement. Record what the bank agreed once per account; a month above it is explained by a reviewer (refund
-        asked, or why it is right).
-      </Help>
       <ErrorNotice error={act.error} />
       <div className="list">
         {v.banking.charges.map((c) => (

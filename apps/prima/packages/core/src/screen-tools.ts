@@ -52,6 +52,12 @@ export interface ScreenTools {
   sensitive?: ExportSensitivity;
   /** No toolbar at all (the site device). */
   none?: boolean;
+  /**
+   * P177b: a person's own screen (My details, my clock). Someone who keeps none of this screen's records sees only
+   * "How to use" and "Download" here, never the record-admin tools (Upload existing data, Add a record, Remove).
+   * Nothing is granted or taken away: the server decides who may add, as before.
+   */
+  self?: boolean;
 }
 
 const s = (folder: ArchiveFolder, more: Omit<ScreenTools, 'folder'> = {}): ScreenTools => ({ folder, ...more });
@@ -68,7 +74,8 @@ export const SCREEN_TOOLS: Record<string, ScreenTools> = {
   duty: s('operations'),
   cleaning: s('operations'),
   sitestock: s('operations', { imports: ['siteKitItem'] }),
-  people: s('staff', { records: ['officeStaff'], imports: ['guardPaper'], sensitive: 'personal' }),
+  // P177b: guards' training records load here too (the company head keeps them), not only on HR.
+  people: s('staff', { records: ['officeStaff'], imports: ['guardPaper', 'staffTraining'], sensitive: 'personal' }),
   attendance: s('operations', { readOnly: 'Attendance comes from the clock and the JA Group app feed. It is corrected through the screen’s own steps, never typed over.' }),
   cases: s('operations'),
   compliance: s('licences', { records: ['licence'] }),
@@ -88,8 +95,8 @@ export const SCREEN_TOOLS: Record<string, ScreenTools> = {
   reports: s('operations', { readOnly: 'Reports are worked out from the records. Key in on the screen the record belongs to.' }),
   surveys: s('clients'),
   meetings: s('letters'),
-  mine: s('staff', { sensitive: 'personal' }),
-  clock: s('staff', { sensitive: 'personal' }),
+  mine: s('staff', { sensitive: 'personal', self: true }),
+  clock: s('staff', { sensitive: 'personal', self: true }),
   staffclock: s('staff', { sensitive: 'personal' }),
   work: s('operations'),
   branchwork: s('operations'),
@@ -97,7 +104,8 @@ export const SCREEN_TOOLS: Record<string, ScreenTools> = {
   socso: s('staff', { sensitive: 'medical' }),
   fwcost: s('finance'),
   fwstat: s('pay', { sensitive: 'pay' }),
-  hostels: s('assets', { records: ['hostel'] }),
+  // P177b: who sleeps at which hostel, from the old hostel lists.
+  hostels: s('assets', { records: ['hostel'], imports: ['hostelStay'] }),
   claims: s('finance', { sensitive: 'medical' }),
   memos: s('letters'),
   pdpa: s('company', { imports: ['pdpaRegisterItem', 'pdpaProduct'], sensitive: 'personal' }),
@@ -154,7 +162,8 @@ export const SCREEN_TOOLS: Record<string, ScreenTools> = {
   registers: s('company', { imports: ['regRisk'] }),
   act: s('operations'),
   payformulas: s('pay'),
-  sitehours: s('operations'),
+  // P177b: the public holidays tab loads the same holidays HR keeps.
+  sitehours: s('operations', { imports: ['publicHoliday'] }),
   salarycalc: s('pay', { sensitive: 'pay', readOnly: 'The calculator works a month out from the records; nothing is saved from it.' }),
   continuity: s('other', { imports: ['bcmSystem'] }),
   connections: s('other', { readOnly: 'Your own Microsoft 365 links. Nothing is keyed in here.' }),

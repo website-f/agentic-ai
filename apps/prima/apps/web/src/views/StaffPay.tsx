@@ -622,6 +622,7 @@ function RunBody({
   onSlip: (l: StaffPayLine) => void;
 }) {
   const { run, totals, can } = data;
+  const { go, canOpen } = useApp();
   const act = useAction();
   const [note, setNote] = useState("");
   const [bankRef, setBankRef] = useState("");
@@ -849,6 +850,15 @@ function RunBody({
           <p className="muted small pay-after">
             Bank reference {run.paid.bankRef}, paid{" "}
             {dateLabel(run.paid.paidOn)}, PCB checked in e-PCB.
+          </p>
+        )}
+        {/* P177b (workflow PAY-1 step 6): the next step after payday is on Integrity checks, so say where it is. */}
+        {run.paid && canOpen?.("integrity") && (
+          <p className="muted small pay-after">
+            Next: another Finance person loads the bank&apos;s result file.{" "}
+            <button type="button" className="btn btn-sm" onClick={() => go({ view: "integrity" })}>
+              Load the bank result
+            </button>
           </p>
         )}
         {run.returns.map((r) => (
@@ -1119,15 +1129,15 @@ function AfterPayday({ data }: { data: StaffPayRunView }) {
     <section className="panel">
       <div className="panel-head">
         <h3>After payday</h3>
+        <Help className="muted small">
+          Money still owed is paid as arrears in next month&apos;s run, so EPF, SOCSO, EIS and PCB are worked out with it.
+          A salary the bank did not pay is paid again once HR confirms the account. Money paid too much goes on the
+          overpayment list in Integrity checks.
+        </Help>
         <Chip tone={fixes.some((f) => f.status === "waiting" || f.status === "approved") ? "warn" : "ok"}>
           {fixes.length ? `${fixes.length} fix${fixes.length === 1 ? "" : "es"}` : "None"}
         </Chip>
       </div>
-      <Help className="muted small">
-        Money still owed is paid as arrears in next month&apos;s run, so EPF, SOCSO, EIS and PCB are worked out with it.
-        A salary the bank did not pay is paid again once HR confirms the account. Money paid too much goes on the
-        overpayment list in Integrity checks.
-      </Help>
       <div className="list">
         {fixes.map((f) => (
           <div key={f.id} className="list-item" style={{ flexDirection: "column", alignItems: "stretch", gap: 4 }}>

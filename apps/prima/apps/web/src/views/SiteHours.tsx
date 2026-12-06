@@ -76,22 +76,24 @@ function SiteHoursBoardView({ companyId, setCompanyId, tabs }: { companyId: stri
     <div className="page">
       <div className="page-head">
         <h1>Site man-hours</h1>
-        <Help className="muted">
-          Each site may use up to its total man-hours a month: guards per shift x hours covered a day x days in the month, for every post. For
-          example 2 guards on 12-hour shifts round the clock for 30 days is 4 people and 1,440 hours. Any site over its total is flagged. The
-          Operations Director (private sites) or the OGM (government sites) approves the extra hours with a reason before salary.
-        </Help>
-        <Help className="small">
-          {data.approverTier === 'ops_director'
-            ? 'You approve extra hours at private sites.'
-            : data.approverTier === 'ogm'
-              ? 'You approve extra hours at government sites.'
-              : 'You can see the hours. The Operations Director or the OGM approves extra hours.'}
-        </Help>
-        <Help className="notice" data-tone="info">
-          {/* P121: "Test data." only in the test version; on the live app these are real hours. */}
-          {api.mode === 'demo' ? 'Test data. ' : ''}Hours worked are clock-in to clock-out inside the rostered shift; hours with no shift (for example a new guard on on-the-job
-          training) count in full. A night shift counts in the month it starts.
+        <Help>
+          <p>
+            Each site may use up to its total man-hours a month: guards per shift x hours covered a day x days in the month, for every post. For
+            example 2 guards on 12-hour shifts round the clock for 30 days is 4 people and 1,440 hours. Any site over its total is flagged. The
+            Operations Director (private sites) or the OGM (government sites) approves the extra hours with a reason before salary.
+          </p>
+          <p>
+            {data.approverTier === 'ops_director'
+              ? 'You approve extra hours at private sites.'
+              : data.approverTier === 'ogm'
+                ? 'You approve extra hours at government sites.'
+                : 'You can see the hours. The Operations Director or the OGM approves extra hours.'}
+          </p>
+          <p>
+            {/* P121: "Test data." only in the test version; on the live app these are real hours. */}
+            {api.mode === 'demo' ? 'Test data. ' : ''}Hours worked are clock-in to clock-out inside the rostered shift; hours with no shift (for example a new guard on on-the-job
+            training) count in full. A night shift counts in the month it starts.
+          </p>
         </Help>
         {!data.ready && (
           <p className="notice" data-tone="warn">

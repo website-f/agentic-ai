@@ -32,15 +32,15 @@ export function KitsPanel({ storeId = 'goodwill' }: { storeId?: string }) {
     <section className="panel">
       <div className="panel-head">
         <h3>Sets and parts</h3>
+        <Help className="muted small">
+          A set (for example a guard uniform) lists its parts. Each part is its own store item with its own stock, so a guard who needs only trousers is asked for the trousers alone. Asking for one set asks for every part. A set holds no stock of its own. To add a new set, first add it as a store item with no opening stock, then make it a set here.
+        </Help>
         {data.canEdit && !making && (
           <button className="btn btn-sm" onClick={() => setMaking(true)}>
             Make an item a set
           </button>
         )}
       </div>
-      <Help className="muted small">
-        A set (for example a guard uniform) lists its parts. Each part is its own store item with its own stock, so a guard who needs only trousers is asked for the trousers alone. Asking for one set asks for every part. A set holds no stock of its own. To add a new set, first add it as a store item with no opening stock, then make it a set here.
-      </Help>
       {making && <MakeSet data={data} onDone={() => setMaking(false)} />}
       {data.kits.length === 0 && <p className="muted small">No sets yet.</p>}
       <div className="list">

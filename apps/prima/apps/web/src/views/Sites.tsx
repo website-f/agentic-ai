@@ -5,6 +5,7 @@ import { api } from '../api';
 import { useApp } from '../App';
 import { SopHelp } from '../sop/SopHelp';
 import { Card, Empty, Facts, PageHead, Stat, Stats } from '../kit';
+import { EmptyStart } from '../empty-start';
 import { DataTable, useTableState, type DtColumn, type DtFilter } from '../DataTable';
 import { SiteVisitsSection } from './Visits';
 import { SiteDutyLogView } from './DutyDevice';
@@ -153,9 +154,9 @@ export function Sites({ openSiteId }: { openSiteId?: string }) {
           columns={SITE_COLUMNS}
           filters={SITE_FILTERS}
           empty={
-            <Empty title="No site to show.">
+            <EmptyStart title="No sites yet.">
               Add the site, then its posts and patrol checkpoints. Its roster opens from here.
-            </Empty>
+            </EmptyStart>
           }
         />
       </Card>

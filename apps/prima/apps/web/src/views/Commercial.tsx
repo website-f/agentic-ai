@@ -50,8 +50,9 @@ export function rm(n: number | null): string {
  * P121: the page is one long scroll; a link (#commercial/leads) or the "On this page" row jumps to a part of it. The
  * page itself is unchanged.
  */
-type Part = 'tenders' | 'quotes' | 'leads' | 'found' | 'joint' | 'counter' | 'protocol';
-const PART_IDS: Part[] = ['tenders', 'quotes', 'leads', 'found', 'joint', 'counter', 'protocol'];
+// P177b: the bid paper library (COM-11) is a part a workflow step links to (#commercial/papers).
+type Part = 'tenders' | 'quotes' | 'leads' | 'found' | 'joint' | 'counter' | 'papers' | 'protocol';
+const PART_IDS: Part[] = ['tenders', 'quotes', 'leads', 'found', 'joint', 'counter', 'papers', 'protocol'];
 const jumpTo = (p: Part) => document.getElementById(`cm-${p}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
 
 export function CommercialView({ openTenderId }: { openTenderId?: string } = {}) {
@@ -142,6 +143,7 @@ export function CommercialView({ openTenderId }: { openTenderId?: string } = {})
             ['found', 'Tenders and quotations found'],
             ...(joint ? ([['joint', 'Joint tenders']] as [Part, string][]) : []),
             ['counter', 'Tender counter'],
+            ['papers', 'Company papers'],
             ['protocol', 'Tender protocol'],
           ] as [Part, string][]
         ).map(([k, label]) => (
@@ -571,7 +573,7 @@ function TenderDrawer({
 }
 
 function QuoteDrawer({ q, can, tenderTitle, onClose }: { q: Quotation; can: Commercial['can']; tenderTitle?: string; onClose: () => void }) {
-  const { me } = useApp();
+  const { me, go, canOpen } = useApp();
   const act = useAction();
   const [note, setNote] = useState('');
   const run = async (action: QuotationAction) => {
@@ -727,7 +729,17 @@ function QuoteDrawer({ q, can, tenderTitle, onClose }: { q: Quotation; can: Comm
       ))}
       {ownQuote && q.status === 'awaiting_approval' && <p className="muted small">You prepared this quotation, so another person must approve it.</p>}
       {q.status === 'awaiting_approval' && !can.approve && <p className="muted small">Waiting for the Company Manager.</p>}
-      {q.status === 'accepted' && <p className="muted small">Next: the signed contract and client onboarding (Wave 2).</p>}
+      {/* P177b (COM-3): an accepted quotation goes on to its signed contract and mobilisation on Contracts. */}
+      {q.status === 'accepted' && (
+        <p className="muted small">
+          Next: record the signed contract and start mobilisation.{' '}
+          {canOpen?.('contracts') && (
+            <button type="button" className="btn btn-sm" onClick={() => go({ view: 'contracts' })}>
+              Open Contracts
+            </button>
+          )}
+        </p>
+      )}
     </Drawer>
   );
 }

@@ -324,15 +324,6 @@ a {
 .btn-ghost {
   background: none;
 }
-.help-q {
-  border-color: transparent;
-  background: var(--fill);
-  color: var(--accent);
-}
-.help-q[aria-expanded='true'] {
-  background: var(--primary);
-  color: var(--on-primary);
-}
 /* Upload, Key in, Remove, Download on every screen: one grouped control, blue words. */
 .screen-tools {
   gap: 2px;

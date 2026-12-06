@@ -34,11 +34,11 @@ export function BoardPayPanel() {
     <section className="panel" data-board-pay>
       <div className="panel-head">
         <h3>Board pay</h3>
+        <Help className="muted small">
+          For the group board and top leaders. The company pays the EPF employee share instead of deducting it, and SOCSO is not taken unless it is switched on here. Only the Finance Director or the CEO changes this. A change starts from a wage month; a draft month made before the change must be recalculated.
+        </Help>
         <Chip tone={data.inForce.on ? 'ok' : 'neutral'}>{data.inForce.on ? 'On' : 'Off'}</Chip>
       </div>
-      <Help className="muted small" style={{ padding: '0 12px' }}>
-        For the group board and top leaders. The company pays the EPF employee share instead of deducting it, and SOCSO is not taken unless it is switched on here. Only the Finance Director or the CEO changes this. A change starts from a wage month; a draft month made before the change must be recalculated.
-      </Help>
       <p className="small" style={{ padding: '0 12px' }} data-board-pay-summary>
         In force for {data.month}: {data.summary}.
         {data.startFrom > data.month ? ` Staff pay for ${data.month} is already sent for approval or paid, so a change starts from ${data.startFrom}.` : ''}

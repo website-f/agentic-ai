@@ -71,8 +71,10 @@ const PNG = Buffer.from('89504e470d0a1a0a0000000d4948445200000001000000010806000
       }
       step('a purchase ready to send was found', found);
       await p.getByRole('tab', { name: 'Suppliers' }).click().catch(() => {}); await p.waitForTimeout(600);
-      for (const q of await p.locator('.help-q').all()) if ((await q.getAttribute('aria-expanded')) === 'false') await q.click().catch(() => {});
-      step('suppliers say one group list', (await p.locator('body').innerText()).includes('New suppliers go on one group list'));
+      // P177b: a ? opens one explanation card at a time (it closes when another opens), so read each in turn.
+      let helpText = await p.locator('body').innerText();
+      for (const q of await p.locator('.help-q').all()) if (await q.isVisible()) { await q.click().catch(() => {}); await p.waitForTimeout(150); helpText += await p.locator('body').innerText(); await p.keyboard.press('Escape'); }
+      step('suppliers say one group list', helpText.includes('New suppliers go on one group list'));
       // D4: the Inventory Manager links a store item to a serial item type.
       await first('u-proc-manager'); await nav(['Procurement']);
       await p.getByRole('tab', { name: 'Store' }).click(); await p.waitForTimeout(800);

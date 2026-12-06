@@ -18,6 +18,7 @@ import { useLang } from './i18n';
 import { Drawer, ErrorNotice, Loading, useAction, useLoad, useToast } from './ui';
 import { GuideCardView } from './views/GuideCard';
 import { RecordButton, useRecordKinds } from './views/RecordForm';
+import { arrivalTool, selfServiceNow } from './empty-start';
 
 // Upload reads files and runs the import (views/ScreenUpload.tsx); it loads only when someone presses Upload.
 const ScreenUpload = lazy(() => import('./views/ScreenUpload'));
@@ -38,7 +39,7 @@ const ScreenWorkflows = lazy(() => import('./sop/WorkflowGuide').then((m) => ({ 
 type Tool = 'guide' | 'upload' | 'keyin' | 'remove' | 'download';
 
 const L = {
-  guide: { ms: '? Cara guna', en: '? How to use' },
+  guide: { ms: 'Cara guna', en: 'How to use' },
   remove: { ms: 'Padam', en: 'Remove' },
   // P176 (Fitri: "i cant see the button to add existing data"): the words say what they are for.
   upload: { ms: 'Muat naik data sedia ada', en: 'Upload existing data' },
@@ -128,7 +129,39 @@ export function ScreenTools({ screen, label, contentRef }: { screen: string; lab
   const { lang } = useLang();
   const tr = (x: { ms: string; en: string }) => (lang === 'en' ? x.en : lang === 'ms' ? x.ms : `${x.ms} / ${x.en}`);
   const [open, setOpen] = useState<{ tool: Tool; tab: string } | null>(null);
+  // P177b: an empty record list's "Upload existing data" and "+ Add a record" (empty-start.tsx) open these same tools.
+  useEffect(() => {
+    const on = (e: Event) => {
+      const tool = (e as CustomEvent<Tool>).detail;
+      if (tool === 'guide' || tool === 'upload' || tool === 'keyin') setOpen({ tool, tab: openTabName(contentRef.current) });
+    };
+    window.addEventListener('prima:screen-tool', on);
+    // Asked for on the way here (Home's "Bring in your existing lists"): open it once the screen has drawn.
+    const asked = arrivalTool();
+    const t = asked
+      ? window.setTimeout(() => {
+          arrivalTool(true);
+          setOpen({ tool: asked, tab: openTabName(contentRef.current) });
+        }, 400)
+      : 0;
+    return () => {
+      window.removeEventListener('prima:screen-tool', on);
+      window.clearTimeout(t);
+    };
+  }, [contentRef]);
+  // P177b (coordinator, 7 Dec 2026: a staff member signing their own ethics declaration saw "Upload existing data / + Add
+  // a record / Remove"): on a person's own screen, someone who keeps none of its records sees only "How to use" and
+  // "Download". The screen says so itself when it shows only the person's own part (SelfServiceScreen, empty-start.tsx).
+  const [selfSignal, setSelfSignal] = useState(selfServiceNow);
+  useEffect(() => {
+    const on = (e: Event) => setSelfSignal(!!(e as CustomEvent<boolean>).detail);
+    window.addEventListener('prima:self-service', on);
+    setSelfSignal(selfServiceNow());
+    return () => window.removeEventListener('prima:self-service', on);
+  }, [screen]);
+  const keptKinds = useRecordKinds();
   const tools = SCREEN_TOOLS[screen];
+  const selfOnly = !!tools && (!!tools.self || selfSignal) && !(tools.records ?? []).some((k) => keptKinds.has(k));
   // Guards and site devices keep their short phone screens; integrations have no screens.
   if (!tools || tools.none || me.user.integration || me.user.role === 'guard' || me.user.role === 'site_device') return null;
   const show = (tool: Tool) => setOpen({ tool, tab: openTabName(contentRef.current) });
@@ -136,8 +169,14 @@ export function ScreenTools({ screen, label, contentRef }: { screen: string; lab
   // as visible buttons (P176, Fitri: "i cant see the button to add existing data"; the screen guides point at them).
   return (
     <div className="screen-tools" data-screen-tools="" role="toolbar" aria-label={tr({ ms: 'Alat skrin', en: 'Screen tools' })}>
-      {(['guide', 'upload', 'keyin', 'remove', 'download'] as const).map((t) => (
+      {(selfOnly ? (['guide', 'download'] as const) : (['guide', 'upload', 'keyin', 'remove', 'download'] as const)).map((t) => (
         <button key={t} className="btn btn-sm" data-tool={t} onClick={() => show(t)}>
+          {/* P177b: the same round ? as every explanation, so "How to use" lines up with the head's own buttons. */}
+          {t === 'guide' && (
+            <span className="help-q-mark tool-q" aria-hidden="true">
+              ?
+            </span>
+          )}
           {tr(L[t])}
         </button>
       ))}

@@ -97,12 +97,52 @@ async function pdf(op: string, id: string) {
   return p;
 }
 
-export function InventoryPanel({ items = [] }: { items?: { id: string; label: string }[] }) {
+/**
+ * `chargesOnly` (P177b, workflow PUR-6): HR reviews damage and loss charges from the item register, since HR has no
+ * Procurement screen; it shows only the charges list and HR's review form (the server checks HR again).
+ */
+export function InventoryPanel({ items = [], chargesOnly }: { items?: { id: string; label: string }[]; chargesOnly?: boolean }) {
   const { data, error } = useLoad(() => api.inventoryAct('board', {}) as Promise<Board>, []);
   const act = useAction();
   if (error) return null;
-  if (!data) return <Loading what="inventory control" />;
+  if (!data) return chargesOnly ? null : <Loading what="inventory control" />;
   const k = data.kpi;
+  if (chargesOnly)
+    return data.can.hr ? (
+      <section className="panel">
+        <div className="panel-head">
+          <h3>Damage and loss charges to review (HR)</h3>
+        </div>
+        <p className="muted small">{data.settings.legalFlag}</p>
+        {data.charges.length === 0 ? (
+          <p className="muted small">No charge waits for HR.</p>
+        ) : (
+          <DataTable
+            label="Damage and loss charges"
+            stateKey="items.hr-charges"
+            rows={data.charges}
+            rowKey={(c) => c.id}
+            columns={CHARGE_COLUMNS}
+            filters={CHARGE_FILTERS}
+            searchText={(c) => c.staffNo}
+            phoneFacts={5}
+            rowDetail={(c) =>
+              c.status === 'due' || c.status === 'waiting_price' ? (
+                <div data-no-row-click style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'flex-start' }}>
+                  <OpForm
+                    title="HR review: keep, reduce, spread or cancel"
+                    op="chargeHr"
+                    send={send('chargeHr')}
+                    fixed={{ id: c.id }}
+                    fields={[{ k: 'decision', l: 'Decision', t: 'select', o: ['keep', 'reduce', 'spread', 'cancel'] }, { k: 'amount', l: 'Reduced amount (RM)', t: 'number' }, { k: 'months', l: 'Months (spread)', t: 'number' }, { k: 'note', l: 'Reason' }]}
+                  />
+                </div>
+              ) : null
+            }
+          />
+        )}
+      </section>
+    ) : null;
   return (
     <StoreItems.Provider value={items}>
     <section className="panel">

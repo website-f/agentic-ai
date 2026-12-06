@@ -2,6 +2,7 @@ import { Help } from '../help';
 import { Named } from '../named';
 import { useState } from 'react';
 import { api } from '../api';
+import { useApp, type ViewName } from '../App';
 import { useLang } from '../i18n';
 import { Chip, ErrorNotice, Kpi, Loading, dateTimeLabel, useLoad } from '../ui';
 import { Kpis } from '../kpis';
@@ -11,6 +12,16 @@ import { Kpis } from '../kpis';
  * while data collection runs (to about 18 January 2027). Each line names the record by its number only and says how to
  * fix it; the person corrects the record in its usual form and the line goes away by itself. No AI, nothing changed here.
  */
+/** P177b (workflow ALL-11): where each kind of record is corrected, first one this person can open. */
+const FIX_IN: Record<string, { view: ViewName; en: string; bm: string }[]> = {
+  staff: [
+    { view: 'people', en: 'Open People', bm: 'Buka Orang' },
+    { view: 'hr', en: 'Open HR', bm: 'Buka HR' },
+  ],
+  site: [{ view: 'sites', en: 'Open Sites', bm: 'Buka Tapak' }],
+  contract: [{ view: 'contracts', en: 'Open Contracts', bm: 'Buka Kontrak' }],
+};
+
 const AREAS = [
   { id: '', bm: 'Semua', en: 'All' },
   { id: 'staff', bm: 'Staf', en: 'Staff' },
@@ -20,6 +31,7 @@ const AREAS = [
 
 export function DataCleanupView() {
   const { lang } = useLang();
+  const { go, canOpen } = useApp();
   const en = lang === 'en';
   const [area, setArea] = useState('');
   const [companyId, setCompanyId] = useState('');
@@ -80,6 +92,16 @@ export function DataCleanupView() {
           <p className="small">
             <strong>{en ? 'How to fix:' : 'Cara betulkan:'}</strong> {r.fix}
           </p>
+          {(() => {
+            const to = (FIX_IN[r.area] ?? []).find((x) => canOpen?.(x.view));
+            return to ? (
+              <div>
+                <button type="button" className="btn btn-sm" onClick={() => go({ view: to.view })}>
+                  {en ? to.en : to.bm}
+                </button>
+              </div>
+            ) : null;
+          })()}
           <ul className="small dc-list" aria-label={r.rule}>
             {data.findings
               .filter((f) => f.rule === r.rule)

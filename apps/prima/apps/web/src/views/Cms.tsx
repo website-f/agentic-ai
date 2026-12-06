@@ -65,8 +65,8 @@ const TABS: { id: Tab; label: string }[] = [
   { id: "staff", label: "Staff" },
   { id: "commissioning", label: "Commissioning" },
 ];
-// P121: the sections a link may open (#cms/roster); every CMS screen user sees every tab.
-const LINK_TABS: readonly Tab[] = ['now', 'emergencies', 'devices', 'sites', 'phones', 'guardphones', 'roster', 'settings', 'duties', 'staff', 'commissioning'];
+// P121: the sections a link may open (#cms/roster); every CMS screen user sees every tab. P177b: Officer visits too (SO-15).
+const LINK_TABS: readonly Tab[] = ['now', 'emergencies', 'devices', 'sites', 'visits', 'phones', 'guardphones', 'roster', 'settings', 'duties', 'staff', 'commissioning'];
 
 const POST: Record<Cms["staff"][number]["posts"][number], string> = {
   HEAD_CONTROL: "Head Control",

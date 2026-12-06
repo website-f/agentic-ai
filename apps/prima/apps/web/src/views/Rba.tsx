@@ -1,4 +1,5 @@
 import { Select } from '../SearchSelect';
+import { SelfServiceScreen } from '../empty-start';
 import { Named } from '../named';
 import { useState } from 'react';
 import { api, type EthicsBoard, type RbaBoard, type RbaTraceBoard, type WorkerFilesBoard } from '../api';
@@ -52,6 +53,8 @@ export function RbaView() {
           <span style={{ alignSelf: 'flex-start' }}><SopHelp id="gov-rba-ethics" /></span>
         </div>
         <EthicsTab companyId={null} />
+        {/* P177b: only the person's own declaration here, so the screen toolbar keeps How to use and Download. */}
+        <SelfServiceScreen />
       </div>
     );
   if (!board.data)

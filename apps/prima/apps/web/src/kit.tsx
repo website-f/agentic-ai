@@ -10,17 +10,43 @@
  *   Empty        nothing to show, with what to do next
  *   Split        a list on the left, the chosen item on the right (stacks on phones)
  */
-import { Children, useEffect, useState, type CSSProperties, type ReactNode } from 'react';
+import { Children, isValidElement, useContext, useEffect, useState, type CSSProperties, type ReactNode } from 'react';
+import { Ctx } from './App';
+import { Help } from './help';
+import { NAV_INFO } from './nav-catalog';
+
+/**
+ * P177b: a ? given to a head as one of its children (or as a card's first child) sits beside the title, not on a row of
+ * its own under everything else.
+ */
+function splitHelp(children: ReactNode, firstOnly = false): [ReactNode[], ReactNode[]] {
+  const all = Children.toArray(children);
+  const isHelp = (c: ReactNode) => isValidElement(c) && c.type === Help;
+  if (firstOnly) return all.length > 1 && isHelp(all[0]) ? [[all[0]], all.slice(1)] : [[], all];
+  return [all.filter(isHelp), all.filter((c) => !isHelp(c))];
+}
 
 export function PageHead({ title, sub, actions, children }: { title: ReactNode; sub?: ReactNode; actions?: ReactNode; children?: ReactNode }) {
+  const [helps, more] = splitHelp(children);
+  // P177b ("let the user know what to do"): a head with no line of its own says what the screen is for, in the menu's
+  // own words for that screen (nav-catalog.ts), so every screen opens with one plain line.
+  const view = useContext(Ctx)?.route?.view;
+  if (!sub && !more.length && view) sub = NAV_INFO[view]?.blurb;
   return (
     <header className="k-head">
       <div className="k-head-text">
-        <h1>{title}</h1>
+        {helps.length ? (
+          <div className="k-head-title">
+            <h1>{title}</h1>
+            {helps}
+          </div>
+        ) : (
+          <h1>{title}</h1>
+        )}
         {sub && <HeadSub sub={sub} />}
       </div>
       {actions && <div className="k-head-actions">{actions}</div>}
-      {children && <div className="k-head-more">{children}</div>}
+      {more.length > 0 && <div className="k-head-more">{more}</div>}
     </header>
   );
 }
@@ -155,18 +181,19 @@ export function Card({ title, sub, actions, footer, children, flush, id }: {
   flush?: boolean;
   id?: string;
 }) {
+  const [helps, body] = title ? splitHelp(children, true) : [[], children];
   return (
     <section className="k-card" id={id}>
       {(title || actions) && (
         <div className="k-card-head">
           <div className="k-card-title">
-            {title && <h2>{title}</h2>}
+            {title && (helps.length ? <div className="k-card-title-row"><h2>{title}</h2>{helps}</div> : <h2>{title}</h2>)}
             {sub && <p>{sub}</p>}
           </div>
           {actions && <div className="k-card-actions">{actions}</div>}
         </div>
       )}
-      <div className={flush ? 'k-card-body k-flush' : 'k-card-body'}>{children}</div>
+      <div className={flush ? 'k-card-body k-flush' : 'k-card-body'}>{body}</div>
       {footer && <div className="k-card-foot">{footer}</div>}
     </section>
   );

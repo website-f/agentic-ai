@@ -51,7 +51,8 @@ import { ItemsAddBar, mayAddTypes, mayRegister, type ItemAddIntent } from './Add
 import { SmartImport } from './SmartImport';
 import { TypeCard, TypeLabelPrint, TypeLabelsPicker } from './TypeLabels';
 import '../../styles/items.css';
-import { useRouteTab } from '../../App';
+import { useApp, useRouteTab } from '../../App';
+import { InventoryPanel } from '../Inventory';
 import { SopHelp } from '../../sop/SopHelp';
 
 type Tab = 'home' | 'find' | 'catalogue' | 'stock' | 'labels' | 'moves' | 'site' | 'counts' | 'cases' | 'care' | 'uniforms' | 'reports' | 'finance' | 'mine';
@@ -59,6 +60,9 @@ type Tab = 'home' | 'find' | 'catalogue' | 'stock' | 'labels' | 'moves' | 'site'
 const ALL_TABS: Tab[] = ['home', 'find', 'catalogue', 'stock', 'labels', 'moves', 'site', 'counts', 'cases', 'care', 'uniforms', 'reports', 'finance', 'mine'];
 
 export function ItemsView() {
+  const { me } = useApp();
+  // P177b (workflow PUR-6): HR reviews damage and loss charges here; HR has no Procurement screen.
+  const hrReviews = me.user.role === 'pwvsb_officer' && (me.user.department === 'hr' || me.user.leadership === 'cos' || me.user.leadership === 'deputy_cos');
   const { data, error } = useLoad(() => api.itemBoard(), []);
   // P121: a link may choose the tab ('#items/mine'); 'auto' is the old first screen (Overview, or My items for someone with no role).
   const [routeTab, setTab] = useRouteTab<Tab | 'auto'>('auto', ALL_TABS);
@@ -184,6 +188,7 @@ export function ItemsView() {
           {data.armsNote} {data.sqlConnection.note}
         </p>
       )}
+      {hrReviews && <InventoryPanel chargesOnly />}
       {importing && <SmartImport data={data} onClose={() => setImporting(false)} />}
       {typeOpen && <TypeCard data={data} skuId={typeOpen} onClose={() => setTypeOpen(null)} onPrint={(ids) => (setTypeOpen(null), setPrintTypes(ids))} />}
       {printTypes && <TypeLabelPrint data={data} skuIds={printTypes} onClose={() => setPrintTypes(null)} />}

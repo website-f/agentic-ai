@@ -47,10 +47,10 @@ function OpeningBalances({ companyId }: { companyId: string }) {
     <section className="panel" style={{ width: '100%' }}>
       <div className="panel-head">
         <h3>Opening balances (before Prima)</h3>
+        <Help className="muted small">
+          Leave already taken this year and pay to date before Prima. A second HR person checks each one; only then does it count in leave left and the EA form.
+        </Help>
       </div>
-      <Help className="muted small" style={{ padding: '0 12px' }}>
-        Leave already taken this year and pay to date before Prima. A second HR person checks each one; only then does it count in leave left and the EA form.
-      </Help>
       <ErrorNotice error={act.error ?? v.error} />
       <div style={{ padding: 12, display: 'grid', gap: 6 }}>
         <label className="field">

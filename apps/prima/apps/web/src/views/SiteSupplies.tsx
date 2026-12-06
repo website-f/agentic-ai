@@ -192,15 +192,15 @@ export function SiteSuppliesPanel({ canAsk, hideIfNothing }: { canAsk?: boolean;
     <section className="panel">
       <div className="panel-head">
         <h3>Permohonan Pesanan Barang (bekalan tapak)</h3>
+        <Help className="muted small">
+          Langkah: OM minta (untuk penyelia atau peronda) · semakan awal (Nepal) · OGM sahkan · stor semak stok · Perolehan putuskan keluar atau beli · stor keluarkan · tapak terima dan kira. Uniform tambahan dibayar dengan resit, bukan dari gaji. Kerosakan atau kehilangan kerana kecuaian atau salah guna (diputuskan pengurus) dicaj pada gaji berikutnya dan disemak HR.
+        </Help>
         <span className="muted small">
           {Object.entries(data.byStep)
             .map(([k, v]) => `${data.labels[k]} ${v}`)
             .join(' · ') || 'Tiada permohonan terbuka'}
         </span>
       </div>
-      <Help className="muted small">
-        Langkah: OM minta (untuk penyelia atau peronda) · semakan awal (Nepal) · OGM sahkan · stor semak stok · Perolehan putuskan keluar atau beli · stor keluarkan · tapak terima dan kira. Uniform tambahan dibayar dengan resit, bukan dari gaji. Kerosakan atau kehilangan kerana kecuaian atau salah guna (diputuskan pengurus) dicaj pada gaji berikutnya dan disemak HR.
-      </Help>
       {data.channels.length > 1 && <p className="muted small">Tempoh peralihan: borang kertas, e-mel dan SharePoint masih dihantar juga. Prima sahaja bermula {data.settings.primaOnlyFrom ?? '(tarikh belum ditetapkan)'}.</p>}
       {(canAsk || data.canStart) && <NewRequest />}
       {data.canSet && (

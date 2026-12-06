@@ -8,6 +8,8 @@
 //  - fuelCard: a fuel or subsidy card kept for a vehicle (addVehicleCard: Transport; only the last 4 digits are kept).
 //  - cmsDevice: a device at a site for CMS readiness (saveCmsReadinessDevice: whoever records that site's readiness).
 //  - siteKitItem: a line of a site's fittings plan (saveSiteKit: the OM who manages the site).
+//  - hostelStay (P177b, Fitri 7 Dec 2026: "if no data then we can import the data"): who sleeps at which hostel, from the
+//    old hostel lists (addStay: FWM, or the office of the company that owns or rents the hostel).
 //
 // Not here, on purpose: guard loans and advances (each is a live request the Chief of Staff and the CEO approve and
 // Finance pays out; a history row would skip that), foreign worker paper renewals (the copy must be attached), worker
@@ -28,8 +30,8 @@ import type { Store } from './store';
 import type { CmsDeviceKind, CmsReadinessValue, CredentialType, FuelType, Id, IsoDate, User } from './types';
 import type { ImportSpec } from './org-import';
 
-export type P91ImportKind = 'staffTraining' | 'guardPaper' | 'fuelCard' | 'cmsDevice' | 'siteKitItem';
-export const P91_IMPORT_KINDS: readonly P91ImportKind[] = Object.freeze(['staffTraining', 'guardPaper', 'fuelCard', 'cmsDevice', 'siteKitItem'] as P91ImportKind[]);
+export type P91ImportKind = 'staffTraining' | 'guardPaper' | 'fuelCard' | 'cmsDevice' | 'siteKitItem' | 'hostelStay';
+export const P91_IMPORT_KINDS: readonly P91ImportKind[] = Object.freeze(['staffTraining', 'guardPaper', 'fuelCard', 'cmsDevice', 'siteKitItem', 'hostelStay'] as P91ImportKind[]);
 export const isP91Kind = (k: string): k is P91ImportKind => (P91_IMPORT_KINDS as readonly string[]).includes(k);
 
 /** The screen's own add calls the P91 kinds use (PrimaService has them all). */
@@ -55,6 +57,8 @@ export interface P91ImportSaver {
     siteId: Id,
     item: { name: string; category: SiteKitCategory; required: number; owner: SiteKitOwner; note: string; atEnd: 'take_back' | 'hand_over'; handOverRef: string },
   ): Promise<{ id: Id }>;
+  /** P177b: the Hostels screen's own "add a resident" (fw-moves.ts addStay), with its own permission check. */
+  readonly fwMoves: { addStay(user: User, input: { hostelId: Id; personId: Id; from: IsoDate; room?: string | null }): Promise<{ id: Id }> };
 }
 
 const GUARD_PAPERS: CredentialType[] = ['KDN_GUARD_CARD', 'KDN_VETTING', 'CSG_TRAINING', 'TNG_TRAINING'];
@@ -261,6 +265,28 @@ export const P91_IMPORTS: Record<P91ImportKind, ImportSpec> = {
       { key: 'note', label: 'Note', type: 'text', words: ['note', 'catatan', 'remark', 'remarks'] },
     ],
   },
+  hostelStay: {
+    kind: 'hostelStay' as never,
+    label: 'Hostel resident',
+    table: 'hostelStays',
+    companyScoped: false,
+    keptBy: 'FWM, or the office of the company that owns or rents the hostel',
+    screen: 'Hostels',
+    note: 'Each row places a foreign worker already in Prima at a hostel from a date, as FWM adds a resident by hand. An open stay at another hostel ends the day before. A worker already staying at that hostel is not added twice.',
+    fields: [
+      ...whoFields('worker'),
+      {
+        key: 'hostel',
+        label: 'Hostel',
+        type: 'text',
+        required: true,
+        help: 'The hostel name as in Prima.',
+        words: ['hostel', 'asrama', 'nama hostel', 'nama asrama', 'accommodation', 'penginapan', 'rumah', 'premis'],
+      },
+      { key: 'from', label: 'Staying from', type: 'date', required: true, words: ['from', 'since', 'date in', 'check in', 'tarikh masuk', 'masuk', 'dari', 'mula', 'tarikh'] },
+      { key: 'room', label: 'Room', type: 'text', words: ['room', 'bilik', 'no bilik', 'room no', 'unit'] },
+    ],
+  },
 };
 
 type PersonRow = { id: Id; companyId: Id; staffNo: string; name: string; role: string; idMasked?: string; status?: string };
@@ -395,6 +421,19 @@ export class OpsImportRows {
       });
       return site.id;
     }
+    if (kind === 'hostelStay') {
+      const p = await this.person(v, false);
+      const want = normHeader(s(v.hostel));
+      if (!want) fail('Give the hostel name.');
+      const hostels = (await this.store.list('hostels', {})) as unknown as { id: Id; companyId: Id; name: string }[];
+      let hit = hostels.filter((h) => h.id === s(v.hostel) || normHeader(h.name) === want);
+      if (hit.length > 1) hit = hit.filter((h) => h.companyId === p.companyId);
+      if (hit.length !== 1) fail(hit.length ? `Hostel "${s(v.hostel).slice(0, 60)}" matches more than one hostel.` : `Hostel "${s(v.hostel).slice(0, 60)}" is not a hostel in Prima. Add the hostel first.`);
+      const stays = (await this.store.list('hostelStays', { companyId: [hit[0].companyId] })) as unknown as { personId: Id; hostelId: Id; to: IsoDate | null }[];
+      if (stays.some((x) => x.personId === p.id && x.hostelId === hit[0].id && !x.to)) fail(`${p.staffNo} already stays at ${hit[0].name} in Prima.`);
+      const r = await this.saver.fwMoves.addStay(user, { hostelId: hit[0].id, personId: p.id, from: s(v.from), room: s(v.room) || null });
+      return r.id;
+    }
     // siteKitItem
     const site = await this.site(v);
     const r = await this.saver.importSiteKitItem(user, site.id, {
@@ -462,5 +501,8 @@ export function p91MayImport(user: User, kind: P91ImportKind): boolean {
       return ['company_manager', 'admin_exec', 'supervisor'].includes(user.role) || (user.role === 'pwvsb_officer' && user.department === 'arms_control') || (ops && (user.opsTier === 'om' || user.opsTier === 'regional')) || user.opsTier === 'ceo';
     case 'siteKitItem':
       return ops && ['om', 'regional', 'ogm'].includes(user.opsTier ?? '');
+    case 'hostelStay':
+      // As fwHostelRole (fw-moves.ts) gives 'fwm' or 'company': the people addStay lets record who sleeps where.
+      return (user.department === 'fwm' && user.fwmRole !== 'despatch') || user.role === 'company_manager' || user.role === 'admin_exec';
   }
 }

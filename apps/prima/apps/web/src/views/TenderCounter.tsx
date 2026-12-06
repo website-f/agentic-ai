@@ -52,6 +52,10 @@ export function TenderCounterPanel({ companyId }: { companyId?: string }) {
             ? "Tender and quotation counter"
             : "Tender and quotation counter, every company"}
         </h3>
+        <Help className="muted small">
+          Entered = bid lodged with the slip. Won and accepted are counted in the
+          six months the result was recorded. Counts only, not a ranking.
+        </Help>
         <Named label="Six-month period"><Select
           value={h}
           onChange={(e) => setHalf(Number(e.target.value))}
@@ -64,10 +68,6 @@ export function TenderCounterPanel({ companyId }: { companyId?: string }) {
           ))}
         </Select></Named>
       </div>
-      <Help className="muted small" style={{ margin: "0 0 8px" }}>
-        Entered = bid lodged with the slip. Won and accepted are counted in the
-        six months the result was recorded. Counts only, not a ranking.
-      </Help>
       {companyId ? (
         <CompanyDetail row={rows[0]} data={data} h={h} />
       ) : (

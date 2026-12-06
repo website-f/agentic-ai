@@ -90,14 +90,14 @@ function WithholdingTax({ v, co }: { v: FinControls; co: Co }) {
     <section className="panel">
       <div className="panel-head">
         <h3>Withholding tax (payments to non-residents)</h3>
+        <Help className="muted small fin-intro">
+          When the company pays a non-resident for services, royalty, interest or a contract, tax is withheld and paid to LHDN within one month. Prima works out
+          the tax and the due day; late payment adds 10%.
+        </Help>
         <button className="btn btn-sm" onClick={() => setAdding(!adding)}>
           {adding ? 'Close' : 'Add'}
         </button>
       </div>
-      <Help className="muted small fin-intro">
-        When the company pays a non-resident for services, royalty, interest or a contract, tax is withheld and paid to LHDN within one month. Prima works out
-        the tax and the due day; late payment adds 10%.
-      </Help>
       <ErrorNotice error={act.error} />
       {adding && (
         <div className="fin-pad">
@@ -287,14 +287,14 @@ function Schedules({ v }: { v: FinControls }) {
     <section className="panel">
       <div className="panel-head">
         <h3>Prepayments and accruals</h3>
+        <Help className="muted small fin-intro">
+          A cost paid for many months (insurance, licence, rent ahead) or a cost not yet billed. Prima spreads it month by month; post each month&apos;s journal
+          in SQL Account and type its number here. A month not posted keeps the close open.
+        </Help>
         <button className="btn btn-sm" onClick={() => setAdding(!adding)}>
           {adding ? 'Close' : 'Add'}
         </button>
       </div>
-      <Help className="muted small fin-intro">
-        A cost paid for many months (insurance, licence, rent ahead) or a cost not yet billed. Prima spreads it month by month; post each month&apos;s journal
-        in SQL Account and type its number here. A month not posted keeps the close open.
-      </Help>
       <ErrorNotice error={act.error} />
       {adding && (
         <div className="fin-pad">
@@ -633,14 +633,14 @@ function AuditorRequests({ v }: { v: FinControls }) {
     <section className="panel">
       <div className="panel-head">
         <h3>Auditor requests</h3>
+        <Help className="muted small fin-intro">
+          Paste the auditor&apos;s list, one item per line, and choose who prepares it. Each item shows on that person&apos;s home until it is sent. {open.length}{' '}
+          open, {ye.audit.length - open.length} sent.
+        </Help>
         <button className="btn btn-sm" onClick={() => setAdding(!adding)}>
           {adding ? 'Close' : 'Add'}
         </button>
       </div>
-      <Help className="muted small fin-intro">
-        Paste the auditor&apos;s list, one item per line, and choose who prepares it. Each item shows on that person&apos;s home until it is sent. {open.length}{' '}
-        open, {ye.audit.length - open.length} sent.
-      </Help>
       <ErrorNotice error={act.error} />
       {adding && (
         <div className="fin-pad">

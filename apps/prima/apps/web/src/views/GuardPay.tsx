@@ -108,9 +108,9 @@ function SharedOfficers() {
     <section className="panel" data-shared-officers data-anchor="shared-officers">
       <div className="panel-head">
         <h3>Shared patrol officers</h3>
+        <Help className="muted small">The home company pays the officer. Each other company owes its share, split by its guards under the officer that month.</Help>
         <Named label="Month"><input className="input" type="month" style={{ maxWidth: 170 }} aria-label="Shared officers month" value={data.period} onChange={(e) => setPeriod(e.target.value || null)} /></Named>
       </div>
-      <Help className="muted small">The home company pays the officer. Each other company owes its share, split by its guards under the officer that month.</Help>
       <div className="list">
         {data.officers.map((o) => (
           <div key={o.userId} className="list-item" style={{ flexDirection: "column", alignItems: "stretch", gap: 4 }}>
@@ -824,11 +824,11 @@ function Holidays({ data, onChanged }: { data: GuardPayRunView; onChanged: () =>
       <section className="panel">
         <div className="panel-head">
           <h3>Public holidays in {monthLabel(run.period)}</h3>
+          <Help className="muted small">
+            From the guard public holiday lists the Operations Director or the OGM set for the year (each site's state, else
+            the whole company). Staff holidays are separate. Change the list under Site man-hours, Public holidays, then recalculate.
+          </Help>
         </div>
-        <Help className="muted small">
-          From the guard public holiday lists the Operations Director or the OGM set for the year (each site's state, else
-          the whole company). Staff holidays are separate. Change the list under Site man-hours, Public holidays, then recalculate.
-        </Help>
         {dates.length ? (
           <div className="list">
             {dates.map((d) => (
@@ -1762,11 +1762,11 @@ function ConsentLetters() {
     <section className="panel">
       <div className="panel-head">
         <h3>Consent letters waiting for the COO</h3>
+        <Help className="muted small">
+          A guard paid into an immediate relative's or close friend's account needs a written consent letter stamped by a Commissioner for Oaths
+          (Pesuruhjaya Sumpah), approved by the COO. Until then the guard cannot be paid into that account.
+        </Help>
       </div>
-      <Help className="muted small">
-        A guard paid into an immediate relative's or close friend's account needs a written consent letter stamped by a Commissioner for Oaths
-        (Pesuruhjaya Sumpah), approved by the COO. Until then the guard cannot be paid into that account.
-      </Help>
       <div className="list">
         {data.map((c) => (
           <div key={c.personId} className="list-item" style={{ flexWrap: "wrap", gap: 6 }}>

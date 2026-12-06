@@ -2,6 +2,7 @@ import { useMemo, useState, type ReactNode } from 'react';
 import { DataTable, useTableState, type DtColumn, type DtFilter } from '../DataTable';
 import { ClockCountdownIcon, QuestionIcon, SealCheckIcon, WarningOctagonIcon } from '@phosphor-icons/react';
 import { api } from '../api';
+import { useApp } from '../App';
 import { Empty, PageHead, Stat, Stats } from '../kit';
 import { Chip, ErrorNotice, ExpiryChip, Loading, dateLabel, useLoad } from '../ui';
 import { RecordButton } from './RecordForm';
@@ -84,6 +85,7 @@ const LICENCE_FILTERS: DtFilter<Licence>[] = [
 ];
 
 export function ComplianceView() {
+  const { go, canOpen } = useApp();
   const { data, error } = useLoad(() => api.compliance(), []);
   const [show, setShow] = useState<'problems' | 'all'>('problems');
   const table = useTableState('gov.compliance.licences');
@@ -128,6 +130,12 @@ export function ComplianceView() {
               </button>
             </div>
             <SopHelp id="gov-licence-record" />
+            {/* P177b (workflows CA-1, CA-6): a licence is renewed step by step, and the KDN renewal run, on Renewals. */}
+            {canOpen?.('renewals') && (
+              <button type="button" className="btn" onClick={() => go({ view: 'renewals' })}>
+                Renew on Renewals
+              </button>
+            )}
             <ImportButton kind="licence" />
             <RecordButton kind="licence" primary label="Add licence" />
           </>

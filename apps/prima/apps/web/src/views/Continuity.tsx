@@ -4,6 +4,7 @@ import { SopHelp } from '../sop/SopHelp';
 import { ArrowsClockwiseIcon, ClipboardTextIcon, HardDrivesIcon, PlusIcon, QuestionIcon, WarningOctagonIcon } from '@phosphor-icons/react';
 import { api, type BcmBoard } from '../api';
 import { Card, Empty, PageHead, Stat, Stats } from '../kit';
+import { EmptyStart } from '../empty-start';
 import { Chip, Drawer, ErrorNotice, Loading, dateLabel, dateTimeLabel, useAction, useLoad } from '../ui';
 import { ImportButton } from './ImportDrawer';
 import '../styles/gov.css';
@@ -89,7 +90,7 @@ export function ContinuityView() {
         <div className="gv-stack">
           {!data.systems.length && (
             <Card>
-              <Empty title="No systems listed.">{it ? 'List each system to protect with "Add system", then record its backups and restore tests.' : undefined}</Empty>
+              <EmptyStart title="No systems listed.">{it ? 'List each system to protect with "Add system", then record its backups and restore tests.' : undefined}</EmptyStart>
             </Card>
           )}
           {data.systems.map((s) => (

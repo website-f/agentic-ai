@@ -515,11 +515,11 @@ function Findings({ data, prefill, clearPrefill }: { data: ActBoard; prefill: Pr
         </>
       }
     >
+      <Help>
+        Fix within {data.rule.dueDays.high} days for high, {data.rule.dueDays.medium} for medium and {data.rule.dueDays.low} for low. The Auditor checks every
+        fix; a high finding is closed only by the ACT Director. Enforcement follows up owners who are late.
+      </Help>
       <div className="gv-card-intro">
-        <Help>
-          Fix within {data.rule.dueDays.high} days for high, {data.rule.dueDays.medium} for medium and {data.rule.dueDays.low} for low. The Auditor checks every
-          fix; a high finding is closed only by the ACT Director. Enforcement follows up owners who are late.
-        </Help>
         {showForm && (
           <NewFinding
             key={JSON.stringify(prefill)}
@@ -1127,8 +1127,8 @@ function Improvements({ data }: { data: ActBoard }) {
         )
       }
     >
+      <Help>ACT finds the cause and leads the change. The COO or CEO approves, the owner carries out each step, and ACT records whether the benefit came.</Help>
       <div className="gv-card-intro">
-        <Help>ACT finds the cause and leads the change. The COO or CEO approves, the owner carries out each step, and ACT records whether the benefit came.</Help>
         {form && <NewImprovement data={data} onDone={() => setForm(false)} />}
       </div>
       <ActTable
@@ -1363,11 +1363,11 @@ function Work({ data }: { data: ActBoard }) {
         )
       }
     >
+      <Help>
+        Both teams cover every workflow. The ACT Director decides who does what: workflow audits, monthly report reviews and findings. The team&apos;s Auditor
+        records the work done; anything wrong becomes a finding.
+      </Help>
       <div className="gv-card-intro">
-        <Help>
-          Both teams cover every workflow. The ACT Director decides who does what: workflow audits, monthly report reviews and findings. The team&apos;s Auditor
-          records the work done; anything wrong becomes a finding.
-        </Help>
         {data.canAssign && <AssignWork data={data} />}
       </div>
       <ActTable
@@ -1607,12 +1607,12 @@ function Reports({ data }: { data: ActBoard }) {
         </div>
       }
     >
+      <Help>
+        Each department sends its monthly report once, through the Director Office report list; ACT reads it here, nothing is sent twice. ACT checks it is on
+        time, complete and true against the records in Prima. A department with no monthly report set is not green. Due on the {data.standardForm.dueDay}th of
+        the next month.
+      </Help>
       <div className="gv-card-intro">
-        <Help>
-          Each department sends its monthly report once, through the Director Office report list; ACT reads it here, nothing is sent twice. ACT checks it is on
-          time, complete and true against the records in Prima. A department with no monthly report set is not green. Due on the {data.standardForm.dueDay}th of
-          the next month.
-        </Help>
         {kind === 'department' && <Forms data={data} />}
       </div>
       {/* P107: the senders as a table (search, status and review filters); the review buttons stay on each row. */}
@@ -1809,13 +1809,11 @@ const unitLabel = (n: number, u: 'hours' | 'days') => `${n} ${u === 'hours' ? (n
 function Timing({ data }: { data: ActBoard }) {
   return (
     <Card title="Workflow timing" flush>
-      <div className="gv-card-intro">
-        <Help>
-          After ACT reviews a workflow, the ACT Director sets how often it is audited and the time each step may take, timed from when the work reaches the person.
-          The walk-through shows when each step falls due on a working day ({data.rule.workDay.start} to {data.rule.workDay.end}, Monday to Friday). Every{' '}
-          {data.rule.fieldCheckMonths} months ACT checks in the field what actually happens. A workflow with no timing or no field check is not green.
-        </Help>
-      </div>
+      <Help>
+        After ACT reviews a workflow, the ACT Director sets how often it is audited and the time each step may take, timed from when the work reaches the person.
+        The walk-through shows when each step falls due on a working day ({data.rule.workDay.start} to {data.rule.workDay.end}, Monday to Friday). Every{' '}
+        {data.rule.fieldCheckMonths} months ACT checks in the field what actually happens. A workflow with no timing or no field check is not green.
+      </Help>
       <ul className="gv-list">
         {data.plan.map((p) => (
           <li key={p.area.id}>
@@ -2176,11 +2174,11 @@ function Fraud({ data }: { data: ActBoard }) {
         )}
       </Card>
       <Card title="Investigations" flush>
+        <Help>
+          Seen only by the ACT Director and the team it is given to. Evidence is kept with its SHA-256 and checked again each time it is opened; every open, add,
+          view and close is in the custody log. Only the Director closes, with a reason; a referral goes to HR or Legal, who decide any action.
+        </Help>
         <div className="gv-card-intro">
-          <Help>
-            Seen only by the ACT Director and the team it is given to. Evidence is kept with its SHA-256 and checked again each time it is opened; every open, add,
-            view and close is in the custody log. Only the Director closes, with a reason; a referral goes to HR or Legal, who decide any action.
-          </Help>
           {canOpen && <NewInvestigation team={data.job === 'director' ? team : undefined} />}
         </div>
         <ActTable

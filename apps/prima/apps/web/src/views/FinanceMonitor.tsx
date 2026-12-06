@@ -140,11 +140,11 @@ export function UnbilledSitesPanel({ companyId }: { companyId?: string }) {
     <section className="panel">
       <div className="panel-head">
         <h3>Every site with guards is billed, {data.period}</h3>
+        <Help className="muted small">
+          From attendance: every site where guards clocked hours, and every site with a live contract. A flag is cleared only by a Finance reviewer with a reason, never by whoever recorded the invoice.
+        </Help>
         <input className="input" type="month" style={{ width: 160 }} value={month} onChange={(e) => e.target.value && setMonth(e.target.value)} aria-label="Month" />
       </div>
-      <Help className="muted small" style={{ padding: '0 12px' }}>
-        From attendance: every site where guards clocked hours, and every site with a live contract. A flag is cleared only by a Finance reviewer with a reason, never by whoever recorded the invoice.
-      </Help>
       <ErrorNotice error={act.error} />
       <Kpis>
         <Kpi label="Sites flagged" value={companies.reduce((k, c) => k + c.sitesFlagged, 0)} tone={companies.some((c) => c.sitesFlagged) ? 'crit' : 'ok'} />
@@ -251,11 +251,11 @@ export function SiteProfitPanel() {
     <section className="panel">
       <div className="panel-head">
         <h3>Profit per site, {data.month}</h3>
+        <Help className="notice" data-tone="info">
+          {data.basis}. Costs: guard pay (overtime at the pay law rate), employer EPF, SOCSO, EIS and levy, hostel, Goodwill items, shared costs per guard and the management fee where the FD or the CEO says it comes off site profit.
+        </Help>
         <input className="input" type="month" style={{ width: 160 }} value={month} onChange={(e) => e.target.value && setMonth(e.target.value)} aria-label="Month" />
       </div>
-      <Help className="notice" data-tone="info">
-        {data.basis}. Costs: guard pay (overtime at the pay law rate), employer EPF, SOCSO, EIS and levy, hostel, Goodwill items, shared costs per guard and the management fee where the FD or the CEO says it comes off site profit.
-      </Help>
       <Kpis>
         <Kpi label="Sites under target" value={data.belowTarget} tone={data.belowTarget ? 'crit' : 'ok'} note={data.targets.group?.pct == null ? 'Group target not set' : `Group target ${data.targets.group.pct}%`} />
         <Kpi label="Sites" value={data.sites.length} tone="neutral" />
@@ -443,13 +443,13 @@ export function CeoSummaryTab() {
       <style>{'@media print { .print-sheet .dt-bar, .print-sheet .dt-foot { display: none; } }'}</style>
       <div className="panel-head">
         <h3>Monthly finance page, {data.period}</h3>
+        <Help className="muted small">
+          {data.ready ? 'Ready: the month closed on the 15th.' : 'Not final yet: the month closes on the 15th.'} A figure from SQL Account older than {data.staleHours} hours shows Unknown. Read-only.
+        </Help>
         <button className="btn no-print" onClick={() => window.print()}>
           Print
         </button>
       </div>
-      <Help className="muted small">
-        {data.ready ? 'Ready: the month closed on the 15th.' : 'Not final yet: the month closes on the 15th.'} A figure from SQL Account older than {data.staleHours} hours shows Unknown. Read-only.
-      </Help>
       {/* P107: the group line (the old table's first row) sits above the companies table, figure for figure. */}
       <h4 style={{ margin: '12px 0 4px' }}>Group ({t.companies})</h4>
       <div className="kpis">

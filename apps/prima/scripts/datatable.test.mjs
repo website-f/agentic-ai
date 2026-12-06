@@ -176,6 +176,12 @@ const stubs = {
       React.createElement('select', { value, 'aria-label': rest['aria-label'], onChange() {} }, options.map((o) => React.createElement('option', { key: o.value, value: o.value }, o.label))),
   },
 };
+// P177b: the kit's heads read the open screen (App) for its one-line purpose and put a ? beside the title; an empty list
+// with an add or import is the shared EmptyStart (what the screen is for, Upload existing data, + Add a record).
+stubs['./App'] = { Ctx: React.createContext(null), useApp: () => ({ route: { view: 'sites' } }) };
+stubs['./help'] = { Help: () => null };
+stubs['./nav-catalog'] = { NAV_INFO: { sites: { blurb: 'Your sites and their posts.' } } };
+stubs['./empty-start'] = load('empty-start.tsx', { ...stubs, '@prima/core': { SCREEN_TOOLS: {}, screenImportKinds: () => [] } });
 stubs['./kit'] = load('kit.tsx', stubs);
 const { DataTable } = load('DataTable.tsx', stubs);
 
@@ -373,7 +379,11 @@ test('toolbar: Export on by default (off with exportable={false}), Add and Impor
   assert.match(tools, /class="btn btn-primary"[^>]*>Add site<\/button>/);
   assert.match(tools, />Import item list \(Excel, CSV, PDF\)<\/button>/);
   // Add shows even on an empty list (the first record).
-  assert.match(draw({ rows: [], onAdd() {}, addLabel: 'Add site' }), />Add site</);
+  const first = draw({ rows: [], onAdd() {}, addLabel: 'Add site' });
+  assert.match(first, />\+ Add site</);
+  assert.match(first, /data-empty-start/);
+  assert.match(first, /Your sites and their posts\./);
+  assert.match(draw({ rows: [], onAdd() {}, addLabel: 'Add site', onImport() {}, importLabel: 'Import sites' }), />Upload existing data</);
   const ticked = draw({ layout: 'table', selection: { selected: new Set(['1', '2']), onChange() {} }, onDelete: async () => {}, canDelete: (r) => r.id !== '2' });
   assert.match(ticked, />2 ticked</);
   assert.match(ticked, />Export ticked</);

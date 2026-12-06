@@ -68,7 +68,7 @@
  * - The row menu reads View, Edit, the screen's own `actions`, then Delete in red. Phone cards get the same menu.
  * - No new API route, permission or rule comes with these: the server still checks every call.
  */
-import { Fragment, Suspense, lazy, useContext, useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react';
+import { Fragment, Suspense, isValidElement, lazy, useContext, useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react';
 import {
   CaretDownIcon,
   CaretLeftIcon,
@@ -85,6 +85,7 @@ import {
 } from '@phosphor-icons/react';
 import type { ImportKind } from '@prima/core';
 import { Empty, Search } from './kit';
+import { EmptyStart } from './empty-start';
 import { Drawer, ErrorNotice, Loading, RefreshContext, dateLabel, money, notify } from './ui';
 import { activateDrawer } from './drawer-focus';
 import { useBackClose } from './back-close';
@@ -581,7 +582,35 @@ export function DataTable<T>(props: DataTableProps<T>) {
   let body: ReactNode;
   if (loading && !rows.length) body = <Loading what={loadingWhat} />;
   else if (error && !rows.length) body = null;
-  else if (!rows.length) body = empty ?? <Empty title="Nothing here yet." />;
+  else if (!rows.length)
+    // P177b: a record list with its own Add or Import says how to start when it is empty: bring in the existing list,
+    // or add the first record (empty-start.tsx). Lists without either keep their own words.
+    body =
+      onAdd || onImport || importKind ? (
+        <EmptyStart
+          title={isValidElement<{ title?: ReactNode }>(empty) && empty.props.title ? empty.props.title : 'Nothing here yet.'}
+          upload={
+            importKind ? (
+              <Suspense fallback={null}>
+                <ImportButton kind={importKind} companyId={importCompanyId ?? null} label="Upload existing data" />
+              </Suspense>
+            ) : onImport ? (
+              <button type="button" className="btn btn-sm" onClick={onImport}>
+                Upload existing data
+              </button>
+            ) : undefined
+          }
+          add={
+            onAdd ? (
+              <button type="button" className="btn btn-sm btn-primary" onClick={onAdd}>
+                + {addLabel}
+              </button>
+            ) : undefined
+          }
+        />
+      ) : (
+        (empty ?? <Empty title="Nothing here yet." />)
+      );
   else if (!view.rows.length)
     body = (
       <Empty

@@ -48,16 +48,18 @@ export function JaSwitchView() {
       <div className="page-head">
         <div className="row" style={{ justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}>
           <h1>Switch from JA</h1>
+          <Help>
+            <p>
+              One company and one area at a time. Prima and JA run the same {data.settingsShown ? `${data.settings.sideBySideDays} days` : 'days'} side by side, every difference is explained or fixed,
+              ACT checks the report, then the CEO switches. A switch can be undone.
+            </p>
+            <p>
+              Test data. JA stays the real system for guards. Switching here records the decision; it does not yet turn JA or Prima screens on or off, and Prima
+              cannot make JA read-only. That needs the JA developer.
+            </p>
+          </Help>
           <SopHelp id="it-ja-switch" />
         </div>
-        <Help className="muted">
-          One company and one area at a time. Prima and JA run the same {data.settingsShown ? `${data.settings.sideBySideDays} days` : 'days'} side by side, every difference is explained or fixed,
-          ACT checks the report, then the CEO switches. A switch can be undone.
-        </Help>
-        <Help className="notice" data-tone="info">
-          Test data. JA stays the real system for guards. Switching here records the decision; it does not yet turn JA or Prima screens on or off, and Prima
-          cannot make JA read-only. That needs the JA developer.
-        </Help>
       </div>
       <Kpis>
         <Kpi label="Running side by side" value={running.length} tone={running.length ? 'info' : 'neutral'} note="Company and area" />

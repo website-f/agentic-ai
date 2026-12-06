@@ -1,0 +1,324 @@
+/* =====================================================================================================================
+   P177b (Fitri, 7 Dec 2026: "the ? icon is not align well in most pages ... text format and spacing not well"): the
+   polish layer, loaded last (main.tsx). Prima's own tokens and look (apple.css) stay; this only settles alignment and
+   rhythm in the shared pieces so every screen gets it at once:
+   - the ? help button and its explanation card (help.tsx);
+   - page heads, section heads and card heads: one title scale, the ? beside the title, actions on the title's line;
+   - forms, button rows, tables and numbers.
+   ===================================================================================================================== */
+
+/* ---------- The ? (help.tsx): a 22 px circle on the line of what it explains, a 44 px tap area ---------- */
+.help-wrap {
+  display: inline-flex;
+  align-items: center;
+  vertical-align: middle;
+  flex: 0 0 auto;
+  line-height: 1;
+  margin: 0;
+}
+.help-q {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 22px;
+  min-width: 22px;
+  min-height: 22px !important;
+  padding: 0 !important;
+  border: 0;
+  border-radius: 11px;
+  background: var(--fill);
+  color: var(--accent);
+  font-family: var(--font-body);
+  font-weight: 700;
+  font-size: 0.78rem !important;
+  line-height: 1;
+  letter-spacing: 0;
+  text-transform: none;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.help-q-mark {
+  display: inline-grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+}
+/* A small circle, but the tap area is still a finger's width. */
+.help-q::after {
+  content: '';
+  position: absolute;
+  inset: -11px;
+}
+.help-q:hover {
+  background: var(--fill-strong);
+}
+.help-q:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+.help-q[aria-expanded='true'] {
+  background: var(--primary);
+  color: var(--on-primary);
+}
+/* Alone on its line: "? About this", so it reads as a link and not a stray mark. */
+.help-wrap[data-alone] {
+  display: flex;
+  width: fit-content;
+  max-width: 100%;
+  margin: 2px 0 8px;
+}
+.help-wrap[data-alone] .help-q {
+  padding: 0 10px 0 0 !important;
+  gap: 2px;
+  font-weight: 600;
+  font-size: 0.82rem !important;
+}
+.help-q-text {
+  white-space: nowrap;
+}
+
+/* After a title (h1 to h5): on the title's line, vertically centred on it, never on a line of its own. */
+:is(h1, h2, h3, h4, h5):has(+ .help-wrap) {
+  display: inline-block;
+  vertical-align: middle;
+  max-width: calc(100% - 36px);
+  margin-right: 0;
+}
+:is(h1, h2, h3, h4, h5) + .help-wrap {
+  margin-left: 8px;
+  /* In a head that spreads its items (title left, buttons right) the ? stays with the title. */
+  margin-right: auto;
+}
+/* A head drawn as a column (the older .page-head): its title and ? share the first line, the rest keeps a line each. */
+.page-head:has(> h1 + .help-wrap) {
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: 0;
+}
+.page-head:has(> h1 + .help-wrap) > * {
+  flex: 1 1 100%;
+}
+.page-head:has(> h1 + .help-wrap) > h1,
+.page-head:has(> h1 + .help-wrap) > h1 + .help-wrap {
+  flex: 0 1 auto;
+}
+.page-head > h1 + .help-wrap {
+  margin-left: 10px;
+}
+/* The kit's PageHead and Card put a ? given to them beside their title (kit.tsx). */
+.k-head-title,
+.k-card-title-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.k-card-title-row {
+  gap: 8px;
+}
+.k-head-title > h1,
+.k-card-title-row > h2 {
+  min-width: 0;
+  margin: 0;
+}
+.k-head-title > .help-wrap,
+.k-card-title-row > .help-wrap {
+  margin: 0;
+}
+@media (min-width: 861px) {
+  .k-head .k-head-title {
+    grid-column: 1;
+    grid-row: 1;
+  }
+}
+
+/* The explanation card: anchored under the ? (above it when there is no room), over the page, so nothing moves. */
+.help-pop {
+  position: fixed;
+  z-index: 1000;
+  box-sizing: border-box;
+  width: min(340px, calc(100vw - 16px));
+  padding: 12px 14px;
+  background: var(--surface);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  box-shadow:
+    0 2px 6px rgba(0, 0, 0, 0.08),
+    0 14px 36px -10px rgba(0, 0, 0, 0.28);
+  font-family: var(--font-body);
+  font-size: 0.875rem;
+  font-weight: 400;
+  line-height: 1.55;
+  letter-spacing: 0;
+  text-align: left;
+  text-transform: none;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  animation: help-pop-in 0.12s ease-out;
+}
+.help-pop::before {
+  content: '';
+  position: absolute;
+  left: calc(var(--help-arrow, 28px) - 6px);
+  width: 10px;
+  height: 10px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  transform: rotate(45deg);
+}
+.help-pop[data-side='below']::before {
+  top: -6px;
+  border-right: 0;
+  border-bottom: 0;
+}
+.help-pop[data-side='above']::before {
+  bottom: -6px;
+  border-left: 0;
+  border-top: 0;
+}
+.help-pop-body {
+  max-height: min(60vh, 420px);
+  overflow: auto;
+}
+.help-pop-body > * {
+  margin: 0;
+}
+.help-pop-body > * + * {
+  margin-top: 8px;
+}
+.help-pop-body ul,
+.help-pop-body ol {
+  padding-left: 18px;
+}
+@keyframes help-pop-in {
+  from {
+    opacity: 0;
+    translate: 0 -3px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .help-pop {
+    animation: none;
+  }
+}
+
+/* A card's intro strip with nothing in it (its form closed) takes no room. */
+.gv-card-intro:empty {
+  display: none;
+}
+
+/* ---------- The screen toolbar: "? How to use" with the same round ? as every explanation, one height ---------- */
+.screen-tools > .btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+}
+.screen-tools .tool-q {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--surface);
+  font-size: 0.7rem;
+  font-weight: 800;
+  line-height: 1;
+}
+@media (max-width: 720px) {
+  .screen-tools > .btn {
+    min-height: 44px;
+  }
+}
+
+/* ---------- Empty record lists: what the screen is for, then the two ways to start (empty-start.tsx) ---------- */
+.k-empty-start {
+  gap: 8px;
+}
+.k-empty-start > p {
+  max-width: 60ch;
+}
+.k-empty-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 4px;
+}
+.k-empty-hint {
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+
+/* ---------- Home: "Next for you" and the start-with buttons ---------- */
+.home-next {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 12px 16px;
+  border-radius: var(--r-card, 14px);
+  background: var(--surface);
+}
+.home-next-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 4px;
+  font-size: 1.05rem;
+}
+.home-next .today-item:first-of-type {
+  border-top: 0;
+}
+.home-next-more {
+  margin-top: 6px;
+}
+.howto-buttons {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 4px;
+}
+
+/* ---------- Rhythm ---------- */
+/* Buttons side by side are one height: a small button next to a full one takes the full one's height. */
+:is(.row, .k-head-actions, .k-card-actions, .k-toolbar-end, .dt-tools, .panel-head, .gv-btns, .bz-act, .op-actions):has(> .btn:not(.btn-sm)) > .btn-sm {
+  min-height: var(--ctl-h, 40px);
+}
+:is(.row, .k-head-actions, .k-card-actions, .k-toolbar-end, .dt-tools, .gv-btns) {
+  align-items: center;
+}
+/* Reading text never runs the full width of a wide card: about 80 characters a line. */
+:is(.page, .panel, .panel-body, .k-card-body, .gv-card-intro, .k-head-more) > p:not(.notice):not([data-tone]) {
+  max-width: 80ch;
+}
+/* Figures line up in columns. */
+td,
+th,
+.num,
+.money,
+.k-stat-value,
+.kpi .value,
+.k-facts dd {
+  font-variant-numeric: tabular-nums;
+}
+/* Form fields: the label sits close above its box, fields keep an even gap. */
+.field {
+  display: grid;
+  gap: 6px;
+  align-content: start;
+}
+.field > .label {
+  line-height: 1.3;
+}
+/* Section titles inside a page: one scale. */
+.page > h2,
+.page > section > h2,
+.k-card-title h2,
+.panel-head :is(h2, h3) {
+  line-height: 1.25;
+}
+.page > h2 {
+  margin-top: 4px;
+}
