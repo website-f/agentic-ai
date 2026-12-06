@@ -6,7 +6,20 @@
 #   bash -c 'set -a; eval "$(infra/staging-env.sh)"; set +a; infra/check-golive.sh'
 #
 # Exit 0: nothing blocking. Exit 1: at least one FAIL. Warnings are decisions for the CEO (cost or risk), not faults.
+#
+# With --site <approved-site-id> it also checks one Prima Home site (docs/prima-home/08): tie, keys both ways,
+# heartbeats both ways in the last 10 minutes, the site phone signed in with its own key, a spare phone, the offline and
+# swap drills, a restore drill, and the CMS switch shown. Every item is pass, fail or unknown; any fail or unknown fails.
+#   PRIMA_STAGE=production bash -c 'set -a; eval "$(infra/production-env.sh)"; set +a; infra/check-golive.sh --site <approved-site-id>'
 set -euo pipefail
+SITE=""
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --site) SITE=${2:-}; shift 2 ;;
+    *) echo "Unknown option $1"; exit 2 ;;
+  esac
+done
+[ -z "$SITE" ] || [[ "$SITE" =~ ^[A-Za-z0-9._:-]{1,120}$ ]] || { echo "Bad site id."; exit 2; }
 : "${RG:?}" "${PG:?}" "${API_APP:?}" "${CAE:?}" "${API_URL:?}"
 
 bad=0
@@ -57,6 +70,28 @@ case "$links" in
   '') warn "this API build has no /api/health/org-links yet" ;;
   *) no "hand-over layer switched on but not installed: run db/modules/org-links-v1.sql first" ;;
 esac
+
+if [ -n "$SITE" ]; then
+  echo "Prima Home go-live for site $SITE (docs/prima-home/08)"
+  [ -n "$last_drill" ] && grep -q "RESULT: RESTORED" "$last_drill" && ok "restore drill passed ($(basename "$last_drill" .log))" ||
+    no "no passed restore drill in ops/restore-drills/ (infra/restore-drill.sh)"
+  body=$(curl -s --max-time 20 "$API_URL/api/health/primahome-site/$SITE" -H "x-prima-health-key: ${HEALTH_DETAIL_KEY:-}" || true)
+  if ! lines=$(node -e '
+    const r = JSON.parse(process.argv[1]);
+    if (!Array.isArray(r.items)) process.exit(3);
+    for (const i of r.items) console.log(`${i.state}\t${i.label}: ${i.detail}`);
+  ' "$body" 2>/dev/null); then
+    no "the API did not answer the Prima Home go-live page for $SITE (set HEALTH_DETAIL_KEY; the API must be from piece 08 on)"
+  else
+    while IFS=$'\t' read -r state text; do
+      case "$state" in
+        pass) ok "$text" ;;
+        fail) no "$text" ;;
+        *) no "UNKNOWN: $text" ;;
+      esac
+    done <<<"$lines"
+  fi
+fi
 
 [ "$bad" = 0 ] && echo "Nothing blocking. Read the warnings: each is a CEO decision." || echo "Fix the FAIL lines first."
 exit "$bad"

@@ -367,7 +367,8 @@ export function RowActions({ items }: { items: DtAction[] }) {
       {open && (
         <>
           <div className="dt-menu-scrim" aria-hidden="true" onClick={() => setOpen(false)} />
-          <div className="dt-menu-list" role="menu" id={id} aria-label="Actions" onKeyDown={menuKey}>
+          {/* data-no-confirm: the menu closes on the sheet's first touch, so a sheet here would press a button no longer on the page (P177u); the row's own dialogs ask. */}
+          <div className="dt-menu-list" role="menu" id={id} aria-label="Actions" onKeyDown={menuKey} data-no-confirm="">
             {shown.map((a) => (
               <button
                 key={a.label}

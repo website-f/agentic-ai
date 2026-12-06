@@ -167,7 +167,7 @@ function Decide({ label, onDecide }: { label: string; onDecide: (approve: boolea
         Approve
       </button>
       <button className="btn btn-sm btn-decide-no" disabled={act.busy || reason.trim().length < 10} onClick={() => act.run(() => onDecide(false, reason), `The ${label} is returned.`)}>
-        Return
+        Send back
       </button>
       {act.error && <span className="small" style={{ color: 'var(--crit)' }}>{act.error.message}</span>}
     </div>
@@ -452,7 +452,7 @@ function Extra({ data }: { data: ProfitControls }) {
             Save the order
           </button>
           <button className="btn btn-sm" onClick={() => setForm(null)}>
-            Cancel
+            Close
           </button>
         </div>
       )}

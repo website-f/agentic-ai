@@ -23,12 +23,18 @@ const step = (name, ok, detail = '') => { results.push({ name, ok }); console.lo
       await p.goto(`${BASE}/#${hash}`); await p.evaluate(([i, l]) => { localStorage.setItem('prima-demo-user', i); localStorage.setItem('prima.lang', l); }, [id, lang]); await p.reload(); await p.waitForTimeout(2500);
       const ok = p.getByRole('button', { name: /I agree and will keep it confidential|Saya setuju/ }); if (await ok.count()) { await ok.first().click(); await p.waitForTimeout(500); }
     };
-    const tool = (t) => p.locator(`[data-screen-tools] button[data-tool=${t}]`);
+    const tool = (t) => {
+      // Button research (5 Dec 2026): the bar shows ? and one ••• menu; Upload, Key in, Download and Remove are in the menu.
+      const sel = p.locator(`[data-screen-tools] [data-tool=${t === 'guide-menu' ? 'guide-menu' : t}]`);
+      const open = async () => { if (t !== 'guide' && !(await sel.count())) { await p.locator('[data-screen-tools] [data-tool-menu]').first().click(); await p.waitForTimeout(200); } };
+      const shut = async () => { const more = p.locator('[data-screen-tools] [data-tool-menu][aria-expanded=true]'); if (await more.count()) { await p.keyboard.press('Escape'); await p.waitForTimeout(150); } };
+      return { count: async () => { await open(); const n = await sel.count(); await shut(); return n; }, click: async () => { await open(); await sel.first().click(); }, innerText: async () => { await open(); const t = await sel.first().innerText(); await shut(); return t; } };
+    };
     const drawer = p.locator('.drawer');
 
     // 1. Five tools on the screen, no sideways scroll on a phone.
     await as('u-pwvsb-arms', 'arms');
-    step('toolbar has How to use, Upload, Key in, Remove, Download', (await Promise.all(['guide', 'upload', 'keyin', 'remove', 'download'].map((t) => tool(t).count()))).every((n) => n === 1));
+    step('toolbar has How to use, Upload, Key in, Remove, Download', (await (async () => { const n = []; for (const t of ['guide', 'upload', 'keyin', 'remove', 'download']) n.push(await tool(t).count()); return n; })()).every((n) => n === 1));
     const wide = await p.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1);
     step('no sideways scroll', !wide);
     await shot('01-arms-toolbar');
@@ -79,7 +85,7 @@ const step = (name, ok, detail = '') => { results.push({ name, ok }); console.lo
 
     // 5. Malay: a company executive on Leave-type screen sees Malay labels and the tab's own buttons.
     await as('u-ae-sasa', 'sites', 'ms');
-    step('Malay toolbar', (await tool('guide').innerText()).includes('Cara guna') && (await tool('remove').innerText()).includes('Padam'));
+    step('Malay toolbar', (await tool('guide-menu').innerText()).includes('Cara guna') && (await tool('remove').innerText()).includes('Buang rekod'));
     await tool('remove').click(); await p.waitForTimeout(1500);
     step('Malay Remove panel opens', /Keluarkan|Tiada apa untuk anda keluarkan|Butang pada tab ini/.test(await drawer.innerText()));
     await shot('06-sites-remove-ms');

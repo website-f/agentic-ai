@@ -178,7 +178,7 @@ export function UnbilledSitesPanel({ companyId }: { companyId?: string }) {
                     Clear the flag
                   </button>{' '}
                   <button className="btn btn-sm" onClick={() => setClearing(null)}>
-                    Cancel
+                    Close
                   </button>
                 </div>
               ) : undefined

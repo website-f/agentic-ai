@@ -479,7 +479,7 @@ function AskDrawer({
           Send to Arms Control
         </button>
         <button className="btn btn-ghost" onClick={onClose}>
-          Cancel
+          Close
         </button>
       </div>
       <GuideCard />
@@ -621,7 +621,7 @@ function AssignDrawer({
           Save helper
         </button>
         <button className="btn btn-ghost" onClick={onClose}>
-          Cancel
+          Close
         </button>
       </div>
     </Drawer>
@@ -692,7 +692,7 @@ function OutcomeDrawer({ row, onClose }: { row: Row; onClose: () => void }) {
           Save
         </button>
         <button className="btn btn-ghost" onClick={onClose}>
-          Cancel
+          Close
         </button>
       </div>
     </Drawer>
@@ -778,7 +778,7 @@ function WithdrawDrawer({ row, onClose }: { row: Row; onClose: () => void }) {
       <ErrorNotice error={act.error} />
       <div className="row">
         <button
-          className="btn btn-primary"
+          className="btn btn-danger"
           disabled={act.busy || !note.trim()}
           onClick={async () => {
             const r = await act.run(
@@ -791,7 +791,7 @@ function WithdrawDrawer({ row, onClose }: { row: Row; onClose: () => void }) {
           Withdraw
         </button>
         <button className="btn btn-ghost" onClick={onClose}>
-          Cancel
+          Close
         </button>
       </div>
     </Drawer>

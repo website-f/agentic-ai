@@ -20,7 +20,7 @@ concurrency:
 jobs:
   test:
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    timeout-minutes: 60
     services:
       postgres:
         image: postgres:16
@@ -319,6 +319,9 @@ jobs:
         run: node --test --test-concurrency=1 ops/staging-office-account/office-account.pg.test.cjs
       - name: Rehearse the staging tender watcher sign-in as the restricted owner on fresh disposable PostgreSQL only
         run: node --test --test-concurrency=1 ops/staging-tender-watcher/watcher-account.pg.test.cjs
+      - run: node --test ops/production/install.test.cjs
+      - name: Rehearse the production install (handover, current base, release list, Prima Home modules) on fresh disposable PostgreSQL only
+        run: node --test --test-concurrency=1 ops/production/install.pg.test.cjs
 
   combined_script_regressions:
     runs-on: ubuntu-24.04

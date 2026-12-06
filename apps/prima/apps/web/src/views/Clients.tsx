@@ -33,7 +33,7 @@ const VIA: Record<'meeting' | 'visit' | 'call' | 'email' | 'form', string> = {
   form: 'Feedback form',
 };
 /** For showing a record: the client's own report link too (client portal A7); staff never choose it. */
-const VIA_SHOWN: Record<keyof typeof VIA | 'link', string> = { ...VIA, link: 'Report link' };
+const VIA_SHOWN: Record<keyof typeof VIA | 'link' | 'portal', string> = { ...VIA, link: 'Report link', portal: 'Prima Home' };
 const MEETING: Record<ClientBoard['opsMeetings'][number]['state'], [Tone, string]> = {
   held: ['ok', 'Held, minutes filed'],
   scheduled: ['warn', 'Scheduled'],
@@ -1055,7 +1055,7 @@ function ShareLinks({ a }: { a: Account }) {
               Revoke link
             </button>
             <button className="btn btn-ghost btn-sm" onClick={() => setRevoking(null)}>
-              Cancel
+              Close
             </button>
           </div>
         </div>

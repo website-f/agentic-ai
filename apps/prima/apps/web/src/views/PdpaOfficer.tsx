@@ -379,7 +379,7 @@ export function AskMyDataPanel() {
               Send
             </button>
             <button className="btn btn-ghost btn-sm" onClick={() => setOpen(false)}>
-              Cancel
+              Close
             </button>
           </div>
         </div>

@@ -49,6 +49,21 @@ export const PAGE = `<!doctype html>
 <button id="hoDisagree" type="button" hidden>Ambil alih, tidak setuju</button></div></section>
 <section><h2>Alarm queue <span id="count"></span></h2><table><thead><tr><th>Severity</th><th>What</th><th>Opened</th><th>State</th><th>Actions</th></tr></thead><tbody id="queue"></tbody></table></section>
 <section><h2>Response, last 24 hours <span class="unk">(targets proposed, owner to confirm)</span></h2><table><thead><tr><th>Measure</th><th>All</th><th>Critical</th><th>High</th><th>Normal</th></tr></thead><tbody id="kpis"></tbody></table><p id="kpiDevices"></p><table><thead><tr><th>Company</th><th>Alarms</th><th>Acknowledge median</th><th>Over target</th><th>Waiting over target</th><th>False rate</th><th>Devices unknown</th></tr></thead><tbody id="kpiCompanies"></tbody></table></section>
+<section id="clips" hidden><h2>Camera clips for Prima Home <span id="clipCount"></span></h2>
+<p class="rule">Full recordings stay on the site recorder. Export a short clip (up to 120 seconds) only for an incident or a Prima Home request. Prima Home keeps it 6 months; CMS keeps no copy.</p>
+<p><button id="clipRefresh" type="button">Check requests</button> <span id="clipState" role="status" aria-live="polite"></span></p>
+<table><thead><tr><th>Asked</th><th>Site</th><th>What</th><th>Time</th><th>Reason</th><th>Answer</th></tr></thead><tbody id="clipRequests"></tbody></table>
+<form id="clipForm"><fieldset><legend>Export a clip</legend>
+<label>Prima Home request <input id="clipReq" maxlength="80" autocomplete="off"></label>
+<label>CMS event <input id="clipEvent" maxlength="80" autocomplete="off"></label>
+<label>Gate entry <input id="clipGate" maxlength="80" autocomplete="off"></label><br>
+<label>Site <input id="clipSite" maxlength="80" autocomplete="off"></label>
+<label>Camera <input id="clipDevice" maxlength="80" autocomplete="off"></label><br>
+<label>From <input id="clipFrom" type="datetime-local" step="1" required></label>
+<label>To <input id="clipTo" type="datetime-local" step="1" required></label><br>
+<label>Why <input id="clipWhy" required maxlength="300" size="50" autocomplete="off"></label>
+<button id="clipSend">Export and send</button></fieldset></form>
+</section>
 <section><h2>Who CMS told</h2><ul id="told"></ul></section>
 <section><h2>Device health</h2><table><thead><tr><th>Device</th><th>Site</th><th>Kind</th><th>State</th><th>Last seen</th></tr></thead><tbody id="health"></tbody></table></section>
 <section><h2>Gaps: nobody to tell</h2><ul id="gaps"></ul></section>
@@ -297,7 +312,7 @@ export const SCRIPT = `${PHONE_QUEUE_JS}
       // CMS is down: an operator whose own sheet is locked on this computer works by phone.
       try { sheet = await phone.signIn(token, false); renderSheet(); fails = 1; lineDown(); } catch (err) { alert(err.message); token = ''; return; }
     } else { alert('Key not accepted'); token = ''; return; }
-    try { sessionStorage.setItem('cmsToken', token); } catch {} $('app').hidden = false; $('signout').hidden = false; $('signin').hidden = true; if (st) load();
+    try { sessionStorage.setItem('cmsToken', token); } catch {} $('app').hidden = false; $('signout').hidden = false; $('signin').hidden = true; if (st) { load(); loadClips(); }
   });
   $('signout').addEventListener('click', signOut);
   $('briefBtn').addEventListener('click', async () => {
@@ -307,6 +322,51 @@ export const SCRIPT = `${PHONE_QUEUE_JS}
       $('briefText').textContent = b.state === 'ok' ? b.text : b.state === 'off' ? 'Ringkasan syif belum dihidupkan di pelayan dalaman CMS. Gunakan senarai di bawah.' : 'Ringkasan tidak dapat dibuat: ' + b.reason + ' Gunakan senarai di bawah.';
     } catch (e) { $('briefText').textContent = e.message; }
   });
+  // Camera clips for Prima Home (clips.ts). The section shows only when the Prima link is set on the CMS server.
+  const local = (iso) => { const d = new Date(iso); return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 19); };
+  const NONE = [['not_recorded', 'Not recorded'], ['recorder_offline', 'Recorder offline'], ['overwritten', 'Already overwritten'], ['camera_not_facing', 'No camera covers it'], ['other', 'Other']];
+  function useRequest(r) {
+    $('clipReq').value = r.requestId; $('clipEvent').value = r.eventId || ''; $('clipGate').value = r.gateRef || ''; $('clipSite').value = r.siteId;
+    if (r.at) { const at = Date.parse(r.at); $('clipFrom').value = local(new Date(at - 30000).toISOString()); $('clipTo').value = local(new Date(at + 60000).toISOString()); }
+    $('clipWhy').value = 'Prima Home request: ' + r.reason; $('clipDevice').focus();
+  }
+  function renderClipRequests(list) {
+    const body = $('clipRequests'); body.textContent = '';
+    $('clipCount').textContent = list.length ? '(' + list.length + ' to answer)' : '';
+    for (const r of list) {
+      const tr = el('tr');
+      tr.append(el('td', t(r.askedAt)), el('td', r.siteCode + ' ' + r.siteName), el('td', r.gateRef ? 'Gate entry ' + r.gateRef + (r.entryIn ? ', in ' + t(r.entryIn) : '') : r.eventId ? (r.alarmKind || 'CMS event') + ' ' + r.eventId : (r.place || 'A time at the site')), el('td', t(r.at)), el('td', r.reason));
+      const td = el('td'); const use = el('button', 'Use'); use.type = 'button'; use.dataset.clipUse = r.requestId; use.addEventListener('click', () => useRequest(r));
+      const no = el('button', 'No clip'); no.type = 'button';
+      no.addEventListener('click', () => {
+        if (td.querySelector('select')) return;
+        const sel = el('select'); for (const [v, l] of NONE) { const o = el('option', l); o.value = v; sel.append(o); }
+        const note = el('input'); note.placeholder = 'What was checked'; note.maxLength = 300;
+        const go = el('button', 'Send'); go.type = 'button';
+        go.addEventListener('click', async () => { try { await api('/api/clips/none', { siteId: r.siteId, requestId: r.requestId, reason: sel.value, note: note.value }); $('clipState').textContent = 'Answered: no clip for request ' + r.requestId; loadClips(); } catch (e) { $('clipState').textContent = e.message; } });
+        td.append(sel, note, go);
+      });
+      td.append(use, no); tr.append(td); body.append(tr);
+    }
+  }
+  async function loadClips() {
+    if (!token) return;
+    try { const r = await api('/api/clips/requests'); $('clips').hidden = false; renderClipRequests(r.requests || []); }
+    catch (e) { if (/off/.test(e.message)) $('clips').hidden = true; else $('clipState').textContent = e.message; }
+  }
+  $('clipRefresh').addEventListener('click', loadClips);
+  $('clipForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const iso = (v) => v ? new Date(v).toISOString() : '';
+    $('clipState').textContent = 'Fetching from the recorder and sending...'; $('clipSend').disabled = true;
+    try {
+      const r = await api('/api/clips/export', { requestId: $('clipReq').value, eventId: $('clipEvent').value, gateRef: $('clipGate').value, siteId: $('clipSite').value, deviceId: $('clipDevice').value, from: iso($('clipFrom').value), to: iso($('clipTo').value), reason: $('clipWhy').value });
+      $('clipState').textContent = 'Sent to Prima Home: clip ' + r.clipId + ' (' + Math.round(r.sizeBytes / 1000) + ' kB)'; $('clipForm').reset(); loadClips();
+    } catch (err) { $('clipState').textContent = err.message; }
+    finally { $('clipSend').disabled = false; }
+  });
+  setInterval(loadClips, 60000);
+  if (token) loadClips();
   setInterval(() => { $('clock').textContent = new Date().toLocaleString(); load(); }, 5000);
   if (token) { $('app').hidden = false; $('signout').hidden = false; $('signin').hidden = true; load(); }
 })();`;

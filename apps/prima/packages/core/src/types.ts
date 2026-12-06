@@ -964,6 +964,14 @@ export interface EvidencePhoto {
   source: 'in_app_camera' | 'test_picture' | 'bodycam';
   /** The gate entry or post log line this photo belongs to (Fauzan, 6 Nov 2026). */
   gateEntryId?: Id | null;
+  /** The refused-entry record or the resident's signature this photo belongs to (docs/prima-home/03). */
+  gateRefusalId?: Id | null;
+  /** A Prima Home parcel label (masked on the device) or courier slip (docs/prima-home/05). */
+  homeParcelEventId?: Id | null;
+  /** Link additions 18, 20, 22: food at the lobby, a wrongly parked car or a found item. */
+  homeEstateEventId?: Id | null;
+  /** 06: the photo the guard took when closing a resident's panic. */
+  homePanicId?: Id | null;
   postLogId?: Id | null;
   /** A site task this photo proves (Fauzan, 6 Nov 2026). */
   siteTaskLogId?: Id | null;
@@ -1030,6 +1038,8 @@ export interface EvidenceDoc {
   link?: string;
   /** A daily cash list's signed receipt, uploaded by the Director Office (Fauzan, 6 Nov 2026). */
   dailyCashId?: Id | null;
+  /** A company's signed letter letting Prima Home open its gates (gate-open.ts). */
+  gateConsentId?: Id | null;
 }
 
 /** A supervisor, manager or operations visit to a site, checked in by GPS and closed with photos and findings. */
@@ -1118,6 +1128,8 @@ export interface Case {
   insurance?: { decision: 'claim' | 'no_claim'; claimId: Id | null; note: string; by: string; byId: Id; at: IsoDateTime } | null;
   /** Flow gap 4: the client's claim for a loss on site (theft, damage), from agreed to paid and recovered. */
   clientClaim?: CaseClientClaim | null;
+  /** 06 (W4.11): a resident's report from Prima Home, answered to the resident with case.reply. */
+  homeReport?: { reportId: string; estateId: string; kind: string; place: string; unitLabel: string | null; photoRef: string | null; lastStatus: string; lastCaseStatus: CaseStatus } | null;
 }
 
 /**
@@ -2664,7 +2676,7 @@ export interface SiteDispatch {
   proof: DispatchProof;
   /** The alarm or analytics event this message follows up, if any. */
   alarmId: Id | null;
-  origin: 'cms_operator' | 'ai_cctv' | 'ai_sensor' | 'alarm';
+  origin: 'cms_operator' | 'ai_cctv' | 'ai_sensor' | 'alarm' | 'home_panic' | 'home_estate';
   sentBy: string;
   sentAt: IsoDateTime;
   /** First time the site device showed it (server time). */
@@ -3133,6 +3145,142 @@ export interface GateEntry {
   /** Problems the guard and the company should see. */
   flags: GateFlag[];
   keepUntil: IsoDate;
+  /** Prima Home sites only (docs/prima-home/03): unit, pass, the household's answer and who came in. Set at entry; only peopleCountOut is added with the exit. */
+  home?: GateHome;
+  /** Pattern codes behind a PATTERN_FLAG (B36). */
+  patterns?: string[];
+}
+
+export type GateVisitKind = 'guest' | 'regular' | 'party' | 'contractor' | 'rider' | 'official_emergency' | 'goods_out';
+export type GateHomeAnswer = 'yes' | 'no' | 'no_answer' | 'standing_rule' | 'resident_at_gate';
+
+/** What a Prima Home site adds to a gate record (docs/prima-home/03; DEC-035, DEC-036, DEC-041). */
+export interface GateHome {
+  estateId: string;
+  unitLabel: string;
+  /** Invited guest. */
+  passId: string | null;
+  /** Walk-in. */
+  requestId: string | null;
+  answer: GateHomeAnswer | null;
+  answeredByRole: 'owner' | 'tenant' | 'member' | null;
+  /** DEC-041: no ID, the resident came to the gate and signed. */
+  receivedByResident: boolean;
+  residentSignaturePhotoId: string | null;
+  /** B33: everyone in the vehicle. */
+  peopleCount: number;
+  /** Counted on the way out; flagged when it differs. */
+  peopleCountOut: number | null;
+  /** Each adult's full ID number is in the sealed bundle; children are recorded under the adult. */
+  companions: { name: string; idKind: VisitorIdKind | 'child_under_adult'; idLast4: string | null }[];
+  /** B35 */
+  timeAllowedMin: number | null;
+  visitKind: GateVisitKind;
+  qr: 'valid' | 'offline_checked' | 'typed_code' | 'none';
+  /** B27: from scan or form start to In, on the device (04). */
+  handlingMs?: number | null;
+  /** B37: who on the office's call-back list the guard called, and the answer (04). */
+  callback?: { contactId: string; name: string; answer: string } | null;
+  /** W2.20, B38: goods leaving, set once with the exit (04). */
+  goodsOut?: { passId: string | null; calledWho: string | null; what: string } | null;
+  /** Link addition 21 (B17, B20): the gate or lobby, and the visitor bay given. */
+  gate?: string | null;
+  bay?: string | null;
+}
+
+/** A step a guard took for Prima Home's estate life (link additions 15 to 22), or a resident's thanks to the guard on duty. */
+export type HomeEstateOp = 'booking_checkin' | 'return_dropped' | 'return_collected' | 'lobby_food' | 'rollcall_start' | 'rollcall_mark' | 'parking_offence' | 'lost_item' | 'thanks' | 'task_step' | 'child_stop' | 'face_check';
+/** Written once (module primahome-link-v1, table home_estate_events); the guard's details are kept here only. */
+export interface HomeEstateEvent {
+  id: Id;
+  companyId: Id;
+  siteId: Id;
+  estateId: string;
+  /** The device's reference; null for a thanks that came from Prima Home. */
+  clientRef: string | null;
+  op: HomeEstateOp;
+  /** The booking, return, roll call, item or thanks this is about. */
+  subjectId: string;
+  data: Record<string, unknown>;
+  photoId: Id | null;
+  deviceAt: IsoDateTime;
+  serverAt: IsoDateTime;
+  sentLate: boolean;
+  /** The guard who did it, or for a thanks the guard on duty then (null when nobody was clocked in). */
+  by: { personId: Id; staffNo: string; name: string } | null;
+  /** Deleted only by the clean-up job after this date; null (a thanks) is kept with the guard's record. */
+  keepUntil: IsoDate | null;
+}
+
+/** A site's Prima Home gate settings (docs/prima-home/04), set by the OM covering the site. */
+export interface GateSiteSettings {
+  id: Id;
+  companyId: Id;
+  siteId: Id;
+  /** DEC-041: a visitor with no ID waits for the resident at the gate (condos first), or the household's answer is enough. */
+  noIdRule: 'resident_at_gate' | 'household_answer';
+  /** 4.5: one main gate device; another device shows the gate read-only. Null = any of the site's devices. */
+  primaryGateDeviceId: Id | null;
+  walkinExpiryMin: number;
+  riderMinutes: number;
+  cutOffHour: number;
+  /** W2.2 step 6: what the guard does when nobody answers. */
+  noAnswerRule: 'wait' | 'turn_back' | 'lobby';
+  /** B37: the office's call-back list for contractors, utilities and officials not pre-registered. */
+  callbacks: { id: string; name: string; org: string; phone: string }[];
+  /** 06: a resident panic, a duress PIN and a line-down also go to CMS (off until CMS is live for the site). */
+  homePanicToCms?: boolean;
+  /** 07: the later feeds to Prima Home, each off until the OM switches it on. */
+  homeFeeds?: import('./primahome-figures').HomeFeeds;
+  /** 08: the go-live drills the OM records (offline 1 h and 24 h, spare phone swapped in); the last of each counts. */
+  drills?: Partial<Record<import('./primahome-golive').GateDrillKind, import('./primahome-golive').GateDrill>>;
+  setAt: IsoDateTime;
+  setBy: string;
+  history: { at: IsoDateTime; by: string; what: string }[];
+}
+
+/** The OM's daily gate check (W2.18, B34) or weekly spot check (B41). Write-once. */
+export interface GateCheckRecord {
+  id: Id;
+  companyId: Id;
+  siteId: Id;
+  kind: 'day' | 'spot';
+  /** The day checked, or the Monday of the week sampled. */
+  date: IsoDate;
+  counts: { entries: number; exits: number; refused: number; barrierOpenings: number | null } | null;
+  sample: { gateEntryId: Id; ref: string; photoOk: boolean; idOk: boolean; answerOk: boolean; timeOutOk: boolean; note: string }[];
+  note: string;
+  by: string;
+  byId: Id;
+  at: IsoDateTime;
+}
+
+/** What the site device sends for a Prima Home entry; checked by the service (gateHomeOf). */
+export interface GateHomeInput {
+  unitLabel: string;
+  passId?: string | null;
+  requestId?: string | null;
+  answer?: GateHomeAnswer | null;
+  answeredByRole?: 'owner' | 'tenant' | 'member' | null;
+  receivedByResident?: boolean;
+  peopleCount: number;
+  companions?: { name: string; idKind: VisitorIdKind | 'child_under_adult'; idLast4?: string | null }[];
+  timeAllowedMin?: number | null;
+  visitKind: GateVisitKind;
+  qr?: GateHome['qr'];
+  /** The device compared the pass name with the ID: false flags PASS_NAME_MISMATCH. */
+  passNameMatches?: boolean | null;
+  /** B36 pattern codes the device found (repeat visitor, many units, odd hours). */
+  patterns?: string[];
+  /** B27: from scan or form start to In, on the device. */
+  handlingMs?: number | null;
+  /** B37: the call-back list line the guard called, and the answer. */
+  callback?: { contactId: string; answer: string } | null;
+  /** Link addition 21: the gate or lobby (a name from the roll's gates) and the visitor bay given. */
+  gate?: string | null;
+  bay?: string | null;
+  /** 4.5: the device was offline too long or its clock was off, so the guard checked with the resident by phone. */
+  unsure?: boolean;
 }
 
 export type GateFlag =
@@ -3143,7 +3291,80 @@ export type GateFlag =
   | 'PLATE_ON_WATCH'
   | 'PLATE_UNKNOWN'
   | 'PLATE_TYPED'
-  | 'SENT_LATER';
+  | 'SENT_LATER'
+  | 'NO_ID_RESIDENT_RECEIVED'
+  | 'PEOPLE_COUNT_DIFFERS'
+  | 'OVERSTAY'
+  | 'PASS_NAME_MISMATCH'
+  | 'PATTERN_FLAG'
+  | 'EMERGENCY_SERVICE'
+  | 'ID_ON_WATCH';
+
+export type GateRefusalReason =
+  | 'household_no'
+  | 'no_answer_estate_rule'
+  | 'no_id'
+  | 'id_face_mismatch'
+  | 'id_name_mismatch'
+  | 'pass_expired'
+  | 'pass_cancelled'
+  | 'pass_used_up'
+  | 'watch_list'
+  | 'other';
+
+/** A visitor turned away at the gate (docs/prima-home/03; W2.17). Write-once; kept as long as gate entries. */
+export interface GateRefusal {
+  id: Id;
+  ref: string;
+  companyId: Id;
+  siteId: Id;
+  estateId: string | null;
+  unitLabel: string | null;
+  passId: string | null;
+  requestId: string | null;
+  deviceAt: IsoDateTime;
+  receivedAt: IsoDateTime;
+  clientRef: string;
+  reason: GateRefusalReason;
+  note: string;
+  visitor: { name: string; idKind: VisitorIdKind | null; idLast4: string | null } | null;
+  plate: string | null;
+  photoIds: Id[];
+  sealed: SealedBundle | null;
+  /** Kept in Prima Secure only; never sent to Prima Home. */
+  by: { personId: Id; staffNo: string; name: string };
+  flags: GateFlag[];
+  keepUntil: IsoDate;
+  /** The OM saw an ID mismatch refusal (set once). */
+  omSeenAt: IsoDateTime | null;
+  omSeenBy: string | null;
+}
+
+/** The patrol's check of the still-inside list (W2.16). The gate entry keeps outAt null; this is its own record. */
+export interface GateInsideCheck {
+  id: Id;
+  companyId: Id;
+  siteId: Id;
+  gateEntryId: Id;
+  at: IsoDateTime;
+  receivedAt: IsoDateTime;
+  clientRef: string;
+  outcome: 'left_unseen' | 'staying' | 'not_found' | 'unknown';
+  note: string;
+  by: { personId: Id; staffNo: string; name: string };
+}
+
+/** A site's own gate keep period inside SITE-GATE keepYearsMin..keepYearsMax (L-013), set by the PDPA officer or the CoS. */
+export interface GateKeepSetting {
+  id: Id;
+  companyId: Id;
+  siteId: Id;
+  keepYears: number;
+  reason: string;
+  setAt: IsoDateTime;
+  setBy: string;
+  history: { keepYears: number; reason: string; setAt: IsoDateTime; setBy: string }[];
+}
 
 /** A call to a company extension, from the phone system's call records. */
 export interface PhoneCall {
@@ -3386,7 +3607,7 @@ export interface User {
    */
   monthlySalary?: number;
   /** A system sign-in for a connected app (the JA Group app feed), never a person; it cannot sign in to screens. */
-  integration?: 'ja' | 'door' | 'planner' | 'analytics' | 'inhouse' | 'cms' | 'tracker' | 'am' | 'whatsapp' | 'tender_watcher' | 'teams_approvals' | 'report_maker' | 'sql_connector';
+  integration?: 'ja' | 'door' | 'planner' | 'analytics' | 'inhouse' | 'cms' | 'tracker' | 'am' | 'whatsapp' | 'tender_watcher' | 'teams_approvals' | 'report_maker' | 'sql_connector' | 'primahome';
 
   /** For a far-branch manager (Fauzan, 27 Oct 2026): the branch they run. */
   branchId?: Id;
@@ -3629,6 +3850,15 @@ export interface Dataset {
   postLogs: PostLogEntry[];
   siteVehicles: SiteVehicle[];
   gateEntries: GateEntry[];
+  gateRefusals: GateRefusal[];
+  gateInsideChecks: GateInsideCheck[];
+  gateKeepSettings: GateKeepSetting[];
+  gateSiteSettings: GateSiteSettings[];
+  gateChecks: GateCheckRecord[];
+  /** Each company's signed consent for Prima Home to open its site gates (module gate-open-consent-v1). */
+  gateOpenConsents: import('./gate-open').GateOpenConsent[];
+  /** Every request from Prima Home to open a gate, allowed or refused (module gate-open-consent-v1). */
+  gateOpenRequests: import('./gate-open').GateOpenRequest[];
   siteNeedsReviews: SiteNeedsReview[];
   siteTasks: SiteTask[];
   siteTaskLogs: SiteTaskLog[];
@@ -3912,6 +4142,21 @@ export interface Dataset {
   signInChecks: import('./web-sessions').SignInCheck[];
   /** Site phone sign-in by a Prima device code (Fauzan, 30 Nov 2026; module site-device-links-v1). */
   siteDeviceLinks: import('./site-device-links').SiteDeviceLink[];
+  /** The signed link to Prima Home (Fauzan, 5 Dec 2026; docs/prima-home/01; module primahome-link-v1). */
+  primaHomeInbox: import('./primahome-link').PrimaHomeInboxRow[];
+  primaHomeOutbox: import('./primahome-link').PrimaHomeOutboxRow[];
+  primaHomeLinkState: import('./primahome-link').PrimaHomeLinkState[];
+  primaHomeSites: import('./primahome-sites').PrimaHomeSite[];
+  homeParcelEvents: import('./primahome-parcels').HomeParcelEvent[];
+  homeEstateEvents: HomeEstateEvent[];
+  homePanics: import('./primahome-panic').HomePanic[];
+  homeDeviceSeen: import('./primahome-panic').HomeDeviceSeen[];
+  homeFigures: import('./primahome-figures').HomeFigures[];
+  homeReports: import('./primahome-figures').HomeMonthlyReport[];
+  guardDuressPins: import('./primahome-panic').GuardDuressPin[];
+  /** Camera clips exported by CMS for Prima Home (docs/prima-home/11; module primahome-link-v1). */
+  cmsClips: import('./cms-clips').CmsClip[];
+  cmsClipParts: import('./cms-clips').CmsClipPart[];
   /** Keep periods for the data and file manager's folders (rule ARCHIVE-KEEP; module archive-keep-v1). One row, id 'keep'. */
   archiveKeep: { id: 'keep'; years: import('./archive').ArchiveKeepYears; by: string; byId: Id; at: IsoDateTime; history: { at: IsoDateTime; by: string; what: string; reason: string }[] }[];
   lostItems: LostItem[];
@@ -4393,7 +4638,7 @@ export interface InvoiceProof {
 }
 
 /** 'link' is given by the client through their report link (client portal, A7); staff never choose it. */
-export type ClientFeedbackVia = 'meeting' | 'visit' | 'call' | 'email' | 'form' | 'link';
+export type ClientFeedbackVia = 'meeting' | 'visit' | 'call' | 'email' | 'form' | 'link' | 'portal';
 
 export interface ClientComplaint {
   id: Id;
@@ -4554,6 +4799,8 @@ export interface ClientRequest {
   outcome: string | null;
   /** More or fewer guards changes the contract: the signed variation's reference. */
   variationRef: string | null;
+  /** J4 through Prima Home (07, addition 23): where the answer goes back as guarding.answer. */
+  home?: { requestId: string; estateId: string; siteId: Id } | null;
 }
 
 export type ClientRenewalDecision = 'renew' | 'renew_new_price' | 'rebid' | 'let_go';

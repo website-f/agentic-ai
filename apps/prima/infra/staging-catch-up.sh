@@ -19,6 +19,7 @@ bash <<'PRIMA_CATCH_UP'
 # The API is not changed here. When the run adds the wall modules (arms-keeper, bulk-load-ok, business-walls, cos-cover,
 # more-walls), deploy the image to the API FIRST: only an API from that commit on accepts them at its release check.
 set -euo pipefail
+[ "${PRIMA_STAGE:-staging}" = staging ] || { echo "Refused: PRIMA_STAGE is ${PRIMA_STAGE}. This script is for staging only; use the infra/production-* scripts." >&2; exit 2; }
 RG=rg-prima-staging-sea
 ACR=acrprimastagingsea
 JOB=${SETUP_JOB:-caj-prima-dbsetup-staging}

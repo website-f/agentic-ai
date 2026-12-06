@@ -371,7 +371,7 @@ function GateSwitch({ siteId, gate, canSet }: { siteId: string; gate: SiteTaskBo
                   {gate.on ? 'Turn off' : 'Turn on'}
                 </button>
                 <button className="btn btn-ghost" onClick={() => setOpen(false)}>
-                  Cancel
+                  Close
                 </button>
               </div>
             </>

@@ -594,7 +594,7 @@ function AccessSection({ data }: { data: PersonDetail }) {
                 <Help className="muted small">From that day Prima refuses this account and its company grants end. IT still disables the Microsoft account.</Help>
                 <div className="pp-actions">
                   <button className="btn btn-sm" onClick={() => setClosing(null)}>
-                    Cancel
+                    Close
                   </button>
                   <button
                     className="btn btn-primary btn-sm"

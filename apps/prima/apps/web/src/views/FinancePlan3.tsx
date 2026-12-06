@@ -173,7 +173,7 @@ export function Plan3({ v, pv, canAct, me }: { v: FinControls; pv: PV; canAct: b
                 disabled={act.busy || (f[`rc-${r.no}`] ?? '').trim().length < 10}
                 onClick={() => go('returnRevision', { no: r.no, seq: r.seq ?? 0, comment: f[`rc-${r.no}`] }, 'Revision returned.')}
               >
-                Return
+                Send back
               </button>
             </span>
           )}
@@ -327,7 +327,7 @@ export function Plan3({ v, pv, canAct, me }: { v: FinControls; pv: PV; canAct: b
                 disabled={act.busy || (f[`fc-${x.id}`] ?? '').trim().length < 10}
                 onClick={() => go('fc3Return', { id: x.id, seq: x.seq ?? 0, comment: f[`fc-${x.id}`] }, 'Forecast returned.')}
               >
-                Return
+                Send back
               </button>
             </span>
           )}

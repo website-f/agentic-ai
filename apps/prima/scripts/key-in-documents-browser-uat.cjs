@@ -28,7 +28,7 @@ const RECEIPT = `<w:document xmlns:w="x"><w:body>${P('STESEN MINYAK UAT (mock)')
 (async () => {
   const b = await chromium.launch({ args: ['--no-proxy-server'] });
   const ctx = await b.newContext({ viewport: { width: 1280, height: 900 }, deviceScaleFactor: 2 });
-  const p = await ctx.newPage();
+  const p = await ctx.newPage(); require('./phone-tabs.cjs')(p);
   const errors = []; p.on('pageerror', (e) => errors.push(e.message));
   const external = []; await p.route('**/*', (r) => { const u = new URL(r.request().url()); if (u.origin === BASE) return r.continue(); external.push(u.origin + u.pathname); return r.abort(); });
   await p.addInitScript(() => { try { if (!sessionStorage.getItem('uat-init')) { localStorage.clear(); localStorage.setItem('prima.lang', 'en'); sessionStorage.setItem('uat-init', '1'); } } catch {} });

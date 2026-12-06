@@ -285,6 +285,18 @@
     {
       "file": "db/modules/duty-marks-v1.sql",
       "sha256": "e6e18dc5afeb988a2273b64ad7a3414a65626d3c2c809b74ce6681b282d46f6b"
+    },
+    {
+      "file": "db/modules/primahome-link-v1.sql",
+      "sha256": "b92607120530bc530d8bc42dcc80d4de2df8b193af5e1c82130710163eefe2d5"
+    },
+    {
+      "file": "db/modules/gate-home-v1.sql",
+      "sha256": "82263e896cff3d06de101a7935ce7655319c0332a0735c993acb7b4b4cab84ee"
+    },
+    {
+      "file": "db/modules/gate-open-consent-v1.sql",
+      "sha256": "3ac8d9aacbfe0e6836ed8d6a7e53072857f88609fc65b1fda6ecf0b2e4a4518a"
     }
   ],
   "heldBack": []

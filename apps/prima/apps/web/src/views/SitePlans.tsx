@@ -635,7 +635,7 @@ function CloseOut({ siteId, today, manage, mgmt }: { siteId: string; today: stri
                           </button>
                         )}
                         {!m.closed && d.canWriteOff && m.explained && (
-                          <button className="btn btn-sm btn-decide-no" onClick={() => setSettle({ recordId: t.id, itemId: m.itemId, name: m.name, action: 'write_off' })}>
+                          <button data-no-confirm="" className="btn btn-sm btn-decide-no" onClick={() => setSettle({ recordId: t.id, itemId: m.itemId, name: m.name, action: 'write_off' })}>
                             Write off
                           </button>
                         )}
@@ -1259,7 +1259,7 @@ function ContractTerms({ siteId, d }: { siteId: string; d: PostsView }) {
               Save terms
             </button>
             <button className="btn btn-ghost btn-sm" onClick={() => setEdit(null)}>
-              Cancel
+              Close
             </button>
           </div>
         </div>

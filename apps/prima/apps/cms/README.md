@@ -113,6 +113,14 @@ How alerts stop and escalate:
 
 **To Prima** (off until set). Events go out when `PRIMA_EVENTS_URL` (https only), `CMS_TO_PRIMA_KEY` and `CMS_TO_PRIMA_SECRET` are set. Prima's receiving endpoint is `<staging-api-url>/api/integrations/cms/v1/events` (slice 4E, draft, same branch); Prima's side of the key is `CMS_FEED_API_KEY` / `CMS_FEED_SIGNING_SECRET`. With the same settings the app also pulls the directory from `<staging-api-url>/api/integrations/cms/v1/directory` on start and every 10 minutes (`PRIMA_DIRECTORY_URL` overrides it); a directory that fails its checks is refused and the copy already held stays in use.
 
+**Camera clips for Prima Home** (Fauzan, 5 Dec 2026: "Yes. Store for 6 month"; `src/clips.ts`). With the Prima link set,
+the dashboard shows "Camera clips for Prima Home": Prima Home's clip requests to answer, and an export form. The operator
+exports at most 120 seconds for a request, a gate entry or a CMS event, with a reason; the server fetches it from the
+recorder (the event's own clip link, else `CMS_RECORDER_CLIP_URL` with `{device}`, `{from}` and `{to}`; optional
+`CMS_RECORDER_AUTH` sent only to that address), checks it is an MP4 or WebM of at most 25 MB and sends it in signed 1 MB
+parts to `<staging-api-url>/api/integrations/cms/v1/clips`. CMS keeps no copy; Prima Home keeps the clip 6 months. Only
+sites tied to a Prima Home estate take clips. The recorder address format is to be checked against the real recorders.
+
 ## Run
 
 ```

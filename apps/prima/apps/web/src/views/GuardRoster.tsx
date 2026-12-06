@@ -165,7 +165,7 @@ function Board({ b }: { b: GuardRosterBoard }) {
                 {b.can.prepare && v.status === 'draft' && <button className="btn btn-primary" disabled={act.busy || !ready} onClick={() => run('rosterStep', [v.id, 'submit', reason], 'Roster submitted.')}>Submit</button>}
                 {b.can.verify && <button className="btn btn-primary" disabled={act.busy || !ready} onClick={() => run('rosterStep', [v.id, 'verify', reason], 'Roster verified.')}>Verify</button>}
                 {b.can.publish && <button className="btn btn-primary" disabled={act.busy || !b.canPublish || !ready} onClick={() => run('rosterStep', [v.id, 'publish', reason], 'Roster published.')}>Publish</button>}
-                {(b.can.verify || b.can.publish) && <button className="btn btn-decide-no" disabled={act.busy || !ready} onClick={() => run('rosterStep', [v.id, 'return', reason], 'Roster returned to the OM.')}>Return</button>}
+                {(b.can.verify || b.can.publish) && <button className="btn btn-decide-no" disabled={act.busy || !ready} onClick={() => run('rosterStep', [v.id, 'return', reason], 'Roster returned to the OM.')}>Send back</button>}
                 {b.can.publish && !b.canPublish && <span className="small muted">A problem below blocks publishing.</span>}
               </div>
             </Card>
@@ -513,7 +513,7 @@ function DayDrawer({ b, day, onClose }: { b: GuardRosterBoard; day: Day; onClose
             <div className="row" style={{ gap: 6 }}>
               <span>Proposed: {b.statuses[c.to]} ({c.evidence}): {c.reason}</span>
               <button className="btn btn-sm btn-primary btn-decide-yes" disabled={act.busy} onClick={() => run('decideRosterCorrection', [day.id, true, reason], 'Correction approved.')}>Approve</button>
-              <button className="btn btn-sm btn-decide-no" disabled={act.busy} onClick={() => run('decideRosterCorrection', [day.id, false, reason], 'Correction refused.')}>Refuse</button>
+              <button className="btn btn-sm btn-decide-no" disabled={act.busy} onClick={() => run('decideRosterCorrection', [day.id, false, reason], 'Correction refused.')}>Reject</button>
             </div>
           )}
           {day.actual === 'ABS' && !day.absDecision && b.can.decide && (
@@ -688,7 +688,7 @@ function Pay({ b }: { b: GuardRosterBoard }) {
             {a.refused ? <Chip tone="crit">refused</Chip> : a.approvedById ? <Chip tone="ok">approved</Chip> : a.verifiedById ? <Chip tone="warn">verified, COO to approve</Chip> : <Chip tone="warn">HR Director to verify</Chip>}
             {!a.refused && !a.verifiedById && b.can.allowanceVerify && <button className="btn btn-xs" onClick={() => run('decideGuardAllowance', [a.id, 'verify', true, why], 'Verified.')}>Verify</button>}
             {!a.refused && a.verifiedById && !a.approvedById && b.can.allowanceApprove && <button className="btn btn-xs btn-decide-yes" onClick={() => run('decideGuardAllowance', [a.id, 'approve', true, why], 'Approved.')}>Approve</button>}
-            {!a.refused && !a.approvedById && (b.can.allowanceVerify || b.can.allowanceApprove) && <button className="btn btn-xs btn-decide-no" onClick={() => run('decideGuardAllowance', [a.id, a.verifiedById ? 'approve' : 'verify', false, why], 'Refused.')}>Refuse</button>}
+            {!a.refused && !a.approvedById && (b.can.allowanceVerify || b.can.allowanceApprove) && <button className="btn btn-xs btn-decide-no" onClick={() => run('decideGuardAllowance', [a.id, a.verifiedById ? 'approve' : 'verify', false, why], 'Refused.')}>Reject</button>}
           </li>
         ))}
       </ul>

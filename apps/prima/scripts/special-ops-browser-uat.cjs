@@ -17,7 +17,7 @@ const step = async (name, fn) => {
 (async () => {
   const b = await chromium.launch();
   const ctx = await b.newContext({ viewport: { width: W, height: 900 } });
-  const p = await ctx.newPage();
+  const p = await ctx.newPage(); require('./phone-tabs.cjs')(p);
   await localOnly(p);
   p.setDefaultTimeout(8000);
   globalThis.__p = p;

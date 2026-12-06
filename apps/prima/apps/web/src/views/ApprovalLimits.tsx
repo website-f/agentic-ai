@@ -105,7 +105,7 @@ export function ApprovalLimitsPanel() {
                 Save
               </button>
               <button className="btn btn-sm" disabled={act.busy} onClick={() => setOpen(false)}>
-                Cancel
+                Close
               </button>
             </div>
           </div>

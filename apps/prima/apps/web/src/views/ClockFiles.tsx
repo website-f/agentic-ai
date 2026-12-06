@@ -520,7 +520,7 @@ export function ClockNumbersPanel({ companies }: { companies: { id: string; name
                 Save
               </button>
               <button className="btn btn-sm" onClick={() => setEdit(null)}>
-                Cancel
+                Close
               </button>
             </div>
           )}

@@ -32,7 +32,11 @@ export function primaConfig(env: NodeJS.ProcessEnv = process.env): PrimaLinkConf
  * the device's raw details stay on the CMS in-house server; Prima is told only whether a clip is held there.
  */
 export type PrimaEventRecord = Pick<CmsEvent, 'id' | 'kind' | 'severity' | 'companyId' | 'siteId' | 'deviceId' | 'source' | 'occurredAt' | 'receivedAt' | 'summary'> & {
-  /** True when the CMS server holds a video clip for this event (ask the CMS desk for it; never sent to Prima). */
+  /**
+   * True when the CMS server holds a video clip for this event (ask the CMS desk for it). The event batch never carries
+   * video or clip links. The one exception (Fauzan, 5 Dec 2026: "Yes. Store for 6 month") is a short clip an operator
+   * exports on purpose for a site tied to Prima Home (clips.ts): it goes through Prima Secure to Prima Home only.
+   */
   clipHeldInCms: boolean;
 };
 

@@ -676,7 +676,7 @@ function QuoteDrawer({ q, can, tenderTitle, onClose }: { q: Quotation; can: Comm
               Save correction
             </button>
             <button className="btn btn-sm" onClick={() => setFix(null)}>
-              Cancel
+              Close
             </button>
           </div>
         </div>

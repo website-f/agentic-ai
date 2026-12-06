@@ -84,7 +84,7 @@ export function TenderPapers({ row, canUpload }: { row: Row; canUpload: boolean 
               Save papers
             </button>
             <button className="btn btn-sm" onClick={() => setOpen(false)}>
-              Cancel
+              Close
             </button>
           </div>
         </div>
@@ -277,7 +277,7 @@ export function TenderBidFiles({ row, canPrepare, doa }: { row: Row; canPrepare:
               Save file names
             </button>
             <button className="btn btn-sm" onClick={() => setEditing(false)}>
-              Cancel
+              Close
             </button>
           </div>
         </div>
@@ -1080,7 +1080,7 @@ export function TenderItPart({ row }: { row: Row }) {
             Send
           </button>
           <button className="btn btn-sm" onClick={() => setOpen(false)}>
-            Cancel
+            Close
           </button>
         </div>
       )}
@@ -1300,7 +1300,7 @@ function RecordEditor({ row, onClose }: { row: Row; onClose: () => void }) {
           Save record
         </button>
         <button className="btn btn-sm" onClick={onClose}>
-          Cancel
+          Close
         </button>
       </div>
     </div>
@@ -1562,7 +1562,7 @@ function QueryRow({ t, q, canEdit }: { t: string; q: TenderQuery; canEdit: boole
               Save answer
             </button>
             <button className="btn btn-sm" onClick={() => setOpen(false)}>
-              Cancel
+              Close
             </button>
           </div>
         </>

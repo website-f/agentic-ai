@@ -408,7 +408,7 @@ function AddDependant({ claimId }: { claimId: string }) {
           Save
         </button>
         <button className="btn btn-sm" onClick={() => setOpen(false)}>
-          Cancel
+          Close
         </button>
       </div>
     </div>
@@ -458,7 +458,7 @@ function PaymentRow({ d, p, manage }: { d: SocsoClaimDetail; p: Pay; manage: boo
               Save
             </button>
             <button className="btn btn-sm" onClick={() => setOpen(false)}>
-              Cancel
+              Close
             </button>
           </div>
         </>
@@ -530,7 +530,7 @@ function AddPayment({ d }: { d: SocsoClaimDetail }) {
           Save
         </button>
         <button className="btn btn-sm" onClick={() => setOpen(false)}>
-          Cancel
+          Close
         </button>
       </div>
     </div>

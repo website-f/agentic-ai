@@ -17,6 +17,8 @@ import { DOOR_PROFILES, doorEvent, readDoor } from './adaptors/doors';
 import { fixEvents, type Fix, type Route } from './adaptors/tracker';
 import { handleFrame } from './adaptors/sia-dc09';
 import { CSS, PAGE, SCRIPT } from './dashboard';
+import { answerNoClip, exportClip, pullClipRequests, recorderConfig, type ExportAsk, type RecorderConfig } from './clips';
+import { primaConfig, type PrimaLinkConfig } from './prima-link';
 import { cmsEntraConfig, rosterAccess, SignInError, tenantKeys, verifyOperatorToken, type CmsEntraConfig, type KeySource } from './operator-sign-in';
 
 export const MAX_BODY = 256 * 1024;
@@ -43,6 +45,13 @@ export interface ServerConfig {
    * desks until the two-operator hand-over in an outage has passed on staging (review of PR #263, 2 Dec 2026).
    */
   phoneFallback?: boolean;
+  /** The link to Prima Secure (prima-link.ts), for camera clips to Prima Home (clips.ts). Absent or null: clips off. */
+  primaLink?: PrimaLinkConfig | null;
+  /** Where clips are fetched from on the site recorders (clips.ts). */
+  recorder?: RecorderConfig;
+  /** Fetching from the recorder and sending to Prima Secure (tests replace them). */
+  clipFetch?: Parameters<typeof exportClip>[4]['fetch'];
+  clipSend?: Parameters<typeof exportClip>[4]['send'];
 }
 
 /** Reads the configuration from the environment. Refuses to start without operator keys and feed secrets. */
@@ -71,6 +80,8 @@ export function configFromEnv(env: NodeJS.ProcessEnv = process.env): ServerConfi
     prima: { key: need('PRIMA_TO_CMS_KEY'), secret: need('PRIMA_TO_CMS_SECRET') },
     localModel: localModelConfig(env),
     phoneFallback: env.CMS_PHONE_FALLBACK === 'on',
+    primaLink: primaConfig(env),
+    recorder: recorderConfig(env),
   };
 }
 
@@ -292,6 +303,45 @@ export function handler(cfg: ServerConfig, state: AppState, clock: () => number 
           if (e instanceof HubError) throw new HttpError(400, e.message);
           throw e;
         }
+      }
+
+      // Camera clips for Prima Home (clips.ts): requests to answer, an export, a "no clip" answer. Off without the link.
+      if (path.startsWith('/api/clips/')) {
+        const who = await operator(req);
+        const link = cfg.primaLink ?? null;
+        if (!link) throw new HttpError(404, 'Clips for Prima Home are off: the Prima link is not set on this CMS server.');
+        const sendFn = (cfg.clipSend ?? fetch) as Parameters<typeof exportClip>[4]['send'];
+        if (req.method === 'GET' && path === '/api/clips/requests') {
+          const r = await pullClipRequests(link, sendFn, clock());
+          if (r.error) throw new HttpError(502, `Prima Secure: ${r.error}`);
+          return send(res, 200, { requests: r.requests });
+        }
+        const body = json((await readBody(req)) || '{}') as Record<string, unknown>;
+        const str = (v: unknown) => (typeof v === 'string' && v.trim() ? v.trim() : null);
+        if (req.method === 'POST' && path === '/api/clips/export') {
+          const ev = str(body.eventId) ? [...hub.allEvents()].find((e) => e.id === body.eventId) : undefined;
+          if (str(body.eventId) && !ev) throw new HttpError(400, 'CMS has no event with that id.');
+          const ask: ExportAsk = {
+            siteId: str(body.siteId) ?? ev?.siteId ?? '',
+            deviceId: str(body.deviceId) ?? ev?.deviceId ?? '',
+            from: String(body.from ?? ''),
+            to: String(body.to ?? ''),
+            reason: String(body.reason ?? ''),
+            requestId: str(body.requestId),
+            gateRef: str(body.gateRef),
+            eventId: ev?.id ?? null,
+            clipUrl: ev && ev.deviceId === (str(body.deviceId) ?? ev.deviceId) ? (ev.clipUrl ?? null) : null,
+          };
+          if (ev && ask.siteId !== ev.siteId) throw new HttpError(400, 'That event is at another site.');
+          const r = await exportClip(ask, who, link, cfg.recorder ?? { template: null, auth: null }, { fetch: (cfg.clipFetch ?? fetch) as Parameters<typeof exportClip>[4]['fetch'], send: sendFn, now: clock });
+          return send(res, r.status === 'sent' ? 200 : r.status === 'refused' ? 400 : 502, r.status === 'sent' ? r : { ...r, error: r.reason });
+        }
+        if (req.method === 'POST' && path === '/api/clips/none') {
+          const r = await answerNoClip({ siteId: String(body.siteId ?? ''), requestId: String(body.requestId ?? ''), reason: String(body.reason ?? ''), note: String(body.note ?? '') }, who, link, sendFn, clock());
+          if (!r.ok) throw new HttpError(400, r.error ?? 'Not sent');
+          return send(res, 200, { ok: true });
+        }
+        throw new HttpError(404, 'Not found');
       }
 
       const alarmAction = /^\/api\/alarms\/([^/]+)\/(acknowledge|actioned|close|escalate)$/.exec(path);

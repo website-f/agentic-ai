@@ -23,6 +23,7 @@ import { Launcher } from './Launcher';
 import { LANGS, LangCtx, saveLang, savedLang, startTranslator, tr, useLang, type Lang } from './i18n';
 import { HomeView } from './views/Home';
 import { startLongTables } from './long-tables';
+import { startButtonRules, startTabMenus } from './button-rules';
 import { ReportProblemButton } from './views/ReportProblem';
 import { GuardPhoneApp } from './views/GuardPhone';
 import { MyClockView, StaffClockBoardView, StaffTracker } from './views/StaffClock';
@@ -1020,6 +1021,9 @@ export function App() {
   // P90: section tabs and chip strips that run off the side get arrows, wheel and drag scrolling on a computer.
   useEffect(() => installScrollStrips(document.body), []);
   useEffect(() => startLongTables(document.body, () => lang), [lang]);
+  // Button research (Fauzan, 5 Dec 2026): greyed buttons say why, final steps ask once, long tab rows are a menu on a phone.
+  useEffect(() => startButtonRules(() => lang), [lang]);
+  useEffect(() => startTabMenus(() => lang), [lang]);
   const langValue = useMemo(() => ({ lang, setLang }), [lang, setLang]);
   return (
     <LangCtx.Provider value={langValue}>

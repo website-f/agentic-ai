@@ -62,7 +62,7 @@ try {
         sessionStorage.setItem('ca-uat', '1');
       }
     });
-    const page = await context.newPage();
+    const page = await context.newPage(); (await import('./phone-tabs.cjs')).default(page);
     const errors = [];
     page.on('pageerror', (e) => errors.push(e.message));
     page.on('dialog', (d) => d.accept());

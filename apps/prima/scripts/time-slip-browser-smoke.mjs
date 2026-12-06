@@ -150,6 +150,8 @@ async function walk(browser, W) {
   await ask('13:00', '14:00', 'Post office');
   log('company staff: second slip sent', (await p.getByText(/^Waiting for approval$/).count()) === 2);
   await p.getByRole('button', { name: 'Cancel this slip' }).first().click();
+  // Button research (5 Dec 2026): a step that cannot be undone asks once in a sheet.
+  await p.locator('[data-confirm-go]').click();
   await p.waitForTimeout(800);
   log('company staff: cancelled own waiting slip', await has(/^Cancelled$/));
   await shot('companystaff-cancelled');
@@ -160,7 +162,7 @@ async function walk(browser, W) {
   await nav('Clock');
   log('company head: slip waiting for them', await has(/Waiting for you to approve/));
   await shot('companyhead-waiting');
-  await p.getByRole('button', { name: 'Refuse', exact: true }).first().click();
+  await p.getByRole('button', { name: 'Reject', exact: true }).first().click();
   await p.waitForTimeout(700);
   log('company head: refuse without reason refused', await has(/why the time slip is refused/));
   await approveFirst('Approved, cover with Farah');

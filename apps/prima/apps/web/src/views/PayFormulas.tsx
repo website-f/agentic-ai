@@ -278,7 +278,7 @@ function FormulaBody({ r, data, onEdit }: { r: Row; data: PayFormulaBoard; onEdi
               Send back
             </button>
             <button className="btn btn-sm btn-ghost" onClick={() => setDeciding(false)}>
-              Cancel
+              Close
             </button>
           </div>
         </>
@@ -941,7 +941,7 @@ function LawSettings({ data }: { data: PayFormulaBoard }) {
               Save the pay law settings
             </button>
             <button className="btn btn-sm btn-ghost" onClick={() => setEditing(false)}>
-              Cancel
+              Close
             </button>
           </div>
         </div>
@@ -1058,7 +1058,7 @@ function JaLearn() {
                   >
                     {data.director ? 'Set it' : 'Send to the ACT Director'}
                   </button>
-                  <button className="btn btn-sm" onClick={() => setUsing(null)}>Cancel</button>
+                  <button className="btn btn-sm" onClick={() => setUsing(null)}>Close</button>
                 </div>
                 <ErrorNotice error={act.error} />
               </div>

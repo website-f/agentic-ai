@@ -367,7 +367,7 @@ function PostsPanel({ data }: { data: Board }) {
             <div>
               <Note value={note} onChange={setNote} />{' '}
               <button className="btn btn-sm" disabled={act.busy} onClick={() => void act.run(() => api.orgPostsAct('set', { userId: r.userId, post: r.post, askId: r.id, reason: note }), 'Post set.')}>Confirm and set</button>{' '}
-              <button className="btn btn-sm btn-decide-no" disabled={act.busy} onClick={() => void act.run(() => api.integrityAct('post_ask.step', { id: r.id, action: 'refuse', note }), 'Refused.')}>Refuse</button>{' '}
+              <button className="btn btn-sm btn-decide-no" disabled={act.busy} onClick={() => void act.run(() => api.integrityAct('post_ask.step', { id: r.id, action: 'refuse', note }), 'Refused.')}>Reject</button>{' '}
               <button className="btn btn-sm" disabled={act.busy} onClick={() => void act.run(() => api.integrityAct('post_ask.step', { id: r.id, action: 'withdraw', note }), 'Withdrawn.')}>Withdraw (asker)</button>
             </div>
           )}

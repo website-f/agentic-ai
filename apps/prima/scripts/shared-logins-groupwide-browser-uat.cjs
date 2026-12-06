@@ -59,7 +59,7 @@ const step = (name, ok) => { if (!ok) failed++; console.log(`${ok ? 'PASS' : 'FA
     if (!groups.length) { await tap(p.getByRole('button', { name: 'Add a login', exact: true })); await p.waitForTimeout(400); }
     const labels = await p.getByLabel('Company or central department').locator('optgroup').evaluateAll((g) => g.map((x) => `${x.label}:${x.children.length}`));
     step(`${w}: the picker has central departments, 5 central companies and 38 security companies`, labels.includes('Central companies:5') && labels.includes('Security companies:38') && labels.some((l) => l.startsWith('Central departments:')));
-    await tap(p.getByRole('button', { name: 'Cancel', exact: true }).first()); await p.waitForTimeout(300);
+    await tap(p.getByRole('button', { name: 'Close', exact: true }).first()); await p.waitForTimeout(300);
     await add(`SSM e-Info Sasa ${tag}`, 'c:co-sasa', 'IT Lead (mock)', 'IT Manager (mock)', 'ssm');
     await add(`SSM e-Info Goodwill ${tag}`, 'c:goodwill', 'IT Lead (mock)', 'IT Manager (mock)');
     await add(`MyIMMs ${tag}`, 'd:fwm', 'IT Lead (mock)', 'IT Manager (mock)');
@@ -110,7 +110,7 @@ const step = (name, ok) => { if (!ok) failed++; console.log(`${ok ? 'PASS' : 'FA
     const m = /for (.*) ••(\d{4})$/.exec(bankName);
     step(`${w}: Add next to a bank account with no login fills in the bank and its last 4 digits`, !!m && (await p.getByLabel('Kind of portal').inputValue()) === 'bank' && (await p.getByLabel('Bank (for example').inputValue()) === m[1] && (await p.getByLabel('Last 4 digits of each account').inputValue()) === m[2]);
     await p.screenshot({ path: `${S}/${w}-15-add-from-gap.png`, fullPage: false });
-    await tap(p.getByRole('button', { name: 'Cancel', exact: true }).first()); await p.waitForTimeout(300);
+    await tap(p.getByRole('button', { name: 'Close', exact: true }).first()); await p.waitForTimeout(300);
     // IT adds a new kind of portal that every security company must have; it shows as missing at once.
     await tap(p.getByRole('button', { name: 'Add a kind of portal' })); await p.waitForTimeout(400);
     await p.getByLabel('Name of the kind of portal').fill(`Majlis Daerah licence ${w}`);
@@ -119,7 +119,7 @@ const step = (name, ok) => { if (!ok) failed++; console.log(`${ok ? 'PASS' : 'FA
     const sasa2 = await across.locator('.list-item', { hasText: 'Sasa Security Services' }).first().innerText();
     const gw2 = await across.locator('.list-item', { hasText: 'Goodwill Empire' }).first().innerText();
     step(`${w}: a new kind of portal can be added and shows as missing for security companies only`, sasa2.includes(`Majlis Daerah licence ${w}`) && !gw2.includes(`Majlis Daerah licence ${w}`));
-    step(`${w}: the new kind is offered in the login form`, await (async () => { await tap(p.getByRole('button', { name: 'Add a login', exact: true })); await p.waitForTimeout(400); const o = await p.getByLabel('Kind of portal').locator('option').allInnerTexts(); await tap(p.getByRole('button', { name: 'Cancel', exact: true }).first()); return o.includes(`Majlis Daerah licence ${w}`); })());
+    step(`${w}: the new kind is offered in the login form`, await (async () => { await tap(p.getByRole('button', { name: 'Add a login', exact: true })); await p.waitForTimeout(400); const o = await p.getByLabel('Kind of portal').locator('option').allInnerTexts(); await tap(p.getByRole('button', { name: /^(Cancel|Close)$/, exact: true }).first()); return o.includes(`Majlis Daerah licence ${w}`); })());
     await p.locator('section', { has: p.getByRole('heading', { name: 'Kinds of portal' }) }).scrollIntoViewIfNeeded();
     await p.screenshot({ path: `${S}/${w}-16-kinds-of-portal.png`, fullPage: false });
     await p.getByLabel('Show').selectOption('c:goodwill'); await p.waitForTimeout(400);

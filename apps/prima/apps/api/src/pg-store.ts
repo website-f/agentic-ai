@@ -1,6 +1,6 @@
 import {workflowMetricProblems} from './it-workflow-metrics-readiness';
 import {cleanupSchemaProblems} from './it-cleanup-readiness';
-import type {CleanupKind, ActAudit, CompanyItRentals, PostChange} from '@prima/core';
+import type {CleanupKind, ActAudit, CompanyItRentals, PostChange, GateEntry} from '@prima/core';
 import {procurementProblems} from './procurement-readiness';
 import {rentalCorrectionProblems} from './rental-correction-readiness';
 import { randomUUID } from 'node:crypto';
@@ -92,10 +92,30 @@ const MODULE_TABLES: Partial<Record<TableName, string>> = {
   companyJobPages: 'Company job pages are not switched on yet. Ask IT (module company-job-pages-v1).',
   creditTemplates: "The lawyer's agreement versions are not switched on yet. Ask IT (module credit-templates-v1).",
   siteRunbooks: 'Site runbooks are not switched on yet. Ask IT (module site-runbooks-v1).',
+  gateOpenConsents: 'Prima Home gate opening is not switched on yet. Ask IT (module gate-open-consent-v1).',
+  gateOpenRequests: 'Prima Home gate opening is not switched on yet. Ask IT (module gate-open-consent-v1).',
   dutyMarks: 'Marking duties done on the phone is not switched on yet. Ask IT (module duty-marks-v1).',
   webSessions: 'Signed-in computers are not switched on yet. Ask IT (module web-sessions-v1).',
   signInChecks: 'The sign-in check is not switched on yet. Ask IT (module sign-in-checks-v1).',
   siteDeviceLinks: 'Site phone sign-in is not switched on yet. Ask IT (module site-device-links-v1).',
+  primaHomeInbox: 'The Prima Home link is not switched on yet. Ask IT (module primahome-link-v1).',
+  primaHomeOutbox: 'The Prima Home link is not switched on yet. Ask IT (module primahome-link-v1).',
+  primaHomeLinkState: 'The Prima Home link is not switched on yet. Ask IT (module primahome-link-v1).',
+  primaHomeSites: 'Prima Home for this site is not switched on yet. Ask IT (module primahome-link-v1).',
+  homeParcelEvents: 'The Prima Home parcel desk is not switched on yet. Ask IT (module primahome-link-v1).',
+  homeEstateEvents: 'The Prima Home estate desk is not switched on yet. Ask IT (module primahome-link-v1).',
+  homePanics: 'Prima Home panic handling is not switched on yet. Ask IT (module primahome-link-v1).',
+  homeDeviceSeen: 'Prima Home device watch is not switched on yet. Ask IT (module primahome-link-v1).',
+  homeFigures: 'Prima Home figures are not switched on yet. Ask IT (module primahome-link-v1).',
+  homeReports: 'Prima Home monthly reports are not switched on yet. Ask IT (module primahome-link-v1).',
+  cmsClips: 'Camera clips for Prima Home are not switched on yet. Ask IT (module primahome-link-v1).',
+  cmsClipParts: 'Camera clips for Prima Home are not switched on yet. Ask IT (module primahome-link-v1).',
+  guardDuressPins: 'Duress PINs are not switched on yet. Ask IT (module gate-home-v1).',
+  gateRefusals: 'Refused-entry records are not switched on yet. Ask IT (module gate-home-v1).',
+  gateInsideChecks: 'Still-inside checks are not switched on yet. Ask IT (module gate-home-v1).',
+  gateKeepSettings: 'Site keep periods are not switched on yet. Ask IT (module gate-home-v1).',
+  gateSiteSettings: 'Gate settings are not switched on yet. Ask IT (module gate-home-v1).',
+  gateChecks: 'Gate checks are not switched on yet. Ask IT (module gate-home-v1).',
   archiveKeep: 'Keep periods for papers are not switched on yet. Ask IT (module archive-keep-v1).',
   lostItems: 'Lost and found is not switched on yet. Ask IT (module five-gaps-v1).',
   mandatoryLeave: 'Mandatory leave is not switched on yet. Ask IT (module five-gaps-v1).',
@@ -434,10 +454,30 @@ locationHolds: 'prima.location_holds',
 companyJobPages: 'prima.company_job_pages',
 creditTemplates: 'prima.credit_templates',
 siteRunbooks: 'prima.site_runbooks',
+gateOpenConsents: 'prima.gate_open_consents',
+gateOpenRequests: 'prima.gate_open_requests',
 dutyMarks: 'prima.duty_marks',
 webSessions: 'prima.web_sessions',
 signInChecks: 'prima.sign_in_checks',
 siteDeviceLinks: 'prima.site_device_links',
+primaHomeInbox: 'prima.primahome_inbox',
+primaHomeOutbox: 'prima.primahome_outbox',
+primaHomeLinkState: 'prima.primahome_link_state',
+primaHomeSites: 'prima.primahome_sites',
+homeParcelEvents: 'prima.home_parcel_events',
+homeEstateEvents: 'prima.home_estate_events',
+homePanics: 'prima.home_panics',
+homeDeviceSeen: 'prima.home_device_seen',
+homeFigures: 'prima.home_figures',
+homeReports: 'prima.home_reports',
+cmsClips: 'prima.cms_clips',
+cmsClipParts: 'prima.cms_clip_parts',
+guardDuressPins: 'prima.guard_duress_pins',
+gateRefusals: 'prima.gate_refusals',
+gateInsideChecks: 'prima.gate_inside_checks',
+gateKeepSettings: 'prima.gate_keep_settings',
+gateSiteSettings: 'prima.gate_site_settings',
+gateChecks: 'prima.gate_checks',
 archiveKeep: 'prima.archive_keep',
 lostItems: 'prima.lost_items',
 mandatoryLeave: 'prima.mandatory_leave',
@@ -669,10 +709,30 @@ const HAS_COMPANY_COLUMN = new Set<TableName>([
 'companyJobPages',
 'creditTemplates',
 'siteRunbooks',
+'gateOpenConsents',
+'gateOpenRequests',
 'dutyMarks',
 'webSessions',
 'signInChecks',
 'siteDeviceLinks',
+'primaHomeInbox',
+'primaHomeOutbox',
+'primaHomeLinkState',
+'primaHomeSites',
+'homeParcelEvents',
+'homeEstateEvents',
+'homePanics',
+'homeDeviceSeen',
+'homeFigures',
+'homeReports',
+'cmsClips',
+'cmsClipParts',
+'guardDuressPins',
+'gateRefusals',
+'gateInsideChecks',
+'gateKeepSettings',
+'gateSiteSettings',
+'gateChecks',
 'lostItems',
 'mandatoryLeave',
 'warrantyClaims',
@@ -939,6 +999,22 @@ export class PgStore implements Store {
       if (r.rowCount) out.push(Object.entries(TABLE).find(([, x]) => x === t)?.[0] ?? t);
     }
     return out;
+  }
+
+  /**
+   * Gate entries still inside at one site (docs/prima-home/03), through the partial index gate_entries_inside of module
+   * gate-home-v1. Null before the module, so the caller lists the site and filters as before.
+   */
+  async gateStillInside(companyId: string, siteId: string): Promise<GateEntry[] | null> {
+    if (!(await this.hasTable('gateRefusals'))) return null;
+    const r = await this.client.query(`SELECT data FROM prima.gate_entries WHERE company_id = $1 AND data->>'siteId' = $2 AND data->'outAt' = 'null'::jsonb`, [companyId, siteId]);
+    return r.rows.map((x) => x.data as GateEntry);
+  }
+
+  /** The Prima Home link's nonce book (module primahome-link-v1): false when the key used the nonce in the last 10 minutes. */
+  async claimPrimaHomeNonce(keyId: string, nonce: string): Promise<boolean> {
+    const r = await this.client.query('SELECT prima.primahome_claim_nonce($1, $2) AS ok', [keyId, nonce]);
+    return r.rows[0]?.ok === true;
   }
 
   async hasTable(table: TableName): Promise<boolean> {

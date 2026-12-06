@@ -145,7 +145,7 @@ function CheckRow({ r, lockChoices, canSet }: { r: Row; lockChoices: number[]; c
                 Save
               </button>
               <button className="btn btn-sm" onClick={() => setOpen(false)}>
-                Cancel
+                Close
               </button>
             </div>
           </td>

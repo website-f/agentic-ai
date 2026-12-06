@@ -166,7 +166,7 @@ function RunbookBody({ data }: { data: SiteRunbookView }) {
               Send to the company manager
             </button>
             <button className="btn" disabled={busy} onClick={() => setEditing(false)}>
-              Cancel
+              Close
             </button>
           </div>
         </div>

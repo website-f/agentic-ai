@@ -1,0 +1,58 @@
+{
+  "note": "Test vectors for Prima Secure. All values are for tests only. Ed25519 signatures are deterministic, so signedPass is reproducible from privatePkcs8.",
+  "qr": {
+    "privatePkcs8": "MC4CAQAwBQYDK2VwBCIEIGaJkU19nV82guFVArDG2utFd0fwDwKU3x4nvI7P78yH",
+    "publicKey": "91rA2JrwOytw8_-MXCYCoc1gBQ_xGGRONDbt55AkgBc",
+    "claims": {
+      "v": 1,
+      "passId": "6f1c2b0e-8a52-4d3e-9b7a-2f4c1d9e0a11",
+      "estateId": "11111111-2222-4333-8444-555555555555",
+      "revision": 3,
+      "qrKeyId": "qr-test-2026a",
+      "validFrom": 1796342400,
+      "validTo": 1796356800
+    },
+    "signedPass": "PH1.eyJ2IjoxLCJwYXNzSWQiOiI2ZjFjMmIwZS04YTUyLTRkM2UtOWI3YS0yZjRjMWQ5ZTBhMTEiLCJlc3RhdGVJZCI6IjExMTExMTExLTIyMjItNDMzMy04NDQ0LTU1NTU1NTU1NTU1NSIsInJldmlzaW9uIjozLCJxcktleUlkIjoicXItdGVzdC0yMDI2YSIsInZhbGlkRnJvbSI6MTc5NjM0MjQwMCwidmFsaWRUbyI6MTc5NjM1NjgwMH0.AP4Kr7Kxm-CYZxJVOFKSMnuIQ205-FA7rAUkektoift5uJTrnPtOD6RTEBkpI3L7CDbc3QgCoLevRKoIjgDYCw"
+  },
+  "rotating": {
+    "seedHex": "000102030405060708090a0b0c0d0e0f10111213",
+    "seedBase64Url": "AAECAwQFBgcICQoLDA0ODxAREhM",
+    "atUnixMs": 1796349600000,
+    "step": 59878320,
+    "code": "167285",
+    "previousStepCode": "147651",
+    "nextStepCode": "489004"
+  },
+  "qrText": "PH1.eyJ2IjoxLCJwYXNzSWQiOiI2ZjFjMmIwZS04YTUyLTRkM2UtOWI3YS0yZjRjMWQ5ZTBhMTEiLCJlc3RhdGVJZCI6IjExMTExMTExLTIyMjItNDMzMy04NDQ0LTU1NTU1NTU1NTU1NSIsInJldmlzaW9uIjozLCJxcktleUlkIjoicXItdGVzdC0yMDI2YSIsInZhbGlkRnJvbSI6MTc5NjM0MjQwMCwidmFsaWRUbyI6MTc5NjM1NjgwMH0.AP4Kr7Kxm-CYZxJVOFKSMnuIQ205-FA7rAUkektoift5uJTrnPtOD6RTEBkpI3L7CDbc3QgCoLevRKoIjgDYCw.167285",
+  "typedCode": {
+    "salt": "c2FsdC1mb3ItY29kZQ",
+    "code": "482913",
+    "codeHash": "d64369ca00078b19fd95d0247cbcfb5771fe421b9a9002515d9182fdc302ed1f"
+  },
+  "watchId": {
+    "salt": "d2F0Y2gtc2FsdA",
+    "idKind": "mykad",
+    "idNumberAsTyped": "880101-14-5566",
+    "normalised": "880101145566",
+    "idHash": "9085b99ec89f181f19109d0847dc95c7b9656864395a93546e600efd489010c7",
+    "idLast4": "5566"
+  },
+  "feedV2": {
+    "secretUtf8": "test-secret-ph-in-0123456789abcdef",
+    "method": "POST",
+    "path": "/api/integrations/primahome/v1/messages",
+    "body": "{\"messages\":[]}",
+    "keyId": "ph-test-in-2026a",
+    "timestamp": "2026-12-05T02:14:07.120Z",
+    "nonce": "q2b3n2l4Zx0v8kQm1d9W7A",
+    "stringToSign": "v2\nPOST\n/api/integrations/primahome/v1/messages\n2026-12-05T02:14:07.120Z\nq2b3n2l4Zx0v8kQm1d9W7A\nph-test-in-2026a\n5e4ce7b36ba37b78a5d5f9fd08e6b7b54ba6879d651aa46ec9e1d6fa24ebe30a",
+    "headers": {
+      "x-prima-key-id": "ph-test-in-2026a",
+      "x-prima-timestamp": "2026-12-05T02:14:07.120Z",
+      "x-prima-nonce": "q2b3n2l4Zx0v8kQm1d9W7A",
+      "x-prima-content-sha256": "5e4ce7b36ba37b78a5d5f9fd08e6b7b54ba6879d651aa46ec9e1d6fa24ebe30a",
+      "x-prima-signature": "v2=db36f281cf5d008cd57d203aab472d0a2f4442e3543d749acb3023569fa034f6",
+      "content-type": "application/json"
+    }
+  }
+}

@@ -320,6 +320,7 @@ function CaseDrawer({ caseId, onClose }: { caseId: string; onClose: () => void }
           </div>
           {!data.can.update && <p className="notice" data-tone="info">You can see this case but not change it.</p>}
           {data.ladder && <Ladder data={data} caseId={caseId} />}
+          {c.homeReport && <HomeReportReply caseId={caseId} report={c.homeReport} />}
           {!done && data.can.update && (
             <section className="cs-sec" aria-labelledby="case-update-h">
               <h3 id="case-update-h">Update this case</h3>
@@ -522,7 +523,7 @@ function NewCase({ onClose }: { onClose: () => void }) {
           Raise case
         </button>
         <button className="btn btn-ghost" onClick={onClose}>
-          Cancel
+          Close
         </button>
       </div>
     </Drawer>
@@ -746,6 +747,42 @@ function ClientClaimSection({ caseId, has }: { caseId: string; has: boolean }) {
           <ErrorNotice error={act.error} />
         </div>
       )}
+    </section>
+  );
+}
+
+const REPLY_STATUS = [
+  ['assigned', 'Assigned'],
+  ['in_progress', 'Being handled'],
+  ['resolved', 'Resolved'],
+  ['closed', 'Closed'],
+  ['reopened', 'Reopened'],
+] as const;
+
+/** A resident's report from Prima Home (06, W4.11): the OM answers the resident; no guard names go back. */
+function HomeReportReply({ caseId, report }: { caseId: string; report: NonNullable<CaseDetail['case']['homeReport']> }) {
+  const [status, setStatus] = useState<(typeof REPLY_STATUS)[number][0]>('in_progress');
+  const [text, setText] = useState('');
+  const act = useAction();
+  return (
+    <section className="field" data-home-reply>
+      <span className="label">
+        Resident report from Prima Home · unit {report.unitLabel} · {report.place} · last told: {report.lastStatus.replace('_', ' ')}
+      </span>
+      <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
+        <select className="select" value={status} onChange={(e) => setStatus(e.target.value as typeof status)} style={{ maxWidth: 180 }}>
+          {REPLY_STATUS.map(([k, l]) => (
+            <option key={k} value={k}>
+              {l}
+            </option>
+          ))}
+        </select>
+        <input className="input" placeholder="Answer for the resident" value={text} onChange={(e) => setText(e.target.value)} />
+        <button className="btn btn-sm btn-primary" disabled={act.busy || text.trim().length < 3} onClick={() => act.run(() => api.homeReportReply(caseId, { status, replyText: text }), 'Answer sent to the resident').then((r) => r && setText(''))}>
+          Answer the resident
+        </button>
+      </div>
+      <ErrorNotice error={act.error} />
     </section>
   );
 }

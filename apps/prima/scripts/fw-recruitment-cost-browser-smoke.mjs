@@ -25,7 +25,7 @@ log('month under test', M);
 try {
   const b = await chromium.launch({ headless: true });
   const ctx = await b.newContext({ viewport: { width: 1280, height: 900 } });
-  const p = await ctx.newPage();
+  const p = await ctx.newPage(); (await import('./phone-tabs.cjs')).default(p);
   // Synthetic only: every request outside the local demo server is refused and counted.
   let outside = 0;
   // The demo page asks Google Fonts for its typeface; that is blocked too (the page falls back to system fonts) and is
@@ -70,7 +70,7 @@ try {
   const coNames = await p.evaluate(() => 0);
   await p.getByRole('button', { name: 'Record a placement' }).click();
   const hosts = await p.getByLabel('Works under company').locator('option').allInnerTexts();
-  await p.getByRole('button', { name: 'Cancel' }).click();
+  await p.getByRole('button', { name: /^(Cancel|Close)$/ }).click();
   const arsh = hosts.find((h) => /Arrow/i.test(h)); const sasa = hosts.find((h) => /Sasa Security/i.test(h)) ?? hosts.find((h) => /Sasa/.test(h));
   log('hosts', arsh, '|', sasa);
   // Own company without a branch is blocked in the form.
@@ -80,7 +80,7 @@ try {
   await p.getByLabel('Works under company').selectOption({ label: sasa });
   assert.equal(await p.getByRole('button', { name: 'Save', exact: true }).isDisabled(), true, 'own company needs a branch');
   log('own company without branch blocked: ok');
-  await p.getByRole('button', { name: 'Cancel' }).click();
+  await p.getByRole('button', { name: /^(Cancel|Close)$/ }).click();
   const w1 = await placeOne(arsh, false, `${M}-15`);
   const w2 = await placeOne(sasa, true, `${M}-01`);
   let t = await body();
@@ -144,7 +144,7 @@ try {
   await p.getByLabel('First day').fill(`${M}-03`);
   await p.getByRole('button', { name: 'Save', exact: true }).click(); await p.waitForTimeout(700);
   assert.match(await body(), new RegExp(`${M} is already drafted`)); log('back-dated placement into drafted month refused: ok');
-  await p.getByRole('button', { name: 'Cancel' }).click();
+  await p.getByRole('button', { name: /^(Cancel|Close)$/ }).click();
   // 4b. CEO log: CEO sees the flag and adds details; FD does not see it.
   await as('u-fauzan');
   await p.getByRole('tab', { name: /CEO log/ }).click(); await p.waitForTimeout(300);

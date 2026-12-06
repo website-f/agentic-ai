@@ -979,7 +979,7 @@ function PolicySteps({ r, open, onOpen }: { r: PolicyRow; open: 'renew' | 'cance
           Renew
         </button>
       )}
-      <button className="btn btn-ghost btn-sm" onClick={() => onOpen('cancel')}>
+      <button data-no-confirm="" className="btn btn-ghost btn-sm" onClick={() => onOpen('cancel')}>
         Cancel policy
       </button>
     </span>

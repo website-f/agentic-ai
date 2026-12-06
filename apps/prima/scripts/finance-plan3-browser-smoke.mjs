@@ -39,7 +39,7 @@ try {
     { width: 1440, height: 1600 },
     { width: 390, height: 844 },
   ]) {
-    const page = await browser.newPage({ viewport });
+    const page = await browser.newPage({ viewport }); (await import('./phone-tabs.cjs')).default(page);
     const errors = [];
     let outside = 0;
     page.on('pageerror', (e) => errors.push(e.message));

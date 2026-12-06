@@ -47,7 +47,7 @@ const panelOf = (page, heading) => page.locator('section').filter({ has: page.ge
 
 try {
   for (const width of [1440, 390]) {
-    const page = await browser.newPage({ viewport: { width, height: 1000 } });
+    const page = await browser.newPage({ viewport: { width, height: 1000 } }); (await import('./phone-tabs.cjs')).default(page);
     await page.clock.setFixedTime(new Date(at));
     const errors = [];
     let external = 0;

@@ -52,7 +52,7 @@ function CutOff({ id }: { id: string }) {
   const [reason, setReason] = useState('');
   if (!open)
     return (
-      <button className="btn btn-sm" onClick={() => setOpen(true)}>
+      <button data-no-confirm="" className="btn btn-sm" onClick={() => setOpen(true)}>
         Cut off
       </button>
     );
@@ -137,7 +137,7 @@ function Decide({ id }: { id: string }) {
         Approve
       </button>
       <button className="btn btn-sm" disabled={act.busy} onClick={() => act.run(() => api.siteDeviceAct('decide', { id, approve: false, note }), 'Refused.')}>
-        Refuse
+        Reject
       </button>
       {act.error && <span className="small" style={{ color: 'var(--crit)' }}>{act.error.message}</span>}
     </div>

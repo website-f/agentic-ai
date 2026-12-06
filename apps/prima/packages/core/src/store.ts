@@ -3,6 +3,7 @@ import { memoryCleanupDependencies } from "./it-cleanup-guards";
 import type { CleanupKind } from "./it-cleanup-types";
 import { appendAudit } from "./audit";
 import { REMOVABLE_TABLES, isEntryRemoved, memoryEntryLinks } from "./record-remove-rows";
+import type { GateEntry } from "./types";
 import type { AuditEntry } from "./types";
 import type { Dataset } from "./types";
 import type { Id } from "./types";
@@ -111,6 +112,13 @@ export interface Store {
    * store, which reads every company anyway.
    */
   companyNames?(): Promise<{ id: string; name: string }[] | null>;
+  /**
+   * The Prima Home link's nonce book (module primahome-link-v1): records a key's nonce, false when the key used it in
+   * the last 10 minutes. Absent in memory, where the service keeps its own book.
+   */
+  claimPrimaHomeNonce?(keyId: string, nonce: string): Promise<boolean>;
+  /** Gate entries still inside at one site, through the still-inside index (module gate-home-v1); else the caller lists and filters. */
+  gateStillInside?(companyId: string, siteId: string): Promise<GateEntry[] | null>;
   /** Run several writes as one unit. */
   transaction<R>(fn: (store: Store) => Promise<R>): Promise<R>;
   /**

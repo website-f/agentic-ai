@@ -105,7 +105,7 @@ try {
       await panel.getByRole('button', { name: 'Preview this email' }).click();
       await panel.getByRole('button', { name: 'Attach to this job' }).click();
       await panel.getByRole('alert').getByText('server outcome is unknown', { exact: false }).waitFor();
-      assert.equal(await panel.getByRole('button', { name: 'Cancel' }).isDisabled(),true);
+      assert.equal(await panel.getByRole('button', { name: /^(Cancel|Close)$/ }).isDisabled(),true);
       await routes({'GET /connections/mail/jobs/status':status(),'GET /connections/mail/jobs/j-1/emails':{...ident(),emails:[view()]}});
       await panel.getByRole('button',{name:'Refresh setup and saved copies'}).click();
       await panel.getByLabel('Link to the email in Outlook').waitFor();

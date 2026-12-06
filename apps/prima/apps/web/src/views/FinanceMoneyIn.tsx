@@ -321,7 +321,7 @@ function GovtClaims({ m, co }: { m: MoneyIn; co: Co }) {
             Save
           </button>
           <button className="btn btn-ghost btn-sm" onClick={() => setAdding(false)}>
-            Cancel
+            Close
           </button>
         </div>
       )}

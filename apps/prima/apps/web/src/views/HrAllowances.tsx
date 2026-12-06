@@ -136,7 +136,7 @@ export function AllowancesPanel() {
                 Save allowance
               </button>
               <button className="btn btn-sm btn-ghost" onClick={() => setF(null)}>
-                Cancel
+                Close
               </button>
             </div>
           </div>

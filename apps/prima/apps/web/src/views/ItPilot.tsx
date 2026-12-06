@@ -1044,7 +1044,7 @@ function PartLine(p: {
               Save
             </button>
             <button className="btn btn-sm" onClick={() => setNaming(false)}>
-              Cancel
+              Close
             </button>
           </div>
         </div>

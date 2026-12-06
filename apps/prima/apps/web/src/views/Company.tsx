@@ -383,7 +383,7 @@ function ReplaceBlocked({ shiftIds, name }: { shiftIds: string[]; name: string }
           </button>
         )}
         <button className="btn btn-sm" onClick={() => setPicks(null)}>
-          Cancel
+          Close
         </button>
       </div>
     </div>

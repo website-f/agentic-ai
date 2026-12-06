@@ -651,7 +651,7 @@ ${insp.length ? `<h3>Latest inspections</h3><ul>${insp.map((i) => `<li>${esc(i.k
               Save
             </button>
             <button className="btn btn-sm btn-ghost" onClick={() => setEditing(false)}>
-              Cancel
+              Close
             </button>
           </div>
         </div>

@@ -213,7 +213,7 @@ function Month({ month, charges, data }: { month: string; charges: Charge[]; dat
               {deciding === 'approve' ? 'Approve' : 'Reject'}
             </button>
             <button className="btn btn-sm" onClick={() => setDeciding(null)}>
-              Cancel
+              Close
             </button>
           </div>
         </>
@@ -393,7 +393,7 @@ function PlacementRow({ p, canEnd }: { p: Placement; canEnd: boolean }) {
       </div>
       {canEnd && p.to === null && !ending && (
         <div>
-          <button className="btn btn-sm" onClick={() => setEnding(true)}>
+          <button data-no-confirm="" className="btn btn-sm" onClick={() => setEnding(true)}>
             End the placement
           </button>
         </div>
@@ -407,7 +407,7 @@ function PlacementRow({ p, canEnd }: { p: Placement; canEnd: boolean }) {
           <ErrorNotice error={act.error} />
           <div className="row" style={{ gap: 6 }}>
             <button
-              className="btn btn-primary btn-sm"
+              className="btn btn-danger btn-sm"
               disabled={act.busy || note.trim().length < 5}
               onClick={async () => {
                 const ok = await act.run(() => api.endFwPlacement(p.id, { to, note }), 'Placement ended.');
@@ -417,7 +417,7 @@ function PlacementRow({ p, canEnd }: { p: Placement; canEnd: boolean }) {
               End
             </button>
             <button className="btn btn-sm" onClick={() => setEnding(false)}>
-              Cancel
+              Close
             </button>
           </div>
         </>

@@ -14,7 +14,7 @@ const step = (name, ok, detail = '') => { results.push({ name, ok }); console.lo
   for (const viewport of [{ width: 1280, height: 900 }, { width: 390, height: 844 }]) {
     console.log(`\n== viewport ${viewport.width}px ==`);
     const ctx = await b.newContext({ viewport, deviceScaleFactor: 2, acceptDownloads: true });
-    const p = await ctx.newPage();
+    const p = await ctx.newPage(); require('./phone-tabs.cjs')(p);
     const errors = []; p.on('pageerror', (e) => errors.push(e.message));
     await p.route('**/*', (r) => { const u = new URL(r.request().url()); return u.origin === BASE || u.protocol === 'blob:' || u.protocol === 'data:' ? r.continue() : r.abort(); });
     const shot = (n) => p.screenshot({ path: `${S}/${viewport.width}-${n}.png` });
@@ -23,7 +23,12 @@ const step = (name, ok, detail = '') => { results.push({ name, ok }); console.lo
       await p.goto(`${BASE}/#${hash}`); await p.evaluate((i) => localStorage.setItem('prima-demo-user', i), id); await p.reload(); await p.waitForTimeout(2500);
       const ok = p.getByRole('button', { name: /I agree and will keep it confidential/ }); if (await ok.count()) { await ok.first().click(); await p.waitForTimeout(500); }
     };
-    const tool = (t) => p.locator(`[data-screen-tools] button[data-tool=${t}]`);
+    const tool = (t) => {
+      // Button research (5 Dec 2026): the bar shows ? and one ••• menu; Upload, Key in, Download and Remove are in the menu.
+      const sel = p.locator(`[data-screen-tools] [data-tool=${t === 'guide-menu' ? 'guide-menu' : t}]`);
+      const open = async () => { if (t !== 'guide' && !(await sel.count())) { await p.locator('[data-screen-tools] [data-tool-menu]').first().click(); await p.waitForTimeout(200); } };
+      return { count: async () => { await open(); return sel.count(); }, click: async () => { await open(); await sel.first().click(); }, innerText: async () => { await open(); return sel.first().innerText(); } };
+    };
 
     // 1. A company manager on Sites: Key in shows the site record forms; Download gives Excel with no reason asked.
     await as('u-cm-sasa', 'sites');

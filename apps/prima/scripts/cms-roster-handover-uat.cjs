@@ -18,7 +18,7 @@ const step = async (name, fn) => {
 (async () => {
   const b = await chromium.launch();
   const ctx = await b.newContext({ viewport: { width: W, height: 900 }, deviceScaleFactor: 2 });
-  const p = await ctx.newPage();
+  const p = await ctx.newPage(); require('./phone-tabs.cjs')(p);
   await localOnly(p);
   await p.clock.install({ time: new Date('2026-11-05T22:35:00Z') }); // 6 Nov 2026 06:35 MYT
   p.setDefaultTimeout(8000);

@@ -732,7 +732,7 @@ function RaiseRequestDrawer({ data, onClose }: { data: ArmsDetail; onClose: () =
       )}
       <div className="op-form-actions">
         <button className="btn" onClick={onClose}>
-          Cancel
+          Close
         </button>
         <button
           className="btn btn-primary"

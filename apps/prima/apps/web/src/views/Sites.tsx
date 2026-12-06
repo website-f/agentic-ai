@@ -9,8 +9,11 @@ import { DataTable, useTableState, type DtColumn, type DtFilter } from '../DataT
 import { SiteVisitsSection } from './Visits';
 import { SiteDutyLogView } from './DutyDevice';
 import { SiteTasksView } from './SiteTasks';
+import { PrimaHomeSiteSection } from './PrimaHomeSite';
+import { GateRecordsSection, GateScreensSection } from './GateRecords';
 import { SitePhonesSection } from './SitePhones';
 import { SiteRunbookSection } from './SiteRunbook';
+import { GateOpeningSection } from './GateOpening';
 import { RecordButton, RecordDrawer, useRecordKinds } from './RecordForm';
 import { ImportButton } from './ImportDrawer';
 import { Chip, Drawer, ErrorNotice, Loading, Sev, hhmm, useAction, useLoad, statusWord } from '../ui';
@@ -209,6 +212,7 @@ export function SiteDrawer({ siteId, onClose }: { siteId: string; onClose: () =>
             </summary>
             <SiteRunbookSection siteId={siteId} />
           </details>
+          <PrimaHomeParts siteId={siteId} companyId={data.site.companyId} />
           {/* The site's shared phone and its one-time Prima device code (Fauzan, 30 Nov 2026; rule SITE-DEVICE-LINK). */}
           <details className="op-sec" data-site-phones>
             <summary className="op-sec-head" style={{ cursor: 'pointer' }}>
@@ -404,7 +408,7 @@ function PatrolTime({
               )}
               <div className="op-form-actions">
                 <button className="btn" onClick={() => setEditing(false)}>
-                  Cancel
+                  Close
                 </button>
                 <button className="btn btn-primary" disabled={busy} onClick={save}>
                   Save
@@ -415,5 +419,55 @@ function PatrolTime({
         </div>
       </div>
     </section>
+  );
+}
+
+/**
+ * Upstream's Prima Home parts of a site (docs/prima-home/02-04, gate opening consent; Fauzan, 4-5 Dec 2026). P177u: the
+ * office holds their modules back (primahome-link-v1, gate-home-v1, gate-open-consent-v1, pending the go-ahead), so each
+ * part shows only once its module is installed; until then the site drawer stays as it was.
+ */
+function PrimaHomeParts({ siteId, companyId }: { siteId: string; companyId: string }) {
+  const home = useLoad(() => api.primaHomeSite(siteId), [siteId]);
+  const gate = useLoad(() => api.gateHomeBoard(siteId), [siteId]);
+  const opening = useLoad(() => api.gateOpening(companyId), [companyId]);
+  return (
+    <>
+      {home.data?.installed && (
+        <details className="op-sec" data-primahome-section data-anchor="prima-home">
+          <summary className="op-sec-head" style={{ cursor: 'pointer' }}>
+            <h3>Prima Home: estate, device screens and link</h3>
+          </summary>
+          <PrimaHomeSiteSection siteId={siteId} />
+        </details>
+      )}
+      {gate.data?.installed && (
+        <>
+          {/* Gate records: keep period, refused entries, still-inside checks (docs/prima-home/03, 5 Dec 2026). */}
+          <details className="op-sec" data-gate-records-section data-anchor="gate-records">
+            <summary className="op-sec-head" style={{ cursor: 'pointer' }}>
+              <h3>Gate records: keep period, refused entries, still-inside checks</h3>
+            </summary>
+            <GateRecordsSection siteId={siteId} />
+          </details>
+          {/* Prima Home gate settings, daily gate check and weekly spot check (docs/prima-home/04, 5 Dec 2026). */}
+          <details className="op-sec" data-gate-screens-section data-anchor="gate-screens">
+            <summary className="op-sec-head" style={{ cursor: 'pointer' }}>
+              <h3>Prima Home gate: settings, daily check, spot check</h3>
+            </summary>
+            <GateScreensSection siteId={siteId} />
+          </details>
+        </>
+      )}
+      {opening.data?.installed && (
+        // Prima Home may open the gate only with the company's signed consent (Fauzan, 4 Dec 2026; rule GATE-OPEN-CONSENT).
+        <details className="op-sec" data-gate-opening-section data-anchor="gate-opening">
+          <summary className="op-sec-head" style={{ cursor: 'pointer' }}>
+            <h3>Prima Home gate opening: company consent and log</h3>
+          </summary>
+          <GateOpeningSection companyId={companyId} siteId={siteId} />
+        </details>
+      )}
+    </>
   );
 }

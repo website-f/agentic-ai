@@ -1305,6 +1305,16 @@
  },
  {
   "method": "POST",
+  "path": "api/cases/:id/home-reply",
+  "name": "homeReportReply",
+  "doc": "The OM answers a resident's report (06, W4.11); goes back as case.reply.",
+  "params": [
+   "id"
+  ],
+  "body": "Record<string, unknown>"
+ },
+ {
+  "method": "POST",
   "path": "api/cases/:id/insurance",
   "name": "caseInsurance",
   "params": [
@@ -1833,6 +1843,12 @@
  },
  {
   "method": "GET",
+  "path": "api/cms/gate-openings",
+  "name": "cmsGateOpenings",
+  "doc": "CMS: Prima Home gate openings at the companies CMS watches."
+ },
+ {
+  "method": "GET",
   "path": "api/cms/guard-phones",
   "name": "board"
  },
@@ -2115,6 +2131,24 @@
   "params": [
    "id"
   ]
+ },
+ {
+  "method": "GET",
+  "path": "api/companies/:id/gate-opening",
+  "name": "gateOpening",
+  "doc": "A company's signed consent for Prima Home to open its gates, and the gate opening log (rule GATE-OPEN-CONSENT; module gate-open-consent-v1).",
+  "params": [
+   "id"
+  ]
+ },
+ {
+  "method": "POST",
+  "path": "api/companies/:id/gate-opening",
+  "name": "gateOpeningAct",
+  "params": [
+   "id"
+  ],
+  "body": "Record<string, unknown>"
  },
  {
   "method": "GET",
@@ -3257,9 +3291,36 @@
   "body": "Record<string, unknown>"
  },
  {
+  "method": "POST",
+  "path": "api/device/duress-pin",
+  "name": "setDuressPin",
+  "doc": "B40: the guard sets their own duress PIN with their PIN. Only its hash is kept.",
+  "body": "Record<string, unknown>"
+ },
+ {
   "method": "GET",
   "path": "api/device/duty",
   "name": "dutyDevice"
+ },
+ {
+  "method": "POST",
+  "path": "api/device/estate/:op",
+  "name": "homeEstateAct",
+  "doc": "The estate desk at a Prima Home site (link additions 15 to 22): booking_checkin, return_dropped, return_collected, lobby_food, rollcall_start, rollcall_mark, parking_offence, lost_item.",
+  "params": [
+   "op"
+  ],
+  "body": "Record<string, unknown>"
+ },
+ {
+  "method": "POST",
+  "path": "api/device/gate/:id/inside-check",
+  "name": "gateInsideCheck",
+  "doc": "The patrol's check of one entry still inside (W2.16). The entry keeps no exit.",
+  "params": [
+   "id"
+  ],
+  "body": "Record<string, unknown>"
  },
  {
   "method": "POST",
@@ -3272,14 +3333,62 @@
  },
  {
   "method": "POST",
+  "path": "api/device/gate/call",
+  "name": "gateCallRequest",
+  "doc": "Call the unit through Prima Home's masked call (B5, K3).",
+  "body": "Record<string, unknown>"
+ },
+ {
+  "method": "POST",
   "path": "api/device/gate/in",
   "name": "gateIn",
   "body": "Record<string, unknown>"
  },
  {
   "method": "POST",
+  "path": "api/device/gate/refuse",
+  "name": "gateRefuse",
+  "doc": "A visitor turned away at the gate (docs/prima-home/03): its own record, never a gate entry.",
+  "body": "Record<string, unknown>"
+ },
+ {
+  "method": "POST",
+  "path": "api/device/gate/walkin",
+  "name": "gateWalkinAsk",
+  "doc": "A walk-in: ask the household through Prima Home (W2.2).",
+  "body": "Record<string, unknown>"
+ },
+ {
+  "method": "POST",
+  "path": "api/device/panic/:id/:step",
+  "name": "homePanicStep",
+  "doc": "A resident's panic on the site device (06): on the way, arrived, help given, resolved with what was found and a photo.",
+  "params": [
+   "id",
+   "step"
+  ],
+  "body": "Record<string, unknown>"
+ },
+ {
+  "method": "POST",
+  "path": "api/device/parcel/:op",
+  "name": "homeParcelAct",
+  "doc": "The parcel desk at a Prima Home site (05): in, collect, lock, correct, exception, count, return.",
+  "params": [
+   "op"
+  ],
+  "body": "Record<string, unknown>"
+ },
+ {
+  "method": "POST",
   "path": "api/device/post-log",
   "name": "addPostLog",
+  "body": "Record<string, unknown>"
+ },
+ {
+  "method": "POST",
+  "path": "api/device/primahome/sync",
+  "name": "primaHomeGateSync",
   "body": "Record<string, unknown>"
  },
  {
@@ -4267,6 +4376,14 @@
   "body": "Record<string, unknown>"
  },
  {
+  "method": "POST",
+  "path": "api/gate-refusals/:id/seen",
+  "name": "gateRefusalSeen",
+  "params": [
+   "id"
+  ]
+ },
+ {
   "method": "GET",
   "path": "api/geo/reverse",
   "name": "reverse",
@@ -4689,6 +4806,24 @@
   "query": [
    "companyId"
   ]
+ },
+ {
+  "method": "POST",
+  "path": "api/home-panics/:id/check",
+  "name": "homePanicCheck",
+  "params": [
+   "id"
+  ],
+  "body": "Record<string, unknown>"
+ },
+ {
+  "method": "POST",
+  "path": "api/home-reports/:id/send",
+  "name": "homeReportSend",
+  "params": [
+   "id"
+  ],
+  "body": "Record<string, unknown>"
  },
  {
   "method": "POST",
@@ -6966,6 +7101,25 @@
  },
  {
   "method": "GET",
+  "path": "api/primahome/sites/:siteId",
+  "name": "site",
+  "params": [
+   "siteId"
+  ]
+ },
+ {
+  "method": "POST",
+  "path": "api/primahome/sites/:siteId/:op",
+  "name": "act",
+  "doc": "ask, decide, screens, end, keyRemoved; retry and close for a held message ({ way, id, reason }).",
+  "params": [
+   "siteId",
+   "op"
+  ],
+  "body": "Record<string, unknown>"
+ },
+ {
+  "method": "GET",
   "path": "api/problems",
   "name": "problems"
  },
@@ -7902,6 +8056,137 @@
    "id"
   ],
   "body": "Record<string, unknown>"
+ },
+ {
+  "method": "POST",
+  "path": "api/sites/:siteId/gate-day-check",
+  "name": "gateDayCheck",
+  "params": [
+   "siteId"
+  ],
+  "body": "Record<string, unknown>"
+ },
+ {
+  "method": "POST",
+  "path": "api/sites/:siteId/gate-drill",
+  "name": "gateDrill",
+  "params": [
+   "siteId"
+  ],
+  "body": "Record<string, unknown>"
+ },
+ {
+  "method": "POST",
+  "path": "api/sites/:siteId/gate-keep",
+  "name": "gateKeepSet",
+  "params": [
+   "siteId"
+  ],
+  "body": "Record<string, unknown>"
+ },
+ {
+  "method": "GET",
+  "path": "api/sites/:siteId/gate-records",
+  "name": "gateHomeBoard",
+  "doc": "Sites > site > Gate records: keep period, refused entries, still-inside checks (docs/prima-home/03).",
+  "params": [
+   "siteId"
+  ]
+ },
+ {
+  "method": "GET",
+  "path": "api/sites/:siteId/gate-screens",
+  "name": "gateScreensBoard",
+  "doc": "Sites > site > Gate records, Prima Home part (04): settings, checks.",
+  "params": [
+   "siteId"
+  ]
+ },
+ {
+  "method": "POST",
+  "path": "api/sites/:siteId/gate-settings",
+  "name": "gateSettingsSet",
+  "params": [
+   "siteId"
+  ],
+  "body": "Record<string, unknown>"
+ },
+ {
+  "method": "GET",
+  "path": "api/sites/:siteId/gate-spot",
+  "name": "gateSpotSample",
+  "query": [
+   "week"
+  ],
+  "params": [
+   "siteId"
+  ]
+ },
+ {
+  "method": "POST",
+  "path": "api/sites/:siteId/gate-spot",
+  "name": "gateSpotCheck",
+  "params": [
+   "siteId"
+  ],
+  "body": "Record<string, unknown>"
+ },
+ {
+  "method": "GET",
+  "path": "api/sites/:siteId/home-clips",
+  "name": "homeClips",
+  "doc": "docs/prima-home/11: camera clips CMS exported for Prima Home at the site, and open requests (no video here).",
+  "params": [
+   "siteId"
+  ]
+ },
+ {
+  "method": "GET",
+  "path": "api/sites/:siteId/home-cms-summaries",
+  "name": "homeCmsSummaries",
+  "doc": "Addition 30: the CMS event summaries Prima Home's OM signed for a site (office staff).",
+  "params": [
+   "siteId"
+  ]
+ },
+ {
+  "method": "GET",
+  "path": "api/sites/:siteId/home-figures",
+  "name": "homeFiguresBoard",
+  "doc": "07: Sites > site > Prima Home gate > Figures and monthly report.",
+  "query": [
+   "kind",
+   "from"
+  ],
+  "params": [
+   "siteId"
+  ]
+ },
+ {
+  "method": "POST",
+  "path": "api/sites/:siteId/home-figures",
+  "name": "homeFiguresSend",
+  "params": [
+   "siteId"
+  ],
+  "body": "Record<string, unknown>"
+ },
+ {
+  "method": "GET",
+  "path": "api/sites/:siteId/home-panics",
+  "name": "homePanicBoard",
+  "params": [
+   "siteId"
+  ]
+ },
+ {
+  "method": "GET",
+  "path": "api/sites/:siteId/home-thanks",
+  "name": "homeThanksBoard",
+  "doc": "Addition 22: residents' thanks to the guards at a site (office staff).",
+  "params": [
+   "siteId"
+  ]
  },
  {
   "method": "GET",

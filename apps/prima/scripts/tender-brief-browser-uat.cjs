@@ -63,7 +63,7 @@ writeFileSync(pindaanPath, pdfBytes(PINDAAN));
       await p.waitForTimeout(1500);
     };
     const body = () => p.innerText('body');
-    const click = async (scope, name) => { await scope.getByRole('button', { name, exact: true }).first().click(); await p.waitForTimeout(700); };
+    const click = async (scope, name) => { await scope.getByRole('button', { name: name === 'Cancel' ? /^(Cancel|Close)$/ : name, exact: true }).first().click(); await p.waitForTimeout(700); };
     const shot = (n) => p.screenshot({ path: `${S}/${w}-${n}.png`, fullPage: false });
     const noSideScroll = async (label) => step(`${w}: ${label}: no sideways scrolling`, await p.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1));
     const BUYER = `Majlis Ujian ${w} (mock)`;

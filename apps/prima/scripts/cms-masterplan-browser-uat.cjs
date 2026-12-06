@@ -17,7 +17,7 @@ const step = async (name, fn) => {
 (async () => {
   const b = await chromium.launch();
   const ctx = await b.newContext({ viewport: { width: W, height: 900 } });
-  const p = await ctx.newPage();
+  const p = await ctx.newPage(); require('./phone-tabs.cjs')(p);
   // Keep the linked-CCTV/no-telemetry fixture stable across calendar changes.
   // Only the synthetic page's Date is fixed; its timers continue running.
   await p.clock.setFixedTime(new Date('2026-11-07T14:00:00Z'));

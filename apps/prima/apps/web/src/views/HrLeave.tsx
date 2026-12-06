@@ -542,7 +542,7 @@ export function FlexPanel() {
               </label>
               <div className="lv-form-foot">
                 <button className="btn btn-ghost" onClick={() => setAsking(false)}>
-                  Cancel
+                  Close
                 </button>
                 <button
                   className="btn btn-primary"
@@ -640,7 +640,7 @@ export function FlexPanel() {
                           .then(() => list.reload())
                       }
                     >
-                      Refuse
+                      Reject
                     </button>
                     <button
                       className="btn btn-sm btn-primary btn-decide-yes"

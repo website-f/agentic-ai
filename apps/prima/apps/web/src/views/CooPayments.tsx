@@ -194,7 +194,7 @@ function Decide({ p, onClose, onDone }: { p: Pay; onClose: () => void; onDone: (
               Approve
             </button>
             <button className="btn btn-decide-no" disabled={act.busy} onClick={() => run('return')}>
-              Return
+              Send back
             </button>
           </div>
         </section>

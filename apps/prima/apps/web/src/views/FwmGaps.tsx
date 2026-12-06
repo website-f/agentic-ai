@@ -381,7 +381,7 @@ function AbscondRow({ x }: { x: Board['absconds'][number] }) {
               Save
             </button>
             <button className="btn btn-sm" onClick={() => setMode(null)}>
-              Cancel
+              Close
             </button>
           </div>
         </div>
@@ -407,7 +407,7 @@ function AbscondRow({ x }: { x: Board['absconds'][number] }) {
               Save
             </button>
             <button className="btn btn-sm" onClick={() => setMode(null)}>
-              Cancel
+              Close
             </button>
           </div>
         </div>
@@ -467,7 +467,7 @@ export function FwExitsPanel() {
                 Raise to FWM
               </button>
               <button className="btn btn-sm" onClick={() => setOpen(null)}>
-                Cancel
+                Close
               </button>
             </div>
           </div>
@@ -518,7 +518,7 @@ export function FwExitsPanel() {
                   Open
                 </button>
                 <button className="btn btn-sm" onClick={() => setOpen(null)}>
-                  Cancel
+                  Close
                 </button>
               </div>
             </div>
@@ -775,7 +775,7 @@ function MedDecide({ id }: { id: string }) {
     <div className="row" style={{ gap: 6, flexWrap: 'wrap', alignItems: 'flex-end' }}>
       <Named label="Comment"><input className="input" aria-label="Comment" value={comment} onChange={(e) => setComment(e.target.value)} /></Named>
       <button className="btn btn-sm btn-primary" disabled={act.busy} onClick={() => act.run(() => api.fwGapsAct('decideMedical', { id, approve: true, comment }), 'Approved: the covered part is on the ledger.')}>Approve</button>
-      <button className="btn btn-sm btn-decide-no" disabled={act.busy} onClick={() => act.run(() => api.fwGapsAct('decideMedical', { id, approve: false, comment }), 'Refused.')}>Refuse</button>
+      <button className="btn btn-sm btn-decide-no" disabled={act.busy} onClick={() => act.run(() => api.fwGapsAct('decideMedical', { id, approve: false, comment }), 'Refused.')}>Reject</button>
       <ErrorNotice error={act.error} />
     </div>
   );

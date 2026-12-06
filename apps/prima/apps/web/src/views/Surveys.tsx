@@ -247,7 +247,7 @@ function LocalList({ rows, onOpen, onChanged }: { rows: LocalSurvey[] | null; on
               </button>
             )}
             {s.state !== 'sending' && (s.state !== 'ready' || !s.serverReceived) && (
-              <button
+              <button data-no-confirm=""
                 className="btn btn-ghost"
                 onClick={async () => {
                   if (s.state !== 'sent' && !window.confirm('Delete this survey and its photos from the phone? This cannot be undone.')) return;

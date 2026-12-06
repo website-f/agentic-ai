@@ -1922,7 +1922,7 @@ function ReversalLine({
                 )
               }
             >
-              Refuse
+              Reject
             </button>
           </div>
         ) : (
@@ -2153,7 +2153,7 @@ function Purchases({ data }: { data: AmBoard }) {
                           Approve
                         </button>
                         <button className="btn btn-sm btn-decide-no" disabled={busy || (why[a.id] ?? "").trim().length < 3} onClick={() => run(() => api.amBuyDecide(a.id, false, why[a.id] ?? "", p.estCost), "Purchase refused")}>
-                          Refuse
+                          Reject
                         </button>
                       </div>
                     </div>

@@ -1,0 +1,31 @@
+{
+  "version": 1,
+  "note": "Off-list modules production installs for the first Prima Home site, after the base and the release list (db/release-manifest.json), in this order. Each file's sha256 is pinned; ops/production/install.test.cjs keeps this list matching the modules the Prima Home docs name. Installing switches nothing on.",
+  "install": [
+    {
+      "file": "db/modules/site-log-lock-v1.sql",
+      "sha256": "bfabc484c2dd5c4c2d5533a9e51e13eb6a035545a8ab1a44bdaa940b57cc23db",
+      "pr": "SITE-DEVICE-DUTY (30 Nov 2026)",
+      "why": "Post log and gate records write-once; needed before gate-home-v1"
+    },
+    {
+      "file": "db/modules/site-device-links-v1.sql",
+      "sha256": "460b731bd8e1ae1d737626dfa71b0014f0f3b0a358503831b120312c460cef73",
+      "pr": "SITE-DEVICE-DUTY (30 Nov 2026)",
+      "why": "Site phone sign-in with the phone's own key"
+    },
+    {
+      "file": "db/modules/primahome-link-v1.sql",
+      "sha256": "b92607120530bc530d8bc42dcc80d4de2df8b193af5e1c82130710163eefe2d5",
+      "pr": "PR 274, 275, 278, 279, 280, 282, 283, 284",
+      "why": "Prima Home link: inbox, outbox, held list, site ties, parcels, panics, device seen, figures, reports, estate steps"
+    },
+    {
+      "file": "db/modules/gate-home-v1.sql",
+      "sha256": "82263e896cff3d06de101a7935ce7655319c0332a0735c993acb7b4b4cab84ee",
+      "pr": "PR 276, 277, 279",
+      "why": "Gate records for Prima Home, gate settings and checks, duress PINs"
+    }
+  ],
+  "heldBack": []
+}

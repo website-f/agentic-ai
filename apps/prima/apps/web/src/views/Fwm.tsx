@@ -687,7 +687,7 @@ function AckAll({ ids }: { ids: string[] }) {
               {`Acknowledge all ${ids.length}`}
             </button>
             <button className="btn btn-sm" onClick={() => setOpen(false)}>
-              Cancel
+              Close
             </button>
           </div>
         </>
@@ -1196,7 +1196,7 @@ function JaOnlyRow({ w, canWork, branches }: { w: Alignment['jaOnly'][number]; c
                   Add
                 </button>
                 <button className="btn btn-sm" onClick={() => setAdding(false)}>
-                  Cancel
+                  Close
                 </button>
               </div>
             </div>
@@ -1431,7 +1431,7 @@ function TaskRowView({ t, reasonRequired }: { t: TaskRow; reasonRequired: boolea
                 Send
               </button>
               <button className="btn btn-sm" onClick={() => setMode(null)}>
-                Cancel
+                Close
               </button>
             </div>
           </div>

@@ -219,7 +219,7 @@ function StartDrawer({ row, label, days, today, onClose }: { row: Row; label: st
           Start
         </button>
         <button className="btn" onClick={onClose}>
-          Cancel
+          Close
         </button>
       </div>
     </Drawer>
@@ -351,7 +351,7 @@ function ReportDrawer({ companyId, area, onClose }: { companyId: string; area: A
               Save
             </button>
             <button className="btn" onClick={() => setExplain(null)}>
-              Cancel
+              Close
             </button>
           </div>
         </section>

@@ -1043,7 +1043,7 @@ function FaceReviewsPanel() {
                       disabled={act.busy || !(note[r.personId] ?? '').trim()}
                       onClick={() => void act.run(() => api.decideFace(r.personId, false, note[r.personId] ?? ''), 'Face refused.').then(() => list.reload())}
                     >
-                      Refuse
+                      Reject
                     </button>
                   </div>
                 </>

@@ -186,7 +186,7 @@ function PayRow({
               className="btn btn-ghost btn-sm"
               onClick={() => setOpen(false)}
             >
-              Cancel
+              Close
             </button>
           </div>
         </>

@@ -274,7 +274,7 @@ function RentalLine({ v, data }: { v: Row; data: VehicleRentals }) {
           <Named label="Last rented day"><input className="input" type="date" aria-label="Last rented day" value={on} onChange={(e) => setOn(e.target.value)} style={{ width: 'auto' }} /></Named>
           <Named label="Reason"><input className="input" aria-label="Reason" placeholder="Reason (required)" value={reason} onChange={(e) => setReason(e.target.value)} /></Named>
           <button
-            className="btn btn-sm btn-primary"
+            className="btn btn-sm btn-danger"
             disabled={act.busy || !on || reason.trim().length < 3}
             onClick={() => act.run(async () => (await api.endVehicleRental(v.vehicleId, { on, reason }), setOpen(null)), 'Rental ended.')}
           >

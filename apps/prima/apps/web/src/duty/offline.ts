@@ -15,15 +15,20 @@
  * server); after that the signal may drop. Not yet tested on a real phone in airplane mode.
  */
 import { fromMs } from '@prima/core';
-import { api, ApiError, type DoSiteTaskInput, type GateInInput, type PostLogInput } from '../api';
+import { api, ApiError, type DoSiteTaskInput, type GateInInput, type GateInsideCheckInput, type GateRefuseInput, type HomePanicStepInput, type HomePanicStepName, type HomeEstateInput, type HomeEstateOpName, type HomeParcelInput, type HomeParcelOp, type PostLogInput, type PrimaHomeGateSync } from '../api';
 
 import { assertDutyLease, bindDutyContext, contextGeneration, contextKey, dutyLease, OfflineContextError, type DutyLease } from './context';
 
 type Job =
   | { kind: 'post'; body: PostLogInput }
   | { kind: 'gateIn'; body: GateInInput }
-  | { kind: 'gateOut'; id: string; body: { staffNo: string; pin: string; recordedAt: string } }
-  | { kind: 'task'; id: string; title: string; body: DoSiteTaskInput };
+  | { kind: 'gateOut'; id: string; body: { staffNo: string; pin: string; recordedAt: string; peopleCountOut?: number | null; goodsOut?: { passId?: string | null; calledWho?: string | null; what?: string } | null } }
+  | { kind: 'task'; id: string; title: string; body: DoSiteTaskInput }
+  | { kind: 'gateRefuse'; body: GateRefuseInput }
+  | { kind: 'insideCheck'; id: string; body: GateInsideCheckInput }
+  | { kind: 'parcel'; op: HomeParcelOp; body: HomeParcelInput }
+  | { kind: 'estate'; op: HomeEstateOpName; body: HomeEstateInput }
+  | { kind: 'panic'; id: string; step: HomePanicStepName; unitLabel: string; body: HomePanicStepInput };
 
 interface Row {
   clientRef: string;
@@ -146,9 +151,19 @@ function isNetwork(e: unknown): boolean {
   return e.status === 0 || e.status === 408 || e.status === 429 || e.status >= 502;
 }
 
+const ESTATE_STEP: Record<HomeEstateOpName, string> = { booking_checkin: 'facility check-in', return_dropped: 'return left at the guardhouse', return_collected: 'return taken by courier', lobby_food: 'food at the lobby', rollcall_start: 'roll call asked', rollcall_mark: 'roll call mark', parking_offence: 'parked car', lost_item: 'lost and found', task_step: 'task for a resident', child_stop: 'child at the gate', face_check: 'face check' };
+const PARCEL_STEP: Record<HomeParcelOp, string> = { in: 'in', collect: 'handed over', lock: 'locked', correct: 'hand-over reopened', exception: 'problem', count: 'shift count', return: 'back to courier' };
+
+const PANIC_STEP: Record<HomePanicStepName, string> = { on_the_way: 'on the way', arrived: 'arrived', help_given: 'help given', resolved: 'resolved' };
+
 function label(job: Job): string {
   if (job.kind === 'post') return `Post log: ${job.body.text.slice(0, 60)}`;
   if (job.kind === 'gateOut') return 'Gate exit';
+  if (job.kind === 'gateRefuse') return `Refused at the gate: ${job.body.visitor?.name ?? job.body.plate ?? job.body.unitLabel ?? ''}`;
+  if (job.kind === 'insideCheck') return 'Patrol still-inside check';
+  if (job.kind === 'panic') return `Panic at unit ${job.unitLabel}: ${PANIC_STEP[job.step]}`;
+  if (job.kind === 'parcel') return `Parcel ${PARCEL_STEP[job.op]}${job.body.unitLabel ? `: unit ${job.body.unitLabel}` : ''}`;
+  if (job.kind === 'estate') return `Estate: ${ESTATE_STEP[job.op]}${job.body.unitLabel ? `, unit ${job.body.unitLabel}` : ''}`;
   if (job.kind === 'task') return `Task ${job.body.result === 'done' ? 'done' : 'not done'}: ${job.title.slice(0, 60)}`;
   const b = job.body;
   if (b.kind === 'paper_log') return `Written book page for ${b.paper?.coversDate ?? ''}`;
@@ -171,6 +186,11 @@ async function send(job: Job, lease?: DutyLease): Promise<unknown> {
   if (job.kind === 'post') return api.addPostLog(body as PostLogInput);
   if (job.kind === 'gateIn') return api.gateIn(body as GateInInput);
   if (job.kind === 'task') return api.doSiteTask(job.id, body as DoSiteTaskInput);
+  if (job.kind === 'gateRefuse') return api.gateRefuse(body as GateRefuseInput);
+  if (job.kind === 'insideCheck') return api.gateInsideCheck(job.id, body as GateInsideCheckInput);
+  if (job.kind === 'parcel') return api.homeParcelAct(job.op, body as HomeParcelInput);
+  if (job.kind === 'estate') return api.homeEstateAct(job.op, body as HomeEstateInput);
+  if (job.kind === 'panic') return api.homePanicStep(job.id, job.step, body as HomePanicStepInput);
   return api.gateOut(job.id, body);
 }
 
@@ -313,6 +333,53 @@ export async function loadDuty() {
     const c = await cachedDuty<Awaited<ReturnType<typeof api.dutyDevice>>>();
     if (!c) throw new Error('No internet, and this device has no saved site lists yet. Open the app once with a signal.');
     return { ...c, offline: true as const };
+  }
+}
+
+export type HomeGateHeld = Extract<PrimaHomeGateSync, { on: true }> & { syncedAt: number };
+
+/**
+ * The Prima Home gate picture (docs/prima-home/04 "What the device holds"): passes for today and tomorrow, QR keys, the
+ * unit roll, standing rules and open walk-in answers. Kept encrypted with the same device key as the outbox, so the
+ * gate still checks passes when the signal drops. `syncedAt` is this device's clock at the last good sync.
+ */
+export async function loadHomeGate(): Promise<{ held: HomeGateHeld | null; off: boolean; offline: boolean }> {
+  try {
+    if (testOffline) throw new TypeError('offline');
+    let queued: number | undefined;
+    try {
+      queued = (await outbox(null)).filter((x) => x.status !== 'refused').length;
+    } catch {
+      queued = undefined;
+    }
+    const s = await api.primaHomeGateSync(queued);
+    if (!s.on) {
+      try {
+        const lease = dutyLease();
+        await tx(lease, META, 'readwrite', (x) => x.delete('homegate'));
+      } catch {
+        /* nothing held */
+      }
+      return { held: null, off: true, offline: false };
+    }
+    const held: HomeGateHeld = { ...s, syncedAt: Date.now() };
+    try {
+      const lease = dutyLease();
+      const { iv, data } = await lock(lease, 'homegate', held);
+      await tx(lease, META, 'readwrite', (x) => x.put({ iv, data }, 'homegate'));
+    } catch {
+      /* the screen still works online */
+    }
+    return { held, off: false, offline: false };
+  } catch (e) {
+    if (!isNetwork(e)) throw e;
+    try {
+      const lease = dutyLease();
+      const v = await tx<{ iv: Uint8Array; data: ArrayBuffer } | undefined>(lease, META, 'readonly', (x) => x.get('homegate') as IDBRequest<{ iv: Uint8Array; data: ArrayBuffer } | undefined>);
+      return { held: v ? await unlock<HomeGateHeld>(lease, 'homegate', v.iv, v.data) : null, off: false, offline: true };
+    } catch {
+      return { held: null, off: false, offline: true };
+    }
   }
 }
 

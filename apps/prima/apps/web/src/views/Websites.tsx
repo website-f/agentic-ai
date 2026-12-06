@@ -3235,7 +3235,7 @@ function Email({ data }: { data: B; go: (k: NonNullable<Open>['kind'], id: strin
                       Save
                     </button>
                     <button className="btn btn-sm" onClick={() => setEditDomain(null)}>
-                      Cancel
+                      Close
                     </button>
                   </div>
                 </div>
@@ -3290,7 +3290,7 @@ function Email({ data }: { data: B; go: (k: NonNullable<Open>['kind'], id: strin
                       Save
                     </button>
                     <button className="btn btn-sm" onClick={() => setEditCo(null)}>
-                      Cancel
+                      Close
                     </button>
                   </div>
                 </div>

@@ -221,7 +221,7 @@ function ApplyForm({ data }: { data: MyRemote }) {
           Send application
         </button>
         <button className="btn" onClick={() => setOpen(false)}>
-          Cancel
+          Close
         </button>
       </div>
     </div>
@@ -570,7 +570,7 @@ function ApplicationRow({ a }: { a: RemoteBoard['applications'][number] }) {
             disabled={act.busy || note.trim().length < 10}
             onClick={() => act.run(() => api.remoteDecide(x.id, false, note), 'Refused in writing.')}
           >
-            Refuse
+            Reject
           </button>
         </div>
       ) : (

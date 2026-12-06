@@ -34,7 +34,7 @@ const step = (name, ok, detail = '') => {
     const w = viewport.width;
     console.log(`\n== viewport ${w}px ==`);
     const ctx = await b.newContext({ viewport, deviceScaleFactor: 1 });
-    const p = await ctx.newPage();
+    const p = await ctx.newPage(); require('./phone-tabs.cjs')(p);
     const errors = [];
     p.on('pageerror', (e) => errors.push(e.message));
     const external = [];

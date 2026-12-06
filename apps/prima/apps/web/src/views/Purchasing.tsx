@@ -1890,7 +1890,7 @@ function GoodwillPrices({ data }: { data: PurBoard }) {
                                 Approve
                               </button>
                               <button className="btn btn-sm btn-decide-no" disabled={act.busy} onClick={() => act.run(() => api.decideGoodwillSale(item.id, { approve: false, reason: why }), 'Refused.')}>
-                                Refuse
+                                Reject
                               </button>
                             </div>
                           </>
@@ -1998,7 +1998,7 @@ function SkuLink({ item, skus }: { item: PurBoard['stock'][number]['item']; skus
           Save
         </button>
         <button className="btn btn-sm" disabled={act.busy} onClick={() => setOpen(false)}>
-          Cancel
+          Close
         </button>
       </div>
       <ErrorNotice error={act.error} />
@@ -2218,7 +2218,7 @@ function LossLine({ l }: { l: PurBoard['losses'][number] }) {
               disabled={act.busy || !note.trim()}
               onClick={() => act.run(() => api.confirmStockLoss(l.issue.id, false, note), 'Refused: the item is back on the person until it is returned.')}
             >
-              Refuse
+              Reject
             </button>
           </div>
         ) : (
@@ -2462,7 +2462,7 @@ function IssueLine({ t, canReturn }: { t: PurBoard['issues'][number]; canReturn:
             {canReturn && (
               <button className="btn btn-sm btn-decide-no" aria-expanded={open} onClick={() => setOpen(!open)}>
                 <ArrowCounterClockwiseIcon size={14} aria-hidden="true" />
-                Return
+                Send back
               </button>
             )}
           </span>
@@ -2798,7 +2798,7 @@ function DecideUniform({ r, data }: { r: { id: string; personId: string; billTo:
           disabled={act.busy || !note.trim()}
           onClick={() => act.run(() => api.decideUniformRequest(r.id, 'refuse', { note }), 'Refused. The OM can see why.')}
         >
-          Refuse
+          Reject
         </button>
       </div>
       <ErrorNotice error={act.error} />
@@ -2814,7 +2814,7 @@ function PurCancel({ id, ordered }: { id: string; ordered: boolean }) {
   if (!open)
     return (
       <div>
-        <button className="btn btn-sm" onClick={() => setOpen(true)}>
+        <button data-no-confirm="" className="btn btn-sm" onClick={() => setOpen(true)}>
           Cancel purchase
         </button>
       </div>

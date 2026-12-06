@@ -167,7 +167,7 @@ describe('department walls', () => {
     // Parts P and Q (13 Nov 2026): HQ staff may ask for a staff stay; the PDPA officer is a party to the IT policy register.
     expect(walls('u-pdpa')).toEqual(['pdpa', 'it_policy_party', 'shared_login_head_d_pdpa', 'ss_requester']);
     // Shared login list (23 Nov 2026): IT keeps the list; HR reads it for leaving steps; a company manager reads their company's.
-    expect(walls('u-it-ex1')).toEqual(['bcm', 'login_handover', 'it_support', 'shared_login_all', 'shared_login_keep', 'ss_requester']);
+    expect(walls('u-it-ex1')).toEqual(['bcm', 'link_watch', 'login_handover', 'it_support', 'shared_login_all', 'shared_login_keep', 'ss_requester']);
     // Arisha main, 84b056e: IT reads the login handover, never the movement row (pay, private reason).
     expect(walls('u-it-ex1')).not.toContain('staff_movements');
     // HR also reads pay formulas, pay law and statutory settings, without a write wall.

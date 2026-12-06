@@ -30,7 +30,7 @@ const SCAN = Buffer.concat([Buffer.from('%PDF-1.4 synthetic scan\n'), Buffer.all
   for (const viewport of [{ width: 1280, height: 900 }, { width: 390, height: 844 }]) {
     console.log(`\n== viewport ${viewport.width}px ==`);
     const ctx = await b.newContext({ viewport, deviceScaleFactor: 2, acceptDownloads: true });
-    const p = await ctx.newPage();
+    const p = await ctx.newPage(); require('./phone-tabs.cjs')(p);
     const errors = []; p.on('pageerror', (e) => errors.push(e.message));
     const external = []; await p.route('**/*', (r) => { const u = new URL(r.request().url()); if (u.origin === BASE || u.protocol === 'blob:') return r.continue(); external.push(u.origin + u.pathname); return r.abort(); });
     await p.addInitScript(() => { try { if (!sessionStorage.getItem('uat-init')) { localStorage.clear(); localStorage.setItem('prima.lang', 'en'); sessionStorage.setItem('uat-init', '1'); } } catch {} });

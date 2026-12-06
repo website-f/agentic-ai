@@ -3,9 +3,11 @@ import { leaverParts } from './leaver-case';
 import { claimLimitsFrom } from './hr-lists';
 import { boardAnswer, boardBy, isBoardMember, type BoardOnBehalf, type BoardRecord, type BoardWaiting, BOARD_WHO } from './board-answer';
 import type { PostHandover } from './team-training';
+import type { CaseStatus, PatrolCheckpoint } from "./types";
 import { invoiceSuggestion } from './fill-in';
 import type { FinBillingLine } from "./finance-billing";
 import { RecordRemoval } from './record-remove';
+import { checkConsentLetter, gateConsentCovers, type GateOpenConsent, type GateOpenRequest } from './gate-open';
 import { checkRunbookEntries, runbookAllows, visitWatch, RUNBOOK_EVENTS, RUNBOOK_EVENT_LABEL, type RunbookEvent, type SiteRunbook } from './cms-patrol-runbook';
 import { applyArrivalRecovery, checkArrivalSnapshot, recordArrivalRepayments, cashCeo } from './arrival-cash';
 import { FinanceSqlPostingService } from './finance-sql-posting';
@@ -317,6 +319,16 @@ import { bytesToBase64, hlbPayrollXlsx, hlbRow } from "./hlb-payroll";
 import { MAYBANK_TO_CHECK, maybankCsvParts, maybankRow } from "./maybank-m2u-biz";
 import { canEndOthers, freshFixedMonthly, freshSignInFor, idleMinutesFor, locksSoon, type SignInCheck, type WebSession } from "./web-sessions";
 import { codeHashOf, linkView, randomCode, siteDeviceUser, siteDeviceUserId, type SiteDeviceLink, type SiteDeviceLinkView } from "./site-device-links";
+import { PrimaHomeLinkService, type InboundContext, type InboundHandler, type PrimaHomeInboxRow, type PrimaHomeKeyScope, type PrimaHomeLinkState, type PrimaHomeOutboxRow, type PsOutKind } from "./primahome-link";
+import { CLIP_ID_RE, CLIP_NONE_LABEL, CLIP_NONE_REASONS, clipKeepDate, assembleClip, clipPartIn, clipRefOf, clipRequestProblem, clipStoredProblem, sameClip, type ClipNoneReason, type CmsClip, type CmsClipPart } from "./cms-clips";
+import { CHILD_OUTCOMES, CHILD_OUTCOME_LABEL, DUTY_OF_OP, DUTY_OF_TASK, FACE_RESULTS, HOME_DUTY_LABEL, HOME_ESTATE_IN_KINDS, LOST_STEPS, ROLLCALL_ANSWERS, STEPS_OF_WHAT, TASK_STEP_LABEL, TASK_WHAT_LABEL, cmsEventIdOf, cmsEventPayload, dutyOfIn, estatePayloadProblem, guardOnDutyAt, homeEstateRoll, homeEstateState, homeHardwareItems, type HomeEstateState, type TaskStep } from "./primahome-estate";
+import { PANIC_STEP_LABEL, REPAIR_EMERGENCY_LABEL, RESIDENT_REPORT_LABEL, type RepairEmergency, homeWatchList, panicRaisedProblem, residentReportProblem, watchEntryProblem, watchPlate, type CaseReplyStatus, type GuardDuressPin, type HomeDeviceSeen, type HomePanic, type HomeWatchEntry, type PanicOutcome, type PanicPlaceKind, type PanicRole, type PanicStep, type ResidentReportKind } from "./primahome-panic";
+import { namesMatch as gateKitNamesMatch } from "./gate-kit/identity";
+import { ESTATE_ID, keyScopeReminderDue, mytDate as myDate, tieOn, tieOpen, type PrimaHomeSite } from "./primahome-sites";
+import { homeGateState, homePatterns, walkinRequestId, type HomeGateState } from "./primahome-gate";
+import { FIGURE_LABEL, NO_FEEDS, cleanFigures, dutyCoverage, figuresProblem, monthlyLines, patrolRoundsByArea, suggestFigures, type FigureSource, type HomeFeeds, type HomeFigure, type HomeFigures, type HomeMonthlyReport } from "./primahome-figures";
+import { GATE_DRILL_KINDS, GATE_DRILL_LABEL, goLiveItems, type GateDrill, type GateDrillKind, type GoLiveFacts } from "./primahome-golive";
+import { PARCEL_COLLECTOR_ROLES, PARCEL_UNIT_NOT_KNOWN, parcelById, parcelShelf, type HomeParcelEvent, type ParcelCollectorRole, type ParcelOnRecord } from "./primahome-parcels";
 import { zipFiles } from "./am-bq-xlsx";
 import { socsoPayrollTreatment } from "./socso";
 import { socsoRtwOffered } from "./socso";
@@ -700,7 +712,8 @@ import type { PostLogEntry } from "./types";
 import type { PostLogKind } from "./types";
 import type { SiteVehicle } from "./types";
 import type { GateEntry } from "./types";
-import type { GateFlag } from "./types";
+import type { GateCheckRecord, GateFlag, GateHome, GateHomeInput, GateInsideCheck, GateKeepSetting, GateRefusal, GateRefusalReason, GateSiteSettings } from "./types";
+import type { HomeEstateEvent, HomeEstateOp } from "./types";
 import type { SealedBundle } from "./types";
 import type { SiteNeedsReview } from "./types";
 import type { SiteTask } from "./types";
@@ -6444,6 +6457,10 @@ export class PrimaService {
       ...(await this.groupMonth.homeItems(user).catch(() => [])),
       ...(await this.dutyRegisters.homeItems(user).catch(() => [])),
       ...(await this.clockFiles.homeItems(user).catch(() => [])),
+      ...(await this.gateHomeHomeItems(user).catch(() => [])),
+      ...(await this.homeParcelHomeItems(user).catch(() => [])),
+      ...(await this.homePanicHomeItems(user).catch(() => [])),
+      ...(await this.homeFiguresHomeItems(user).catch(() => [])),
       ...(await this.siteSupplies.homeItems(user).catch(() => [])),
       ...(await this.problems.homeItems(user)),
       ...(await this.archive.homeItems(user).catch(() => [])),
@@ -43779,6 +43796,240 @@ export class PrimaService {
     });
   }
 
+  // ---------- Prima Home gate opening: only with the company's signed consent (Fauzan, 4 Dec 2026; gate-open.ts) ----------
+
+  private async gateOpenInstalled(): Promise<boolean> {
+    return !this.store.hasTable || (await this.store.hasTable('gateOpenConsents'));
+  }
+
+  /** The company office records the signed letter: the company manager or one of the company's admin executives. */
+  private gateConsentRecorder(user: User, companyId: Id): boolean {
+    if (user.integration || (user.accessClosedFrom && user.accessClosedFrom <= this.today())) return false;
+    return (user.role === 'company_manager' || user.role === 'admin_exec') && user.companyIds.includes(companyId);
+  }
+
+  /** The CEO or the COO (or whoever acts as COO today): a second person for a letter the company manager recorded, and may withdraw. */
+  private gateConsentLeader(user: User): boolean {
+    return !user.integration && (user.opsTier === 'ceo' || actsAsCoo(user));
+  }
+
+  /** Who sees a company's consent and gate opening log: its office, group leaders and CMS for that company. */
+  private async gateOpenViewer(user: User, companyId: Id): Promise<void> {
+    if (user.integration) throw new AccessDenied('view', companyId);
+    const g = await this.grants();
+    const today = this.today();
+    if (canUseCms(user) && can(user, g, today, 'cms.desk', companyId)) return;
+    if (this.gateConsentRecorder(user, companyId) || ((isGroupLeader(user) || this.gateConsentLeader(user)) && can(user, g, today, 'view', companyId))) return;
+    throw new AccessDenied('view', companyId);
+  }
+
+  /** A company's consent for Prima Home to open its gates, and the gate opening log (rule GATE-OPEN-CONSENT). */
+  async gateOpening(user: User, companyId: Id) {
+    await this.gateOpenViewer(user, companyId);
+    const company = await this.store.get('companies', companyId);
+    if (!company) throw new NotFound('Company');
+    const installed = await this.gateOpenInstalled();
+    const r = RULES.gateOpenConsent.value;
+    const [sites, consent, log, docs] = installed
+      ? await Promise.all([
+          this.store.list('sites', { companyId }),
+          this.store.get('gateOpenConsents', `goc-${companyId}`),
+          this.store.list('gateOpenRequests', { companyId }),
+          this.store.list('evidenceDocs', { companyId }),
+        ])
+      : [await this.store.list('sites', { companyId }), null, [], []];
+    const c = consent ?? null;
+    const since = toMs(this.now()) - r.logDays * 86_400_000;
+    const siteName = new Map(sites.map((x) => [x.id, `${x.code} ${x.name}`]));
+    const letterDocs = (ids: Id[]) => docs.filter((d) => ids.includes(d.id)).map((d) => ({ id: d.id, name: d.name, mime: d.mime, bytes: d.bytes, sha256: d.sha256 }));
+    const today = this.today();
+    const recorder = this.gateConsentRecorder(user, companyId);
+    const leader = this.gateConsentLeader(user);
+    const p = c?.pending ?? null;
+    const confirmer = !!p && p.recordedBy.userId !== user.id && (this.isCompanyManagerOf(user, companyId) || leader);
+    return {
+      companyId,
+      companyName: company.name,
+      installed,
+      consent: c ? { ...c, active: c.active ? { ...c.active, docs: letterDocs(c.active.docIds) } : null, pending: p ? { ...p, docs: letterDocs(p.docIds) } : null } : null,
+      sites: sites.map((x) => ({
+        id: x.id,
+        code: x.code,
+        name: x.name,
+        covered: gateConsentCovers(c, x.id, today).ok,
+      })),
+      log: log
+        .filter((x) => toMs(x.receivedAt) >= since)
+        .sort((a, b) => b.receivedAt.localeCompare(a.receivedAt))
+        .slice(0, 300)
+        .map((x) => ({ ...x, siteName: siteName.get(x.siteId) ?? x.siteId })),
+      canRecord: installed && recorder && !p,
+      canConfirm: installed && confirmer,
+      canWithdraw: installed && !!c?.active && (this.isCompanyManagerOf(user, companyId) || leader),
+      rule: RULES.gateOpenConsent,
+    };
+  }
+
+  /**
+   * The company office records the signed letter with the scan attached; a second person confirms it (the company
+   * manager, or the CEO or COO), or sends it back. Only the confirmed version lets Prima Home open a gate. The company
+   * manager, the CEO or the COO withdraws it with a reason, and every site is off at once.
+   */
+  async gateOpeningAct(
+    user: User,
+    companyId: Id,
+    input: {
+      op: 'record' | 'confirm' | 'return' | 'withdraw';
+      siteIds?: unknown;
+      signedBy?: unknown;
+      signedRole?: unknown;
+      signedOn?: unknown;
+      until?: unknown;
+      proof?: ProofInput[];
+      comment?: string;
+      /** For confirm and return: when the letter being decided was recorded, so a changed letter is read again. */
+      recordedAt?: string;
+    },
+  ) {
+    await this.gateOpenViewer(user, companyId);
+    if (!(await this.gateOpenInstalled())) throw new BadRequest('Prima Home gate opening is not switched on yet. Ask IT (module gate-open-consent-v1).');
+    const company = await this.store.get('companies', companyId);
+    if (!company) throw new NotFound('Company');
+    const r = RULES.gateOpenConsent.value;
+    const at = this.now();
+    const today = this.today();
+    const me = { userId: user.id, name: user.name };
+    const comment = String(input.comment ?? '').trim().slice(0, 600);
+    const id = `goc-${companyId}`;
+    return this.store.transaction(async (tx) => {
+      await tx.lock?.('gateOpenConsents', id);
+      const cur: GateOpenConsent | null = (await tx.get('gateOpenConsents', id)) ?? null;
+      const base: GateOpenConsent = cur ?? { id, companyId, active: null, pending: null, history: [] };
+      const keep = (h: GateOpenConsent['history'][number]) => [...base.history, h].slice(-100);
+      let next: GateOpenConsent;
+      let summary: string;
+      if (input.op === 'record') {
+        if (!this.gateConsentRecorder(user, companyId)) throw new AccessDenied('site.patrol', '(the company office records the signed letter)');
+        if (base.pending) throw new BadRequest('A letter is already waiting to be confirmed. Ask for it to be confirmed or sent back first.');
+        const sites = await tx.list('sites', { companyId });
+        let letter: ReturnType<typeof checkConsentLetter>;
+        try {
+          letter = checkConsentLetter(input, sites.map((x) => x.id), today, r.maxSites);
+        } catch (e) {
+          throw new BadRequest((e as Error).message);
+        }
+        const rec = this.proofRecords(user, companyId, null, input.proof ?? [], {}, { documentsOnly: true });
+        if (!rec.docs.length) throw new BadRequest('Attach the scanned signed letter.');
+        for (const d of rec.docs) if (!(await tx.get('evidenceDocs', d.id))) await tx.insert('evidenceDocs', { ...d, gateConsentId: id, caption: d.caption || 'Signed consent: Prima Home may open gates' });
+        const note = comment.slice(0, 300);
+        next = { ...base, pending: { ...letter, docIds: rec.docs.map((d) => d.id), recordedBy: me, recordedAt: at, note }, history: keep({ at, by: user.name, action: 'recorded', note: `${letter.siteIds.length} sites, signed by ${letter.signedBy} (${letter.signedRole}) on ${letter.signedOn}` }) };
+        summary = `Prima Home gate opening: signed letter recorded for ${letter.siteIds.length} sites (signed by ${letter.signedBy}, ${letter.signedRole}, ${letter.signedOn}${letter.until ? `, until ${letter.until}` : ''}); waits for a second person`;
+      } else if (input.op === 'confirm' || input.op === 'return') {
+        const p = base.pending;
+        if (!p) throw new BadRequest('There is no letter waiting.');
+        if (!(this.isCompanyManagerOf(user, companyId) || this.gateConsentLeader(user))) throw new AccessDenied('site.patrol', '(the company manager, the CEO or the COO confirms)');
+        if (p.recordedBy.userId === user.id) throw new BadRequest('You recorded this letter; another person confirms it.');
+        if (input.recordedAt !== p.recordedAt) throw new BadRequest('The letter changed since you opened it. Read it again, then decide.');
+        if (comment.length < r.commentMin) throw new BadRequest('Write a short comment.');
+        if (input.op === 'confirm') {
+          if (p.until && p.until < today) throw new BadRequest('The letter has already ended. Record a new one.');
+          const version = (base.active?.version ?? 0) + 1;
+          const { recordedAt: _ra, note: _n, ...letter } = p;
+          next = { ...base, active: { ...letter, version, confirmedBy: me, confirmedAt: at, comment }, pending: null, history: keep({ at, by: user.name, action: 'confirmed', note: comment }) };
+          summary = `Prima Home gate opening: version ${version} confirmed for ${p.siteIds.length} sites: ${comment}`;
+        } else {
+          next = { ...base, pending: null, history: keep({ at, by: user.name, action: 'returned', note: comment }) };
+          summary = `Prima Home gate opening: letter recorded by ${p.recordedBy.name} sent back: ${comment}`;
+        }
+      } else if (input.op === 'withdraw') {
+        if (!(this.isCompanyManagerOf(user, companyId) || this.gateConsentLeader(user))) throw new AccessDenied('site.patrol', '(the company manager, the CEO or the COO withdraws)');
+        if (!base.active) throw new BadRequest('Prima Home gate opening is already off for this company.');
+        if (comment.length < r.commentMin) throw new BadRequest('Say why it is withdrawn.');
+        next = { ...base, active: null, history: keep({ at, by: user.name, action: 'withdrawn', note: comment }) };
+        summary = `Prima Home gate opening withdrawn (was version ${base.active.version}): ${comment}`;
+      } else throw new BadRequest('Unknown step.');
+      if (cur) await tx.update('gateOpenConsents', id, { active: next.active, pending: next.pending, history: next.history });
+      else await tx.insert('gateOpenConsents', next);
+      await tx.audit({ at, actor: user.name, companyId, action: `site.gate_open_${input.op}`, entity: 'gate_open_consent', entityId: id, summary });
+      return next;
+    });
+  }
+
+  /**
+   * Prima Home asks to open a gate at a site. Only the Prima Home link's own sign-in asks. The answer is yes only where
+   * the company's confirmed signed letter covers the site today; every request is kept, allowed or refused. A resend
+   * with the same reference gets the same answer and is kept once. Prima Secure moves nothing itself.
+   */
+  async primaHomeGateOpen(
+    user: User,
+    input: { siteId: string; gate: string; visitRef: string; askedBy: string; clientRef: string; requestedAt?: string | null },
+  ): Promise<{ ref: Id; allowed: boolean; why: string; resent: boolean }> {
+    if (user.integration !== 'primahome') throw new AccessDenied('site.patrol', '(Prima Home link only)');
+    if (!(await this.gateOpenInstalled())) throw new BadRequest('Prima Home gate opening is not switched on yet (module gate-open-consent-v1).');
+    const r = RULES.gateOpenConsent.value;
+    const clientRef = this.clientRefOf(input.clientRef);
+    const site = await this.store.get('sites', String(input.siteId ?? ''));
+    if (!site) throw new NotFound('Site');
+    assertCan(user, await this.grants(), this.today(), 'view', site.companyId, site.id);
+    const id = `gop-${site.companyId}-${clientRef}`;
+    const gate = String(input.gate ?? '').trim().slice(0, r.gateMax);
+    const visitRef = String(input.visitRef ?? '').trim().slice(0, r.visitRefMax);
+    if (gate.length < 2) throw new BadRequest('Name the gate.');
+    if (visitRef.length < 3) throw new BadRequest('Give the visit reference.');
+    const askedBy = input.askedBy === 'resident' || input.askedBy === 'management' || input.askedBy === 'guard' ? input.askedBy : null;
+    if (!askedBy) throw new BadRequest('askedBy must be resident, management or guard.');
+    const now = this.now();
+    const requestedAt = input.requestedAt && !Number.isNaN(Date.parse(input.requestedAt)) ? new Date(input.requestedAt).toISOString() : now;
+    return this.store.transaction(async (tx) => {
+      const saved = await tx.get('gateOpenRequests', id);
+      if (saved) return { ref: saved.id, allowed: saved.decision === 'allowed', why: saved.why, resent: true };
+      const consent = (await tx.get('gateOpenConsents', `goc-${site.companyId}`)) ?? null;
+      const check = gateConsentCovers(consent, site.id, this.today());
+      const row: GateOpenRequest = {
+        id,
+        companyId: site.companyId,
+        siteId: site.id,
+        clientRef,
+        gate,
+        visitRef,
+        askedBy,
+        requestedAt,
+        receivedAt: now,
+        decision: check.ok ? 'allowed' : 'refused',
+        why: check.ok ? `Signed consent version ${check.version}.` : check.why,
+        consentVersion: check.ok ? check.version : null,
+      };
+      await tx.insert('gateOpenRequests', row);
+      await tx.audit({ at: now, actor: user.name, companyId: site.companyId, action: 'site.gate_open_request', entity: 'gate_open_request', entityId: id, summary: `Prima Home asked to open ${gate} at ${site.code} (${askedBy}, visit ${visitRef}): ${row.decision}. ${row.why}` });
+      return { ref: id, allowed: check.ok, why: row.why, resent: false };
+    });
+  }
+
+  /** CMS: Prima Home gate openings at the companies this CMS person watches, newest first. */
+  async cmsGateOpenings(user: User) {
+    if (!canUseCms(user)) throw new AccessDenied('cms.desk', '(CMS)');
+    if (!(await this.gateOpenInstalled())) return { installed: false, rows: [], companiesOn: 0 };
+    const g = await this.grants();
+    const today = this.today();
+    const companies = (await this.visibleCompanies(user)).filter((c) => can(user, g, today, 'cms.desk', c.id));
+    const ids = companies.map((c) => c.id);
+    if (!ids.length) return { installed: true, rows: [], companiesOn: 0 };
+    const r = RULES.gateOpenConsent.value;
+    const since = toMs(this.now()) - r.logDays * 86_400_000;
+    const [rows, consents, sites] = await Promise.all([this.store.list('gateOpenRequests', { companyId: ids }), this.store.list('gateOpenConsents', { companyId: ids }), this.store.list('sites', { companyId: ids })]);
+    const cname = new Map(companies.map((c) => [c.id, c.name]));
+    const sname = new Map(sites.map((x) => [x.id, `${x.code} ${x.name}`]));
+    return {
+      installed: true,
+      companiesOn: consents.filter((c) => c.active).length,
+      rows: rows
+        .filter((x) => toMs(x.receivedAt) >= since)
+        .sort((a, b) => b.receivedAt.localeCompare(a.receivedAt))
+        .slice(0, 300)
+        .map((x) => ({ ...x, companyName: cname.get(x.companyId) ?? x.companyId, siteName: sname.get(x.siteId) ?? x.siteId })),
+    };
+  }
+
   /**
    * CMS sends an instruction, alert or urgent alert to a site's shared device (Fauzan, 6 Nov 2026). It may follow up
    * an alarm or an AI/sensor detection, which CMS then counts as seen. CMS tells the site; it does not decide for the company.
@@ -44228,14 +44479,20 @@ export class PrimaService {
     ]);
     const nowMs = toMs(this.now());
     const r = RULES.siteGate.value;
+    // The patrol's latest still-inside check per entry (docs/prima-home/03): shown as its own state, never as left.
+    const checks = (await this.gateHomeInstalled()) ? ((await this.store.list('gateInsideChecks', { companyId: site.companyId, siteId: site.id })) as GateInsideCheck[]) : [];
+    const lastCheck = new Map<Id, GateInsideCheck>();
+    for (const c of checks.sort((a, b) => a.at.localeCompare(b.at))) lastCheck.set(c.gateEntryId, c);
     return {
       offlineContext: this.dutyOfflineContext(user, site),
       // Newest first; lines written in the same second keep the order they were saved in.
       postLog: logs.filter((l) => toMs(l.at) >= since).reverse().sort((a, b) => b.at.localeCompare(a.at)),
-      inside: gates
-        .filter((g) => !g.outAt)
+      inside: (((await this.store.gateStillInside?.(site.companyId, site.id)) ?? null) ?? gates.filter((g) => !g.outAt))
         .sort((a, b) => a.inAt.localeCompare(b.inAt))
-        .map(({ sealed: _s, ...g }) => ({ ...g, longStay: nowMs - toMs(g.inAt) > r.insideAlertHours * 3_600_000 })),
+        .map(({ sealed: _s, ...g }) => {
+          const c = lastCheck.get(g.id);
+          return { ...g, longStay: nowMs - toMs(g.inAt) > r.insideAlertHours * 3_600_000, insideCheck: c ? { outcome: c.outcome, at: c.at } : null };
+        }),
       today: gates
         .filter((g) => g.outAt && toMs(g.inAt) >= toMs(myt(today, '00:00')))
         .sort((a, b) => b.inAt.localeCompare(a.inAt))
@@ -44415,22 +44672,42 @@ export class PrimaService {
       paper?: { coversDate: IsoDate; lines: number; note?: string } | null;
       sealed?: SealedBundle | null;
       photo?: (EvidenceInput & { image: string; caption?: string; source?: EvidencePhoto['source'] }) | null;
+      /** Prima Home sites only (docs/prima-home/03). */
+      home?: GateHomeInput | null;
+      /** DEC-041: the resident's signature when they came to the gate for a visitor with no ID. */
+      signaturePhoto?: (EvidenceInput & { image: string; caption?: string; source?: EvidencePhoto['source'] }) | null;
+      /** 06 (B12): the Prima Home watch-list entry whose ID hash the device matched to the ID it read. */
+      watchEntryId?: string | null;
     },
   ) {
     const site = await this.dutyDeviceSite(user);
     this.assertDutyOfflineContext(user, site, input.offlineContext);
     if (input.kind !== 'visitor' && input.kind !== 'vehicle' && input.kind !== 'paper_log') throw new BadRequest('Choose visitor, vehicle or written book page.');
+    const homeIn = input.home ?? null;
+    if (homeIn && input.kind === 'paper_log') throw new BadRequest('A written book page has no unit or pass.');
     const r = RULES.siteGate.value;
     const clientRef = this.clientRefOf(input.clientRef ?? `srv-${toMs(this.now())}-${sha256Hex(JSON.stringify([input.staffNo, input.kind, input.visitor?.name ?? '', input.vehicle?.plate ?? '', input.photo?.image?.length ?? 0])).slice(0, 12)}`);
     const id = `gate-${site.id}-${clientRef}`;
     const saved = await this.store.get('gateEntries', id);
     if (saved && input.clientRef) return { entry: saved, alarmId: saved.flags.includes('PLATE_ON_WATCH') ? `alm-veh-${id}` : null, resent: true };
     if (!this.gateLogOn(site)) throw new BadRequest('Visitor and vehicle check-in is off for this site: the gate is recorded on the site system. Ask the OM.');
-    const person = await this.personByPin(site, input.staffNo, input.pin);
+    // B40: a duress PIN works exactly like the PIN; only the OM (and CMS when on) are told, silently.
+    const { person, duress } = await this.personByPinOrDuress(site, input.staffNo, input.pin);
     const when = this.recordedAt(input.recordedAt);
     const sealed = this.sealedOf(input.sealed);
     const flags: GateFlag[] = [];
     if (when.late) flags.push('SENT_LATER');
+    const tie = homeIn ? await this.primaHomeScreensOn(site.id) : null;
+    if (homeIn && !tie) throw new BadRequest('This site has no Prima Home gate screens on. Record the visitor the usual way, or ask the OM.');
+    const home = homeIn && tie ? this.gateHomeOf(homeIn, tie.estateId, sealed, flags) : null;
+    const settings = home ? await this.gateSiteSettingsOf(site) : null;
+    // 4.5: one main gate device per site; another device shows the gate read-only.
+    if (home && settings?.primaryGateDeviceId && settings.primaryGateDeviceId !== user.id) throw new BadRequest('Use the main gate device for Prima Home visitors. This device shows the gate read-only.');
+    // DEC-041: no ID only when the resident came to the gate and signed (or, where the site's rule says so, the household
+    // said yes); police, Bomba and ambulance are never delayed (B37).
+    const noIdOk = !!home && (home.receivedByResident || home.visitKind === 'official_emergency' || (settings?.noIdRule === 'household_answer' && home.answer === 'yes'));
+    const patterns = homeIn ? this.gatePatternsOf(homeIn.patterns) : [];
+    if (homeIn?.unsure) patterns.push('device_unsure');
     let visitor: GateEntry['visitor'] = null;
     if (input.kind === 'visitor') {
       const v = input.visitor;
@@ -44439,8 +44716,8 @@ export class PrimaService {
       if (name.length < 2) throw new BadRequest("Write the visitor's name as on the IC or licence.");
       if (!VISITOR_ID_KINDS.includes(v.idKind)) throw new BadRequest('Choose the identity document.');
       const idClean = String(v.idLast4 || v.idNumber || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
-      if (idClean.length < 4) throw new BadRequest('Read or type the identity number.');
-      const host = (v.host ?? '').trim().slice(0, 120);
+      if (idClean.length < 4 && !noIdOk) throw new BadRequest('Read or type the identity number.');
+      const host = (v.host ?? '').trim().slice(0, 120) || (home ? home.unitLabel : '');
       const purpose = (v.purpose ?? '').trim().slice(0, 200);
       if (!host || !purpose) throw new BadRequest('Write who they are visiting and why.');
       // Face against the document photo. The face engine scores on the server in production; no capture means not checked.
@@ -44450,8 +44727,9 @@ export class PrimaService {
       if (faceCheck === 'not_checked') flags.push('FACE_NOT_CHECKED');
       const idRead = v.idRead === 'scan' || v.idRead === 'photo' ? v.idRead : 'typed';
       if (idRead === 'typed') flags.push('ID_TYPED');
-      if (!sealed || !sealed.contents.includes('id_number')) flags.push('FULL_ID_NOT_SEALED');
-      visitor = { name, idKind: v.idKind, idLast4: idClean.slice(-r.shownIdChars), idRead, company: (v.company ?? '').trim().slice(0, 120), host, purpose, faceCheck };
+      if (idClean.length >= 4 && (!sealed || !sealed.contents.includes('id_number')) && !flags.includes('FULL_ID_NOT_SEALED')) flags.push('FULL_ID_NOT_SEALED');
+      if (homeIn?.passNameMatches === false) flags.push('PASS_NAME_MISMATCH');
+      visitor = { name, idKind: v.idKind, idLast4: idClean.length >= 4 ? idClean.slice(-r.shownIdChars) : '', idRead, company: (v.company ?? '').trim().slice(0, 120), host, purpose, faceCheck };
     }
     let paper: GateEntry['paper'] = null;
     if (input.kind === 'paper_log') {
@@ -44469,23 +44747,44 @@ export class PrimaService {
       const plate = this.plateOf(input.vehicle?.plate ?? '');
       const plateRead = input.vehicle?.plateRead === 'scan' || input.vehicle?.plateRead === 'photo' ? input.vehicle.plateRead : 'typed';
       const [known] = await this.store.list('siteVehicles', { companyId: site.companyId, siteId: site.id, plate });
-      const listed = known ? (known.status === 'watch' ? 'watch' : 'allowed') : 'unknown';
+      // 06 (B12): Prima Home's watch list counts as the site's own; the site's own entry wins.
+      const phWatch = known?.status === 'watch' ? undefined : (await this.homeWatchFor(site)).find((w) => w.plate && w.plate === watchPlate(plate));
+      const listed = known?.status === 'watch' || phWatch ? 'watch' : known ? 'allowed' : 'unknown';
       if (listed === 'watch') {
         flags.push('PLATE_ON_WATCH');
-        watch = known!;
+        watch = known?.status === 'watch' ? known : ({ plate, label: `Prima Home watch list (${phWatch!.reasonCode})` } as SiteVehicle);
       }
       if (listed === 'unknown') flags.push('PLATE_UNKNOWN');
       if (plateRead === 'typed') flags.push('PLATE_TYPED');
       vehicle = { plate, plateRead, listed };
     }
-    if (input.kind !== 'paper_log' && !input.photo) throw new BadRequest(input.kind === 'visitor' ? 'Take a photo of the visitor.' : 'Take a photo of the vehicle and its plate.');
+    let homeState: HomeGateState | null = null;
+    if (home && tie && homeIn && settings) {
+      const extra = await this.gateHomeChecks(site, home, homeIn, settings, when, visitor, vehicle, flags);
+      homeState = extra.state;
+      for (const c of extra.patterns) if (!patterns.includes(c)) patterns.push(c);
+    }
+    if (patterns.length && !flags.includes('PATTERN_FLAG')) flags.push('PATTERN_FLAG');
+    // 06 (B12): the device matched the ID it read to a watch-list entry by its salted hash (offline too).
+    const idWatch = input.watchEntryId ? (await this.homeWatchFor(site)).find((w) => w.entryId === input.watchEntryId && w.idHash) ?? null : null;
+    if (input.watchEntryId && !idWatch && !when.late) throw new BadRequest('That watch-list entry is not on this site’s list.');
+    if (idWatch) flags.push('ID_ON_WATCH');
+    if (input.kind !== 'paper_log' && !input.photo && home?.visitKind !== 'official_emergency') throw new BadRequest(input.kind === 'visitor' ? 'Take a photo of the visitor.' : 'Take a photo of the vehicle and its plate.');
     const now = this.now();
     const actor = `${person.name} (${person.staffNo}) on ${user.name}`;
     const shot = input.photo ? this.dutyPhoto(site, user, actor, input.photo, {}) : null;
     const photo: EvidencePhoto | null = shot ? { ...shot, gateEntryId: id } : null;
+    let signature: EvidencePhoto | null = null;
+    if (home?.receivedByResident) {
+      if (!input.signaturePhoto) throw new BadRequest('The resident signs on the device, then take the photo of the signature.');
+      const sig = this.dutyPhoto(site, user, actor, { ...input.signaturePhoto, caption: `Resident signature, unit ${home.unitLabel}` }, {});
+      signature = sig ? { ...sig, gateEntryId: id } : null;
+      if (signature) home.residentSignaturePhotoId = signature.id;
+    }
     return this.store.transaction(async (tx) => {
       if (await tx.get('gateEntries', id)) throw new BadRequest('This entry is already saved.');
       if (photo && (await tx.get('evidencePhotos', photo.id))) throw new BadRequest('This photo was already used. Take a new one.');
+      if (signature && (signature.id === photo?.id || (await tx.get('evidencePhotos', signature.id)))) throw new BadRequest('Take a new photo of the signature.');
       const n = (await tx.list('gateEntries', { companyId: site.companyId, siteId: site.id })).length + 1;
       const e: GateEntry = {
         id,
@@ -44500,19 +44799,74 @@ export class PrimaService {
         visitor,
         vehicle,
         paper,
-        photoIds: photo ? [photo.id] : [],
+        photoIds: [photo, signature].filter((x): x is EvidencePhoto => !!x).map((x) => x.id),
         sealed,
         inhouse: { status: sealed ? 'queued' : 'nothing_sealed', at: null },
         inBy: { personId: person.id, staffNo: person.staffNo, name: person.name },
         outBy: null,
         flags,
-        keepUntil: this.keepUntilDate(when.at),
+        keepUntil: await this.gateKeepUntil(site, when.at, !!home),
       };
+      if (home) e.home = home;
+      if (patterns.length) e.patterns = patterns;
       // A written book page is a record of the day, not someone inside now.
       if (paper) e.outAt = when.at;
       if (photo) await tx.insert('evidencePhotos', photo);
+      if (signature) await tx.insert('evidencePhotos', signature);
+      if (home && homeState !== undefined) {
+        // gate.entered (04): never the guard, the full ID or the sealed bundle; the face photo by reference only.
+        await this.primaHome.enqueue(tx, {
+          kind: 'gate.entered',
+          companyId: site.companyId,
+          siteId: site.id,
+          estateId: home.estateId,
+          subjectId: e.id,
+          occurredAt: when.at,
+          payload: {
+            gateRef: e.ref,
+            passId: home.passId,
+            requestId: home.requestId,
+            unitLabel: home.unitLabel,
+            visitorName: visitor?.name ?? null,
+            company: visitor?.company || null,
+            plate: vehicle?.plate ?? null,
+            purpose: visitor?.purpose ?? null,
+            visitKind: home.visitKind,
+            idKind: visitor?.idKind ?? null,
+            idLast4: visitor?.idLast4 || null,
+            companions: home.companions.map((c) => ({ name: c.name, idKind: c.idKind, idLast4: c.idLast4 })),
+            receivedByResident: home.receivedByResident,
+            peopleCount: home.peopleCount,
+            qr: home.qr,
+            handlingMs: home.handlingMs ?? null,
+            gate: home.gate ?? null,
+            bay: home.bay ?? null,
+            photoRef: photo ? photoRefOf(photo.id) : null,
+            deviceAt: when.at,
+            serverAt: now,
+            sentLate: when.late,
+          },
+        });
+      }
       await tx.insert('gateEntries', e);
       let alarmId: Id | null = null;
+      if (idWatch) {
+        await tx.insert('siteAlarms', {
+          id: `alm-wl-${id}`,
+          companyId: site.companyId,
+          siteId: site.id,
+          kind: 'VEHICLE_WATCH',
+          source: `Gate log ${e.ref}: ID on the Prima Home watch list (${idWatch.reasonCode}${idWatch.idLast4 ? `, …${idWatch.idLast4}` : ''})`,
+          at: now,
+          status: 'new',
+          ackAt: null,
+          ackBy: null,
+          verdict: null,
+          caseId: null,
+          note: null,
+        });
+      }
+      if (duress) await this.duressRaisedTx(tx, site, person, e.ref, now);
       if (watch) {
         // A plate on watch reaches CMS as an alarm; CMS checks and the company decides.
         alarmId = `alm-veh-${id}`;
@@ -44538,14 +44892,18 @@ export class PrimaService {
         action: 'site.gate_in',
         entity: 'gate_entry',
         entityId: id,
-        summary: `${e.ref} ${paper ? `written book page for ${paper.coversDate} (${paper.lines} lines)` : 'in'} at ${site.code}: ${visitor ? `visitor ${visitor.name} (${VISITOR_ID_LABEL[visitor.idKind]} …${visitor.idLast4}, face ${visitor.faceCheck.replace('_', ' ')})` : paper ? 'pages sealed for the in-house server' : 'vehicle'}${vehicle ? `, plate ${vehicle.plate} (${vehicle.listed})` : ''}${sealed ? `; sealed ${sealed.contents.join('+')} for in-house key ${sealed.keyId}` : ''}${flags.length ? `; ${flags.join(', ')}` : ''}`,
+        summary: `${e.ref} ${paper ? `written book page for ${paper.coversDate} (${paper.lines} lines)` : 'in'} at ${site.code}: ${visitor ? `visitor ${visitor.name} (${VISITOR_ID_LABEL[visitor.idKind]} …${visitor.idLast4}, face ${visitor.faceCheck.replace('_', ' ')})` : paper ? 'pages sealed for the in-house server' : 'vehicle'}${vehicle ? `, plate ${vehicle.plate} (${vehicle.listed})` : ''}${home ? `; unit ${home.unitLabel}, ${home.peopleCount} in, ${home.visitKind}${home.answer ? `, answer ${home.answer}` : ''}` : ''}${sealed ? `; sealed ${sealed.contents.join('+')} for in-house key ${sealed.keyId}` : ''}${flags.length ? `; ${flags.join(', ')}` : ''}`,
       });
       return { entry: e, alarmId, resent: false };
     });
   }
 
   /** The visitor or vehicle leaves; the guard signs with staff number and PIN. A resend after a lost signal changes nothing. */
-  async gateOut(user: User, id: Id, input: { offlineContext?: DutyOfflineContext; staffNo: string; pin: string; recordedAt?: IsoDateTime | null }) {
+  async gateOut(
+    user: User,
+    id: Id,
+    input: { offlineContext?: DutyOfflineContext; staffNo: string; pin: string; recordedAt?: IsoDateTime | null; peopleCountOut?: number | null; goodsOut?: { passId?: string | null; calledWho?: string | null; what?: string } | null },
+  ) {
     const site = await this.dutyDeviceSite(user);
     this.assertDutyOfflineContext(user, site, input.offlineContext);
     const e = await this.store.get('gateEntries', id);
@@ -44558,8 +44916,33 @@ export class PrimaService {
     const when = this.recordedAt(input.recordedAt);
     const outAt = toMs(when.at) < toMs(e.inAt) ? e.inAt : when.at;
     const now = this.now();
+    const patch: Partial<GateEntry> = { outAt, outBy: { personId: person.id, staffNo: person.staffNo, name: person.name } };
+    // B33 (docs/prima-home/03): at a Prima Home site the guard counts who leaves; a different count is flagged, never blocked.
+    if (e.home && input.peopleCountOut != null) {
+      const out = Number(input.peopleCountOut);
+      if (!Number.isInteger(out) || out < 0 || out > RULES.primaHomeGate.value.maxPeople) throw new BadRequest('Count the people leaving.');
+      patch.home = { ...e.home, peopleCountOut: out };
+      if (out !== e.home.peopleCount && !e.flags.includes('PEOPLE_COUNT_DIFFERS')) patch.flags = [...e.flags, 'PEOPLE_COUNT_DIFFERS'];
+    }
+    // W2.20, B38: goods leaving need a goods_out pass, or the guard records whom they called first.
+    if (e.home && input.goodsOut) {
+      const what = String(input.goodsOut.what ?? '').trim().slice(0, 200);
+      if (what.length < 3) throw new BadRequest('Write what goods are leaving.');
+      const passId = input.goodsOut.passId ? String(input.goodsOut.passId).slice(0, 64) : null;
+      const calledWho = input.goodsOut.calledWho ? String(input.goodsOut.calledWho).trim().slice(0, 120) : null;
+      if (passId) {
+        const st = await this.homeGateStateFor(site);
+        const pass = st.passes.find((p) => p.passId === passId);
+        if (!pass || pass.kind !== 'goods_out' || pass.status !== 'active' || pass.unitLabel !== e.home.unitLabel) throw new BadRequest('That is not a goods-out pass for this unit. Call the office or the resident first.');
+      } else if (!calledWho || calledWho.length < 3) throw new BadRequest('No goods-out pass: call the office or the resident first and write whom you called.');
+      patch.home = { ...(patch.home ?? e.home), goodsOut: { passId, calledWho, what } };
+    }
+    const tieOut = e.home ? await this.primaHomeScreensOn(site.id) : null;
     return this.store.transaction(async (tx) => {
-      const updated = await tx.update('gateEntries', id, { outAt, outBy: { personId: person.id, staffNo: person.staffNo, name: person.name } });
+      const updated = await tx.update('gateEntries', id, patch);
+      if (e.home && tieOut) {
+        await this.primaHome.enqueue(tx, { kind: 'gate.exited', companyId: site.companyId, siteId: site.id, estateId: e.home.estateId, subjectId: e.id, occurredAt: outAt, payload: { gateRef: e.ref, deviceAt: outAt, serverAt: now, sentLate: when.late, peopleCountOut: patch.home?.peopleCountOut ?? null } });
+      }
       await tx.audit({
         at: now,
         actor: `${person.name} (${person.staffNo}) on ${user.name}`,
@@ -44571,6 +44954,2625 @@ export class PrimaService {
       });
       return updated;
     });
+  }
+
+  // ---------- Prima Home gate records (docs/prima-home/03; rule PRIMAHOME-GATE; module gate-home-v1) ----------
+
+  /** Whether module gate-home-v1 is installed (refusals, inside checks, site keep periods). */
+  private async gateHomeInstalled(): Promise<boolean> {
+    return !this.store.hasTable || (await this.store.hasTable('gateRefusals'));
+  }
+
+  /** Checks what the device sent for a Prima Home entry and adds its flags. The full ID numbers stay in the sealed bundle. */
+  private gateHomeOf(i: GateHomeInput, estateId: string, sealed: SealedBundle | null, flags: GateFlag[]): GateHome {
+    const r = RULES.primaHomeGate.value;
+    const ref = (v: unknown, what: string) => {
+      if (v == null || v === '') return null;
+      const t = String(v);
+      if (!/^[A-Za-z0-9_-]{1,64}$/.test(t)) throw new BadRequest(`The ${what} is not valid.`);
+      return t;
+    };
+    const unitLabel = String(i.unitLabel ?? '').trim();
+    if (unitLabel.length < 1 || unitLabel.length > 40) throw new BadRequest('Choose the unit.');
+    const kinds: GateHome['visitKind'][] = ['guest', 'regular', 'party', 'contractor', 'rider', 'official_emergency', 'goods_out'];
+    if (!kinds.includes(i.visitKind)) throw new BadRequest('Choose what kind of visit this is.');
+    const answers: GateHome['answer'][] = ['yes', 'no', 'no_answer', 'standing_rule', 'resident_at_gate'];
+    const answer = i.answer ?? null;
+    if (answer !== null && !answers.includes(answer)) throw new BadRequest("The household's answer is not valid.");
+    if (answer === 'no') throw new BadRequest('The household said no. Record it as refused entry.');
+    const roles = ['owner', 'tenant', 'member'] as const;
+    const answeredByRole = i.answeredByRole && roles.includes(i.answeredByRole) ? i.answeredByRole : null;
+    const qrs: GateHome['qr'][] = ['valid', 'offline_checked', 'typed_code', 'none'];
+    const qr = i.qr ?? 'none';
+    if (!qrs.includes(qr)) throw new BadRequest('The pass check is not valid.');
+    const list = Array.isArray(i.companions) ? i.companions : [];
+    if (list.length > r.maxCompanions) throw new BadRequest(`At most ${r.maxCompanions} people with the visitor; record a bigger group as a party.`);
+    const companions = list.map((c) => {
+      const name = String(c?.name ?? '').trim().slice(0, 120);
+      if (name.length < 2) throw new BadRequest('Write the name of everyone in the vehicle.');
+      if (c.idKind === 'child_under_adult') return { name, idKind: 'child_under_adult' as const, idLast4: null };
+      if (!VISITOR_ID_KINDS.includes(c.idKind)) throw new BadRequest(`Choose ${name}'s identity document, or mark them a child.`);
+      const idClean = String(c.idLast4 ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+      if (idClean.length < 4 && i.visitKind !== 'official_emergency') throw new BadRequest(`Read ${name}'s identity number.`);
+      return { name, idKind: c.idKind, idLast4: idClean.length >= 4 ? idClean.slice(-4) : null };
+    });
+    const peopleCount = Number(i.peopleCount);
+    if (!Number.isInteger(peopleCount) || peopleCount < 1 || peopleCount > r.maxPeople) throw new BadRequest('Count everyone coming in.');
+    if (peopleCount < 1 + companions.length) throw new BadRequest('The count is less than the visitor and the people named.');
+    let timeAllowedMin: number | null = null;
+    if (i.timeAllowedMin != null) {
+      timeAllowedMin = Number(i.timeAllowedMin);
+      if (!Number.isInteger(timeAllowedMin) || timeAllowedMin < 1 || timeAllowedMin > r.maxTimeAllowedMin) throw new BadRequest('The time allowed is not valid.');
+    }
+    const receivedByResident = i.receivedByResident === true;
+    if (receivedByResident) flags.push('NO_ID_RESIDENT_RECEIVED');
+    if (i.visitKind === 'official_emergency') flags.push('EMERGENCY_SERVICE');
+    // Each adult companion's full number goes in the same sealed bundle as the visitor's.
+    if (companions.some((c) => c.idLast4) && (!sealed || !sealed.contents.includes('companion_ids'))) flags.push('FULL_ID_NOT_SEALED');
+    return {
+      estateId,
+      unitLabel,
+      passId: ref(i.passId, 'pass'),
+      requestId: ref(i.requestId, 'walk-in request'),
+      answer,
+      answeredByRole,
+      receivedByResident,
+      residentSignaturePhotoId: null,
+      peopleCount,
+      peopleCountOut: null,
+      companions,
+      timeAllowedMin,
+      visitKind: i.visitKind,
+      qr,
+      // Addition 21 (B17, B20): the gate or lobby and the visitor bay, as the device chose them from the roll.
+      ...(i.gate != null && String(i.gate).trim() ? { gate: String(i.gate).trim().slice(0, 60) } : {}),
+      ...(i.bay != null && String(i.bay).trim() ? { bay: String(i.bay).trim().slice(0, 20) } : {}),
+    };
+  }
+
+  /** B36 pattern codes from the device: short codes only, at most 10. */
+  private gatePatternsOf(raw: unknown): string[] {
+    if (!Array.isArray(raw)) return [];
+    return [...new Set(raw.filter((x): x is string => typeof x === 'string' && /^[a-z0-9_]{2,40}$/.test(x)))].slice(0, 10);
+  }
+
+  /** The site's own gate keep period (module gate-home-v1), or the rule's: 7 years everywhere until the PDPA officer or the CoS sets it (L-013). */
+  private async gateKeepYears(site: Site, home: boolean): Promise<number> {
+    const g = RULES.siteGate.value;
+    let years = home ? RULES.primaHomeGate.value.keepYearsHome : g.keepYears;
+    if (await this.gateHomeInstalled()) {
+      const own = (await this.store.get('gateKeepSettings', `gks-${site.id}`)) as GateKeepSetting | undefined;
+      if (own && own.companyId === site.companyId) years = own.keepYears;
+    }
+    return Math.min(g.keepYearsMax, Math.max(g.keepYearsMin, years));
+  }
+
+  /** keepUntil for a new gate record: the site's period at the time of saving. Records already saved keep theirs. */
+  private async gateKeepUntil(site: Site, from: IsoDateTime, home: boolean): Promise<IsoDate> {
+    const years = await this.gateKeepYears(site, home);
+    const d = dateOf(from);
+    return `${Number(d.slice(0, 4)) + years}${d.slice(4) === '-02-29' ? '-02-28' : d.slice(4)}`;
+  }
+
+  /**
+   * A visitor turned away at the gate (W2.17). Never a gate entry: its own write-once record, kept as long as gate
+   * entries, sent to Prima Home as gate.refused without the guard's details. An ID mismatch tells the OM at once.
+   */
+  async gateRefuse(
+    user: User,
+    input: {
+      offlineContext?: DutyOfflineContext;
+      staffNo: string;
+      pin: string;
+      clientRef: string;
+      recordedAt?: IsoDateTime | null;
+      reason: GateRefusalReason;
+      note?: string;
+      visitor?: { name?: string; idKind?: VisitorIdKind | null; idLast4?: string | null } | null;
+      plate?: string | null;
+      unitLabel?: string | null;
+      passId?: string | null;
+      requestId?: string | null;
+      sealed?: SealedBundle | null;
+      photo?: (EvidenceInput & { image: string; caption?: string; source?: EvidencePhoto['source'] }) | null;
+    },
+  ) {
+    const site = await this.dutyDeviceSite(user);
+    this.assertDutyOfflineContext(user, site, input.offlineContext);
+    if (!(await this.gateHomeInstalled())) throw new BadRequest('Refused-entry records are not switched on yet. Ask IT (module gate-home-v1).');
+    const clientRef = this.clientRefOf(input.clientRef);
+    const id = `gref-${site.id}-${clientRef}`;
+    const saved = (await this.store.get('gateRefusals', id)) as GateRefusal | undefined;
+    if (saved) return { refusal: saved, resent: true };
+    if (!GATE_REFUSAL_REASONS.includes(input.reason)) throw new BadRequest('Choose why entry was refused.');
+    // Addition 21 (B33): a landed estate on public roads. The device never refuses entry there; record the visit instead.
+    if ((await this.primaHomeScreensOn(site.id)) && homeEstateRoll(await this.homeInboxOf(site)).landed?.neverRefuse) throw new BadRequest('This estate is on public roads: entry is never refused here. Record the visit and tell the OM if there is a concern.');
+    const person = await this.personByPin(site, input.staffNo, input.pin);
+    const when = this.recordedAt(input.recordedAt);
+    const sealed = this.sealedOf(input.sealed);
+    const note = String(input.note ?? '').trim().slice(0, 300);
+    if (input.reason === 'other' && note.length < 5) throw new BadRequest('Write why entry was refused.');
+    const v = input.visitor ?? null;
+    const name = String(v?.name ?? '').trim().slice(0, 120);
+    const idClean = String(v?.idLast4 ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+    const visitor = name || idClean ? { name, idKind: v?.idKind && VISITOR_ID_KINDS.includes(v.idKind) ? v.idKind : null, idLast4: idClean.length >= 4 ? idClean.slice(-4) : null } : null;
+    const plate = input.plate ? this.plateOf(input.plate) : null;
+    const unitLabel = input.unitLabel ? String(input.unitLabel).trim().slice(0, 40) || null : null;
+    const refOf = (x: unknown) => (x != null && /^[A-Za-z0-9_-]{1,64}$/.test(String(x)) ? String(x) : null);
+    const tie = await this.primaHomeScreensOn(site.id);
+    const flags: GateFlag[] = [];
+    if (when.late) flags.push('SENT_LATER');
+    const now = this.now();
+    const actor = `${person.name} (${person.staffNo}) on ${user.name}`;
+    const shot = input.photo ? this.dutyPhoto(site, user, actor, input.photo, {}) : null;
+    const photo: EvidencePhoto | null = shot ? { ...shot, gateRefusalId: id } : null;
+    return this.store.transaction(async (tx) => {
+      if (await tx.get('gateRefusals', id)) throw new BadRequest('This refusal is already saved.');
+      if (photo && (await tx.get('evidencePhotos', photo.id))) throw new BadRequest('This photo was already used. Take a new one.');
+      const n = (await tx.list('gateRefusals', { companyId: site.companyId, siteId: site.id })).length + 1;
+      const row: GateRefusal = {
+        id,
+        ref: `${site.code}-R${String(n).padStart(4, '0')}`,
+        companyId: site.companyId,
+        siteId: site.id,
+        estateId: tie?.estateId ?? null,
+        unitLabel,
+        passId: refOf(input.passId),
+        requestId: refOf(input.requestId),
+        deviceAt: when.at,
+        receivedAt: now,
+        clientRef,
+        reason: input.reason,
+        note,
+        visitor,
+        plate,
+        photoIds: photo ? [photo.id] : [],
+        sealed,
+        by: { personId: person.id, staffNo: person.staffNo, name: person.name },
+        flags,
+        keepUntil: await this.gateKeepUntil(site, when.at, !!tie),
+        omSeenAt: null,
+        omSeenBy: null,
+      };
+      if (photo) await tx.insert('evidencePhotos', photo);
+      await tx.insert('gateRefusals', row);
+      if (tie) {
+        await this.primaHome.enqueue(tx, {
+          kind: 'gate.refused',
+          companyId: site.companyId,
+          siteId: site.id,
+          estateId: tie.estateId,
+          subjectId: row.id,
+          occurredAt: when.at,
+          payload: {
+            refusalRef: row.ref,
+            passId: row.passId,
+            requestId: row.requestId,
+            unitLabel: row.unitLabel,
+            reason: row.reason,
+            visitorName: visitor?.name || null,
+            idKind: visitor?.idKind ?? null,
+            idLast4: visitor?.idLast4 ?? null,
+            photoRef: photo ? photoRefOf(photo.id) : null,
+            deviceAt: when.at,
+            serverAt: now,
+          },
+        });
+      }
+      await tx.audit({
+        at: now,
+        actor,
+        companyId: site.companyId,
+        action: 'site.gate_refused',
+        entity: 'gate_refusal',
+        entityId: id,
+        summary: `${row.ref} refused at ${site.code}: ${GATE_REFUSAL_LABEL[row.reason]}${unitLabel ? `, unit ${unitLabel}` : ''}${visitor?.name ? `, ${visitor.name}` : ''}${plate ? `, plate ${plate}` : ''}`,
+      });
+      return { refusal: row, resent: false };
+    });
+  }
+
+  /**
+   * The patrol's check of one entry still inside at the estate's cut-off hour (W2.16). The entry keeps outAt null:
+   * nobody saw them leave, so Prima never writes an exit. The outcome is its own record.
+   */
+  async gateInsideCheck(
+    user: User,
+    gateEntryId: Id,
+    input: { offlineContext?: DutyOfflineContext; staffNo: string; pin: string; clientRef: string; recordedAt?: IsoDateTime | null; outcome: GateInsideCheck['outcome']; note?: string },
+  ) {
+    const site = await this.dutyDeviceSite(user);
+    this.assertDutyOfflineContext(user, site, input.offlineContext);
+    if (!(await this.gateHomeInstalled())) throw new BadRequest('Still-inside checks are not switched on yet. Ask IT (module gate-home-v1).');
+    const clientRef = this.clientRefOf(input.clientRef);
+    const id = `gic-${site.id}-${clientRef}`;
+    const saved = (await this.store.get('gateInsideChecks', id)) as GateInsideCheck | undefined;
+    if (saved) return { check: saved, resent: true };
+    const e = await this.store.get('gateEntries', gateEntryId);
+    if (!e || e.siteId !== site.id) throw new NotFound('Gate entry');
+    if (e.outAt) throw new BadRequest('This entry is already recorded as left.');
+    if (!GATE_INSIDE_OUTCOMES.includes(input.outcome)) throw new BadRequest('Choose what the patrol found.');
+    const note = String(input.note ?? '').trim().slice(0, RULES.primaHomeGate.value.insideCheckNoteMax);
+    if ((input.outcome === 'not_found' || input.outcome === 'unknown') && note.length < 3) throw new BadRequest('Write what the patrol did.');
+    const person = await this.personByPin(site, input.staffNo, input.pin);
+    const when = this.recordedAt(input.recordedAt);
+    const now = this.now();
+    const row: GateInsideCheck = {
+      id,
+      companyId: site.companyId,
+      siteId: site.id,
+      gateEntryId,
+      at: when.at,
+      receivedAt: now,
+      clientRef,
+      outcome: input.outcome,
+      note,
+      by: { personId: person.id, staffNo: person.staffNo, name: person.name },
+    };
+    const tie = e.home ? await this.primaHomeScreensOn(site.id) : null;
+    return this.store.transaction(async (tx) => {
+      if (await tx.get('gateInsideChecks', id)) throw new BadRequest('This check is already saved.');
+      await tx.insert('gateInsideChecks', row);
+      if (tie && e.home) {
+        await this.primaHome.enqueue(tx, { kind: 'gate.inside_checked', companyId: site.companyId, siteId: site.id, estateId: e.home.estateId, subjectId: e.id, occurredAt: when.at, payload: { gateRef: e.ref, outcome: row.outcome, at: when.at } });
+      }
+      await tx.audit({ at: now, actor: `${person.name} (${person.staffNo}) on ${user.name}`, companyId: site.companyId, action: 'site.gate_inside_check', entity: 'gate_entry', entityId: e.id, summary: `${e.ref} still inside at ${site.code}: patrol found ${row.outcome.replace('_', ' ')}${note ? ` (${note})` : ''}` });
+      return { check: row, resent: false };
+    });
+  }
+
+  /** Who sets a site's gate keep period: the PDPA officer or the Chief of Staff (as for the other keep periods). */
+  private gateKeepSetter(user: User): boolean {
+    return !user.integration && (pdpaRole(user) === 'officer' || user.leadership === 'cos');
+  }
+
+  /**
+   * Sites > site > Gate records: the site's keep period, refused entries and the patrol's still-inside checks. Office
+   * staff who may see the site; never the link, the site device or a guard.
+   */
+  async gateHomeBoard(user: User, siteId: Id) {
+    if (user.integration || user.role === 'site_device' || user.role === 'guard') throw new AccessDenied('view', '(gate records are for office staff)');
+    const site = await this.siteFor(user, siteId);
+    const installed = await this.gateHomeInstalled();
+    const g = RULES.siteGate.value;
+    const tie = await this.primaHomeScreensOn(site.id);
+    const own = installed ? ((await this.store.get('gateKeepSettings', `gks-${site.id}`)) as GateKeepSetting | undefined) ?? null : null;
+    const since = addDays(this.today(), -30);
+    const refusals = installed
+      ? ((await this.store.list('gateRefusals', { companyId: site.companyId, siteId: site.id })) as GateRefusal[])
+          .filter((x) => dateOf(x.deviceAt) >= since)
+          .sort((a, b) => b.deviceAt.localeCompare(a.deviceAt))
+          .map(({ sealed: _s, ...x }) => ({ ...x, reasonLabel: GATE_REFUSAL_LABEL[x.reason] }))
+      : [];
+    const checks = installed ? ((await this.store.list('gateInsideChecks', { companyId: site.companyId, siteId: site.id })) as GateInsideCheck[]).filter((x) => dateOf(x.at) >= since).sort((a, b) => b.at.localeCompare(a.at)) : [];
+    const om = (await this.omSiteIdsOf(user)).has(site.id);
+    return {
+      installed,
+      message: installed ? null : 'Refused entries and site keep periods are not switched on yet. Ask IT (module gate-home-v1).',
+      site: { id: site.id, code: site.code, name: site.name, companyId: site.companyId },
+      primaHome: !!tie,
+      keep: { years: await this.gateKeepYears(site, !!tie), own, min: g.keepYearsMin, max: g.keepYearsMax, canSet: installed && this.gateKeepSetter(user), note: 'One period for both systems is still open (L-013). Changing it does not change records already saved.' },
+      refusals,
+      insideChecks: checks,
+      can: { markSeen: installed && (om || user.role === 'director') },
+      rule: RULES.primaHomeGate,
+    };
+  }
+
+  /** The PDPA officer or the Chief of Staff sets the site's gate keep period, inside 2 to 7 years, with a reason. */
+  async gateKeepSet(user: User, siteId: Id, input: { keepYears: number; reason: string }) {
+    if (!this.gateKeepSetter(user)) throw new AccessDenied('view', '(the PDPA officer or the Chief of Staff sets keep periods)');
+    if (!(await this.gateHomeInstalled())) throw new BadRequest('Site keep periods are not switched on yet. Ask IT (module gate-home-v1).');
+    const site = await this.siteFor(user, siteId);
+    const g = RULES.siteGate.value;
+    const years = Number(input.keepYears);
+    if (!Number.isInteger(years) || years < g.keepYearsMin || years > g.keepYearsMax) throw new BadRequest(`Choose ${g.keepYearsMin} to ${g.keepYearsMax} years.`);
+    const reason = String(input.reason ?? '').trim();
+    if (reason.length < 5 || reason.length > 500) throw new BadRequest('Write the reason (5 to 500 characters).');
+    const now = this.now();
+    const id = `gks-${site.id}`;
+    return this.store.transaction(async (tx) => {
+      const old = (await tx.get('gateKeepSettings', id)) as GateKeepSetting | undefined;
+      const entry = { keepYears: years, reason, setAt: now, setBy: user.name };
+      let row: GateKeepSetting;
+      if (old) row = (await tx.update('gateKeepSettings', id, { keepYears: years, reason, setAt: now, setBy: user.name, history: [...old.history, entry] })) as GateKeepSetting;
+      else {
+        row = { id, companyId: site.companyId, siteId: site.id, ...entry, history: [entry] };
+        await tx.insert('gateKeepSettings', row);
+      }
+      await tx.audit({ at: now, actor: user.name, companyId: site.companyId, action: 'site.gate_keep', entity: 'site', entityId: site.id, summary: `Gate records at ${site.code} kept ${years} years from now on${old ? ` (was ${old.keepYears})` : ''}: ${reason}` });
+      return row;
+    });
+  }
+
+  /** The OM marks an ID mismatch refusal seen (set once). */
+  async gateRefusalSeen(user: User, id: Id) {
+    if (user.integration) throw new AccessDenied('view', '(office staff only)');
+    const row = (await this.store.get('gateRefusals', id)) as GateRefusal | undefined;
+    if (!row) throw new NotFound('Refused entry');
+    const site = await this.siteFor(user, row.siteId);
+    if (!(await this.omSiteIdsOf(user)).has(site.id) && user.role !== 'director') throw new AccessDenied('site.patrol', site.companyId);
+    if (row.omSeenAt) return row;
+    const now = this.now();
+    return this.store.transaction(async (tx) => {
+      const updated = await tx.update('gateRefusals', id, { omSeenAt: now, omSeenBy: user.name });
+      await tx.audit({ at: now, actor: user.name, companyId: row.companyId, action: 'site.gate_refused_seen', entity: 'gate_refusal', entityId: id, summary: `${row.ref} seen by the OM` });
+      return updated;
+    });
+  }
+
+  /** Home: an ID mismatch at the gate goes to the OM covering the site at once (W2.17), until they mark it seen. */
+  async gateHomeHomeItems(user: User): Promise<HomeItem[]> {
+    if (user.integration || user.opsTier !== 'om') return [];
+    if (!(await this.gateHomeInstalled())) return [];
+    const mine = await this.omSiteIdsOf(user);
+    if (!mine.size) return [];
+    const kinds = RULES.primaHomeGate.value.idMismatchReasons;
+    const rows = ((await this.store.list('gateRefusals')) as GateRefusal[]).filter((x) => mine.has(x.siteId) && !x.omSeenAt && kinds.includes(x.reason));
+    const items: HomeItem[] = [];
+    // B37: police, Bomba or ambulance passed today; B35: visitors still inside past their time allowed.
+    const today = this.today();
+    const homeEntries = ((await this.store.list('gateEntries')) as GateEntry[]).filter((g) => g.home && mine.has(g.siteId));
+    const emergencies = homeEntries.filter((g) => g.flags.includes('EMERGENCY_SERVICE') && myDate(g.inAt) === today);
+    if (emergencies.length) items.push({ tone: 'info', tag: 'Pintu', title: `${emergencies.length} kenderaan kecemasan masuk hari ini`, detail: emergencies.slice(0, 4).map((g) => `${g.ref} ${g.vehicle?.plate ?? ''}`.trim()).join(', '), go: { view: 'sites' as const, siteId: emergencies[0].siteId, companyId: emergencies[0].companyId, anchor: 'gate-records' } });
+    const over = homeEntries.filter((g) => !g.outAt && g.flags.includes('OVERSTAY'));
+    if (over.length) items.push({ tone: 'warn', tag: 'Pintu', title: `${over.length} pelawat melebihi masa dibenarkan`, detail: over.slice(0, 4).map((g) => `${g.ref} unit ${g.home!.unitLabel}`).join(', '), go: { view: 'sites' as const, siteId: over[0].siteId, companyId: over[0].companyId, anchor: 'gate-records' } });
+    if (!rows.length) return items;
+    const first = rows[0];
+    return [
+      ...items,
+      {
+        tone: 'warn',
+        tag: 'Pintu',
+        title: `${rows.length} pelawat ditolak kerana ID tidak sepadan`,
+        detail: rows.slice(0, 4).map((x) => `${x.ref} ${GATE_REFUSAL_LABEL[x.reason]}`).join(', '),
+        go: { view: 'sites' as const, siteId: first.siteId, companyId: first.companyId, anchor: 'gate-records' },
+      },
+    ];
+  }
+
+  /**
+   * A face photo for Prima Home, through the signed 10-minute link (03): only a photo of a gate entry or refused entry
+   * at a site tied to that estate on the day it was taken. Never the ID card picture (that is only in the sealed bundle).
+   */
+  async primaHomePhoto(user: User, estateId: string, photoId: Id): Promise<{ mime: string; bytes: Uint8Array } | null> {
+    if (user.integration !== 'primahome') throw new AccessDenied('view', '(Only the Prima Home link may do this)');
+    const p = (await this.store.get('evidencePhotos', photoId)) as EvidencePhoto | undefined;
+    if (!p || (!p.gateEntryId && !p.gateRefusalId && !p.homeParcelEventId && !p.homePanicId && !p.homeEstateEventId)) return null;
+    const ties = (await this.primaHomeSitesInstalled()) ? ((await this.store.list('primaHomeSites', { siteId: p.siteId })) as PrimaHomeSite[]) : [];
+    const day = dateOf(p.capturedAt);
+    if (!ties.some((t) => t.companyId === p.companyId && t.estateId === estateId && (t.status === 'active' || t.status === 'ended') && t.from <= day && (t.until === null || day <= t.until))) return null;
+    const m = /^data:(image\/jpeg|image\/png);base64,([A-Za-z0-9+/]+={0,2})$/.exec(p.image ?? '');
+    if (!m) return null;
+    return { mime: m[1], bytes: Uint8Array.from(atob(m[2]), (c) => c.charCodeAt(0)) };
+  }
+
+  // ---------- Prima Home parcel desk (docs/prima-home/05; rule HOME-PARCEL) ----------
+
+  private async homeParcelsInstalled(): Promise<boolean> {
+    return !this.store.hasTable || (await this.store.hasTable('homeParcelEvents'));
+  }
+
+  /** The site's parcels as the device and the office see them: its own events plus the codes Prima Home sent. */
+  async homeParcelsOf(site: Site): Promise<ParcelOnRecord[]> {
+    if (!(await this.homeParcelsInstalled())) return [];
+    const events = (await this.store.list('homeParcelEvents', { companyId: site.companyId, siteId: site.id })) as HomeParcelEvent[];
+    const inbox = (await this.store.hasTable?.('primaHomeInbox')) === false ? [] : ((await this.store.list('primaHomeInbox', { companyId: site.companyId, siteId: site.id })) as PrimaHomeInboxRow[]);
+    return parcelShelf(events, inbox);
+  }
+
+  /**
+   * The guard's parcel desk (W3.1 to W3.5): in, collect, lock, correct, exception, count, return. Each step is signed with
+   * staff number and PIN, saved once by its device reference, and sent to Prima Home as parcel.event without the guard.
+   * The collection code is checked on the device against the hash Prima Home sent; the code is never sent or stored.
+   */
+  async homeParcelAct(
+    user: User,
+    op: 'in' | 'collect' | 'lock' | 'correct' | 'exception' | 'count' | 'return',
+    input: {
+      offlineContext?: DutyOfflineContext;
+      staffNo: string;
+      pin: string;
+      clientRef: string;
+      recordedAt?: IsoDateTime | null;
+      parcelId?: string;
+      parcelIds?: string[];
+      unitLabel?: string;
+      shelf?: string;
+      large?: boolean;
+      cold?: boolean;
+      refusedByRule?: boolean;
+      collectedByRole?: ParcelCollectorRole;
+      collectedByName?: string;
+      confirmed?: string[];
+      missing?: string[];
+      courierName?: string;
+      note?: string;
+      photo?: (EvidenceInput & { image: string; caption?: string; source?: EvidencePhoto['source'] }) | null;
+    },
+  ) {
+    const ops = ['in', 'collect', 'lock', 'correct', 'exception', 'count', 'return'];
+    if (!ops.includes(op)) throw new NotFound('Parcel step');
+    const site = await this.dutyDeviceSite(user);
+    this.assertDutyOfflineContext(user, site, input.offlineContext);
+    if (!(await this.homeParcelsInstalled())) throw new BadRequest('The parcel desk is not switched on yet. Ask IT (module primahome-link-v1).');
+    const tie = await this.primaHomeScreensOn(site.id);
+    if (!tie) throw new BadRequest('This site has no Prima Home screens on.');
+    const r = RULES.homeParcel.value;
+    const clientRef = this.clientRefOf(input.clientRef);
+    const base = `hpe-${site.id}-${clientRef}`;
+    const firstId = op === 'return' ? `${base}-0` : base;
+    const saved = (await this.store.get('homeParcelEvents', firstId)) as HomeParcelEvent | undefined;
+    if (saved) return { events: [saved], resent: true };
+    const person = await this.personByPin(site, input.staffNo, input.pin);
+    const when = this.recordedAt(input.recordedAt);
+    const now = this.now();
+    const actor = `${person.name} (${person.staffNo}) on ${user.name}`;
+    const note = String(input.note ?? '').trim().slice(0, 300);
+    const shelfList = await this.homeParcelsOf(site);
+    const need = (id: unknown) => {
+      const p = typeof id === 'string' ? parcelById(shelfList, id) : undefined;
+      if (!p) throw new NotFound('Parcel');
+      return p;
+    };
+    const blank = (over: Partial<HomeParcelEvent>): HomeParcelEvent => ({
+      id: base,
+      companyId: site.companyId,
+      siteId: site.id,
+      estateId: tie.estateId,
+      clientRef,
+      parcelId: null,
+      event: 'exception',
+      unitLabel: null,
+      shelf: null,
+      large: false,
+      cold: false,
+      maskedPhotoId: null,
+      collectedByRole: null,
+      collectedByName: null,
+      shiftCount: null,
+      courierName: null,
+      slipPhotoId: null,
+      correctsEventId: null,
+      note,
+      deviceAt: when.at,
+      serverAt: now,
+      sentLate: when.late,
+      by: { personId: person.id, staffNo: person.staffNo, name: person.name },
+      keepUntil: addDays(dateOf(now), Math.round(r.keepMonths * 30.44)),
+      ...over,
+    });
+    const rows: HomeParcelEvent[] = [];
+    let photo: EvidencePhoto | null = null;
+    let missingNow: string[] = [];
+    const idOf = (p: ParcelOnRecord) => p.homeId ?? p.intakeId;
+    if (op === 'in') {
+      const state = await this.homeGateStateFor(site);
+      const unitLabel = String(input.unitLabel ?? '').trim();
+      if (unitLabel !== PARCEL_UNIT_NOT_KNOWN && !state.units.some((u) => u.unitLabel === unitLabel)) throw new BadRequest('Choose the unit from the list, or "unit not known".');
+      const noParcels = state.rules.some((x) => x.unitLabel === unitLabel && x.rule === 'no_parcels' && x.on);
+      const intakeId = `pcl-${clientRef}`.slice(0, 64);
+      if (input.refusedByRule) {
+        if (!noParcels) throw new BadRequest('This unit takes parcels.');
+        rows.push(blank({ parcelId: intakeId, event: 'refused_rule', unitLabel }));
+      } else {
+        if (noParcels && !when.late) throw new BadRequest('This unit does not take parcels at the gate. Turn the courier back and record it.');
+        const shelf = String(input.shelf ?? '').trim().toUpperCase();
+        if (!/^[A-Z0-9-]{1,12}$/.test(shelf)) throw new BadRequest('Choose the shelf.');
+        if (!input.photo) throw new BadRequest('Take a photo of the label, masked.');
+        const shot = this.dutyPhoto(site, user, actor, { ...input.photo, caption: 'Parcel label (masked on the device)' }, {});
+        photo = shot ? { ...shot, homeParcelEventId: base } : null;
+        rows.push(blank({ parcelId: intakeId, event: 'received', unitLabel, shelf, large: input.large === true, cold: input.cold === true, maskedPhotoId: photo?.id ?? null, note: noParcels ? `${note} (unit rule no_parcels; taken in offline)`.trim() : note }));
+      }
+    } else if (op === 'collect') {
+      const p = need(input.parcelId);
+      const role = input.collectedByRole;
+      const name = String(input.collectedByName ?? '').trim().slice(0, 120);
+      if (!role || !PARCEL_COLLECTOR_ROLES.includes(role) || name.length < 2) throw new BadRequest('Record who collected: resident, family, helper or other, and the name they gave.');
+      if (p.status === 'locked') throw new BadRequest('This parcel is locked for the office after wrong codes.');
+      if (p.status !== 'on_shelf') {
+        // Handed over twice: a device that was offline already gave it out. Kept as an exception, never a second hand-over.
+        if (!when.late) throw new BadRequest('This parcel has already left the shelf.');
+        rows.push(blank({ parcelId: idOf(p), event: 'exception', unitLabel: p.unitLabel, shelf: p.shelf, collectedByRole: role, collectedByName: name, note: `Collected twice: handed over offline after it had left the shelf. ${note}`.trim() }));
+      } else rows.push(blank({ parcelId: idOf(p), event: 'collected', unitLabel: p.unitLabel, shelf: p.shelf, collectedByRole: role, collectedByName: name }));
+    } else if (op === 'lock') {
+      const p = need(input.parcelId);
+      if (p.status !== 'on_shelf') throw new BadRequest('Only a parcel on the shelf is locked.');
+      rows.push(blank({ parcelId: idOf(p), event: 'locked', unitLabel: p.unitLabel, shelf: p.shelf, note: note || `${r.wrongTries} wrong codes` }));
+    } else if (op === 'correct') {
+      const p = need(input.parcelId);
+      if (p.status !== 'collected' || !p.lastCollected) throw new BadRequest('Only a hand-over can be reopened.');
+      if (toMs(now) - toMs(p.lastCollected.at) > r.correctWithinHours * 3_600_000) throw new BadRequest('The shift is over: report it as a lost or wrong parcel instead.');
+      if (note.length < 5) throw new BadRequest('Write what went wrong.');
+      rows.push(blank({ parcelId: idOf(p), event: 'correction', unitLabel: p.unitLabel, shelf: p.shelf, correctsEventId: p.lastCollected.eventId }));
+    } else if (op === 'exception') {
+      const p = need(input.parcelId);
+      if (note.length < 5) throw new BadRequest('Write what is wrong with the parcel.');
+      rows.push(blank({ parcelId: idOf(p), event: 'exception', unitLabel: p.unitLabel, shelf: p.shelf }));
+    } else if (op === 'count') {
+      const onShelf = shelfList.filter((p) => p.status === 'on_shelf');
+      const confirmed = new Set((input.confirmed ?? []).map((x) => keyOfParcel(shelfList, x)));
+      const missing = new Set((input.missing ?? []).map((x) => keyOfParcel(shelfList, x)));
+      for (const p of onShelf) if (!confirmed.has(p.intakeId) && !missing.has(p.intakeId)) throw new BadRequest(`Confirm or mark missing every parcel on the shelf (${p.shelf ?? ''} unit ${p.unitLabel}).`);
+      missingNow = onShelf.filter((p) => missing.has(p.intakeId)).map(idOf);
+      rows.push(blank({ event: 'shift_count', shiftCount: { expected: onShelf.length, confirmed: onShelf.length - missingNow.length, missing: missingNow } }));
+    } else if (op === 'return') {
+      const ids = Array.isArray(input.parcelIds) ? [...new Set(input.parcelIds)] : [];
+      if (!ids.length || ids.length > 50) throw new BadRequest('Pick the parcels going back to the courier.');
+      const courierName = String(input.courierName ?? '').trim().slice(0, 120);
+      if (courierName.length < 2) throw new BadRequest("Write the courier's name.");
+      if (!input.photo) throw new BadRequest('Take a photo of the hand-over slip.');
+      const shot = this.dutyPhoto(site, user, actor, { ...input.photo, caption: 'Courier return slip' }, {});
+      photo = shot ? { ...shot, homeParcelEventId: firstId } : null;
+      ids.forEach((id, i) => {
+        const p = need(id);
+        if (p.status !== 'on_shelf' && p.status !== 'locked') throw new BadRequest(`Parcel for unit ${p.unitLabel} is not on the shelf.`);
+        rows.push(blank({ id: `${base}-${i}`, parcelId: idOf(p), event: 'returned', unitLabel: p.unitLabel, shelf: p.shelf, courierName, slipPhotoId: photo?.id ?? null }));
+      });
+    }
+    return this.store.transaction(async (tx) => {
+      if (await tx.get('homeParcelEvents', firstId)) throw new BadRequest('This parcel step is already saved.');
+      if (photo) {
+        if (await tx.get('evidencePhotos', photo.id)) throw new BadRequest('This photo was already used. Take a new one.');
+        await tx.insert('evidencePhotos', photo);
+      }
+      for (const e of rows) {
+        await tx.insert('homeParcelEvents', e);
+        await this.primaHome.enqueue(tx, {
+          kind: 'parcel.event',
+          companyId: site.companyId,
+          siteId: site.id,
+          estateId: tie.estateId,
+          subjectId: e.parcelId ?? `shift-${site.id}-${clientRef}`.slice(0, 120),
+          occurredAt: e.deviceAt,
+          payload: {
+            parcelId: e.parcelId,
+            event: e.event,
+            unitLabel: e.unitLabel,
+            shelf: e.shelf,
+            large: e.large,
+            cold: e.cold,
+            maskedPhotoRef: e.maskedPhotoId ? photoRefOf(e.maskedPhotoId) : null,
+            collectedByRole: e.collectedByRole,
+            collectedByName: e.collectedByName,
+            shiftCount: e.shiftCount,
+            courierName: e.courierName,
+            slipPhotoRef: e.slipPhotoId ? photoRefOf(e.slipPhotoId) : null,
+            note: e.note,
+            deviceAt: e.deviceAt,
+            serverAt: e.serverAt,
+            sentLate: e.sentLate,
+          },
+        });
+      }
+      const head = rows[0];
+      await tx.audit({
+        at: now,
+        actor,
+        companyId: site.companyId,
+        action: `site.parcel_${head.event}`,
+        entity: 'site',
+        entityId: site.id,
+        summary:
+          head.event === 'shift_count'
+            ? `Parcel shelf count at ${site.code}: ${head.shiftCount!.confirmed} of ${head.shiftCount!.expected} confirmed${missingNow.length ? `, ${missingNow.length} missing (OM told)` : ''}`
+            : `Parcel ${head.event.replace('_', ' ')} at ${site.code}${head.unitLabel ? `, unit ${head.unitLabel}` : ''}${rows.length > 1 ? ` (${rows.length} parcels)` : ''}`,
+      });
+      return { events: rows, resent: false };
+    });
+  }
+
+  /** The OM's parcel lines on Home: missing at a shift count, locked after wrong codes, and parcels left too long. */
+  async homeParcelHomeItems(user: User): Promise<HomeItem[]> {
+    if (user.integration || user.opsTier !== 'om') return [];
+    if (!(await this.homeParcelsInstalled())) return [];
+    const mine = await this.omSiteIdsOf(user);
+    const items: HomeItem[] = [];
+    const cutoff = addDays(this.today(), -RULES.homeParcel.value.officeAfterDays);
+    for (const siteId of mine) {
+      const site = (await this.store.get('sites', siteId)) as Site | undefined;
+      if (!site || !(await this.primaHomeScreensOn(site.id))) continue;
+      const list = await this.homeParcelsOf(site);
+      const missing = list.filter((p) => p.missing && p.status === 'on_shelf');
+      const locked = list.filter((p) => p.status === 'locked');
+      const old = list.filter((p) => p.status === 'on_shelf' && myDate(p.receivedAt) <= cutoff);
+      const go = { view: 'sites' as const, siteId: site.id, companyId: site.companyId, anchor: 'gate-screens' };
+      if (missing.length) items.push({ tone: 'crit', tag: 'Bungkusan', title: `${missing.length} bungkusan hilang semasa kiraan syif di ${site.code}`, detail: missing.slice(0, 4).map((p) => `${p.shelf ?? ''} unit ${p.unitLabel}`).join(', '), go });
+      if (locked.length) items.push({ tone: 'warn', tag: 'Bungkusan', title: `${locked.length} bungkusan dikunci selepas kod salah di ${site.code}`, detail: locked.slice(0, 4).map((p) => `unit ${p.unitLabel}`).join(', '), go });
+      if (old.length) items.push({ tone: 'info', tag: 'Bungkusan', title: `${old.length} bungkusan belum diambil lebih ${RULES.homeParcel.value.officeAfterDays} hari di ${site.code}`, detail: old.slice(0, 4).map((p) => `unit ${p.unitLabel}`).join(', '), go });
+    }
+    return items;
+  }
+
+  // ---------- Prima Home estate life (link additions 14 to 23, Build 2; rule HOME-ESTATE) ----------
+
+  private async homeEstateInstalled(): Promise<boolean> {
+    return !this.store.hasTable || (await this.store.hasTable('homeEstateEvents'));
+  }
+  private async homeInboxOf(site: Site): Promise<PrimaHomeInboxRow[]> {
+    return (await this.store.hasTable?.('primaHomeInbox')) === false ? [] : ((await this.store.list('primaHomeInbox', { companyId: site.companyId, siteId: site.id })) as PrimaHomeInboxRow[]);
+  }
+  /** The site's estate picture for the device: what Prima Home sent and what the guards did. */
+  async homeEstateStateFor(site: Site): Promise<HomeEstateState> {
+    const rows = await this.homeInboxOf(site);
+    const events = (await this.homeEstateInstalled()) ? ((await this.store.list('homeEstateEvents', { companyId: site.companyId, siteId: site.id })) as HomeEstateEvent[]) : [];
+    return homeEstateState(rows, events, toMs(this.now()));
+  }
+
+  /** An urgent message on the site device from Prima Home (roll call, repair emergency). Returns the message. */
+  private async homeUrgentTx(tx: Store, site: Site, at: IsoDateTime, title: string, message: string): Promise<SiteDispatch> {
+    const company = await tx.get('companies', site.companyId);
+    const n = (await tx.list('siteDispatches', { companyId: site.companyId })).length + 1;
+    const d: SiteDispatch = {
+      id: `dsp-${site.id}-${toMs(at)}-${n}`,
+      ref: `${company?.code ?? 'CO'}-M${String(n).padStart(4, '0')}`,
+      companyId: site.companyId,
+      siteId: site.id,
+      level: 'urgent',
+      title: title.slice(0, 120),
+      message: message.slice(0, 600),
+      proof: 'none',
+      alarmId: null,
+      origin: 'home_estate',
+      sentBy: 'Prima Home',
+      sentAt: at,
+      receivedAt: null,
+      ack: null,
+      photoIds: [],
+      videoIds: [],
+      reply: null,
+      replyAt: null,
+      status: 'sent',
+      closed: null,
+      runbook: null,
+    };
+    await tx.insert('siteDispatches', d);
+    return d;
+  }
+
+  /**
+   * Inbound kinds of additions 15 to 22: kept as they arrived once their shape is right. A kind for an extra job the OM
+   * has not agreed (units.roll guardDuties) is held `duty_not_agreed`; the OM or IT applies it again once agreed. A roll
+   * call start rings the device as an urgent message.
+   */
+  private async onEstateIn({ env }: InboundContext): Promise<{ status: 'saved' } | { status: 'held'; reason: string }> {
+    const p = (env.payload ?? {}) as Record<string, unknown>;
+    if (estatePayloadProblem(env.kind, p)) return { status: 'held', reason: 'bad_payload' };
+    const site = (await this.store.get('sites', env.siteId)) as Site | undefined;
+    if (!site || site.companyId !== env.companyId) return { status: 'held', reason: 'no_site_tie' };
+    const need = dutyOfIn(env.kind, p);
+    if (need && !homeEstateRoll(await this.homeInboxOf(site)).guardDuties.includes(need)) return { status: 'held', reason: 'duty_not_agreed' };
+    if (env.kind === 'guard.task' && (p.what === 'knock' || p.what === 'escort') && p.cancelled !== true) {
+      // Addition 25: a knock or an escort rings the device once per task, whatever revisions follow.
+      const rows = await this.homeInboxOf(site);
+      if (rows.some((r) => r.kind === 'guard.task' && r.status === 'saved' && (r.payload as Record<string, unknown>).taskId === p.taskId)) return { status: 'saved' };
+      const at = this.now();
+      const what = TASK_WHAT_LABEL[p.what as 'knock' | 'escort'];
+      await this.store.transaction(async (tx) => {
+        const d = await this.homeUrgentTx(
+          tx,
+          site,
+          at,
+          `${what}: ${String(p.unitLabel)}`,
+          p.what === 'knock'
+            ? `The resident at ${String(p.unitLabel)} did not check in today. Go and knock now, then open Estate > Tasks and mark Answered or No answer. If something is wrong, call the OM and 999.`
+            : `A resident asked to be walked home${typeof p.where === 'string' && p.where ? ` from ${p.where}` : ''}${p.how === 'cctv' ? ' (watch on CCTV)' : ''}. Open Estate > Tasks, mark Seen, then Met and Home.`,
+        );
+        await tx.audit({ at, actor: 'Prima Home link', companyId: site.companyId, action: 'site.home_task', entity: 'site', entityId: site.id, summary: `${what} for ${String(p.unitLabel)} at ${site.code}; device message ${d.ref}` });
+      });
+    }
+    if (env.kind === 'rollcall.started') {
+      const rows = await this.homeInboxOf(site);
+      // The same roll call sent again (a new revision) rings once.
+      if (rows.some((r) => r.kind === 'rollcall.started' && r.status === 'saved' && (r.payload as Record<string, unknown>).rollCallId === p.rollCallId)) return { status: 'saved' };
+      const blocks = (p.blocks as string[]).join(', ') || 'all blocks';
+      const at = this.now();
+      await this.store.transaction(async (tx) => {
+        const d = await this.homeUrgentTx(
+          tx,
+          site,
+          at,
+          `${p.drill === true ? 'DRILL: ' : ''}Fire roll call: ${blocks}`,
+          `${p.drill === true ? 'This is a drill. ' : ''}Prima Home started a fire roll call for ${blocks}${typeof p.reason === 'string' && p.reason ? ` (${p.reason})` : ''}. Open Estate > Roll call, direct people to the assembly point and mark units that answer at the gate. Never go into smoke or an unsafe area. Call Bomba on 994 if it is real.`,
+        );
+        await tx.audit({ at, actor: 'Prima Home link', companyId: site.companyId, action: 'site.home_rollcall', entity: 'site', entityId: site.id, summary: `Fire roll call at ${site.code} (${blocks})${p.drill === true ? ', drill' : ''}; device message ${d.ref}` });
+      });
+    }
+    return { status: 'saved' };
+  }
+
+  /**
+   * guard.thanks (addition 22): Prima Home holds no guard names, so the guard on duty at the time is found from the
+   * clock-ins and the thanks goes on that guard's record. No guard on duty: kept for the site with no name.
+   */
+  private async onGuardThanks({ env }: InboundContext): Promise<{ status: 'saved' } | { status: 'held'; reason: string }> {
+    const p = (env.payload ?? {}) as Record<string, unknown>;
+    if (estatePayloadProblem('guard.thanks', p)) return { status: 'held', reason: 'bad_payload' };
+    if (!(await this.homeEstateInstalled())) return { status: 'held', reason: 'not_handled_yet' };
+    const site = (await this.store.get('sites', env.siteId)) as Site | undefined;
+    if (!site || site.companyId !== env.companyId) return { status: 'held', reason: 'no_site_tie' };
+    const id = `hee-thx-${site.id}-${p.thanksId}`.slice(0, 160);
+    if (await this.store.get('homeEstateEvents', id)) return { status: 'saved' };
+    const happenedAt = String(p.happenedAt);
+    const att = (await this.store.list('attendance', { companyId: site.companyId, siteId: site.id })) as Attendance[];
+    const on = guardOnDutyAt(att, happenedAt);
+    const person = on ? ((await this.store.get('people', on.personId)) as Person | undefined) : undefined;
+    const at = this.now();
+    const row: HomeEstateEvent = {
+      id,
+      companyId: site.companyId,
+      siteId: site.id,
+      estateId: env.estateId,
+      clientRef: null,
+      op: 'thanks',
+      subjectId: String(p.thanksId),
+      data: { about: p.about, ref: typeof p.ref === 'string' ? p.ref : null, text: String(p.text).trim().slice(0, 1000), unitLabel: typeof p.unitLabel === 'string' ? p.unitLabel : null },
+      photoId: null,
+      deviceAt: happenedAt,
+      serverAt: at,
+      sentLate: false,
+      by: person ? { personId: person.id, staffNo: person.staffNo, name: person.name } : null,
+      keepUntil: null,
+    };
+    await this.store.transaction(async (tx) => {
+      await tx.insert('homeEstateEvents', row);
+      await tx.audit({ at, actor: 'Prima Home link', companyId: site.companyId, action: 'site.home_thanks', entity: person ? 'person' : 'site', entityId: person?.id ?? site.id, summary: `A resident thanked ${person ? `${person.name} (${person.staffNo})` : 'the guard on duty'} at ${site.code} for ${String(p.about)}: ${row.data.text as string}`.slice(0, 400) });
+    });
+    return { status: 'saved' };
+  }
+
+  /**
+   * The guard's estate steps on the site device (additions 15 to 22): facility check-in, courier return dropped or
+   * collected (the code is checked on the device against Prima Home's hash), food at the lobby, fire roll call start and
+   * unit marks, a wrongly parked car, lost and found. Each is signed with staff number and PIN, saved once by its device
+   * reference, and sent to Prima Home without the guard. Extra jobs only where the OM agreed them (guardDuties).
+   */
+  async homeEstateAct(
+    user: User,
+    op: Exclude<HomeEstateOp, 'thanks'>,
+    input: {
+      offlineContext?: DutyOfflineContext;
+      staffNo: string;
+      pin: string;
+      clientRef: string;
+      recordedAt?: IsoDateTime | null;
+      bookingId?: string;
+      returnId?: string;
+      codeChecked?: boolean;
+      unitLabel?: string;
+      note?: string;
+      blocks?: string[];
+      reason?: string;
+      drill?: boolean;
+      rollCallId?: string;
+      answer?: string;
+      peopleCount?: number | null;
+      plate?: string;
+      place?: string;
+      itemId?: string | null;
+      step?: string;
+      title?: string;
+      signedName?: string;
+      taskId?: string;
+      text?: string;
+      childId?: string;
+      outcome?: string;
+      gate?: string | null;
+      gateRef?: string;
+      result?: string;
+      photo?: (EvidenceInput & { image: string; caption?: string; source?: EvidencePhoto['source'] }) | null;
+    },
+  ) {
+    const ops = Object.keys(DUTY_OF_OP).filter((x) => x !== 'thanks');
+    if (!ops.includes(op)) throw new NotFound('Estate step');
+    const site = await this.dutyDeviceSite(user);
+    this.assertDutyOfflineContext(user, site, input.offlineContext);
+    if (!(await this.homeEstateInstalled())) throw new BadRequest('The estate desk is not switched on yet. Ask IT (module primahome-link-v1).');
+    const tie = await this.primaHomeScreensOn(site.id);
+    if (!tie) throw new BadRequest('This site has no Prima Home screens on.');
+    const r = RULES.homeEstate.value;
+    const clientRef = this.clientRefOf(input.clientRef);
+    const id = `hee-${site.id}-${clientRef}`;
+    const saved = (await this.store.get('homeEstateEvents', id)) as HomeEstateEvent | undefined;
+    if (saved) return { event: saved, resent: true };
+    const state = await this.homeEstateStateFor(site);
+    const duty = DUTY_OF_OP[op];
+    if (duty && !state.guardDuties.includes(duty)) throw new BadRequest(`${HOME_DUTY_LABEL[duty]} is not a job agreed for this estate. Ask the OM.`);
+    const person = await this.personByPin(site, input.staffNo, input.pin);
+    const when = this.recordedAt(input.recordedAt);
+    const now = this.now();
+    const actor = `${person.name} (${person.staffNo}) on ${user.name}`;
+    const note = String(input.note ?? '').trim().slice(0, r.foodNoteMax);
+    const units = (await this.homeGateStateFor(site)).units;
+    const unitOf = (raw: unknown) => {
+      const u = String(raw ?? '').trim();
+      if (!units.some((x) => x.unitLabel === u)) throw new BadRequest('Choose the unit from the list.');
+      return u;
+    };
+    const shoot = (caption: string, needed: boolean) => {
+      if (!input.photo) {
+        if (needed) throw new BadRequest('Take a photo first.');
+        return null;
+      }
+      const shot = this.dutyPhoto(site, user, actor, { ...input.photo, caption }, {});
+      return shot ? { ...shot, homeEstateEventId: id } : null;
+    };
+    let photo: EvidencePhoto | null = null;
+    let subjectId = '';
+    let data: Record<string, unknown> = {};
+    let out: { kind: PsOutKind; subjectId: string; payload: Record<string, unknown> };
+    if (op === 'booking_checkin') {
+      const b = state.bookings.find((x) => x.bookingId === input.bookingId);
+      if (!b) throw new NotFound('Booking');
+      if (b.status === 'cancelled') throw new BadRequest('This booking was cancelled.');
+      if (b.status === 'checked_in') throw new BadRequest('This booking is already checked in.');
+      subjectId = b.bookingId;
+      data = { bookingId: b.bookingId, facility: b.facility, unitLabel: b.unitLabel };
+      out = { kind: 'booking.checked_in', subjectId: `booking:${b.bookingId}`, payload: { bookingId: b.bookingId, at: when.at, byRole: 'guard' } };
+    } else if (op === 'return_dropped' || op === 'return_collected') {
+      const x = state.returns.find((y) => y.returnId === input.returnId);
+      if (!x) throw new NotFound('Courier return');
+      if (op === 'return_dropped' && x.status !== 'expected') throw new BadRequest('This return is already at the guardhouse.');
+      if (op === 'return_collected') {
+        if (x.status !== 'dropped') throw new BadRequest(x.status === 'collected' ? 'The courier already took this return.' : 'The resident has not left this return yet.');
+        if (input.codeChecked !== true) throw new BadRequest("Check the courier's code first. Hand the parcel over only on the right code.");
+      }
+      const step = op === 'return_dropped' ? 'dropped' : 'collected';
+      subjectId = x.returnId;
+      data = { returnId: x.returnId, step, unitLabel: x.unitLabel, courier: x.courier };
+      out = { kind: 'return.event', subjectId: `return:${x.returnId}:${step}`, payload: { returnId: x.returnId, step, at: when.at } };
+    } else if (op === 'lobby_food') {
+      const unitLabel = unitOf(input.unitLabel);
+      photo = shoot('Food at the lobby', false);
+      subjectId = `food-${clientRef}`;
+      data = { unitLabel, note: note || null };
+      out = { kind: 'lobby.food', subjectId: `food:${site.id}:${clientRef}`, payload: { unitLabel, photoRef: photo ? photoRefOf(photo.id) : null, note: note || null, at: when.at } };
+    } else if (op === 'rollcall_start') {
+      if (state.rollCall && !state.rollCall.waiting) throw new BadRequest('A roll call is already running. Mark units on it.');
+      const blocks = Array.isArray(input.blocks) ? [...new Set(input.blocks.map((b) => String(b).trim()).filter((b) => b.length > 0 && b.length <= 40))] : [];
+      if (!blocks.length || blocks.length > 100) throw new BadRequest('Choose the blocks.');
+      const reason = String(input.reason ?? '').trim().slice(0, 200);
+      if (reason.length < 3) throw new BadRequest('Say why: fire alarm, smoke, drill.');
+      if (typeof input.drill !== 'boolean') throw new BadRequest('Say whether this is a drill.');
+      subjectId = `rollcall-${clientRef}`;
+      data = { blocks, reason, drill: input.drill };
+      out = { kind: 'rollcall.start', subjectId: `rollcall-start:${site.id}:${clientRef}`, payload: { blocks, reason, drill: input.drill, source: 'guard' } };
+    } else if (op === 'rollcall_mark') {
+      const rc = state.rollCall;
+      if (!rc || rc.waiting || rc.rollCallId !== input.rollCallId) throw new BadRequest('This roll call is not running.');
+      if (rc.marked.length >= r.rollCallMarkMax) throw new BadRequest('This roll call has too many marks.');
+      const unitLabel = unitOf(input.unitLabel);
+      if (!(ROLLCALL_ANSWERS as readonly string[]).includes(String(input.answer))) throw new BadRequest('Choose safe, needs help or no answer.');
+      const pc = input.peopleCount == null ? null : Number(input.peopleCount);
+      if (pc !== null && (!Number.isInteger(pc) || pc < 0 || pc > 50)) throw new BadRequest('Count the people from the unit.');
+      subjectId = rc.rollCallId!;
+      data = { rollCallId: rc.rollCallId, unitLabel, answer: input.answer, peopleCount: pc };
+      out = { kind: 'rollcall.mark', subjectId: `rollcall-mark:${site.id}:${clientRef}`, payload: { rollCallId: rc.rollCallId, unitLabel, answer: input.answer, peopleCount: pc, at: when.at } };
+    } else if (op === 'parking_offence') {
+      const plate = this.plateOf(input.plate ?? '');
+      const place = String(input.place ?? '').trim().slice(0, 120);
+      if (place.length < 2) throw new BadRequest('Say where the car is parked.');
+      photo = shoot('Wrongly parked car', r.parkingPhotoNeeded);
+      subjectId = `parking-${clientRef}`;
+      data = { plate, place };
+      out = { kind: 'parking.offence', subjectId: `parking:${site.id}:${clientRef}`, payload: { plate, place, photoRef: photo ? photoRefOf(photo.id) : null, at: when.at } };
+    } else if (op === 'task_step') {
+      // Addition 25: the guard's step on a task, sent as task.result with roles only.
+      const t = state.tasks.find((x) => x.taskId === input.taskId);
+      if (!t) throw new NotFound('Task');
+      if (!state.guardDuties.includes(DUTY_OF_TASK[t.what])) throw new BadRequest(`${HOME_DUTY_LABEL[DUTY_OF_TASK[t.what]]} is not a job agreed for this estate. Ask the OM.`);
+      if (t.closed) throw new BadRequest('This task is already finished.');
+      const step = String(input.step ?? '') as TaskStep;
+      if (!STEPS_OF_WHAT[t.what].includes(step)) throw new BadRequest('Choose a step from the list.');
+      if (t.steps.some((x) => x.step === step)) throw new BadRequest(`${TASK_STEP_LABEL[step]} is already sent for this task.`);
+      const text = String(input.text ?? '').trim().slice(0, RULES.homeCare.value.taskTextMax);
+      if ((step === 'finding' || step === 'no_answer') && text.length < 3) throw new BadRequest('Say what you found.');
+      const watchPass = t.what === 'holiday_watch' && (step === 'done' || step === 'finding');
+      photo = shoot(`${TASK_WHAT_LABEL[t.what]}: ${TASK_STEP_LABEL[step]}`, watchPass && RULES.homeCare.value.watchPhotoNeeded);
+      subjectId = t.taskId;
+      data = { taskId: t.taskId, what: t.what, step, unitLabel: t.unitLabel, text: text || null };
+      out = { kind: 'task.result', subjectId: `task:${t.taskId}:${step}`.slice(0, 120), payload: { taskId: t.taskId, step, ...(text ? { text } : {}), ...(photo ? { photoRef: photoRefOf(photo.id) } : {}), at: when.at } };
+    } else if (op === 'child_stop') {
+      // Addition 26: a child on the list came to the gate alone. Kept at the guardhouse until a parent comes or allows.
+      const c = state.children.find((x) => x.childId === input.childId);
+      if (!c) throw new NotFound('Child on the list');
+      const outcome = String(input.outcome ?? '');
+      if (!(CHILD_OUTCOMES as readonly string[]).includes(outcome)) throw new BadRequest('Choose what happened.');
+      const gate = input.gate == null || input.gate === '' ? null : String(input.gate).trim().slice(0, 60);
+      if (gate && state.gates.length && !state.gates.some((g) => g.name === gate)) throw new BadRequest('Choose the gate from the list.');
+      subjectId = c.childId;
+      data = { childId: c.childId, unitLabel: c.unitLabel, outcome, gate };
+      out = { kind: 'child.stopped', subjectId: `child:${c.childId}:${clientRef}`.slice(0, 120), payload: { childId: c.childId, outcome, ...(gate ? { gate } : {}), at: when.at } };
+    } else if (op === 'face_check') {
+      // Addition 29: the guard looks at the visitor's face against the ID photo; only the result leaves Prima Secure.
+      if (!state.access.faceMatch) throw new BadRequest('Face check is not switched on for this estate.');
+      const result = String(input.result ?? '');
+      if (!(FACE_RESULTS as readonly string[]).includes(result)) throw new BadRequest('Choose match, no match or unsure.');
+      const entry = ((await this.store.list('gateEntries', { companyId: site.companyId, siteId: site.id })) as GateEntry[]).find((e) => e.ref === input.gateRef && e.home);
+      if (!entry) throw new NotFound('Gate entry');
+      if (toMs(when.at) - toMs(entry.inAt) > RULES.homeCare.value.faceCheckWithinMin * 60_000) throw new BadRequest('Too late for a face check on this entry.');
+      const done = ((await this.store.list('homeEstateEvents', { companyId: site.companyId, siteId: site.id })) as HomeEstateEvent[]).some((e) => e.op === 'face_check' && e.subjectId === entry.ref);
+      if (done) throw new BadRequest('This entry already has a face check.');
+      subjectId = entry.ref;
+      data = { gateRef: entry.ref, result };
+      out = { kind: 'gate.face_check', subjectId: `face:${entry.id}`.slice(0, 120), payload: { gateRef: entry.ref, result, at: when.at } };
+    } else {
+      const step = String(input.step ?? '');
+      if (!(LOST_STEPS as readonly string[]).includes(step)) throw new BadRequest('Choose found, received or handed back.');
+      let itemId: string | null;
+      let title: string | null = null;
+      let place: string | null = null;
+      let signedName: string | null = null;
+      if (step === 'posted') {
+        title = String(input.title ?? '').trim().slice(0, 120);
+        place = String(input.place ?? '').trim().slice(0, 120);
+        if (title.length < 2 || place.length < 2) throw new BadRequest('Say what was found and where.');
+        photo = shoot('Found item', r.lostPhotoNeeded);
+        itemId = null;
+      } else {
+        const known = state.lost.find((x) => x.itemId === input.itemId);
+        const mine = ((await this.store.list('homeEstateEvents', { companyId: site.companyId, siteId: site.id })) as HomeEstateEvent[]).some((e) => e.op === 'lost_item' && e.subjectId === input.itemId);
+        if (!known && !mine) throw new NotFound('Lost item');
+        itemId = String(input.itemId);
+        if (step === 'returned') {
+          signedName = String(input.signedName ?? '').trim().slice(0, 120);
+          if (signedName.length < 2) throw new BadRequest('Write the name of the person who took it, as they signed.');
+          photo = shoot('Item handed back', false);
+        }
+      }
+      subjectId = itemId ?? `ps-lost-${clientRef}`.slice(0, 80);
+      data = { itemId: subjectId, step, title, place, signedName };
+      out = { kind: 'lost.item', subjectId: `lost:${subjectId}:${step}:${clientRef}`.slice(0, 120), payload: { itemId, step, title, place, photoRef: photo ? photoRefOf(photo.id) : null, signedName, at: when.at } };
+    }
+    const row: HomeEstateEvent = {
+      id,
+      companyId: site.companyId,
+      siteId: site.id,
+      estateId: tie.estateId,
+      clientRef,
+      op,
+      subjectId,
+      data,
+      photoId: photo?.id ?? null,
+      deviceAt: when.at,
+      serverAt: now,
+      sentLate: when.late,
+      by: { personId: person.id, staffNo: person.staffNo, name: person.name },
+      keepUntil: addDays(dateOf(now), Math.round(r.keepMonths * 30.44)),
+    };
+    return this.store.transaction(async (tx) => {
+      if (await tx.get('homeEstateEvents', id)) throw new BadRequest('This step is already saved.');
+      if (photo) {
+        if (await tx.get('evidencePhotos', photo.id)) throw new BadRequest('This photo was already used. Take a new one.');
+        await tx.insert('evidencePhotos', photo);
+      }
+      await tx.insert('homeEstateEvents', row);
+      await this.primaHome.enqueue(tx, { kind: out.kind, companyId: site.companyId, siteId: site.id, estateId: tie.estateId, subjectId: out.subjectId, occurredAt: when.at, payload: out.payload });
+      await tx.audit({ at: now, actor, companyId: site.companyId, action: `site.home_${op}`, entity: 'site', entityId: site.id, summary: `Prima Home ${op.replace('_', ' ')} at ${site.code}${data.unitLabel ? `, unit ${String(data.unitLabel)}` : ''}${op === 'child_stop' ? `: ${CHILD_OUTCOME_LABEL[data.outcome as keyof typeof CHILD_OUTCOME_LABEL]}` : ''}${op === 'task_step' ? `: ${TASK_STEP_LABEL[data.step as TaskStep]}` : ''}${op === 'face_check' ? `: ${String(data.result)}` : ''}${when.late ? ' (sent late)' : ''}` });
+      return { event: row, resent: false };
+    });
+  }
+
+  /**
+   * cms.summary (addition 30): the OM-checked summary of a CMS event this side sent. A record only: it carries no
+   * command and changes nothing on the alarm. One we never sent is held `unknown_cms_event`.
+   */
+  private async onCmsSummary({ env }: InboundContext): Promise<{ status: 'saved' } | { status: 'held'; reason: string }> {
+    const p = (env.payload ?? {}) as Record<string, unknown>;
+    if (estatePayloadProblem('cms.summary', p)) return { status: 'held', reason: 'bad_payload' };
+    const sent = ((await this.store.list('primaHomeOutbox', { companyId: env.companyId, siteId: env.siteId })) as PrimaHomeOutboxRow[]).some((r) => r.kind === 'cms.event' && (r.envelope.payload as { eventId?: string }).eventId === p.eventId);
+    return sent ? { status: 'saved' } : { status: 'held', reason: 'unknown_cms_event' };
+  }
+
+  /** Sites > site > Prima Home gate: the CMS event summaries Prima Home's OM signed (addition 30), newest first. */
+  async homeCmsSummaries(user: User, siteId: Id) {
+    if (user.integration || user.role === 'site_device' || user.role === 'guard') throw new AccessDenied('view', '(office staff only)');
+    const site = await this.siteFor(user, siteId);
+    const rows = (await this.homeInboxOf(site)).filter((r) => r.kind === 'cms.summary' && r.status === 'saved');
+    const latest = new Map<string, PrimaHomeInboxRow>();
+    for (const r of rows) {
+      const id = String((r.payload as Record<string, unknown>).eventId);
+      const old = latest.get(id);
+      if (!old || r.revision >= old.revision) latest.set(id, r);
+    }
+    const alarms = new Map(((await this.store.list('siteAlarms', { companyId: site.companyId, siteId: site.id })) as SiteAlarm[]).map((a) => [cmsEventIdOf(a.id), a]));
+    return [...latest.values()]
+      .map((r) => {
+        const p = r.payload as Record<string, unknown>;
+        const a = alarms.get(String(p.eventId));
+        return { eventId: String(p.eventId), alarmId: a?.id ?? null, alarmKind: a?.kind ?? null, alarmAt: a?.at ?? null, summary: String(p.summary), signedAt: String(p.signedAt) };
+      })
+      .sort((a, b) => b.signedAt.localeCompare(a.signedAt))
+      .slice(0, 100);
+  }
+
+  // ---------- Camera clips for Prima Home (docs/prima-home/11; rules CMS-CLIPS, CLIP-KEEP) ----------
+
+  private async cmsClipsInstalled(): Promise<boolean> {
+    return !this.store.hasTable || (await this.store.hasTable('cmsClips'));
+  }
+
+  private async cmsCovered(user: User): Promise<Set<Id>> {
+    return new Set(activeGrants(user, await this.grants(), this.today()).map((x) => x.companyId));
+  }
+
+  /** Prima Home's open clip requests at a site (latest revision of each, not withdrawn). */
+  private async openClipRequestsAt(site: Site): Promise<PrimaHomeInboxRow[]> {
+    const rows = (await this.homeInboxOf(site)).filter((r) => r.kind === 'clip.request' && r.status === 'saved');
+    const latest = new Map<string, PrimaHomeInboxRow>();
+    for (const r of rows) {
+      const id = String((r.payload as Record<string, unknown>).requestId);
+      const old = latest.get(id);
+      if (!old || r.revision >= old.revision) latest.set(id, r);
+    }
+    return [...latest.values()].filter((r) => (r.payload as Record<string, unknown>).withdrawn !== true);
+  }
+
+  /** What an export is for, checked against this side's records. Throws when the site or the reference does not fit. */
+  private async clipTarget(site: Site, p: { gateRef: string | null; eventId: string | null; requestId: string | null }) {
+    const tie = await this.primaHomeScreensOn(site.id);
+    if (!tie) throw new BadRequest(`${site.code} is not tied to a Prima Home estate with its screens on: keep this clip at CMS.`);
+    let gateRef = p.gateRef;
+    let eventId: string | null = null;
+    if (p.requestId) {
+      const req = (await this.openClipRequestsAt(site)).find((r) => (r.payload as Record<string, unknown>).requestId === p.requestId);
+      if (!req) throw new BadRequest('There is no open Prima Home clip request with that number at this site.');
+      const rp = req.payload as Record<string, unknown>;
+      gateRef = (rp.gateRef as string) || gateRef;
+      eventId = (rp.eventId as string) || null;
+    }
+    if (gateRef) {
+      const entry = ((await this.store.list('gateEntries', { companyId: site.companyId, siteId: site.id })) as GateEntry[]).find((e) => e.ref === gateRef);
+      if (!entry || entry.home?.estateId !== tie.estateId) throw new BadRequest('That gate entry is not a Prima Home entry at this site.');
+    }
+    if (p.eventId) {
+      const alarm = (await this.store.get('siteAlarms', `cms-${p.eventId}`)) as SiteAlarm | undefined;
+      if (!alarm || alarm.siteId !== site.id) throw new BadRequest('Prima Secure has no CMS alarm for that event at this site.');
+      eventId = cmsEventIdOf(alarm.id);
+    }
+    return { estateId: tie.estateId, gateRef, eventId, requestId: p.requestId };
+  }
+
+  private async clipPartsOf(tx: Store | Pick<Store, 'list'>, c: CmsClip): Promise<CmsClipPart[]> {
+    return (await tx.list('cmsClipParts', { companyId: c.companyId, clipId: c.id })) as CmsClipPart[];
+  }
+
+  /** Prima Secure's copy goes: the parts are emptied (the app cannot delete; the daily clean-up removes the rows). */
+  private async clearClipBytes(tx: Store, c: CmsClip): Promise<void> {
+    for (const part of await this.clipPartsOf(tx, c)) if (part.data) await tx.update('cmsClipParts', part.id, { data: '' });
+  }
+
+  private clipBytesExpired(c: CmsClip): boolean {
+    return toMs(this.now()) - toMs(c.receivedAt) > RULES.cmsClips.value.relayDays * 86_400_000;
+  }
+
+  /**
+   * The CMS server sends one part of a clip it exported from a site recorder (11). Parts may come again: each is kept
+   * once. When the last part is in, the whole is checked (size, SHA-256, a real MP4 or WebM) and Prima Home is told:
+   * gate.clip for a gate entry, cms.clip for a CMS event or a request. The operator's name and words stay here.
+   */
+  async cmsClipPart(user: User, body: unknown, operator: string) {
+    if (user.integration !== 'cms') throw new AccessDenied('view', '(only the CMS Command Centre app sends this)');
+    if (!(await this.cmsClipsInstalled())) throw new BadRequest('Camera clips for Prima Home are not switched on yet (module primahome-link-v1).');
+    const p = clipPartIn(body, RULES.cmsClips.value);
+    if (typeof p === 'string') throw new BadRequest(p);
+    const site = (await this.store.get('sites', p.siteId)) as Site | undefined;
+    if (!site || !(await this.cmsCovered(user)).has(site.companyId)) throw new NotFound('site');
+    const target = await this.clipTarget(site, p);
+    const now = this.now();
+    const who = String(operator ?? '').trim().slice(0, 80) || 'CMS operator';
+    return this.store.transaction(async (tx) => {
+      await tx.lock?.('cmsClips', p.clipId);
+      let clip = (await tx.get('cmsClips', p.clipId)) as CmsClip | undefined;
+      if (clip) {
+        if (clip.companyId !== site.companyId || !sameClip(clip, p)) throw new BadRequest('That clip id is already used for another export.');
+        if (clip.status !== 'arriving') return { clipId: clip.id, status: clip.status, partsIn: clip.parts, parts: clip.parts };
+      } else {
+        clip = {
+          id: p.clipId,
+          companyId: site.companyId,
+          siteId: site.id,
+          estateId: target.estateId,
+          gateRef: target.gateRef,
+          eventId: target.eventId,
+          cmsEventId: p.eventId,
+          requestId: target.requestId,
+          deviceId: p.deviceId,
+          from: p.from,
+          to: p.to,
+          reason: p.reason,
+          exportedBy: who,
+          mime: p.mime,
+          sizeBytes: p.sizeBytes,
+          sha256: p.sha256,
+          parts: p.parts,
+          status: 'arriving',
+          noneReason: null,
+          refusedReason: null,
+          receivedAt: now,
+          sentAt: null,
+          storedAt: null,
+          bytesGoneAt: null,
+          homeKeepUntil: null,
+          keepUntil: clipKeepDate(this.today(), RULES.clipKeep.value.recordMonths),
+        };
+        await tx.insert('cmsClips', clip);
+      }
+      const partId = `${p.clipId}.${p.n}`;
+      if (!(await tx.get('cmsClipParts', partId))) await tx.insert('cmsClipParts', { id: partId, companyId: site.companyId, siteId: site.id, clipId: p.clipId, n: p.n, data: p.data, receivedAt: now });
+      const parts = await this.clipPartsOf(tx, clip);
+      if (parts.length < clip.parts) return { clipId: clip.id, status: 'arriving' as const, partsIn: parts.length, parts: clip.parts };
+      const whole = assembleClip({ sizeBytes: clip.sizeBytes, sha256: clip.sha256, mime: clip.mime, parts: clip.parts }, parts);
+      if ('problem' in whole) {
+        await this.clearClipBytes(tx, clip);
+        await tx.update('cmsClips', clip.id, { status: 'refused', refusedReason: whole.problem, bytesGoneAt: now });
+        await tx.audit({ at: now, actor: `CMS: ${who}`, companyId: site.companyId, action: 'site.cms_clip_refused', entity: 'site', entityId: site.id, summary: `CMS clip ${clip.id} for ${site.code} refused: ${whole.problem}` });
+        return { clipId: clip.id, status: 'refused' as const, reason: whole.problem, partsIn: parts.length, parts: clip.parts };
+      }
+      await tx.update('cmsClips', clip.id, { status: 'sent', sentAt: now });
+      const clipRef = clipRefOf(clip.id);
+      const seconds = Math.round((toMs(clip.to!) - toMs(clip.from!)) / 1000);
+      if (clip.gateRef)
+        await this.primaHome.enqueue(tx, { kind: 'gate.clip', companyId: site.companyId, siteId: site.id, estateId: clip.estateId, subjectId: `clip:${clip.id}`, occurredAt: clip.from!, payload: { gateRef: clip.gateRef, clipRef, at: clip.from, from: clip.from, to: clip.to, seconds, requestId: clip.requestId } });
+      else
+        await this.primaHome.enqueue(tx, { kind: 'cms.clip', companyId: site.companyId, siteId: site.id, estateId: clip.estateId, subjectId: `clip:${clip.id}`, occurredAt: clip.from!, payload: { clipRef, eventId: clip.eventId, requestId: clip.requestId, gateRef: null, at: clip.from, from: clip.from, to: clip.to, seconds, noneReason: null } });
+      await tx.audit({ at: now, actor: `CMS: ${who}`, companyId: site.companyId, action: 'site.cms_clip_sent', entity: 'site', entityId: site.id, summary: `CMS clip ${clip.id} (${seconds} s, ${clip.sizeBytes} bytes) from ${clip.deviceId} at ${site.code} sent to Prima Home${clip.gateRef ? ` for gate entry ${clip.gateRef}` : ''}${clip.requestId ? ` (request ${clip.requestId})` : ''}: ${clip.reason}` });
+      return { clipId: clip.id, status: 'sent' as const, partsIn: parts.length, parts: clip.parts };
+    });
+  }
+
+  /** The CMS operator answers a Prima Home request with no clip, and why (sent as cms.clip with no clipRef). */
+  async cmsClipNone(user: User, body: unknown, operator: string) {
+    if (user.integration !== 'cms') throw new AccessDenied('view', '(only the CMS Command Centre app sends this)');
+    if (!(await this.cmsClipsInstalled())) throw new BadRequest('Camera clips for Prima Home are not switched on yet (module primahome-link-v1).');
+    const b = (body && typeof body === 'object' ? body : {}) as Record<string, unknown>;
+    if (typeof b.siteId !== 'string' || typeof b.requestId !== 'string' || !/^[A-Za-z0-9._:-]{1,80}$/.test(b.requestId)) throw new BadRequest('Send siteId and requestId.');
+    if (!CLIP_NONE_REASONS.includes(b.reason as ClipNoneReason)) throw new BadRequest(`reason is one of ${CLIP_NONE_REASONS.join(', ')}`);
+    if (typeof b.note !== 'string' || b.note.trim().length < 3 || b.note.length > 300) throw new BadRequest('Say what was checked (3 to 300 characters).');
+    const site = (await this.store.get('sites', b.siteId)) as Site | undefined;
+    if (!site || !(await this.cmsCovered(user)).has(site.companyId)) throw new NotFound('site');
+    const target = await this.clipTarget(site, { gateRef: null, eventId: null, requestId: b.requestId });
+    const now = this.now();
+    const who = String(operator ?? '').trim().slice(0, 80) || 'CMS operator';
+    const id = `none-${sha256Hex(`${site.id}\n${b.requestId}`).slice(0, 40)}`;
+    return this.store.transaction(async (tx) => {
+      await tx.lock?.('cmsClips', id);
+      const have = (await tx.get('cmsClips', id)) as CmsClip | undefined;
+      if (have) return { clipId: id, status: have.status };
+      const row: CmsClip = { id, companyId: site.companyId, siteId: site.id, estateId: target.estateId, gateRef: target.gateRef, eventId: target.eventId, cmsEventId: null, requestId: target.requestId, deviceId: '-', from: null, to: null, reason: b.note!.toString().trim(), exportedBy: who, mime: null, sizeBytes: 0, sha256: null, parts: 0, status: 'none', noneReason: b.reason as ClipNoneReason, refusedReason: null, receivedAt: now, sentAt: now, storedAt: null, bytesGoneAt: null, homeKeepUntil: null, keepUntil: clipKeepDate(this.today(), RULES.clipKeep.value.recordMonths) };
+      await tx.insert('cmsClips', row);
+      await this.primaHome.enqueue(tx, { kind: 'cms.clip', companyId: site.companyId, siteId: site.id, estateId: row.estateId, subjectId: `clip:${id}`, occurredAt: now, payload: { clipRef: null, eventId: row.eventId, requestId: row.requestId, gateRef: row.gateRef, at: now, from: null, to: null, seconds: 0, noneReason: row.noneReason } });
+      await tx.audit({ at: now, actor: `CMS: ${who}`, companyId: site.companyId, action: 'site.cms_clip_none', entity: 'site', entityId: site.id, summary: `No clip for Prima Home request ${b.requestId} at ${site.code}: ${CLIP_NONE_LABEL[row.noneReason!]} (${row.reason})` });
+      return { clipId: id, status: 'none' as const };
+    });
+  }
+
+  /** The CMS desk's list of Prima Home clip requests still to answer, at the sites of the companies it covers. */
+  async cmsClipRequests(user: User) {
+    if (user.integration !== 'cms') throw new AccessDenied('view', '(only the CMS Command Centre app reads this)');
+    if (!(await this.cmsClipsInstalled()) || !(await this.primaHomeSitesInstalled())) return { requests: [] };
+    const covered = await this.cmsCovered(user);
+    const out: Record<string, unknown>[] = [];
+    const today = this.today();
+    const ties = ((await this.store.list('primaHomeSites', {})) as PrimaHomeSite[]).filter((t) => covered.has(t.companyId));
+    const siteIds = [...new Set(ties.map((t) => t.siteId))];
+    for (const siteId of siteIds) {
+      const tie = tieOn(ties.filter((t) => t.siteId === siteId), siteId, today);
+      if (!tie || !tie.screensOn) continue;
+      const site = (await this.store.get('sites', siteId)) as Site | undefined;
+      if (!site) continue;
+      const answered = new Set(((await this.store.list('cmsClips', { companyId: site.companyId, siteId })) as CmsClip[]).filter((c) => c.requestId && c.status !== 'refused').map((c) => c.requestId));
+      const entries = new Map(((await this.store.list('gateEntries', { companyId: site.companyId, siteId })) as GateEntry[]).map((e) => [e.ref, e]));
+      const alarms = ((await this.store.list('siteAlarms', { companyId: site.companyId, siteId })) as SiteAlarm[]).filter((a) => a.id.startsWith('cms-'));
+      for (const r of await this.openClipRequestsAt(site)) {
+        const p = r.payload as Record<string, unknown>;
+        if (answered.has(String(p.requestId))) continue;
+        const e = p.gateRef ? entries.get(String(p.gateRef)) : undefined;
+        const a = p.eventId ? alarms.find((x) => cmsEventIdOf(x.id) === p.eventId) : undefined;
+        out.push({ requestId: p.requestId, companyId: site.companyId, siteId, siteCode: site.code, siteName: site.name, gateRef: p.gateRef ?? null, entryIn: e?.inAt ?? null, entryOut: e?.outAt ?? null, eventId: a ? a.id.slice(4) : null, alarmKind: a?.kind ?? null, alarmAt: a?.at ?? null, at: p.at ?? e?.inAt ?? a?.at ?? null, place: p.place ?? null, reason: p.reason, askedAt: r.receivedAt });
+      }
+    }
+    return { requests: out.sort((x, y) => String(x.askedAt).localeCompare(String(y.askedAt))).slice(0, 200) };
+  }
+
+  /** clip.request (addition 32): kept in the inbox for the CMS desk; a gate entry or CMS event it names must be ours. */
+  private async onClipRequest({ env }: InboundContext): Promise<{ status: 'saved' } | { status: 'held'; reason: string }> {
+    const p = (env.payload ?? {}) as Record<string, unknown>;
+    if (clipRequestProblem(p)) return { status: 'held', reason: 'bad_payload' };
+    if (p.withdrawn === true) return { status: 'saved' };
+    if (p.gateRef) {
+      const entry = ((await this.store.list('gateEntries', { companyId: env.companyId, siteId: env.siteId })) as GateEntry[]).find((e) => e.ref === p.gateRef);
+      if (!entry || entry.home?.estateId !== env.estateId) return { status: 'held', reason: 'unknown_gate_ref' };
+    }
+    if (p.eventId) {
+      const alarms = (await this.store.list('siteAlarms', { companyId: env.companyId, siteId: env.siteId })) as SiteAlarm[];
+      if (!alarms.some((a) => cmsEventIdOf(a.id) === p.eventId)) return { status: 'held', reason: 'unknown_cms_event' };
+    }
+    return { status: 'saved' };
+  }
+
+  /** clip.stored (addition 33): Prima Home has the clip in its own store; Prima Secure clears its copy of the bytes. */
+  private async onClipStored({ env }: InboundContext): Promise<{ status: 'saved' } | { status: 'held'; reason: string }> {
+    const p = (env.payload ?? {}) as Record<string, unknown>;
+    if (clipStoredProblem(p)) return { status: 'held', reason: 'bad_payload' };
+    if (!(await this.cmsClipsInstalled())) return { status: 'held', reason: 'unknown_clip' };
+    const id = String(p.clipRef).slice('cms-clip:'.length);
+    return this.store.transaction(async (tx) => {
+      await tx.lock?.('cmsClips', id);
+      const c = (await tx.get('cmsClips', id)) as CmsClip | undefined;
+      if (!c || c.companyId !== env.companyId || c.siteId !== env.siteId || c.estateId !== env.estateId || (c.status !== 'sent' && c.status !== 'stored')) return { status: 'held' as const, reason: 'unknown_clip' };
+      if (c.status === 'stored') return { status: 'saved' as const };
+      const now = this.now();
+      await this.clearClipBytes(tx, c);
+      await tx.update('cmsClips', c.id, { status: 'stored', storedAt: String(p.storedAt), homeKeepUntil: String(p.keepUntil), bytesGoneAt: now });
+      return { status: 'saved' as const };
+    });
+  }
+
+  /** The clip behind Prima Home's signed link: whole, checked again, and only for the estate it was sent to. */
+  async primaHomeClip(user: User, estateId: string, clipId: Id): Promise<{ mime: string; bytes: Uint8Array } | null> {
+    if (user.integration !== 'primahome') throw new AccessDenied('view', '(Only the Prima Home link may do this)');
+    if (!CLIP_ID_RE.test(clipId) || !(await this.cmsClipsInstalled())) return null;
+    const c = (await this.store.get('cmsClips', clipId)) as CmsClip | undefined;
+    if (!c || c.estateId !== estateId || c.status !== 'sent' || c.bytesGoneAt || this.clipBytesExpired(c) || !c.mime) return null;
+    const whole = assembleClip({ sizeBytes: c.sizeBytes, sha256: c.sha256, mime: c.mime, parts: c.parts }, await this.clipPartsOf(this.store, c));
+    return 'bytes' in whole ? { mime: c.mime, bytes: whole.bytes } : null;
+  }
+
+  /** Sites > site > Prima Home gate: the clips CMS exported for Prima Home and where each stands (no video here). */
+  async homeClipsBoard(user: User, siteId: Id) {
+    if (user.integration || user.role === 'site_device' || user.role === 'guard') throw new AccessDenied('view', '(office staff only)');
+    const site = await this.siteFor(user, siteId);
+    if (!(await this.cmsClipsInstalled())) return { installed: false as const, clips: [], requests: 0 };
+    const clips = ((await this.store.list('cmsClips', { companyId: site.companyId, siteId: site.id })) as CmsClip[])
+      .sort((a, b) => b.receivedAt.localeCompare(a.receivedAt))
+      .slice(0, 100)
+      .map((c) => ({ id: c.id, status: c.status, gateRef: c.gateRef, eventId: c.eventId, requestId: c.requestId, deviceId: c.deviceId, from: c.from, to: c.to, sizeBytes: c.sizeBytes, reason: c.reason, exportedBy: c.exportedBy, noneReason: c.noneReason, refusedReason: c.refusedReason, receivedAt: c.receivedAt, storedAt: c.storedAt, homeKeepUntil: c.homeKeepUntil, bytesHere: !c.bytesGoneAt && !this.clipBytesExpired(c) && c.status !== 'none' }));
+    const answered = new Set(clips.filter((c) => c.requestId && c.status !== 'refused').map((c) => c.requestId));
+    const open = (await this.openClipRequestsAt(site)).filter((r) => !answered.has(String((r.payload as Record<string, unknown>).requestId))).length;
+    return { installed: true as const, clips, requests: open };
+  }
+
+  /** Sites > site > Prima Home gate: residents' thanks to the guards, newest first (office staff only). */
+  async homeThanksBoard(user: User, siteId: Id) {
+    if (user.integration || user.role === 'site_device' || user.role === 'guard') throw new AccessDenied('view', '(office staff only)');
+    const site = await this.siteFor(user, siteId);
+    if (!(await this.homeEstateInstalled())) return { installed: false as const, thanks: [] };
+    const rows = ((await this.store.list('homeEstateEvents', { companyId: site.companyId, siteId: site.id })) as HomeEstateEvent[]).filter((e) => e.op === 'thanks');
+    return {
+      installed: true as const,
+      thanks: rows
+        .sort((a, b) => b.deviceAt.localeCompare(a.deviceAt))
+        .slice(0, 100)
+        .map((e) => ({ id: e.id, at: e.deviceAt, about: String(e.data.about), text: String(e.data.text), unitLabel: (e.data.unitLabel as string) ?? null, guard: e.by ? `${e.by.name} (${e.by.staffNo})` : null })),
+    };
+  }
+
+  // ---------- Prima Home panic, alerts and CMS (docs/prima-home/06; rule HOME-PANIC) ----------
+
+  async homePanicsInstalled(): Promise<boolean> {
+    return !this.store.hasTable || (await this.store.hasTable('homePanics'));
+  }
+  private async duressInstalled(): Promise<boolean> {
+    return !this.store.hasTable || (await this.store.hasTable('guardDuressPins'));
+  }
+  private async deviceSeenInstalled(): Promise<boolean> {
+    return !this.store.hasTable || (await this.store.hasTable('homeDeviceSeen'));
+  }
+
+  private phLocal: Map<string, InboundHandler> | null = null;
+  /** The inbound kinds of 06, which need the whole service (urgent message, case, CMS alarm). */
+  homeInboundHandlers(): Map<string, InboundHandler> {
+    if (this.phLocal) return this.phLocal;
+    const m = new Map<string, InboundHandler>();
+    m.set('panic.raised', (ctx) => this.onPanicRaised(ctx));
+    m.set('panic.cancelled', (ctx) => this.onPanicCancelled(ctx));
+    m.set('resident.report', (ctx) => this.onResidentReport(ctx));
+    const keepWatch: InboundHandler = async ({ env }) => (watchEntryProblem(env.kind, env.payload ?? {}) ? { status: 'held', reason: 'bad_payload' } : { status: 'saved' });
+    m.set('watchlist.upserted', keepWatch);
+    m.set('watchlist.ended', keepWatch);
+    m.set('complaint.service', (ctx) => this.onServiceComplaint(ctx));
+    m.set('guarding.change_request', (ctx) => this.onGuardingChange(ctx));
+    // Link additions 15 to 22 (Build 2).
+    for (const k of HOME_ESTATE_IN_KINDS) m.set(k, (ctx) => this.onEstateIn(ctx));
+    m.set('guard.thanks', (ctx) => this.onGuardThanks(ctx));
+    // Link additions 25 to 30 (Build 4): guard.task is kept with the estate kinds above.
+    m.set('cms.summary', (ctx) => this.onCmsSummary(ctx));
+    // Link additions 32 and 33 (camera clips, piece 11).
+    m.set('clip.request', (ctx) => this.onClipRequest(ctx));
+    m.set('clip.stored', (ctx) => this.onClipStored(ctx));
+    return (this.phLocal = m);
+  }
+
+  /** The site's active Prima Home watch-list entries (B12), when its Prima Home screens are on. */
+  async homeWatchFor(site: Site): Promise<HomeWatchEntry[]> {
+    if (!(await this.primaHomeScreensOn(site.id))) return [];
+    const rows = (await this.store.list('primaHomeInbox', { companyId: site.companyId, siteId: site.id })) as PrimaHomeInboxRow[];
+    return homeWatchList(rows, toMs(this.now()));
+  }
+
+  private homePanicIdOf(siteId: Id, panicId: string): Id {
+    return `hpn-${siteId}-${panicId}`.slice(0, 160);
+  }
+
+  /** One panic.progress message (06): a role, never a name. Goes out at once (urgent kind). */
+  private async panicProgressTx(tx: Store, pn: HomePanic, step: PanicStep, byRole: PanicRole, at: IsoDateTime, extra: { outcome?: PanicOutcome | null; note?: string | null; photoId?: Id | null } = {}) {
+    await this.primaHome.enqueue(tx, {
+      kind: 'panic.progress',
+      companyId: pn.companyId,
+      siteId: pn.siteId,
+      estateId: pn.estateId,
+      subjectId: `panic:${pn.panicId}`.slice(0, 120),
+      occurredAt: at,
+      payload: { panicId: pn.panicId, step, at, byRole, outcome: extra.outcome ?? null, note: extra.note ?? null, photoRef: extra.photoId ? photoRefOf(extra.photoId) : null },
+    });
+  }
+
+  private siteAlarmRow(site: Site, id: Id, kind: SiteAlarm['kind'], source: string, at: IsoDateTime, more: Partial<SiteAlarm> = {}): SiteAlarm {
+    return { id, companyId: site.companyId, siteId: site.id, kind, source, at, status: 'new', ackAt: null, ackBy: null, verdict: null, caseId: null, note: null, ...more };
+  }
+
+  /**
+   * panic.raised (W4.1, D1, D2): in one transaction an urgent message rings the site device until a guard takes it, a P1
+   * case opens for the company, and, when CMS is on for the site, a PANIC alarm with the panic's id reaches CMS. The
+   * same panic sent twice is one alarm. A monthly test press (D7) rings marked TEST and sends nothing to CMS.
+   */
+  private async onPanicRaised({ env }: InboundContext): Promise<{ status: 'saved' } | { status: 'held'; reason: string }> {
+    const p = (env.payload ?? {}) as Record<string, unknown>;
+    if (panicRaisedProblem(p)) return { status: 'held', reason: 'bad_payload' };
+    if (!(await this.homePanicsInstalled())) return { status: 'held', reason: 'not_handled_yet' };
+    const site = (await this.store.get('sites', env.siteId)) as Site | undefined;
+    if (!site || site.companyId !== env.companyId) return { status: 'held', reason: 'no_site_tie' };
+    const panicId = String(p.panicId);
+    const id = this.homePanicIdOf(site.id, panicId);
+    if (await this.store.get('homePanics', id)) return { status: 'saved' };
+    const test = p.test === true;
+    const settings = await this.gateSiteSettingsOf(site);
+    const cmsOn = settings.homePanicToCms === true && !test;
+    const at = this.now();
+    const unitLabel = String(p.unitLabel).trim().slice(0, 40);
+    const pl = p.place as Record<string, unknown>;
+    const place: HomePanic['place'] = { kind: pl.kind as PanicPlaceKind, label: String(pl.label ?? '').trim().slice(0, 120) || (pl.kind === 'unit' ? `Unit ${unitLabel}` : 'Not given'), lat: typeof pl.lat === 'number' ? pl.lat : null, lng: typeof pl.lng === 'number' ? pl.lng : null };
+    const silent = p.silent === true;
+    const medicalNote = test ? null : typeof p.medicalNote === 'string' && p.medicalNote.trim() ? p.medicalNote.trim().slice(0, 300) : null;
+    const safeContact = (['call', 'message', 'do_not_call'].includes(String(p.safeContact)) ? p.safeContact : 'call') as HomePanic['safeContact'];
+    const residentName = test ? 'TEST' : String(p.residentName).trim().slice(0, 120);
+    const phoneMasked = typeof p.phoneMasked === 'string' ? p.phoneMasked.slice(0, 40) : null;
+    const callRef = typeof p.callRef === 'string' ? p.callRef.slice(0, 120) : null;
+    const contact = { call: 'You may call the resident through Prima Home.', message: 'Do not call: message only.', do_not_call: 'Do not call the resident.' }[safeContact];
+    const message = [
+      `${test ? 'TEST PRESS. ' : ''}Resident panic at ${place.label} (unit ${unitLabel}). Resident: ${residentName}.`,
+      silent ? 'Silent panic: the resident phone is quiet. Go without sirens.' : '',
+      medicalNote ? `Medical note: ${medicalNote}` : '',
+      contact,
+      'Take this alarm with your staff number and PIN, then go. Close it with what you found and a photo.',
+    ]
+      .filter(Boolean)
+      .join(' ')
+      .slice(0, 600);
+    await this.store.transaction(async (tx) => {
+      if (await tx.get('homePanics', id)) return;
+      const company = await tx.get('companies', site.companyId);
+      const n = (await tx.list('siteDispatches', { companyId: site.companyId })).length + 1;
+      const alarmId = cmsOn ? `alm-pnc-${toMs(at)}-${n}` : null;
+      if (alarmId) await tx.insert('siteAlarms', this.siteAlarmRow(site, alarmId, 'PANIC', 'prima-home', at, { cmsKind: 'PANIC', cmsEventId: panicId, summary: `Resident panic, unit ${unitLabel}, ${place.label}${silent ? ' (silent)' : ''}` }));
+      const d: SiteDispatch = {
+        id: `dsp-${site.id}-${toMs(at)}-${n}`,
+        ref: `${company?.code ?? 'CO'}-M${String(n).padStart(4, '0')}`,
+        companyId: site.companyId,
+        siteId: site.id,
+        level: 'urgent',
+        title: `${test ? 'TEST panic' : 'PANIC'}: unit ${unitLabel}`.slice(0, 120),
+        message,
+        proof: 'photo_or_video',
+        alarmId,
+        origin: 'home_panic',
+        sentBy: 'Prima Home',
+        sentAt: at,
+        receivedAt: null,
+        ack: null,
+        photoIds: [],
+        videoIds: [],
+        reply: null,
+        replyAt: null,
+        status: 'sent',
+        closed: null,
+        runbook: null,
+      };
+      await tx.insert('siteDispatches', d);
+      const c = test
+        ? null
+        : await this.newCaseTx(tx, 'Prima Home', {
+            companyId: site.companyId,
+            siteId: site.id,
+            type: 'SOS',
+            severity: 'P1',
+            title: `Resident panic, unit ${unitLabel}`,
+            description: `Pressed ${place.label}${silent ? ' (silent)' : ''} at ${hhmmOf(String(p.pressedAt))}. Site device message ${d.ref}.${medicalNote ? ` Medical note: ${medicalNote}` : ''}`,
+          });
+      if (alarmId && c) await tx.update('siteAlarms', alarmId, { caseId: c.id });
+      const pn: HomePanic = {
+        id,
+        companyId: site.companyId,
+        siteId: site.id,
+        estateId: env.estateId,
+        panicId,
+        unitLabel,
+        residentName,
+        phoneMasked,
+        callRef,
+        place,
+        silent,
+        medicalNote,
+        safeContact,
+        test,
+        pressedAt: String(p.pressedAt),
+        dispatchId: d.id,
+        caseId: c?.id ?? null,
+        alarmId,
+        status: 'ringing',
+        times: { received: at, acknowledged: null, escalated: null, arrived: null, resolved: null },
+        escalation: { secondAt: null, omAt: null },
+        cancel: null,
+        steps: [{ step: 'received', at, byRole: cmsOn ? 'cms' : 'guard' }],
+        outcome: null,
+        note: null,
+        photoId: null,
+        by: [],
+      };
+      await tx.insert('homePanics', pn);
+      await this.panicProgressTx(tx, pn, 'received', cmsOn ? 'cms' : 'guard', at);
+      await tx.audit({ at, actor: 'Prima Home', companyId: site.companyId, action: 'site.home_panic', entity: 'site', entityId: site.id, summary: `${test ? 'Test panic' : 'Resident panic'} at ${site.code}, unit ${unitLabel}: site device message ${d.ref}${c ? `, case ${c.ref}` : ''}${alarmId ? ', CMS told' : ''}` });
+    });
+    return { status: 'saved' };
+  }
+
+  /** panic.cancelled: within the window (10 s) and before a guard took it, the ringing stops; after that a guard still checks. */
+  private async onPanicCancelled({ env }: InboundContext): Promise<{ status: 'saved' } | { status: 'held'; reason: string }> {
+    const p = (env.payload ?? {}) as Record<string, unknown>;
+    if (typeof p.panicId !== 'string' || !p.panicId) return { status: 'held', reason: 'bad_payload' };
+    if (!(await this.homePanicsInstalled())) return { status: 'held', reason: 'not_handled_yet' };
+    const pn = (await this.store.get('homePanics', this.homePanicIdOf(env.siteId, p.panicId))) as HomePanic | undefined;
+    if (!pn || pn.companyId !== env.companyId) return { status: 'held', reason: 'bad_payload' };
+    if (pn.cancel) return { status: 'saved' };
+    const at = this.now();
+    const inWindow = pn.status === 'ringing' && toMs(at) - toMs(pn.times.received) <= RULES.homePanic.value.cancelWindowSec * 1000;
+    await this.store.transaction(async (tx) => {
+      const cur = (await tx.get('homePanics', pn.id)) as HomePanic;
+      if (inWindow) {
+        const d = cur.dispatchId ? await tx.get('siteDispatches', cur.dispatchId) : undefined;
+        if (d && !d.ack) await tx.update('siteDispatches', d.id, { status: 'cancelled', closed: { at, by: 'Prima Home', outcome: 'cancelled', note: 'Cancelled on the resident phone within the cancel window', caseId: cur.caseId } });
+      }
+      await tx.update('homePanics', cur.id, { cancel: { at, inWindow }, ...(inWindow ? { status: 'cancelled' as const } : {}) });
+      if (cur.caseId) {
+        const c = await tx.get('cases', cur.caseId);
+        if (c) await tx.update('cases', c.id, { events: [...c.events, { at, by: 'Prima Home', action: 'Cancelled by the resident', note: inWindow ? 'Within the cancel window: ringing stopped. The OM checks and closes the case.' : 'After the cancel window: the guard still checks.' }] });
+      }
+      await tx.audit({ at, actor: 'Prima Home', companyId: cur.companyId, action: 'site.home_panic_cancel', entity: 'site', entityId: cur.siteId, summary: `Panic at unit ${cur.unitLabel} cancelled by the resident ${inWindow ? 'within the window: ringing stopped' : 'after the window: the guard still checks'}` });
+    });
+    return { status: 'saved' };
+  }
+
+  /** The guard took the urgent message: the panic is taken (time kept for the quality bar). */
+  private async panicTakenTx(tx: Store, pn: HomePanic, d: SiteDispatch): Promise<HomePanic> {
+    if (pn.status !== 'ringing' || !d.ack) return pn;
+    const at = d.ack.at;
+    const next: Partial<HomePanic> = {
+      status: 'taken',
+      times: { ...pn.times, acknowledged: at },
+      steps: [...pn.steps, { step: 'acknowledged', at, byRole: 'guard' }],
+      by: [...pn.by, { step: 'acknowledged', personId: d.ack.personId, staffNo: d.ack.staffNo, name: d.ack.name, at }],
+    };
+    const saved = (await tx.update('homePanics', pn.id, next)) as HomePanic;
+    await this.panicProgressTx(tx, saved, 'acknowledged', 'guard', at);
+    return saved;
+  }
+
+  /**
+   * Every few seconds (the link's timer): panics taken on the device move to taken; a panic not taken in 30 s goes up the
+   * case ladder to the patrolling officer; in 60 s to the OM (and the CMS alarm says so). Also the line-down watch and
+   * the answers to residents' reports whose case changed elsewhere.
+   */
+  async homePanicSweep(user: User): Promise<{ taken: number; escalated: number; lineDown: number; replies: number }> {
+    if (user.integration !== 'primahome') throw new AccessDenied('view', '(Only the Prima Home link runs the panic watch)');
+    const out = { taken: 0, escalated: 0, lineDown: 0, replies: 0 };
+    if (!(await this.homePanicsInstalled())) return out;
+    const r = RULES.homePanic.value;
+    const ids = await this.visibleCompanyIdsOf(user);
+    const nowAt = this.now();
+    const nowMs = toMs(nowAt);
+    for (const pn0 of (await this.store.list('homePanics', { companyId: ids })) as HomePanic[]) {
+      if (pn0.status !== 'ringing') continue;
+      await this.store.transaction(async (tx) => {
+        let pn = (await tx.get('homePanics', pn0.id)) as HomePanic;
+        const d = pn.dispatchId ? await tx.get('siteDispatches', pn.dispatchId) : undefined;
+        if (d?.ack) {
+          pn = await this.panicTakenTx(tx, pn, d);
+          out.taken++;
+          return;
+        }
+        const waited = nowMs - toMs(pn.times.received);
+        const lift = async (level: EscalationLevel, role: PanicRole, why: string) => {
+          if (pn.caseId) {
+            const c = await tx.get('cases', pn.caseId);
+            if (c) await tx.update('cases', c.id, { level, levelSince: nowAt, status: 'escalated', events: [...c.events, { at: nowAt, by: 'Prima Home panic watch', action: 'Escalated', note: why }] });
+          }
+          pn = (await tx.update('homePanics', pn.id, {
+            times: { ...pn.times, escalated: pn.times.escalated ?? nowAt },
+            escalation: level === 'PATROL' ? { ...pn.escalation, secondAt: nowAt } : { ...pn.escalation, omAt: nowAt },
+            steps: [...pn.steps, { step: 'escalated', at: nowAt, byRole: role }],
+          })) as HomePanic;
+          await this.panicProgressTx(tx, pn, 'escalated', role, nowAt);
+          out.escalated++;
+        };
+        if (!pn.escalation.secondAt && waited >= r.secondRingSec * 1000) await lift('PATROL', 'patrol', `Not taken on the site device in ${r.secondRingSec} seconds: the patrolling officer goes.`);
+        if (!pn.escalation.omAt && waited >= r.cmsSec * 1000) {
+          await lift('OM', 'om', `Not taken on the site device in ${r.cmsSec} seconds: the OM${pn.alarmId ? ' and CMS' : ''} act.`);
+          if (pn.alarmId) {
+            const a = await tx.get('siteAlarms', pn.alarmId);
+            if (a && a.status !== 'closed') await tx.update('siteAlarms', a.id, { note: `Not taken on the site device in ${r.cmsSec} seconds.` });
+          }
+        }
+      });
+    }
+    out.lineDown = await this.homeLineDownSweep(ids, nowAt);
+    out.replies = await this.homeReportStatusSweep(ids);
+    return out;
+  }
+
+  /** W2.13, K14: a Prima Home site device not heard from for 10 minutes: the OM is told (Home), and CMS when on. */
+  private async homeLineDownSweep(companyIds: Id[], nowAt: IsoDateTime): Promise<number> {
+    if (!(await this.deviceSeenInstalled())) return 0;
+    let n = 0;
+    for (const s of (await this.store.list('homeDeviceSeen', { companyId: companyIds })) as HomeDeviceSeen[]) {
+      if (s.downSince || toMs(nowAt) - toMs(s.lastSeenAt) < RULES.homePanic.value.lineDownMin * 60_000) continue;
+      const site = (await this.store.get('sites', s.siteId)) as Site | undefined;
+      if (!site || !(await this.primaHomeScreensOn(site.id))) continue;
+      const cmsOn = (await this.gateSiteSettingsOf(site)).homePanicToCms === true;
+      await this.store.transaction(async (tx) => {
+        const alarmId = cmsOn ? `alm-down-${site.id}-${toMs(nowAt)}` : null;
+        if (alarmId) await tx.insert('siteAlarms', this.siteAlarmRow(site, alarmId, 'LINK_LOST', 'site-device', nowAt, { cmsKind: 'DEVICE_OFFLINE', summary: `Site device at ${site.code} not heard from since ${hhmmOf(s.lastSeenAt)}` }));
+        await tx.update('homeDeviceSeen', s.id, { downSince: nowAt, alarmId });
+        await tx.audit({ at: nowAt, actor: 'Prima Home panic watch', companyId: site.companyId, action: 'site.device_down', entity: 'site', entityId: site.id, summary: `Site device at ${site.code} not heard from since ${hhmmOf(s.lastSeenAt)}${alarmId ? '; CMS told' : ''}` });
+      });
+      n++;
+    }
+    return n;
+  }
+
+  /** The device was heard from (each gate sync): kept for the line-down watch and device.status (07). */
+  private async homeDeviceHeard(site: Site, queued: unknown) {
+    if (!(await this.deviceSeenInstalled())) return;
+    const id = `hds-${site.id}`;
+    const q = Number.isInteger(queued) && Number(queued) >= 0 ? Math.min(Number(queued), 100_000) : 0;
+    const at = this.now();
+    const cur = (await this.store.get('homeDeviceSeen', id)) as HomeDeviceSeen | undefined;
+    if (!cur) await this.store.insert('homeDeviceSeen', { id, companyId: site.companyId, siteId: site.id, lastSeenAt: at, queuedEntries: q, downSince: null, alarmId: null });
+    else if (cur.companyId === site.companyId) await this.store.update('homeDeviceSeen', id, { lastSeenAt: at, queuedEntries: q, downSince: null, alarmId: null });
+  }
+
+  /**
+   * The guard's steps on the site device (W4.1 step 5, W4.2): on the way, arrived, help given, and resolved with what was
+   * found and a photo. Each step goes to Prima Home as panic.progress with the role only.
+   */
+  async homePanicStep(
+    user: User,
+    id: Id,
+    step: 'on_the_way' | 'arrived' | 'help_given' | 'resolved',
+    input: { offlineContext?: DutyOfflineContext; staffNo: string; pin: string; recordedAt?: IsoDateTime | null; outcome?: PanicOutcome; note?: string; photo?: (EvidenceInput & { image: string; caption?: string; source?: EvidencePhoto['source'] }) | null },
+  ) {
+    if (!['on_the_way', 'arrived', 'help_given', 'resolved'].includes(step)) throw new NotFound('Panic step');
+    const site = await this.dutyDeviceSite(user);
+    this.assertDutyOfflineContext(user, site, input.offlineContext);
+    if (!(await this.homePanicsInstalled())) throw new BadRequest('Prima Home panic handling is not switched on yet. Ask IT (module primahome-link-v1).');
+    const pn0 = (await this.store.get('homePanics', id)) as HomePanic | undefined;
+    if (!pn0 || pn0.siteId !== site.id) throw new NotFound('Panic');
+    const person = await this.personByPin(site, input.staffNo, input.pin);
+    // A step sent again from the device's outbox (the first send got through) is the same step, not a new one.
+    if (pn0.steps.some((s) => s.step === step)) return pn0;
+    if (pn0.status === 'resolved' || pn0.status === 'checked') throw new BadRequest('This panic is already closed.');
+    if (pn0.status === 'cancelled') throw new BadRequest('The resident cancelled this panic within the cancel window.');
+    // The guard's own time for the step (kept when the signal dropped), never before the panic was received.
+    const when = this.recordedAt(input.recordedAt);
+    const at = toMs(when.at) < toMs(pn0.times.received) ? this.now() : when.at;
+    const actor = `${person.name} (${person.staffNo}) on ${user.name}`;
+    const note = String(input.note ?? '').trim().slice(0, 500);
+    let outcome: PanicOutcome | null = null;
+    let photo: EvidencePhoto | null = null;
+    if (step === 'resolved') {
+      outcome = pn0.test ? 'test' : input.outcome === 'real' || input.outcome === 'false' ? input.outcome : null;
+      if (!outcome) throw new BadRequest('Say whether it was real or a false alarm.');
+      if (note.length < 5) throw new BadRequest('Write what you found.');
+      if (!input.photo) throw new BadRequest('Take a photo of what you found.');
+      const shot = this.dutyPhoto(site, user, actor, { ...input.photo, caption: `Panic at unit ${pn0.unitLabel}: what was found` }, {});
+      photo = shot ? { ...shot, homePanicId: id } : null;
+    }
+    return this.store.transaction(async (tx) => {
+      let pn = (await tx.get('homePanics', id)) as HomePanic;
+      const d = pn.dispatchId ? await tx.get('siteDispatches', pn.dispatchId) : undefined;
+      if (pn.status === 'ringing') {
+        // A guard who acts has taken the alarm, even before the message's own Take reached the server.
+        if (d && !d.ack) await tx.update('siteDispatches', d.id, { status: 'acknowledged', receivedAt: d.receivedAt ?? at, ack: { at, personId: person.id, staffNo: person.staffNo, name: person.name, onDuty: true } });
+        pn = await this.panicTakenTx(tx, pn, { ...(d ?? ({} as SiteDispatch)), ack: d?.ack ?? { at, personId: person.id, staffNo: person.staffNo, name: person.name, onDuty: true } });
+      }
+      if (photo) await tx.insert('evidencePhotos', photo);
+      const next: Partial<HomePanic> = {
+        steps: [...pn.steps, { step, at, byRole: 'guard', ...(outcome ? { outcome } : {}), note: note || null, photoId: photo?.id ?? null }],
+        by: [...pn.by, { step, personId: person.id, staffNo: person.staffNo, name: person.name, at }],
+      };
+      if (step === 'arrived') next.times = { ...pn.times, arrived: pn.times.arrived ?? at };
+      if (step === 'resolved') {
+        next.times = { ...pn.times, arrived: pn.times.arrived ?? at, resolved: at };
+        Object.assign(next, { status: 'resolved', outcome, note, photoId: photo?.id ?? null });
+        if (d && d.status !== 'closed') await tx.update('siteDispatches', d.id, { status: 'closed', reply: note, replyAt: at, photoIds: photo ? [...d.photoIds, photo.id] : d.photoIds, closed: { at, by: actor, outcome: outcome === 'real' ? 'real' : 'nothing_found', note, caseId: pn.caseId } });
+      }
+      pn = (await tx.update('homePanics', id, next)) as HomePanic;
+      if (pn.caseId) {
+        const c = await tx.get('cases', pn.caseId);
+        if (c) await tx.update('cases', c.id, { events: [...c.events, { at, by: actor, action: PANIC_STEP_LABEL[step], ...(step === 'resolved' ? { note: `${outcome === 'real' ? 'Real' : 'False alarm'}: ${note}` } : {}) }] });
+      }
+      await this.panicProgressTx(tx, pn, step, 'guard', at, step === 'resolved' ? { outcome, note, photoId: photo?.id ?? null } : {});
+      await tx.audit({ at, actor, companyId: pn.companyId, action: `site.home_panic_${step}`, entity: 'site', entityId: pn.siteId, summary: `Panic at unit ${pn.unitLabel}: ${PANIC_STEP_LABEL[step]}${outcome ? ` (${outcome})` : ''}` });
+      return pn;
+    });
+  }
+
+  /** The OM checks a resolved panic (W4.2 last step): checked goes to Prima Home as role om. */
+  async homePanicCheck(user: User, id: Id, note: unknown) {
+    if (user.integration) throw new AccessDenied('view', '(office staff only)');
+    const pn = (await this.store.get('homePanics', id)) as HomePanic | undefined;
+    if (!pn) throw new NotFound('Panic');
+    if (!(await this.omSiteIdsOf(user)).has(pn.siteId) && user.role !== 'director') throw new AccessDenied('site.patrol', pn.companyId);
+    if (pn.status !== 'resolved' && pn.status !== 'cancelled') throw new BadRequest('Only a resolved or cancelled panic is checked.');
+    const why = String(note ?? '').trim().slice(0, 500);
+    if (why.length < 5) throw new BadRequest('Write what you checked.');
+    const at = this.now();
+    return this.store.transaction(async (tx) => {
+      const saved = (await tx.update('homePanics', id, { status: 'checked', note: pn.note ? `${pn.note} | OM: ${why}` : `OM: ${why}`, steps: [...pn.steps, { step: 'checked', at, byRole: 'om', note: why }] })) as HomePanic;
+      await this.panicProgressTx(tx, saved, 'checked', 'om', at, { note: why });
+      await tx.audit({ at, actor: user.name, companyId: pn.companyId, action: 'site.home_panic_checked', entity: 'site', entityId: pn.siteId, summary: `Panic at unit ${pn.unitLabel} checked: ${why}` });
+      return saved;
+    });
+  }
+
+  /** Sites > site > Prima Home gate: the site's panics with their five times (office view). */
+  async homePanicBoard(user: User, siteId: Id) {
+    if (user.integration || user.role === 'site_device' || user.role === 'guard') throw new AccessDenied('view', '(office staff only)');
+    const site = await this.siteFor(user, siteId);
+    if (!(await this.homePanicsInstalled())) return { installed: false as const, panics: [] as HomePanic[], canCheck: false };
+    const canCheck = (await this.omSiteIdsOf(user)).has(site.id) || user.role === 'director';
+    const panics = ((await this.store.list('homePanics', { companyId: site.companyId, siteId: site.id })) as HomePanic[]).sort((a, b) => b.times.received.localeCompare(a.times.received)).slice(0, 50).map((p) => ({ ...p, by: [] }));
+    return { installed: true as const, panics, canCheck };
+  }
+
+  /** B40: the guard sets their own duress PIN on the site device with their PIN. Only its hash is kept. */
+  async setDuressPin(user: User, input: { offlineContext?: DutyOfflineContext; staffNo: string; pin: string; duressPin: string }) {
+    const site = await this.dutyDeviceSite(user);
+    this.assertDutyOfflineContext(user, site, input.offlineContext);
+    if (!(await this.duressInstalled())) throw new BadRequest('Duress PINs are not switched on yet. Ask IT (module gate-home-v1).');
+    const person = await this.personByPin(site, input.staffNo, input.pin);
+    const dp = String(input.duressPin ?? '');
+    if (!/^\d{4}$/.test(dp)) throw new BadRequest('The duress PIN is 4 digits.');
+    if (dp === String(input.pin) || this.pinOk(person, dp)) throw new BadRequest('The duress PIN must be different from your PIN.');
+    const at = this.now();
+    const row: GuardDuressPin = { id: `gdp-${person.id}`, companyId: person.companyId, personId: person.id, hash: this.pins.hash(dp), setAt: at };
+    await this.store.transaction(async (tx) => {
+      if (await tx.get('guardDuressPins', row.id)) await tx.update('guardDuressPins', row.id, row);
+      else await tx.insert('guardDuressPins', row);
+      await tx.audit({ at, actor: `${person.name} (${person.staffNo}) on ${user.name}`, companyId: person.companyId, action: 'person.duress_pin_set', entity: 'person', entityId: person.id, summary: 'Set their own duress PIN' });
+    });
+    return { ok: true as const };
+  }
+
+  /** The PIN, or the guard's duress PIN (B40). The device cannot tell them apart and nor can anyone at the gate. */
+  private async personByPinOrDuress(site: Site, staffNo: string, pin: string): Promise<{ person: Person; duress: boolean }> {
+    const [person] = await this.store.list('people', { companyId: site.companyId, staffNo: staffNo.trim().toUpperCase() });
+    if (person && (await this.pinUsable(person))) {
+      if (this.pinOk(person, pin)) return { person, duress: false };
+      if (await this.duressInstalled()) {
+        const d = (await this.store.get('guardDuressPins', `gdp-${person.id}`)) as GuardDuressPin | undefined;
+        if (d && d.companyId === person.companyId && this.pins.matches(d.hash, pin)) return { person, duress: true };
+      }
+    }
+    throw new BadRequest('Staff number or PIN is wrong. Try again or ask your supervisor.');
+  }
+
+  /** A duress entry: a P1 case straight to the OM (not the site's officer) and a CMS alarm when CMS is on. Nothing on the device. */
+  private async duressRaisedTx(tx: Store, site: Site, person: Person, ref: string, at: IsoDateTime) {
+    const c = await this.newCaseTx(tx, 'Site device', {
+      companyId: site.companyId,
+      siteId: site.id,
+      type: 'SOS',
+      severity: 'P1',
+      title: `Duress code at the gate, ${site.code}`,
+      description: `${person.name} (${person.staffNo}) used the duress PIN for gate entry ${ref}. Do not message or phone the site device; check through CMS or the patrolling officer.`,
+    });
+    await tx.update('cases', c.id, { level: 'OM', levelSince: at });
+    if ((await this.gateSiteSettingsOf(site)).homePanicToCms === true) await tx.insert('siteAlarms', this.siteAlarmRow(site, `alm-dur-${c.id}`, 'PANIC', 'site-device-duress', at, { cmsKind: 'PANIC', caseId: c.id, summary: `Duress code at the gate, ${site.code}` }));
+  }
+
+  /**
+   * resident.report (W4.11): a case for the OM covering the site; suspicious reports open as P2, the rest P3. The
+   * resident is told it was received; the OM's answers go back as case.reply.
+   */
+  private async onResidentReport({ env }: InboundContext): Promise<{ status: 'saved' } | { status: 'held'; reason: string }> {
+    const p = (env.payload ?? {}) as Record<string, unknown>;
+    if (residentReportProblem(p)) return { status: 'held', reason: 'bad_payload' };
+    const site = (await this.store.get('sites', env.siteId)) as Site | undefined;
+    if (!site || site.companyId !== env.companyId) return { status: 'held', reason: 'no_site_tie' };
+    const reportId = String(p.reportId);
+    const kind = p.kind as ResidentReportKind;
+    if (((await this.store.list('cases', { companyId: site.companyId, siteId: site.id })) as Case[]).some((c) => c.homeReport?.reportId === reportId)) return { status: 'saved' };
+    const unitLabel = typeof p.unitLabel === 'string' && p.unitLabel ? p.unitLabel.slice(0, 40) : null;
+    const at = this.now();
+    // Addition 14 (G1, W7.1 step 3): a repair emergency is urgent. The guardhouse is told; guards do not repair.
+    const emergency = kind === 'repair_emergency' ? (p.emergency as RepairEmergency) : null;
+    await this.store.transaction(async (tx) => {
+      const c = await this.newCaseTx(tx, 'Prima Home resident', {
+        companyId: site.companyId,
+        siteId: site.id,
+        type: kind === 'guard_service' ? 'COMPLAINT' : 'INCIDENT',
+        severity: kind === 'suspicious' || emergency ? 'P2' : 'P3',
+        title: `${emergency ? REPAIR_EMERGENCY_LABEL[emergency] : RESIDENT_REPORT_LABEL[kind]} at ${String(p.place).slice(0, 80)}`,
+        description: `${String(p.text).trim().slice(0, 2000)}${unitLabel ? ` (from unit ${unitLabel})` : ''}`,
+      });
+      if (emergency)
+        await this.homeUrgentTx(
+          tx,
+          site,
+          at,
+          `${REPAIR_EMERGENCY_LABEL[emergency]}: ${String(p.place).slice(0, 60)}`,
+          `A resident reports: ${REPAIR_EMERGENCY_LABEL[emergency].toLowerCase()} at ${String(p.place).slice(0, 120)}${unitLabel ? ` (unit ${unitLabel})` : ''}. ${String(p.text).trim().slice(0, 200)} Tell the estate office and keep people away. Do not repair it yourself.${emergency === 'fire_smell' || emergency === 'gas_smell' ? ' If there is fire or a strong gas smell, call Bomba on 994.' : ''}${emergency === 'lift_trapped' ? ' Call the lift company on the call-back list and talk to the people inside.' : ''} Case ${c.ref}.`,
+        );
+      const homeReport: NonNullable<Case['homeReport']> = { reportId, estateId: env.estateId, kind, place: String(p.place).slice(0, 120), unitLabel, photoRef: typeof p.photoRef === 'string' ? p.photoRef : null, lastStatus: 'received', lastCaseStatus: c.status };
+      const saved = await tx.update('cases', c.id, { homeReport, level: 'OM', levelSince: at });
+      await this.caseReplyTx(tx, saved, 'received', 'Received by the operations manager.');
+    });
+    return { status: 'saved' };
+  }
+
+  private async caseReplyTx(tx: Store, c: Case, status: CaseReplyStatus, replyText: string) {
+    if (!c.homeReport || !c.siteId) return;
+    await this.primaHome.enqueue(tx, { kind: 'case.reply', companyId: c.companyId, siteId: c.siteId, estateId: c.homeReport.estateId, subjectId: `report:${c.homeReport.reportId}`.slice(0, 120), payload: { reportId: c.homeReport.reportId, caseRef: c.ref, status, replyText: replyText.slice(0, 1000) } });
+  }
+
+  /** The OM answers a resident's report: status and words go back to the resident (case.reply). No guard names. */
+  async homeReportReply(user: User, caseId: Id, input: { status: CaseReplyStatus; replyText: string }) {
+    if (user.integration) throw new AccessDenied('view', '(office staff only)');
+    const c = await this.store.get('cases', caseId);
+    if (!c || !c.homeReport || !c.siteId) throw new NotFound('Resident report');
+    if (!(await this.omSiteIdsOf(user)).has(c.siteId) && user.role !== 'director') throw new AccessDenied('site.patrol', c.companyId);
+    const statuses: CaseReplyStatus[] = ['assigned', 'in_progress', 'resolved', 'checked', 'closed', 'reopened'];
+    if (!statuses.includes(input.status)) throw new BadRequest('Choose the status for the resident.');
+    const text = String(input.replyText ?? '').trim();
+    if (text.length < 3) throw new BadRequest('Write the answer for the resident.');
+    const caseStatus: CaseStatus = input.status === 'resolved' || input.status === 'checked' ? 'resolved' : input.status === 'closed' ? 'closed' : input.status === 'reopened' ? 'open' : 'acknowledged';
+    const at = this.now();
+    return this.store.transaction(async (tx) => {
+      const saved = await tx.update('cases', c.id, { status: caseStatus, homeReport: { ...c.homeReport!, lastStatus: input.status, lastCaseStatus: caseStatus }, events: [...c.events, { at, by: user.name, action: 'Answer to the resident', note: `${input.status.replace('_', ' ')}: ${text.slice(0, 300)}` }] });
+      await this.caseReplyTx(tx, saved, input.status, text);
+      await tx.audit({ at, actor: user.name, companyId: c.companyId, action: 'case.home_reply', entity: 'case', entityId: c.id, summary: `${c.ref} answer to the resident: ${input.status}` });
+      return saved;
+    });
+  }
+
+  /** A resident report's case changed outside the answer screen (closed, resolved, reopened): the resident hears the status. */
+  private async homeReportStatusSweep(companyIds: Id[]): Promise<number> {
+    let n = 0;
+    for (const c of (await this.store.list('cases', { companyId: companyIds })) as Case[]) {
+      if (!c.homeReport || c.homeReport.lastCaseStatus === c.status) continue;
+      const status: CaseReplyStatus = c.status === 'closed' ? 'closed' : c.status === 'resolved' ? 'resolved' : c.status === 'open' ? 'reopened' : 'in_progress';
+      await this.store.transaction(async (tx) => {
+        const saved = await tx.update('cases', c.id, { homeReport: { ...c.homeReport!, lastStatus: status, lastCaseStatus: c.status } });
+        await this.caseReplyTx(tx, saved, status, '');
+      });
+      n++;
+    }
+    return n;
+  }
+
+  /** The OM's lines on Home for 06: panics not taken, panics to check, and site devices not heard from. */
+  async homePanicHomeItems(user: User): Promise<HomeItem[]> {
+    if (user.integration || user.opsTier !== 'om') return [];
+    if (!(await this.homePanicsInstalled())) return [];
+    const mine = [...(await this.omSiteIdsOf(user))];
+    if (!mine.length) return [];
+    const items: HomeItem[] = [];
+    const r = RULES.homePanic.value;
+    const nowMs = toMs(this.now());
+    const panics = ((await this.store.list('homePanics', { siteId: mine })) as HomePanic[]).filter((p) => mine.includes(p.siteId));
+    const sites = new Map(((await this.store.list('sites', { id: mine })) as Site[]).map((s) => [s.id, s]));
+    for (const p of panics) {
+      const site = sites.get(p.siteId);
+      if (!site) continue;
+      const go = { view: 'sites' as const, siteId: site.id, companyId: site.companyId, anchor: 'gate-screens' };
+      if (p.status === 'ringing' && nowMs - toMs(p.times.received) >= r.cmsSec * 1000) items.push({ tone: 'crit', tag: 'Panik', title: `Panik unit ${p.unitLabel} di ${site.code} belum diambil`, detail: `${p.place.label}, ditekan ${hhmmOf(p.pressedAt)}`, go });
+      if (p.status === 'resolved' || (p.status === 'cancelled' && p.cancel)) items.push({ tone: 'warn', tag: 'Panik', title: `Semak panik unit ${p.unitLabel} di ${site.code}`, detail: p.status === 'cancelled' ? 'Dibatalkan oleh penghuni' : `${p.outcome === 'real' ? 'Benar' : p.outcome === 'test' ? 'Ujian' : 'Palsu'}: ${p.note ?? ''}`.slice(0, 140), go });
+    }
+    if (await this.deviceSeenInstalled()) {
+      for (const s of (await this.store.list('homeDeviceSeen', { siteId: mine })) as HomeDeviceSeen[]) {
+        const site = sites.get(s.siteId);
+        if (site && s.downSince) items.push({ tone: 'crit', tag: 'Peranti', title: `Peranti tapak ${site.code} tiada isyarat`, detail: `Kali terakhir ${hhmmOf(s.lastSeenAt)}. Telefon pos atau hantar peronda.`, go: { view: 'sites' as const, siteId: site.id, companyId: site.companyId, anchor: 'gate-screens' } });
+      }
+    }
+    return items;
+  }
+
+  // ---------- Prima Home go-live for one site (docs/prima-home/08) ----------
+
+  /**
+   * The OM covering the site (or a director) records a go-live drill: offline for 1 hour, offline for 24 hours, or the
+   * spare phone swapped in (W2.13, M6). Kept on the site's gate settings; the last record of each kind counts.
+   */
+  async gateDrillRecord(user: User, siteId: Id, input: { kind: GateDrillKind; passed: boolean; note: string }) {
+    const site = await this.gateCheckSite(user, siteId);
+    if (!(GATE_DRILL_KINDS as readonly string[]).includes(input.kind)) throw new BadRequest('Choose the drill.');
+    if (typeof input.passed !== 'boolean') throw new BadRequest('Say whether the drill passed.');
+    const note = String(input.note ?? '').trim().slice(0, 300);
+    if (note.length < 5) throw new BadRequest('Say what was done and what was seen.');
+    const cur = await this.gateSiteSettingsOf(site);
+    const now = this.now();
+    const drill: GateDrill = { at: now, by: user.name, byId: user.id, passed: input.passed, note };
+    const what = `${GATE_DRILL_LABEL[input.kind]}: ${input.passed ? 'passed' : 'failed'}`;
+    const next: GateSiteSettings = { ...cur, drills: { ...(cur.drills ?? {}), [input.kind]: drill }, history: [...cur.history, { at: now, by: user.name, what }] };
+    return this.store.transaction(async (tx) => {
+      const saved = (await tx.get('gateSiteSettings', next.id)) ? await tx.update('gateSiteSettings', next.id, next) : (await tx.insert('gateSiteSettings', next), next);
+      await tx.audit({ at: now, actor: user.name, companyId: site.companyId, action: 'site.gate_drill', entity: 'site', entityId: site.id, summary: `Prima Home go-live drill at ${site.code}: ${what}. ${note}` });
+      return saved;
+    });
+  }
+
+  /**
+   * The facts for infra/check-golive.sh --site (08), read as the Prima Home link user through the health route. The API
+   * passes what only it knows (link switch, keys). Nothing is changed.
+   */
+  async primaHomeGoLive(user: User, siteId: Id, api: { linkOn: boolean; keysIn: (estateId: string) => boolean; keysOut: boolean }) {
+    if (user.integration !== 'primahome') throw new AccessDenied('view', '(Prima Home link only)');
+    const site = (await this.store.get('sites', siteId)) as Site | undefined;
+    if (!site || !(await this.visibleCompanyIdsOf(user)).includes(site.companyId)) throw new NotFound('Site');
+    const today = this.today();
+    let tie: GoLiveFacts['tie'] = null;
+    let estateId: string | null = null;
+    if (await this.primaHomeSitesInstalled()) {
+      const t = tieOn((await this.store.list('primaHomeSites', { companyId: site.companyId })) as PrimaHomeSite[], site.id, today);
+      estateId = t?.estateId ?? null;
+      tie = { active: !!t, screensOn: !!t?.screensOn, estateId };
+    }
+    const linkOk = !this.store.hasTable || (await this.store.hasTable('primaHomeLinkState'));
+    const st = linkOk ? ((await this.store.get('primaHomeLinkState', `ph-${site.companyId}`)) as PrimaHomeLinkState | undefined) : undefined;
+    const phones = (await this.siteDeviceLinksInstalled())
+      ? ((await this.store.list('siteDeviceLinks', { companyId: site.companyId })) as SiteDeviceLink[]).filter((l) => l.siteId === site.id && l.status === 'enrolled').map((l) => ({ lastSeenAt: l.lastSeenAt }))
+      : null;
+    const settings = (await this.gateHomeInstalled()) ? await this.gateSiteSettingsOf(site) : null;
+    const items = goLiveItems({
+      now: this.now(),
+      linkOn: api.linkOn,
+      tie,
+      keysIn: !!estateId && api.keysIn(estateId),
+      keysOut: api.keysOut,
+      state: st ? { lastInAt: st.lastInAt, lastInEstates: st.lastInEstates, lastOutAt: st.lastOutAt, lastOutOk: st.lastOutOk } : null,
+      phones,
+      drills: settings ? (settings.drills ?? {}) : null,
+      cms: settings ? !!settings.homePanicToCms : null,
+    });
+    return { siteId: site.id, siteCode: site.code, items };
+  }
+
+  // ---------- Prima Home figures and reports back (docs/prima-home/07) ----------
+
+  private async homeFiguresInstalled() {
+    return !this.store.hasTable || (await this.store.hasTable('homeFigures'));
+  }
+  private async homeReportsInstalled() {
+    return !this.store.hasTable || (await this.store.hasTable('homeReports'));
+  }
+
+  /** The OM covering the site, or a director, keys in and approves figures and checks the monthly report. */
+  private async canHomeFigures(user: User, site: Site): Promise<boolean> {
+    if (user.integration || user.role === 'site_device' || user.role === 'guard') return false;
+    return (await this.omSiteIdsOf(user)).has(site.id) || user.role === 'director';
+  }
+
+  private async homeSiteRecords(site: Site) {
+    const by = { companyId: site.companyId, siteId: site.id };
+    return {
+      shifts: (await this.store.list('shifts', by)) as Shift[],
+      attendance: (await this.store.list('attendance', by)) as Attendance[],
+      checkpoints: (await this.store.list('checkpoints', by)) as PatrolCheckpoint[],
+      scans: (await this.store.list('scans', by)) as PatrolScan[],
+      cases: (await this.store.list('cases', by)) as Case[],
+    };
+  }
+
+  /**
+   * Sites > site > Prima Home gate > Figures (07): Prima's suggestion for a day or month from its own records, the
+   * figures already sent, the monthly reports and the later feeds' switches. No guard names anywhere.
+   */
+  async homeFiguresBoard(user: User, siteId: Id, q: { kind?: string; from?: string } = {}) {
+    if (user.integration || user.role === 'site_device' || user.role === 'guard') throw new AccessDenied('view', '(office staff only)');
+    const site = await this.siteFor(user, siteId);
+    const tie = await this.primaHomeScreensOn(site.id);
+    if (!(await this.homeFiguresInstalled()) || !(await this.homeReportsInstalled())) return { installed: false as const };
+    const kind: 'day' | 'month' = q.kind === 'month' ? 'month' : 'day';
+    const today = this.today();
+    const yesterday = addDays(today, -1);
+    const re = /^\d{4}-\d{2}-\d{2}$/;
+    let from = typeof q.from === 'string' && re.test(q.from) ? q.from : kind === 'day' ? yesterday : `${addDays(today.slice(0, 8) + '01', -1).slice(0, 8)}01`;
+    if (kind === 'month') from = `${from.slice(0, 8)}01`;
+    const to = kind === 'day' ? from : addDays(`${String(new Date(Date.UTC(Number(from.slice(0, 4)), Number(from.slice(5, 7)), 1)).toISOString().slice(0, 10))}`, -1);
+    const recs = await this.homeSiteRecords(site);
+    const suggestion = suggestFigures({ from, to }, recs);
+    const sent = ((await this.store.list('homeFigures', { companyId: site.companyId, siteId: site.id })) as HomeFigures[]).sort((a, b) => b.at.localeCompare(a.at)).slice(0, 40);
+    const reports = ((await this.store.list('homeReports', { companyId: site.companyId, siteId: site.id })) as HomeMonthlyReport[]).sort((a, b) => b.month.localeCompare(a.month)).slice(0, 12);
+    const settings = await this.gateSiteSettingsOf(site);
+    return {
+      installed: true as const,
+      tied: !!tie,
+      canSend: (await this.canHomeFigures(user, site)) && !!tie,
+      period: { kind, from, to },
+      suggestion,
+      sent,
+      reports,
+      feeds: settings.homeFeeds ?? NO_FEEDS,
+    };
+  }
+
+  /**
+   * The OM approves a day's or month's figures and they go to Prima Home as service.figures (07). Only figures the OM
+   * entered are sent; one left blank shows as Unknown there. A second approval of the same period is a correction with
+   * a higher revision.
+   */
+  async homeFiguresSend(user: User, siteId: Id, input: { period: { kind: 'day' | 'month'; from: IsoDate; to: IsoDate }; figures: HomeFigure[]; source: FigureSource; note?: string }) {
+    const site = await this.siteFor(user, siteId);
+    if (!(await this.canHomeFigures(user, site))) throw new AccessDenied('site.patrol', site.companyId);
+    if (!(await this.homeFiguresInstalled())) throw new BadRequest('Prima Home figures are not switched on yet. Ask IT (module primahome-link-v1).');
+    const tie = await this.primaHomeScreensOn(site.id);
+    if (!tie) throw new BadRequest('This site is not tied to a Prima Home estate with its screens on.');
+    const problem = figuresProblem(input);
+    if (problem) throw new BadRequest(problem);
+    if (input.period.from > this.today()) throw new BadRequest('Figures are for a day that has started.');
+    const figures = cleanFigures(input.figures);
+    const note = String(input.note ?? '').trim().slice(0, 300);
+    const at = this.now();
+    return this.store.transaction(async (tx) => {
+      const earlier = (await tx.list('homeFigures', { companyId: site.companyId, siteId: site.id })) as HomeFigures[];
+      const same = earlier.filter((f) => f.period.kind === input.period.kind && f.period.from === input.period.from);
+      if (same.length && note.length < 5) throw new BadRequest('These figures were already sent. Say why you are correcting them.');
+      const revision = same.reduce((n, f) => Math.max(n, f.revision), 0) + 1;
+      const row: HomeFigures = {
+        id: `hfg-${site.id}-${input.period.kind}-${input.period.from}-r${revision}`,
+        companyId: site.companyId,
+        siteId: site.id,
+        estateId: tie.estateId,
+        period: { kind: input.period.kind, from: input.period.from, to: input.period.to },
+        figures,
+        source: input.source,
+        revision,
+        note,
+        by: user.name,
+        byId: user.id,
+        at,
+      };
+      await tx.insert('homeFigures', row);
+      await this.primaHome.enqueue(tx, {
+        kind: 'service.figures',
+        companyId: site.companyId,
+        siteId: site.id,
+        estateId: tie.estateId,
+        subjectId: `figures:${site.id}:${input.period.kind}:${input.period.from}`.slice(0, 120),
+        payload: { period: row.period, figures, source: row.source, checkedByRole: 'om' },
+      });
+      await tx.audit({ at, actor: user.name, companyId: site.companyId, action: 'primahome.figures_sent', entity: 'site', entityId: site.id, summary: `Figures for ${input.period.kind} ${input.period.from} sent to Prima Home (${figures.map((f) => FIGURE_LABEL[f.name]).join(', ')})${revision > 1 ? `, correction ${revision}: ${note}` : ''}` });
+      return row;
+    });
+  }
+
+  /**
+   * The OM checks the month's security report and it goes to Prima Home as report.monthly (07). fileRef is a signed
+   * link to the report page made by the API (7 days), or null when report links are off.
+   */
+  async homeReportSend(user: User, id: Id, input: { note?: string; linkFor?: ((estateId: string, reportId: Id) => string | null) | null }) {
+    if (!(await this.homeReportsInstalled())) throw new BadRequest('Prima Home monthly reports are not switched on yet. Ask IT (module primahome-link-v1).');
+    const r0 = (await this.store.get('homeReports', id)) as HomeMonthlyReport | undefined;
+    if (!r0) throw new NotFound('Monthly report');
+    const site = await this.siteFor(user, r0.siteId);
+    if (!(await this.canHomeFigures(user, site))) throw new AccessDenied('site.patrol', site.companyId);
+    if (r0.status === 'sent') throw new BadRequest('This report was already sent.');
+    const note = String(input.note ?? '').trim().slice(0, 500);
+    const link = input.linkFor ? input.linkFor(r0.estateId, r0.id) : null;
+    const fileRef = typeof link === 'string' && /^https?:\/\/[^\s]{1,1990}$/.test(link) ? link : null;
+    const at = this.now();
+    return this.store.transaction(async (tx) => {
+      const r = (await tx.get('homeReports', id)) as HomeMonthlyReport;
+      if (r.status === 'sent') throw new BadRequest('This report was already sent.');
+      const lines = note ? [...r.lines, `Operations manager's note: ${note}`].slice(0, 50) : r.lines;
+      const saved = (await tx.update('homeReports', id, { lines, status: 'sent', checked: { by: user.name, byId: user.id, at, note }, sentAt: at })) as HomeMonthlyReport;
+      await this.primaHome.enqueue(tx, { kind: 'report.monthly', companyId: r.companyId, siteId: r.siteId, estateId: r.estateId, subjectId: `monthly:${r.siteId}:${r.month}`.slice(0, 120), payload: { month: r.month, fileRef, summary: lines, checkedByRole: 'om' } });
+      await tx.audit({ at, actor: user.name, companyId: r.companyId, action: 'primahome.report_sent', entity: 'site', entityId: r.siteId, summary: `Monthly security report ${r.month} checked and sent to Prima Home` });
+      return saved;
+    });
+  }
+
+  /** The report page behind the signed link (07): only for the estate the site is tied to. */
+  async homeReportPage(user: User, estateId: string, id: Id): Promise<HomeMonthlyReport | null> {
+    if (user.integration !== 'primahome') throw new AccessDenied('view', '(Prima Home link only)');
+    if (!(await this.homeReportsInstalled())) return null;
+    const r = (await this.store.get('homeReports', id)) as HomeMonthlyReport | undefined;
+    if (!r || r.status !== 'sent' || r.estateId !== estateId) return null;
+    const ties = (await this.store.list('primaHomeSites', { siteId: r.siteId })) as PrimaHomeSite[];
+    return ties.some((t) => t.estateId === estateId && t.status === 'active') ? r : null;
+  }
+
+  /**
+   * The link's 5-minute job for 07, as the link user: device.status for every site with its screens on; the monthly
+   * report draft from the 1st; and the later feeds where the OM switched them on (duty coverage for yesterday, patrol
+   * rounds two days back so they are never live, incident summaries for cases closed in the last 7 days). Each daily
+   * message is made once per subject.
+   */
+  async homeFeedsSweep(user: User): Promise<{ deviceStatus: number; drafts: number; coverage: number; patrol: number; incidents: number; hardware: number; cmsEvents: number }> {
+    if (user.integration !== 'primahome') throw new AccessDenied('view', '(Only the Prima Home link runs the feeds)');
+    const out = { deviceStatus: 0, drafts: 0, coverage: 0, patrol: 0, incidents: 0, hardware: 0, cmsEvents: 0 };
+    if (!(await this.primaHomeSitesInstalled())) return out;
+    const ids = await this.visibleCompanyIdsOf(user);
+    const today = this.today();
+    const nowAt = this.now();
+    const nowMs = toMs(nowAt);
+    const ties = (await this.store.list('primaHomeSites', { companyId: ids })) as PrimaHomeSite[];
+    const siteIds = [...new Set(ties.map((t) => t.siteId))];
+    const seenOk = await this.deviceSeenInstalled();
+    const reportsOk = (await this.homeFiguresInstalled()) && (await this.homeReportsInstalled());
+    const sentBefore = async (companyId: Id, subjectId: string) => ((await this.store.list('primaHomeOutbox', { companyId, subjectId })) as PrimaHomeOutboxRow[]).length > 0;
+    for (const siteId of siteIds) {
+      const tie = tieOn(ties.filter((t) => t.siteId === siteId), siteId, today);
+      if (!tie || !tie.screensOn) continue;
+      const site = (await this.store.get('sites', siteId)) as Site | undefined;
+      if (!site || site.companyId !== tie.companyId) continue;
+      const base = { companyId: site.companyId, siteId: site.id, estateId: tie.estateId };
+      // device.status: "device on" and "figures fresh" are separate facts; this is only the first.
+      const seen = seenOk ? ((await this.store.get('homeDeviceSeen', `hds-${site.id}`)) as HomeDeviceSeen | undefined) : undefined;
+      const online = !!seen && nowMs - toMs(seen.lastSeenAt) < RULES.homePanic.value.lineDownMin * 60_000;
+      await this.store.transaction((tx) =>
+        this.primaHome.enqueue(tx, { kind: 'device.status', ...base, subjectId: `device:${site.id}`.slice(0, 120), payload: { siteId: site.id, deviceOnline: online, lastSeenAt: seen?.lastSeenAt ?? null, lastSyncAt: seen?.lastSeenAt ?? null, queuedEntries: seen?.queuedEntries ?? 0 } }),
+      );
+      out.deviceStatus++;
+      // The monthly report draft for last month, from the 1st, once the site was tied during that month.
+      const lastMonth = addDays(`${today.slice(0, 8)}01`, -1).slice(0, 7);
+      if (reportsOk && tie.from <= `${lastMonth}-31` && !(await this.store.get('homeReports', `hmr-${site.id}-${lastMonth}`))) {
+        const recs = await this.homeSiteRecords(site);
+        const figures = (await this.store.list('homeFigures', { companyId: site.companyId, siteId: site.id })) as HomeFigures[];
+        const checks = ((await this.gateHomeInstalled()) ? ((await this.store.list('gateChecks', { companyId: site.companyId, siteId: site.id })) as GateCheckRecord[]) : []).filter((c) => c.date.startsWith(lastMonth));
+        const panics = ((await this.homePanicsInstalled()) ? ((await this.store.list('homePanics', { companyId: site.companyId, siteId: site.id })) as HomePanic[]) : []).filter((p) => myDate(p.times.received).startsWith(lastMonth));
+        const row: HomeMonthlyReport = { id: `hmr-${site.id}-${lastMonth}`, ...base, month: lastMonth, lines: monthlyLines(lastMonth, { figures, checks, cases: recs.cases, panics }), madeAt: nowAt, status: 'draft', checked: null, sentAt: null };
+        await this.store.insert('homeReports', row);
+        out.drafts++;
+      }
+      const feeds = (await this.gateSiteSettingsOf(site)).homeFeeds ?? NO_FEEDS;
+      // Build 4, addition 27: the site's cameras and alarm panel as CMS last saw them, and the site device.
+      if (feeds.hardwareStatus) {
+        const items = homeHardwareItems((await this.store.list('siteSystems', { companyId: site.companyId, siteId: site.id })) as SiteSystem[], site.id, seen?.lastSeenAt ?? null, nowMs);
+        await this.store.transaction((tx) => this.primaHome.enqueue(tx, { kind: 'hardware.status', ...base, subjectId: `hardware:${site.id}`.slice(0, 120), payload: { items } }));
+        out.hardware++;
+      }
+      // Build 4, addition 30: CMS alarms a person at CMS acknowledged, as a record only; sent again when they close.
+      if (feeds.cmsEvents) {
+        const since = Math.max(nowMs - RULES.homeCare.value.cmsEventDays * 86_400_000, toMs(tie.decidedAt ?? tie.requestedAt));
+        const alarms = ((await this.store.list('siteAlarms', { companyId: site.companyId, siteId: site.id })) as SiteAlarm[]).filter((a) => a.ackAt && toMs(a.ackAt) >= since);
+        for (const a of alarms) {
+          const subjectId = `cms:${a.id}`.slice(0, 120);
+          const sent = ((await this.store.list('primaHomeOutbox', { companyId: site.companyId, subjectId })) as PrimaHomeOutboxRow[]).sort((x, y) => y.revision - x.revision)[0];
+          const wasClosed = sent ? (sent.envelope.payload as { closed?: boolean }).closed === true : false;
+          if (sent && (wasClosed || a.status !== 'closed')) continue;
+          await this.store.transaction((tx) => this.primaHome.enqueue(tx, { kind: 'cms.event', ...base, subjectId, occurredAt: a.at, payload: cmsEventPayload(a, nowAt) }));
+          out.cmsEvents++;
+        }
+      }
+      if (!feeds.dutyCoverage && !feeds.patrolRounds && !feeds.incidentSummary) continue;
+      const recs = await this.homeSiteRecords(site);
+      const yesterday = addDays(today, -1);
+      if (feeds.dutyCoverage && tie.from <= yesterday && !(await sentBefore(site.companyId, `coverage:${site.id}:${yesterday}`))) {
+        const shifts = dutyCoverage(yesterday, recs.shifts, recs.attendance);
+        if (shifts.length) {
+          await this.store.transaction((tx) => this.primaHome.enqueue(tx, { kind: 'duty.coverage', ...base, subjectId: `coverage:${site.id}:${yesterday}`, payload: { date: yesterday, shifts, source: 'roster and clock' } }));
+          out.coverage++;
+        }
+      }
+      const twoBack = addDays(today, -RULES.homeFigures.value.patrolDelayDays);
+      if (feeds.patrolRounds && recs.checkpoints.length && tie.from <= twoBack && !(await sentBefore(site.companyId, `patrol:${site.id}:${twoBack}`))) {
+        await this.store.transaction((tx) => this.primaHome.enqueue(tx, { kind: 'patrol.rounds', ...base, subjectId: `patrol:${site.id}:${twoBack}`, payload: { date: twoBack, areas: patrolRoundsByArea(twoBack, recs.checkpoints, recs.scans) } }));
+        out.patrol++;
+      }
+      if (feeds.incidentSummary) {
+        for (const c of recs.cases) {
+          if (c.status !== 'closed' && c.status !== 'resolved') continue;
+          const last = c.events[c.events.length - 1]?.at ?? c.openedAt;
+          if (nowMs - toMs(last) > RULES.homeFigures.value.incidentWithinDays * 86_400_000 || toMs(last) < toMs(tie.decidedAt ?? tie.requestedAt)) continue;
+          if (await sentBefore(site.companyId, `incident:${c.id}`.slice(0, 120))) continue;
+          await this.store.transaction((tx) => this.primaHome.enqueue(tx, { kind: 'incident.summary', ...base, subjectId: `incident:${c.id}`.slice(0, 120), payload: { caseRef: c.ref, date: myDate(c.openedAt), kind: c.type, severity: c.severity, status: c.status } }));
+          out.incidents++;
+        }
+      }
+    }
+    return out;
+  }
+
+  /** complaint.service (07): the estate's complaint about the guard service lands on the client board, via portal. */
+  private async onServiceComplaint({ env }: InboundContext): Promise<{ status: 'saved' } | { status: 'held'; reason: string }> {
+    const p = (env.payload ?? {}) as Record<string, unknown>;
+    if (typeof p.complaintId !== 'string' || !/^[A-Za-z0-9._:-]{1,80}$/.test(p.complaintId) || typeof p.text !== 'string' || p.text.trim().length < 3 || p.text.length > 2000 || (p.kind != null && typeof p.kind !== 'string')) return { status: 'held', reason: 'bad_payload' };
+    const account = ((await this.store.list('clientAccounts', { companyId: env.companyId })) as ClientAccount[]).find((a) => a.siteIds.includes(env.siteId) && a.stage !== 'ended');
+    if (!account) return { status: 'held', reason: 'no_client_account' };
+    const id = `ph-cc-${p.complaintId}`.slice(0, 120);
+    if ((account.complaints ?? []).some((c) => c.id === id)) return { status: 'saved' };
+    const at = this.now();
+    const complaint: ClientComplaint = { id, at, by: 'Prima Home link', from: 'Prima Home (estate office or resident)', via: 'portal', what: `${p.kind ? `${String(p.kind).slice(0, 40)}: ` : ''}${p.text.trim()}`.slice(0, 500), siteId: env.siteId, resolvedAt: null, resolvedBy: null, resolution: null, docIds: [] };
+    await this.store.transaction(async (tx) => {
+      await tx.lock?.('clientAccounts', account.id);
+      const cur = (await tx.get('clientAccounts', account.id))!;
+      await tx.update('clientAccounts', account.id, { complaints: [...(cur.complaints ?? []), complaint] });
+      await tx.audit({ at, actor: 'Prima Home link', companyId: account.companyId, action: 'client.complaint', entity: 'client', entityId: account.id, summary: `${account.name}: complaint through Prima Home: ${complaint.what.slice(0, 120)}` });
+    });
+    return { status: 'saved' };
+  }
+
+  /**
+   * guarding.change_request (07, J4): the estate office asks for more guards or new hours; it lands as a client request
+   * the OM and company see. Revision 2 with withdrawn: true closes it (addition 23).
+   */
+  private async onGuardingChange({ env }: InboundContext): Promise<{ status: 'saved' } | { status: 'held'; reason: string }> {
+    const p = (env.payload ?? {}) as Record<string, unknown>;
+    if (typeof p.requestId !== 'string' || !/^[A-Za-z0-9._:-]{1,80}$/.test(p.requestId) || typeof p.kind !== 'string' || (p.withdrawn !== true && (typeof p.text !== 'string' || p.text.trim().length < 3 || p.text.length > 2000))) return { status: 'held', reason: 'bad_payload' };
+    const account = ((await this.store.list('clientAccounts', { companyId: env.companyId })) as ClientAccount[]).find((a) => a.siteIds.includes(env.siteId) && a.stage !== 'ended');
+    if (!account) return { status: 'held', reason: 'no_client_account' };
+    const id = `ph-req-${p.requestId}`.slice(0, 120);
+    const at = this.now();
+    const kinds: Record<string, ClientRequestKind> = { more_guards: 'more_guards', new_post: 'more_guards', hours: 'schedule', event_cover: 'temporary' };
+    const day = (v: unknown) => (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}/.test(v) ? v.slice(0, 10) : null);
+    await this.store.transaction(async (tx) => {
+      await tx.lock?.('clientAccounts', account.id);
+      const cur = (await tx.get('clientAccounts', account.id))!;
+      const list = cur.requests ?? [];
+      const have = list.find((r) => r.id === id);
+      if (p.withdrawn === true) {
+        if (!have || have.status !== 'open') return;
+        await tx.update('clientAccounts', account.id, { requests: list.map((r) => (r.id === id ? { ...r, status: 'declined' as const, closedAt: at, closedBy: 'Prima Home link', outcome: 'Withdrawn by the estate office' } : r)) });
+        return;
+      }
+      if (have) return;
+      const from = day(p.from);
+      const to = day(p.to);
+      // Addition 23: kinds report_query and other, and Prima Home's own reference.
+      const theirRef = typeof p.ref === 'string' && p.ref.trim() ? ` [ref ${p.ref.trim().slice(0, 40)}]` : '';
+      const asked = p.kind === 'report_query' ? 'Question about a report: ' : '';
+      const req: ClientRequest = { id, kind: kinds[p.kind as string] ?? 'other', what: `${asked}${String(p.text).trim()}${from ? ` (from ${from}${to ? ` to ${to}` : ''})` : ''}${theirRef}`.slice(0, 500), from: 'Prima Home estate office', at, by: 'Prima Home link', neededBy: from, status: 'open', closedAt: null, closedBy: null, outcome: null, variationRef: null, home: { requestId: String(p.requestId), estateId: env.estateId, siteId: env.siteId } };
+      await tx.update('clientAccounts', account.id, { requests: [...list, req] });
+      // guarding.answer (addition 23): the estate office sees it is with operations.
+      await this.primaHome.enqueue(tx, { kind: 'guarding.answer', companyId: account.companyId, siteId: env.siteId, estateId: env.estateId, subjectId: `guarding:${String(p.requestId)}`.slice(0, 120), payload: { requestId: String(p.requestId), status: 'in_review', text: 'Received by operations.' } });
+      await tx.audit({ at, actor: 'Prima Home link', companyId: account.companyId, action: 'client.request', entity: 'client', entityId: account.id, summary: `${account.name}: guarding change asked through Prima Home: ${req.what.slice(0, 120)}` });
+    });
+    return { status: 'saved' };
+  }
+
+  /** The OM's Home line for 07: a monthly report waiting for the check. */
+  async homeFiguresHomeItems(user: User): Promise<HomeItem[]> {
+    if (user.integration || user.opsTier !== 'om') return [];
+    if (!(await this.homeReportsInstalled())) return [];
+    const mine = [...(await this.omSiteIdsOf(user))];
+    if (!mine.length) return [];
+    const sites = new Map(((await this.store.list('sites', { id: mine })) as Site[]).map((s) => [s.id, s]));
+    const items: HomeItem[] = [];
+    for (const r of (await this.store.list('homeReports', { siteId: mine })) as HomeMonthlyReport[]) {
+      const site = sites.get(r.siteId);
+      if (site && r.status === 'draft') items.push({ tone: 'warn', tag: 'Laporan', title: `Semak laporan keselamatan ${r.month} untuk ${site.code}`, detail: 'Prima Home menerimanya selepas anda menyemak.', go: { view: 'sites' as const, siteId: site.id, companyId: site.companyId, anchor: 'home-figures' } });
+    }
+    return items;
+  }
+
+  // ---------- Prima Home gate screens (docs/prima-home/04; rules HOME-GATE and HOME-GATE-PATTERNS) ----------
+
+  /** A site's Prima Home gate settings, or the rule's defaults before the OM sets any (module gate-home-v1). */
+  async gateSiteSettingsOf(site: Site): Promise<GateSiteSettings> {
+    const r = RULES.homeGate.value;
+    const own = (await this.gateHomeInstalled()) ? ((await this.store.get('gateSiteSettings', `gss-${site.id}`)) as GateSiteSettings | undefined) : undefined;
+    if (own && own.companyId === site.companyId) return own;
+    return { id: `gss-${site.id}`, companyId: site.companyId, siteId: site.id, noIdRule: 'resident_at_gate', primaryGateDeviceId: null, walkinExpiryMin: r.walkinExpiryMin, riderMinutes: r.riderMinutes, cutOffHour: r.cutOffHour, noAnswerRule: 'wait', callbacks: [], homePanicToCms: false, homeFeeds: NO_FEEDS, setAt: '', setBy: '', history: [] };
+  }
+
+  /** The site's gate picture from the link's saved inbox rows (04). */
+  async homeGateStateFor(site: Site): Promise<HomeGateState> {
+    const rows = (await this.store.hasTable?.('primaHomeInbox')) === false ? [] : ((await this.store.list('primaHomeInbox', { companyId: site.companyId, siteId: site.id })) as PrimaHomeInboxRow[]);
+    return homeGateState(rows, toMs(this.now()));
+  }
+
+  /**
+   * The server's own checks of a Prima Home entry (04): the pass, the household's answer or standing rule, the call-back
+   * line and the time on the device; then the pattern rules. An entry made offline that the server now finds wrong is
+   * kept and flagged, because the visitor is already in; an entry made online is refused.
+   */
+  private async gateHomeChecks(
+    site: Site,
+    home: GateHome,
+    i: GateHomeInput,
+    settings: GateSiteSettings,
+    when: { at: IsoDateTime; late: boolean },
+    visitor: GateEntry['visitor'],
+    vehicle: GateEntry['vehicle'],
+    flags: GateFlag[],
+  ): Promise<{ state: HomeGateState; patterns: string[] }> {
+    const state = await this.homeGateStateFor(site);
+    const codes: string[] = [];
+    const wrong = (msg: string) => {
+      if (!when.late) throw new BadRequest(msg);
+      codes.push('pass_not_valid_at_server');
+    };
+    const recent = ((await this.store.list('gateEntries', { companyId: site.companyId, siteId: site.id })) as GateEntry[]).filter((x) => x.home);
+    if (home.passId) {
+      const pass = state.passes.find((p) => p.passId === home.passId);
+      const at = toMs(when.at);
+      const used = recent.filter((x) => x.home?.passId === home.passId).length;
+      if (!pass) wrong('This pass is not on the device list. Treat the visitor as a walk-in.');
+      else if (pass.status !== 'active') wrong('This pass was cancelled. Treat the visitor as a walk-in.');
+      else if (pass.unitLabel !== home.unitLabel) wrong('This pass is for another unit.');
+      else if (at < Date.parse(pass.validFrom) || at > Date.parse(pass.validTo)) wrong('This pass is not valid now. Treat the visitor as a walk-in.');
+      else if (used >= pass.entriesAllowed) wrong('This pass has been used. Treat the visitor as a walk-in.');
+      if (pass && visitor?.name && !gateKitNamesMatch(pass.guestName, visitor.name) && !flags.includes('PASS_NAME_MISMATCH')) flags.push('PASS_NAME_MISMATCH');
+      if (pass && pass.timeAllowedMin && home.timeAllowedMin == null) home.timeAllowedMin = pass.timeAllowedMin;
+    }
+    // A name that differs from the pass is refused unless the household says yes to a walk-in (W2.17).
+    if (flags.includes('PASS_NAME_MISMATCH') && !(home.requestId && home.answer === 'yes')) wrong('The name on the ID differs from the pass. Ask the household as a walk-in.');
+    if (home.answer === 'yes' && home.requestId) {
+      const a = state.walkinAnswers.find((x) => x.requestId === home.requestId);
+      const asked = ((await this.store.list('primaHomeOutbox', { companyId: site.companyId, subjectId: home.requestId })) as PrimaHomeOutboxRow[]).find((x) => x.kind === 'walkin.request');
+      const expires = asked ? Date.parse(String(asked.envelope.payload.expiresAt ?? '')) : NaN;
+      // The first answer stands; an answer after the request ran out is ignored.
+      if (!a || a.answer !== 'yes' || !(Date.parse(a.receivedAt) <= expires)) wrong('No yes from the household for this walk-in. Call the unit.');
+      if (a?.answeredByRole && ['owner', 'tenant', 'member'].includes(a.answeredByRole)) home.answeredByRole = a.answeredByRole as GateHome['answeredByRole'];
+    } else if (home.answer === 'yes' && !home.passId) wrong('A household yes needs the walk-in request.');
+    if (home.answer === 'standing_rule') {
+      const ok = home.visitKind === 'rider' && state.rules.some((x) => x.unitLabel === home.unitLabel && x.rule === 'let_riders_in' && x.on);
+      if (!ok) wrong('This unit has no standing rule for this visitor. Ask the household.');
+    }
+    if (home.answer === 'no_answer' && settings.noAnswerRule === 'turn_back') wrong('Nobody answered and the estate rule says turn back. Record it as refused entry.');
+    if (home.visitKind === 'rider' && home.timeAllowedMin == null) home.timeAllowedMin = settings.riderMinutes;
+    if (i.handlingMs != null) {
+      const ms = Number(i.handlingMs);
+      home.handlingMs = Number.isInteger(ms) && ms >= 0 && ms <= 3_600_000 ? ms : null;
+    }
+    if (i.callback) {
+      const line = settings.callbacks.find((c) => c.id === i.callback!.contactId);
+      const answer = String(i.callback.answer ?? '').trim().slice(0, 200);
+      if (!line || answer.length < 2) throw new BadRequest('Choose whom you called from the call-back list and write the answer.');
+      home.callback = { contactId: line.id, name: line.name, answer };
+    }
+    const codesFound = homePatterns(
+      { at: when.at, visitorName: visitor?.name ?? null, idKind: visitor?.idKind ?? null, idLast4: visitor?.idLast4 || null, plate: vehicle?.plate ?? null, unitLabel: home.unitLabel, passId: home.passId },
+      recent,
+      state,
+    );
+    return { state, patterns: [...new Set([...codes, ...codesFound])] };
+  }
+
+  /**
+   * POST /api/site-devices/primahome-sync: what the main gate device holds for its site (04). Passes valid today and
+   * tomorrow, QR keys, the unit roll and its rules, walk-in answers and call outcomes, the site's gate settings, and the
+   * still-inside list with overstays. An entry past its time allowed gains OVERSTAY once (the guard and the OM see it).
+   */
+  async primaHomeGateSync(user: User, input: { offlineContext?: DutyOfflineContext; cursor?: string | null; queued?: number } = {}) {
+    const site = await this.dutyDeviceSite(user);
+    this.assertDutyOfflineContext(user, site, input.offlineContext);
+    const tie = await this.primaHomeScreensOn(site.id);
+    if (!tie) return { on: false as const, serverTime: this.now() };
+    // 06 (W2.13): the device was heard from.
+    await this.homeDeviceHeard(site, input.queued).catch(() => undefined);
+    const settings = await this.gateSiteSettingsOf(site);
+    const state = await this.homeGateStateFor(site);
+    const nowMs = toMs(this.now());
+    const inside = ((await this.store.gateStillInside?.(site.companyId, site.id)) ?? ((await this.store.list('gateEntries', { companyId: site.companyId, siteId: site.id })) as GateEntry[]).filter((g) => !g.outAt)).filter((g) => g.home);
+    const over: GateEntry[] = [];
+    for (const g of inside) {
+      const allowed = g.home?.timeAllowedMin;
+      if (allowed && nowMs - toMs(g.inAt) > allowed * 60_000 && !g.flags.includes('OVERSTAY')) over.push(g);
+    }
+    if (over.length) {
+      await this.store.transaction(async (tx) => {
+        for (const g of over) await tx.update('gateEntries', g.id, { flags: [...g.flags, 'OVERSTAY'] });
+        await tx.audit({ at: this.now(), actor: user.name, companyId: site.companyId, action: 'site.gate_overstay', entity: 'site', entityId: site.id, summary: `${over.length} visitor(s) past their time allowed at ${site.code}: ${over.map((g) => g.ref).join(', ')}` });
+      });
+      for (const g of over) g.flags = [...g.flags, 'OVERSTAY'];
+    }
+    const hour = Number(new Date(nowMs + 8 * 3_600_000).toISOString().slice(11, 13));
+    // Entries already made on each pass, so the device can refuse a pass used up while the line is down.
+    const passIds = new Set(state.passes.map((p) => p.passId));
+    const passUses: Record<string, number> = {};
+    if (passIds.size)
+      for (const g of (await this.store.list('gateEntries', { companyId: site.companyId, siteId: site.id })) as GateEntry[]) {
+        const p = g.home?.passId;
+        if (p && passIds.has(p)) passUses[p] = (passUses[p] ?? 0) + 1;
+      }
+    return {
+      on: true as const,
+      passUses,
+      estateId: tie.estateId,
+      serverTime: this.now(),
+      primary: !settings.primaryGateDeviceId || settings.primaryGateDeviceId === user.id,
+      settings: { noIdRule: settings.noIdRule, walkinExpiryMin: settings.walkinExpiryMin, riderMinutes: settings.riderMinutes, cutOffHour: settings.cutOffHour, noAnswerRule: settings.noAnswerRule, callbacks: settings.callbacks.map((c) => ({ id: c.id, name: c.name, org: c.org })) },
+      // Phone numbers on the call-back list are the office's own contacts: shown only on the main gate device.
+      callbackPhones: !settings.primaryGateDeviceId || settings.primaryGateDeviceId === user.id ? settings.callbacks.map((c) => ({ id: c.id, phone: c.phone })) : [],
+      passes: state.passes,
+      keys: state.keys,
+      units: state.units,
+      serviceVehicles: state.serviceVehicles,
+      services: state.services,
+      rules: state.rules,
+      walkinAnswers: state.walkinAnswers,
+      calls: state.calls,
+      consents: state.consents,
+      cursor: state.cursor,
+      stillInside: inside
+        .sort((a, b) => a.inAt.localeCompare(b.inAt))
+        .map((g) => ({ id: g.id, ref: g.ref, inAt: g.inAt, unitLabel: g.home!.unitLabel, visitorName: g.visitor?.name ?? null, plate: g.vehicle?.plate ?? null, peopleCount: g.home!.peopleCount, timeAllowedMin: g.home!.timeAllowedMin, visitKind: g.home!.visitKind, overstay: g.flags.includes('OVERSTAY') })),
+      cutOffDue: hour >= settings.cutOffHour,
+      rule: RULES.homeGate,
+      // The parcel desk (05): parcels on the shelf or locked, each with the salt and hash of its code (never the code),
+      // and hand-overs the guard may still reopen this shift.
+      parcels: (await this.homeParcelsOf(site))
+        .filter((p) => p.status === 'on_shelf' || p.status === 'locked' || (p.status === 'collected' && p.lastCollected && nowMs - toMs(p.lastCollected.at) <= RULES.homeParcel.value.correctWithinHours * 3_600_000))
+        .map((p) => ({ id: p.homeId ?? p.intakeId, intakeId: p.intakeId, unitLabel: p.unitLabel, shelf: p.shelf, large: p.large, cold: p.cold, receivedAt: p.receivedAt, status: p.status, missing: p.missing, code: p.code })),
+      parcelRule: RULES.homeParcel,
+      // 06: open panics for the guard's steps, and the watch list with ID hashes for the offline match (never the number).
+      panics: (await this.homePanicsInstalled())
+        ? ((await this.store.list('homePanics', { companyId: site.companyId, siteId: site.id })) as HomePanic[])
+            .filter((p) => p.status === 'ringing' || p.status === 'taken')
+            .map((p) => ({ id: p.id, unitLabel: p.unitLabel, residentName: p.residentName, place: p.place, silent: p.silent, medicalNote: p.medicalNote, safeContact: p.safeContact, phoneMasked: p.phoneMasked, test: p.test, status: p.status, receivedAt: p.times.received, steps: p.steps.map((x) => x.step) }))
+        : [],
+      watch: (await this.homeWatchFor(site)).map((w) => ({ entryId: w.entryId, plate: w.plate, name: w.name, reasonCode: w.reasonCode, idKind: w.idKind, idLast4: w.idLast4, idSalt: w.idSalt, idHash: w.idHash })),
+      // Link additions 15 to 22: the estate desk (bookings, returns with code hashes, roll call, events, lost and found,
+      // the roll's gates, bays, agreed jobs and landed rules).
+      estate: await this.homeEstateStateFor(site),
+      estateRule: RULES.homeEstate,
+    };
+  }
+
+  /**
+   * A walk-in (W2.2, K2): the guard has the visitor's name, unit, purpose and face photo, and has recorded the ID. Prima
+   * Secure asks the household at once (walkin.request, urgent) with an expiry. The device waits for walkin.answer.
+   */
+  async gateWalkinAsk(
+    user: User,
+    input: {
+      offlineContext?: DutyOfflineContext;
+      staffNo: string;
+      pin: string;
+      clientRef: string;
+      unitLabel: string;
+      visitorName: string;
+      plate?: string | null;
+      purpose: string;
+      idKind?: VisitorIdKind | null;
+      idLast4?: string | null;
+      peopleCount: number;
+      photo?: (EvidenceInput & { image: string; caption?: string; source?: EvidencePhoto['source'] }) | null;
+    },
+  ) {
+    const site = await this.dutyDeviceSite(user);
+    this.assertDutyOfflineContext(user, site, input.offlineContext);
+    const tie = await this.primaHomeScreensOn(site.id);
+    if (!tie) throw new BadRequest('This site has no Prima Home gate screens on.');
+    const settings = await this.gateSiteSettingsOf(site);
+    if (settings.primaryGateDeviceId && settings.primaryGateDeviceId !== user.id) throw new BadRequest('Use the main gate device for Prima Home visitors.');
+    const clientRef = this.clientRefOf(input.clientRef);
+    const requestId = walkinRequestId(site.id, clientRef);
+    const earlier = ((await this.store.list('primaHomeOutbox', { companyId: site.companyId, subjectId: requestId })) as PrimaHomeOutboxRow[]).find((x) => x.kind === 'walkin.request');
+    if (earlier) return { requestId, expiresAt: String(earlier.envelope.payload.expiresAt), resent: true };
+    const person = await this.personByPin(site, input.staffNo, input.pin);
+    const unitLabel = String(input.unitLabel ?? '').trim();
+    const name = String(input.visitorName ?? '').trim().slice(0, 120);
+    const purpose = String(input.purpose ?? '').trim().slice(0, 200);
+    if (!unitLabel || unitLabel.length > 40) throw new BadRequest('Choose the unit.');
+    if (name.length < 2 || !purpose) throw new BadRequest("Write the visitor's name and purpose.");
+    const people = Number(input.peopleCount);
+    if (!Number.isInteger(people) || people < 1 || people > RULES.primaHomeGate.value.maxPeople) throw new BadRequest('Count everyone coming in.');
+    if (!input.photo) throw new BadRequest('Take a photo of the visitor.');
+    const idClean = String(input.idLast4 ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+    const idRecorded = idClean.length >= 4 && !!input.idKind && VISITOR_ID_KINDS.includes(input.idKind);
+    const now = this.now();
+    const expiresAt = new Date(toMs(now) + settings.walkinExpiryMin * 60_000).toISOString();
+    const actor = `${person.name} (${person.staffNo}) on ${user.name}`;
+    const shot = this.dutyPhoto(site, user, actor, input.photo, {});
+    return this.store.transaction(async (tx) => {
+      if (shot) await tx.insert('evidencePhotos', { ...shot, gateRefusalId: null, caption: `Walk-in ${requestId}` });
+      await this.primaHome.enqueue(tx, {
+        kind: 'walkin.request',
+        companyId: site.companyId,
+        siteId: site.id,
+        estateId: tie.estateId,
+        subjectId: requestId,
+        payload: { requestId, unitLabel, visitorName: name, plate: input.plate ? this.plateOf(input.plate) : null, purpose, photoRef: shot ? photoRefOf(shot.id) : null, idRecorded, idKind: idRecorded ? input.idKind : null, idLast4: idRecorded ? idClean.slice(-4) : null, peopleCount: people, expiresAt },
+      });
+      await tx.audit({ at: now, actor, companyId: site.companyId, action: 'site.gate_walkin_ask', entity: 'site', entityId: site.id, summary: `Walk-in ${requestId} for unit ${unitLabel} at ${site.code}: asked the household, waits until ${expiresAt.slice(11, 16)} UTC` });
+      return { requestId, expiresAt, resent: false };
+    });
+  }
+
+  /** "Call the unit" (B5, K3): Prima Home's masked-call service places the call; the device never shows the number. */
+  async gateCallRequest(user: User, input: { offlineContext?: DutyOfflineContext; requestId: string; unitLabel: string }) {
+    const site = await this.dutyDeviceSite(user);
+    this.assertDutyOfflineContext(user, site, input.offlineContext);
+    const tie = await this.primaHomeScreensOn(site.id);
+    if (!tie) throw new BadRequest('This site has no Prima Home gate screens on.');
+    const requestId = String(input.requestId ?? '');
+    const unitLabel = String(input.unitLabel ?? '').trim();
+    if (!/^[A-Za-z0-9_-]{1,64}$/.test(requestId) || !unitLabel || unitLabel.length > 40) throw new BadRequest('Say which walk-in and unit to call.');
+    const callId = `${requestId}-call`.slice(0, 64);
+    return this.store.transaction(async (tx) => {
+      await this.primaHome.enqueue(tx, { kind: 'call.request', companyId: site.companyId, siteId: site.id, estateId: tie.estateId, subjectId: callId, correlationId: requestId, payload: { requestId, unitLabel } });
+      await tx.audit({ at: this.now(), actor: user.name, companyId: site.companyId, action: 'site.gate_call', entity: 'site', entityId: site.id, summary: `Asked Prima Home to call unit ${unitLabel} for walk-in ${requestId}` });
+      return { requestId, asked: true };
+    });
+  }
+
+  /** The OM covering the site sets its Prima Home gate settings (04), with a note of what changed. */
+  async gateSettingsSet(user: User, siteId: Id, input: Partial<Pick<GateSiteSettings, 'noIdRule' | 'primaryGateDeviceId' | 'walkinExpiryMin' | 'riderMinutes' | 'cutOffHour' | 'noAnswerRule' | 'callbacks' | 'homePanicToCms' | 'homeFeeds'>>) {
+    if (!(await this.gateHomeInstalled())) throw new BadRequest('Gate settings are not switched on yet. Ask IT (module gate-home-v1).');
+    const site = await this.siteTaskWriter(user, siteId);
+    const cur = await this.gateSiteSettingsOf(site);
+    const next = { ...cur };
+    const what: string[] = [];
+    if (input.noIdRule !== undefined) {
+      if (!['resident_at_gate', 'household_answer'].includes(input.noIdRule)) throw new BadRequest('Choose the no-ID rule.');
+      next.noIdRule = input.noIdRule;
+      what.push(`no ID: ${input.noIdRule.replace(/_/g, ' ')}`);
+    }
+    if (input.primaryGateDeviceId !== undefined) {
+      const d = input.primaryGateDeviceId;
+      if (d !== null) {
+        const dev = await this.store.get('users', d);
+        if (!dev || dev.role !== 'site_device' || !dev.siteIds.includes(site.id)) throw new BadRequest('Choose one of this site’s devices.');
+      }
+      next.primaryGateDeviceId = d;
+      what.push(`main gate device: ${d ?? 'any'}`);
+    }
+    const num = (v: unknown, lo: number, hi: number, label: string) => {
+      const n = Number(v);
+      if (!Number.isInteger(n) || n < lo || n > hi) throw new BadRequest(`${label}: ${lo} to ${hi}.`);
+      return n;
+    };
+    if (input.walkinExpiryMin !== undefined) (next.walkinExpiryMin = num(input.walkinExpiryMin, 1, 15, 'Walk-in wait in minutes')), what.push(`walk-in wait ${next.walkinExpiryMin} min`);
+    if (input.riderMinutes !== undefined) (next.riderMinutes = num(input.riderMinutes, 5, 120, 'Rider minutes')), what.push(`riders ${next.riderMinutes} min`);
+    if (input.cutOffHour !== undefined) (next.cutOffHour = num(input.cutOffHour, 18, 23, 'Cut-off hour')), what.push(`cut-off ${next.cutOffHour}:00`);
+    if (input.noAnswerRule !== undefined) {
+      if (!['wait', 'turn_back', 'lobby'].includes(input.noAnswerRule)) throw new BadRequest('Choose the no-answer rule.');
+      next.noAnswerRule = input.noAnswerRule;
+      what.push(`no answer: ${input.noAnswerRule.replace('_', ' ')}`);
+    }
+    if (input.callbacks !== undefined) {
+      if (!Array.isArray(input.callbacks) || input.callbacks.length > 30) throw new BadRequest('At most 30 call-back lines.');
+      next.callbacks = input.callbacks.map((c, i) => {
+        const name = String(c?.name ?? '').trim().slice(0, 80);
+        const org = String(c?.org ?? '').trim().slice(0, 80);
+        const phone = String(c?.phone ?? '').replace(/[^0-9+ -]/g, '').trim().slice(0, 20);
+        if (name.length < 2 || phone.replace(/\D/g, '').length < 7) throw new BadRequest(`Call-back line ${i + 1}: name and phone.`);
+        return { id: typeof c?.id === 'string' && /^cb-[a-z0-9]{1,12}$/.test(c.id) ? c.id : `cb-${(i + 1).toString(36)}${Date.now().toString(36).slice(-4)}`, name, org, phone };
+      });
+      what.push(`call-back list ${next.callbacks.length} line(s)`);
+    }
+    if (input.homePanicToCms !== undefined) {
+      if (typeof input.homePanicToCms !== 'boolean') throw new BadRequest('Say whether panics go to CMS.');
+      next.homePanicToCms = input.homePanicToCms;
+      what.push(`panics, duress and line-down to CMS: ${input.homePanicToCms ? 'on' : 'off'}`);
+    }
+    if (input.homeFeeds !== undefined) {
+      const f = input.homeFeeds as Partial<HomeFeeds> | null;
+      if (!f || typeof f !== 'object' || (['dutyCoverage', 'patrolRounds', 'incidentSummary'] as const).some((k) => typeof f[k] !== 'boolean') || (['hardwareStatus', 'cmsEvents'] as const).some((k) => f[k] !== undefined && typeof f[k] !== 'boolean')) throw new BadRequest('Say which feeds to Prima Home are on.');
+      next.homeFeeds = { dutyCoverage: f.dutyCoverage!, patrolRounds: f.patrolRounds!, incidentSummary: f.incidentSummary!, hardwareStatus: f.hardwareStatus === true, cmsEvents: f.cmsEvents === true };
+      what.push(`feeds to Prima Home: duty coverage ${f.dutyCoverage ? 'on' : 'off'}, patrol rounds ${f.patrolRounds ? 'on' : 'off'}, incident summaries ${f.incidentSummary ? 'on' : 'off'}, gate hardware ${f.hardwareStatus ? 'on' : 'off'}, CMS events ${f.cmsEvents ? 'on' : 'off'}`);
+    }
+    if (!what.length) throw new BadRequest('Nothing to change.');
+    const now = this.now();
+    next.setAt = now;
+    next.setBy = user.name;
+    next.history = [...cur.history, { at: now, by: user.name, what: what.join('; ') }];
+    return this.store.transaction(async (tx) => {
+      const saved = (await tx.get('gateSiteSettings', next.id)) ? await tx.update('gateSiteSettings', next.id, next) : (await tx.insert('gateSiteSettings', next), next);
+      await tx.audit({ at: now, actor: user.name, companyId: site.companyId, action: 'site.gate_settings', entity: 'site', entityId: site.id, summary: `Prima Home gate settings at ${site.code}: ${what.join('; ')}` });
+      return saved;
+    });
+  }
+
+  /** Who records the daily gate check and spot checks: the OM covering the site, or the director (W2.18, B34, B41). */
+  private async gateCheckSite(user: User, siteId: Id): Promise<Site> {
+    if (user.integration) throw new AccessDenied('view', '(office staff only)');
+    const site = await this.siteFor(user, siteId);
+    if (!(await this.omSiteIdsOf(user)).has(site.id) && user.role !== 'director') throw new AccessDenied('site.patrol', site.companyId);
+    if (!(await this.gateHomeInstalled())) throw new BadRequest('Gate checks are not switched on yet. Ask IT (module gate-home-v1).');
+    return site;
+  }
+
+  /** The day's entries, exits and refusals at the site, for the OM to set against the barrier openings counted from camera samples. */
+  private async gateDayCounts(site: Site, date: IsoDate) {
+    const entries = ((await this.store.list('gateEntries', { companyId: site.companyId, siteId: site.id })) as GateEntry[]).filter((g) => g.kind !== 'paper_log');
+    const refusals = (await this.store.list('gateRefusals', { companyId: site.companyId, siteId: site.id })) as GateRefusal[];
+    const day = (t: string | null) => (t ? myDate(t) === date : false);
+    return { entries: entries.filter((g) => day(g.inAt)).length, exits: entries.filter((g) => day(g.outAt)).length, refused: refusals.filter((x) => day(x.deviceAt)).length };
+  }
+
+  /** The OM's daily gate check (W2.18, B34): the day's counts against barrier openings, written once. */
+  async gateDayCheck(user: User, siteId: Id, input: { date: IsoDate; barrierOpenings: number | null; note?: string }) {
+    const site = await this.gateCheckSite(user, siteId);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(String(input.date)) || input.date >= this.today() || input.date < addDays(this.today(), -31)) throw new BadRequest('Choose a day in the last 31 days, before today.');
+    const openings = input.barrierOpenings == null ? null : Number(input.barrierOpenings);
+    if (openings !== null && (!Number.isInteger(openings) || openings < 0 || openings > 100000)) throw new BadRequest('Count the barrier openings.');
+    const id = `gck-day-${site.id}-${input.date}`;
+    if (await this.store.get('gateChecks', id)) throw new BadRequest('That day is already checked.');
+    const c = await this.gateDayCounts(site, input.date);
+    const note = String(input.note ?? '').trim().slice(0, 500);
+    if (openings !== null && openings !== c.entries + c.exits && note.length < 5) throw new BadRequest('The barrier count differs from the gate records: write what you found.');
+    const row: GateCheckRecord = { id, companyId: site.companyId, siteId: site.id, kind: 'day', date: input.date, counts: { ...c, barrierOpenings: openings }, sample: [], note, by: user.name, byId: user.id, at: this.now() };
+    return this.store.transaction(async (tx) => {
+      await tx.insert('gateChecks', row);
+      await tx.audit({ at: row.at, actor: user.name, companyId: site.companyId, action: 'site.gate_day_check', entity: 'site', entityId: site.id, summary: `Gate check ${input.date} at ${site.code}: ${c.entries} in, ${c.exits} out, ${c.refused} refused${openings !== null ? `, ${openings} barrier openings` : ''}${note ? `: ${note}` : ''}` });
+      return row;
+    });
+  }
+
+  /** The week's random sample for the spot check (B41): the same 20 entries for anyone who opens it that week. */
+  async gateSpotSample(user: User, siteId: Id, week?: IsoDate) {
+    const site = await this.gateCheckSite(user, siteId);
+    const monday = mondayOf(week && /^\d{4}-\d{2}-\d{2}$/.test(week) ? week : addDays(this.today(), -7));
+    const entries = ((await this.store.list('gateEntries', { companyId: site.companyId, siteId: site.id })) as GateEntry[])
+      .filter((g) => g.kind !== 'paper_log' && g.home && myDate(g.inAt) >= monday && myDate(g.inAt) <= addDays(monday, 6))
+      .sort((a, b) => sha256Hex(`${monday}|${a.id}`).localeCompare(sha256Hex(`${monday}|${b.id}`)))
+      .slice(0, RULES.homeGate.value.spotCheckSample);
+    const done = (await this.store.get('gateChecks', `gck-spot-${site.id}-${monday}`)) as GateCheckRecord | undefined;
+    return {
+      week: monday,
+      done: done ?? null,
+      entries: entries.map(({ sealed: _s, ...g }) => ({ id: g.id, ref: g.ref, inAt: g.inAt, outAt: g.outAt, visitorName: g.visitor?.name ?? null, idKind: g.visitor?.idKind ?? null, idLast4: g.visitor?.idLast4 ?? null, unitLabel: g.home!.unitLabel, answer: g.home!.answer, photoIds: g.photoIds, flags: g.flags })),
+    };
+  }
+
+  /** The OM records the week's spot check: photo against name, ID recorded, household answer, time out. Written once. */
+  async gateSpotCheck(user: User, siteId: Id, input: { week: IsoDate; results: GateCheckRecord['sample']; note?: string }) {
+    const site = await this.gateCheckSite(user, siteId);
+    const s = await this.gateSpotSample(user, siteId, input.week);
+    if (s.done) throw new BadRequest('That week is already checked.');
+    if (!s.entries.length) throw new BadRequest('No Prima Home entries that week.');
+    const byId = new Map((Array.isArray(input.results) ? input.results : []).map((r) => [r?.gateEntryId, r]));
+    const sample = s.entries.map((e) => {
+      const r = byId.get(e.id);
+      if (!r) throw new BadRequest(`Check ${e.ref} too.`);
+      const okAll = r.photoOk === true && r.idOk === true && r.answerOk === true && r.timeOutOk === true;
+      const note = String(r.note ?? '').trim().slice(0, 300);
+      if (!okAll && note.length < 3) throw new BadRequest(`Write what is wrong with ${e.ref}.`);
+      return { gateEntryId: e.id, ref: e.ref, photoOk: r.photoOk === true, idOk: r.idOk === true, answerOk: r.answerOk === true, timeOutOk: r.timeOutOk === true, note };
+    });
+    const row: GateCheckRecord = { id: `gck-spot-${site.id}-${s.week}`, companyId: site.companyId, siteId: site.id, kind: 'spot', date: s.week, counts: null, sample, note: String(input.note ?? '').trim().slice(0, 500), by: user.name, byId: user.id, at: this.now() };
+    const bad = sample.filter((x) => !(x.photoOk && x.idOk && x.answerOk && x.timeOutOk)).length;
+    return this.store.transaction(async (tx) => {
+      await tx.insert('gateChecks', row);
+      await tx.audit({ at: row.at, actor: user.name, companyId: site.companyId, action: 'site.gate_spot_check', entity: 'site', entityId: site.id, summary: `Spot check week of ${s.week} at ${site.code}: ${sample.length} entries, ${bad} with a problem` });
+      return row;
+    });
+  }
+
+  /** Sites > site > Gate records, Prima Home part (04): settings, the day checks and spot checks, today's emergencies. */
+  async gateScreensBoard(user: User, siteId: Id) {
+    if (user.integration || user.role === 'site_device' || user.role === 'guard') throw new AccessDenied('view', '(gate records are for office staff)');
+    const site = await this.siteFor(user, siteId);
+    const installed = await this.gateHomeInstalled();
+    const settings = await this.gateSiteSettingsOf(site);
+    const om = (await this.omSiteIdsOf(user)).has(site.id) || user.role === 'director';
+    const checks = installed ? ((await this.store.list('gateChecks', { companyId: site.companyId, siteId: site.id })) as GateCheckRecord[]).sort((a, b) => b.date.localeCompare(a.date)).slice(0, 40) : [];
+    const devices = ((await this.store.list('users')) as User[]).filter((u) => u.role === 'site_device' && u.siteIds.includes(site.id)).map((u) => ({ id: u.id, name: u.name }));
+    const yesterday = addDays(this.today(), -1);
+    return {
+      installed,
+      settings,
+      devices,
+      checks,
+      yesterday: installed ? { date: yesterday, ...(await this.gateDayCounts(site, yesterday)), checked: checks.some((c) => c.kind === 'day' && c.date === yesterday) } : null,
+      can: { set: installed && (await this.canSetSiteTasks(user, siteId)), check: installed && om },
+      rule: RULES.homeGate,
+    };
   }
 
   // ---------- Client needs and site tasks (Fauzan, 6 Nov 2026) ----------
@@ -46623,6 +49625,11 @@ export class PrimaService {
         patch: { requests: (cur.requests ?? []).map((x) => (x.id === q.id ? { ...x, status: input.status, closedAt: at, closedBy: user.name, outcome, variationRef: input.status === 'done' ? ref : null } : x)) },
         summary: `request ${input.status}: ${q.what.slice(0, 80)}. ${outcome}`,
       };
+    }, [], async (tx, cur) => {
+      // A request that came through Prima Home (addition 23): the answer goes back as guarding.answer, no names.
+      const q = (cur.requests ?? []).find((x) => x.id === requestId);
+      if (!q?.home) return;
+      await this.primaHome.enqueue(tx, { kind: 'guarding.answer', companyId: a.companyId, siteId: q.home.siteId, estateId: q.home.estateId, subjectId: `guarding:${q.home.requestId}`.slice(0, 120), payload: { requestId: q.home.requestId, status: input.status === 'done' ? 'agreed' : 'declined', text: outcome } });
     });
   }
 
@@ -46806,8 +49813,187 @@ export class PrimaService {
   /** The office connector's keys are set on the API (SQL_CONNECTOR_API_KEY and SQL_CONNECTOR_SIGNING_SECRET). */
   sqlConnector = false;
 
+  /** The signed link to Prima Home (docs/prima-home/01): the API sets these from PRIMAHOME_LINK and PRIMAHOME_IN_KEYS_JSON. */
+  primaHomeLinkOn = false;
+  primaHomeInKeys: PrimaHomeKeyScope[] = [];
+
+  get primaHome(): PrimaHomeLinkService {
+    return new PrimaHomeLinkService(this.store, this.clock, { on: this.primaHomeLinkOn, inKeys: this.primaHomeInKeys }, (u) => this.visibleCompanyIdsOf(u), (u) => this.omSiteIdsOf(u), this.homeInboundHandlers());
+  }
+
   get financeSqlPosting(): FinanceSqlPostingService {
     return new FinanceSqlPostingService(this.store, this.clock, this.finance, { enabled: this.sqlPostingEnabled, poster: this.sqlPoster, connector: this.sqlConnector });
+  }
+
+  // ---------- Prima Home: tie a site to an estate, and its screens switch (docs/prima-home/02) ----------
+
+  private async primaHomeSitesInstalled(): Promise<boolean> {
+    return !this.store.hasTable || (await this.store.hasTable('primaHomeSites'));
+  }
+
+  /** Whether the user watches every company's Prima Home link (IT Manager, Lead and Executives). */
+  private primaHomeIt(user: User): boolean {
+    return !user.integration && user.role === 'pwvsb_officer' && user.department === 'it' && ['manager', 'lead', 'executive'].includes(user.itRole ?? '');
+  }
+
+  /** The company manager who decides a tie: a company manager of the site's company. */
+  private primaHomeDecider(user: User, companyId: Id): boolean {
+    return !user.integration && user.role === 'company_manager' && user.companyIds.includes(companyId);
+  }
+
+  /** Whether Prima Home screens show on the site's device today: an active tie and the switch on. */
+  async primaHomeScreensOn(siteId: Id): Promise<PrimaHomeSite | null> {
+    if (!(await this.primaHomeSitesInstalled())) return null;
+    const t = tieOn((await this.store.list('primaHomeSites', { siteId })) as PrimaHomeSite[], siteId, this.today());
+    return t && t.screensOn ? t : null;
+  }
+
+  /** Sites > site > Prima Home: the tie, its history, the switch, the link and the held list. */
+  async primaHomeSiteBoard(user: User, siteId: Id) {
+    if (user.integration || user.role === 'site_device' || user.role === 'guard') throw new AccessDenied('view', '(Prima Home site screen is for office staff)');
+    const it = this.primaHomeIt(user);
+    let site: Site | null = null;
+    if (!it) site = await this.siteFor(user, siteId);
+    else site = (await this.store.get('sites', siteId)) ?? null;
+    const installed = await this.primaHomeSitesInstalled();
+    const today = this.today();
+    const ties = installed ? ((await this.store.list('primaHomeSites', { siteId })) as PrimaHomeSite[]).sort((a, b) => b.requestedAt.localeCompare(a.requestedAt)) : [];
+    const companyId = site?.companyId ?? ties[0]?.companyId ?? null;
+    const writer = !it && (await this.canSetSiteTasks(user, siteId));
+    const decider = !!companyId && this.primaHomeDecider(user, companyId);
+    const active = tieOn(ties, siteId, today);
+    let link = null;
+    try {
+      link = await this.primaHome.siteLink(user, siteId);
+    } catch {
+      link = null;
+    }
+    return {
+      installed,
+      message: installed ? null : 'Prima Home for this site is not switched on yet. Ask IT (module primahome-link-v1).',
+      linkOn: this.primaHomeLinkOn,
+      site: site ? { id: site.id, code: site.code, name: site.name, companyId: site.companyId } : { id: siteId, code: ties[0]?.siteCode ?? siteId, name: ties[0]?.siteName ?? '', companyId },
+      active,
+      ties,
+      screensOn: !!active?.screensOn,
+      can: {
+        ask: installed && writer && !ties.some((t) => t.status === 'requested' || (t.status === 'active' && t.until === null)),
+        decide: installed && decider,
+        switchScreens: installed && writer && !!active,
+        end: installed && (writer || decider) && active?.status === 'active',
+        keyRemoved: installed && it,
+      },
+      keyScopeReminders: ties.filter((t) => keyScopeReminderDue(t, today)).map((t) => ({ id: t.id, companyId: t.companyId, estateId: t.estateId, until: t.until })),
+      link,
+      rule: RULES.primaHomeSite,
+    };
+  }
+
+  /** One step on a site's Prima Home tie: ask, decide, screens, end, keyRemoved; retry and close for the held list. */
+  async primaHomeSiteAct(user: User, siteId: Id, op: string, input: Record<string, unknown>) {
+    if (user.integration || user.role === 'site_device' || user.role === 'guard') throw new AccessDenied('view', '(Prima Home site screen is for office staff)');
+    if (op === 'retry' || op === 'close') {
+      const way = input.way === 'out' ? 'out' : input.way === 'in' ? 'in' : null;
+      if (!way || typeof input.id !== 'string') throw new BadRequest('Say which held message: way (in or out) and id.');
+      return op === 'retry' ? this.primaHome.retryHeld(user, siteId, way, input.id, input.reason) : this.primaHome.closeHeld(user, siteId, way, input.id, input.reason);
+    }
+    if (!(await this.primaHomeSitesInstalled())) throw new BadRequest('Prima Home for this site is not switched on yet. Ask IT (module primahome-link-v1).');
+    const now = this.now();
+    const today = this.today();
+    const words = (v: unknown, what: string) => {
+      const w = typeof v === 'string' ? v.trim() : '';
+      if (w.length < 5 || w.length > 500) throw new BadRequest(`${what} (5 to 500 characters).`);
+      return w;
+    };
+    const ties = (await this.store.list('primaHomeSites', { siteId })) as PrimaHomeSite[];
+    const byId = (id: unknown) => {
+      const t = ties.find((x) => x.id === id);
+      if (!t) throw new BadRequest('No such Prima Home tie for this site.');
+      return t;
+    };
+    if (op === 'ask') {
+      const site = await this.siteTaskWriter(user, siteId);
+      const estateId = typeof input.estateId === 'string' ? input.estateId.trim() : '';
+      if (!ESTATE_ID.test(estateId)) throw new BadRequest("Paste the estate id from Prima Home's estate page.");
+      const from = typeof input.from === 'string' && isRealDate(input.from) ? input.from : '';
+      if (!from || from < today) throw new BadRequest('Give a start date from today on.');
+      const reason = words(input.reason, 'Say why this site joins Prima Home');
+      // A tie that ends before the new start does not stand in the way (a site changing hands on a date).
+      const overlaps = (t: PrimaHomeSite) => tieOpen(t, today) && (t.status === 'requested' || t.until === null || t.until >= from);
+      if (ties.some(overlaps)) throw new BadRequest('This site already has a Prima Home tie open on that date. End it first.');
+      const sameEstate = ((await this.store.list('primaHomeSites', { estateId })) as PrimaHomeSite[]).filter(overlaps);
+      if (sameEstate.length) throw new BadRequest('That Prima Home estate is already tied to a site.');
+      let id = '';
+      for (let i = 0; i < 5 && !id; i++) {
+        const c = `phs-${randomCode(8)}`;
+        if (!(await this.store.get('primaHomeSites', c))) id = c;
+      }
+      const row: PrimaHomeSite = {
+        id, companyId: site.companyId, siteId: site.id, siteCode: site.code, siteName: site.name, estateId, from, until: null, status: 'requested', reason,
+        requestedBy: user.name, requestedById: user.id, requestedAt: now, decidedBy: null, decidedById: null, decidedAt: null, decisionNote: null,
+        screensOn: false, screensLog: [], endedBy: null, endedById: null, endedAt: null, endReason: null, keyScopeRemovedAt: null, keyScopeRemovedBy: null,
+      };
+      return this.store.transaction(async (tx) => {
+        await tx.insert('primaHomeSites', row);
+        await tx.audit({ at: now, actor: user.name, companyId: site.companyId, action: 'primahome.site_ask', entity: 'primahome_site', entityId: id, summary: `${site.code} asked to join Prima Home estate ${estateId} from ${from}: ${reason.slice(0, 200)}` });
+        return row;
+      });
+    }
+    if (op === 'decide') {
+      const t = byId(input.id);
+      if (t.status !== 'requested') throw new BadRequest('This request was already decided.');
+      if (!this.primaHomeDecider(user, t.companyId)) throw new AccessDenied('view', '(the company manager decides a Prima Home tie)');
+      if (t.requestedById === user.id) throw new AccessDenied('view', '(never your own request)');
+      const approve = input.approve === true;
+      const note = words(input.note, 'Give a comment');
+      return this.store.transaction(async (tx) => {
+        await tx.lock?.('primaHomeSites', t.id);
+        const fresh = (await tx.get('primaHomeSites', t.id)) as PrimaHomeSite;
+        if (fresh.status !== 'requested') throw new BadRequest('This request was already decided.');
+        const u = await tx.update('primaHomeSites', t.id, { status: approve ? 'active' : 'refused', decidedBy: user.name, decidedById: user.id, decidedAt: now, decisionNote: note });
+        await tx.audit({ at: now, actor: user.name, companyId: t.companyId, action: approve ? 'primahome.site_approve' : 'primahome.site_refuse', entity: 'primahome_site', entityId: t.id, summary: `${t.siteCode} tie to Prima Home estate ${t.estateId} ${approve ? 'approved' : 'refused'}: ${note.slice(0, 200)}${approve ? '. IT adds the key scope next.' : ''}` });
+        return u;
+      });
+    }
+    if (op === 'screens') {
+      const site = await this.siteTaskWriter(user, siteId);
+      const t = tieOn(ties, siteId, today);
+      if (!t) throw new BadRequest('Prima Home screens need an approved tie that holds today.');
+      if (typeof input.on !== 'boolean') throw new BadRequest('on must be true or false');
+      if (t.screensOn === input.on) throw new BadRequest(input.on ? 'Prima Home screens are already on.' : 'Prima Home screens are already off.');
+      const reason = words(input.reason, 'Say why');
+      const entry = { on: input.on, by: user.name, byId: user.id, at: now, reason };
+      return this.store.transaction(async (tx) => {
+        const u = await tx.update('primaHomeSites', t.id, { screensOn: input.on as boolean, screensLog: [...t.screensLog, entry] });
+        await tx.audit({ at: now, actor: user.name, companyId: site.companyId, action: 'primahome.screens', entity: 'primahome_site', entityId: t.id, summary: `${site.code} Prima Home screens on the site device turned ${input.on ? 'on' : 'off'}: ${reason.slice(0, 200)}` });
+        return u;
+      });
+    }
+    if (op === 'end') {
+      const t = byId(input.id);
+      const writer = await this.canSetSiteTasks(user, siteId);
+      if (!writer && !this.primaHomeDecider(user, t.companyId)) throw new AccessDenied('view', '(the OM covering the site or the company manager ends a Prima Home tie)');
+      if (t.status !== 'active') throw new BadRequest('Only an approved tie that has not been ended can be ended.');
+      const until = typeof input.until === 'string' && isRealDate(input.until) ? input.until : '';
+      if (!until || until < today || until < addDays(t.from, -1)) throw new BadRequest('Give the last day of the tie, from today on.');
+      const reason = words(input.reason, 'Say why the tie ends (site changing hands, contract ended)');
+      return this.store.transaction(async (tx) => {
+        const u = await tx.update('primaHomeSites', t.id, { status: 'ended', until, endedBy: user.name, endedById: user.id, endedAt: now, endReason: reason });
+        await tx.audit({ at: now, actor: user.name, companyId: t.companyId, action: 'primahome.site_end', entity: 'primahome_site', entityId: t.id, summary: `${t.siteCode} tie to Prima Home estate ${t.estateId} ends after ${until}: ${reason.slice(0, 200)}. IT takes the key scope out.` });
+        return u;
+      });
+    }
+    if (op === 'keyRemoved') {
+      if (!this.primaHomeIt(user)) throw new AccessDenied('view', '(IT takes the key scope out)');
+      const t = byId(input.id);
+      if (t.status !== 'ended' || t.keyScopeRemovedAt) throw new BadRequest('Nothing to mark for this tie.');
+      return this.store.transaction(async (tx) => {
+        const u = await tx.update('primaHomeSites', t.id, { keyScopeRemovedAt: now, keyScopeRemovedBy: user.name });
+        await tx.audit({ at: now, actor: user.name, companyId: t.companyId, action: 'primahome.key_scope_removed', entity: 'primahome_site', entityId: t.id, summary: `Prima Home key scope for ${t.siteCode} (estate ${t.estateId}) taken out by IT` });
+        return u;
+      });
+    }
+    throw new BadRequest('Unknown Prima Home step.');
   }
 
   // ---------- Company head verification and the receipt wallet (Fauzan, 2 Nov 2026) ----------
@@ -70634,7 +73820,32 @@ export const GATE_FLAG_LABEL: Record<GateFlag, string> = {
   PLATE_TYPED: 'Plate typed, not scanned',
   FULL_ID_NOT_SEALED: 'Full ID not kept for the in-house server',
   SENT_LATER: 'Written offline, sent later',
+  NO_ID_RESIDENT_RECEIVED: 'No ID: the resident came to the gate and signed',
+  PEOPLE_COUNT_DIFFERS: 'Different number of people on the way out',
+  OVERSTAY: 'Stayed past the time allowed',
+  PASS_NAME_MISMATCH: 'Name on the pass differs from the ID',
+  PATTERN_FLAG: 'Visit pattern to check',
+  EMERGENCY_SERVICE: 'Police, Bomba or ambulance',
+  ID_ON_WATCH: 'ID on the watch list: CMS told',
 };
+export const GATE_REFUSAL_REASONS: GateRefusalReason[] = ['household_no', 'no_answer_estate_rule', 'no_id', 'id_face_mismatch', 'id_name_mismatch', 'pass_expired', 'pass_cancelled', 'pass_used_up', 'watch_list', 'other'];
+export const GATE_REFUSAL_LABEL: Record<GateRefusalReason, string> = {
+  household_no: 'The household said no',
+  no_answer_estate_rule: 'No answer, and the estate rule says no entry',
+  no_id: 'No ID',
+  id_face_mismatch: 'Face does not match the ID',
+  id_name_mismatch: 'Name does not match the ID',
+  pass_expired: 'Pass expired',
+  pass_cancelled: 'Pass cancelled',
+  pass_used_up: 'Pass already used',
+  watch_list: 'On the watch list',
+  other: 'Other',
+};
+/** How a gate photo is named to Prima Home (03): an opaque reference it turns into a 10-minute link through the feed. */
+export function photoRefOf(photoId: Id): string {
+  return `ps-photo:${photoId}`;
+}
+export const GATE_INSIDE_OUTCOMES: GateInsideCheck['outcome'][] = ['left_unseen', 'staying', 'not_found', 'unknown'];
 export const DISPATCH_LEVEL_LABEL: Record<DispatchLevel, string> = { instruction: 'Instruction', alert: 'Alert', urgent: 'Urgent' };
 export const DISPATCH_PROOF_LABEL: Record<DispatchProof, string> = { none: 'none', photo: 'photo', video: 'video', photo_or_video: 'photo or video' };
 export const DISPATCH_OUTCOME_LABEL: Record<DispatchOutcome, string> = { real: 'Real', nothing_found: 'Nothing found', done: 'Done', cancelled: 'Withdrawn' };
@@ -71583,4 +74794,9 @@ export function splitByGuards<T extends { guards: number }>(salary: number | nul
     if (amount != null) paid += amount;
     return { ...x, pct: Math.round(pct * 1000) / 10, amount };
   });
+}
+
+/** A parcel's record key (its intake id) from either of its ids. */
+function keyOfParcel(list: ParcelOnRecord[], id: string): string {
+  return parcelById(list, id)?.intakeId ?? id;
 }

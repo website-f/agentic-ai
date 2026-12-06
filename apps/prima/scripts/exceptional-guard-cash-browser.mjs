@@ -22,7 +22,7 @@ const input={version:1,batchId:'browser-batch',workbookRef:'Synthetic controlled
 const finance=ds.users.find(u=>u.financeTeam===ds.finStatus.find(f=>f.companyId===site.companyId).team&&u.financeRole==='leader').id;
 try {
  for(const width of [1440,390]) {
-  const page=await browser.newPage({viewport:{width:1440,height:1000}});await page.clock.setFixedTime(new Date(now));const errors=[];page.on('pageerror',e=>errors.push(e.message));let external=0;
+  const page=await browser.newPage({viewport:{width:1440,height:1000}}); (await import('./phone-tabs.cjs')).default(page);await page.clock.setFixedTime(new Date(now));const errors=[];page.on('pageerror',e=>errors.push(e.message));let external=0;
   await page.route('**/*',r=>{const u=new URL(r.request().url());if(u.origin===origin)return r.continue();if(u.origin!=='https://fonts.googleapis.com')external++;return r.abort();});
   const as=async(uid,doa=false)=>{
     await page.setViewportSize({width:1440,height:1000});await page.goto(origin);await page.evaluate(u=>{localStorage.setItem('prima-demo-user',u);localStorage.setItem('prima-demo-all-staff','1');},uid);await page.reload();

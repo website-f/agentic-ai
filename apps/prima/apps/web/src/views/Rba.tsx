@@ -263,7 +263,7 @@ function Committee({ b }: { b: RbaBoard }) {
               Save
             </button>
             <button className="btn btn-sm btn-ghost" onClick={() => setEdit(false)}>
-              Cancel
+              Close
             </button>
           </div>
         </div>

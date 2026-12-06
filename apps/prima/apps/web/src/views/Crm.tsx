@@ -934,7 +934,7 @@ function PeopleSection({ c }: { c: CrmClient }) {
               className="btn btn-ghost btn-sm"
               onClick={() => setAdding(false)}
             >
-              Cancel
+              Close
             </button>
           </div>
         </div>
@@ -1372,7 +1372,7 @@ function RequestsSection({ c }: { c: CrmClient }) {
               className="btn btn-ghost btn-sm"
               onClick={() => setAdding(false)}
             >
-              Cancel
+              Close
             </button>
           </div>
         </div>

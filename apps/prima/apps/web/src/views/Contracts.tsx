@@ -815,7 +815,7 @@ function MobLine({ row: r, item: i, works, manager }: { row: Row; item: Item; wo
               Save as done
             </button>
             <button className="btn btn-ghost btn-sm" onClick={close}>
-              Cancel
+              Close
             </button>
           </div>
         </div>
@@ -838,7 +838,7 @@ function MobLine({ row: r, item: i, works, manager }: { row: Row; item: Item; wo
               Open again
             </button>
             <button className="btn btn-ghost btn-sm" onClick={close}>
-              Cancel
+              Close
             </button>
           </div>
         </div>
@@ -867,7 +867,7 @@ function MobLine({ row: r, item: i, works, manager }: { row: Row; item: Item; wo
               Accept
             </button>
             <button className="btn btn-ghost btn-sm" onClick={close}>
-              Cancel
+              Close
             </button>
           </div>
         </div>
@@ -2023,7 +2023,7 @@ function CmsServicePanel({ row: r, manager }: { row: Row; manager: boolean }) {
               Save signed scope
             </button>
             <button className="btn btn-ghost btn-sm" onClick={() => setEditing(false)}>
-              Cancel
+              Close
             </button>
           </div>
         </div>

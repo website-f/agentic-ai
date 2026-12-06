@@ -801,7 +801,7 @@ function MeetingDrawer({ r, people, onClose }: { r: Row; people: StaffPick[]; on
         )}
         {r.canChange && mode === 'view' && (
           <div className="ld-actions">
-            <button className="btn btn-sm" onClick={() => setMode('cancel')}>
+            <button data-no-confirm="" className="btn btn-sm" onClick={() => setMode('cancel')}>
               Cancel the meeting
             </button>
             <button className="btn btn-sm" onClick={() => setMode('change')}>
@@ -889,7 +889,7 @@ function CancelMeeting({ r, onDone }: { r: Row; onDone: () => void }) {
           Keep the meeting
         </button>
         <button
-          className="btn btn-sm btn-primary"
+          className="btn btn-sm btn-danger"
           disabled={act.busy || why.trim().length < 5}
           onClick={() =>
             act

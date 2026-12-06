@@ -227,7 +227,7 @@ function OppRow({
               className="btn btn-ghost btn-sm"
               onClick={() => setPick(false)}
             >
-              Cancel
+              Close
             </button>
           </div>
         </div>
@@ -330,7 +330,7 @@ function PassForm({ id, companyId }: { id: string; companyId: string }) {
           Send answer
         </button>
         <button className="btn btn-ghost btn-sm" onClick={() => setOpen(false)}>
-          Cancel
+          Close
         </button>
       </div>
     </div>
@@ -438,7 +438,7 @@ function FactsForm({ id, f }: { id: string; f: Facts | null }) {
           Save facts
         </button>
         <button className="btn btn-ghost btn-sm" onClick={() => setOpen(false)}>
-          Cancel
+          Close
         </button>
       </div>
     </div>
@@ -547,7 +547,7 @@ function BriefPanel({ r, doa, guide }: { r: Opp; doa: boolean; guide: TenderOppo
               Read the papers
             </button>
             <button className="btn btn-ghost btn-sm" onClick={() => setAdding(false)}>
-              Cancel
+              Close
             </button>
           </div>
         </div>
@@ -1015,7 +1015,7 @@ function SourceRow({
               Save pages
             </button>
             <button className="btn btn-ghost btn-sm" onClick={() => setEditing(false)}>
-              Cancel
+              Close
             </button>
           </div>
         </div>
@@ -1128,7 +1128,7 @@ function WatchPanel({
             className="btn btn-ghost btn-sm"
             onClick={() => setAllowing(false)}
           >
-            Cancel
+            Close
           </button>
         </div>
       )}
@@ -1275,7 +1275,7 @@ function FindRow({
             Record
           </button>
           <button className="btn btn-ghost btn-sm" onClick={() => setMode("")}>
-            Cancel
+            Close
           </button>
         </div>
       )}
@@ -1313,7 +1313,7 @@ function FindRow({
             Drop it
           </button>
           <button className="btn btn-ghost btn-sm" onClick={() => setMode("")}>
-            Cancel
+            Close
           </button>
         </div>
       )}

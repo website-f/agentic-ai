@@ -30,6 +30,8 @@ import { OfflineController } from './offline.controller';
 // Agentic Office: office sign-in/hosting routes, staff check-in by place and the InfoTech attendance PDF reports.
 import { CheckinController } from './checkin.controller';
 import { AttendanceReportsController, AttendanceUploads } from './attendance-reports.controller';
+import { PRIMAHOME_CONTROLLERS } from './primahome-link.controller';
+import { PrimaHomeSender } from './primahome-sender';
 
 const jobEmail = jobEmailRuntimeModule();
 const teamsEvidence=teamsEvidenceModule();
@@ -38,7 +40,7 @@ const usage = usageModule();
 const m365 = m365ConnectionsModule();
 
 @Module({
-  controllers: [HealthController, AttendanceReportsController, AuthController, CheckinController, OfficeController, AppController, JaFeedController, DoorFeedController, PlannerFeedController, AnalyticsFeedController, InhouseFeedController, ConnectionsController, ItExtractionController, ItImportReviewController, ...jobEmail.controllers, ...teamsEvidence.controllers, OfflineController, ...SPECIAL_OPS_CONTROLLERS, ...WHATSAPP_CONTROLLERS, OrgHealthController, OrgController, ...m365.controllers, ShareController, StaffDirectoryController, CleaningController, RosterController, ...alerts.controllers, DraftHelpController, KeyInController, QuoteSheetController, GuardPhoneOpenController, GuardPhoneController, SiteDeviceOpenController, SiteDeviceController, ViewAsController, ...usage.controllers],
-  providers: [Db, { provide: SharePointConnections, useFactory: () => new SharePointConnections() }, { provide: AttendanceUploads, useFactory: () => new AttendanceUploads() }, ...jobEmail.providers, ...teamsEvidence.providers, WhatsAppRunner, TenderWatcherRunner, TeamsApprovalsRunner, AutoReportsRunner, PlannerSyncRunner, ...m365.providers, ...alerts.providers, ...usage.providers],
+  controllers: [HealthController, AttendanceReportsController, AuthController, CheckinController, OfficeController, AppController, JaFeedController, DoorFeedController, PlannerFeedController, AnalyticsFeedController, InhouseFeedController, ConnectionsController, ItExtractionController, ItImportReviewController, ...jobEmail.controllers, ...teamsEvidence.controllers, OfflineController, ...SPECIAL_OPS_CONTROLLERS, ...WHATSAPP_CONTROLLERS, OrgHealthController, OrgController, ...m365.controllers, ShareController, StaffDirectoryController, CleaningController, RosterController, ...alerts.controllers, DraftHelpController, KeyInController, QuoteSheetController, GuardPhoneOpenController, GuardPhoneController, SiteDeviceOpenController, SiteDeviceController, ViewAsController, ...PRIMAHOME_CONTROLLERS, ...usage.controllers],
+  providers: [Db, { provide: SharePointConnections, useFactory: () => new SharePointConnections() }, { provide: AttendanceUploads, useFactory: () => new AttendanceUploads() }, ...jobEmail.providers, ...teamsEvidence.providers, WhatsAppRunner, TenderWatcherRunner, TeamsApprovalsRunner, AutoReportsRunner, PlannerSyncRunner, PrimaHomeSender, ...m365.providers, ...alerts.providers, ...usage.providers],
 })
 export class AppModule {}

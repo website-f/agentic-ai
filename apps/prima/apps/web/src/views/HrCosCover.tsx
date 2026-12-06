@@ -123,7 +123,7 @@ function CoverRow({ it, canSet }: { it: CosCoverView['items'][number]; canSet: b
                 Save
               </button>
               <button className="btn btn-ghost btn-sm" onClick={() => setOpen(false)}>
-                Cancel
+                Close
               </button>
             </div>
           </td>

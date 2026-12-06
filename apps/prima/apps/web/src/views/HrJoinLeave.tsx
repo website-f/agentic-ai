@@ -466,7 +466,7 @@ export function VacanciesPanel() {
                 Send to the CEO
               </button>
               <button className="btn btn-sm btn-ghost" onClick={() => setRaising(false)}>
-                Cancel
+                Close
               </button>
             </div>
           </div>
@@ -503,7 +503,7 @@ export function VacanciesPanel() {
                           Approve
                         </button>
                         <button className="btn btn-sm btn-decide-no" disabled={act.busy || !(note[r.id] ?? "").trim()} onClick={() => step(r.id, "ceo_refuse", "Refused.")}>
-                          Refuse
+                          Reject
                         </button>
                       </>
                     )}
@@ -780,7 +780,7 @@ function JobPost({
               Save my wording
             </button>
             <button className="btn btn-sm" onClick={() => setEditing(false)}>
-              Cancel
+              Close
             </button>
           </div>
         </div>
@@ -939,7 +939,7 @@ function CompanyJobPagesCard({ pages, installed, onDone }: { pages: Vacancies["j
                 >
                   Save pages
                 </button>
-                <button className="btn btn-sm" onClick={() => setOpen(null)}>Cancel</button>
+                <button className="btn btn-sm" onClick={() => setOpen(null)}>Close</button>
               </div>
             </div>
           )}

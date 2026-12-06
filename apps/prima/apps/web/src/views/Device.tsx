@@ -16,6 +16,12 @@ import { Card, Empty } from '../kit';
 import '../styles/ops.css';
 import { DeviceDispatch, DeviceInbox } from './SiteDispatch';
 import { DutyHome, GateInForm, GateOutForm, PaperLogForm, PostLogForm, TaskDoForm } from './DutyDevice';
+import { HomeEmergencyForm, HomeGateStart, HomeInsideCheckForm, HomeRefuseForm, type HomeDraft } from './PrimaHomeGate';
+import { HomeParcelDesk, type ParcelMode } from './PrimaHomeParcels';
+import { HomeEstateDesk, type EstateMode } from './PrimaHomeEstate';
+import { DuressPinForm, HomePanicSteps } from './PrimaHomePanic';
+import type { HomeGateHeld } from '../duty/offline';
+import type { GateRefusalReason, GateVisitKind } from '@prima/core';
 
 type Mode = 'home' | 'in' | 'out' | 'scan' | 'report' | 'leave' | 'items';
 type FaceTest = 'match' | 'nomatch' | 'photo';
@@ -131,7 +137,21 @@ export function Device() {
   const site = useLoad(() => api.site(siteId), [siteId]);
   const [mode, setMode] = useState<Mode>('home');
   const [dispatchId, setDispatchId] = useState<string | null>(null);
-  const [duty, setDuty] = useState<{ view: 'gate' | 'log' | 'paper' } | { view: 'out'; id: string; label: string } | { view: 'task'; task: Parameters<typeof TaskDoForm>[0]['task'] } | null>(null);
+  const [duty, setDuty] = useState<
+    | { view: 'gate' | 'log' | 'paper' }
+    | { view: 'out'; id: string; label: string; home?: { entry: HomeGateHeld['stillInside'][number]; held: HomeGateHeld } }
+    | { view: 'task'; task: Parameters<typeof TaskDoForm>[0]['task'] }
+    | { view: 'homeStart'; kind: GateVisitKind; held: HomeGateHeld; offline: boolean }
+    | { view: 'homeIn'; draft: HomeDraft }
+    | { view: 'homeRefuse'; draft: HomeDraft; reason: GateRefusalReason; visitor?: Parameters<typeof HomeRefuseForm>[0]['visitor']; requestId?: string | null }
+    | { view: 'homeEmergency'; held: HomeGateHeld }
+    | { view: 'homeCheck'; entry: HomeGateHeld['stillInside'][number] }
+    | { view: 'homeParcel'; mode: ParcelMode; held: HomeGateHeld }
+    | { view: 'homeEstate'; mode: EstateMode; held: HomeGateHeld }
+    | { view: 'homePanic'; panic: HomeGateHeld['panics'][number] }
+    | { view: 'homeDuress' }
+    | null
+  >(null);
   const [now, setNow] = useState(() => new Date());
   useEffect(() => {
     const t = setInterval(() => setNow(new Date()), 10_000);
@@ -171,11 +191,42 @@ export function Device() {
         {!dispatchId && duty?.view === 'log' && <PostLogForm site={s} onDone={() => setDuty(null)} />}
         {!dispatchId && duty?.view === 'paper' && <PaperLogForm site={s} onDone={() => setDuty(null)} />}
         {!dispatchId && duty?.view === 'task' && <TaskDoForm site={s} task={duty.task} onDone={() => setDuty(null)} />}
-        {!dispatchId && duty?.view === 'out' && <GateOutForm id={duty.id} label={duty.label} onDone={() => setDuty(null)} />}
+        {!dispatchId && duty?.view === 'out' && <GateOutForm id={duty.id} label={duty.label} home={duty.home} onDone={() => setDuty(null)} />}
+        {!dispatchId && duty?.view === 'homeStart' && (
+          <HomeGateStart
+            kind={duty.kind}
+            held={duty.held}
+            offline={duty.offline}
+            onGo={(draft) => setDuty({ view: 'homeIn', draft })}
+            onRefuse={(draft, reason) => setDuty({ view: 'homeRefuse', draft, reason })}
+            onBack={() => setDuty(null)}
+          />
+        )}
+        {!dispatchId && duty?.view === 'homeIn' && (
+          <GateInForm site={s} home={duty.draft} onRefuse={(reason, visitor, requestId) => setDuty({ view: 'homeRefuse', draft: duty.draft, reason, visitor, requestId })} onDone={() => setDuty(null)} />
+        )}
+        {!dispatchId && duty?.view === 'homeRefuse' && <HomeRefuseForm draft={duty.draft} reason={duty.reason} visitor={duty.visitor} requestId={duty.requestId} onDone={() => setDuty(null)} />}
+        {!dispatchId && duty?.view === 'homeEmergency' && <HomeEmergencyForm held={duty.held} onDone={() => setDuty(null)} />}
+        {!dispatchId && duty?.view === 'homeCheck' && <HomeInsideCheckForm entry={duty.entry} onDone={() => setDuty(null)} />}
+        {!dispatchId && duty?.view === 'homeParcel' && <HomeParcelDesk mode={duty.mode} held={duty.held} onDone={() => setDuty(null)} />}
+        {!dispatchId && duty?.view === 'homeEstate' && <HomeEstateDesk mode={duty.mode} held={duty.held} site={s} onDone={() => setDuty(null)} />}
+        {!dispatchId && duty?.view === 'homePanic' && <HomePanicSteps panic={duty.panic} site={s} onDone={() => setDuty(null)} />}
+        {!dispatchId && duty?.view === 'homeDuress' && <DuressPinForm onDone={() => setDuty(null)} />}
         {!dispatchId && !duty && mode === 'home' && (
           <>
             {/* One-stop guard duty device (Fauzan, 6 Nov 2026): gate and post log first. */}
-            <DutyHome site={s} onGate={() => setDuty({ view: 'gate' })} onLog={() => setDuty({ view: 'log' })} onPaper={() => setDuty({ view: 'paper' })} onTask={(task) => setDuty({ view: 'task', task })} onOut={(id, label) => setDuty({ view: 'out', id, label })} />
+            <DutyHome site={s} onGate={() => setDuty({ view: 'gate' })} onLog={() => setDuty({ view: 'log' })} onPaper={() => setDuty({ view: 'paper' })} onTask={(task) => setDuty({ view: 'task', task })} onOut={(id, label) => setDuty({ view: 'out', id, label })}
+              onHome={{
+                start: (kind, held, offline) => setDuty({ view: 'homeStart', kind, held, offline }),
+                emergency: (held) => setDuty({ view: 'homeEmergency', held }),
+                out: (entry, held) => setDuty({ view: 'out', id: entry.id, label: entry.visitorName ?? entry.plate ?? entry.ref, home: { entry, held } }),
+                check: (entry) => setDuty({ view: 'homeCheck', entry }),
+                parcel: (mode, held) => setDuty({ view: 'homeParcel', mode, held }),
+                estate: (mode, held) => setDuty({ view: 'homeEstate', mode, held }),
+                panic: (panic) => setDuty({ view: 'homePanic', panic }),
+                duress: () => setDuty({ view: 'homeDuress' }),
+              }}
+            />
             <div className="dv-actions">
               <button className="dv-action" data-primary="true" onClick={() => setMode('in')}>
                 <span className="dv-action-icon" aria-hidden="true">
@@ -283,7 +334,7 @@ function Sos({ siteId, companyId }: { siteId: string; companyId: string }) {
           Send SOS
         </button>
         <button className="btn" onClick={() => setConfirm(false)}>
-          Cancel
+          Close
         </button>
       </div>
       <ErrorNotice error={act.error} />

@@ -249,7 +249,7 @@ function AutoReportDetail({ id }: { id: string }) {
                     Save note
                   </button>
                   <button className="btn btn-sm" onClick={() => setEditing(null)}>
-                    Cancel
+                    Close
                   </button>
                 </div>
               </div>

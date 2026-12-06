@@ -467,7 +467,7 @@ function RequirementForm({ data }: { data: QmsBoard }) {
           Save requirement
         </button>
         <button className="btn btn-sm" onClick={() => setOpen(false)}>
-          Cancel
+          Close
         </button>
       </div>
       <ErrorNotice error={act.error} />

@@ -387,7 +387,7 @@ function MemoBody({ m }: { m: Memo }) {
           <button className="btn btn-sm" disabled={act.busy || !m.notReadCount} onClick={() => act.run(() => api.remindMemo(m.id), 'Reminder recorded.')}>
             Remind those who have not read
           </button>
-          <button className="btn btn-sm" onClick={() => setWithdraw(!withdraw)}>
+          <button data-no-confirm="" className="btn btn-sm" onClick={() => setWithdraw(!withdraw)}>
             Withdraw
           </button>
         </div>
@@ -402,7 +402,7 @@ function MemoBody({ m }: { m: Memo }) {
             onChange={(e) => setWhy(e.target.value)}
           /></Named>
           <button
-            className="btn btn-sm btn-primary"
+            className="btn btn-sm btn-danger"
             disabled={act.busy || why.trim().length < 5}
             onClick={() =>
               act

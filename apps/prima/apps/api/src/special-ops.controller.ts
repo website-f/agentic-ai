@@ -2,7 +2,7 @@
 // department PRs do not collide in controllers.ts. Every route runs as the signed-in person through Db.asUser, so
 // row-level security and the service's own checks both apply. The three system feeds (CMS app, vehicle trackers, the
 // Asset Management developer system) use signed calls like the JA feed, each with its own key and signing secret.
-import { BadRequestException, Body, CanActivate, Controller, ExecutionContext, Get, Injectable, Param, Post, Query, UnauthorizedException, UseGuards } from '@nestjs/common';
+import { BadRequestException, Body, CanActivate, Controller, ExecutionContext, Get, HttpCode, Injectable, Param, Post, Query, UnauthorizedException, UseGuards } from '@nestjs/common';
 import { TradingOff, type ArmsRequest, type AmAsset, type SupplierPaper } from '@prima/core';
 import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
 import type { Request } from 'express';
@@ -598,6 +598,30 @@ export class CmsFeedController {
   @Post('directory')
   directory() {
     return this.db.asUser(process.env.CMS_FEED_USER_ID ?? 'u-cms-link', (svc, u) => svc.cmsDirectory(u));
+  }
+
+  /**
+   * docs/prima-home/11: one part of a camera clip a CMS operator exported for Prima Home (at most 1 MB of bytes as
+   * base64, under the 3 MB body limit). The operator's name comes in exportedBy and stays in Prima Secure.
+   */
+  @Post('clips')
+  @HttpCode(200)
+  clipPart(@Body() body: Record<string, unknown>) {
+    return this.db.asUser(process.env.CMS_FEED_USER_ID ?? 'u-cms-link', (svc, u) => svc.cmsClipPart(u, body, String(body?.exportedBy ?? '')));
+  }
+
+  /** 11: the operator answers a Prima Home clip request with no clip, and why. */
+  @Post('clip-none')
+  @HttpCode(200)
+  clipNone(@Body() body: Record<string, unknown>) {
+    return this.db.asUser(process.env.CMS_FEED_USER_ID ?? 'u-cms-link', (svc, u) => svc.cmsClipNone(u, body, String(body?.exportedBy ?? '')));
+  }
+
+  /** 11: Prima Home's clip requests still to answer (a signed POST, the body can be {}). */
+  @Post('clip-requests')
+  @HttpCode(200)
+  clipRequests() {
+    return this.db.asUser(process.env.CMS_FEED_USER_ID ?? 'u-cms-link', (svc, u) => svc.cmsClipRequests(u));
   }
 }
 

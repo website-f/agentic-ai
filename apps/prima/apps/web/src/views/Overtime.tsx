@@ -46,7 +46,7 @@ function DecideLine({ c }: { c: Claim }) {
               Approve
             </button>
             <button className="btn btn-sm btn-decide-no" disabled={act.busy || !note.trim()} onClick={() => act.run(() => api.decideOtClaim(c.id, false, note), 'Overtime refused.')}>
-              Refuse
+              Reject
             </button>
           </div>
           <ErrorNotice error={act.error} />

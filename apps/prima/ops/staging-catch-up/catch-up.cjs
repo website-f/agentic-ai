@@ -285,5 +285,5 @@ async function run(args = process.argv.slice(2), env = process.env, deps = defau
   return result;
 }
 
-module.exports = { run, parseTarget, offList, body, handover, close, Refusal, HOST, ADMIN, OWNER, CONFIRM };
+module.exports = { run, parseTarget, offList, body, handover, close, base, release, offListRun, connect, defaults, Refusal, HOST, ADMIN, OWNER, CONFIRM, DATABASE };
 if (require.main === module) run().then((r) => { if (r.status !== 'done' && r.status !== 'plan_only') process.exitCode = 1; });

@@ -120,7 +120,7 @@ function ManualEditor({kind,board,onClose,prefill}:{kind:ManualKind;board:Board;
           <Select label="Related existing IT job (optional)" value={form.jobId??''} onChange={v=>put('jobId',v)} items={(board.jobs??[]).map(j=>({id:j.id,name:j.title}))} optional/>
         </>}
         {(kind==='system'||kind==='guidance')&&field('Record note / setup needed','note','text',true)}
-        <div className="row it-actions"><button type="submit" className="btn btn-primary">Save manual record</button><button type="button" className="btn" onClick={onClose}>Cancel</button></div>
+        <div className="row it-actions"><button type="submit" className="btn btn-primary">Save manual record</button><button type="button" className="btn" onClick={onClose}>Close</button></div>
       </fieldset>
       {blocked&&<p className="small">A submitted request cannot be cancelled by closing this form. Its recovery identity is preserved if you leave or reload.</p>}
     </form>}
@@ -141,7 +141,7 @@ function GuidanceUpdate({record,board,check,defaultCheck,onClose}:{record:Guidan
       <label className="field">Evidence reference / what was inspected<input required maxLength={500} value={evidence} onChange={e=>setEvidence(e.target.value)}/></label>
       <label className="field">Work / review note<input required maxLength={500} value={note} onChange={e=>setNote(e.target.value)}/></label>
       <label className="field">Next review date<input type="date" value={nextReviewOn} onChange={e=>setNextReviewOn(e.target.value)}/></label>
-      <div className="row it-actions"><button type="submit" className="btn btn-primary">Save manual evidence</button><button type="button" className="btn" onClick={onClose}>Cancel</button></div>
+      <div className="row it-actions"><button type="submit" className="btn btn-primary">Save manual evidence</button><button type="button" className="btn" onClick={onClose}>Close</button></div>
     </fieldset>}
   </form>;
 }

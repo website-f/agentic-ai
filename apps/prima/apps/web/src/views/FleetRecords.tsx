@@ -314,7 +314,7 @@ function AddRecord({ kind, board, onDone, vehicleId: fixed }: { kind: Exclude<Ki
           Save with proof
         </button>
         <button className="btn btn-sm" onClick={() => setShow(false)}>
-          Cancel
+          Close
         </button>
       </div>
       <ErrorNotice error={act.error} />

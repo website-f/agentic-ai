@@ -333,7 +333,7 @@ function RowItem({ r, onEdit, reload, today, kind }: { r: Row; onEdit: () => voi
             Save
           </button>
           <button className="btn btn-sm" onClick={() => setMode(null)}>
-            Cancel
+            Close
           </button>
         </div>
       )}
@@ -524,7 +524,7 @@ function Form({ b, row, preset, onDone, onCancel }: { b: Board; row: Row | null;
             Save
           </button>
           <button className="btn btn-sm" onClick={onCancel}>
-            Cancel
+            Close
           </button>
         </div>
       </div>
@@ -613,7 +613,7 @@ function KindForm({ k, onDone, onCancel }: { k: Board['kinds'][number] | null; o
           Save kind
         </button>
         <button className="btn btn-sm" onClick={onCancel}>
-          Cancel
+          Close
         </button>
       </div>
     </div>

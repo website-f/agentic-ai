@@ -1,5 +1,5 @@
 import { Help } from './help';
-import { Suspense, lazy, useState, type RefObject } from 'react';
+import { Suspense, lazy, useEffect, useState, type RefObject } from 'react';
 import {
   EXPORT_RULE,
   EXPORT_SENSITIVITY_LABELS,
@@ -132,6 +132,8 @@ export function ScreenTools({ screen, label, contentRef }: { screen: string; lab
   // Guards and site devices keep their short phone screens; integrations have no screens.
   if (!tools || tools.none || me.user.integration || me.user.role === 'guard' || me.user.role === 'site_device') return null;
   const show = (tool: Tool) => setOpen({ tool, tab: openTabName(contentRef.current) });
+  // Upstream's button research change 1 (5 Dec 2026) put these tools behind one ? and a ••• menu. The office keeps them
+  // as visible buttons (P176, Fitri: "i cant see the button to add existing data"; the screen guides point at them).
   return (
     <div className="screen-tools" data-screen-tools="" role="toolbar" aria-label={tr({ ms: 'Alat skrin', en: 'Screen tools' })}>
       {(['guide', 'upload', 'keyin', 'remove', 'download'] as const).map((t) => (
@@ -241,6 +243,13 @@ function RemovePanel({ screen, tr, contentRef, onClose }: { screen: string; tr: 
   const act = useAction();
   const [pick, setPick] = useState<{ kind: string; id: string; label: string; back: boolean } | null>(null);
   const [reason, setReason] = useState('');
+  // Button research change 6 (5 Dec 2026): a record just taken out can be put back with one tap for 8 seconds.
+  const [undo, setUndo] = useState<{ kind: string; id: string; label: string; reason: string } | null>(null);
+  useEffect(() => {
+    if (!undo) return;
+    const t = window.setTimeout(() => setUndo(null), 8000);
+    return () => window.clearTimeout(t);
+  }, [undo]);
   const min = data?.reasonMinChars ?? 10;
   const folder = SCREEN_TOOLS[screen]?.folder;
   const myFiles = ((files.data && 'files' in files.data ? files.data.files : []) as { id: string; title?: string | null; fileName: string; folder: string; status: string; mayEdit: boolean }[]).filter(
@@ -253,16 +262,32 @@ function RemovePanel({ screen, tr, contentRef, onClose }: { screen: string; tr: 
       pick.back ? tr({ ms: 'Dikembalikan.', en: 'Put back.' }) : tr({ ms: 'Dikeluarkan. Ia kekal dalam rekod.', en: 'Taken out. It stays on record.' }),
     );
     if (done !== undefined) {
+      if (pick.kind !== 'file' && !pick.back) setUndo({ kind: pick.kind, id: pick.id, label: pick.label, reason });
       setPick(null);
       setReason('');
       reload();
       files.reload();
     }
   };
+  const putBack = async () => {
+    if (!undo) return;
+    const u = undo;
+    setUndo(null);
+    const done = await act.run(() => api.restoreRecord(u.kind, u.id, `Undone straight after taking out: ${u.reason}`), tr({ ms: 'Dikembalikan.', en: 'Put back.' }));
+    if (done !== undefined) reload();
+  };
   const groups = data?.groups ?? [];
   const anything = own.length || groups.some((g) => g.rows.length || g.removed.length || g.why) || myFiles.length;
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }} data-remove-panel="">
+      {undo && (
+        <div className="undo-bar" role="status" data-undo-bar="">
+          <span>{tr({ ms: `Dikeluarkan: ${undo.label}`, en: `Taken out: ${undo.label}` })}</span>
+          <button type="button" data-undo="" onClick={() => void putBack()}>
+            {tr({ ms: 'Buat asal', en: 'Undo' })}
+          </button>
+        </div>
+      )}
       <Help className="muted small">
         {tr({
           ms: 'Rekod yang tersalah masuk dikeluarkan dari senarai dengan sebab. Ia tidak dihapuskan: siapa, bila dan kenapa kekal dalam jejak audit, dan ia boleh dikembalikan. Rekod yang digunakan di tempat lain, atau kerja yang sudah diluluskan, dibayar atau ditandatangani, diubah atau dibatalkan melalui langkahnya sendiri.',

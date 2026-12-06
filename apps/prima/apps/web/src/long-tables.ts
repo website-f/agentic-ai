@@ -56,6 +56,7 @@ function label(t: HTMLTableElement) {
   }
   const sig = hs.join("|");
   if (t.dataset.cards !== "1") t.dataset.cards = "1";
+  tappable(t);
   const fresh = t.dataset.cols !== sig;
   if (fresh) t.dataset.cols = sig;
   for (const r of rows(t)) {
@@ -67,6 +68,31 @@ function label(t: HTMLTableElement) {
         if (c.getAttribute("data-label") !== want)
           c.setAttribute("data-label", want);
       }
+    });
+  }
+}
+
+/** Button research change 8 (5 Dec 2026): a card row with one Open button opens with a tap anywhere on the row. */
+const OPEN_WORDS = /^(open|view|lihat|buka|details|butiran|see|semak)\b/i;
+function tappable(t: HTMLTableElement) {
+  for (const r of rows(t)) {
+    const btns = Array.from(r.querySelectorAll<HTMLButtonElement>("button"));
+    const open = btns.filter((b) => OPEN_WORDS.test((b.textContent ?? "").trim()));
+    if (open.length !== 1) {
+      if (r.dataset.tap) delete r.dataset.tap;
+      continue;
+    }
+    const b = open[0];
+    if (r.dataset.tap !== "1") r.dataset.tap = "1";
+    if (b.dataset.tapOpen !== "1") b.dataset.tapOpen = "1";
+    if (r.dataset.tapBound === "1") continue;
+    r.dataset.tapBound = "1";
+    r.addEventListener("click", (e) => {
+      if (r.dataset.tap !== "1") return;
+      const target = e.target as Element;
+      if (target.closest("button, a, input, select, textarea, label, summary")) return;
+      const own = r.querySelector<HTMLButtonElement>('button[data-tap-open="1"]');
+      if (own && !own.disabled) own.click();
     });
   }
 }

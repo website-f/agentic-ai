@@ -644,7 +644,7 @@ function EditReturned({ c, p, onDone, onCancel }: { c: Co; p: Pay; onDone: () =>
           Save and resubmit
         </button>
         <button className="btn btn-sm" onClick={onCancel}>
-          Cancel
+          Close
         </button>
       </div>
     </section>
@@ -1205,7 +1205,7 @@ function CloseDrawer({ c, period, onClose }: { c: Co; period: string; onClose: (
                 disabled={act.busy || comment.trim().length < 10}
                 onClick={() => run('return', { comment }, 'Returned to the team.')}
               >
-                Return
+                Send back
               </button>
             )}
             {may.includes('reopen') && (

@@ -6,6 +6,7 @@
 # They are fixed here so that no workflow can work out a different name and create a second copy of anything.
 # Only staging names are accepted: nothing here can point a workflow at production.
 set -euo pipefail
+[ "${PRIMA_STAGE:-staging}" = staging ] || { echo "Refused: PRIMA_STAGE is ${PRIMA_STAGE}. This script is for staging only; use the infra/production-* scripts." >&2; exit 2; }
 file=${STAGING_ENV_FILE:-infra/staging.env}
 [ -f "$file" ] || { echo "::error::$file is missing. Copy infra/staging.env.example to it and fill in the IDs."; exit 1; }
 declare -A v

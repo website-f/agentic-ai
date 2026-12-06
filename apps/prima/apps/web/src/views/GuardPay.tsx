@@ -202,7 +202,7 @@ function Preparers({ e }: { e: GuardPayBoard["employers"][number] }) {
               Save
             </button>
             <button className="btn btn-ghost btn-sm" onClick={() => setEditing(false)}>
-              Cancel
+              Close
             </button>
           </div>
         </div>
@@ -1299,7 +1299,7 @@ function PayOut({ data, onChanged }: { data: GuardPayRunView; onChanged: () => v
                         Give cash
                       </button>
                       <button className="btn btn-sm btn-decide-no" disabled={act.busy || (reason[c.personId] ?? "").trim().length < 3} onClick={() => go(c.personId, "decide", false)}>
-                        Refuse
+                        Reject
                       </button>
                     </div>
                   )}

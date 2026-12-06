@@ -14,7 +14,7 @@ const OLD = Buffer.from('INVOIS (mock)\nNo: INV-2014-001\n');
   for (const viewport of [{ width: 1280, height: 900 }, { width: 390, height: 844 }]) {
     console.log(`\n== viewport ${viewport.width}px ==`);
     const ctx = await b.newContext({ viewport, deviceScaleFactor: 2 });
-    const p = await ctx.newPage();
+    const p = await ctx.newPage(); require('./phone-tabs.cjs')(p);
     const errors = []; p.on('pageerror', (e) => errors.push(e.message));
     await p.addInitScript(() => { try { if (!sessionStorage.getItem('uat-init')) { localStorage.clear(); localStorage.setItem('prima.lang', 'en'); sessionStorage.setItem('uat-init', '1'); } } catch {} });
     await p.goto(BASE + '/');

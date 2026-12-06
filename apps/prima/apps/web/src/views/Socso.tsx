@@ -445,7 +445,7 @@ function LindungChoice({ personId, s }: { personId: string; s: GuardProfile['soc
               Save
             </button>
             <button className="btn btn-sm" onClick={() => setEditing(false)}>
-              Cancel
+              Close
             </button>
           </div>
           <ErrorNotice error={act.error} />
@@ -953,7 +953,7 @@ function PaperRow({
                 Save
               </button>
               <button className="btn btn-sm" onClick={() => setMode(null)}>
-                Cancel
+                Close
               </button>
             </div>
           </div>
@@ -983,7 +983,7 @@ function PaperRow({
                 Save
               </button>
               <button className="btn btn-sm" onClick={() => setMode(null)}>
-                Cancel
+                Close
               </button>
             </div>
           </div>
@@ -1214,7 +1214,7 @@ function RehabPanel({ d }: { d: SocsoClaimDetail }) {
                 Save
               </button>
               <button className="btn btn-sm" onClick={() => setEdit(false)}>
-                Cancel
+                Close
               </button>
             </div>
           </div>
@@ -1283,7 +1283,7 @@ function RehabPanel({ d }: { d: SocsoClaimDetail }) {
                             Save
                           </button>
                           <button className="btn btn-sm" onClick={() => setClearing(null)}>
-                            Cancel
+                            Close
                           </button>
                         </div>
                       </div>

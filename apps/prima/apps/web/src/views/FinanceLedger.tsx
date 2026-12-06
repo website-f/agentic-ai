@@ -277,13 +277,13 @@ function StatementTests({ l, co, me, reviewer }: { l: L; co: Co; me: string; rev
                 value={s.doc}
                 onChange={(e) => setSch(sch.map((x, j) => (j === i ? { ...x, doc: e.target.value } : x)))}
               /></Named>
-              <button className="btn ghost" onClick={() => setSch(sch.filter((_, j) => j !== i))}>
+              <button className="btn btn-ghost" onClick={() => setSch(sch.filter((_, j) => j !== i))}>
                 Remove
               </button>
             </div>
           ))}
           <button
-            className="btn ghost fin-self-start"
+            className="btn btn-ghost fin-self-start"
             onClick={() => setSch([...sch, { kind: 'payroll_deductions', gl: '', schedule: '', doc: '' }])}
           >
             Add a schedule
@@ -293,7 +293,7 @@ function StatementTests({ l, co, me, reviewer }: { l: L; co: Co; me: string; rev
           <span>Note (optional)</span>
           <input className="input" aria-label="Figures note" value={g('note')} onChange={(e) => setF({ ...f, note: e.target.value })} />
         </label>
-        <button className="btn primary fin-mt" disabled={act.busy} onClick={save}>
+        <button className="btn btn-primary fin-mt" disabled={act.busy} onClick={save}>
           Save figures
         </button>
       </details>
@@ -352,7 +352,7 @@ function ChartOfAccounts({ l, co, lead }: { l: L; co: Co; lead: boolean }) {
                 onChange={(e) => setComment(e.target.value)}
               /></Named>
               <button
-                className="btn primary btn-decide-yes"
+                className="btn btn-primary btn-decide-yes"
                 disabled={act.busy || p.gaps.length > 0}
                 onClick={() => act.run(() => api.finControlAction(co.companyId, 'coa', 'approve', { version: p.version, comment }), 'Mapping approved.')}
               >
@@ -363,7 +363,7 @@ function ChartOfAccounts({ l, co, lead }: { l: L; co: Co; lead: boolean }) {
                 disabled={act.busy}
                 onClick={() => act.run(() => api.finControlAction(co.companyId, 'coa', 'return', { version: p.version, comment }), 'Mapping returned.')}
               >
-                Return
+                Send back
               </button>
             </div>
           )}
@@ -400,7 +400,7 @@ function ChartOfAccounts({ l, co, lead }: { l: L; co: Co; lead: boolean }) {
               <textarea className="input" rows={2} aria-label="Projects" value={f.projects} onChange={(e) => setF({ ...f, projects: e.target.value })} />
             </label>
             <button
-              className="btn primary"
+              className="btn btn-primary"
               disabled={act.busy}
               onClick={() => act.run(() => api.finControlAction(co.companyId, 'coa', 'propose', f), 'Mapping proposed for approval.')}
             >
@@ -536,7 +536,7 @@ function SqlConnector({ l, co, lead }: { l: L; co: Co; lead: boolean }) {
           </label>
         </div>
         <button
-          className="btn primary fin-mt"
+          className="btn btn-primary fin-mt"
           disabled={act.busy}
           onClick={() =>
             act.run(

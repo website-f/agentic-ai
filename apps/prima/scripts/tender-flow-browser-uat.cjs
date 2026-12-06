@@ -127,7 +127,7 @@ const addDays = (d, n) => new Date(Date.parse(`${d}T00:00:00Z`) + n * 86400_000)
     step(`${w}: Tick several offers the 8 open section 02 items`, (await choose.count()) >= 8);
     await choose.nth(0).check();
     step(`${w}: the button counts what is chosen`, await guide.getByRole('button', { name: 'Tick 1 chosen' }).isVisible());
-    await guide.locator('[data-tick-several]').getByRole('button', { name: 'Cancel' }).click();
+    await guide.locator('[data-tick-several]').getByRole('button', { name: /^(Cancel|Close)$/ }).click();
     step(`${w}: Cancel leaves the items as they were`, !(await guide.getByRole('checkbox', { name: /^Choose:/ }).count()) && /0?\s*1 of 36|1 of 36 done/.test(await guide.locator('h3').first().innerText()));
     await guide.getByRole('button', { name: 'Tick several' }).click();
     for (let i = 0; i < 8; i++) await guide.getByRole('checkbox', { name: /^Choose: 02\.0[2-9]/ }).nth(i).check();
@@ -144,7 +144,7 @@ const addDays = (d, n) => new Date(Date.parse(`${d}T00:00:00Z`) + n * 86400_000)
     await g0301.getByRole('button', { name: 'Use from paper library' }).click();
     await p.waitForTimeout(800);
     step(`${w}: Use from paper library opens the library choice`, /Tick with these papers|No papers in the library yet|not switched on/.test(await g0301.innerText()));
-    await g0301.getByRole('button', { name: 'Cancel' }).click();
+    await g0301.getByRole('button', { name: /^(Cancel|Close)$/ }).click();
     step(`${w}: the library is not offered on an item that asks for no company paper`, !(await guide.locator('.list-item', { hasText: '04.05' }).first().getByRole('button', { name: 'Use from paper library' }).count()));
     step(`${w}: Cancel closes the library choice`, !(/Tick with these papers/.test(await g0301.innerText())));
     await noSideScroll('tender drawer');

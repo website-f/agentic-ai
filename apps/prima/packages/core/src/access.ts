@@ -499,6 +499,8 @@ export function readsStatutoryForPayroll(user: User): boolean {
 }
 
 export type DataWall =
+  /** The Prima Home link's held list and last word (module primahome-link-v1): IT watches every company's link. */
+  | 'link_watch'
   /** Payroll Finance: SELECT only on group statutory contribution settings; no employee data or write authority. */
   | 'statutory_read'
   /** Pay formulas, pay law and statutory settings: read, for HR preparing guard and staff pay (guard pay module). */
@@ -608,6 +610,7 @@ export function dataWalls(user: User): DataWall[] {
   if (seesApplicants(user)) out.push('applicants');
   if (!user.integration && user.role === 'pwvsb_officer' && user.department === 'fwm' && user.fwmRole !== 'despatch') out.push('fw_ids');
   if (user.integration === 'ja') out.push('guard_feed');
+  if (!user.integration && user.role === 'pwvsb_officer' && user.department === 'it' && ['manager', 'lead', 'executive'].includes(user.itRole ?? '')) out.push('link_watch');
   if (seesHrLegal(user)) out.push('hr_legal');
   if (seesStaffMovements(user)) out.push('staff_movements');
   if (seesLoginHandovers(user)) out.push('login_handover');

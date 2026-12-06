@@ -12,7 +12,7 @@ const step = (name, ok) => { if (!ok) failed++; console.log(`${ok ? 'PASS' : 'FA
   const b = await chromium.launch({ args: ['--no-proxy-server'] });
   for (const viewport of [{ width: 1280, height: 900 }, { width: 390, height: 844 }]) {
     const ctx = await b.newContext({ viewport });
-    const p = await ctx.newPage();
+    const p = await ctx.newPage(); require('./phone-tabs.cjs')(p);
     await p.clock.setFixedTime(new Date('2026-11-28T10:00:00+08:00'));
     const errors = []; p.on('pageerror', (e) => errors.push(e.message));
     await p.route('**/*', (r) => (new URL(r.request().url()).origin === BASE ? r.continue() : r.abort()));

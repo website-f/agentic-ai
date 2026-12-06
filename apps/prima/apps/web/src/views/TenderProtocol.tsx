@@ -369,7 +369,7 @@ export function StepRow({
               disabled={act.busy}
               onClick={() => act.run(() => api.confirmTenderNa(t, item.id, false, naNote), 'T/B refused; the item is open again.')}
             >
-              Refuse
+              Reject
             </button>
           </div>
         </>
@@ -416,7 +416,7 @@ export function StepRow({
               Save
             </button>
             <button className="btn btn-sm" onClick={close}>
-              Cancel
+              Close
             </button>
           </div>
         </>
@@ -472,7 +472,7 @@ function LibraryPick({ tenderId, companyId, item, onClose }: { tenderId: string;
           Tick with these papers
         </button>
         <button className="btn btn-sm" onClick={onClose}>
-          Cancel
+          Close
         </button>
       </div>
     </div>

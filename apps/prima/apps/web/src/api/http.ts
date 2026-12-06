@@ -1,5 +1,5 @@
 import type { IsoPack, QmsStandardCode } from '@prima/core';
-import type { ClockAiResult, IsoPackQuery } from './types';
+import type { ClockAiResult, IsoPackQuery, HomeParcelOp, HomeParcelInput, HomeEstateOpName, HomeEstateInput, HomePanicStepName, HomePanicStepInput, HomePanicBoard, DuressPinInput, HomeReportReplyInput, HomeFiguresBoard, HomeFiguresInput } from './types';
 import { isLocked, markLocked, resetUse, setSignInCheck, takeLockedFlag, webSessionHeaders } from './web-session';
 import { invalidateDutyContext } from '../duty/context';
 import { setPostChoice, setViewAsTarget } from './view-as';
@@ -7,7 +7,7 @@ import { type ExtractionStatus, type ExtractionRequest, type ExtractionPreview }
 import { type SharePointStatus, type SharePointCheck, type SharePointLibraries, type SharePointItems } from './connections';
 import { type Home, type User, type ClientLostReason, type EvidenceDoc, type ProofInput, type ReportDef, type FinCloseAction, type FinPackKind, type FinPaymentAction, type FinRequestAction, type CmsServiceKind, type GrowthMargin, type GrowthPanel, type FwPaper, type TenderAttendanceKind, type TenderPaperKind } from '@prima/core';
 import type { TrainingAction, DisciplineAppealDecision, DisciplineAppeals, OrgUnitInput, PolicyCopyInput, RosterActName, StaffLangId, McClinicCheckInput } from './types';
-import { type FinControlArea, ApiError, type Api, type WorkAdjustInput, type WorkReassignInput, type ClientAccountInput, type CrmBoard, type CrmClient, type CmsSettingsPatch, type ContractInput, type FollowUpInput, type FwAddFromJaInput, type FwPaperInput, type LeaveInput, type OfficeDeskInput, type Me, type PdpaCaseInput, type PdpaStepName, type VehicleRequestInput, type ExpenseInput, type ProductInput, type ProductCertInput, type VehicleWorkInput, type PhotoInput, type CmsDispatches, type DeviceDispatches, type DispatchInput, type VideoInput, type DutyDevice, type SiteDutyLog, type PostLogInput, type GateInInput, type SiteTaskBoard, type NeedsReviewInput, type SiteTaskInput, type DoSiteTaskInput, type ClientCodeBoard, type ClientCodeInput, type ClientCheckInput, type ClientInspectionInput, type SelfAuditBoard, type SelfAuditInput, type RbaBoard, type RbaTraceBoard, type WorkerFilesBoard, type EthicsBoard, type RbaCommitteeInput, type EthicsInput, type ItEwaste, type ArmsRequestAction, type ArmsRequestStepExtra, type RaiseArmsRequestInput, type SpecialOpsLegalFlags, type ArmsTradingState, type TransportBoard, type AmRentCheck, type AmBuyInput, type AmWhatsAppBoard, type ApprovalLimitsView, type CashStandInView, type StaffLeaveVcView, type VcRecordBody, type CosCoverView, type OfficerHoursInput, type CleaningRecordInput, type CleaningSetupInput, type CleaningProofInput, type StockLineInput, type CleaningSlipInput, type ClientWorkAckInput, type GuardTermsInput, type OpportunityInput, type SourceCheckInput, type WatchFindAnswer, type AmBqActionInput, type PaperReadingResult, type CmsVisits, type SiteRunbookView, type SiteRunbookInput, type OpportunityChecklistReview } from './types';
+import { type FinControlArea, ApiError, type Api, type WorkAdjustInput, type WorkReassignInput, type ClientAccountInput, type CrmBoard, type CrmClient, type CmsSettingsPatch, type ContractInput, type FollowUpInput, type FwAddFromJaInput, type FwPaperInput, type LeaveInput, type OfficeDeskInput, type Me, type PdpaCaseInput, type PdpaStepName, type VehicleRequestInput, type ExpenseInput, type ProductInput, type ProductCertInput, type VehicleWorkInput, type PhotoInput, type CmsDispatches, type DeviceDispatches, type DispatchInput, type VideoInput, type DutyDevice, type SiteDutyLog, type PostLogInput, type GateInInput, type SiteTaskBoard, type NeedsReviewInput, type SiteTaskInput, type DoSiteTaskInput, type ClientCodeBoard, type ClientCodeInput, type ClientCheckInput, type ClientInspectionInput, type SelfAuditBoard, type SelfAuditInput, type RbaBoard, type RbaTraceBoard, type WorkerFilesBoard, type EthicsBoard, type RbaCommitteeInput, type EthicsInput, type ItEwaste, type ArmsRequestAction, type ArmsRequestStepExtra, type RaiseArmsRequestInput, type SpecialOpsLegalFlags, type ArmsTradingState, type TransportBoard, type AmRentCheck, type AmBuyInput, type AmWhatsAppBoard, type ApprovalLimitsView, type CashStandInView, type StaffLeaveVcView, type VcRecordBody, type CosCoverView, type OfficerHoursInput, type CleaningRecordInput, type CleaningSetupInput, type CleaningProofInput, type StockLineInput, type CleaningSlipInput, type ClientWorkAckInput, type GuardTermsInput, type OpportunityInput, type SourceCheckInput, type WatchFindAnswer, type AmBqActionInput, type PaperReadingResult, type CmsVisits, type SiteRunbookView, type SiteRunbookInput, type OpportunityChecklistReview, type GateOpeningView, type GateOpeningInput, type CmsGateOpenings, type PrimaHomeSiteBoard, type GateHomeBoard, type GateScreensBoard, type PrimaHomeGateSync, type GateWalkinInput, type GateRefuseInput, type GateInsideCheckInput, type GateSettingsInput, type GateSpotSample } from './types';
 import { MicrosoftSignIn, type SignInConfig } from './microsoft';
 
 
@@ -3342,6 +3342,15 @@ export class HttpApi implements Api {
   siteRunbookAct(siteId: string, input: SiteRunbookInput) {
     return this.call<unknown>('POST', `/sites/${encodeURIComponent(siteId)}/runbook`, input);
   }
+  gateOpening(companyId: string) {
+    return this.call<GateOpeningView>('GET', `/companies/${encodeURIComponent(companyId)}/gate-opening`);
+  }
+  gateOpeningAct(companyId: string, input: GateOpeningInput) {
+    return this.call<unknown>('POST', `/companies/${encodeURIComponent(companyId)}/gate-opening`, input);
+  }
+  cmsGateOpenings() {
+    return this.call<CmsGateOpenings>('GET', '/cms/gate-openings');
+  }
   sendDispatch(input: DispatchInput) {
     return this.call<unknown>('POST', '/cms/dispatches', input);
   }
@@ -3380,6 +3389,96 @@ export class HttpApi implements Api {
   }
   gateOut(id: string, input: Parameters<Api['gateOut']>[1]) {
     return this.call<unknown>('POST', `/device/gate/${encodeURIComponent(id)}/out`, input);
+  }
+  primaHomeSite(siteId: string) {
+    return this.call<PrimaHomeSiteBoard>('GET', `/primahome/sites/${encodeURIComponent(siteId)}`);
+  }
+  primaHomeSiteAct(siteId: string, op: string, input: Record<string, unknown>) {
+    return this.call<unknown>('POST', `/primahome/sites/${encodeURIComponent(siteId)}/${encodeURIComponent(op)}`, input);
+  }
+  gateHomeBoard(siteId: string) {
+    return this.call<GateHomeBoard>('GET', `/sites/${encodeURIComponent(siteId)}/gate-records`);
+  }
+  gateKeepSet(siteId: string, input: { keepYears: number; reason: string }) {
+    return this.call<unknown>('POST', `/sites/${encodeURIComponent(siteId)}/gate-keep`, input);
+  }
+  gateRefusalSeen(id: string) {
+    return this.call<unknown>('POST', `/gate-refusals/${encodeURIComponent(id)}/seen`, {});
+  }
+  primaHomeGateSync(queued?: number) {
+    return this.call<PrimaHomeGateSync>('POST', '/device/primahome/sync', queued != null ? { queued } : {});
+  }
+  homePanicStep(id: string, step: HomePanicStepName, input: HomePanicStepInput) {
+    return this.call<unknown>('POST', `/device/panic/${encodeURIComponent(id)}/${step}`, input);
+  }
+  setDuressPin(input: DuressPinInput) {
+    return this.call<unknown>('POST', '/device/duress-pin', input);
+  }
+  homePanicBoard(siteId: string) {
+    return this.call<HomePanicBoard>('GET', `/sites/${encodeURIComponent(siteId)}/home-panics`);
+  }
+  homePanicCheck(id: string, note: string) {
+    return this.call<unknown>('POST', `/home-panics/${encodeURIComponent(id)}/check`, { note });
+  }
+  homeFiguresBoard(siteId: string, q: { kind?: 'day' | 'month'; from?: string } = {}) {
+    const p = new URLSearchParams();
+    if (q.kind) p.set('kind', q.kind);
+    if (q.from) p.set('from', q.from);
+    return this.call<HomeFiguresBoard>('GET', `/sites/${encodeURIComponent(siteId)}/home-figures${p.size ? `?${p.toString()}` : ''}`);
+  }
+  homeFiguresSend(siteId: string, input: HomeFiguresInput) {
+    return this.call<unknown>('POST', `/sites/${encodeURIComponent(siteId)}/home-figures`, input);
+  }
+  homeReportSend(id: string, note: string) {
+    return this.call<unknown>('POST', `/home-reports/${encodeURIComponent(id)}/send`, { note });
+  }
+  gateDrillRecord(siteId: string, input: { kind: 'offline_1h' | 'offline_24h' | 'spare_swap'; passed: boolean; note: string }) {
+    return this.call<unknown>('POST', `/sites/${encodeURIComponent(siteId)}/gate-drill`, input);
+  }
+  homeReportReply(caseId: string, input: HomeReportReplyInput) {
+    return this.call<unknown>('POST', `/cases/${encodeURIComponent(caseId)}/home-reply`, input);
+  }
+  gateWalkinAsk(input: GateWalkinInput) {
+    return this.call<Awaited<ReturnType<Api['gateWalkinAsk']>>>('POST', '/device/gate/walkin', input);
+  }
+  gateCallRequest(input: { requestId: string; unitLabel: string }) {
+    return this.call<unknown>('POST', '/device/gate/call', input);
+  }
+  homeEstateAct(op: HomeEstateOpName, input: HomeEstateInput) {
+    return this.call<Awaited<ReturnType<Api['homeEstateAct']>>>('POST', `/device/estate/${op}`, input);
+  }
+  homeThanksBoard(siteId: string) {
+    return this.call<Awaited<ReturnType<Api['homeThanksBoard']>>>('GET', `/sites/${encodeURIComponent(siteId)}/home-thanks`);
+  }
+  homeClips(siteId: string) {
+    return this.call<Awaited<ReturnType<Api['homeClips']>>>('GET', `/sites/${encodeURIComponent(siteId)}/home-clips`);
+  }
+  homeCmsSummaries(siteId: string) {
+    return this.call<Awaited<ReturnType<Api['homeCmsSummaries']>>>('GET', `/sites/${encodeURIComponent(siteId)}/home-cms-summaries`);
+  }
+  homeParcelAct(op: HomeParcelOp, input: HomeParcelInput) {
+    return this.call<Awaited<ReturnType<Api['homeParcelAct']>>>('POST', `/device/parcel/${op}`, input);
+  }
+  gateRefuse(input: GateRefuseInput) {
+    return this.call<Awaited<ReturnType<Api['gateRefuse']>>>('POST', '/device/gate/refuse', input);
+  }
+  gateInsideCheck(id: string, input: GateInsideCheckInput) {
+    return this.call<unknown>('POST', `/device/gate/${encodeURIComponent(id)}/inside-check`, input);
+  }
+  gateScreensBoard(siteId: string) {
+    return this.call<GateScreensBoard>('GET', `/sites/${encodeURIComponent(siteId)}/gate-screens`);
+  }
+  gateSettingsSet(siteId: string, input: GateSettingsInput) {
+    return this.call<unknown>('POST', `/sites/${encodeURIComponent(siteId)}/gate-settings`, input);
+  }
+  gateDayCheck(siteId: string, input: { date: string; barrierOpenings: number | null; note?: string }) {
+    return this.call<unknown>('POST', `/sites/${encodeURIComponent(siteId)}/gate-day-check`, input);
+  }
+  gateSpotSample(siteId: string, week?: string) {
+    return this.call<GateSpotSample>('GET', `/sites/${encodeURIComponent(siteId)}/gate-spot${week ? `?week=${encodeURIComponent(week)}` : ''}`);
+  }
+  gateSpotCheck(siteId: string, input: Parameters<Api['gateSpotCheck']>[1]) {
+    return this.call<unknown>('POST', `/sites/${encodeURIComponent(siteId)}/gate-spot`, input);
   }
   siteTaskBoard(siteId: string) {
     return this.call<SiteTaskBoard>('GET', `/sites/${encodeURIComponent(siteId)}/tasks`);

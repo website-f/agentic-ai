@@ -171,7 +171,7 @@ export function HrCasesPanel() {
                 Open case
               </button>
               <button className="btn btn-sm btn-ghost" onClick={() => setOpening(false)}>
-                Cancel
+                Close
               </button>
             </div>
           </div>

@@ -15,7 +15,7 @@ const PNG = Buffer.from('89504e470d0a1a0a0000000d4948445200000001000000010806000
   for (const viewport of [{ width: 1280, height: 900 }, { width: 390, height: 844 }]) {
     console.log(`\n== viewport ${viewport.width}px ==`);
     const ctx = await b.newContext({ viewport, deviceScaleFactor: 2, acceptDownloads: true });
-    const p = await ctx.newPage();
+    const p = await ctx.newPage(); require('./phone-tabs.cjs')(p);
     const errors = []; p.on('pageerror', (e) => errors.push(e.message));
     await p.route('**/*', (r) => { const u = new URL(r.request().url()); if (u.origin === BASE || u.protocol === 'blob:' || u.protocol === 'data:') return r.continue(); return r.abort(); });
     await p.addInitScript(() => { try { if (!sessionStorage.getItem('uat-init')) { localStorage.clear(); localStorage.setItem('prima.lang', 'en'); sessionStorage.setItem('uat-init', '1'); } } catch {} });

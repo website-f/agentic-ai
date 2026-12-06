@@ -744,7 +744,7 @@ function dobIso(raw: string): string | null {
 
 export type FigureKey = 'socsoEr' | 'socsoEe' | 'eisEr' | 'eisEe' | 'skbbk' | 'epfEr' | 'epfEe';
 export const FIGURE_KEYS: FigureKey[] = ['socsoEr', 'socsoEe', 'eisEr', 'eisEe', 'skbbk', 'epfEr', 'epfEe'];
-export const FIGURE_LABEL: Record<FigureKey, string> = {
+export const CONTRIB_FIGURE_LABEL: Record<FigureKey, string> = {
   socsoEr: 'SOCSO employer',
   socsoEe: 'SOCSO employee',
   eisEr: 'EIS employer',
@@ -1209,7 +1209,7 @@ export function contribCheckCsv(rows: ContribRow[], period: string): string {
     f2(r.epfEe),
     r.rules.join('; '),
     r.problems.join('; '),
-    r.diffs.map((d) => `${FIGURE_LABEL[d.key]}: file ${f2(d.file)}, Prima ${f2(d.prima)}`).join('; '),
+    r.diffs.map((d) => `${CONTRIB_FIGURE_LABEL[d.key]}: file ${f2(d.file)}, Prima ${f2(d.prima)}`).join('; '),
     period,
   ]);
   const t = contribTotals(rows);

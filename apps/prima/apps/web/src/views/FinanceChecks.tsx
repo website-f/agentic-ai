@@ -1297,7 +1297,7 @@ function CaseDetail({ v, co, c }: { v: FinControls; co: Co; c: ArCase }) {
                 Approve
               </button>
               <button className="btn btn-sm btn-decide-no" disabled={act.busy || (f.comment ?? '').trim().length < 10} onClick={() => run('return', { comment: f.comment }, 'Returned.')}>
-                Return
+                Send back
               </button>
             </div>
           )}
@@ -2100,7 +2100,7 @@ function Plan({ v, co, lead, me }: { v: FinControls; co: Co; lead: boolean; me: 
                 Approve budget
               </button>
               <button className="btn btn-sm btn-decide-no" disabled={act.busy || (f.comment ?? '').trim().length < 10} onClick={() => go('plan', 'return', { year: pv.year, seq: b.seq ?? 0, comment: f.comment }, 'Budget returned.')}>
-                Return
+                Send back
               </button>
             </div>
           )}

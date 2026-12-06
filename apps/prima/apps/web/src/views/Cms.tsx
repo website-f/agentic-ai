@@ -228,7 +228,12 @@ export function CmsView() {
           <Sites data={data} />
         </>
       )}
-      {tab === "visits" && <OfficerVisits />}
+      {tab === "visits" && (
+        <>
+          <OfficerVisits />
+          <PrimaHomeGateOpenings />
+        </>
+      )}
       {tab === "roster" && <RosterTab data={data} />}
       {tab === "phones" && <Phones data={data} />}
       {tab === "guardphones" && <GuardPhonesBoard />}
@@ -1122,6 +1127,39 @@ const VISIT_STATE: Record<CmsVisits["rows"][number]["state"], { label: string; t
  * Patrol officer visits on today's routes against the site visits they started (Fauzan, 2 Dec 2026: "Built"; rule
  * CMS-VISIT-WATCH). CMS calls the officer and the OM who published the route about a missed visit; it changes nothing.
  */
+/** Prima Home gate openings at the companies CMS watches (rule GATE-OPEN-CONSENT). CMS watches; the company decides. */
+function PrimaHomeGateOpenings() {
+  const { data, error } = useLoad(() => api.cmsGateOpenings(), []);
+  if (error) return <ErrorNotice error={error} />;
+  if (!data) return <Loading what="gate openings" />;
+  // P177u: nothing to watch until module gate-open-consent-v1 is installed (held back in the office).
+  if (!data.installed) return null;
+  return (
+    <section className="panel" data-cms-gate-openings>
+      <div className="panel-head">
+        <h2>Prima Home gate openings</h2>
+        <span className="muted small">{data.installed ? `${data.companiesOn} companies have confirmed signed consent` : 'Not switched on yet'}</span>
+      </div>
+      <div className="list">
+        {data.rows.length === 0 && <div className="empty">No requests from Prima Home.</div>}
+        {data.rows.map((x) => (
+          <div key={x.id} className="list-item">
+            <div>
+              <div>
+                {x.gate} at {x.siteName} · {x.companyName}
+              </div>
+              <div className="muted small">
+                {x.receivedAt.slice(0, 16).replace('T', ' ')} · {x.askedBy} · visit {x.visitRef} · {x.why}
+              </div>
+            </div>
+            <Chip tone={x.decision === 'allowed' ? 'ok' : 'warn'}>{x.decision === 'allowed' ? 'Allowed' : 'Refused'}</Chip>
+          </div>
+        ))}
+      </div>
+    </section>
+  );
+}
+
 function OfficerVisits() {
   const { data, error } = useLoad(() => api.cmsVisits(), []);
   if (error) return <ErrorNotice error={error} />;

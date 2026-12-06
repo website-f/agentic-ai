@@ -42,7 +42,7 @@ try {
           sessionStorage.setItem('ci-fixture-initialized', 'true');
         }
       }, { userId });
-      const page = await context.newPage();
+      const page = await context.newPage(); (await import('./phone-tabs.cjs')).default(page);
       const errors = []; page.on('pageerror', e => errors.push(e.message));
       await page.goto(`${origin}/#it`, { waitUntil: 'domcontentloaded' });
       const consent = page.getByRole('button', { name: 'I agree and will keep it confidential' });

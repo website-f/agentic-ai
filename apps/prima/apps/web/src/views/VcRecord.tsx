@@ -74,7 +74,7 @@ export function VcRecordForm({ refText, send, onClose }: { refText: string; send
           He refused
         </button>
         <button className="btn btn-ghost btn-sm" onClick={onClose}>
-          Cancel
+          Close
         </button>
       </div>
     </div>

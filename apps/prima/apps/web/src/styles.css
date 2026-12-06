@@ -4397,3 +4397,343 @@ table[data-clip='on'] > tbody > tr:nth-child(n + 21) {
   border-left: 2px solid var(--line);
   margin-left: 32px;
 }
+
+/* ======================================================================================================
+   Button research, built (Fauzan, 5 Dec 2026: "I agree with all you propose"). Figma plan page "Plan · best design for
+   every button". One layer over the rules above.
+   ====================================================================================================== */
+
+/* Change 1: ? and one ⋯ menu instead of five links above every screen. */
+.screen-tools {
+  position: relative;
+  gap: 8px;
+  align-items: center;
+}
+.screen-tools .tool-round {
+  min-width: 44px;
+  height: 36px;
+  min-height: 36px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 18px;
+  background: var(--fill);
+  color: var(--accent);
+  font-weight: 700;
+  font-size: 1rem;
+  line-height: 1;
+  cursor: pointer;
+}
+.screen-tools .tool-round[data-tool='guide'] {
+  min-width: 36px;
+  padding: 0;
+}
+.tool-menu-back {
+  position: fixed;
+  inset: 0;
+  z-index: 44;
+}
+.tool-menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: max(20px, env(safe-area-inset-right, 0px));
+  z-index: 45;
+  width: min(320px, calc(100vw - 32px));
+  background: var(--surface);
+  border-radius: 14px;
+  box-shadow: 0 10px 36px rgba(0, 0, 0, 0.18);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+.tool-menu .tool-item {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  text-align: left;
+  width: 100%;
+  min-height: 52px;
+  padding: 10px 16px;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  cursor: pointer;
+}
+.tool-menu .tool-item:last-child {
+  border-bottom: 0;
+}
+.tool-menu .tool-item:hover {
+  background: var(--surface-2, var(--bg));
+}
+.tool-item-name {
+  font-size: 1rem;
+}
+.tool-item-line {
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+.tool-menu .tool-item-danger .tool-item-name {
+  color: var(--crit);
+}
+
+/* Change 2: one decision bar. The reason comes before the buttons; yes is solid, no is plain, 12 px apart. */
+:has(> .btn-decide-yes) > .named,
+:has(> .btn-decide-yes) > textarea,
+:has(> .btn-decide-yes) > label,
+:has(> .btn-decide-no) > .named,
+:has(> .btn-decide-no) > textarea {
+  order: -1;
+}
+:has(> .btn-decide-yes) {
+  gap: 12px;
+}
+.btn.btn-decide-no {
+  background: var(--fill);
+  color: var(--accent);
+  border-color: transparent;
+}
+@media (max-width: 860px) {
+  .btn.btn-decide-no {
+    margin-top: 0;
+  }
+}
+
+/* Change 3: one solid button per group. A second solid button beside the first turns plain; ending and removing is
+   red text on a soft red, never the main blue. */
+.btn-primary ~ .btn-primary:not(.btn-decide-yes),
+.btn-decide-yes ~ .btn-primary:not(.btn-decide-yes) {
+  background: var(--fill);
+  color: var(--accent);
+  border-color: transparent;
+}
+.btn.btn-danger,
+.btn.btn-danger.btn-primary,
+.btn-primary ~ .btn.btn-danger {
+  background: var(--crit-soft);
+  color: var(--crit);
+  border-color: transparent;
+}
+
+/* Change 4: a greyed button says why. */
+.btn:disabled,
+button:disabled {
+  cursor: help;
+}
+.why-note {
+  position: absolute;
+  z-index: 70;
+  max-width: 280px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--ink);
+  color: var(--bg);
+  font-size: 0.9rem;
+  line-height: 1.35;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.2);
+  pointer-events: none;
+}
+.why-missing,
+.why-missing > .input,
+.why-missing > input,
+.why-missing > select,
+.why-missing > textarea {
+  outline: 2px solid var(--crit);
+  outline-offset: 2px;
+  border-radius: 8px;
+}
+
+/* Change 6: one named check before a step that cannot be undone; a review before money goes. */
+.act-sheet-back {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  background: rgba(0, 0, 0, 0.35);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+.act-sheet {
+  width: min(420px, 100%);
+  background: var(--surface);
+  color: var(--ink);
+  border-radius: 20px;
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  box-shadow: 0 16px 48px rgba(0, 0, 0, 0.25);
+}
+.act-sheet h3 {
+  margin: 0;
+  font-size: 1.2rem;
+}
+.act-sheet p {
+  margin: 0;
+}
+.act-amount {
+  font-size: 2rem;
+  font-weight: 700;
+}
+.act-lines {
+  margin: 0;
+  padding: 10px 12px;
+  list-style: none;
+  background: var(--surface-2, var(--bg));
+  border-radius: 12px;
+  font-size: 0.9rem;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.act-buttons {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.act-buttons .btn {
+  min-height: 48px;
+  width: 100%;
+  font-size: 1.02rem;
+}
+@media (max-width: 720px) {
+  .act-sheet-back {
+    align-items: flex-end;
+    padding: 0;
+  }
+  .act-sheet {
+    width: 100%;
+    border-radius: 20px 20px 0 0;
+    padding-bottom: max(20px, env(safe-area-inset-bottom, 0px));
+  }
+}
+.undo-bar {
+  position: fixed;
+  left: 50%;
+  bottom: max(16px, env(safe-area-inset-bottom, 0px));
+  transform: translateX(-50%);
+  z-index: 75;
+  width: min(420px, calc(100vw - 32px));
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 16px;
+  border-radius: 14px;
+  background: var(--ink);
+  color: var(--bg);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
+}
+.undo-bar span {
+  flex: 1;
+}
+.undo-bar button {
+  border: 0;
+  background: none;
+  color: #8ec5ff;
+  font-weight: 700;
+  font-size: 1rem;
+  min-height: 40px;
+  cursor: pointer;
+}
+
+/* Change 7: a screen with more than five tabs is a short section menu on a phone. */
+.tabmenu-current {
+  display: none;
+}
+@media (max-width: 860px) {
+  .tabbar.tabbar-many {
+    display: flex;
+    flex-direction: column;
+    flex-wrap: nowrap;
+    overflow: visible;
+    gap: 0;
+    padding: 0;
+    background: var(--surface);
+    border-radius: 14px;
+    max-width: 100%;
+  }
+  .tabbar.tabbar-many > button,
+  .tabbar.tabbar-many > [role='tab'] {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    width: 100%;
+    min-height: 48px;
+    padding: 10px 16px;
+    text-align: left;
+    border: 0;
+    border-bottom: 1px solid var(--line);
+    border-radius: 0;
+    background: none;
+    color: var(--ink);
+    font-size: 1rem;
+    box-shadow: none;
+  }
+  .tabbar.tabbar-many > [role='tab']::after {
+    content: '›' / '';
+    color: var(--muted);
+    font-size: 1.3rem;
+    margin-left: auto;
+  }
+  .tabbar.tabbar-many > [role='tab'][aria-selected='true'] {
+    font-weight: 700;
+    color: var(--accent);
+  }
+  .tabbar.tabbar-many:not(.tabbar-open) > [role='tab']:not([aria-selected='true']) {
+    display: none;
+  }
+  .tabbar.tabbar-many:not(.tabbar-open) > [role='tab'][aria-selected='true']::after {
+    content: attr(data-more) / '';
+    font-size: 0.85rem;
+    font-weight: 600;
+    color: var(--accent);
+  }
+  .tabbar.tabbar-many > :last-child {
+    border-bottom: 0;
+  }
+}
+
+/* Change 8: on a phone a card row with one Open button opens by a tap on the row. */
+@media (max-width: 860px) {
+  table[data-cards='1'] tr[data-tap='1'] {
+    cursor: pointer;
+    position: relative;
+    padding-right: 28px;
+  }
+  table[data-cards='1'] tr[data-tap='1']::after {
+    content: '›' / '';
+    position: absolute;
+    right: 12px;
+    top: 50%;
+    transform: translateY(-50%);
+    color: var(--muted);
+    font-size: 1.4rem;
+  }
+  table[data-cards='1'] tr[data-tap='1'] [data-tap-open='1'] {
+    display: none;
+  }
+}
+
+/* Change 10: a calm row of tiles; zero counts fold into one green line. */
+.kpis-clear {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  width: 100%;
+  margin: 4px 0 8px;
+  padding: 12px 16px;
+  border: 0;
+  border-radius: 14px;
+  background: var(--ok-soft);
+  color: var(--ok);
+  font: inherit;
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+}
+.kpis-clear b {
+  font-weight: 700;
+}

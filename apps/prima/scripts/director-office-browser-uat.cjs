@@ -21,7 +21,7 @@ const step = (name, ok) => { if (!ok) failed++; console.log(`${ok ? 'PASS' : 'FA
     const w = viewport.width;
     const ctx = await b.newContext({ viewport, serviceWorkers: 'block' });
     await ctx.route('**/*', (r) => (new URL(r.request().url()).origin === origin ? r.continue() : r.abort()));
-    const p = await ctx.newPage();
+    const p = await ctx.newPage(); require('./phone-tabs.cjs')(p);
     const errors = [];
     p.on('pageerror', (e) => errors.push(e.message));
     p.on('dialog', (d) => d.accept());

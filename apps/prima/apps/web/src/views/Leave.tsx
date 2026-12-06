@@ -312,12 +312,12 @@ export function LeaveChangeButtons({ id, can, from, to }: { id: string; can?: Le
     return (
       <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
         {can.withdraw && (
-          <button className="btn btn-sm" onClick={() => setMode('withdrawn')}>
+          <button data-no-confirm="" className="btn btn-sm" onClick={() => setMode('withdrawn')}>
             Withdraw
           </button>
         )}
         {can.cancel && (
-          <button className="btn btn-sm" onClick={() => setMode('cancelled')}>
+          <button data-no-confirm="" className="btn btn-sm" onClick={() => setMode('cancelled')}>
             Cancel leave
           </button>
         )}

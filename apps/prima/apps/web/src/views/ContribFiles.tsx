@@ -17,7 +17,7 @@ import { CheckCircleIcon, DownloadSimpleIcon, FileArrowUpIcon, LockSimpleIcon, W
 import { tr, useLang } from '../i18n';
 import {
   CONTRIB_SUBMIT_LABEL,
-  FIGURE_LABEL,
+  CONTRIB_FIGURE_LABEL,
   PAY_KEYS,
   cleanGrid,
   contribCheckCsv,
@@ -583,7 +583,7 @@ function NewFile({ board, handed, onHandedRead }: { board: ContribBoard; handed?
                 <ul>
                   {fileTotals.map((t) => (
                     <li key={t.key}>
-                      <span>{t.key === 'gross' ? 'Gross pay' : FIGURE_LABEL[t.key]}</span>: <span>file total</span> {rm(t.file)} · <span>rows read</span> {rm(t.read)}
+                      <span>{t.key === 'gross' ? 'Gross pay' : CONTRIB_FIGURE_LABEL[t.key]}</span>: <span>file total</span> {rm(t.file)} · <span>rows read</span> {rm(t.read)}
                     </li>
                   ))}
                 </ul>
@@ -905,7 +905,7 @@ function PersonRow({ r, editing, onEdit, onChange }: { r: ContribRow; editing: b
               ))}
               {r.diffs.map((d) => (
                 <li key={d.key}>
-                  <span>{FIGURE_LABEL[d.key]}</span>: <span>file</span> {rm(d.file)} · <span>Prima</span> {rm(d.prima)}
+                  <span>{CONTRIB_FIGURE_LABEL[d.key]}</span>: <span>file</span> {rm(d.file)} · <span>Prima</span> {rm(d.prima)}
                 </li>
               ))}
             </ul>

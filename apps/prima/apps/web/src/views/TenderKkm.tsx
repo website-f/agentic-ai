@@ -268,7 +268,7 @@ function KkmEditor({ row, k, onClose }: { row: Row; k: Kkm; onClose: () => void 
           Save answers
         </button>
         <button className="btn btn-sm" onClick={onClose}>
-          Cancel
+          Close
         </button>
       </div>
       <ErrorNotice error={act.error} />

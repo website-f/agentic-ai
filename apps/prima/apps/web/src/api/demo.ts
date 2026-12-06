@@ -1,10 +1,12 @@
 import type { IsoPack, QmsStandardCode } from '@prima/core';
-import type { ClockAiResult, IsoPackQuery } from './types';
+import type { Dataset } from '@prima/core';
+import { demoPrimaHomeOn, feedDemoPrimaHome, seedDemoPrimaHome, type DemoPrimaHome } from './demo-primahome';
+import type { ClockAiResult, IsoPackQuery, HomeParcelOp, HomeParcelInput, HomeEstateOpName, HomeEstateInput } from './types';
 import { FW_GAP_READS, INTEGRITY_READS } from '@prima/core';
 import { MemoryArchiveBytes, keyInFill, keyInRulesRead, keyInStart, type KeyInAnyPaper } from '@prima/core';
 import { invalidateDutyContext } from '../duty/context';
 import { AccessDenied, BadRequest, MemoryStore, NotFound, PrimaService, RuleBlocked, dateOf, fromMs, demoPin, generateDataset, makeTestInhouseKey, sampleLabelToken, type ItemAction, type User, type ClientLostReason, type ProofInput, type ReportDef, testReceiptReader, type FinCloseAction, type FinPackKind, type FinPaymentAction, type FinRequestAction, type CmsServiceKind, ImportError, OrgLinkError, registeredRollouts, withOrgLinks, RULES, type FwPaper, QUALITY_OPS_ACTIONS, demoFwRecruitFiles, type TenderAttendanceKind, type OrgImportReceipt, type TenderPaperKind } from '@prima/core';
-import { type ExpenseInput, type PdpaCaseInput, type PdpaStepName, type ProductCertInput, type ProductInput, type VehicleRequestInput, type VehicleWorkInput, ApiError, type Api, type CmsSettingsPatch, type FollowUpInput, type LeaveInput, type Me, type PhotoInput, type TenderProtocolInput, type DispatchInput, type DetectionInput, type VideoInput, type PostLogInput, type GateInInput, type NeedsReviewInput, type SiteTaskInput, type DoSiteTaskInput, type ClientCodeInput, type ClientCheckInput, type ClientInspectionInput, type SelfAuditInput, type RbaCommitteeInput, type EthicsInput, type ItEwaste, type FinControlArea, type ArmsRequestAction, type ArmsRequestStepExtra, type AmBuyInput, type RaiseArmsRequestInput, type OfficeDeskInput, type WorkAdjustInput, type WorkReassignInput, type OfficerHoursInput, type CleaningRecordInput, type CleaningSetupInput, type CleaningProofInput, type StockLineInput, type CleaningSlipInput, type ClientWorkAckInput, type GuardTermsInput, type OpportunityInput, type SourceCheckInput, type WatchFindAnswer, type FwAddFromJaInput, type FwPaperInput, type AmBqActionInput, type PaperReadingResult, type SiteRunbookInput, type OpportunityChecklistReview } from './types';
+import { type ExpenseInput, type PdpaCaseInput, type PdpaStepName, type ProductCertInput, type ProductInput, type VehicleRequestInput, type VehicleWorkInput, ApiError, type Api, type GateOpeningInput, type CmsSettingsPatch, type FollowUpInput, type LeaveInput, type Me, type PhotoInput, type TenderProtocolInput, type DispatchInput, type DetectionInput, type VideoInput, type PostLogInput, type GateInInput, type NeedsReviewInput, type SiteTaskInput, type DoSiteTaskInput, type ClientCodeInput, type ClientCheckInput, type ClientInspectionInput, type SelfAuditInput, type RbaCommitteeInput, type EthicsInput, type ItEwaste, type FinControlArea, type ArmsRequestAction, type ArmsRequestStepExtra, type AmBuyInput, type RaiseArmsRequestInput, type OfficeDeskInput, type WorkAdjustInput, type WorkReassignInput, type OfficerHoursInput, type CleaningRecordInput, type CleaningSetupInput, type CleaningProofInput, type StockLineInput, type CleaningSlipInput, type ClientWorkAckInput, type GuardTermsInput, type OpportunityInput, type SourceCheckInput, type WatchFindAnswer, type FwAddFromJaInput, type FwPaperInput, type AmBqActionInput, type PaperReadingResult, type SiteRunbookInput, type OpportunityChecklistReview } from './types';
 import type { TrainingAction, OrgUnitInput, VcRecordBody, DisciplineAppealDecision, PolicyCopyInput, RosterActName, StaffLangId, McClinicCheckInput } from './types';
 
 const ROSTER_WRITES = new Set(['saveSiteCoverage', 'saveRosterDraft', 'rosterStep', 'recordRosterActual', 'proposeRosterCorrection', 'decideRosterCorrection', 'decideRosterAbsence', 'recordRosterBreak', 'confirmRosterBreak', 'recordRosterEvidence', 'proposeGuardAllowance', 'decideGuardAllowance', 'proposeLumpSum', 'approveLumpSum', 'setLumpSumSwitch', 'decideMyLumpSum', 'checkRosterEvidence']);
@@ -71,7 +73,7 @@ function toApiError(e: unknown): never {
 }
 
 type Mutations =
-  'startMarketingDesk' | 'addCompanyPaper' | 'setNoEntryReason' | 'recordTenderHours' | 'nameTenderAttendee' | 'sendTenderToIt' | 'answerTenderAiFlag' | 'startProposal' | 'recordTenderAttendance' | 'orgClose' | 'orgRead' | 'orgImport' | 'assign' | 'publish' | 'lockAttendance' | 'clockIn' | 'clockOut' | 'scan' | 'raiseCase' | 'addCasePhoto' | 'startSiteVisit' | 'addVisitPhoto' | 'closeSiteVisit' | 'siteSurveyReceive' | 'siteSurveyPhoto' | 'siteSurveyReview' | 'updateCase' | 'signOffCase' | 'createQuotation' | 'quotationAction' | 'correctQuotation' | 'updateTender' | 'setTenderProtocol' | 'doTenderStep' | 'staffClockIn' | 'registerFace' | 'staffFaceCheck' | 'decideFace' | 'removeFace' | 'addPublicHoliday' | 'removePublicHoliday' | 'setLeaveOverride' | 'setWfhAllowed' | 'requestFlex' | 'decideFlex' | 'recordHrFiling' | 'openHrCase' | 'hrCaseStep' | 'appointOshCoordinator' | 'setOshCoordinatorSees' | 'setArmsRfidRequired' | 'recordOfficeAssessment' | 'reportOshIncident' | 'recordOshReport' | 'recordTraining' | 'recordGuardPaper' | 'historyLookup' | 'markByLookup' | 'linkExistingRecords' | 'setRehire' | 'linkHistory' | 'separateHistory' | 'addOldEmployment' | 'carryHistoryPaper' | 'openAppraisal' | 'rateAppraisal' | 'commentAppraisal' | 'closeAppraisal' | 'publishPolicy' | 'setStaffOvertime' | 'updateHrLegalCheck' | 'acknowledgePolicy' | 'recordBriefingAcks' | 'screeningAct' | 'screeningRepeat' | 'decideProbation' | 'raiseVacancy' | 'vacancyStep' | 'advertStep' | 'addApplicant' | 'applicantStep' | 'prepareStaffMovement' | 'staffMovementStep' | 'cancelStaffMovement' | 'applyStaffMovement' | 'authoriseMovementLogin' | 'confirmMovementLogin' | 'applyDueStaffMovements' | 'saveAllowanceType' | 'requestAllowanceChange' | 'eaDraft' | 'employeeRegister' | 'staffSessionStart' | 'acceptConfidentiality' | 'setApprovalLimits' | 'setStaffLeaveVc' | 'recordVcConsent' | 'setCosCover' | 'setCashStandIn' | 'staffSessionEnd' | 'startSocsoClaim' | 'addSocsoDoc' | 'overrideSocsoDoc' | 'advanceSocsoClaim' | 'setSocsoRehab' | 'addSocsoAppointment' | 'addSocsoRestriction' | 'clearSocsoRestriction' | 'addSocsoCheckIn' | 'recordLindung' | 'verifyLindung' | 'addSocsoDependant' | 'addDependantPaper' | 'confirmDependantRoute' | 'recordDeathNotice' | 'addDependantPayment' | 'confirmDependantReceived' | 'assessDosh' | 'recordDoshImmediate' | 'recordDoshForm' | 'recordDoshClientTold' | 'submitFwRenewal' | 'recordFwPaper' | 'ackFwPaper' | 'addFwWorkerFromJa' | 'createTenderGroup' | 'recordTenderOpportunity' | 'enterTenderOpportunity' | 'addTenderSource' | 'loadTenderSourceStarter' | 'updateTenderSource' | 'recordTenderSourceCheck' | 'setTenderSourceWatch' | 'answerTenderWatchFind' | 'uploadHiringDoc' | 'updateHospitalClaim' | 'createFwmTask' | 'doneFwmTask' | 'reviewFwmTask' | 'recordFwCheck' | 'closeFwCheck' | 'openFwRecruitFile' | 'setFwRecruitTravel' | 'recordFwRecruitStep' | 'clearFwRecruitFile' | 'recordFwRecruitArrival' | 'stopFwRecruitFile' | 'addHostelBill' | 'hostelCheckIn' | 'recordRiskBriefing' | 'guardPhoneCodes' | 'setMyAlertPrefs' | 'hostelCheckOut' | 'requestHostelPayment' | 'checkHostelBill' | 'approveHostelBill' | 'uploadHostelSlip' | 'decideUtilityCharge' | 'ackUtilityNotice' | 'fileUtilityPaper' | 'submitStaffClaim' | 'addReceipts' | 'receiptAction' | 'headVerifyClaim' | 'prepareStaffPay' | 'setMyZakat' | 'loadStatTable' | 'checkStatTable' | 'setEmployerNos' | 'setFinPack' | 'finCreatePayment' | 'finPaymentStep' | 'finCooStep' | 'finCreateRequest' | 'finRequestStep' | 'finSetSettings' | 'finGapsAct' | 'finClearUnbilled' | 'finSetSiteTarget' | 'finSetSiteCosts' | 'addSitePnlEntry' | 'closeSitePnlMonth' | 'recordSiteTeamMark' | 'profitControlAct' | 'setSiteOverheadRates' | 'clearSiteCostFlags' | 'recordActCostCheck' | 'model4bHoldAct' | 'recordSpotCheck' | 'finSqlPostingAct' | 'finCloseStep' | 'finControlAction' | 'setMobItem' | 'setCmsService' | 'verifyCmsContact' | 'recordCmsTest' | 'acceptCmsService' | 'approveBranchSettlement' | 'addBranch' | 'branchAct' | 'branchSettlementAct' | 'insuranceClaimAct' | 'raiseItTicket' | 'reportItDevice' | 'websiteAction' | 'registerAction' | 'websiteSyncFeed' | 'corpFilingStep' | 'openCorpFiling' | 'setCorpFilingExec' | 'renewalStep' | 'saveCompanyFile' | 'addPanelFirm' | 'panelFirmStep' | 'adviserMoneyStep' | 'addDelegation' | 'delegationStep' | 'addCriticalRole' | 'placeLegalHold' | 'releaseLegalHold' | 'criticalRoleStep' | 'creditCheckLenderLicence' | 'ceoInstruct' | 'checkCompanyFile' | 'runCreditCheck' | 'creditDecide' | 'creditEnforcementStep' | 'creditRepayment' | 'creditChargeLodged' | 'creditStamped' | 'creditCorrectCollateral' | 'creditCorrectRecord' | 'creditDispute' | 'addCreditLoan' | 'corpAuditStep' | 'addSalesLead' | 'postDepreciation' | 'raiseActFinding' | 'actFindingStep' | 'recordActAudit' | 'assignActWork' | 'setActReportForm' | 'setActTiming' | 'recordActFieldCheck' | 'openActInvestigation' | 'addActEvidence' | 'actEvidence' | 'actInvestigationStep' | 'addActImprovement' | 'actImprovementStep' | 'amDisposalStep' | 'amLifeReview' | 'amBqAction' | 'amRecordPayment' | 'arishaSubmit' | 'arishaCommit' | 'arishaResubmit' | 'arishaReturn' | 'saveRecord' | 'decidePayChange' | 'savePayFormula' | 'decidePayFormula' | 'withdrawPayFormula' | 'setPayFormulaUse' | 'approveSiteHours' | 'savePayLaw' | 'setPublicHolidays' | 'amReversePayment' | 'amBankCash' | 'amFollowUp' | 'amDecideLetter' | 'salesLeadStep' | 'addLegalMatter' | 'legalMatterStep' | 'bcmRecord' | 'bcmDrill' | 'recordPdpaDpo' | 'addPdpaRequest' | 'pdpaRequestStep' | 'grcEvidence' | 'grcCheck' | 'recordOshAssessment' | 'submitWhistle' | 'whistleStep' | 'whistleReply' | 'whistleMessage' | 'declareGift' | 'decideGift' | 'addGovMandate' | 'govMandateStep' | 'raisePurRequest' | 'purStep' | 'purLinkItemSku' | 'addPurSupplier' | 'purSupplierStep' | 'stockIssue' | 'itemAct' | 'confirmMyItem' | 'handoverStep' | 'setManagementFee' | 'stockReturn' | 'raiseCorpChange' | 'decideCorpChange' | 'recordCorpBoard' | 'itTicketStep' | 'itAct' | 'armsPolicyAct' | 'officeAmAct' | 'kdnAct' | 'toolboxAct' | 'groupMonthAct' | 'autoReportAct' | 'registerAct' | 'siteSuppliesAct' | 'inventoryAct' | 'amRentalAct' | 'staffDirectoryAct' | 'setItOnboardingStep' | 'setItTenderItem' | 'setItAsset' | 'itMaintenance' | 'raiseItPurchase' | 'itPurchaseStep' | 'reviewBranchAction' | 'addBranchAgreement' | 'contractStep' | 'contractReview' | 'addContractVariation' | 'addContract' | 'addClientAccount' | 'setStaffPayLine' | 'staffPayStep' | 'staffPayFiled' | 'staffPayExport' | 'prepareGuardPay' | 'prepareGuardPayLater' | 'setGuardPayLine' | 'setGuardPayPreparers' | 'guardPayStep' | 'guardPayExport' | 'guardPayCash' | 'recordPayConsent' | 'approvePayConsent' | 'setStatutory' | 'setGuardAdvances' | 'changeGuardAdvance' | 'approveGuardAdvances' | 'payGuardAdvance' | 'recordGuardLoan' | 'guardLoanStep' | 'cosDecideClaim' | 'hrDecideClaim' | 'cooDecideClaim' | 'financePayClaim' | 'setClaimRate' | 'publishMemo' | 'withdrawMemo' | 'remindMemo' | 'changeMeeting' | 'cancelMeeting' | 'answerMeeting' | 'openPdpaCase' | 'requestVehicle' | 'recordVehicleRental' | 'endVehicleRental' | 'setVehicleRent' | 'moveVehicleUse' | 'setVehicleFuel' | 'addVehicleCard' | 'endVehicleCard' | 'recordFuel' | 'reviewFuel' | 'clientStep' | 'setOfficeDesks' | 'setCompanyRunBy' | 'clientInvoice' | 'clientWorkAck' | 'setInvoicePortal' | 'createClientShareLink' | 'revokeClientShareLink' | 'saveExpense' | 'prefillOfficeRequest' | 'submitExpense' | 'decideExpense' | 'startOffboarding' | 'setClientOwner' | 'addClientPerson' | 'updateClientPerson' | 'addClientRequest' | 'closeClientRequest' | 'decideClientRenewal' | 'sendClientRenewalOffer' | 'answerClientRenewal' | 'clientContact' | 'clientReport' | 'clientRating' | 'clientComplaint' | 'resolveClientComplaint' | 'clientBilling' | 'saveProduct' | 'saveProductCert' | 'decideVehicleRequest' | 'vehicleOut' | 'fleetRecordAct' | 'vehicleIn' | 'recordVehicleWork' | 'fileMonitoringConsent' | 'setLindungChoice' | 'setStaffPin' | 'closeAccess' | 'pdpaStep' | 'savePdpaRegisterItem' | 'setPdpaSettings' | 'pdpaRegisterStep' | 'recordPdpaConsent' | 'withdrawPdpaConsent' | 'pdpaBreachDetails' | 'recordInsurancePremium' | 'renewInsurancePolicy' | 'cancelInsurancePolicy' | 'readMemo' | 'staffClockOut' | 'staffPing' | 'remoteApply' | 'remotePlan' | 'remoteTask' | 'remoteCheckIn' | 'remoteReport' | 'remoteDecide' | 'remoteEnd' | 'remoteReview' | 'requestTimeSlip' | 'cancelTimeSlip' | 'decideTimeSlip' | 'requestOtClaim' | 'setHrList' | 'fwHostelAct' | 'shortStayAct' | 'recordPaperConsent' | 'setPaperConsentGate' | 'setFinalPay' | 'reportProblem' | 'replyProblem' | 'accountsAct' | 'setOpeningBalance' | 'checkOpeningBalance' | 'loadOpeningBalances' | 'addCompany' | 'orgImportOk' | 'decideUniformRequest' | 'requestUniform' | 'reportWarrantyFault' | 'checkWarrantyClaim' | 'sendWarrantyClaim' | 'closeWarrantyClaim' | 'cancelOtClaim' | 'decideOtClaim' | 'seenTimeSlip' | 'setTimeSlipApprover' | 'workCheckIn' | 'workTaskAdd' | 'workTaskDone' | 'workTaskLate' | 'workTaskReview' | 'workTaskReassign' | 'workTaskAdjust' | 'seenCooNotice' | 'helpAsk' | 'helpAnswer' | 'oneOnOneRecord' | 'playbookSignOff' | 'plannerSync' | 'branchCheckSubmit' | 'branchVisitRecord' | 'confirmTenderNa' | 'undoTenderStep' | 'planTenderStep' | 'decideTender' | 'setTenderRecord' | 'addTenderQuery' | 'setTenderQuery' | 'addTenderPapers' | 'setTenderBidFiles' | 'uploadTenderBidFile' | 'confirmTenderBidFile' | 'draftTenderChecklist' | 'reviewTenderChecklist' | 'verifyTender' | 'submitTender' | 'submitReport' | 'setReportDefs' | 'scheduleMeeting' | 'addMinutes' | 'checkMeetingSummary' | 'setMeetingAction' | 'setMeetingPrep' | 'issueFirearm' | 'returnFirearm' | 'planArmedJob' | 'updateArmedJob' | 'escalateFirearm' | 'countVault' | 'setPatrolInterval' | 'assignCmsShift' | 'updateCmsSettings' | 'approveCmsOvertime' | 'setCmsReadinessAnswer' | 'saveCmsReadinessDevice' | 'removeCmsReadinessDevice' | 'reviewCmsReadiness' | 'planCmsRoster' | 'recordCmsHandover' | 'giveCmsHandover' | 'cmsSeatClockIn' | 'cmsSeatClockOut' | 'releaseCmsSeat' | 'logCallback' | 'acknowledgeAlarm' | 'sendDispatch' | 'closeDispatch' | 'cancelDispatch' | 'simulateDetection' | 'dispatchSeen' | 'acknowledgeDispatch' | 'addDispatchPhoto' | 'addDispatchVideo' | 'replyDispatch' | 'addPostLog' | 'gateIn' | 'gateOut' | 'saveNeedsReview' | 'setSiteTask' | 'stopSiteTask' | 'setGateLog' | 'doSiteTask' | 'saveClientCode' | 'stopClientCode' | 'checkClientRequirement' | 'saveClientInspection' | 'fixInspectionLine' | 'saveSelfAudit' | 'nameRbaCommittee' | 'runRbaTrace' | 'settleRbaTraceRow' | 'signEthicsDeclaration' | 'reviewEthicsInterests' | 'fixSelfAuditLine' | 'followUpAttendance' | 'requestLeave' | 'decideLeave' | 'setMandatoryLeave' | 'closeLostItem' | 'logLostItem' | 'keyStep' | 'addKey' | 'endActing' | 'nameActing' | 'endWebSession' | 'endMyOtherWebSessions' | 'linkHiredApplicant' | 'reopenClientComplaint' | 'withdrawExpense' | 'callOffTrip' | 'payReviewAct' | 'companyStatusAct' | 'cancelArmedJob' | 'caseClientClaim' | 'caseInsurance' | 'confirmContractPrice' | 'withdrawFlex' | 'changeStaffClaim' | 'staffPayFixAct' | 'changeLeave' | 'closeAlarm' | 'requestTrip' | 'decideTrip' | 'whistleReview' | 'confirmStockLoss' | 'stockCount' | 'amDecideReversal' | 'reviewFalseAlarm' | 'reviewArmsRequest' | 'armsRequestStep' | 'raiseArmsRequest' | 'setArmsTrading' | 'amBuyRequest' | 'amBuyDecide' | 'amBuyReceived' | 'amBuyReprice' | 'amWhatsAppConsent' | 'amWhatsAppSettle' | 'amQueueRentReminders' | 'recordFwPlacement' | 'endFwPlacement' | 'setFwCostRate' | 'addFwCostLegalNote' | 'draftFwCostMonth' | 'decideFwCostCharges' | 'bookFwCostCharge' | 'askPoliceHelp' | 'assignPoliceHelp' | 'recordPoliceHelpOutcome' | 'answerPoliceHelp' | 'withdrawPoliceHelp' | 'cleaningOp' | 'rosterOp' | 'dutyOp' | 'addMobItem' | 'certifyContractRound' | 'renewContract' | 'linkContractClient' | 'qualityAction' | 'fwStatAct' | 'clientDiligenceAct' | 'siteInstructionsAct' | 'amExtrasAct' | 'jaSwitchAct' | 'jaImportStage' | 'jaSwitchSettings' | 'jaImportDecide' | 'setClientReport' | 'addPolicyCopy' | 'setMotherTongue' | 'lodgeDisciplineAppeal' | 'decideDisciplineAppeal' | 'orgSetLine' | 'orgSetHead' | 'orgPostsAct' | 'orgTrainingAct' | 'sharedLoginsAct' | 'pdpaOfficerAct' | 'assistantAct' | 'exportLog' | 'decideAgeException' | 'setGoodwillPrice' | 'jaUploadPay' | 'jaUploadRoster' | 'decideGoodwillSale' | 'fwGapsAct' | 'integrityAct' | 'staffEnterPlaceCode' | 'replaceCmsSeat' | 'uploadCmsRoster' | 'finSetRequestTypes' | 'finSetRequestSubmitter' | 'removeRecord' | 'restoreRecord' | 'saveContributionFile' | 'contributionFileDownloaded' | 'contributionFileSubmitted' | 'withdrawContributionFile' | 'importGuardPayLines' | 'orgSetUnit' | 'changeStaffJobTitle' | 'addFwWorker' | 'staffPings' | 'addShifts' | 'addTender' | 'finAddBankAccount' | 'finStartBooks' | 'finAddPaper' | 'startCompanyFile' | 'addCorpAudit' | 'addBcmSystem' | 'addGrcObligation' | 'addCorpFiling' | 'checkIn' | 'saveCheckinPlace' | 'ownerTestCheckin' | 'setCheckinPlaceActive' | 'setCheckinPolicy' | 'setCheckinRules' | 'decideCheckin' | 'decideClockPhoto' | 'addMeetingAction' | 'setBoardPay' | 'sitePostsFromContract' | 'sortTakeBack' | 'recordSharedOfficerRecharge' | 'setCompanyJobPages' | 'addLawyerAgreement' | 'recordBoardAnswer' | 'addOpportunityPapers' | 'reviewOpportunityChecklist' | 'setOpportunityFacts' | 'shareOpportunityBrief' | 'passTenderOpportunity' | 'recordTenderWatch' | 'model4bMonthApprove' | 'placeLocationHold' | 'releaseLocationHold' | 'jaPayLearnUse' | 'clockFilesAct' | 'waiveClientSlip' | 'siteRunbookAct' | 'recordMcClinicCheck' | 'setSignInCheck' | 'siteDeviceAct' | 'doTenderSteps' | 'tenderBotRead' | 'addTenderKkmChecklist' | 'setTenderKkm' | 'tenderBotFile' | 'tenderBidPack' | 'expenseToProcurement';
+  'startMarketingDesk' | 'addCompanyPaper' | 'setNoEntryReason' | 'recordTenderHours' | 'nameTenderAttendee' | 'sendTenderToIt' | 'answerTenderAiFlag' | 'startProposal' | 'recordTenderAttendance' | 'orgClose' | 'orgRead' | 'orgImport' | 'assign' | 'publish' | 'lockAttendance' | 'clockIn' | 'clockOut' | 'scan' | 'raiseCase' | 'addCasePhoto' | 'startSiteVisit' | 'addVisitPhoto' | 'closeSiteVisit' | 'siteSurveyReceive' | 'siteSurveyPhoto' | 'siteSurveyReview' | 'updateCase' | 'signOffCase' | 'createQuotation' | 'quotationAction' | 'correctQuotation' | 'updateTender' | 'setTenderProtocol' | 'doTenderStep' | 'staffClockIn' | 'registerFace' | 'staffFaceCheck' | 'decideFace' | 'removeFace' | 'addPublicHoliday' | 'removePublicHoliday' | 'setLeaveOverride' | 'setWfhAllowed' | 'requestFlex' | 'decideFlex' | 'recordHrFiling' | 'openHrCase' | 'hrCaseStep' | 'appointOshCoordinator' | 'setOshCoordinatorSees' | 'setArmsRfidRequired' | 'recordOfficeAssessment' | 'reportOshIncident' | 'recordOshReport' | 'recordTraining' | 'recordGuardPaper' | 'historyLookup' | 'markByLookup' | 'linkExistingRecords' | 'setRehire' | 'linkHistory' | 'separateHistory' | 'addOldEmployment' | 'carryHistoryPaper' | 'openAppraisal' | 'rateAppraisal' | 'commentAppraisal' | 'closeAppraisal' | 'publishPolicy' | 'setStaffOvertime' | 'updateHrLegalCheck' | 'acknowledgePolicy' | 'recordBriefingAcks' | 'screeningAct' | 'screeningRepeat' | 'decideProbation' | 'raiseVacancy' | 'vacancyStep' | 'advertStep' | 'addApplicant' | 'applicantStep' | 'prepareStaffMovement' | 'staffMovementStep' | 'cancelStaffMovement' | 'applyStaffMovement' | 'authoriseMovementLogin' | 'confirmMovementLogin' | 'applyDueStaffMovements' | 'saveAllowanceType' | 'requestAllowanceChange' | 'eaDraft' | 'employeeRegister' | 'staffSessionStart' | 'acceptConfidentiality' | 'setApprovalLimits' | 'setStaffLeaveVc' | 'recordVcConsent' | 'setCosCover' | 'setCashStandIn' | 'staffSessionEnd' | 'startSocsoClaim' | 'addSocsoDoc' | 'overrideSocsoDoc' | 'advanceSocsoClaim' | 'setSocsoRehab' | 'addSocsoAppointment' | 'addSocsoRestriction' | 'clearSocsoRestriction' | 'addSocsoCheckIn' | 'recordLindung' | 'verifyLindung' | 'addSocsoDependant' | 'addDependantPaper' | 'confirmDependantRoute' | 'recordDeathNotice' | 'addDependantPayment' | 'confirmDependantReceived' | 'assessDosh' | 'recordDoshImmediate' | 'recordDoshForm' | 'recordDoshClientTold' | 'submitFwRenewal' | 'recordFwPaper' | 'ackFwPaper' | 'addFwWorkerFromJa' | 'createTenderGroup' | 'recordTenderOpportunity' | 'enterTenderOpportunity' | 'addTenderSource' | 'loadTenderSourceStarter' | 'updateTenderSource' | 'recordTenderSourceCheck' | 'setTenderSourceWatch' | 'answerTenderWatchFind' | 'uploadHiringDoc' | 'updateHospitalClaim' | 'createFwmTask' | 'doneFwmTask' | 'reviewFwmTask' | 'recordFwCheck' | 'closeFwCheck' | 'openFwRecruitFile' | 'setFwRecruitTravel' | 'recordFwRecruitStep' | 'clearFwRecruitFile' | 'recordFwRecruitArrival' | 'stopFwRecruitFile' | 'addHostelBill' | 'hostelCheckIn' | 'recordRiskBriefing' | 'guardPhoneCodes' | 'setMyAlertPrefs' | 'hostelCheckOut' | 'requestHostelPayment' | 'checkHostelBill' | 'approveHostelBill' | 'uploadHostelSlip' | 'decideUtilityCharge' | 'ackUtilityNotice' | 'fileUtilityPaper' | 'submitStaffClaim' | 'addReceipts' | 'receiptAction' | 'headVerifyClaim' | 'prepareStaffPay' | 'setMyZakat' | 'loadStatTable' | 'checkStatTable' | 'setEmployerNos' | 'setFinPack' | 'finCreatePayment' | 'finPaymentStep' | 'finCooStep' | 'finCreateRequest' | 'finRequestStep' | 'finSetSettings' | 'finGapsAct' | 'finClearUnbilled' | 'finSetSiteTarget' | 'finSetSiteCosts' | 'addSitePnlEntry' | 'closeSitePnlMonth' | 'recordSiteTeamMark' | 'profitControlAct' | 'setSiteOverheadRates' | 'clearSiteCostFlags' | 'recordActCostCheck' | 'model4bHoldAct' | 'recordSpotCheck' | 'finSqlPostingAct' | 'finCloseStep' | 'finControlAction' | 'setMobItem' | 'setCmsService' | 'verifyCmsContact' | 'recordCmsTest' | 'acceptCmsService' | 'approveBranchSettlement' | 'addBranch' | 'branchAct' | 'branchSettlementAct' | 'insuranceClaimAct' | 'raiseItTicket' | 'reportItDevice' | 'websiteAction' | 'registerAction' | 'websiteSyncFeed' | 'corpFilingStep' | 'openCorpFiling' | 'setCorpFilingExec' | 'renewalStep' | 'saveCompanyFile' | 'addPanelFirm' | 'panelFirmStep' | 'adviserMoneyStep' | 'addDelegation' | 'delegationStep' | 'addCriticalRole' | 'placeLegalHold' | 'releaseLegalHold' | 'criticalRoleStep' | 'creditCheckLenderLicence' | 'ceoInstruct' | 'checkCompanyFile' | 'runCreditCheck' | 'creditDecide' | 'creditEnforcementStep' | 'creditRepayment' | 'creditChargeLodged' | 'creditStamped' | 'creditCorrectCollateral' | 'creditCorrectRecord' | 'creditDispute' | 'addCreditLoan' | 'corpAuditStep' | 'addSalesLead' | 'postDepreciation' | 'raiseActFinding' | 'actFindingStep' | 'recordActAudit' | 'assignActWork' | 'setActReportForm' | 'setActTiming' | 'recordActFieldCheck' | 'openActInvestigation' | 'addActEvidence' | 'actEvidence' | 'actInvestigationStep' | 'addActImprovement' | 'actImprovementStep' | 'amDisposalStep' | 'amLifeReview' | 'amBqAction' | 'amRecordPayment' | 'arishaSubmit' | 'arishaCommit' | 'arishaResubmit' | 'arishaReturn' | 'saveRecord' | 'decidePayChange' | 'savePayFormula' | 'decidePayFormula' | 'withdrawPayFormula' | 'setPayFormulaUse' | 'approveSiteHours' | 'savePayLaw' | 'setPublicHolidays' | 'amReversePayment' | 'amBankCash' | 'amFollowUp' | 'amDecideLetter' | 'salesLeadStep' | 'addLegalMatter' | 'legalMatterStep' | 'bcmRecord' | 'bcmDrill' | 'recordPdpaDpo' | 'addPdpaRequest' | 'pdpaRequestStep' | 'grcEvidence' | 'grcCheck' | 'recordOshAssessment' | 'submitWhistle' | 'whistleStep' | 'whistleReply' | 'whistleMessage' | 'declareGift' | 'decideGift' | 'addGovMandate' | 'govMandateStep' | 'raisePurRequest' | 'purStep' | 'purLinkItemSku' | 'addPurSupplier' | 'purSupplierStep' | 'stockIssue' | 'itemAct' | 'confirmMyItem' | 'handoverStep' | 'setManagementFee' | 'stockReturn' | 'raiseCorpChange' | 'decideCorpChange' | 'recordCorpBoard' | 'itTicketStep' | 'itAct' | 'armsPolicyAct' | 'officeAmAct' | 'kdnAct' | 'toolboxAct' | 'groupMonthAct' | 'autoReportAct' | 'registerAct' | 'siteSuppliesAct' | 'inventoryAct' | 'amRentalAct' | 'staffDirectoryAct' | 'setItOnboardingStep' | 'setItTenderItem' | 'setItAsset' | 'itMaintenance' | 'raiseItPurchase' | 'itPurchaseStep' | 'reviewBranchAction' | 'addBranchAgreement' | 'contractStep' | 'contractReview' | 'addContractVariation' | 'addContract' | 'addClientAccount' | 'setStaffPayLine' | 'staffPayStep' | 'staffPayFiled' | 'staffPayExport' | 'prepareGuardPay' | 'prepareGuardPayLater' | 'setGuardPayLine' | 'setGuardPayPreparers' | 'guardPayStep' | 'guardPayExport' | 'guardPayCash' | 'recordPayConsent' | 'approvePayConsent' | 'setStatutory' | 'setGuardAdvances' | 'changeGuardAdvance' | 'approveGuardAdvances' | 'payGuardAdvance' | 'recordGuardLoan' | 'guardLoanStep' | 'cosDecideClaim' | 'hrDecideClaim' | 'cooDecideClaim' | 'financePayClaim' | 'setClaimRate' | 'publishMemo' | 'withdrawMemo' | 'remindMemo' | 'changeMeeting' | 'cancelMeeting' | 'answerMeeting' | 'openPdpaCase' | 'requestVehicle' | 'recordVehicleRental' | 'endVehicleRental' | 'setVehicleRent' | 'moveVehicleUse' | 'setVehicleFuel' | 'addVehicleCard' | 'endVehicleCard' | 'recordFuel' | 'reviewFuel' | 'clientStep' | 'setOfficeDesks' | 'setCompanyRunBy' | 'clientInvoice' | 'clientWorkAck' | 'setInvoicePortal' | 'createClientShareLink' | 'revokeClientShareLink' | 'saveExpense' | 'prefillOfficeRequest' | 'submitExpense' | 'decideExpense' | 'startOffboarding' | 'setClientOwner' | 'addClientPerson' | 'updateClientPerson' | 'addClientRequest' | 'closeClientRequest' | 'decideClientRenewal' | 'sendClientRenewalOffer' | 'answerClientRenewal' | 'clientContact' | 'clientReport' | 'clientRating' | 'clientComplaint' | 'resolveClientComplaint' | 'clientBilling' | 'saveProduct' | 'saveProductCert' | 'decideVehicleRequest' | 'vehicleOut' | 'fleetRecordAct' | 'vehicleIn' | 'recordVehicleWork' | 'fileMonitoringConsent' | 'setLindungChoice' | 'setStaffPin' | 'closeAccess' | 'pdpaStep' | 'savePdpaRegisterItem' | 'setPdpaSettings' | 'pdpaRegisterStep' | 'recordPdpaConsent' | 'withdrawPdpaConsent' | 'pdpaBreachDetails' | 'recordInsurancePremium' | 'renewInsurancePolicy' | 'cancelInsurancePolicy' | 'readMemo' | 'staffClockOut' | 'staffPing' | 'remoteApply' | 'remotePlan' | 'remoteTask' | 'remoteCheckIn' | 'remoteReport' | 'remoteDecide' | 'remoteEnd' | 'remoteReview' | 'requestTimeSlip' | 'cancelTimeSlip' | 'decideTimeSlip' | 'requestOtClaim' | 'setHrList' | 'fwHostelAct' | 'shortStayAct' | 'recordPaperConsent' | 'setPaperConsentGate' | 'setFinalPay' | 'reportProblem' | 'replyProblem' | 'accountsAct' | 'setOpeningBalance' | 'checkOpeningBalance' | 'loadOpeningBalances' | 'addCompany' | 'orgImportOk' | 'decideUniformRequest' | 'requestUniform' | 'reportWarrantyFault' | 'checkWarrantyClaim' | 'sendWarrantyClaim' | 'closeWarrantyClaim' | 'cancelOtClaim' | 'decideOtClaim' | 'seenTimeSlip' | 'setTimeSlipApprover' | 'workCheckIn' | 'workTaskAdd' | 'workTaskDone' | 'workTaskLate' | 'workTaskReview' | 'workTaskReassign' | 'workTaskAdjust' | 'seenCooNotice' | 'helpAsk' | 'helpAnswer' | 'oneOnOneRecord' | 'playbookSignOff' | 'plannerSync' | 'branchCheckSubmit' | 'branchVisitRecord' | 'confirmTenderNa' | 'undoTenderStep' | 'planTenderStep' | 'decideTender' | 'setTenderRecord' | 'addTenderQuery' | 'setTenderQuery' | 'addTenderPapers' | 'setTenderBidFiles' | 'uploadTenderBidFile' | 'confirmTenderBidFile' | 'draftTenderChecklist' | 'reviewTenderChecklist' | 'verifyTender' | 'submitTender' | 'submitReport' | 'setReportDefs' | 'scheduleMeeting' | 'addMinutes' | 'checkMeetingSummary' | 'setMeetingAction' | 'setMeetingPrep' | 'issueFirearm' | 'returnFirearm' | 'planArmedJob' | 'updateArmedJob' | 'escalateFirearm' | 'countVault' | 'setPatrolInterval' | 'assignCmsShift' | 'updateCmsSettings' | 'approveCmsOvertime' | 'setCmsReadinessAnswer' | 'saveCmsReadinessDevice' | 'removeCmsReadinessDevice' | 'reviewCmsReadiness' | 'planCmsRoster' | 'recordCmsHandover' | 'giveCmsHandover' | 'cmsSeatClockIn' | 'cmsSeatClockOut' | 'releaseCmsSeat' | 'logCallback' | 'acknowledgeAlarm' | 'sendDispatch' | 'closeDispatch' | 'cancelDispatch' | 'simulateDetection' | 'dispatchSeen' | 'acknowledgeDispatch' | 'addDispatchPhoto' | 'addDispatchVideo' | 'replyDispatch' | 'addPostLog' | 'gateIn' | 'gateOut' | 'saveNeedsReview' | 'setSiteTask' | 'stopSiteTask' | 'setGateLog' | 'doSiteTask' | 'saveClientCode' | 'stopClientCode' | 'checkClientRequirement' | 'saveClientInspection' | 'fixInspectionLine' | 'saveSelfAudit' | 'nameRbaCommittee' | 'runRbaTrace' | 'settleRbaTraceRow' | 'signEthicsDeclaration' | 'reviewEthicsInterests' | 'fixSelfAuditLine' | 'followUpAttendance' | 'requestLeave' | 'decideLeave' | 'setMandatoryLeave' | 'closeLostItem' | 'logLostItem' | 'keyStep' | 'addKey' | 'endActing' | 'nameActing' | 'endWebSession' | 'endMyOtherWebSessions' | 'linkHiredApplicant' | 'reopenClientComplaint' | 'withdrawExpense' | 'callOffTrip' | 'payReviewAct' | 'companyStatusAct' | 'cancelArmedJob' | 'caseClientClaim' | 'caseInsurance' | 'confirmContractPrice' | 'withdrawFlex' | 'changeStaffClaim' | 'staffPayFixAct' | 'changeLeave' | 'closeAlarm' | 'requestTrip' | 'decideTrip' | 'whistleReview' | 'confirmStockLoss' | 'stockCount' | 'amDecideReversal' | 'reviewFalseAlarm' | 'reviewArmsRequest' | 'armsRequestStep' | 'raiseArmsRequest' | 'setArmsTrading' | 'amBuyRequest' | 'amBuyDecide' | 'amBuyReceived' | 'amBuyReprice' | 'amWhatsAppConsent' | 'amWhatsAppSettle' | 'amQueueRentReminders' | 'recordFwPlacement' | 'endFwPlacement' | 'setFwCostRate' | 'addFwCostLegalNote' | 'draftFwCostMonth' | 'decideFwCostCharges' | 'bookFwCostCharge' | 'askPoliceHelp' | 'assignPoliceHelp' | 'recordPoliceHelpOutcome' | 'answerPoliceHelp' | 'withdrawPoliceHelp' | 'cleaningOp' | 'rosterOp' | 'dutyOp' | 'addMobItem' | 'certifyContractRound' | 'renewContract' | 'linkContractClient' | 'qualityAction' | 'fwStatAct' | 'clientDiligenceAct' | 'siteInstructionsAct' | 'amExtrasAct' | 'jaSwitchAct' | 'jaImportStage' | 'jaSwitchSettings' | 'jaImportDecide' | 'setClientReport' | 'addPolicyCopy' | 'setMotherTongue' | 'lodgeDisciplineAppeal' | 'decideDisciplineAppeal' | 'orgSetLine' | 'orgSetHead' | 'orgPostsAct' | 'orgTrainingAct' | 'sharedLoginsAct' | 'pdpaOfficerAct' | 'assistantAct' | 'exportLog' | 'decideAgeException' | 'setGoodwillPrice' | 'jaUploadPay' | 'jaUploadRoster' | 'decideGoodwillSale' | 'fwGapsAct' | 'integrityAct' | 'staffEnterPlaceCode' | 'replaceCmsSeat' | 'uploadCmsRoster' | 'finSetRequestTypes' | 'finSetRequestSubmitter' | 'removeRecord' | 'restoreRecord' | 'saveContributionFile' | 'contributionFileDownloaded' | 'contributionFileSubmitted' | 'withdrawContributionFile' | 'importGuardPayLines' | 'orgSetUnit' | 'changeStaffJobTitle' | 'addFwWorker' | 'staffPings' | 'addShifts' | 'addTender' | 'finAddBankAccount' | 'finStartBooks' | 'finAddPaper' | 'startCompanyFile' | 'addCorpAudit' | 'addBcmSystem' | 'addGrcObligation' | 'addCorpFiling' | 'checkIn' | 'saveCheckinPlace' | 'ownerTestCheckin' | 'setCheckinPlaceActive' | 'setCheckinPolicy' | 'setCheckinRules' | 'decideCheckin' | 'decideClockPhoto' | 'addMeetingAction' | 'setBoardPay' | 'sitePostsFromContract' | 'sortTakeBack' | 'recordSharedOfficerRecharge' | 'setCompanyJobPages' | 'addLawyerAgreement' | 'recordBoardAnswer' | 'addOpportunityPapers' | 'reviewOpportunityChecklist' | 'setOpportunityFacts' | 'shareOpportunityBrief' | 'passTenderOpportunity' | 'recordTenderWatch' | 'model4bMonthApprove' | 'placeLocationHold' | 'releaseLocationHold' | 'jaPayLearnUse' | 'clockFilesAct' | 'waiveClientSlip' | 'siteRunbookAct' | 'recordMcClinicCheck' | 'setSignInCheck' | 'siteDeviceAct' | 'doTenderSteps' | 'tenderBotRead' | 'addTenderKkmChecklist' | 'setTenderKkm' | 'tenderBotFile' | 'tenderBidPack' | 'expenseToProcurement' | 'gateOpeningAct' | 'primaHomeSiteAct' | 'gateKeepSet' | 'gateRefusalSeen' | 'primaHomeGateSync' | 'gateWalkinAsk' | 'gateCallRequest' | 'gateRefuse' | 'homeParcelAct' | 'homeEstateAct' | 'homePanicStep' | 'setDuressPin' | 'homePanicCheck' | 'homeReportReply' | 'homeFiguresSend' | 'homeReportSend' | 'gateDrillRecord' | 'gateInsideCheck' | 'gateSettingsSet' | 'gateDayCheck' | 'gateSpotCheck';
 
 export class DemoApi implements Api {
   async m365Call(): Promise<unknown> { throw new Error('Microsoft integration requires the signed-in server app.'); }
@@ -118,6 +120,26 @@ export class DemoApi implements Api {
 
   private booted: PrimaService | null = null;
   private store: MemoryStore | null = null;
+  private ds: Dataset | null = null;
+  private phQr: DemoPrimaHome | null = null;
+  /** Test version only: a live QR for a made-up Prima Home pass (docs/prima-home/04). */
+  async primaHomeTestQr(passId: string): Promise<string | null> {
+    await this.ready();
+    return this.phQr ? this.phQr.qr(passId) : null;
+  }
+  /** Test version only: a resident presses panic, or sends a report, in the made-up Prima Home (06). */
+  async primaHomeTestPanic(opts: { silent?: boolean; test?: boolean } = {}): Promise<boolean> {
+    await this.ready();
+    if (!this.phQr) return false;
+    await this.phQr.panic(opts);
+    return true;
+  }
+  async primaHomeTestReport(): Promise<boolean> {
+    await this.ready();
+    if (!this.phQr) return false;
+    await this.phQr.report();
+    return true;
+  }
   /** The mock data is made on first use, not while the page opens, so the screen shows at once (Fauzan, 27 Oct 2026). */
   private get svc(): PrimaService {
     if (!this.booted) this.boot();
@@ -152,6 +174,8 @@ export class DemoApi implements Api {
     const store = withOrgLinks(new MemoryStore(ds));
     this.store = store;
     this.booted = new PrimaService(store, () => this.clockOverride ?? this.realNow());
+    this.ds = ds;
+    if (demoPrimaHomeOn()) seedDemoPrimaHome(ds, this.booted, now);
     // Labels made from the request so replaying today's saved actions gives the same labels.
     this.booted.receiptReader = testReceiptReader;
     this.booted.archiveBytes = new MemoryArchiveBytes();
@@ -175,6 +199,13 @@ export class DemoApi implements Api {
       this.svc.inhouseKey = { keyId: k.keyId, jwk: k.jwk };
     } catch {
       /* no Web Crypto: devices show that full ID cannot be kept */
+    }
+    if (demoPrimaHomeOn() && this.ds) {
+      try {
+        this.phQr = await feedDemoPrimaHome(this.svc, this.ds);
+      } catch {
+        /* no Ed25519 in this browser: the Prima Home gate test stays empty */
+      }
     }
     for (const call of this.log) {
       this.clockOverride = call.at;
@@ -1570,6 +1601,8 @@ export class DemoApi implements Api {
         return this.svc.sendDispatch(u, a[0]);
       case 'siteRunbookAct':
         return this.svc.siteRunbookAct(u, a[0], a[1]);
+      case 'gateOpeningAct':
+        return this.svc.gateOpeningAct(u, a[0], a[1]);
       case 'closeDispatch':
         return this.svc.closeDispatch(u, a[0], a[1], a[2]);
       case 'cancelDispatch':
@@ -1602,6 +1635,46 @@ export class DemoApi implements Api {
         return this.svc.setSiteTask(u, a[0], a[1]);
       case 'setGateLog':
         return this.svc.setGateLog(u, a[0], a[1], a[2]);
+      case 'primaHomeSiteAct':
+        return this.svc.primaHomeSiteAct(u, a[0], a[1], a[2]);
+      case 'gateKeepSet':
+        return this.svc.gateKeepSet(u, a[0], a[1]);
+      case 'gateRefusalSeen':
+        return this.svc.gateRefusalSeen(u, a[0]);
+      case 'primaHomeGateSync':
+        return this.svc.primaHomeGateSync(u, {});
+      case 'gateWalkinAsk':
+        return this.svc.gateWalkinAsk(u, a[0]);
+      case 'gateCallRequest':
+        return this.svc.gateCallRequest(u, a[0]);
+      case 'gateRefuse':
+        return this.svc.gateRefuse(u, a[0]);
+      case 'homeParcelAct':
+        return this.svc.homeParcelAct(u, a[0], a[1]);
+      case 'homeEstateAct':
+        return this.svc.homeEstateAct(u, a[0], a[1]);
+      case 'gateInsideCheck':
+        return this.svc.gateInsideCheck(u, a[0], a[1]);
+      case 'homePanicStep':
+        return this.svc.homePanicStep(u, a[0], a[1], a[2]);
+      case 'setDuressPin':
+        return this.svc.setDuressPin(u, a[0]);
+      case 'homePanicCheck':
+        return this.svc.homePanicCheck(u, a[0], a[1]);
+      case 'homeReportReply':
+        return this.svc.homeReportReply(u, a[0], a[1]);
+      case 'homeFiguresSend':
+        return this.svc.homeFiguresSend(u, a[0], a[1]);
+      case 'homeReportSend':
+        return this.svc.homeReportSend(u, a[0], { note: a[1] });
+      case 'gateDrillRecord':
+        return this.svc.gateDrillRecord(u, a[0], a[1]);
+      case 'gateSettingsSet':
+        return this.svc.gateSettingsSet(u, a[0], a[1]);
+      case 'gateDayCheck':
+        return this.svc.gateDayCheck(u, a[0], a[1]);
+      case 'gateSpotCheck':
+        return this.svc.gateSpotCheck(u, a[0], a[1]);
       case 'stopSiteTask':
         return this.svc.stopSiteTask(u, a[0], a[1]);
       case 'doSiteTask':
@@ -4543,6 +4616,15 @@ export class DemoApi implements Api {
   siteRunbookAct(siteId: string, input: SiteRunbookInput) {
     return this.write<unknown>('siteRunbookAct', [siteId, input]);
   }
+  gateOpening(companyId: string) {
+    return this.read((s, u) => s.gateOpening(u, companyId));
+  }
+  gateOpeningAct(companyId: string, input: GateOpeningInput) {
+    return this.write<unknown>('gateOpeningAct', [companyId, input]);
+  }
+  cmsGateOpenings() {
+    return this.read((s, u) => s.cmsGateOpenings(u));
+  }
   sendDispatch(input: DispatchInput) {
     return this.write<unknown>('sendDispatch', [input]);
   }
@@ -4575,6 +4657,105 @@ export class DemoApi implements Api {
   }
   dutyDevice() {
     return this.read((s, u) => s.dutyDevice(u));
+  }
+  primaHomeSite(siteId: string) {
+    return this.read((s, u) => s.primaHomeSiteBoard(u, siteId));
+  }
+  primaHomeSiteAct(siteId: string, op: string, input: Record<string, unknown>) {
+    return this.write<unknown>('primaHomeSiteAct', [siteId, op, input]);
+  }
+  gateHomeBoard(siteId: string) {
+    return this.read((s, u) => s.gateHomeBoard(u, siteId));
+  }
+  gateKeepSet(siteId: string, input: { keepYears: number; reason: string }) {
+    return this.write<unknown>('gateKeepSet', [siteId, input]);
+  }
+  gateRefusalSeen(id: string) {
+    return this.write<unknown>('gateRefusalSeen', [id]);
+  }
+  primaHomeGateSync(queued?: number) {
+    // Polled every few seconds: read, not saved to the replay log. The test version runs the link's panic watch here
+    // (on the server it is a 5-second timer as the link user).
+    return this.read(async (s, u) => {
+      if (this.phQr) await s.homePanicSweep(await s.user('u-primahome-link')).catch(() => undefined);
+      return s.primaHomeGateSync(u, { queued });
+    });
+  }
+  homePanicStep(id: string, step: Parameters<PrimaService['homePanicStep']>[2], input: Parameters<PrimaService['homePanicStep']>[3]) {
+    return this.write<unknown>('homePanicStep', [id, step, input]);
+  }
+  setDuressPin(input: Parameters<PrimaService['setDuressPin']>[1]) {
+    return this.write<unknown>('setDuressPin', [input]);
+  }
+  homePanicBoard(siteId: string) {
+    return this.read((s, u) => s.homePanicBoard(u, siteId));
+  }
+  homePanicCheck(id: string, note: string) {
+    return this.write<unknown>('homePanicCheck', [id, note]);
+  }
+  homeFiguresBoard(siteId: string, q: { kind?: 'day' | 'month'; from?: string } = {}) {
+    // The test version runs the link's 5-minute feeds job here, so last month's report draft appears.
+    return this.read(async (s, u) => {
+      if (this.phQr) await s.homeFeedsSweep(await s.user('u-primahome-link')).catch(() => undefined);
+      return s.homeFiguresBoard(u, siteId, q);
+    });
+  }
+  homeFiguresSend(siteId: string, input: Parameters<PrimaService['homeFiguresSend']>[2]) {
+    return this.write<unknown>('homeFiguresSend', [siteId, input]);
+  }
+  homeReportSend(id: string, note: string) {
+    return this.write<unknown>('homeReportSend', [id, note]);
+  }
+  gateDrillRecord(siteId: string, input: { kind: 'offline_1h' | 'offline_24h' | 'spare_swap'; passed: boolean; note: string }) {
+    return this.write<unknown>('gateDrillRecord', [siteId, input]);
+  }
+  homeReportReply(caseId: string, input: Parameters<PrimaService['homeReportReply']>[2]) {
+    return this.write<unknown>('homeReportReply', [caseId, input]);
+  }
+  gateWalkinAsk(input: Parameters<PrimaService['gateWalkinAsk']>[1]) {
+    return this.write<Awaited<ReturnType<PrimaService['gateWalkinAsk']>>>('gateWalkinAsk', [input]);
+  }
+  gateCallRequest(input: { requestId: string; unitLabel: string }) {
+    return this.write<unknown>('gateCallRequest', [input]);
+  }
+  homeEstateAct(op: HomeEstateOpName, input: HomeEstateInput) {
+    return this.write<Awaited<ReturnType<PrimaService['homeEstateAct']>>>('homeEstateAct', [op, input]);
+  }
+  homeThanksBoard(siteId: string) {
+    return this.read((s, u) => s.homeThanksBoard(u, siteId));
+  }
+  homeClips(siteId: string) {
+    return this.read((s, u) => s.homeClipsBoard(u, siteId));
+  }
+  homeCmsSummaries(siteId: string) {
+    return this.read((s, u) => s.homeCmsSummaries(u, siteId));
+  }
+  async homeParcelAct(op: HomeParcelOp, input: HomeParcelInput) {
+    const r = await this.write<Awaited<ReturnType<PrimaService['homeParcelAct']>>>('homeParcelAct', [op, input]);
+    // Test version: the made-up Prima Home sends the parcel's code hash at once (the code is DEMO_PARCEL_CODE).
+    for (const e of r.events) if (e.event === 'received' && e.parcelId && e.unitLabel && e.unitLabel !== 'unit_not_known') await this.phQr?.parcelCode(e.parcelId, e.unitLabel);
+    return r;
+  }
+  gateRefuse(input: Parameters<PrimaService['gateRefuse']>[1]) {
+    return this.write<Awaited<ReturnType<PrimaService['gateRefuse']>>>('gateRefuse', [input]);
+  }
+  gateInsideCheck(id: string, input: Parameters<PrimaService['gateInsideCheck']>[2]) {
+    return this.write<unknown>('gateInsideCheck', [id, input]);
+  }
+  gateScreensBoard(siteId: string) {
+    return this.read((s, u) => s.gateScreensBoard(u, siteId));
+  }
+  gateSettingsSet(siteId: string, input: Parameters<PrimaService['gateSettingsSet']>[2]) {
+    return this.write<unknown>('gateSettingsSet', [siteId, input]);
+  }
+  gateDayCheck(siteId: string, input: { date: string; barrierOpenings: number | null; note?: string }) {
+    return this.write<unknown>('gateDayCheck', [siteId, input]);
+  }
+  gateSpotSample(siteId: string, week?: string) {
+    return this.read((s, u) => s.gateSpotSample(u, siteId, week));
+  }
+  gateSpotCheck(siteId: string, input: Parameters<PrimaService['gateSpotCheck']>[2]) {
+    return this.write<unknown>('gateSpotCheck', [siteId, input]);
   }
   siteTaskBoard(siteId: string) {
     return this.read((s, u) => s.siteTaskBoard(u, siteId));

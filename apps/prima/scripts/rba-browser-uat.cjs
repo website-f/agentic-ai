@@ -14,7 +14,7 @@ const step = (name, ok, detail = '') => { results.push({ name, ok }); console.lo
   for (const viewport of [{ width: 1400, height: 1000 }, { width: 390, height: 844 }]) {
     console.log(`\n== viewport ${viewport.width}px ==`);
     const ctx = await b.newContext({ viewport });
-    const p = await ctx.newPage();
+    const p = await ctx.newPage(); require('./phone-tabs.cjs')(p);
     await p.clock.setFixedTime(new Date('2026-11-06T09:00:00+08:00'));
     const errors = []; p.on('pageerror', (e) => errors.push(e.message));
     const external = []; await p.route('**/*', (r) => { const u = new URL(r.request().url()); if (u.origin === BASE) return r.continue(); if (!/fonts\.(googleapis|gstatic)\.com$/.test(u.hostname)) external.push(u.origin); return r.abort(); });

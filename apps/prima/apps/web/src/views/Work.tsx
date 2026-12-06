@@ -481,7 +481,7 @@ function TaskForm({ t, mode, onClose }: { t: Task; mode: TaskMode; onClose: () =
           Send
         </button>
         <button className="btn btn-sm btn-ghost" onClick={onClose}>
-          Cancel
+          Close
         </button>
       </div>
     </div>
@@ -527,7 +527,7 @@ function OwnTaskForm({ userId }: { userId: string }) {
           Add
         </button>
         <button className="btn btn-sm btn-ghost" onClick={() => setOpen(false)}>
-          Cancel
+          Close
         </button>
       </div>
     </div>
@@ -1058,7 +1058,7 @@ function MoveOrAdjust({
           {mode === 'reassign' ? 'Move it' : 'Save the change'}
         </button>
         <button className="btn btn-sm btn-ghost" onClick={() => setOpen(false)}>
-          Cancel
+          Close
         </button>
       </div>
       <ErrorNotice error={act.error} />
@@ -1690,7 +1690,7 @@ function VisitForm({ b, kind }: { b: BranchRow; kind: 'om' | 'rom' | 'act' | 'sp
           Save
         </button>
         <button className="btn btn-sm btn-ghost" onClick={() => setOpen(false)}>
-          Cancel
+          Close
         </button>
       </div>
     </div>

@@ -1156,7 +1156,7 @@ function AfterPayday({ data }: { data: StaffPayRunView }) {
                   {f.kind === "arrears" ? "Approve" : "Account is right"}
                 </button>
                 <button className="btn btn-sm btn-decide-no" disabled={act.busy || !(notes[f.id] ?? "").trim()} onClick={() => step(f.id, "refuse", "Refused.")}>
-                  Refuse
+                  Reject
                 </button>
               </div>
             )}
@@ -1222,7 +1222,7 @@ function AfterPayday({ data }: { data: StaffPayRunView }) {
               Record
             </button>
             <button className="btn btn-sm" onClick={() => setKind(null)}>
-              Cancel
+              Close
             </button>
           </div>
         </div>

@@ -351,7 +351,7 @@ function Requests({ b, company }: { b: Board; company: (id: string) => string })
                     Approve
                   </button>
                   <button className="btn btn-decide-no" disabled={act.busy} onClick={() => decide(r.id, false)}>
-                    Return
+                    Send back
                   </button>
                 </div>
               </div>
@@ -725,7 +725,7 @@ function ChangeAccount({ b, a, onAdd, onCancel }: { b: Board; a: Board['accounts
           Add to the request
         </button>
         <button className="btn btn-sm btn-ghost" onClick={onCancel}>
-          Cancel
+          Close
         </button>
       </div>
     </div>

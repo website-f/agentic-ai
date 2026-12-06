@@ -216,7 +216,7 @@ function HospitalClaimCard({ q, canEdit }: { q: GuardProfile['leave']['requests'
                     Save
                   </button>
                   <button className="btn btn-ghost btn-sm" onClick={() => setAdding(null)}>
-                    Cancel
+                    Close
                   </button>
                 </div>
               </div>

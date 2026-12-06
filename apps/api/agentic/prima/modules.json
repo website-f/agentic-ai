@@ -256,8 +256,8 @@
         "ms": "Pustaka"
        },
        "blurb": {
-        "en": "Every company file and document: folders, upload, search inside files, templates and packs.",
-        "ms": "Setiap fail dan dokumen syarikat: folder, muat naik, cari dalam fail, templat dan pek."
+        "en": "Every company file: folders, upload, search, templates.",
+        "ms": "Setiap fail syarikat: folder, muat naik, cari, templat."
        }
       },
       {
@@ -267,8 +267,8 @@
         "ms": "Borang"
        },
        "blurb": {
-        "en": "Forms to hand in by a deadline: download the blank, hand it in, see who handed in.",
-        "ms": "Borang untuk dihantar sebelum tarikh akhir: muat turun borang kosong, hantar, lihat siapa sudah hantar."
+        "en": "Forms to hand in by a deadline, and who has handed in.",
+        "ms": "Borang untuk dihantar sebelum tarikh akhir, dan siapa sudah hantar."
        }
       },
       {
@@ -278,8 +278,8 @@
         "ms": "Laporan AI"
        },
        "blurb": {
-        "en": "Reports your AI team wrote up: summaries and tables you can sort and download.",
-        "ms": "Laporan yang ditulis oleh pasukan AI anda: ringkasan dan jadual yang boleh diisih dan dimuat turun."
+        "en": "Reports your AI team wrote: summaries and tables to download.",
+        "ms": "Laporan oleh pasukan AI anda: ringkasan dan jadual untuk dimuat turun."
        }
       },
       {
@@ -289,8 +289,8 @@
         "ms": "Dari Pustaka"
        },
        "blurb": {
-        "en": "Library files that look like records: fill the record from the paper, check it and save.",
-        "ms": "Library files that look like records: fill the record from the paper, check it and save."
+        "en": "Fill records from Library papers, check and save.",
+        "ms": "Isi rekod daripada kertas Pustaka, semak dan simpan."
        }
       }
      ]
@@ -620,8 +620,8 @@
         "ms": "Ahli dan organisasi"
        },
        "blurb": {
-        "en": "Everyone who signs in, their role and company, companies and departments, and what each role may do.",
-        "ms": "Semua yang log masuk, peranan dan syarikat mereka, syarikat dan jabatan, dan apa yang boleh dibuat oleh setiap peranan."
+        "en": "Who signs in, their role, company and department.",
+        "ms": "Siapa log masuk, peranan, syarikat dan jabatan mereka."
        }
       },
       {
@@ -1232,8 +1232,8 @@
         "ms": "Semakan integriti"
        },
        "blurb": {
-        "en": "Checks against ways to fool Prima: bank results, first pay, samples, office codes.",
-        "ms": "Semakan terhadap cara menipu Prima: keputusan bank, gaji pertama, sampel, kod pejabat."
+        "en": "Checks that stop Prima being fooled: bank, first pay, samples.",
+        "ms": "Semakan supaya Prima tidak ditipu: bank, gaji pertama, sampel."
        }
       },
       {
@@ -1815,6 +1815,7 @@
    "POST cases",
    "POST cases/:/:",
    "POST cases/:/client-claim/:",
+   "POST cases/:/home-reply",
    "POST cases/:/photos",
    "POST cases/:/signoff",
    "POST cms/dispatches",
@@ -1825,9 +1826,18 @@
    "POST device/dispatches/:/reply",
    "POST device/dispatches/:/seen",
    "POST device/dispatches/:/videos",
+   "POST device/duress-pin",
+   "POST device/estate/:",
+   "POST device/gate/:/inside-check",
    "POST device/gate/:/out",
+   "POST device/gate/call",
    "POST device/gate/in",
+   "POST device/gate/refuse",
+   "POST device/gate/walkin",
+   "POST device/panic/:/:",
+   "POST device/parcel/:",
    "POST device/post-log",
+   "POST device/primahome/sync",
    "POST device/tasks/:"
   ],
   "claims": [
@@ -2010,6 +2020,7 @@
    "GET cms",
    "GET cms/commissioning",
    "GET cms/dispatches",
+   "GET cms/gate-openings",
    "GET cms/guard-phones",
    "GET cms/overtime",
    "GET cms/visits",
@@ -2056,9 +2067,18 @@
    "POST device/dispatches/:/reply",
    "POST device/dispatches/:/seen",
    "POST device/dispatches/:/videos",
+   "POST device/duress-pin",
+   "POST device/estate/:",
+   "POST device/gate/:/inside-check",
    "POST device/gate/:/out",
+   "POST device/gate/call",
    "POST device/gate/in",
+   "POST device/gate/refuse",
+   "POST device/gate/walkin",
+   "POST device/panic/:/:",
+   "POST device/parcel/:",
    "POST device/post-log",
+   "POST device/primahome/sync",
    "POST device/tasks/:",
    "POST guard-phones/:/revoke",
    "POST ja/imports",
@@ -2293,9 +2313,18 @@
    "POST device/dispatches/:/reply",
    "POST device/dispatches/:/seen",
    "POST device/dispatches/:/videos",
+   "POST device/duress-pin",
+   "POST device/estate/:",
+   "POST device/gate/:/inside-check",
    "POST device/gate/:/out",
+   "POST device/gate/call",
    "POST device/gate/in",
+   "POST device/gate/refuse",
+   "POST device/gate/walkin",
+   "POST device/panic/:/:",
+   "POST device/parcel/:",
    "POST device/post-log",
+   "POST device/primahome/sync",
    "POST device/scan",
    "POST device/tasks/:",
    "POST items/act",
@@ -3587,11 +3616,21 @@
    "POST site-hours/approve"
   ],
   "sites": [
+   "GET companies/:/gate-opening",
    "GET companies/:/sites",
    "GET device/duty",
+   "GET primahome/sites/:",
    "GET sites/:",
    "GET sites/:/client-codes",
    "GET sites/:/duty-log",
+   "GET sites/:/gate-records",
+   "GET sites/:/gate-screens",
+   "GET sites/:/gate-spot",
+   "GET sites/:/home-clips",
+   "GET sites/:/home-cms-summaries",
+   "GET sites/:/home-figures",
+   "GET sites/:/home-panics",
+   "GET sites/:/home-thanks",
    "GET sites/:/runbook",
    "GET sites/:/tasks",
    "GET sites/:/visits",
@@ -3600,14 +3639,34 @@
    "POST client-codes/:/report",
    "POST client-codes/:/stop",
    "POST client-inspections/:/fix",
+   "POST companies/:/gate-opening",
+   "POST device/duress-pin",
+   "POST device/estate/:",
+   "POST device/gate/:/inside-check",
    "POST device/gate/:/out",
+   "POST device/gate/call",
    "POST device/gate/in",
+   "POST device/gate/refuse",
+   "POST device/gate/walkin",
+   "POST device/panic/:/:",
+   "POST device/parcel/:",
    "POST device/post-log",
+   "POST device/primahome/sync",
    "POST device/tasks/:",
+   "POST gate-refusals/:/seen",
+   "POST home-panics/:/check",
+   "POST home-reports/:/send",
+   "POST primahome/sites/:/:",
    "POST site-devices/:",
    "POST site-tasks/:/stop",
    "POST sites/:/client-codes",
+   "POST sites/:/gate-day-check",
+   "POST sites/:/gate-drill",
+   "POST sites/:/gate-keep",
    "POST sites/:/gate-log",
+   "POST sites/:/gate-settings",
+   "POST sites/:/gate-spot",
+   "POST sites/:/home-figures",
    "POST sites/:/needs-reviews",
    "POST sites/:/patrol-interval",
    "POST sites/:/runbook",

@@ -101,7 +101,7 @@ function DecideLine({ w }: { w: Waiting }) {
           Approve
         </button>
         <button className="btn btn-sm btn-decide-no" disabled={act.busy} onClick={() => act.run(() => api.decideTimeSlip(s.id, false, note), 'Time slip refused.')}>
-          Refuse
+          Reject
         </button>
       </div>
       <ErrorNotice error={act.error} />

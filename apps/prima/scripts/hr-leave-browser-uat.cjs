@@ -16,7 +16,7 @@ const step = (name, ok, detail = '') => { results.push({ name, ok, detail }); co
   for (const viewport of [{ width: 1400, height: 1000 }, { width: 390, height: 844 }]) {
     console.log(`\n== viewport ${viewport.width}px ==`);
     const ctx = await b.newContext({ viewport });
-    const p = await ctx.newPage();
+    const p = await ctx.newPage(); require('./phone-tabs.cjs')(p);
     // Friday in Malaysia, before the fixed annual-leave dates below. Date stays fixed while timers run normally.
     // Otherwise sick leave defaults to a weekend on some runners, or annual leave eventually becomes backdated.
     await p.clock.setFixedTime(new Date('2026-11-06T09:00:00+08:00'));

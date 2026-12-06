@@ -80,7 +80,7 @@ const TITLE = 'Security services for district health clinics';
     await kkm().locator('[data-kkm-edit]').click();
     step(`${w}: the answers form opens`, await kkm().locator('[data-kkm-form]').isVisible());
     await kkm().locator('[data-kkm-yes="tcc"]').check();
-    await kkm().getByRole('button', { name: 'Cancel' }).click();
+    await kkm().getByRole('button', { name: 'Close' }).click();
     step(`${w}: Cancel keeps TCC as not shown`, /TCC not shown/.test(await kkm().innerText()) && !(await kkm().locator('[data-kkm-form]').count()));
     await kkm().locator('[data-kkm-edit]').click();
     const f = kkm().locator('[data-kkm-form]');

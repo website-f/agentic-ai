@@ -2,7 +2,9 @@ import { dutyOfflineContext } from './duty-offline-context';
 import {releaseState} from './release-state';
 import { HealthDetailGuard } from './health-key';
 import { companyOfficeProblems, companyRunLinkProblems } from './company-office-readiness';
-import { BadRequestException, Body, Controller, ForbiddenException, Get, HttpException, Param, Post, Query, Req, Res, ServiceUnavailableException, UseGuards } from '@nestjs/common';
+import { primaHomeReportLink } from './primahome-link.controller';
+import { primaHomeConfig } from './primahome-link';
+import { BadRequestException, Body, Controller, ForbiddenException, Get, HttpException, NotFoundException, Param, Post, Query, Req, Res, ServiceUnavailableException, UseGuards } from '@nestjs/common';
 import type {
   AttendanceIssue,
   CorpChangeKind,
@@ -29,7 +31,7 @@ import type {
   ClientRenewalDecision,
   ClientRequestKind,
 } from '@prima/core';
-import { type DispatchLevel, type DispatchProof, type PostLogKind, type SealedBundle, type VisitorIdKind, type ItemAction, type FinSiteFlagKind, type SitePnlEntryKind, CLIENT_LOST_REASON, CLIENT_PERSON_ROLE, CLIENT_RENEWAL_ANSWER, CLIENT_RENEWAL_DECISION, CLIENT_REQUEST_KIND, CLIENT_VIA, isRealDate, rebalanceAiNames, CMS_READINESS_KEYS, type CmsDeviceKind, type CmsReadinessKey, RECORD_KINDS, RULES, arishaFormView, dataModeOf, arishaKind, arishaToolsFor, inPilot, type ArishaTurn, type AmJobKind, type ArishaReviewDraft, QUALITY_OPS_ACTIONS, ITEM_REPORT_KINDS, type ScanPurpose, CENTRAL_ALIASES, CENTRAL_EMPLOYER_IDS, CENTRAL_FULL_NAMES, accessClosed, arishaMayConsult, dateOf, fromMs } from '@prima/core';
+import { type DispatchLevel, type DispatchProof, type PostLogKind, type SealedBundle, type VisitorIdKind, type ItemAction, type FinSiteFlagKind, type SitePnlEntryKind, CLIENT_LOST_REASON, CLIENT_PERSON_ROLE, CLIENT_RENEWAL_ANSWER, CLIENT_RENEWAL_DECISION, CLIENT_REQUEST_KIND, CLIENT_VIA, isRealDate, rebalanceAiNames, CMS_READINESS_KEYS, type CmsDeviceKind, type CmsReadinessKey, RECORD_KINDS, RULES, arishaFormView, dataModeOf, arishaKind, arishaToolsFor, inPilot, type ArishaTurn, type AmJobKind, type ArishaReviewDraft, QUALITY_OPS_ACTIONS, ITEM_REPORT_KINDS, type ScanPurpose, CENTRAL_ALIASES, CENTRAL_EMPLOYER_IDS, CENTRAL_FULL_NAMES, accessClosed, arishaMayConsult, dateOf, fromMs, type CaseReplyStatus, type GateHomeInput, type GateInsideCheck, type GateRefusalReason } from '@prima/core';
 import { ArishaBusy, ArishaUnavailable, IdentityToken, askArisha, askArishaOn, type ArishaModel } from './arisha';
 // P80: Arisha runs on the office's AI inside the Agentic Office (arisha-office.ts); Azure OpenAI stays the fallback.
 import { arishaProvider, officeModel, type ArishaProvider } from './arisha-office';
@@ -41,7 +43,7 @@ import type { PayKey } from '@prima/core';
 import { Db, schemaState } from './db';
 import { viewAsOf } from './view-as';
 import { FaceEngine, faceEngineConfig, issueFaceChallenge, openFaceChallenge } from './face-engine';
-import { BadRequest as CoreBadRequest, idleMinutesFor, QMS_STANDARD_CODES } from '@prima/core';
+import { BadRequest as CoreBadRequest, idleMinutesFor, QMS_STANDARD_CODES, usableInKey, type GateDrillKind } from '@prima/core';
 import { shareBase, shareCsp, shareGonePage, shareReportPage, shareSecret, shareSentPage, signShare, verifyShare } from './share-links';
 import type { Response } from 'express';
 import { WebConnectors, webConnectorConfig } from './web-connectors';
@@ -322,6 +324,37 @@ function witness(v: unknown): { staffNo: string; pin: string } {
   return { staffNo: str(w.staffNo ?? '', 'witness.staffNo', 20), pin: str(w.pin ?? '', 'witness.pin', 12) };
 }
 
+/** The Prima Home part of a gate entry (docs/prima-home/03): shape and lengths here, meaning in the service. */
+function gateHomeInput(h: Record<string, unknown>): GateHomeInput {
+  const opt = (v: unknown, name: string, max: number) => (v == null || v === '' ? null : str(v, name, max));
+  const comps = h.companions == null ? [] : h.companions;
+  if (!Array.isArray(comps) || comps.length > 60) throw new BadRequestException('home.companions must be a list');
+  return {
+    unitLabel: str(h.unitLabel, 'home.unitLabel', 40),
+    passId: opt(h.passId, 'home.passId', 64),
+    requestId: opt(h.requestId, 'home.requestId', 64),
+    answer: opt(h.answer, 'home.answer', 20) as GateHomeInput['answer'],
+    answeredByRole: opt(h.answeredByRole, 'home.answeredByRole', 10) as GateHomeInput['answeredByRole'],
+    receivedByResident: h.receivedByResident === true,
+    peopleCount: Number(h.peopleCount),
+    companions: comps.map((c, i) => {
+      const x = (c && typeof c === 'object' ? c : {}) as Record<string, unknown>;
+      // Only the last 4 characters: a full number sent here is cut, and travels only in the sealed bundle.
+      return { name: str(x.name, `home.companions[${i}].name`, 120), idKind: str(x.idKind, `home.companions[${i}].idKind`, 20) as VisitorIdKind, idLast4: typeof x.idLast4 === 'string' ? x.idLast4.slice(-8) : null };
+    }),
+    timeAllowedMin: h.timeAllowedMin == null ? null : Number(h.timeAllowedMin),
+    visitKind: str(h.visitKind, 'home.visitKind', 20) as GateHomeInput['visitKind'],
+    qr: (opt(h.qr, 'home.qr', 20) ?? 'none') as GateHomeInput['qr'],
+    passNameMatches: typeof h.passNameMatches === 'boolean' ? h.passNameMatches : null,
+    patterns: Array.isArray(h.patterns) ? h.patterns.slice(0, 10).map((x) => String(x).slice(0, 40)) : [],
+    handlingMs: h.handlingMs == null ? null : Number(h.handlingMs),
+    callback: h.callback && typeof h.callback === 'object' ? { contactId: str((h.callback as Record<string, unknown>).contactId, 'home.callback.contactId', 20), answer: str((h.callback as Record<string, unknown>).answer, 'home.callback.answer', 200) } : null,
+    unsure: h.unsure === true,
+    gate: opt(h.gate, 'home.gate', 60),
+    bay: opt(h.bay, 'home.bay', 20),
+  };
+}
+
 function face(v: unknown): FaceCapture | null {
   if (!v || typeof v !== 'object') return null;
   const { score, live } = v as Record<string, unknown>;
@@ -423,6 +456,21 @@ export class HealthController {
   @UseGuards(HealthDetailGuard)
   schema() {
     return schemaState(this.db.pool);
+  }
+
+  /**
+   * Prima Home go-live for one site (docs/prima-home/08), for infra/check-golive.sh --site: every item pass, fail or
+   * unknown. Read as the Prima Home link user under its company wall; nothing is changed and no secret is shown.
+   */
+  @Get('health/primahome-site/:siteId')
+  @UseGuards(HealthDetailGuard)
+  async primaHomeSite(@Param('siteId') siteId: string) {
+    if (!/^[A-Za-z0-9._:-]{1,120}$/.test(siteId)) throw new NotFoundException();
+    const cfg = primaHomeConfig();
+    const now = Date.now();
+    return this.db.asUser(cfg.userId, (svc, u) =>
+      svc.primaHomeGoLive(u, siteId, { linkOn: cfg.on, keysOut: !!cfg.out, keysIn: (estateId) => cfg.inKeys.some((k) => k.sites.some((s) => s.estateId === estateId) && !!usableInKey(cfg.inKeys, k.keyId, now)) }),
+    );
   }
 }
 
@@ -8035,8 +8083,279 @@ export class AppController {
       // Checked for shape by the service; its contents cannot be read here.
       sealed: b.sealed && typeof b.sealed === 'object' ? (b.sealed as SealedBundle) : null,
       photo: b.photo && typeof b.photo === 'object' ? evidence(b.photo as Record<string, unknown>) : null,
+      // Prima Home sites only (docs/prima-home/03): checked in full by the service.
+      home: b.home && typeof b.home === 'object' ? gateHomeInput(b.home as Record<string, unknown>) : null,
+      signaturePhoto: b.signaturePhoto && typeof b.signaturePhoto === 'object' ? evidence(b.signaturePhoto as Record<string, unknown>) : null,
+      watchEntryId: typeof b.watchEntryId === 'string' ? b.watchEntryId.slice(0, 80) : null,
     };
     return this.db.asUser(uid, (svc, u) => svc.gateIn(u, input));
+  }
+
+  /** A visitor turned away at the gate (docs/prima-home/03): its own record, never a gate entry. */
+  @Post('device/gate/refuse')
+  gateRefuse(@UserId() uid: string, @Body() b: Record<string, unknown>) {
+    const v = b.visitor && typeof b.visitor === 'object' ? (b.visitor as Record<string, unknown>) : null;
+    const input = {
+      offlineContext: dutyOfflineContext(b.offlineContext),
+      staffNo: str(b.staffNo, 'staffNo', 20),
+      pin: str(b.pin, 'pin', 10),
+      clientRef: str(b.clientRef, 'clientRef', 64),
+      recordedAt: b.recordedAt == null ? null : str(b.recordedAt, 'recordedAt', 40),
+      reason: str(b.reason, 'reason', 40) as GateRefusalReason,
+      note: typeof b.note === 'string' ? b.note.slice(0, 300) : '',
+      visitor: v ? { name: typeof v.name === 'string' ? v.name.slice(0, 120) : '', idKind: typeof v.idKind === 'string' ? (v.idKind.slice(0, 20) as VisitorIdKind) : null, idLast4: typeof v.idLast4 === 'string' ? v.idLast4.slice(0, 8) : null } : null,
+      plate: typeof b.plate === 'string' ? b.plate.slice(0, 20) : null,
+      unitLabel: typeof b.unitLabel === 'string' ? b.unitLabel.slice(0, 40) : null,
+      passId: typeof b.passId === 'string' ? b.passId.slice(0, 64) : null,
+      requestId: typeof b.requestId === 'string' ? b.requestId.slice(0, 64) : null,
+      sealed: b.sealed && typeof b.sealed === 'object' ? (b.sealed as SealedBundle) : null,
+      photo: b.photo && typeof b.photo === 'object' ? evidence(b.photo as Record<string, unknown>) : null,
+    };
+    return this.db.asUser(uid, (svc, u) => svc.gateRefuse(u, input));
+  }
+
+  /** The patrol's check of one entry still inside (W2.16). The entry keeps no exit. */
+  @Post('device/gate/:id/inside-check')
+  gateInsideCheck(@UserId() uid: string, @Param('id') id: string, @Body() b: Record<string, unknown>) {
+    const input = {
+      offlineContext: dutyOfflineContext(b.offlineContext),
+      staffNo: str(b.staffNo, 'staffNo', 20),
+      pin: str(b.pin, 'pin', 10),
+      clientRef: str(b.clientRef, 'clientRef', 64),
+      recordedAt: b.recordedAt == null ? null : str(b.recordedAt, 'recordedAt', 40),
+      outcome: str(b.outcome, 'outcome', 20) as GateInsideCheck['outcome'],
+      note: typeof b.note === 'string' ? b.note.slice(0, 300) : '',
+    };
+    return this.db.asUser(uid, (svc, u) => svc.gateInsideCheck(u, id, input));
+  }
+
+  /** Sites > site > Gate records: keep period, refused entries, still-inside checks (docs/prima-home/03). */
+  @Get('sites/:siteId/gate-records')
+  gateHomeBoard(@UserId() uid: string, @Param('siteId') siteId: string) {
+    return this.db.asUser(uid, (svc, u) => svc.gateHomeBoard(u, siteId));
+  }
+
+  @Post('sites/:siteId/gate-keep')
+  gateKeepSet(@UserId() uid: string, @Param('siteId') siteId: string, @Body() b: Record<string, unknown>) {
+    return this.db.asUser(uid, (svc, u) => svc.gateKeepSet(u, siteId, { keepYears: Number(b.keepYears), reason: str(b.reason, 'reason', 500) }));
+  }
+
+  /** The main gate device's Prima Home picture: passes, keys, the unit roll, answers, still inside (docs/prima-home/04). */
+  // /api/site-devices/:op is the office's device screen, so the device's own route sits with the other device routes.
+  @Post('device/primahome/sync')
+  primaHomeGateSync(@UserId() uid: string, @Body() b: Record<string, unknown>) {
+    return this.db.asUser(uid, (svc, u) => svc.primaHomeGateSync(u, { offlineContext: dutyOfflineContext(b.offlineContext), cursor: typeof b.cursor === 'string' ? b.cursor.slice(0, 40) : null, queued: typeof b.queued === 'number' ? b.queued : undefined }));
+  }
+
+  /** A walk-in: ask the household through Prima Home (W2.2). */
+  @Post('device/gate/walkin')
+  gateWalkinAsk(@UserId() uid: string, @Body() b: Record<string, unknown>) {
+    const input = {
+      offlineContext: dutyOfflineContext(b.offlineContext),
+      staffNo: str(b.staffNo, 'staffNo', 20),
+      pin: str(b.pin, 'pin', 10),
+      clientRef: str(b.clientRef, 'clientRef', 64),
+      unitLabel: str(b.unitLabel, 'unitLabel', 40),
+      visitorName: str(b.visitorName, 'visitorName', 120),
+      plate: typeof b.plate === 'string' ? b.plate.slice(0, 20) : null,
+      purpose: str(b.purpose, 'purpose', 200),
+      idKind: typeof b.idKind === 'string' ? (b.idKind.slice(0, 20) as VisitorIdKind) : null,
+      idLast4: typeof b.idLast4 === 'string' ? b.idLast4.slice(-8) : null,
+      peopleCount: Number(b.peopleCount),
+      photo: b.photo && typeof b.photo === 'object' ? evidence(b.photo as Record<string, unknown>) : null,
+    };
+    return this.db.asUser(uid, (svc, u) => svc.gateWalkinAsk(u, input));
+  }
+
+  /** Call the unit through Prima Home's masked call (B5, K3). */
+  @Post('device/gate/call')
+  gateCallRequest(@UserId() uid: string, @Body() b: Record<string, unknown>) {
+    return this.db.asUser(uid, (svc, u) => svc.gateCallRequest(u, { offlineContext: dutyOfflineContext(b.offlineContext), requestId: str(b.requestId, 'requestId', 64), unitLabel: str(b.unitLabel, 'unitLabel', 40) }));
+  }
+
+  /** The parcel desk at a Prima Home site (05): in, collect, lock, correct, exception, count, return. */
+  @Post('device/parcel/:op')
+  homeParcelAct(@UserId() uid: string, @Param('op') op: string, @Body() b: Record<string, unknown>) {
+    const ids = (v: unknown) => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string').slice(0, 500).map((x) => x.slice(0, 80)) : undefined);
+    const text = (v: unknown, n: number) => (typeof v === 'string' ? v.slice(0, n) : undefined);
+    const input = {
+      offlineContext: dutyOfflineContext(b.offlineContext),
+      staffNo: str(b.staffNo, 'staffNo', 20),
+      pin: str(b.pin, 'pin', 10),
+      clientRef: str(b.clientRef, 'clientRef', 64),
+      recordedAt: typeof b.recordedAt === 'string' ? b.recordedAt.slice(0, 40) : null,
+      parcelId: text(b.parcelId, 80),
+      parcelIds: ids(b.parcelIds),
+      unitLabel: text(b.unitLabel, 40),
+      shelf: text(b.shelf, 12),
+      large: b.large === true,
+      cold: b.cold === true,
+      refusedByRule: b.refusedByRule === true,
+      collectedByRole: text(b.collectedByRole, 20) as 'resident' | 'family' | 'helper' | 'other' | undefined,
+      collectedByName: text(b.collectedByName, 120),
+      confirmed: ids(b.confirmed),
+      missing: ids(b.missing),
+      courierName: text(b.courierName, 120),
+      note: text(b.note, 300),
+      photo: b.photo && typeof b.photo === 'object' ? evidence(b.photo as Record<string, unknown>) : null,
+    };
+    return this.db.asUser(uid, (svc, u) => svc.homeParcelAct(u, op as Parameters<typeof svc.homeParcelAct>[1], input));
+  }
+
+  /**
+   * The estate desk at a Prima Home site (link additions 15 to 22): booking_checkin, return_dropped, return_collected,
+   * lobby_food, rollcall_start, rollcall_mark, parking_offence, lost_item.
+   */
+  @Post('device/estate/:op')
+  homeEstateAct(@UserId() uid: string, @Param('op') op: string, @Body() b: Record<string, unknown>) {
+    const text = (v: unknown, n: number) => (typeof v === 'string' ? v.slice(0, n) : undefined);
+    const input = {
+      offlineContext: dutyOfflineContext(b.offlineContext),
+      staffNo: str(b.staffNo, 'staffNo', 20),
+      pin: str(b.pin, 'pin', 10),
+      clientRef: str(b.clientRef, 'clientRef', 64),
+      recordedAt: typeof b.recordedAt === 'string' ? b.recordedAt.slice(0, 40) : null,
+      bookingId: text(b.bookingId, 80),
+      returnId: text(b.returnId, 80),
+      codeChecked: b.codeChecked === true,
+      unitLabel: text(b.unitLabel, 40),
+      note: text(b.note, 300),
+      blocks: Array.isArray(b.blocks) ? b.blocks.filter((x): x is string => typeof x === 'string').slice(0, 100).map((x) => x.slice(0, 40)) : undefined,
+      reason: text(b.reason, 200),
+      drill: typeof b.drill === 'boolean' ? b.drill : undefined,
+      rollCallId: text(b.rollCallId, 80),
+      answer: text(b.answer, 20),
+      peopleCount: typeof b.peopleCount === 'number' ? b.peopleCount : null,
+      plate: text(b.plate, 20),
+      place: text(b.place, 120),
+      itemId: text(b.itemId, 80) ?? null,
+      step: text(b.step, 20),
+      title: text(b.title, 120),
+      signedName: text(b.signedName, 120),
+      taskId: text(b.taskId, 80),
+      text: text(b.text, 500),
+      childId: text(b.childId, 80),
+      outcome: text(b.outcome, 20),
+      gate: text(b.gate, 60) ?? null,
+      gateRef: text(b.gateRef, 80),
+      result: text(b.result, 20),
+      photo: b.photo && typeof b.photo === 'object' ? evidence(b.photo as Record<string, unknown>) : null,
+    };
+    return this.db.asUser(uid, (svc, u) => svc.homeEstateAct(u, op.slice(0, 30) as Parameters<typeof svc.homeEstateAct>[1], input));
+  }
+
+  /** Addition 30: the CMS event summaries Prima Home's OM signed for a site (office staff). */
+  @Get('sites/:siteId/home-cms-summaries')
+  homeCmsSummaries(@UserId() uid: string, @Param('siteId') siteId: string) {
+    return this.db.asUser(uid, (svc, u) => svc.homeCmsSummaries(u, siteId));
+  }
+
+  /** docs/prima-home/11: camera clips CMS exported for Prima Home at the site, and open requests (no video here). */
+  @Get('sites/:siteId/home-clips')
+  homeClips(@UserId() uid: string, @Param('siteId') siteId: string) {
+    return this.db.asUser(uid, (svc, u) => svc.homeClipsBoard(u, siteId));
+  }
+
+  /** Addition 22: residents' thanks to the guards at a site (office staff). */
+  @Get('sites/:siteId/home-thanks')
+  homeThanksBoard(@UserId() uid: string, @Param('siteId') siteId: string) {
+    return this.db.asUser(uid, (svc, u) => svc.homeThanksBoard(u, siteId));
+  }
+
+  /** A resident's panic on the site device (06): on the way, arrived, help given, resolved with what was found and a photo. */
+  @Post('device/panic/:id/:step')
+  homePanicStep(@UserId() uid: string, @Param('id') id: string, @Param('step') step: string, @Body() b: Record<string, unknown>) {
+    const input = {
+      offlineContext: dutyOfflineContext(b.offlineContext),
+      staffNo: str(b.staffNo, 'staffNo', 20),
+      pin: str(b.pin, 'pin', 10),
+      recordedAt: typeof b.recordedAt === 'string' ? b.recordedAt.slice(0, 40) : null,
+      outcome: (typeof b.outcome === 'string' ? b.outcome.slice(0, 10) : undefined) as 'real' | 'false' | 'test' | undefined,
+      note: typeof b.note === 'string' ? b.note.slice(0, 500) : undefined,
+      photo: b.photo && typeof b.photo === 'object' ? evidence(b.photo as Record<string, unknown>) : null,
+    };
+    return this.db.asUser(uid, (svc, u) => svc.homePanicStep(u, id.slice(0, 160), step as Parameters<typeof svc.homePanicStep>[2], input));
+  }
+
+  /** B40: the guard sets their own duress PIN with their PIN. Only its hash is kept. */
+  @Post('device/duress-pin')
+  setDuressPin(@UserId() uid: string, @Body() b: Record<string, unknown>) {
+    const input = { offlineContext: dutyOfflineContext(b.offlineContext), staffNo: str(b.staffNo, 'staffNo', 20), pin: str(b.pin, 'pin', 10), duressPin: str(b.duressPin, 'duressPin', 10) };
+    return this.db.asUser(uid, (svc, u) => svc.setDuressPin(u, input));
+  }
+
+  @Get('sites/:siteId/home-panics')
+  homePanicBoard(@UserId() uid: string, @Param('siteId') siteId: string) {
+    return this.db.asUser(uid, (svc, u) => svc.homePanicBoard(u, siteId));
+  }
+
+  @Post('home-panics/:id/check')
+  homePanicCheck(@UserId() uid: string, @Param('id') id: string, @Body() b: Record<string, unknown>) {
+    return this.db.asUser(uid, (svc, u) => svc.homePanicCheck(u, id.slice(0, 160), b.note));
+  }
+
+  /** 07: Sites > site > Prima Home gate > Figures and monthly report. */
+  @Get('sites/:siteId/home-figures')
+  homeFiguresBoard(@UserId() uid: string, @Param('siteId') siteId: string, @Query('kind') kind?: string, @Query('from') from?: string) {
+    return this.db.asUser(uid, (svc, u) => svc.homeFiguresBoard(u, siteId, { kind: typeof kind === 'string' ? kind.slice(0, 10) : undefined, from: typeof from === 'string' ? from.slice(0, 10) : undefined }));
+  }
+
+  @Post('sites/:siteId/home-figures')
+  homeFiguresSend(@UserId() uid: string, @Param('siteId') siteId: string, @Body() b: Record<string, unknown>) {
+    const input = { period: (b.period ?? {}) as never, figures: (Array.isArray(b.figures) ? b.figures.slice(0, 40) : []) as never, source: String(b.source ?? '').slice(0, 20) as never, note: typeof b.note === 'string' ? b.note.slice(0, 300) : '' };
+    return this.db.asUser(uid, (svc, u) => svc.homeFiguresSend(u, siteId, input));
+  }
+
+  @Post('home-reports/:id/send')
+  homeReportSend(@UserId() uid: string, @Param('id') id: string, @Body() b: Record<string, unknown>) {
+    const note = typeof b.note === 'string' ? b.note.slice(0, 500) : '';
+    return this.db.asUser(uid, (svc, u) => svc.homeReportSend(u, id.slice(0, 160), { note, linkFor: primaHomeReportLink }));
+  }
+
+  /** The OM answers a resident's report (06, W4.11); goes back as case.reply. */
+  @Post('cases/:id/home-reply')
+  homeReportReply(@UserId() uid: string, @Param('id') id: string, @Body() b: Record<string, unknown>) {
+    const input = { status: str(b.status, 'status', 20) as CaseReplyStatus, replyText: typeof b.replyText === 'string' ? b.replyText.slice(0, 1000) : '' };
+    return this.db.asUser(uid, (svc, u) => svc.homeReportReply(u, id, input));
+  }
+
+  /** Sites > site > Gate records, Prima Home part (04): settings, checks. */
+  @Get('sites/:siteId/gate-screens')
+  gateScreensBoard(@UserId() uid: string, @Param('siteId') siteId: string) {
+    return this.db.asUser(uid, (svc, u) => svc.gateScreensBoard(u, siteId));
+  }
+
+  @Post('sites/:siteId/gate-settings')
+  gateSettingsSet(@UserId() uid: string, @Param('siteId') siteId: string, @Body() b: Record<string, unknown>) {
+    const pick = ['noIdRule', 'primaryGateDeviceId', 'walkinExpiryMin', 'riderMinutes', 'cutOffHour', 'noAnswerRule', 'callbacks', 'homePanicToCms', 'homeFeeds'] as const;
+    const input = Object.fromEntries(pick.filter((k) => k in b).map((k) => [k, b[k]]));
+    return this.db.asUser(uid, (svc, u) => svc.gateSettingsSet(u, siteId, input));
+  }
+
+  @Post('sites/:siteId/gate-drill')
+  gateDrill(@UserId() uid: string, @Param('siteId') siteId: string, @Body() b: Record<string, unknown>) {
+    return this.db.asUser(uid, (svc, u) => svc.gateDrillRecord(u, siteId, { kind: str(b.kind, 'kind', 20) as GateDrillKind, passed: b.passed === true, note: typeof b.note === 'string' ? b.note.slice(0, 300) : '' }));
+  }
+
+  @Post('sites/:siteId/gate-day-check')
+  gateDayCheck(@UserId() uid: string, @Param('siteId') siteId: string, @Body() b: Record<string, unknown>) {
+    return this.db.asUser(uid, (svc, u) => svc.gateDayCheck(u, siteId, { date: str(b.date, 'date', 10), barrierOpenings: b.barrierOpenings == null || b.barrierOpenings === '' ? null : Number(b.barrierOpenings), note: typeof b.note === 'string' ? b.note.slice(0, 500) : '' }));
+  }
+
+  @Get('sites/:siteId/gate-spot')
+  gateSpotSample(@UserId() uid: string, @Param('siteId') siteId: string, @Query('week') week?: string) {
+    return this.db.asUser(uid, (svc, u) => svc.gateSpotSample(u, siteId, typeof week === 'string' ? week.slice(0, 10) : undefined));
+  }
+
+  @Post('sites/:siteId/gate-spot')
+  gateSpotCheck(@UserId() uid: string, @Param('siteId') siteId: string, @Body() b: Record<string, unknown>) {
+    const results = Array.isArray(b.results) ? b.results.slice(0, 100) : [];
+    return this.db.asUser(uid, (svc, u) => svc.gateSpotCheck(u, siteId, { week: str(b.week, 'week', 10), results: results as never, note: typeof b.note === 'string' ? b.note.slice(0, 500) : '' }));
+  }
+
+  @Post('gate-refusals/:id/seen')
+  gateRefusalSeen(@UserId() uid: string, @Param('id') id: string) {
+    return this.db.asUser(uid, (svc, u) => svc.gateRefusalSeen(u, id));
   }
 
   @Post('device/gate/:id/out')
@@ -8046,6 +8365,11 @@ export class AppController {
       staffNo: str(b.staffNo, 'staffNo', 20),
       pin: str(b.pin, 'pin', 10),
       recordedAt: b.recordedAt == null ? null : str(b.recordedAt, 'recordedAt', 40),
+      peopleCountOut: b.peopleCountOut == null ? null : Number(b.peopleCountOut),
+      goodsOut:
+        b.goodsOut && typeof b.goodsOut === 'object'
+          ? (({ passId, calledWho, what }) => ({ passId: typeof passId === 'string' ? passId.slice(0, 64) : null, calledWho: typeof calledWho === 'string' ? calledWho.slice(0, 120) : null, what: str(what, 'goodsOut.what', 200) }))(b.goodsOut as Record<string, unknown>)
+          : null,
     };
     return this.db.asUser(uid, (svc, u) => svc.gateOut(u, id, input));
   }
@@ -8358,6 +8682,38 @@ export class AppController {
     const comment = b.comment == null ? '' : str(b.comment, 'comment', 600);
     const writtenAt = b.writtenAt == null ? undefined : str(b.writtenAt, 'writtenAt', 40);
     return this.db.asUser(uid, (svc, u) => svc.siteRunbookAct(u, id, { op, entries: b.entries, comment, writtenAt }));
+  }
+
+  /** A company's signed consent for Prima Home to open its gates, and the gate opening log (rule GATE-OPEN-CONSENT; module gate-open-consent-v1). */
+  @Get('companies/:id/gate-opening')
+  gateOpening(@UserId() uid: string, @Param('id') id: string) {
+    return this.db.asUser(uid, (svc, u) => svc.gateOpening(u, str(id, 'id', 80)));
+  }
+
+  @Post('companies/:id/gate-opening')
+  gateOpeningAct(@UserId() uid: string, @Param('id') id: string, @Body() b: Record<string, unknown>) {
+    const op = b.op;
+    if (op !== 'record' && op !== 'confirm' && op !== 'return' && op !== 'withdraw') throw new BadRequestException('op must be record, confirm, return or withdraw');
+    if (b.siteIds !== undefined && (!Array.isArray(b.siteIds) || b.siteIds.length > 200)) throw new BadRequestException('siteIds must be a list of up to 200');
+    return this.db.asUser(uid, (svc, u) =>
+      svc.gateOpeningAct(u, str(id, 'id', 80), {
+        op,
+        siteIds: b.siteIds,
+        signedBy: b.signedBy == null ? undefined : str(b.signedBy, 'signedBy', 120),
+        signedRole: b.signedRole == null ? undefined : str(b.signedRole, 'signedRole', 80),
+        signedOn: b.signedOn == null ? undefined : str(b.signedOn, 'signedOn', 10),
+        until: b.until == null || b.until === '' ? null : str(b.until, 'until', 10),
+        proof: b.proof == null ? [] : proofList(b.proof),
+        comment: b.comment == null ? '' : str(b.comment, 'comment', 600),
+        recordedAt: b.recordedAt == null ? undefined : str(b.recordedAt, 'recordedAt', 40),
+      }),
+    );
+  }
+
+  /** CMS: Prima Home gate openings at the companies CMS watches. */
+  @Get('cms/gate-openings')
+  cmsGateOpenings(@UserId() uid: string) {
+    return this.db.asUser(uid, (svc, u) => svc.cmsGateOpenings(u));
   }
 
   @Post('device/scan')

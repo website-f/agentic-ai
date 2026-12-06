@@ -529,7 +529,7 @@ function EndCard({ vehicleId, cardId, onDone }: { vehicleId: string; cardId: str
   const [reason, setReason] = useState('');
   if (!open)
     return (
-      <button className="btn btn-ghost btn-sm" onClick={() => setOpen(true)}>
+      <button data-no-confirm="" className="btn btn-ghost btn-sm" onClick={() => setOpen(true)}>
         End
       </button>
     );

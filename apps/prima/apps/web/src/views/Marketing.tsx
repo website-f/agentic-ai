@@ -221,7 +221,7 @@ function NoEntryReason({ row }: { row: MarketingBoard['rows'][number] }) {
             Save
           </button>
           <button className="btn btn-sm" onClick={() => setEdit(false)}>
-            Cancel
+            Close
           </button>
         </div>
         <ErrorNotice error={act.error} />
@@ -316,7 +316,7 @@ function NewProposal({ companies, today }: { companies: { id: string; name: stri
               Start proposal
             </button>
             <button className="btn btn-sm" onClick={() => setOpen(false)}>
-              Cancel
+              Close
             </button>
           </div>
         </div>

@@ -671,7 +671,7 @@ function StayItem({ r, reasons }: { r: StayRow; reasons: HostelBoard['checkOutRe
               Save memo and check out
             </button>
             <button className="ghost" onClick={() => setOpen(false)}>
-              Cancel
+              Close
             </button>
           </div>
           {act.error && <ErrorNotice error={act.error} />}

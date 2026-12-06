@@ -291,7 +291,7 @@ export function StaffMovementPanel({ onlyIfAny = false }: { onlyIfAny?: boolean 
                         disabled={act.busy || !(note[`login-${r.id}`] ?? "").trim()}
                         onClick={() => void act.run(() => api.authoriseMovementLogin(r.id, false, note[`login-${r.id}`] ?? ""), "Refused.").then(() => list.reload())}
                       >
-                        Refuse
+                        Reject
                       </button>
                     </div>
                   )}
@@ -310,7 +310,7 @@ export function StaffMovementPanel({ onlyIfAny = false }: { onlyIfAny?: boolean 
                             {r.standIn ? "Approve (standing in)" : "Approve"}
                           </button>
                           <button className="btn btn-sm btn-decide-no" disabled={act.busy || !(note[r.id] ?? "").trim()} onClick={() => step(r.id, false)}>
-                            Refuse
+                            Reject
                           </button>
                         </>
                       )}

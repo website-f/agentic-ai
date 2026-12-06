@@ -327,7 +327,7 @@ export function OpForm({ title, op, fields, fixed = {}, done = 'Saved.', send: s
           Send
         </button>
         <button className="btn btn-sm" onClick={() => setOpen(false)}>
-          Cancel
+          Close
         </button>
       </div>
       <ErrorNotice error={act.error} />
@@ -711,7 +711,7 @@ function QuotesForm({ purchaseId }: { purchaseId: string }) {
           Save quotes
         </button>
         <button className="btn btn-sm" onClick={() => setOpen(false)}>
-          Cancel
+          Close
         </button>
       </div>
       <ErrorNotice error={act.error} />

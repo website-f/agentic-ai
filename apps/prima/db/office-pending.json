@@ -223,5 +223,19 @@
       "marker": "to_regclass('prima.duty_marks') IS NOT NULL",
       "why": "P176 (Fitri, 5 Dec 2026: upstream ee49aaab merged, 'make sure all workflow is in our current prima'): guard duty marks; after cleaning-ops-v1."
     }
+  ],
+  "heldBack": [
+    {
+      "file": "primahome-link-v1.sql",
+      "why": "P177u (7 Dec 2026, upstream 3f7c01af): Prima Home link (inbox, outbox, held list, site ties, parcels, panics, figures, reports, camera clips). Proposed upstream for the first Prima Home site; NOT installed by prima-setup (not in modules above) until the CEO's go-ahead. The API and screens run without it (the Prima Home parts stay hidden)."
+    },
+    {
+      "file": "gate-home-v1.sql",
+      "why": "P177u: Prima Home gate records, gate settings and checks, duress PINs; after site-log-lock-v1 and primahome-link-v1. Held back like primahome-link-v1."
+    },
+    {
+      "file": "gate-open-consent-v1.sql",
+      "why": "P177u: Prima Home gate opening (company consent and log tables only, every company off). Held back like primahome-link-v1."
+    }
   ]
 }

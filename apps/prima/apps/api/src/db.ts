@@ -9,6 +9,7 @@ import { BackendArchiveBytes } from './archive-bytes';
 import { migrationSha } from './schema';
 import { timeQueries, timedConnect } from './server-timing';
 import { readOnlyRequest } from './view-as';
+import { primaHomeConfig } from './primahome-link';
 import { GraphPlannerGateway, plannerGraphConfiguration } from './planner-graph';
 import { LiveJobAdPublisher, jobAdsConfiguration } from './job-ads-publish';
 
@@ -191,6 +192,10 @@ export class Db implements OnModuleDestroy {
       svc.teamsApprovals = process.env.TEAMS_APPROVALS_READ === 'true';
       // SQL Account posting link (Build 1): off unless SQL_POSTING_ENABLED=true (CEO's go-ahead). No adapter is installed
       // in this repository; nothing is sent from the API itself.
+      // The signed link to Prima Home (docs/prima-home/01): off unless PRIMAHOME_LINK=on.
+      const ph = primaHomeConfig();
+      svc.primaHomeLinkOn = ph.on;
+      svc.primaHomeInKeys = ph.inKeys;
       svc.sqlPostingEnabled = process.env.SQL_POSTING_ENABLED?.trim() === 'true';
       // The office connector (apps/sql-connector) collects the work when its keys are set; it is still off unless
       // SQL_POSTING_ENABLED is on.

@@ -546,7 +546,7 @@ function OpenRow({ o, confidential }: { o: Open; confidential: boolean }) {
                 Close
               </button>
               <button className="btn btn-sm" onClick={() => setClosing(false)}>
-                Cancel
+                Close
               </button>
             </div>
           </div>

@@ -455,7 +455,7 @@ function SiteInstructions({ siteId }: { siteId: string }) {
               Save
             </button>
             <button className="btn btn-sm" onClick={() => setEdit(null)}>
-              Cancel
+              Close
             </button>
           </div>
         </div>

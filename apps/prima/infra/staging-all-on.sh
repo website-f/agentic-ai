@@ -17,6 +17,7 @@
 #
 # Usage: infra/staging-all-on.sh [--apply]
 set -euo pipefail
+[ "${PRIMA_STAGE:-staging}" = staging ] || { echo "Refused: PRIMA_STAGE is ${PRIMA_STAGE}. This script is for staging only; use the infra/production-* scripts." >&2; exit 2; }
 APPLY=false
 for a in "$@"; do
   case "$a" in

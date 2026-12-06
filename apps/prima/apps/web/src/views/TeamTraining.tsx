@@ -261,7 +261,7 @@ function TrackView({ track, userId, canSign }: { track: Track; userId: string; c
                               Sign
                             </button>{" "}
                             <button className="btn btn-sm" onClick={() => setItem(null)}>
-                              Cancel
+                              Close
                             </button>
                           </div>
                         </div>
