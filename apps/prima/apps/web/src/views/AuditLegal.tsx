@@ -101,13 +101,11 @@ export function AuditPanel({ data }: { data: CorpAuditLegal }) {
           <NewAudit data={data} onDone={() => setForm(false)} />
         </Drawer>
       )}
-      <div className="gv-card-intro">
-        <Help>
-          The audited accounts are signed within {data.rule.auditSignMonths} months of the year end so they can be circulated and lodged in time (Companies Act
-          2016 s.258 and s.259). The company hands over each document, the manager agrees each adjustment, then the auditor signs. A qualified, adverse or
-          disclaimer opinion is red.
-        </Help>
-      </div>
+      <Help>
+        The audited accounts are signed within {data.rule.auditSignMonths} months of the year end so they can be circulated and lodged in time (Companies Act
+        2016 s.258 and s.259). The company hands over each document, the manager agrees each adjustment, then the auditor signs. A qualified, adverse or
+        disclaimer opinion is red.
+      </Help>
       <DataTable
         label="Statutory audit"
         stateKey="board.corporate.audits"
@@ -363,12 +361,10 @@ export function LegalPanel({ data }: { data: CorpAuditLegal }) {
         </>
       }
     >
-      <div className="gv-card-intro">
-        <Help>
-          Each company keeps its own lawyers. A missed date is red; a date within {data.rule.legalSoonDays} days, or no update for {data.rule.legalStaleDays}{' '}
-          days, needs attention. Fees so far {rm(data.kpis.fees)}.
-        </Help>
-      </div>
+      <Help>
+        Each company keeps its own lawyers. A missed date is red; a date within {data.rule.legalSoonDays} days, or no update for {data.rule.legalStaleDays}{' '}
+        days, needs attention. Fees so far {rm(data.kpis.fees)}.
+      </Help>
       {form && (
         <Drawer title="Open a legal matter" sub="A claim, demand, labour case, regulator matter or contract dispute." onClose={() => setForm(false)}>
           <NewMatter data={data} onDone={() => setForm(false)} />

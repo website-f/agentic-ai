@@ -158,6 +158,11 @@ export function RegularPayments({ v, co }: { v: FinControls; co: Co }) {
     <section className="panel">
       <div className="panel-head">
         <h3>Regular payments</h3>
+        <Help className="muted small fin-intro">
+          Hire purchase, loans, bills, rent, insurance, EPF, PERKESO, HRD, PCB, CP204 and zakat. A second person checks each entry against the agreement or letter.
+          Transfers are paid from here for exactly the amount due; direct debits are found on the bank statement by Prima. Statutory, zakat, tax and levy are approved by the
+          Finance Director or the CEO.
+        </Help>
         <div className="row">
           {co.canAct && (
             <button
@@ -185,11 +190,6 @@ export function RegularPayments({ v, co }: { v: FinControls; co: Co }) {
           )}
         </div>
       </div>
-      <Help className="muted small fin-intro">
-        Hire purchase, loans, bills, rent, insurance, EPF, PERKESO, HRD, PCB, CP204 and zakat. A second person checks each entry against the agreement or letter.
-        Transfers are paid from here for exactly the amount due; direct debits are found on the bank statement by Prima. Statutory, zakat, tax and levy are approved by the
-        Finance Director or the CEO.
-      </Help>
       <ErrorNotice error={act.error} />
       {prep && (
         <div className="notice" data-tone={prep.skipped.length ? 'warn' : 'ok'}>
@@ -460,15 +460,15 @@ export function Guarantees({ v, co }: { v: FinControls; co: Co }) {
     <section className="panel">
       <div className="panel-head">
         <h3>IG and BG: guarantees and cash collateral ({rm(v.collateralHeld)} held)</h3>
+        <Help className="muted small fin-intro">
+          When the client releases a guarantee or it expires, claim the cash collateral back from the insurer or bank. Prima finds the refund on the bank statement.
+        </Help>
         {co.canAct && (
           <button className="btn btn-sm" onClick={() => setAdding((x) => !x)}>
             {adding ? 'Close' : 'Add'}
           </button>
         )}
       </div>
-      <Help className="muted small fin-intro">
-        When the client releases a guarantee or it expires, claim the cash collateral back from the insurer or bank. Prima finds the refund on the bank statement.
-      </Help>
       <ErrorNotice error={act.error} />
       {adding && (
         <div className="fin-pad">
@@ -650,11 +650,11 @@ export function HostelWatch({ v }: { v: FinControls }) {
     <section className="panel">
       <div className="panel-head">
         <h3>Hostel bills</h3>
+        <Help className="muted small fin-intro">
+          Once FWM and the COO approve, record the payment here: the account, the day and the bank reference. FWM and the company see it as paid straight
+          away, with the record, and Prima looks for it on the bank statement. No slip is needed.
+        </Help>
       </div>
-      <Help className="muted small fin-intro">
-        Once FWM and the COO approve, record the payment here: the account, the day and the bank reference. FWM and the company see it as paid straight
-        away, with the record, and Prima looks for it on the bank statement. No slip is needed.
-      </Help>
       {/* P107: hostel bills as a table; "Record payment" opens the same small form under the row. */}
       <DataTable
         label="Hostel bills"

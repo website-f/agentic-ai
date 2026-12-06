@@ -656,8 +656,8 @@ function Profiles({ data }: { data: CompMatrix }) {
     <section className="panel">
       <div className="panel-head">
         <h3>Role profiles</h3>
+        <Help className="muted small">What each role needs. HR proposes a change; the HR Director decides with a reason, because it changes who counts as qualified.</Help>
       </div>
-      <Help className="muted small">What each role needs. HR proposes a change; the HR Director decides with a reason, because it changes who counts as qualified.</Help>
       <div className="list">
         {data.profiles.map((p) => (
           <div key={p.id} className="list-item" style={line}>

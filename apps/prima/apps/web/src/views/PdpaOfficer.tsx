@@ -146,11 +146,11 @@ export function DownloadsPanel() {
     <section className="panel">
       <div className="panel-head">
         <h3>Personal data downloads</h3>
+        <Help className="muted small">
+          Every download of pay, medical, bank or personal details, with the reason the person gave. Each file carries its reference. Read only.
+        </Help>
         <Chip tone="info">{`Last ${data.days} days`}</Chip>
       </div>
-      <Help className="muted small" style={{ padding: '0 16px' }}>
-        Every download of pay, medical, bank or personal details, with the reason the person gave. Each file carries its reference. Read only.
-      </Help>
       {data.top.length > 0 && (
         <div className="muted small" style={{ padding: '0 16px 8px' }}>
           Most rows downloaded: {data.top.map((t) => `${t.by} (${t.rows})`).join(', ')}
@@ -185,11 +185,11 @@ export function ClientStepsPanel({ officer }: { officer: boolean }) {
     <section className="panel" style={{ marginTop: 12 }}>
       <div className="panel-head">
         <h3>Client onboarding: PDPA step</h3>
+        <Help className="muted small">
+          A new client becomes active only when the PDPA officer closes this step: from the client's signed consent, or with the reason no consent is needed.
+        </Help>
         <Chip tone={data.length ? 'warn' : 'ok'}>{data.length} open</Chip>
       </div>
-      <Help className="muted small" style={{ padding: '0 16px' }}>
-        A new client becomes active only when the PDPA officer closes this step: from the client's signed consent, or with the reason no consent is needed.
-      </Help>
       <div className="list">
         {data.length === 0 && <div className="empty">No client is waiting.</div>}
         {data.map((s) => (
@@ -340,16 +340,16 @@ export function AskMyDataPanel() {
     <section className="panel" style={{ marginTop: 12 }}>
       <div className="panel-head">
         <h3>My personal data (PDPA)</h3>
+        <Help className="muted small">
+          You may ask to see, correct or take a copy of your personal data, withdraw a consent or stop a use of it. The PDPA officer answers within {data.days} days. Tanya pegawai PDPA tentang
+          data peribadi anda.
+        </Help>
         {!open && (
           <button className="btn btn-sm" onClick={() => setOpen(true)}>
             Ask about my data
           </button>
         )}
       </div>
-      <Help className="muted small" style={{ padding: '0 16px' }}>
-        You may ask to see, correct or take a copy of your personal data, withdraw a consent or stop a use of it. The PDPA officer answers within {data.days} days. Tanya pegawai PDPA tentang
-        data peribadi anda.
-      </Help>
       {open && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 6, padding: '0 16px 12px' }}>
           <Named label="What you want"><select className="select" aria-label="What you want" value={kind} onChange={(e) => setKind(e.target.value)}>

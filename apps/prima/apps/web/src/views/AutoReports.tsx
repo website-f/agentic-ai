@@ -108,11 +108,11 @@ export function AutoReportsPanel() {
       <section className="panel">
         <div className="panel-head">
           <h3>Monthly and weekly reports made by Prima</h3>
+          <Help className="muted small">
+            Prima makes every monthly report on the 1st once IT switches this on.
+          </Help>
           <Chip tone="unknown">Not switched on</Chip>
         </div>
-        <Help className="muted small" style={{ padding: 12 }}>
-          Prima makes every monthly report on the 1st once IT switches this on.
-        </Help>
       </section>
     );
   const mine = data.reports.filter((r) => r.owner);

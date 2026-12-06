@@ -52,6 +52,9 @@ export function CompanyPapersPanel({ companyId }: { companyId: string }) {
     <section className="panel">
       <div className="panel-head">
         <h3>Company papers for tenders</h3>
+        <Help className="muted small">
+          What a bid usually needs. The tender papers decide; licences are kept in the licence register and only shown here.
+        </Help>
         <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
           <Named label="Kind of bid"><select className="select" aria-label="Kind of bid" value={channel} onChange={(e) => setChannel(e.target.value as 'GOVERNMENT' | 'PRIVATE')}>
             <option value="GOVERNMENT">Government bid</option>
@@ -60,9 +63,6 @@ export function CompanyPapersPanel({ companyId }: { companyId: string }) {
           <Chip tone={notReady ? 'warn' : 'ok'}>{notReady ? `${notReady} not ready` : 'All ready'}</Chip>
         </div>
       </div>
-      <Help className="muted small" style={{ margin: '0 0 8px' }}>
-        What a bid usually needs. The tender papers decide; licences are kept in the licence register and only shown here.
-      </Help>
       <div className="list">
         {needs.map((n) => (
           <div key={n.key} className="list-item">

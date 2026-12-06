@@ -40,11 +40,11 @@ export function ContractEnds({ v }: { v: FinControls }) {
     <section className="panel">
       <div className="panel-head">
         <h3>Contracts that ended</h3>
+        <Help className="muted small fin-intro">
+          Billing stops on the day a contract ends or is terminated. Prima lists what follows; each line ticks itself when it is done elsewhere (invoice recorded,
+          money seen on the bank statement, guarantee closed).
+        </Help>
       </div>
-      <Help className="muted small fin-intro">
-        Billing stops on the day a contract ends or is terminated. Prima lists what follows; each line ticks itself when it is done elsewhere (invoice recorded,
-        money seen on the bank statement, guarantee closed).
-      </Help>
       {/* P107: the ended contracts as a table; "Open" shows the follow-up steps under the row. */}
       <DataTable
         label="Contracts that ended"
@@ -122,14 +122,14 @@ export function ClientDeposits({ v }: { v: FinControls }) {
     <section className="panel">
       <div className="panel-head">
         <h3>Deposits and retention held by clients</h3>
+        <Help className="muted small fin-intro">
+          Money a client keeps until the contract ends. A second person checks each one. Claim it back when the contract ends; Prima finds the payment on the bank
+          statement.
+        </Help>
         <button className="btn btn-sm" onClick={() => setAdding(!adding)}>
           {adding ? 'Close' : 'Add'}
         </button>
       </div>
-      <Help className="muted small fin-intro">
-        Money a client keeps until the contract ends. A second person checks each one. Claim it back when the contract ends; Prima finds the payment on the bank
-        statement.
-      </Help>
       <ErrorNotice error={act.error} />
       {adding && (
         <div className="fin-pad">

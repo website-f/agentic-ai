@@ -49,6 +49,10 @@ export function LeadsPanel({ companyId }: { companyId: string }) {
     <section className="panel">
       <div className="panel-head">
         <h3>Leads and client research</h3>
+        <Help className="muted small">
+          Before pricing, search SSM that the prospect is live, check how it pays, note the current provider and risks, then survey the site. A slow or unknown
+          payer needs the company manager to accept the risk. A lead with no next step for {data.rule.staleDays} days is stale.
+        </Help>
         <div className="row" style={{ gap: 6 }}>
           {data.can.prepare && (
             <button className="btn btn-sm btn-primary" onClick={() => setForm(true)}>
@@ -61,10 +65,6 @@ export function LeadsPanel({ companyId }: { companyId: string }) {
           </button>
         </div>
       </div>
-      <Help className="muted small">
-        Before pricing, search SSM that the prospect is live, check how it pays, note the current provider and risks, then survey the site. A slow or unknown
-        payer needs the company manager to accept the risk. A lead with no next step for {data.rule.staleDays} days is stale.
-      </Help>
       <Kpis>
         <Kpi label="Open leads" value={k.open} note={`${rm(k.pipeline)} a month`} />
         <Kpi label="Stale or overdue" value={k.stale} tone={k.stale ? 'warn' : 'ok'} />

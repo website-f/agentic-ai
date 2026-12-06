@@ -10,6 +10,8 @@ import './styles/mobile.css';
 import './styles/apple.css';
 // P154: the Library full screen (App.tsx .shell-full).
 import './styles/shell-full.css';
+// P177b: the polish layer (the ? help button, heads, spacing), last of all.
+import './styles/polish.css';
 import { startMobile } from './mobile';
 
 declare const __DEMO__: boolean;

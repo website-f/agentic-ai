@@ -313,10 +313,10 @@ function YearEndPanel({ rows, onSaved }: { rows: { companyId: string; name: stri
     <section className="panel">
       <div className="panel-head">
         <h3>Financial year ends</h3>
+        <Help className="muted small">
+          Every company's financial year ends on 31 December. Change one only when its year end really differs (MM-DD, for example 06-30); the reason and the old date are kept.
+        </Help>
       </div>
-      <Help className="muted small" style={{ padding: '0 12px' }}>
-        Every company's financial year ends on 31 December. Change one only when its year end really differs (MM-DD, for example 06-30); the reason and the old date are kept.
-      </Help>
       <ErrorNotice error={act.error} />
       {/* P107: a table (search, a year-end filter, pages; cards on a phone); each company's year end stays editable in its row. */}
       <div className="panel-body">

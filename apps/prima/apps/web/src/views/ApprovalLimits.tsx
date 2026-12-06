@@ -134,15 +134,15 @@ export function StaffLeaveVcPanel() {
     <section className="panel" aria-labelledby="leave-vc-title">
       <div className="panel-head">
         <h2 id="leave-vc-title">Office staff leave: Vice Chairman's consent</h2>
+        <Help className="muted small">
+          {!data.on
+            ? "HR's approval is final. Leave already waiting for the Vice Chairman still waits."
+            : data.scope === 'unpaid'
+              ? "Leave paid from the person's balance ends at HR. Only unpaid leave goes to the Vice Chairman, whose answer the CoS or HR records."
+              : "HR approves office staff leave, then the Vice Chairman consents (the CoS or HR records his answer)."}
+        </Help>
         <Chip tone={data.on ? 'ok' : 'info'}>{data.on ? 'On' : 'Off'}</Chip>
       </div>
-      <Help className="muted small">
-        {!data.on
-          ? "HR's approval is final. Leave already waiting for the Vice Chairman still waits."
-          : data.scope === 'unpaid'
-            ? "Leave paid from the person's balance ends at HR. Only unpaid leave goes to the Vice Chairman, whose answer the CoS or HR records."
-            : "HR approves office staff leave, then the Vice Chairman consents (the CoS or HR records his answer)."}
-      </Help>
       {last && (
         <div className="muted small">
           Last change: {last.by}, {last.at.slice(0, 16).replace('T', ' ')}: {last.reason}

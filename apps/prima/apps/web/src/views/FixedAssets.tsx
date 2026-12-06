@@ -101,15 +101,15 @@ function EndOfLife({ data }: { data: FixedAssets }) {
     <section className="panel">
       <div className="panel-head">
         <h3>Written off, still in use</h3>
+        <Help className="muted small">
+          Fully written off after its useful life. If it can still be used, keep using it or refurbish it, and check it again every{' '}
+          {data.rule.endOfLifeReviewMonths} months. Dispose only when it can no longer be used or refurbished. Finance decides whether a refurbishment cost is
+          added to the asset or expensed.
+        </Help>
         <button className="btn btn-sm" onClick={() => setAll(!all)}>
           {all ? 'Only to review' : `Show all ${data.endOfLife.length}`}
         </button>
       </div>
-      <Help className="muted small">
-        Fully written off after its useful life. If it can still be used, keep using it or refurbish it, and check it again every{' '}
-        {data.rule.endOfLifeReviewMonths} months. Dispose only when it can no longer be used or refurbished. Finance decides whether a refurbishment cost is
-        added to the asset or expensed.
-      </Help>
       <div className="list">
         {!rows.length && <div className="empty">Nothing to review.</div>}
         {rows.slice(0, 30).map((x) => (

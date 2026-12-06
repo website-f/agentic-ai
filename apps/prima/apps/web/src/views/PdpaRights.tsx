@@ -56,6 +56,10 @@ export function RequestsPanel() {
     <section className="panel">
       <div className="panel-head">
         <h3>Requests about people's own data</h3>
+        <Help className="muted small">
+          Answer within {data.rule.requestDays} days (PDPA s.31 and s.35). Check the person's identity first. Refuse only on a ground the Act allows, in writing.
+          {data.counts.requestsLate ? ` ${data.counts.requestsLate} past the deadline.` : ''}
+        </Help>
         <div className="row" style={{ gap: 6 }}>
           {data.canAdd && (
             <button className="btn btn-sm" onClick={() => setForm(!form)}>
@@ -64,10 +68,6 @@ export function RequestsPanel() {
           )}
         </div>
       </div>
-      <Help className="muted small">
-        Answer within {data.rule.requestDays} days (PDPA s.31 and s.35). Check the person's identity first. Refuse only on a ground the Act allows, in writing.
-        {data.counts.requestsLate ? ` ${data.counts.requestsLate} past the deadline.` : ''}
-      </Help>
       {form && <NewRequest data={data} onDone={() => setForm(false)} />}
       <DataTable
         label="Requests about people's own data"
@@ -284,11 +284,11 @@ export function DpoPanel() {
     <section className="panel">
       <div className="panel-head">
         <h3>Data protection officer, by company</h3>
+        <Help className="muted small">
+          Each company is its own data controller and names a DPO, notified to the PDP Commissioner within {data.rule.dpoNotifyDays} days of appointment, with the
+          contact published. A company with no DPO on file is unknown. {data.counts.noDpo} without one, {data.counts.notifyLate} notified late.
+        </Help>
       </div>
-      <Help className="muted small">
-        Each company is its own data controller and names a DPO, notified to the PDP Commissioner within {data.rule.dpoNotifyDays} days of appointment, with the
-        contact published. A company with no DPO on file is unknown. {data.counts.noDpo} without one, {data.counts.notifyLate} notified late.
-      </Help>
       <DataTable
         label="Data protection officer, by company"
         stateKey="board.pdpa.dpo"

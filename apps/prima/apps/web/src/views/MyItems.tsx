@@ -135,9 +135,9 @@ function IssuedToMe({ items }: { items: Row[] }) {
     <section className="panel">
       <div className="panel-head">
         <h3>Items issued to me</h3>
+        <Help className="muted small">Check each item and confirm you received it. Company items go back to the store when you leave. Nothing is charged to you.</Help>
         {open > 0 && <Chip tone="warn">{open} to confirm</Chip>}
       </div>
-      <Help className="muted small">Check each item and confirm you received it. Company items go back to the store when you leave. Nothing is charged to you.</Help>
       <div className="list">
         {items.map((r) => (
           <ItemLine key={r.issue.id} r={r} />
@@ -219,13 +219,13 @@ function PassOnPanel({ rows }: { rows: PassOn[] }) {
     <section className="panel">
       <div className="panel-head">
         <h3>Items to pass on</h3>
+        <Help className="muted small">
+          Each item goes from the Goodwill store to you, then to the patrolling officer, then to the guard. Confirm you received it, then the
+          patrolling officer and the guard sign on your screen. If they cannot, attach the slip they signed, and for the guard a photo of the guard
+          holding the item. The company is billed once the guard has it.
+        </Help>
         <Chip tone="warn">{rows.length} open</Chip>
       </div>
-      <Help className="muted small">
-        Each item goes from the Goodwill store to you, then to the patrolling officer, then to the guard. Confirm you received it, then the
-        patrolling officer and the guard sign on your screen. If they cannot, attach the slip they signed, and for the guard a photo of the guard
-        holding the item. The company is billed once the guard has it.
-      </Help>
       <div className="list">
         {rows.map((r) => (
           <PassOnLine key={r.issue.id} r={r} />

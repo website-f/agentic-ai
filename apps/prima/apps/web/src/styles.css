@@ -4009,39 +4009,7 @@ button.k-stat:focus-visible {
   }
 }
 
-/* Fewer words (28 Nov 2026): a long explanation sits behind a small ? the person taps to read. */
-.help-wrap {
-  margin: 2px 0 6px;
-}
-.help-q {
-  width: 30px;
-  height: 30px;
-  min-height: 30px !important;
-  padding: 0 !important;
-  border-radius: 50%;
-  border: 1px solid var(--line);
-  background: var(--surface);
-  color: var(--muted);
-  font-weight: 700;
-  font-size: 0.85rem !important;
-  line-height: 1;
-  cursor: pointer;
-  position: relative;
-}
-/* A small circle, but the tap area is still a finger's width. */
-.help-q::after {
-  content: '';
-  position: absolute;
-  inset: -9px;
-}
-.help-q[aria-expanded='true'] {
-  background: var(--primary);
-  color: var(--on-primary);
-  border-color: var(--primary);
-}
-.help-wrap > p {
-  margin: 6px 0 0;
-}
+/* The ? and its explanation card: styles/polish.css (P177b). */
 
 /* Home (phone review, 28 Nov 2026): "Needs you today" first; tile names in plain sentence case, easier to read in BM. */
 .today-strip {
@@ -4118,34 +4086,6 @@ button.k-stat:focus-visible {
     width: 100% !important;
     height: 100% !important;
   }
-}
-/* A ? right after a page title sits beside the title, not on a line of its own. */
-.page-head h1:has(+ .help-wrap) {
-  display: inline;
-}
-.page-head h1 + .help-wrap {
-  display: inline-block;
-  vertical-align: middle;
-  margin: 0 0 0 8px;
-}
-.page-head h1 + .help-wrap:has([aria-expanded='true']) {
-  display: block;
-  margin: 6px 0 0;
-}
-
-/* A ? right after a heading sits beside it, not on its own line (staff review, 28 Nov 2026). */
-:is(h2, h3, h4):has(+ .help-wrap) {
-  display: inline-block;
-  margin-right: 8px;
-}
-:is(h2, h3, h4) + .help-wrap {
-  display: inline-block;
-  vertical-align: middle;
-  margin: 0;
-}
-:is(h2, h3, h4) + .help-wrap:has([aria-expanded='true']) {
-  display: block;
-  margin: 6px 0;
 }
 
 /* Forms placed straight in a card get the card's inner margin too. */

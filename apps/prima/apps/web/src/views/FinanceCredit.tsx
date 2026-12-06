@@ -36,11 +36,11 @@ export function ClientCredit({ v }: { v: FinControls }) {
     <section className="panel">
       <div className="panel-head">
         <h3>Client credit limits</h3>
+        <Help className="muted small fin-intro">
+          For private clients. Operations is warned before adding a post for a client over its limit or with an invoice unpaid over {cr.overdueDays} days; they
+          may still add it with a reason, which shows here.
+        </Help>
       </div>
-      <Help className="muted small fin-intro">
-        For private clients. Operations is warned before adding a post for a client over its limit or with an invoice unpaid over {cr.overdueDays} days; they
-        may still add it with a reason, which shows here.
-      </Help>
       <ErrorNotice error={act.error} />
       {open.map((o) => (
         <div key={o.id} className="notice fin-inset" data-tone="warn">
@@ -179,12 +179,12 @@ export function SupplierStatements({ v }: { v: FinControls }) {
         <h3>
           Supplier statements, {s.quarter} (ended {dateLabel(s.endOn)})
         </h3>
+        <Help className="muted small fin-intro">
+          The {s.rows.length} biggest suppliers by money paid in the last 12 months. Compare each supplier&apos;s statement with its balance in SQL Account by{' '}
+          {dateLabel(s.dueOn)}; after that the close stays open.
+        </Help>
         <Chip tone={done === s.rows.length ? 'ok' : s.late ? 'crit' : 'warn'}>{`${done} of ${s.rows.length} agreed`}</Chip>
       </div>
-      <Help className="muted small fin-intro">
-        The {s.rows.length} biggest suppliers by money paid in the last 12 months. Compare each supplier&apos;s statement with its balance in SQL Account by{' '}
-        {dateLabel(s.dueOn)}; after that the close stays open.
-      </Help>
       <ErrorNotice error={act.error} />
       <DataTable
         label="Supplier statements"

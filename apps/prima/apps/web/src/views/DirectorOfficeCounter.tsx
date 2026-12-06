@@ -103,6 +103,10 @@ export function DirectorOfficeCounterPanel() {
     <section className="panel">
       <div className="panel-head">
         <h3>Reports and meetings counter</h3>
+        <Help className="muted small">
+          A weekly report counts in the month its week starts; a monthly report in
+          its own month. A meeting counts in the month it was held.
+        </Help>
         <Select
           value={i}
           onChange={(e) => setM(Number(e.target.value))}
@@ -115,10 +119,6 @@ export function DirectorOfficeCounterPanel() {
           ))}
         </Select>
       </div>
-      <Help className="muted small" style={{ margin: "0 0 8px" }}>
-        A weekly report counts in the month its week starts; a monthly report in
-        its own month. A meeting counts in the month it was held.
-      </Help>
       <Kpis>
         <Kpi
           label="Reports sent"

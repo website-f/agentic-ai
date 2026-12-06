@@ -55,11 +55,11 @@ export function IsoPackPanel({ board }: { board: QmsBoard }) {
     <section className="panel">
       <div className="panel-head">
         <h3>ISO pack</h3>
+        <Help className="muted">
+          Prima looks through the records its workflows already keep and lists them under each clause, for one company and one period. Nothing is saved and
+          nothing is marked checked: ACT still checks the evidence in the register. People's records show as counts only.
+        </Help>
       </div>
-      <Help className="muted">
-        Prima looks through the records its workflows already keep and lists them under each clause, for one company and one period. Nothing is saved and
-        nothing is marked checked: ACT still checks the evidence in the register. People's records show as counts only.
-      </Help>
       <div className="row" style={{ gap: 6, flexWrap: 'wrap', margin: '8px 0' }}>
         {companies.length > 1 && (
           <Named label="Company"><select className="select" aria-label="Company" value={companyId} onChange={(e) => { setCompanyId(e.target.value); setPack(null); }}>
@@ -167,11 +167,11 @@ export function Procedures({ canControl }: { canControl: boolean }) {
     <section className="panel">
       <div className="panel-head">
         <h3>Procedures</h3>
+        <Help className="muted">
+          One procedure for each workflow, written by Prima from how the work runs in Prima ({WORKFLOW_CATALOGUE_CHECKED}): who starts it, each step and who does
+          it, the ways back, the proof, the records kept and the rules. To put one under document control, send it for approval; a second person approves it.
+        </Help>
       </div>
-      <Help className="muted">
-        One procedure for each workflow, written by Prima from how the work runs in Prima ({WORKFLOW_CATALOGUE_CHECKED}): who starts it, each step and who does
-        it, the ways back, the proof, the records kept and the rules. To put one under document control, send it for approval; a second person approves it.
-      </Help>
       <div className="row" style={{ gap: 6, flexWrap: 'wrap', margin: '8px 0' }}>
         <Named label="Area"><select className="select" aria-label="Area" value={area} onChange={(e) => setArea(e.target.value)}>
           <option value="">Every area</option>

@@ -54,23 +54,25 @@ export function PayFormulasView() {
     <div className="page">
       <div className="page-head">
         <h1>Pay formulas</h1>
-        <Help className="muted">
-          How guard salary and driver overtime are counted. The ACT Director sets each formula and decides where it is used: the whole group, a
-          region, a company or a site. The narrowest one wins. The ACT team can prepare amount changes for the Director. Group leadership sees
-          everything here.
-        </Help>
-        <Help className="small">
-          {data.role === 'director'
-            ? data.canSetLaw
-              ? 'You are the CEO: you set formulas, where they are used, and the pay law settings.'
-              : 'You are the ACT Director: you set formulas and where they are used.'
-            : data.role === 'team'
-              ? 'You are in ACT: you prepare amount changes; the ACT Director makes them live.'
-              : 'You can see the formulas. ACT sets them.'}
-        </Help>
-        <Help className="notice" data-tone="info">
-          Test data. The amounts are placeholders (minimum wage, no allowances) until ACT sets the real ones. The ACT Director&apos;s amounts are
-          saved as chosen; labour law points are flagged here and to the CEO. A formula counts pay; it does not pay anyone.
+        <Help>
+          <p>
+            How guard salary and driver overtime are counted. The ACT Director sets each formula and decides where it is used: the whole group, a
+            region, a company or a site. The narrowest one wins. The ACT team can prepare amount changes for the Director. Group leadership sees
+            everything here.
+          </p>
+          <p>
+            {data.role === 'director'
+              ? data.canSetLaw
+                ? 'You are the CEO: you set formulas, where they are used, and the pay law settings.'
+                : 'You are the ACT Director: you set formulas and where they are used.'
+              : data.role === 'team'
+                ? 'You are in ACT: you prepare amount changes; the ACT Director makes them live.'
+                : 'You can see the formulas. ACT sets them.'}
+          </p>
+          <p>
+            Test data. The amounts are placeholders (minimum wage, no allowances) until ACT sets the real ones. The ACT Director&apos;s amounts are
+            saved as chosen; labour law points are flagged here and to the CEO. A formula counts pay; it does not pay anyone.
+          </p>
         </Help>
         <div className="row" style={{ marginTop: 8 }}>
           <SopHelp id="pay-formula" />
@@ -971,12 +973,12 @@ function JaLearn() {
     <section className="panel" data-anchor="ja-learn" data-testid="ja-pay-learn">
       <div className="panel-head">
         <h2>Gaji yang Prima pelajari dari fail JA / Pay learnt from JA</h2>
+        <Help className="muted small">
+          Each month Prima reads the guard lines in JA&apos;s uploaded salary file, site by site, and shows the basic, overtime rate per hour and allowances
+          most guards were paid, beside the site&apos;s formula. A guard&apos;s site is where they clocked most days. Prima changes no formula by itself:
+          {data.director ? ' you make a site’s figures its formula with a reason.' : data.canUse ? ' your formula goes to the ACT Director as a draft.' : ' ACT decides.'}
+        </Help>
       </div>
-      <Help className="muted small">
-        Each month Prima reads the guard lines in JA&apos;s uploaded salary file, site by site, and shows the basic, overtime rate per hour and allowances
-        most guards were paid, beside the site&apos;s formula. A guard&apos;s site is where they clocked most days. Prima changes no formula by itself:
-        {data.director ? ' you make a site’s figures its formula with a reason.' : data.canUse ? ' your formula goes to the ACT Director as a draft.' : ' ACT decides.'}
-      </Help>
       <div className="row" style={{ gap: 6, flexWrap: 'wrap', marginBottom: 8 }}>
         <select className="input" value={data.companyId} onChange={(e) => setCompanyId(e.target.value)} style={{ maxWidth: 260 }} aria-label="Company">
           {data.companies.map((c) => (
