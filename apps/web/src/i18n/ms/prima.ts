@@ -81,4 +81,6 @@ export const PRIMA: Record<string, string> = {
     "Pemilik terus membuka Prima sebagai CEO, tanpa pautan dan tanpa langkah Microsoft. Rekod Prima menunjukkan CEO; log aktiviti pejabat menunjukkan pemilik mana yang merekodkan apa.",
   "Opens Prima as the CEO (owner)": "Membuka Prima sebagai CEO (pemilik)",
   "Opens Prima as the COO (owner)": "Membuka Prima sebagai COO (pemilik)",
+  // P177n: the proposed Systems design at /prima-new.
+  "Prima (new design)": "Prima (reka bentuk baharu)",
 };
