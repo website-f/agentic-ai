@@ -377,3 +377,25 @@ def test_plainly_personal_still_goes_to_the_judge() -> None:
         "what's the best movie this weekend",
     ):
         assert not scope_guard.clear_work(text), text
+
+
+def test_every_tool_call_gets_an_answer_before_it_is_sent() -> None:
+    from agentic.engine.client import NO_RESULT, pair_tool_calls
+
+    call = {"id": "c1", "type": "function", "function": {"name": "x", "arguments": "{}"}}
+    call2 = {"id": "c2", "type": "function", "function": {"name": "y", "arguments": "{}"}}
+    msgs = [
+        {"role": "system", "content": "s"},
+        {"role": "user", "content": "hi"},
+        {"role": "assistant", "content": "", "tool_calls": [call, call2]},
+        {"role": "tool", "tool_call_id": "c2", "content": "two"},
+        {"role": "user", "content": "again"},  # c1 was never answered
+        {"role": "tool", "tool_call_id": "zz", "content": "stray"},  # answers no call
+    ]
+    out = pair_tool_calls(msgs)
+    assert [m["role"] for m in out] == ["system", "user", "assistant", "tool", "tool", "user"]
+    assert out[3]["tool_call_id"] == "c2"
+    assert out[4] == {"role": "tool", "tool_call_id": "c1", "content": NO_RESULT}
+    # a whole, well-formed conversation is left as it is
+    ok = msgs[:4] + [{"role": "tool", "tool_call_id": "c1", "content": "one"}]
+    assert pair_tool_calls(ok) == ok

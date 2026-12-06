@@ -247,6 +247,11 @@ async def test_a_slow_model_is_left_for_the_next_when_a_person_waits(client, fak
     assert body["content"] == "from flaky.fake"
     assert body["attempts"][0]["error_class"] == "slow"
     assert await store.cooling_for(p[0]["id"]) == 0  # slow once is not down for everyone
+    # P177a: the next person is not kept waiting on it too: the next model answers at once
+    assert await store.is_slow(p[0]["id"], "m")
+    again = await ask(client)
+    assert again["content"] == "from flaky.fake"
+    assert again["attempts"][0]["skipped"] == "slow a moment ago"
     assert (await rotation.health_of(p[0]["id"], "m")).fail > 0
     # the last model that could answer is always waited for
     await put_group(client, "fast", [(p[0]["id"], False)])
@@ -506,3 +511,16 @@ async def test_migration_shares_the_two_azure_models_only_when_untouched():
     async with SessionLocal() as db:
         rows = (await db.scalars(select(ModelGroup))).all()
         assert not any(m.get("shared") for g in rows for m in g.members)
+
+
+async def test_background_work_leaves_a_rate_limited_cloud_model_to_people(client, fake):
+    """P177a: a cloud model that met its rate limit lately is kept for people waiting;
+    background work takes the next model while one is free, and a person still gets it."""
+    p = await office(client, 2)
+    await put_group(client, "bulk", [(p[0]["id"], False), (p[1]["id"], False)])
+    await store.mark_tight(p[0]["id"], "m")
+    r = await gw("bulk", task="mail.classify.p177a")
+    assert r.content == "from flaky.fake"
+    assert "kept for people" in r.attempts[0]["skipped"]
+    body = await ask(client, "bulk")
+    assert body["content"] == "from good.fake"
