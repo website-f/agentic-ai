@@ -9,6 +9,7 @@ import { ImportButton } from './ImportDrawer';
 import { p91MayImport, type ProofInput, type VehicleRenewal } from '@prima/core';
 import { api, type FleetBoard } from '../api';
 import { Card, Empty, Facts, PageHead, Split, Stat, Stats } from '../kit';
+import { EmptyStart } from '../empty-start';
 import { Chip, ErrorNotice, Loading, dateLabel, dateTimeLabel, useAction, useLoad, type Tone } from '../ui';
 import { ProofPicker } from './Proof';
 import { VehicleRentalsPanel } from './VehicleRentals';
@@ -244,9 +245,9 @@ function Vehicles({ data, edit }: { data: FleetBoard; edit: boolean }) {
       flush
     >
       {data.board.length === 0 && (
-        <Empty title="No vehicles yet." action={<RecordButton kind="vehicle" companyId={companyId} label="Add vehicle" primary />}>
+        <EmptyStart title="No vehicles yet." add={<RecordButton kind="vehicle" companyId={companyId} label="+ Add vehicle" primary />}>
           Add each company vehicle with its road tax, insurance and service dates; Prima reminds Transport before they fall due.
-        </Empty>
+        </EmptyStart>
       )}
       <ul className="op-list">
         {data.board.map((v) => {

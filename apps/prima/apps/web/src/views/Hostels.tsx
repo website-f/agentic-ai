@@ -5,6 +5,7 @@ import { ClockCountdownIcon, LightningIcon, TrayIcon } from '@phosphor-icons/rea
 import type { ProofInput } from '@prima/core';
 import { api, type HostelBillInput, type HostelBoard, type HostelCheckOutInput } from '../api';
 import { Card, Empty, PageHead, Search, Stat, Stats, Steps, Toolbar, type StepState } from '../kit';
+import { EmptyStart } from '../empty-start';
 import { SopHelp } from '../sop/SopHelp';
 import { Chip, ErrorNotice, Loading, dateLabel, dateTimeLabel, useAction, useLoad, type Tone } from '../ui';
 import { ProofPicker } from './Proof';
@@ -122,11 +123,11 @@ export function HostelsView() {
           )}
           {data.hostels.length === 0 && (
             <Card>
-              <Empty title="No hostel on record.">
+              <EmptyStart title="No hostel on record.">
                 {data.canAddBill
                   ? 'Add the hostel first (Add hostel, above); its rent and utility bills are then entered on it.'
                   : 'The company office or FWM adds the hostel first; its rent and utility bills are then entered on it.'}
-              </Empty>
+              </EmptyStart>
             </Card>
           )}
           {data.hostels.length > 0 && hostels.length === 0 && (

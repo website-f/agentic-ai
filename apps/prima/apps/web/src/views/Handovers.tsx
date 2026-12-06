@@ -55,6 +55,8 @@ const IMPORT_KINDS: [ImportKind, string][] = [
   ['fuelCard', 'Fuel cards'],
   ['cmsDevice', 'Site devices for CMS'],
   ['siteKitItem', 'Site fittings'],
+  // P177b: who sleeps at which hostel.
+  ['hostelStay', 'Hostel residents'],
 ];
 
 const STATUS = { live: 'Ready', in_pr: 'Waits for its department PR', direct: 'Already linked; notice added', waits: 'Waits for an outside system' } as const;

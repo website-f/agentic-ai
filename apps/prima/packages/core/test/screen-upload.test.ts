@@ -29,7 +29,8 @@ describe('screen upload: which records a screen loads', () => {
     }
     expect(screenImportKinds('sites')).toEqual(['site', 'post', 'checkpoint']);
     expect(screenImportKinds('fleet')).toEqual(['vehicle', 'fuelCard']);
-    expect(screenImportKinds('people')).toEqual(['officeStaff', 'guardPaper']);
+    expect(screenImportKinds('people')).toEqual(['officeStaff', 'guardPaper', 'staffTraining']);
+    expect(screenImportKinds('hostels')).toEqual(['hostel', 'hostelStay']);
     expect(screenImportKinds('hr')).toContain('leaveEntitlement');
   });
 

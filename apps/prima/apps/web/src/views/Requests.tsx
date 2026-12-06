@@ -1,4 +1,5 @@
 import { Select } from '../SearchSelect';
+import { SelfServiceScreen } from '../empty-start';
 import { Named } from '../named';
 import { useState } from 'react';
 import { CaretDownIcon, CaretUpIcon, HourglassIcon, PlusIcon, ReceiptIcon } from '@phosphor-icons/react';
@@ -81,6 +82,18 @@ export function RequestsView() {
       else next.add(id);
       return next;
     });
+  // P177b: a staff member who neither prepares nor approves claims still reports office damage, asks for an office buy
+  // and asks for a staff house stay here (workflows AM-4, AM-5, AM-6, AM-10); those panels load on their own and the
+  // server checks each step, so a refused claims list only hides the claims part.
+  if (error && /^Not allowed/i.test(error))
+    return (
+      <div className="page ss">
+        <PageHead title="Claims and requests" sub="Report office damage, ask for new office furniture or fittings, or ask for a staff house stay. Operation claims and office supplies are prepared by the company office." actions={<SopHelp id="equip-office-request" />} />
+        <StayRequestPanel />
+        <OfficeRequestPanel />
+        <SelfServiceScreen />
+      </div>
+    );
   if (error)
     return (
       <div className="page ss">

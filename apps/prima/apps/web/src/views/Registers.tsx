@@ -32,6 +32,7 @@ import {
 } from "../ui";
 import { Kpis } from '../kpis';
 import { takeScreenTab } from '../screenTarget';
+import { EmptyStart } from "../empty-start";
 
 /**
  * Governance registers (Fauzan, 5 Nov 2026). The group does not list, but keeps four light registers the way a listed
@@ -296,6 +297,12 @@ function DealsPanel({ d }: { d: Deals }) {
     <section className="panel">
       <div className="panel-head">
         <h3>Related-party deals</h3>
+        <Help className="muted small">
+          Any rent, loan, purchase, fee or rental between a group company and a
+          director, a shareholder, their family, their companies or another PWVSB
+          company. The Deputy Chief of Staff records it and the Chief of Staff
+          reviews it with a reason.
+        </Help>
         <div className="row" style={{ gap: 6 }}>
           {d.canRecord && (
             <button className="btn btn-sm btn-primary" onClick={() => setForm(!form)}>
@@ -304,12 +311,6 @@ function DealsPanel({ d }: { d: Deals }) {
           )}
         </div>
       </div>
-      <Help className="muted small">
-        Any rent, loan, purchase, fee or rental between a group company and a
-        director, a shareholder, their family, their companies or another PWVSB
-        company. The Deputy Chief of Staff records it and the Chief of Staff
-        reviews it with a reason.
-      </Help>
       <p className="muted small">
         {d.boardApprovalAbove === null
           ? "Board resolution: no limit set by the CEO yet, so no board step."
@@ -1089,16 +1090,16 @@ function CommitteesPanel({ d }: { d: Committees }) {
     <section className="panel">
       <div className="panel-head">
         <h3>Board committees</h3>
+        <Help className="muted small">
+          Who sits on each committee, how often it meets, and the minutes of each
+          meeting. A committee with no meeting on file shows as Unknown.
+        </Help>
         {d.companies.length > 0 && (
           <button className="btn btn-sm btn-primary" onClick={() => setForm(!form)}>
             Add a committee
           </button>
         )}
       </div>
-      <Help className="muted small">
-        Who sits on each committee, how often it meets, and the minutes of each
-        meeting. A committee with no meeting on file shows as Unknown.
-      </Help>
       {form && (
         <CommitteeForm companies={d.companies} onDone={() => setForm(false)} />
       )}
@@ -1404,6 +1405,9 @@ function RisksPanel({ d, rule }: { d: Risks; rule: RegBoard["rule"] }) {
     <section className="panel">
       <div className="panel-head">
         <h3>Risk register</h3>
+        <Help className="muted small">
+          {`ACT only. The ACT Director scores each risk 1 to 5 for how likely it is and how bad it would be, gives the work to the ACT team and settles it. ${rule.highRiskScore} or more is high and is reviewed every ${rule.highRiskReviewMonths} months; others every ${rule.otherRiskReviewMonths}.`}
+        </Help>
         <div className="row" style={{ gap: 6 }}>
           {d.canAdd && (
             <button className="btn btn-sm btn-primary" onClick={() => setForm(!form)}>
@@ -1415,9 +1419,6 @@ function RisksPanel({ d, rule }: { d: Risks; rule: RegBoard["rule"] }) {
           )}
         </div>
       </div>
-      <Help className="muted small">
-        {`ACT only. The ACT Director scores each risk 1 to 5 for how likely it is and how bad it would be, gives the work to the ACT team and settles it. ${rule.highRiskScore} or more is high and is reviewed every ${rule.highRiskReviewMonths} months; others every ${rule.otherRiskReviewMonths}.`}
-      </Help>
       <Heat heat={d.heat} rule={rule} />
       {form && (
         <RiskForm companies={d.companies} onDone={() => setForm(false)} />
@@ -1434,7 +1435,7 @@ function RisksPanel({ d, rule }: { d: Risks; rule: RegBoard["rule"] }) {
         onView={(r) => setOpenId(r.risk.id)}
         rowTone={(r) => (r.risk.status === "closed" ? undefined : tone4(LEVEL[r.level][0]))}
         actions={(r) => [{ label: r.canUpdate || r.canAssign || r.canClose ? "Review" : "Open", onClick: () => setOpenId(r.risk.id) }]}
-        empty={<div className="empty">No risks recorded.</div>}
+        empty={<EmptyStart title="No risks recorded." />}
       />
       {open && (
         <Drawer title={open.risk.title} sub={open.companyName} onClose={() => setOpenId(null)}>

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { ArrowRightIcon, CaretDownIcon } from '@phosphor-icons/react';
-import { HOME_AREA_LABEL, homeAreas, isGroupLeader, type HomeArea, type HomeItem, type HomeLink } from '@prima/core';
+import { HOME_AREA_LABEL, homeAreas, isGroupLeader, screenImportKinds, type HomeArea, type HomeItem, type HomeLink } from '@prima/core';
 import { savedLang } from '../i18n';
 import { GrowthPanel, iconFor } from './Growth';
 import { ApprovalLimitsPanel, StaffLeaveVcPanel } from './ApprovalLimits';
@@ -11,7 +11,8 @@ import { setScreenTarget } from '../screenTarget';
 import type { FinTarget } from '../finTarget';
 import { api } from '../api';
 import { forMe, myName } from '../office-access';
-import { useApp } from '../App';
+import { useApp, viewLabel, type ViewName } from '../App';
+import { openScreenToolOnArrival } from '../empty-start';
 import { Chip, ErrorNotice, Loading, n, useLoad, type Tone } from '../ui';
 import { Card, Empty, PageHead, Stat, Stats } from '../kit';
 import { FoldSection, useFoldMap } from '../fold';
@@ -285,6 +286,9 @@ export function HomeView() {
           ))}
         </section>
       )}
+      {/* P177b (Fitri, 7 Dec 2026: "let the user know what to do in prima"): the next few things waiting for this person,
+          near the top; the full list stays further down. */}
+      {!data.watch && <NextForYou items={data.todo} skip={urgent} open={open} />}
       {/* P176 (Fitri, 5 Dec 2026: "user also know what to do in prima"): how Prima works, in four lines; folds away once read. */}
       {me.user.role !== 'guard' && me.user.role !== 'site_device' && <MyOwnShortcuts />}
       {me.user.role !== 'guard' && me.user.role !== 'site_device' && <HowPrimaWorks />}
@@ -422,10 +426,39 @@ export function groupHome(items: HomeItem[], min = 3): HomeRow[] {
 }
 
 /** P176: where the work waits, the bar on every screen, every workflow and the staff posts; closed for good once folded. */
+/** The person's screens that keep records they can bring in from an old list, in the order teams usually start. */
+const START_LISTS: ViewName[] = ['sites', 'people', 'clients', 'contracts', 'hostels', 'fleet', 'items', 'purchasing', 'fwm', 'insurance', 'renewals', 'branches'];
+
+/** P177b: what waits for this person next, three at most, one tap each. */
+function NextForYou({ items, skip, open }: { items: HomeItem[]; skip: HomeItem[]; open: (l: HomeLink) => void }) {
+  const next = items.filter((t) => !skip.includes(t)).slice(0, 3);
+  return (
+    <section className="home-section home-next" aria-label={L('Seterusnya untuk anda', 'Next for you')}>
+      <h2 className="home-next-title">
+        {L('Seterusnya untuk anda', 'Next for you')} {items.length > 0 && <span className="home-cat-count num">{items.length}</span>}
+      </h2>
+      {next.length === 0 ? (
+        <p className="muted small">{items.length ? L('Yang penting ada di atas.', 'The urgent ones are above.') : L('Tiada apa menunggu anda sekarang.', 'Nothing waits for you right now.')}</p>
+      ) : (
+        next.map((t, i) => (
+          <button key={i} type="button" className="today-item" onClick={() => open(t.go)}>
+            <span>{t.title}</span>
+            <Chip tone={t.tone}>{t.tag}</Chip>
+          </button>
+        ))
+      )}
+      {items.length > next.length + skip.length && (
+        <p className="muted small home-next-more">{L('Senarai penuh ada di bawah, dalam Untuk dibuat.', 'The full list is further down, under To do now.')}</p>
+      )}
+    </section>
+  );
+}
+
 function HowPrimaWorks() {
   const { go, canOpen } = useApp();
+  const lists = START_LISTS.filter((v) => canOpen?.(v) && screenImportKinds(v).length > 0).slice(0, 4);
   return (
-    <FoldSection id="home.howto" className="home-section home-howto" title={L('Cara Prima berfungsi', 'How Prima works')} summary={L('Empat perkara untuk bermula', 'Four things to start with')}>
+    <FoldSection id="home.howto" className="home-section home-howto" title={L('Cara Prima berfungsi', 'How Prima works')} summary={L('Perkara untuk bermula', 'Things to start with')}>
       <ol className="howto-list">
         <li>
           <strong>{L('Kerja anda menunggu di sini.', 'Your work waits here.')}</strong>{' '}
@@ -462,6 +495,30 @@ function HowPrimaWorks() {
             </button>
           )}
         </li>
+        {lists.length > 0 && (
+          <li>
+            <strong>{L('Bawa masuk senarai sedia ada.', 'Bring in your existing lists.')}</strong>{' '}
+            {L(
+              'Skrin yang kosong boleh diisi dari senarai Excel atau CSV anda: Prima menyemak setiap baris dahulu.',
+              'An empty screen can be filled from your Excel or CSV list: Prima checks every row first.',
+            )}{' '}
+            <span className="howto-buttons">
+              {lists.map((v) => (
+                <button
+                  key={v}
+                  type="button"
+                  className="btn btn-sm"
+                  onClick={() => {
+                    openScreenToolOnArrival('upload');
+                    go({ view: v });
+                  }}
+                >
+                  {viewLabel(v) ?? v}
+                </button>
+              ))}
+            </span>
+          </li>
+        )}
       </ol>
     </FoldSection>
   );

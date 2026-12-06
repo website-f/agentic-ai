@@ -9690,6 +9690,27 @@ const ROWS: Row[] = [
   ['Not switched on', 'Belum dihidupkan', null],
   ['Clocking files are not switched on yet. Ask IT.', 'Fail perakam waktu belum dihidupkan. Hubungi IT.', null],
   ['Hours are still counted. Approving is not switched on yet. Ask IT.', 'Jam masih dikira. Kelulusan belum dihidupkan. Hubungi IT.', null],
+  // P177b: the ? card, empty record lists, the workflow guide's step places, Home's next steps, hostel residents import
+  ['What is this?', 'Apa ini?', null],
+  ['About this', 'Tentang ini', null],
+  ['Upload existing data', 'Muat naik data sedia ada', null],
+  ['+ Add a record', '+ Tambah rekod', null],
+  ['Already keep this list in Excel or CSV? Upload it: Prima checks and matches every row before saving.', 'Sudah ada senarai ini dalam Excel atau CSV? Muat naik: Prima menyemak dan memadankan setiap baris sebelum menyimpan.', null],
+  ['No sites yet.', 'Belum ada tapak.', null],
+  ['No vehicles yet.', 'Belum ada kenderaan.', null],
+  ['No branches yet.', 'Belum ada cawangan.', null],
+  ['No systems listed.', 'Tiada sistem disenaraikan.', null],
+  ['Prima does this by itself.', 'Prima melakukannya sendiri.', null],
+  ['Done outside Prima.', 'Dibuat di luar Prima.', null],
+  ['Press:', 'Tekan:', null],
+  ['Not in Prima yet.', 'Belum ada dalam Prima.', null],
+  ['Next for you', 'Seterusnya untuk anda', null],
+  ['Hostel resident', 'Penghuni asrama', null],
+  ['Hostel residents', 'Penghuni asrama', null],
+  ['Staying from', 'Tinggal mulai', null],
+  ['The hostel name as in Prima.', 'Nama asrama seperti dalam Prima.', null],
+  ['FWM, or the office of the company that owns or rents the hostel', 'FWM, atau pejabat syarikat yang memiliki atau menyewa asrama itu', null],
+  ['Each row places a foreign worker already in Prima at a hostel from a date, as FWM adds a resident by hand. An open stay at another hostel ends the day before. A worker already staying at that hostel is not added twice.', 'Setiap baris meletakkan pekerja asing yang sudah ada dalam Prima di sebuah asrama mulai satu tarikh, sama seperti FWM menambah penghuni secara manual. Penginapan terbuka di asrama lain tamat sehari sebelumnya. Pekerja yang sudah tinggal di asrama itu tidak ditambah dua kali.', null],
 ];
 
 const DICT = new Map<string, [string, string]>();

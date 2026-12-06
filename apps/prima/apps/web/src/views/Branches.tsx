@@ -7,6 +7,7 @@ import { BRANCH_APPROVER_LABEL, BRANCH_COST_KINDS, BRANCH_COST_LABEL, TERMINATIO
 import { api, type BranchBoard, type BranchJv } from '../api';
 import { useApp } from '../App';
 import { Card, Empty, PageHead, Stat, Stats } from '../kit';
+import { EmptyStart } from '../empty-start';
 import { SopHelp } from '../sop/SopHelp';
 import { ImportButton } from './ImportDrawer';
 import { Chip, Drawer, ErrorNotice, Loading, dateLabel, dateTimeLabel, useAction, useLoad, type Tone } from '../ui';
@@ -159,18 +160,18 @@ export function BranchesView() {
       </Stats>
       {companies.length === 0 && (
         <Card>
-          <Empty
+          <EmptyStart
             title="No branches yet."
-            action={
-              data.canAdd.length > 0 && (
+            add={
+              data.canAdd.length > 0 ? (
                 <button className="btn btn-sm btn-primary" onClick={() => setAdding(true)}>
-                  Propose a new branch
+                  + Propose a new branch
                 </button>
-              )
+              ) : undefined
             }
           >
             A branch works inside its licensed company under a signed agreement. Propose it here; the company manager approves its settlements.
-          </Empty>
+          </EmptyStart>
         </Card>
       )}
       {/* Upstream M6 (2 Dec 2026): a prospect chased by two branches of one company, for the company manager to settle. */}
