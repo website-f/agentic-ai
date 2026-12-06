@@ -1337,7 +1337,7 @@ async def ask(
             "You have no AI worker yet. Hire one in My AI, or pick an agent.",
         )
     text = body.text.strip()
-    await ensure_work_scope(db, principal, text)
+    await ensure_work_scope(db, principal, text, attached=bool(body.file_ids))
     title = " ".join(text.split())
     title = tr("Find: {what}", what=title[:150] + ("…" if len(title) > 150 else ""))
     t = Task(

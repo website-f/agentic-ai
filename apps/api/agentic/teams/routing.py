@@ -32,6 +32,10 @@ ABILITY = {
     "file_document": "file organise folders filing documents fail",
     "suggest_organization": "organize organise sort tidy library folders keywords susun fail",
     "compile_documents": "compile combine merge documents pack",
+    # P177a: file conversions and spreadsheets without code.
+    "convert_file": "convert change format pdf word excel csv picture tukar",
+    "compress_file": "compress smaller reduce size kecilkan mampat",
+    "make_spreadsheet": "excel spreadsheet sheet csv table jadual",
     "fill_form": "fill forms borang",
     "browser_open": "browse websites portals online",
     "web_search": "research web search find out",

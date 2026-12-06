@@ -251,8 +251,8 @@ async def test_staff_requests_outside_their_work_are_refused(client, llm, tempor
             headers=csrf(staff),
         )
         assert r.status_code == 422 and r.json()["code"] == "out_of_scope"
-        # Work passes.
-        llm.say(json.dumps({"work": True, "why": "invoices"}))
+        # Work passes. P177a: plain office work ("list ... invoices") asks no model at all.
+        sent = len(llm.requests)
         r = await staff.post(
             "/api/tasks",
             json={
@@ -263,6 +263,16 @@ async def test_staff_requests_outside_their_work_are_refused(client, llm, tempor
             headers=csrf(staff),
         )
         assert r.status_code == 201, r.text
+        judged = [
+            b for b in llm.requests[sent:] if "You check whether" in b["messages"][0]["content"]
+        ]
+        assert judged == []
+        # P177a: so does converting a file or making a report, in chat too.
+        reply = await chat(staff, twin["id"], "Convert the attached quotation PDF to Word please")
+        assert "outside your work" not in reply
+        assert not [
+            b for b in llm.requests[sent:] if "You check whether" in b["messages"][0]["content"]
+        ]
         seen = (await client.get("/api/work-scope/refusals")).json()
         assert [x["where"] for x in seen] == ["task", "chat"]
         assert seen[0]["why"] == "school homework"

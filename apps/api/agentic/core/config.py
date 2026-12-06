@@ -97,6 +97,11 @@ class Settings(BaseSettings):
     # keeps the long timeout. And such a chat waits at most this long for a resting model
     # before the backup answers.
     ai_answer_timeout: float = Field(default=25.0, ge=3, le=120)
+    # P177a: a streamed answer to a person: a model that has not even started writing (its
+    # first event) in this many seconds is busy elsewhere; the next model is asked. The
+    # stream's first event comes as soon as the model starts (thinking included), so this
+    # only cuts a model that is queued or stuck. The lower of this and ai_answer_timeout.
+    ai_first_word_timeout: float = Field(default=12.0, ge=2, le=120)
     # P149: the same for background work (task steps, routines): a model that has not answered
     # in this many seconds is left for the next one in the group, when there is one. 0 = wait.
     ai_task_answer_timeout: float = Field(default=150.0, ge=0, le=900)

@@ -1376,6 +1376,11 @@ FOLLOWS = {
     # its catalogue follows list_templates.
     "make_document": "draft_document",
     "document_kinds": "list_templates",
+    # P177a: converting a file or making it smaller is exporting it; a new spreadsheet is
+    # drafting a document. An agent set to ask (or deny) before those gets the same here.
+    "convert_file": "export_document",
+    "compress_file": "export_document",
+    "make_spreadsheet": "draft_document",
 }
 
 BROWSER_TOOLS = tuple(n for n in TOOLS if n.startswith("browser_"))
@@ -1569,6 +1574,11 @@ TOOLS.update({t.name: t for t in DESIGN_TOOLS})
 from .make_doc_tools import MAKE_DOC_TOOLS  # noqa: E402
 
 TOOLS.update({t.name: t for t in MAKE_DOC_TOOLS})
+
+# P177a: convert a file, make it smaller, make a spreadsheet: no code sandbox, no approval.
+from .convert_tools import CONVERT_TOOLS  # noqa: E402
+
+TOOLS.update({t.name: t for t in CONVERT_TOOLS})
 
 # P31: the person's own computer (their own AI only): find, read, copy files in and out.
 from .pc_tools import PC_TOOLS  # noqa: E402

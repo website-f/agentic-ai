@@ -816,7 +816,9 @@ async def create_task(
         except people.PeopleError as e:
             raise people_error(e) from e
     if person is None:  # P36 checks work given to an AI; a person's task uses no AI
-        await ensure_work_scope(db, principal, f"{body.title}\n{body.brief}")
+        await ensure_work_scope(
+            db, principal, f"{body.title}\n{body.brief}", attached=bool(body.file_ids)
+        )
     brief, labels = body.brief, list(body.labels)
     if body.workflow_id:
         brief = await _with_workflow(db, principal, body.workflow_id, brief)

@@ -107,7 +107,11 @@ TINY_TASKS = frozenset({"colleague.memory", "file.understand", "browser.digest"}
 # P105: a person is waiting on these. A model that has not answered within
 # settings.ai_answer_timeout is left for the next one (when there is a next one), and resting
 # models are waited for at most settings.ai_chat_max_wait before the work fails over.
-INTERACTIVE_TASKS = frozenset({"agent.chat", "agent.api", "playground", "help.ask", "meeting.turn"})
+INTERACTIVE_TASKS = frozenset(
+    # P177a: the work-scope check runs before a person's answer can start: it gets the
+    # interactive limits too, not a background job's 150 s (scope_guard waits less anyway).
+    {"agent.chat", "agent.api", "playground", "help.ask", "meeting.turn", "scope.check"}
+)
 # P105: the local backup is not asked while a cloud member is free again within this many
 # seconds: the gateway waits for the cloud model instead.
 SHORT_REST = 20
@@ -380,8 +384,12 @@ async def _chat(
                     r = await pending
                 elif on_delta is not None:
                     # Streaming: the deadline is for the model to start answering; once the
-                    # words come, a long answer is read to its end.
-                    r = await _first_within(pending, first, deadline)
+                    # words come, a long answer is read to its end. P177a: a person waiting
+                    # gets the shorter first-word limit.
+                    start = (
+                        min(deadline, settings.ai_first_word_timeout) if interactive else deadline
+                    )
+                    r = await _first_within(pending, first, start)
                 else:
                     try:
                         r = await asyncio.wait_for(pending, deadline)

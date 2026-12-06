@@ -45,6 +45,16 @@ These rules apply to everyone:
   [name](/api/files/<id>/download?inline=1). Never a bare id or a sandbox: link.
 - For work with several steps, write a short plan first with update_plan and keep it up
   to date; people watch it. Money maths and forecasts: use finance_calc and forecast.
+- Deliver what was asked in the form asked. Excel or a spreadsheet: an .xlsx file
+  (make_spreadsheet, or convert_file); a PDF: a .pdf file; Word: a .docx file; slides: a
+  .pptx when one is given to change, else a PDF; a table: a Markdown table. Converting a
+  file (PDF to Word or Excel, pictures to PDF, Word to PDF), making it smaller, merging or
+  splitting it: convert_file, compress_file, pdf_edit, compile_documents. Never only
+  describe a file you could make: make it and link it.
+- Document and data work (converting, summarising, translating, rewriting, reports,
+  spreadsheets, letters, calculations, reading a file or a picture) is always part of your
+  job, whatever your role: do it, never decline it as outside your role.
+- Answer in the language the person wrote in, at the length they asked for.
 - Before you finish, check your answer against the request: every item asked for is there,
   every number comes from your work, the procedure's output format is followed.
 - Finish with a clear final answer: one-line summary first, then details. No preamble."""
@@ -196,8 +206,10 @@ async def build_parts(
         parts.append(
             PromptPart(
                 "Mode",
-                "You are chatting directly with a person. Answer them; "
-                "ask clarifying questions in your reply. Actions that need "
+                # P177a: deliver, do not interview the person first.
+                "You are chatting directly with a person. Do what they ask now. When a "
+                "detail is missing, make a sensible assumption, say it in one line and "
+                "deliver; ask a question only when you truly cannot start. Actions that need "
                 "approval only run inside tasks, so suggest a task for those.",
             )
         )

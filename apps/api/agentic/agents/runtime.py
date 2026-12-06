@@ -54,7 +54,7 @@ from ..services import events, prefs
 from ..skills import routines
 from ..skills import store as skills_store
 from ..teams import allowance, budget, colleague, delegation, meetings, objectives
-from . import compress, context, goals, policy, scope_guard, verify
+from . import compress, context, deliverable, goals, policy, scope_guard, verify
 from .prompt import system_prompt
 from .tools import GLOBAL_DENY, TOOLS, ToolContext, modes_for
 
@@ -399,7 +399,14 @@ def _parse_args(raw: Any) -> tuple[dict[str, Any] | None, str | None]:
 
 # P39: research reads up to a dozen pages and may re-read failed ones in the agent's own
 # browser; web_fetch may fall back to the browser too.
-SLOW_TOOLS = {"research_gather": 150, "web_fetch": 90, "web_search": 90}
+SLOW_TOOLS = {
+    "research_gather": 150,
+    "web_fetch": 90,
+    "web_search": 90,
+    # P177a: a long PDF drawn page by page, a big scan made smaller.
+    "convert_file": 90,
+    "compress_file": 90,
+}
 
 
 async def owner_asks(
@@ -1776,6 +1783,36 @@ async def _keep_working(
     return CONTINUE
 
 
+async def _deliverable_gap(db: AsyncSession, task: Task, message: str | None) -> str | None:
+    """P177a: the note sending a task back when its answer lacks the file or table its
+    request asked for (deliverable.check), else None. Once per task; a person's top-level
+    work only (a sub-task's brief may name the form its parent makes)."""
+    if task.output_schema or task.depth:
+        return None
+    want = deliverable.wanted(f"{task.title}\n{task.brief or ''}")
+    if not want:
+        return None
+    asked = await db.scalar(
+        select(TaskEvent.id).where(TaskEvent.task_id == task.id, TaskEvent.kind == "deliverable")
+    )
+    if asked is not None:
+        return None
+    made = (
+        await db.scalars(
+            select(AgentMessage.content)
+            .where(
+                AgentMessage.task_id == task.id,
+                AgentMessage.role == "tool",
+                AgentMessage.content.contains("/api/files/"),
+            )
+            .order_by(AgentMessage.id.desc())
+            .limit(50)
+        )
+    ).all()
+    got = deliverable.check(want, message or "", [m for m in made if m])
+    return None if got.ok else deliverable.nudge(got.missing)
+
+
 async def finish(task_id: str, state: str, message: str | None) -> dict[str, Any] | None:
     """Settle a run. Returns CONTINUE when the self-check or the goal judge sends the work
     back: the task stays running and the same workflow continues (P29). Safe to retry.
@@ -1804,6 +1841,12 @@ async def _finish(task_id: str, state: str, message: str | None) -> dict[str, An
             return CONTINUE
         unchecked = False
         reviewing = task.source == "review"  # P21: a reviewer agent's verdict on others' work
+        # P177a: the file or table the work asked for (an Excel, a PDF...) is there; if not,
+        # the agent makes it, once. No model call.
+        if state == "done" and not reviewing and (fix := await _deliverable_gap(db, task, message)):
+            return await _keep_working(
+                db, task, agent, fix, "deliverable", "the result is not in the form asked for"
+            )
         # P19: a reviewer reads real work once before it is handed in; one chance to fix.
         if state == "done" and not reviewing and verify.enabled(ws) and await verify.due(db, task):
             rv = await verify.review(db, task, agent, message)
@@ -2460,9 +2503,12 @@ class _Gate:
     free_only: bool = False  # P155: over the allowance, on with the own (free) AI servers only
 
 
-async def _gate_lane(agent_id: str, user_id: str | None, text: str) -> _Gate:
+async def _gate_lane(
+    agent_id: str, user_id: str | None, text: str, attached: bool = False
+) -> _Gate:
     """On a connection of its own: the limits (P51: first, so someone over theirs costs no
-    model call), then P36's work-scope check (often a model call of its own)."""
+    model call), then P36's work-scope check (P177a: a model call only when the message is
+    not plainly work, and never longer than scope_guard.JUDGE_BUDGET)."""
     async with SessionLocal() as db:
         a = await db.get(Agent, agent_id)
         ws = await db.get(Workspace, a.workspace_id) if a is not None else None
@@ -2477,9 +2523,8 @@ async def _gate_lane(agent_id: str, user_id: str | None, text: str) -> _Gate:
         if st.over or left is not None:
             return _Gate(st, left)
         with timing.step("scope_check"):
-            return _Gate(
-                st, None, await scope_guard.check(db, ws, user_id, text, "chat"), free_only=free
-            )
+            verdict = await scope_guard.check(db, ws, user_id, text, "chat", attached=attached)
+            return _Gate(st, None, verdict, free_only=free)
 
 
 def _free_for_user(user_id: str) -> bool:
@@ -2572,7 +2617,7 @@ async def _chat_turn(
         else asyncio.create_task(_recall_lane(agent.id, session.id, asked.id, text, ws.timezone))
     )
     recall_until = loop.time() + RECALL_BUDGET
-    gate_job = asyncio.create_task(_gate_lane(agent.id, session.user_id, text))
+    gate_job = asyncio.create_task(_gate_lane(agent.id, session.user_id, text, bool(attached)))
     # The prompt too; built again after the grants only when they gave or refused something
     # (a skill or tool given just now is in the prompt and the list).
     prompt_job = asyncio.create_task(_prompt_lane(agent.id, session.memory_snapshot))
@@ -2673,6 +2718,11 @@ async def _chat_turn(
         db=db, agent=agent, workspace=ws, task=None, person=session.user_id, session_id=session.id
     )
     used: list[str] = []
+    # P177a: the form the person asked the result in (an Excel file, a PDF, a table), what
+    # this turn's tools made, and the one note that sends a reply without it back.
+    want = deliverable.wanted(text)
+    made: list[str] = []
+    fix_note: str | None = None
     for round_no in range(CHAT_ROUNDS):
         # The last round offers no tools: the agent answers from what it has found so far,
         # instead of the person getting "could not finish" after real work was done.
@@ -2699,6 +2749,8 @@ async def _chat_turn(
                 pinned_first=False,
                 extra={asked.id: block} if block else None,
             )
+        if fix_note:
+            messages.append({"role": "user", "content": fix_note})
         if last:
             messages.append({"role": "user", "content": FINAL_ROUND})
         tools = None if last else offered
@@ -2752,7 +2804,8 @@ async def _chat_turn(
                     messages,
                     task="agent.chat",
                     tools=tools,
-                    max_tokens=1600 if last else 1200,
+                    # P177a: more room when the person asked for a long piece.
+                    max_tokens=deliverable.answer_tokens(text, 1600 if last else 1200),
                     agent_id=agent.id,
                     branch_id=agent.branch_id,
                 )
@@ -2767,6 +2820,19 @@ async def _chat_turn(
         finally:
             await _thinking_off(thinking, agent)
         if not reply.tool_calls and (reply.content or "").strip():
+            if want:
+                # P177a: the file or table asked for is in the answer, or linked from what the
+                # tools made, or the agent is sent back once to make it.
+                got = deliverable.check(want, reply.content, made)
+                if not got.ok and fix_note is None and not last:
+                    fix_note = deliverable.nudge(got.missing)
+                    if sink is not None:
+                        sink.reset()
+                    continue
+                if got.attach:
+                    reply.content += got.attach
+                    if sink is not None:
+                        sink.delta(got.attach)
             if reuse and not reply.truncated and BACKUP_NOTE not in reply.content:
                 await answers.keep(
                     reuse, reply.content, reply.model, reply.usage.prompt + reply.usage.completion
@@ -2819,6 +2885,8 @@ async def _chat_turn(
                     with timing.step(f"tool.{name}"):
                         result = await run_tool(ctx, name, args)
                     used.append(name)
+                    if "/api/files/" in result:
+                        made.append(result)
                     if name in policy.OUTSIDE_CONTENT:
                         outside_read, confirmed = True, False
                 elif d.effect == "ask":
