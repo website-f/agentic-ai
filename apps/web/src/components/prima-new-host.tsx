@@ -8,7 +8,8 @@
  * - the office's address follows the Systems design (/prima-new#sys/hr, /prima-new#hr/leave), and an
  *   address typed or linked from outside opens that place in it;
  * - "Back to the current design" in it moves to /prima on the same screen, and "Try the new design"
- *   in the current one moves here (both frames stay loaded, so the switch is instant after the first). */
+ *   in the current one moves here. While it is a proposal its frame runs only while /prima-new is on
+ *   screen (PrimaNewHost), so one Prima runs at a time. */
 import { useNavigate, useRouterState } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 
@@ -23,7 +24,10 @@ const APP = "/prima/?ui=new";
 
 export function PrimaNewHost() {
   const mounted = usePrimaNew((s) => s.mounted);
-  return mounted ? <PrimaNewFrame /> : null;
+  const pathname = useRouterState({ select: (st) => st.location.pathname });
+  // While it is a proposal, the new design runs only while it is on screen: two Prima apps kept
+  // loaded side by side would each poll the server and the clock (opening it again takes a moment).
+  return mounted && pathname === PRIMA_NEW_PATH ? <PrimaNewFrame /> : null;
 }
 
 function PrimaNewFrame() {
