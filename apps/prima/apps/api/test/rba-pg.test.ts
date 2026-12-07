@@ -9,7 +9,9 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { Client } from 'pg';
 import { ETHICS_STATEMENTS, type User } from '@prima/core';
+import type { Request, Response } from 'express';
 import { Db } from '../src/db';
+import { EthicsRequired, ethicsGateScope, forgetEthicsSigners, openBeforeSigning } from '../src/ethics-gate';
 import { resetDb } from '../src/reset-db';
 
 const URL = process.env.DATABASE_URL ?? 'postgres://postgres:localdev@localhost:5432/prima_test';
@@ -121,5 +123,38 @@ describe('RBA readiness on PostgreSQL', () => {
     assert.equal(stored.reporterId, null);
     const audit = await owner.query("SELECT actor, summary FROM prima.audit_log WHERE entity_id = $1 AND action LIKE 'grc.whistle.%'", [id]).catch(() => null);
     if (audit) for (const r of audit.rows) assert.ok(!/shifts were cut|Port Klang/.test(String(r.summary)));
+  });
+
+  // P179r (Fitri, 8 Dec 2026): nothing but signing until the person has signed their own ethics declaration, at the
+  // API, whichever way they came in; central staff mapped to a licensed company can sign (live: row-level security).
+  it('the API opens only the signing routes until the person signs; central staff sign under PWVSB', async () => {
+    forgetEthicsSigners();
+    const asRequest = <R>(method: string, path: string, fn: () => Promise<R>) =>
+      new Promise<R>((ok, ko) => ethicsGateScope({ method, originalUrl: path } as Request, {} as Response, () => void fn().then(ok, ko)));
+    const keys = ETHICS_STATEMENTS.map((s) => s.key);
+    // An office account of central staff mapped to a licensed company, with no grant and no staff record there.
+    const base = (await owner.query("SELECT data FROM prima.users WHERE data->>'role' = 'pwvsb_officer' AND NOT (data ? 'integration') LIMIT 1")).rows[0].data as User;
+    const off: User = { ...base, id: 'u-off-synthetic-gate', name: 'Synthetic Gate Officer', companyIds: ['co-sasa'], personId: undefined };
+    await owner.query('INSERT INTO prima.users (id, data) VALUES ($1, $2) ON CONFLICT (id) DO UPDATE SET data = EXCLUDED.data', [off.id, off]);
+    for (const id of ['u-cm-sasa', off.id]) {
+      await assert.rejects(
+        asRequest('GET', '/api/companies/co-sasa/sites', () => db.asUser(id, async () => 'opened')),
+        (e: unknown) => e instanceof EthicsRequired && (e.getResponse() as { code?: string }).code === 'ethics_required',
+      );
+      // /me says what to sign; the confidentiality rule stays open.
+      const due = await asRequest('GET', '/api/me', () => db.asUser(id, (svc, u) => svc.ethicsDue(u)));
+      assert.deepEqual(due?.statements.map((s) => s.key), keys);
+      await asRequest('GET', '/api/me/confidentiality', () => db.asUser(id, (svc, u) => svc.confidentiality(u)));
+      const d = await asRequest('POST', '/api/ethics', () => db.asUser(id, (svc, u) => svc.signEthicsDeclaration(u, { statements: keys, interestsNone: true })));
+      const row = await owner.query('SELECT company_id FROM prima.ethics_declarations WHERE id = $1', [d.id]);
+      assert.equal(row.rows[0].company_id, id === off.id ? 'pwvsb' : 'co-sasa');
+      assert.equal(await asRequest('GET', '/api/companies/co-sasa/sites', () => db.asUser(id, async () => 'opened')), 'opened');
+      assert.equal(await asRequest('GET', '/api/me', () => db.asUser(id, (svc, u) => svc.ethicsDue(u))), null);
+    }
+    // Not asked: a shared site device; and outside a web request (jobs) there is no gate.
+    assert.equal(await asRequest('GET', '/api/device/today', () => db.asUser('u-dev-sasa-001', async () => 'opened')), 'opened');
+    assert.equal(await db.asUser('u-cos', async () => 'opened'), 'opened');
+    assert.equal(openBeforeSigning('POST', '/api/ethics/x/review'), false);
+    assert.equal(openBeforeSigning('POST', '/api/me/clock/session-end'), true);
   });
 });

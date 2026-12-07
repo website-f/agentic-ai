@@ -41,7 +41,7 @@ import { ItemPdfError, readItemReportPdf } from './item-report-pdf';
 import { ContribFileError, contribFileGrids } from './contrib-file-read';
 import type { PayKey } from '@prima/core';
 import { Db, schemaState } from './db';
-import { viewAsOf } from './view-as';
+import { readOnlyRequest, viewAsOf } from './view-as';
 import { FaceEngine, faceEngineConfig, issueFaceChallenge, openFaceChallenge } from './face-engine';
 import { BadRequest as CoreBadRequest, idleMinutesFor, QMS_STANDARD_CODES, usableInKey, type GateDrillKind } from '@prima/core';
 import { shareBase, shareCsp, shareGonePage, shareReportPage, shareSecret, shareSentPage, signShare, verifyShare } from './share-links';
@@ -827,6 +827,9 @@ export class AppController {
       dataMode: dataModeOf(process.env.PRIMA_DATA_MODE),
       // The person's idle lock, with HR's setting when there is one (rule SIGNIN-CHECK).
       lockMinutes: idleMinutesFor(user, await svc.mySignInCheck(user)),
+      // P179r: the ethics declaration still to sign before Prima opens (null: nothing to sign). Never in staging View
+      // as: the viewed person's consent is theirs alone, and the view is read only.
+      ethics: readOnlyRequest() ? null : await svc.ethicsDue(user),
     }));
   }
 

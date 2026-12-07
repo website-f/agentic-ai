@@ -1,13 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import {
   AccessDenied,
+  ETHICS_STATEMENTS,
   MemoryStore,
   PrimaService,
   RBA_REQUIREMENTS,
   RBA_SITE_FORM,
   clientCodeDefaults,
+  ethicsCompanies,
   generateDataset,
   myt,
+  needsEthicsDeclaration,
   pickTraceSample,
   traceRow,
   wagesDueOn,
@@ -228,7 +231,41 @@ describe('Staff ethics declaration', () => {
     // HR sees who signed and who has not, for the company.
     const list = (await svc.ethicsBoard(hr, 'co-sasa')).list!;
     expect(list.signed.map((x) => x.userId)).toContain(cm.id);
-    expect(list.missing.length).toBe(ds.users.filter((u) => u.companyIds[0] === 'co-sasa' && !u.integration && !['guard', 'site_device'].includes(u.role)).length - 1);
+    expect(list.missing.length).toBe(ds.users.filter((u) => ethicsCompanies(u)[0] === 'co-sasa' && needsEthicsDeclaration(u)).length - 1);
+  });
+
+  // P179r (Fitri, 8 Dec 2026): nobody uses Prima before signing their own declaration; central staff mapped to a
+  // licensed company sign under PWVSB (live refused those at the database: row-level security, 7 Dec 2026).
+  it('who must sign, and where central staff file it', () => {
+    expect(needsEthicsDeclaration({ role: 'guard' })).toBe(false);
+    expect(needsEthicsDeclaration({ role: 'site_device' })).toBe(false);
+    expect(needsEthicsDeclaration({ role: 'pwvsb_officer', integration: 'ja' })).toBe(false);
+    expect(needsEthicsDeclaration({ role: 'admin_exec' })).toBe(true);
+    expect(needsEthicsDeclaration({ role: 'director' })).toBe(true);
+    expect(ethicsCompanies({ role: 'admin_exec', companyIds: ['co-sasa'] })).toEqual(['co-sasa']);
+    expect(ethicsCompanies({ role: 'pwvsb_officer', companyIds: ['co-sasa'] })).toEqual(['pwvsb', 'co-sasa']);
+    expect(ethicsCompanies({ role: 'pwvsb_officer', companyIds: ['merdeka'] })).toEqual(['merdeka']);
+    expect(ethicsCompanies({ role: 'director', companyIds: [] })).toEqual(['pwvsb']);
+  });
+
+  it('ethicsDue until the person signs; an earlier filing under the licensed company still counts', async () => {
+    const { svc, ds, cm } = await setup();
+    const keys = ETHICS_STATEMENTS.map((s) => s.key);
+    const base = ds.users.find((u) => u.role === 'pwvsb_officer' && !u.integration)!;
+    const off = { ...base, id: 'u-off-synthetic-1', name: 'Synthetic Officer One', companyIds: ['co-sasa'] };
+    const old = { ...base, id: 'u-off-synthetic-2', name: 'Synthetic Officer Two', companyIds: ['co-sasa'] };
+    ds.users.push(off, old);
+    expect(await svc.ethicsDue(cm)).toEqual({ statements: ETHICS_STATEMENTS });
+    expect(await svc.ethicsDue(off)).toEqual({ statements: ETHICS_STATEMENTS });
+    expect(await svc.ethicsDue(await svc.user('u-dev-sasa-001'))).toBeNull();
+    const d = await svc.signEthicsDeclaration(off, { statements: keys, interestsNone: true });
+    expect(d.companyId).toBe('pwvsb');
+    expect(await svc.ethicsDue(off)).toBeNull();
+    // Signed before this change under the licensed company: still signed, not asked again.
+    ds.ethicsDeclarations.push({ ...d, id: `ethics-${old.id}-co-sasa`, userId: old.id, name: old.name, companyId: 'co-sasa' });
+    expect(await svc.ethicsDue(old)).toBeNull();
+    expect((await svc.ethicsBoard(old)).mine?.companyId).toBe('co-sasa');
+    await expect(svc.signEthicsDeclaration(old, { statements: keys, interestsNone: true })).rejects.toThrow(/already signed/);
   });
 });
 

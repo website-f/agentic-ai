@@ -9,6 +9,7 @@ import { Kpis } from '../kpis';
 import { useRouteTab } from '../App';
 import { SopHelp } from '../sop/SopHelp';
 import { takeScreenTab } from '../screenTarget';
+import { EthicsSignForm } from '../Confidential';
 
 /**
  * RBA readiness (Fauzan, 8 Nov 2026, after the RBA Code v8.0 checklist review): the monthly dashboard, red items that
@@ -486,10 +487,6 @@ const FILE_FILTERS: DtFilter<WorkerFile>[] = [
 
 function EthicsTab({ companyId }: { companyId: string | null }) {
   const board = useLoad(() => api.ethicsBoard(companyId), [companyId]);
-  const act = useAction();
-  const [ticked, setTicked] = useState<string[]>([]);
-  const [interests, setInterests] = useState('');
-  const [none, setNone] = useState(false);
   const [openId, setOpenId] = useState<string | null>(null);
   if (board.error) return <ErrorNotice error={board.error} />;
   if (!board.data) return <Loading what="ethics declaration" />;
@@ -509,7 +506,6 @@ function EthicsTab({ companyId }: { companyId: string | null }) {
         <div className="panel-head">
           <h3>My ethics declaration</h3>
         </div>
-        <ErrorNotice error={act.error} />
         {e.mine ? (
           <div style={{ padding: 12 }}>
             <Chip tone="ok">Signed {e.mine.at.slice(0, 10)}</Chip>
@@ -519,26 +515,8 @@ function EthicsTab({ companyId }: { companyId: string | null }) {
             </div>
           </div>
         ) : (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 6, padding: 12 }}>
-            {e.statements.map((s) => (
-              <label key={s.key} className="row" style={{ gap: 6, alignItems: 'flex-start' }}>
-                <input type="checkbox" checked={ticked.includes(s.key)} onChange={(ev) => setTicked(ev.target.checked ? [...ticked, s.key] : ticked.filter((x) => x !== s.key))} />
-                <span>{s.text}</span>
-              </label>
-            ))}
-            <Named label="Interests"><textarea className="input" aria-label="Interests" rows={3} placeholder="Interests that could conflict with your work, such as a relative at a supplier or a side business" value={interests} disabled={none} onChange={(ev) => setInterests(ev.target.value)} /></Named>
-            <label className="row" style={{ gap: 6 }}>
-              <input type="checkbox" checked={none} onChange={(ev) => setNone(ev.target.checked)} />
-              <span>I have no such interests</span>
-            </label>
-            <button
-              className="btn btn-primary btn-sm"
-              disabled={act.busy || ticked.length < e.statements.length || (!none && interests.trim().length < 10)}
-              onClick={() => act.run(() => api.signEthicsDeclaration({ statements: ticked, interests: none ? '' : interests, interestsNone: none }), 'Declaration signed.')}
-            >
-              Sign
-            </button>
-          </div>
+          // P179r: the shared form says what is still missing; signing reloads this screen (useAction).
+          <EthicsSignForm statements={e.statements} />
         )}
       </section>
       {e.list && (

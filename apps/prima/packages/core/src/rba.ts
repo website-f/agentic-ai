@@ -12,7 +12,8 @@
  * or contacts anyone. The thresholds are in RULES.RBA-READY (approved by Fauzan, 8 Nov 2026).
  */
 import type { GuardPayLine, GuardPayRun } from './guard-pay';
-import type { Attendance, Credential, FwRecruitFile, FwRenewal, FwWelfareCheck, HostelStay, IsoDate, Person, RbaTraceRow, Shift, StaffTraining } from './types';
+import type { Attendance, Credential, FwRecruitFile, FwRenewal, FwWelfareCheck, HostelStay, Id, IsoDate, Person, RbaTraceRow, Shift, StaffTraining, User } from './types';
+import { GROUP_EMPLOYER_ID, isCentralEmployer, isGroupRole } from './access';
 import { addDays, dateOf } from './time';
 
 const r1 = (n: number) => Math.round(n * 10) / 10;
@@ -226,6 +227,27 @@ export const ETHICS_STATEMENTS: { key: string; text: string }[] = [
   { key: 'speakup', text: 'I know how to report a concern without giving my name, and I will not punish anyone who reports one.' },
   { key: 'interests', text: 'I have declared below every interest that could conflict with my work, or that I have none.' },
 ];
+
+/**
+ * P179r (Fitri, 8 Dec 2026: "they can't access Prima if they haven't signed the RBA; it must be within their consent"):
+ * who must sign before using Prima. Every office sign-in; never a system connection, a guard (the guard's own phone has
+ * its own screens) or a shared site device, the same people signEthicsDeclaration refuses.
+ */
+export function needsEthicsDeclaration(user: Pick<User, 'role' | 'integration'>): boolean {
+  return !user.integration && user.role !== 'guard' && user.role !== 'site_device';
+}
+
+/**
+ * The companies a person's declaration is filed under: first the one it is filed under now, then the one an earlier
+ * version filed it under (still counted as signed). Central staff (the group roles) are PWVSB's own staff, so theirs is
+ * filed under their central employer, never a licensed company their sign-in cannot write to (the database refused
+ * those: row-level security, 7 Dec 2026), as the confidentiality acceptance (P110).
+ */
+export function ethicsCompanies(user: Pick<User, 'role' | 'companyIds'>): Id[] {
+  const first = user.companyIds[0] ?? GROUP_EMPLOYER_ID;
+  const own = isGroupRole(user as User) ? (isCentralEmployer(first) ? first : GROUP_EMPLOYER_ID) : first;
+  return own === first ? [own] : [own, first];
+}
 
 // ---------- 7. Monthly RBA dashboard ----------
 

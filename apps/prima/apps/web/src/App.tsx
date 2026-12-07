@@ -13,12 +13,12 @@ import { CaretRightIcon, ChatCircleDotsIcon, HouseIcon, MagnifyingGlassIcon, Squ
 import { publishPage, rulesFor } from './prima-page';
 import { backClosedSheet, useBackClose } from './back-close';
 import { ViewIcon } from './icons';
-import { SESSION_ENDED } from './api/http';
+import { ETHICS_REQUIRED, SESSION_ENDED } from './api/http';
 import { idleSeconds, markLocked } from './api/web-session';
 import { Chip, Icon, Loading, RefreshContext, ToastHost, hhmm } from './ui';
 import { AlertBell } from './AlertBell';
 import { ArishaReviewQueue } from './ArishaReviewQueue';
-import { ConfidentialityGate } from './Confidential';
+import { ConfidentialityGate, EthicsGate } from './Confidential';
 import { Launcher } from './Launcher';
 import { LANGS, LangCtx, saveLang, savedLang, startTranslator, tr, useLang, type Lang } from './i18n';
 import { HomeView } from './views/Home';
@@ -1100,6 +1100,19 @@ function AppBody() {
     return () => window.removeEventListener(SESSION_ENDED, ended);
   }, []);
 
+  // P179r: a call refused for the ethics declaration still to sign: who they are again, so the declaration shows.
+  useEffect(() => {
+    const due = () => {
+      if (!signedIn.current) return;
+      api.me().then(
+        (m) => setMe(m),
+        () => undefined,
+      );
+    };
+    window.addEventListener(ETHICS_REQUIRED, due);
+    return () => window.removeEventListener(ETHICS_REQUIRED, due);
+  }, []);
+
   // Idle lock (Fauzan, 29 Nov 2026; rule WEB-IDLE-LOCK): a tab left alone past the person's limit locks itself, even
   // when no request goes out; the server refuses the old tab too. The test link (demo) never locks.
   useEffect(() => {
@@ -1150,24 +1163,38 @@ function AppBody() {
         </div>
       </ToastHost>
     );
+  const signOut = () => {
+    // Signing out clocks staff out (Fauzan, 27 Oct 2026).
+    void forgetOwner().catch(() => undefined);
+    api
+      .staffSessionEnd()
+      .catch(() => undefined)
+      .then(() => api.signOut?.())
+      .catch(() => undefined);
+    setMe(null);
+  };
   return (
     <ToastHost>
       <RefreshContext.Provider value={{ version, bump }}>
-        {me ? (
+        {me?.ethics ? (
+          // P179r: nothing of Prima opens until the person signs their own ethics declaration (RBA); the API refuses
+          // the rest too (ethics-gate.ts). The office's hidden menu probe shows nothing.
+          menuProbe ? null : (
+            <EthicsGate
+              key={me.user.id}
+              userId={me.user.id}
+              name={myName(me)}
+              statements={me.ethics.statements}
+              onSigned={() => api.me().then(setMe, () => undefined)}
+              onSignOut={signOut}
+            />
+          )
+        ) : me ? (
           <Shell
             key={me.user.id}
             me={me}
             onSwitch={setMe}
-            onSignOut={() => {
-              // Signing out clocks staff out (Fauzan, 27 Oct 2026).
-              void forgetOwner().catch(() => undefined);
-              api
-                .staffSessionEnd()
-                .catch(() => undefined)
-                .then(() => api.signOut?.())
-                .catch(() => undefined);
-              setMe(null);
-            }}
+            onSignOut={signOut}
             onReset={async () => {
               await api.reset?.();
               bump();

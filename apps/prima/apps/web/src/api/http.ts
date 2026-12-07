@@ -82,6 +82,8 @@ function officeCsrf(): string {
 const SITE_PHONE_KEY = 'prima-site-phone';
 /** Sent on window when the server says the sign-in is no longer valid (HTTP 401). */
 export const SESSION_ENDED = 'prima:session-ended';
+/** P179r: the API refused a call because the person has not signed their ethics declaration yet (ethics-gate.ts). */
+export const ETHICS_REQUIRED = 'prima:ethics-required';
 
 /** Client for the Prima Secure API. Staff sign in with Microsoft 365; the development picker only when the server allows it. */
 export class HttpApi implements Api {
@@ -322,6 +324,7 @@ export class HttpApi implements Api {
       // The person's daily, weekly or monthly Microsoft sign-in check is due (rule SIGNIN-CHECK): ask for the password.
       if (res.status === 401 && data.code === 'signin_check') markLocked(true);
       if (res.status === 401) window.dispatchEvent(new CustomEvent(SESSION_ENDED, { detail: err.message }));
+      if (res.status === 403 && data.code === 'ethics_required') window.dispatchEvent(new CustomEvent(ETHICS_REQUIRED));
       throw err;
     }
     return data as T;

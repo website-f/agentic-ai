@@ -102,7 +102,9 @@ export class DomainErrors implements ExceptionFilter {
     if (err instanceof HttpException) {
       // A locked or remotely signed-out tab (rule WEB-IDLE-LOCK) tells the screen so with a fixed code.
       const body = err.getResponse();
-      const code = body && typeof body === 'object' && (body as { code?: unknown }).code === 'session_locked' ? 'session_locked' : undefined;
+      // P179r: the ethics declaration still to sign (ethics-gate.ts) has its own code too.
+      const said = body && typeof body === 'object' ? (body as { code?: unknown }).code : undefined;
+      const code = said === 'session_locked' || said === 'ethics_required' ? said : undefined;
       res.status(err.getStatus()).json(code ? { message: err.message, code } : { message: err.message });
     } else if (err instanceof RuleBlocked) {
       res.status(422).json({ message: err.message, findings: err.findings });

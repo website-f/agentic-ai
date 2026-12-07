@@ -9,6 +9,7 @@ import { BackendArchiveBytes } from './archive-bytes';
 import { migrationSha } from './schema';
 import { timeQueries, timedConnect } from './server-timing';
 import { readOnlyRequest } from './view-as';
+import { ethicsGate } from './ethics-gate';
 import { primaHomeConfig } from './primahome-link';
 import { GraphPlannerGateway, plannerGraphConfiguration } from './planner-graph';
 import { LiveJobAdPublisher, jobAdsConfiguration } from './job-ads-publish';
@@ -204,6 +205,8 @@ export class Db implements OnModuleDestroy {
       svc.homeShare = (key, build) => this.shareHome(key, build);
       if (this.planner) svc.plannerGateway = this.planner;
       if (this.jobAds) svc.jobAdPublisher = this.jobAds;
+      // P179r: nothing but signing until the person has signed their ethics declaration (ethics-gate.ts).
+      await ethicsGate(svc, user);
       const out = await fn(svc, user, store);
       await client.query('COMMIT');
       return out;

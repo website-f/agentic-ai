@@ -574,6 +574,8 @@ export interface Me {
   };
   /** Minutes before this tab locks for no use, with HR's setting (rule SIGNIN-CHECK); an older server sends none. */
   lockMinutes?: number;
+  /** P179r: the ethics declaration (RBA) still to sign before Prima opens; null or absent: nothing to sign. */
+  ethics?: { statements: { key: string; text: string }[] } | null;
 }
 
 export interface RaiseCaseInput {

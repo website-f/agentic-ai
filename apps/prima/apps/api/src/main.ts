@@ -16,6 +16,7 @@ import { settingsCheck } from './settings-check';
 import { useReceiptPictures } from './receipt-picture';
 import { uploadCheck } from './upload-check';
 import { viewAsConfig, viewAsScope } from './view-as';
+import { ethicsGateScope } from './ethics-gate';
 
 export async function createApp() {
   // The container image runs with NODE_ENV=production: the test sign-in can never be switched on there.
@@ -43,6 +44,8 @@ export async function createApp() {
   app.set('json replacer', hideSecrets);
   // Each request's own scope first, so a View as request's transactions open READ ONLY (view-as.ts).
   app.use(viewAsScope);
+  // P179r: each request's route for the ethics declaration gate (ethics-gate.ts).
+  app.use(ethicsGateScope);
   // P148d: where each request's time went (Server-Timing: the API, its database queries, the wait for a connection).
   app.use(serverTiming);
   app.use(securityHeaders);
